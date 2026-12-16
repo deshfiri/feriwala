@@ -350,6 +350,83 @@ class SettleExchangeShare
         });
     }
 
+    /**
+     * What the customer kept of a partly delivered replacement was recorded (D74). A
+     * share not yet posted is worked out on it. One posted before anybody counted was
+     * worked out on the whole replacement: what it was credited beyond the count is
+     * taken back, as a charge on the Partner, owed when the wallet cannot cover it, and
+     * so is a loss left by paying less than the rest cost. A share that was a charge,
+     * or that turns out to be worth more, is left for Finance.
+     */
+    public function counted(int $caseId): void
+    {
+        $this->database->transaction(function () use ($caseId): void {
+            /** @var OrderReturn|null $case */
+            $case = OrderReturn::query()->with(['businessAccount', 'charges'])->lockForUpdate()->find($caseId);
+
+            if ($case === null || ! $case->isExchange() || $case->exchange_order_id === null) {
+                return;
+            }
+
+            if (! in_array($case->exchange_share_status, self::POSTED, true)) {
+                $this->refresh($case);
+
+                return;
+            }
+
+            /** @var Order $replacement */
+            $replacement = Order::query()->with('items')->findOrFail($case->exchange_order_id);
+            $currency = Currency::from($case->currency_code);
+            /** @var Money $posted */
+            $posted = $case->exchange_partner_share;
+            $stands = $this->figures($case, $replacement)['share'];
+            $outcome = OrderDeliveryOutcome::currentFor($replacement);
+            $notKept = array_sum($outcome?->returnedQuantities($replacement) ?? []);
+
+            if ($stands === null || ! $posted->isPositive() || $stands->greaterThan($posted)) {
+                if ($stands?->equals($posted) !== true) {
+                    $this->flagForReview($case, $notKept);
+                }
+
+                return;
+            }
+
+            $breakdown = $case->exchange_share_breakdown ?? [];
+            $takenBack = is_string($breakdown['taken_back'] ?? null) ? Money::fromDecimal($breakdown['taken_back'], $currency) : Money::zero($currency);
+            $due = $posted->minus($stands->isPositive() ? $stands : Money::zero($currency))->minus($takenBack);
+            $reason = __('cases.exchange_share.counted_reason', ['reference' => $case->reference]);
+
+            // Owed as it would have been in time (D65), and only for what was not paid: a
+            // wholesale price raised since never makes a Partner owe.
+            if ($stands->isNegative() && $outcome?->hasApprovedCodAdjustment() === true) {
+                $this->charges->handle(
+                    case: $case,
+                    kind: ReturnChargeKind::ExchangeShare,
+                    amount: $stands->negated(),
+                    bearer: ReturnParty::Partner,
+                    reason: $reason,
+                    subject: 'counted-loss',
+                );
+            }
+
+            if (! $due->isPositive()) {
+                return;
+            }
+
+            $this->charges->handle(
+                case: $case,
+                kind: ReturnChargeKind::ExchangeShare,
+                amount: $due,
+                bearer: ReturnParty::Partner,
+                reason: $reason,
+                subject: 'counted',
+            );
+
+            $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'taken_back' => $takenBack->plus($due)->toDecimal()]])->save();
+            $this->auditCameBack($case, $notKept, 'taken_back', $due);
+        });
+    }
+
     protected function flagForReview(OrderReturn $case, int $unitsBack): void
     {
         $this->audit->handle(new AuditEntry(
@@ -358,7 +435,7 @@ class SettleExchangeShare
             auditableType: OrderReturn::class,
             auditableId: $case->id,
             after: ['reference' => $case->reference, 'units_back' => $unitsBack, 'share' => $case->exchange_partner_share?->toDecimal()],
-            reason: 'Part of the replacement came back after the exchange share was charged: Finance settles what is left.',
+            reason: 'The customer no longer has all of the replacement, or paid less for it, after the exchange share was posted: Finance settles what is left.',
             accountId: $case->business_account_id,
             module: 'return',
             isSensitive: true,
@@ -722,6 +799,8 @@ class SettleExchangeShare
         [$status, $reason] = match (true) {
             $figures['share']?->isZero() === true && $figures['awaiting'] === null => [self::NONE, $figures['breakdown']['legacy'] ? 'before_shares' : null],
             $blocker !== null => [self::BLOCKED, $blocker],
+            // The courier says part of it was kept, and nobody has recorded which (D74).
+            OrderDeliveryOutcome::awaitsCount($replacement) => [self::BLOCKED, 'kept_not_recorded'],
             $figures['awaiting'] !== null => [self::BLOCKED, $figures['awaiting']],
             $figures['share'] === null => [self::REVIEW, $figures['unproven']],
             default => [self::HOLDING, null],

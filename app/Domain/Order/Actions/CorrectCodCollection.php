@@ -52,6 +52,15 @@ class CorrectCodCollection
             return __('storefront_profit.cod.refused.not_delivered');
         }
 
+        // Recorded together with what the customer kept (D74), never before it.
+        if (OrderDeliveryOutcome::awaitsCount($order)) {
+            return __('storefront_profit.cod.refused.kept_not_recorded');
+        }
+
+        if (OrderDeliveryOutcome::currentFor($order)?->nothingKept() === true) {
+            return __('storefront_profit.cod.refused.nothing_kept');
+        }
+
         $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first();
 
         if ($profit !== null && ! $profit->status->isUnsettled()) {
