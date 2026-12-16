@@ -61,18 +61,18 @@ class GiveBackOrderStock
     ) {}
 
     /**
-     * @param  array<int, array<int, int>>  $kept  where each line's units really are, when they were a
-     *                                             Partner's and staff may have moved them: how many, by
-     *                                             line and warehouse
+     * @param  array<int, list<array{from: int, to: int, units: int}>>  $moved  the units of each line staff had moved
+     *                                                                          to another warehouse while they were a
+     *                                                                          Partner's
      */
-    public function handle(Order $order, ?User $actor, string $reason, array $kept = []): void
+    public function handle(Order $order, ?User $actor, string $reason, array $moved = []): void
     {
         $items = $order->items()->with(['stockReservation', 'activeAllocations.reservation'])->get();
         $returning = [];
 
         foreach ($items as $item) {
-            if (isset($kept[$item->id])) {
-                $returning[$item->id] = ['returned' => $this->returningToBanij($item), 'kept' => $kept[$item->id]];
+            if (isset($moved[$item->id])) {
+                $returning[$item->id] = ['returned' => $this->returningToBanij($item), 'moved' => $moved[$item->id]];
             }
         }
 
@@ -82,7 +82,7 @@ class GiveBackOrderStock
             $this->line($order, $item, $actor, $reason);
 
             if (isset($returning[$item->id])) {
-                $this->elsewhere->handle($returning[$item->id]['returned'], $returning[$item->id]['kept'], $order->reference.': '.$reason, $actor?->id);
+                $this->elsewhere->handle($returning[$item->id]['returned'], $returning[$item->id]['moved'], $order->reference.': '.$reason, $actor?->id);
             }
         }
     }
