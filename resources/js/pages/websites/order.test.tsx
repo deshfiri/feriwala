@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebsiteOrderDetail } from '@/types/website-order';
 
+vi.mock('@/hooks/use-opening-path', () => ({ useOpeningPath: () => null }));
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 

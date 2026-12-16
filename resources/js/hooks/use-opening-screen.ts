@@ -1,13 +1,20 @@
 import { router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { traceFor } from '@/lib/skeleton/memory';
 import type { Trace } from '@/lib/skeleton/trace';
+import { keepsSomething } from '@/lib/skeleton/what-stays';
 
 /**
  * How long a screen may take before its skeleton stands in: one that arrives in
  * a blink is never replaced by a placeholder first.
  */
 const PATIENCE_MS = 150;
+
+/**
+ * And where the menu that was pressed stays on the screen, its entry lit at once
+ * already: only the part beside it waits, and a short wait is better not seen.
+ */
+const PATIENCE_BESIDE_A_MENU_MS = 400;
 
 /**
  * The trace of the screen being opened, once the wait is long enough to deserve
@@ -21,11 +28,14 @@ const PATIENCE_MS = 150;
  * The skeleton ends in the very render that brings the new page, not when the
  * visit is reported finished, so nothing of the page waits behind it.
  */
-export function useOpeningScreen(): Trace | null {
+export function useOpeningScreen(
+    shown: RefObject<HTMLElement | null>,
+): { trace: Trace; path: string } | null {
     const page = usePage();
     const here = `${page.component} ${page.url}`;
     const [opening, setOpening] = useState<{
         trace: Trace;
+        path: string;
         from: string;
     } | null>(null);
 
@@ -70,8 +80,25 @@ export function useOpeningScreen(): Trace | null {
                 }
 
                 void known.then((trace) => {
-                    if (trace !== null && current === id) {
-                        setOpening({ trace, from: here });
+                    if (trace === null || current !== id) {
+                        return;
+                    }
+
+                    const show = () =>
+                        current === id &&
+                        setOpening({
+                            trace,
+                            path: visit.url.pathname,
+                            from: here,
+                        });
+
+                    if (shown.current && keepsSomething(trace, shown.current)) {
+                        timer = setTimeout(
+                            show,
+                            PATIENCE_BESIDE_A_MENU_MS - PATIENCE_MS,
+                        );
+                    } else {
+                        show();
                     }
                 });
             }, PATIENCE_MS);
@@ -111,7 +138,7 @@ export function useOpeningScreen(): Trace | null {
             offSuccess();
             others.forEach((off) => off());
         };
-    }, [here]);
+    }, [here, shown]);
 
-    return opening?.from === here ? opening.trace : null;
+    return opening?.from === here ? opening : null;
 }

@@ -12,6 +12,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { useKeepInView } from '@/components/section-tabs';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn, toUrl } from '@/lib/utils';
 import { edit as editAppearance } from '@/routes/appearance';
@@ -24,6 +25,8 @@ import type { NavItem } from '@/types';
 
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
+    // The entry that was pressed is lit at once, not when its page has arrived.
+    const opening = useOpeningPath();
     const { account } = usePage().props;
     const { t } = useTranslation();
 
@@ -106,9 +109,9 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
      * settings page to the next, so the selector names the page.
      */
     const navRef = useRef<HTMLElement>(null);
-    const currentItem = sidebarNavItems.find((item) =>
-        isCurrentOrParentUrl(item.href),
-    );
+    const at = (path?: string) =>
+        sidebarNavItems.find((item) => isCurrentOrParentUrl(item.href, path));
+    const currentItem = (opening && at(opening)) || at();
 
     useKeepInView(
         navRef,
@@ -123,12 +126,14 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
         .filter(({ items }) => items.length > 0);
 
     const navLink = (item: NavItem, index: number) => {
-        const current = isCurrentOrParentUrl(item.href);
+        const current = item === currentItem;
 
         return (
             <Link
                 key={`${toUrl(item.href)}-${index}`}
                 href={item.href}
+                prefetch
+                cacheFor="5s"
                 data-nav-key={toUrl(item.href)}
                 // Marks the page you are on for a screen reader, which a
                 // background colour alone does not (§33.9).
@@ -152,6 +157,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     return (
         <PageContainer>
             <PageHeader
+                stays="settings-heading"
                 title={t('common.settings.title')}
                 description={t('common.settings.description')}
             />
@@ -170,6 +176,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                 <aside className="w-full xl:sticky xl:top-6 xl:w-60 xl:shrink-0">
                     <nav
                         ref={navRef}
+                        data-stays="settings-menu"
                         className="xl:bg-card xl:text-card-foreground max-xl:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 pb-3 max-xl:scrollbar-none sm:-mx-6 sm:scroll-px-6 sm:px-6 xl:mx-0 xl:grid xl:scroll-px-0 xl:gap-4 xl:overflow-visible xl:rounded-xl xl:border xl:p-3 xl:shadow-sm"
                         aria-label={t('common.settings.nav.label')}
                     >

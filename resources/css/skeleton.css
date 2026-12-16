@@ -23,8 +23,13 @@
     pointer-events: none;
     user-select: none;
 
-    & *,
-    & *::placeholder {
+    /* What stays on the next screen is the real thing, not a bar (what-stays.ts). */
+    & [data-kept] {
+        color: var(--foreground);
+    }
+
+    & *:not([data-kept], [data-kept] *),
+    & *:not([data-kept], [data-kept] *)::placeholder {
         color: transparent !important;
         caret-color: transparent;
         text-shadow: none !important;
