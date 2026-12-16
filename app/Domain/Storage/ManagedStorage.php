@@ -7,10 +7,13 @@ use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\Exceptions\FileStorageNotReady;
 use App\Domain\Storage\Models\StoredFile;
 use App\Integrations\Storage\R2Manager;
+use Aws\S3\Exception\S3Exception;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Http\UploadedFile;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -87,7 +90,7 @@ class ManagedStorage
         $this->ensureCanKeep();
 
         if (! $this->r2Settings->isAvailable()) {
-            $this->filesystem->disk($localDisk)->put($path, $this->bytesOf($file));
+            $this->write($this->filesystem->disk($localDisk), $path, $file);
 
             return $localDisk;
         }
@@ -95,7 +98,7 @@ class ManagedStorage
         $r2 = $this->resolveNamedDisk('r2');
 
         if (! ($file instanceof DirectUpload && $this->moveWithin($file, $path))) {
-            $r2->put($path, $this->bytesOf($file));
+            $this->write($r2, $path, $file);
         }
 
         return 'r2';
@@ -130,15 +133,31 @@ class ManagedStorage
         try {
             return $this->r2->copyVersion($this->r2Settings->toR2ManagerCredentials(), $file->key, $file->version, $path, (string) $file->getMimeType());
         } catch (Throwable $exception) {
-            report($exception);
+            // Without R2's own words: they name the place the file is about to have.
+            report(new RuntimeException('Copying an upload inside R2 failed: '.class_basename($exception).($exception instanceof S3Exception ? " {$exception->getStatusCode()} {$exception->getAwsErrorCode()}" : '')));
 
             return false;
         }
     }
 
-    protected function bytesOf(UploadedFile|string $file): string
+    /** An upload is passed on as it is read, never held whole: a video may be large. */
+    protected function write(Filesystem $disk, string $path, UploadedFile|string $file): void
     {
-        return is_string($file) ? $file : (string) file_get_contents((string) $file->getRealPath());
+        if (is_string($file)) {
+            $disk->put($path, $file);
+
+            return;
+        }
+
+        $bytes = Utils::tryFopen((string) $file->getRealPath(), 'rb');
+
+        try {
+            $disk->put($path, $bytes, ['ContentType' => (string) $file->getMimeType()]);
+        } finally {
+            if (is_resource($bytes)) {
+                fclose($bytes);
+            }
+        }
     }
 
     /**

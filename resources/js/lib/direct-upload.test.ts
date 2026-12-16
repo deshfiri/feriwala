@@ -32,9 +32,11 @@ const formWith = (...files: File[]): FormData => {
 };
 
 let puts: Put[];
+let requests: FakeRequest[];
 let stopped: string[];
 let asked: Record<string, unknown>[];
-let answer: 'all' | 'no' | 'refused' | 'down';
+let answer: 'all' | 'no' | 'unwanted' | 'refused' | 'down';
+let isOnline: boolean;
 let r2: (attempt: number, name: string) => Outcome;
 
 /** R2 as the browser meets it: an address that takes one file, or will not. */
@@ -59,6 +61,7 @@ class FakeRequest {
 
     send(body: File) {
         this.name = body.name;
+        requests.push(this);
         puts.push({ url: this.url, headers: this.headers, name: body.name });
         const outcome = r2(puts.length, body.name);
 
@@ -93,6 +96,12 @@ class FakeRequest {
         });
     }
 
+    answer(status: number) {
+        this.over = true;
+        this.status = status;
+        this.onload?.();
+    }
+
     abort() {
         if (!this.over) {
             this.over = true;
@@ -112,10 +121,13 @@ async function load() {
 describe('files sent straight to R2', () => {
     beforeEach(() => {
         puts = [];
+        requests = [];
         stopped = [];
         asked = [];
         answer = 'all';
+        isOnline = true;
         r2 = () => 200;
+        vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => isOnline);
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
         vi.stubGlobal('XMLHttpRequest', FakeRequest);
         vi.stubGlobal(
@@ -135,17 +147,25 @@ describe('files sent straight to R2', () => {
                     json: async () =>
                         answer === 'no'
                             ? { direct: false }
-                            : {
-                                  direct: true,
-                                  uploads: body.files.map((file, index) => ({
-                                      url: `https://r2.test/${asked.length}-${index}`,
-                                      headers: {
-                                          'Content-Type': file.type,
-                                          'Content-Disposition': 'attachment',
-                                      },
-                                      receipt: `r2-upload:${asked.length}-${index}`,
-                                  })),
-                              },
+                            : answer === 'unwanted'
+                              ? {
+                                    direct: false,
+                                    refused: body.files.map(
+                                        (_file, index) =>
+                                            `r2-upload:why-${index}`,
+                                    ),
+                                }
+                              : {
+                                    direct: true,
+                                    uploads: body.files.map((file, index) => ({
+                                        url: `https://r2.test/${asked.length}-${index}`,
+                                        headers: {
+                                            'Content-Type': file.type,
+                                            'Content-Disposition': 'attachment',
+                                        },
+                                        receipt: `r2-upload:${asked.length}-${index}`,
+                                    })),
+                                },
                 };
             }),
         );
@@ -153,6 +173,7 @@ describe('files sent straight to R2', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+        vi.restoreAllMocks();
         vi.unstubAllGlobals();
     });
 
@@ -242,6 +263,28 @@ describe('files sent straight to R2', () => {
         },
     );
 
+    it('sends a file the form would refuse nowhere, and lets the form say why', async () => {
+        const { sendFilesStraight } = await load();
+        const form = () => formWith(picture('a.png'), picture('clip.mp4', 900));
+        answer = 'unwanted';
+
+        const sent = await sendFilesStraight(form(), to, { reuse: true });
+
+        expect(sent.getAll('attachments[]')).toEqual([
+            'r2-upload:why-0',
+            'r2-upload:why-1',
+        ]);
+        expect(puts).toHaveLength(0);
+
+        // That was about this form only: what was said is not used again.
+        answer = 'all';
+        const next = await sendFilesStraight(form(), to, { reuse: true });
+        expect(next.getAll('attachments[]')).toEqual([
+            'r2-upload:2-0',
+            'r2-upload:2-1',
+        ]);
+    });
+
     it.each(['blocked', 403] as const)(
         'sends the whole form the old way when R2 turns a file away (%s)',
         async (outcome) => {
@@ -291,6 +334,70 @@ describe('files sent straight to R2', () => {
         r2 = () => 'dropped';
         expect(await sendFilesStraight(form, to)).toBe(form);
         expect(puts).toHaveLength(4);
+
+        // A lost connection is not R2's doing: the next form goes straight again.
+        r2 = () => 200;
+        expect(await sendFilesStraight(form, to)).not.toBe(form);
+    });
+
+    it('waits a moment for a phone to have a network again', async () => {
+        const { sendFilesStraight } = await load();
+        r2 = (attempt) => {
+            isOnline = attempt !== 1;
+
+            return attempt === 1 ? 'blocked' : 200;
+        };
+
+        const sending = sendFilesStraight(formWith(picture()), to);
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(puts).toHaveLength(1);
+
+        window.dispatchEvent(new Event('online'));
+        expect((await sending).get('attachments[]')).toBe('r2-upload:1-0');
+        expect(puts).toHaveLength(2);
+    });
+
+    it('keeps what did arrive when another file did not', async () => {
+        const { sendFilesStraight } = await load();
+        const form = () => formWith(picture('a.png'), picture('clip.mp4', 900));
+        r2 = (_attempt, name) => (name === 'a.png' ? 200 : 'silent');
+
+        const sending = sendFilesStraight(form(), to, { reuse: true });
+        await vi.advanceTimersByTimeAsync(21_000);
+        expect((await sending).getAll('attachments[]')[0]).toBeInstanceOf(File);
+
+        // R2 turned this browser away, but a file it has needs no sending.
+        const only = await sendFilesStraight(formWith(picture('a.png')), to, {
+            reuse: true,
+        });
+        expect(only.get('attachments[]')).toBe('r2-upload:1-0');
+        expect(puts).toHaveLength(2);
+    });
+
+    it('sends three at a time, however many uploaders there are', async () => {
+        const { sendFilesStraight } = await load();
+        r2 = () => 'silent';
+
+        const sending = ['1', '2', '3', '4', '5', '6', '7'].map((name) =>
+            sendFilesStraight(formWith(picture(name)), to),
+        );
+
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(puts).toHaveLength(3);
+
+        // One ends every five seconds, and the next in line begins.
+        for (let turn = 0; turn < 7; turn++) {
+            await vi.advanceTimersByTimeAsync(5_000);
+            expect(puts).toHaveLength(Math.min(7, 3 + turn));
+            requests[turn].answer(200);
+        }
+
+        // The last took longer than an answer is waited for, most of it in line.
+        for (const sent of await Promise.all(sending)) {
+            expect(sent.get('attachments[]')).toBeTypeOf('string');
+        }
+
+        expect(stopped).toHaveLength(0);
     });
 
     it('does not wait for ever on a network that answers nothing', async () => {
@@ -316,10 +423,9 @@ describe('files sent straight to R2', () => {
         await vi.advanceTimersByTimeAsync(59_000);
         expect(stopped).toHaveLength(0);
 
-        // Stopped, tried once more, and stopped again.
-        await vi.advanceTimersByTimeAsync(2 * 61_000);
+        await vi.advanceTimersByTimeAsync(2_000);
         expect(await sending).toBe(form);
-        expect(puts).toHaveLength(2);
+        expect(stopped).toEqual(['error.png']);
     });
 
     it('sends a file once when its form is sent again after a refusal', async () => {

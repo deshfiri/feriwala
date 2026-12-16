@@ -26,7 +26,7 @@ use Symfony\Component\Mime\MimeTypes;
  *   - encrypted at rest
  *   - no method anywhere returns a public URL
  *
- * Resolves through {@see ManagedStorage::diskForLocal()}: moves to Cloudflare
+ * Kept through {@see ManagedStorage::keep()}: moves to Cloudflare
  * R2 the moment that is configured, but keeps landing on the dedicated `kyc`
  * disk while R2 is off.
  */

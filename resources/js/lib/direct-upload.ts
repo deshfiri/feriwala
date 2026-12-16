@@ -33,7 +33,7 @@ type Options = {
     reuse?: boolean;
 };
 
-/** Files sent at the same time. */
+/** Files sent at the same time, by every form and uploader of the page together. */
 const AT_ONCE = 3;
 
 /** How long R2 may show no sign of life before the form goes the other way. */
@@ -42,13 +42,19 @@ const SILENCE_MS = 20_000;
 /** The same once a file is on its way: a slow connection is let finish. */
 const STALL_MS = 60_000;
 
+/** How long a lost connection is waited for before a file is sent once more. */
+const BACK_ONLINE_MS = 15_000;
+
 /**
  * When R2 last turned this browser away. For a few minutes after it a form is
  * not made to wait for the same refusal; then R2 is asked again, because a page
- * may stay open all day and a bad moment on a phone is soon over.
+ * may stay open all day. A connection that drops is no refusal.
  */
 let turnedAwayAt = -Infinity;
 const TURNED_AWAY_MS = 5 * 60 * 1000;
+
+/** The file never got there because the connection went, not because R2 would not. */
+class ConnectionLost extends Error {}
 
 /** Receipts of files already in R2, for as long as the server takes one. */
 const receipts = new Map<string, { receipt: string; at: number }>();
@@ -106,7 +112,7 @@ export async function sendFilesStraight(
     const fields = [...form.entries()];
     const files = fields.map(([, value]) => value).filter(isFile);
 
-    if (files.length === 0 || Date.now() - turnedAwayAt < TURNED_AWAY_MS) {
+    if (files.length === 0) {
         return form;
     }
 
@@ -117,30 +123,57 @@ export async function sendFilesStraight(
     );
 
     if (waiting.length > 0) {
+        if (Date.now() - turnedAwayAt < TURNED_AWAY_MS) {
+            return form;
+        }
+
         const sending = waiting.map((index) => files[index]);
-        const addresses = await addressesFor(sending, to, signal);
+        const answer = await addressesFor(sending, to, signal);
 
         stopIfLeft(signal);
 
-        if (addresses === null) {
+        if (answer === null) {
             return form;
         }
 
-        if (!(await sendAll(sending, addresses, onProgress, signal))) {
-            stopIfLeft(signal);
-            turnedAwayAt = Date.now();
+        // The form would refuse one of them, so none is sent anywhere: it carries
+        // the reason in their place and says it on the field.
+        if ('refused' in answer) {
+            waiting.forEach((index, place) => {
+                carrying[index] = answer.refused[place];
+            });
+        } else {
+            const arrived = await sendAll(
+                sending,
+                answer.uploads,
+                onProgress,
+                signal,
+            );
 
-            return form;
-        }
+            waiting.forEach((index, place) => {
+                const { receipt } = answer.uploads[place];
 
-        waiting.forEach((index, place) => {
-            const { receipt } = addresses[place];
-            carrying[index] = receipt;
+                if (arrived.files.has(place)) {
+                    carrying[index] = receipt;
 
-            if (reuse) {
-                receipts.set(names[index], { receipt, at: Date.now() });
+                    // Kept even when another did not arrive: it is in R2, and the
+                    // form is likely to be sent again.
+                    if (reuse) {
+                        receipts.set(names[index], { receipt, at: Date.now() });
+                    }
+                }
+            });
+
+            if (arrived.files.size < sending.length) {
+                stopIfLeft(signal);
+
+                if (!(arrived.failure instanceof ConnectionLost)) {
+                    turnedAwayAt = Date.now();
+                }
+
+                return form;
             }
-        });
+        }
     }
 
     const carried = new FormData();
@@ -153,12 +186,20 @@ export async function sendFilesStraight(
     return carried;
 }
 
-/** An address for each file, or null when this form's files go another way. */
+type Answer =
+    | { uploads: Address[] }
+    /** In the place of each file, why the form would not take them. */
+    | { refused: string[] };
+
+/**
+ * An address for each file, or why the form would refuse them; null when this
+ * form's files go another way.
+ */
 async function addressesFor(
     files: File[],
     to: Destination,
     signal: AbortSignal | undefined,
-): Promise<Address[] | null> {
+): Promise<Answer | null> {
     try {
         const response = await fetch(askForAddresses.url(), {
             method: 'POST',
@@ -188,10 +229,15 @@ async function addressesFor(
         const answer = (await response.json()) as {
             direct: boolean;
             uploads?: Address[];
+            refused?: string[];
         };
 
-        return answer.direct && answer.uploads?.length === files.length
-            ? answer.uploads
+        if (answer.direct && answer.uploads?.length === files.length) {
+            return { uploads: answer.uploads };
+        }
+
+        return answer.refused?.length === files.length
+            ? { refused: answer.refused }
             : null;
     } catch {
         return null;
@@ -199,63 +245,136 @@ async function addressesFor(
 }
 
 /**
- * Every file to its address, a few at a time. False as soon as one could not be
- * sent: the rest are stopped, because the whole form then goes another way.
+ * Every file to its address. Says which arrived, and what stopped the others:
+ * as soon as one cannot be sent the rest are stopped, because the whole form then
+ * goes another way.
  */
 async function sendAll(
     files: File[],
     addresses: Address[],
     onProgress: Options['onProgress'],
     signal: AbortSignal | undefined,
-): Promise<boolean> {
+): Promise<{ files: Set<number>; failure: unknown }> {
     const stop = new AbortController();
     const leave = () => stop.abort();
+    const arrived = new Set<number>();
     const sent = files.map(() => 0);
     const total = files.reduce((sum, file) => sum + file.size, 0);
-    let next = 0;
+    let failure: unknown = null;
 
-    const worker = async () => {
-        while (next < files.length && !stop.signal.aborted) {
-            const index = next++;
-            const send = () =>
-                put(addresses[index], files[index], stop.signal, (bytes) => {
-                    if (!stop.signal.aborted) {
-                        sent[index] = bytes;
-                        onProgress?.(
-                            sent.reduce((sum, value) => sum + value, 0),
-                            total,
-                        );
-                    }
-                });
+    const once = (index: number) =>
+        put(addresses[index], files[index], stop.signal, (bytes) => {
+            if (!stop.signal.aborted) {
+                sent[index] = bytes;
+                onProgress?.(
+                    sent.reduce((sum, value) => sum + value, 0),
+                    total,
+                );
+            }
+        });
 
-            await send().catch((failure) => {
-                // Some of it was on its way, so R2 can be reached and the
-                // connection dropped: sent once more. Otherwise R2 is closed
-                // to this browser, and asking again would not open it.
-                if (sent[index] === 0 || stop.signal.aborted) {
-                    throw failure;
+    const send = async (index: number) => {
+        try {
+            await once(index).catch(async (dropped: unknown) => {
+                if (
+                    !(dropped instanceof ConnectionLost) ||
+                    stop.signal.aborted
+                ) {
+                    throw dropped;
                 }
 
-                return send();
+                // Once more, when there is a connection to send it over.
+                await online(stop.signal);
+
+                return once(index);
             });
+
+            arrived.add(index);
+        } catch (reason) {
+            failure ??= reason;
+            stop.abort();
         }
     };
 
     signal?.addEventListener('abort', leave, { once: true });
 
-    try {
-        await Promise.all(
-            Array.from({ length: Math.min(AT_ONCE, files.length) }, worker),
-        );
+    // One that was stopped while still in line has nothing to say of its own.
+    await Promise.allSettled(
+        files.map((_file, index) => inTurn(stop.signal, () => send(index))),
+    );
 
-        return !stop.signal.aborted;
-    } catch {
-        stop.abort();
+    signal?.removeEventListener('abort', leave);
 
-        return false;
-    } finally {
-        signal?.removeEventListener('abort', leave);
+    return { files: arrived, failure };
+}
+
+/** How many files are on their way, and who is waiting for one to finish. */
+let underway = 0;
+const queue: (() => void)[] = [];
+
+/**
+ * Does it when fewer than {@link AT_ONCE} are being done. A browser opens only a
+ * few connections to one place, so a file started before it can have one would
+ * look as if nobody answered.
+ */
+async function inTurn(
+    signal: AbortSignal,
+    work: () => Promise<void>,
+): Promise<void> {
+    if (signal.aborted) {
+        throw new Error('Stopped');
     }
+
+    if (underway >= AT_ONCE) {
+        // Handed the place of one that finished, or stopped while still in line.
+        await new Promise<void>((go, leave) => {
+            const turn = () => {
+                signal.removeEventListener('abort', stopped);
+                go();
+            };
+            const stopped = () => {
+                queue.splice(queue.indexOf(turn), 1);
+                leave(new Error('Stopped'));
+            };
+
+            queue.push(turn);
+            signal.addEventListener('abort', stopped, { once: true });
+        });
+    } else {
+        underway++;
+    }
+
+    try {
+        await work();
+    } finally {
+        const next = queue.shift();
+
+        if (next) {
+            next();
+        } else {
+            underway--;
+        }
+    }
+}
+
+/** Waits a moment for a lost connection to come back; a phone changes networks in seconds. */
+function online(signal: AbortSignal): Promise<void> {
+    if (navigator.onLine) {
+        return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+        const go = () => {
+            clearTimeout(wait);
+            window.removeEventListener('online', go);
+            signal.removeEventListener('abort', go);
+            resolve();
+        };
+        const wait = setTimeout(go, BACK_ONLINE_MS);
+
+        window.addEventListener('online', go);
+        signal.addEventListener('abort', go, { once: true });
+    });
 }
 
 /** One file to its address. XHR, because `fetch` cannot say how far it is. */
@@ -271,6 +390,7 @@ function put(
 
         // A network that drops what is sent to R2 answers nothing at all.
         let silence = setTimeout(stop, SILENCE_MS);
+        let sent = 0;
 
         const finish = (settle: () => void) => () => {
             clearTimeout(silence);
@@ -285,6 +405,7 @@ function put(
         request.upload.onprogress = (event) => {
             clearTimeout(silence);
             silence = setTimeout(stop, STALL_MS);
+            sent = event.loaded;
             onProgress(event.loaded);
         };
         request.onload = finish(() => {
@@ -295,8 +416,15 @@ function put(
                 reject(new Error(`R2 answered ${request.status}`));
             }
         });
+        // Gone with part of the file on its way, or with no network at all: the
+        // connection. Before a byte, or once all of it was sent: R2 said no, in a
+        // way the browser may not read.
         request.onerror = finish(() =>
-            reject(new Error('R2 could not be reached')),
+            reject(
+                !navigator.onLine || (sent > 0 && sent < file.size)
+                    ? new ConnectionLost()
+                    : new Error('R2 could not be reached'),
+            ),
         );
         request.onabort = finish(() => reject(new Error('Stopped')));
         signal.addEventListener('abort', stop, { once: true });

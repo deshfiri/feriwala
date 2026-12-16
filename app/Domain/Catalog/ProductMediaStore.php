@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\ManagedStorage;
+use App\Domain\Storage\UploadLimit;
 use Closure;
 use Illuminate\Http\UploadedFile;
 
@@ -85,8 +86,8 @@ class ProductMediaStore
 
                 $type = self::typeOf((string) $value->getMimeType());
 
-                if ($type !== null && (int) $value->getSize() > self::maxBytesFor($type)) {
-                    $fail(CatalogRefused::mediaTooLarge($type, (int) $value->getSize(), self::maxBytesFor($type))->getMessage());
+                if ($type !== null && (int) $value->getSize() > self::maxBytesFor($type, $value)) {
+                    $fail(CatalogRefused::mediaTooLarge($type, (int) $value->getSize(), self::maxBytesFor($type, $value))->getMessage());
                 }
             },
         ];
@@ -105,27 +106,18 @@ class ProductMediaStore
     }
 
     /**
-     * The largest file of this type the server will actually take.
+     * The largest file of this type that is taken: a file the browser put in R2
+     * itself is held to Banij's own limit only ({@see UploadLimit}).
      */
-    public static function maxBytesFor(string $type): int
+    public static function maxBytesFor(string $type, ?UploadedFile $file = null): int
     {
-        $cap = $type === ProductMedia::TYPE_VIDEO ? self::VIDEO_MAX_BYTES : self::IMAGE_MAX_BYTES;
-
-        return min($cap, self::serverUploadLimit());
+        return UploadLimit::for(self::ownLimitFor($type), $file);
     }
 
-    /**
-     * What PHP itself accepts in one upload: the smaller of the file and the
-     * whole-request limits. Zero in either means that one is unlimited.
-     */
-    public static function serverUploadLimit(): int
+    /** Banij's own limit for this type, whatever way the file comes. */
+    public static function ownLimitFor(string $type): int
     {
-        $limits = array_filter([
-            self::iniBytes((string) ini_get('upload_max_filesize')),
-            self::iniBytes((string) ini_get('post_max_size')),
-        ], fn (int $bytes) => $bytes > 0);
-
-        return $limits === [] ? PHP_INT_MAX : min($limits);
+        return $type === ProductMedia::TYPE_VIDEO ? self::VIDEO_MAX_BYTES : self::IMAGE_MAX_BYTES;
     }
 
     /**
@@ -209,23 +201,5 @@ class ProductMediaStore
         }
 
         return (string) $this->storage->urlForPath($path, StorageVisibility::Public);
-    }
-
-    protected static function iniBytes(string $value): int
-    {
-        $value = trim($value);
-
-        if ($value === '') {
-            return 0;
-        }
-
-        $number = (int) $value;
-
-        return match (strtolower(substr($value, -1))) {
-            'g' => $number * 1024 * 1024 * 1024,
-            'm' => $number * 1024 * 1024,
-            'k' => $number * 1024,
-            default => $number,
-        };
     }
 }

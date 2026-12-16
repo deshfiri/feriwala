@@ -191,6 +191,8 @@ class StorageSettingsController extends Controller
      */
     protected function payload(R2StorageSettings $settings): array
     {
+        $check = $this->uploads->lastCheck();
+
         return [
             'enabled' => $settings->isEnabled(),
             'is_configured' => $settings->isConfigured(),
@@ -206,7 +208,12 @@ class StorageSettingsController extends Controller
             'signed_url_expiry_minutes' => $settings->signedUrlExpiryMinutes(),
             'uploads' => [
                 'straight' => $this->uploads->isReady(),
-                'check' => $this->uploads->lastCheck(),
+                'check' => $check === null ? null : [
+                    'reason' => CheckDirectUploads::say($check['reason'], $check['rule_added']),
+                    'checked_at' => $check['checked_at'],
+                ],
+                // Only when the rule is what is missing, and Banij has not added it.
+                'needs_rule' => $check === null || ($check['reason'] === CheckDirectUploads::NOT_ALLOWED && ! $check['rule_added']),
                 // What to paste into Cloudflare when Banij's key may not add it itself.
                 'rule' => (string) json_encode([R2Manager::uploadRule(DirectUploads::origin())], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
             ],

@@ -23,7 +23,7 @@ Route::get('content-library/create', [ContentLibraryController::class, 'create']
 Route::post('content-library', [ContentLibraryController::class, 'store'])
     ->name('content-library.store');
 Route::post('content-library/uploads', [ContentLibraryController::class, 'upload'])
-    ->middleware('direct-uploads:200,1,file')
+    ->middleware('direct-uploads:1024,1,file')
     ->name('content-library.uploads.store');
 Route::get('content-library/products', [ContentLibraryController::class, 'products'])
     ->name('content-library.products');

@@ -3,6 +3,8 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\ContentLibrary\ContentBlocks;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Storage\Actions\CheckDirectUploads;
@@ -11,6 +13,7 @@ use App\Domain\Storage\Exceptions\DirectUploadRefused;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\Models\StoredFile;
 use App\Domain\Storage\R2StorageSettings;
+use App\Domain\Storage\UploadLimit;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\LotStatus;
 use App\Domain\Supplier\Models\Supplier;
@@ -25,8 +28,12 @@ use Aws\CommandInterface;
 use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\Exception\S3Exception;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response as PsrResponse;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as SentRequest;
@@ -39,6 +46,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Psr\Http\Message\RequestInterface;
 use Symfony\Component\Finder\Finder;
 
 /*
@@ -203,19 +211,60 @@ describe('an address to send a file to', function () {
         'a partner\'s identity document' => ['/kyc/documents'],
         'a vendor\'s identity document' => ['/vendor/kyc/documents'],
         'proof of a contact' => ['/admin/accounts/1/verify-contact'],
-        // Over what the form takes: refused by the form's own rules, as before.
-        'a file too large for the form' => ['/support', ['size' => 26 * 1024 * 1024]],
-        'more files than the form takes' => ['/support', [], 6],
-        'more than one request can hold' => ['/admin/catalog/products', ['size' => 49 * 1024 * 1024, 'type' => 'video/mp4'], 7],
-        // The bucket's public address would show these to anybody as Banij's own.
-        'a web page' => ['/support', ['type' => 'text/html']],
-        'a drawing that can hold a script' => ['/support', ['type' => 'image/svg+xml']],
-        'a program' => ['/support', ['type' => 'application/x-msdownload']],
-        'a file of no known type' => ['/support', ['type' => '']],
         'a form with no files' => ['/support/01ABC/close'],
         'a page that does not exist' => ['/no/such/page'],
         'another site' => ['https://example.com/anything'],
     ]);
+
+    it('sends a file the form would refuse nowhere: the form itself says why', function (string $words, array $files, string $for = 'support.store') {
+        $r2 = directUploadsR2();
+        $this->actingAs($for === 'support.store' ? testBusinessAccount()->owner : testPlatformStaff(PlatformRole::SuperAdmin));
+
+        $answer = $this->postJson(route('uploads.store'), [
+            'for' => route($for), 'method' => 'POST',
+            'files' => array_map(fn (array $file) => ['name' => 'a.png', 'type' => 'image/png', 'size' => 5000, ...$file], $files),
+        ])->assertOk()->assertJsonPath('direct', false)->assertJsonMissingPath('uploads')->assertJsonCount(count($files), 'refused');
+
+        expect($r2->addresses)->toBe([]);
+
+        if ($for === 'support.store') {
+            // The browser puts that in the files' place, and nothing else travels.
+            directUploadTicket($answer->json('refused'))->assertSessionHasErrors(['attachments' => $words]);
+            expect(SupportTicket::query()->count())->toBe(0);
+        }
+    })->with([
+        'too large' => [fn () => trans_choice('uploads.too_large', 25, ['most' => 25]), [[], ['size' => 40 * 1024 * 1024]]],
+        'too many' => [fn () => trans_choice('uploads.too_many', 5, ['most' => 5]), array_fill(0, 6, [])],
+        'too much together' => [fn () => '', array_fill(0, 7, ['name' => 'a.mp4', 'type' => 'video/mp4', 'size' => 49 * 1024 * 1024]), 'admin.catalog.products.store'],
+        // The bucket's public address would show these to anybody as Banij's own.
+        'a web page' => [fn () => __('uploads.wrong_type'), [['name' => 'a.html', 'type' => 'text/html']]],
+        'a drawing that can hold a script' => [fn () => __('uploads.wrong_type'), [['name' => 'a.svg', 'type' => 'image/svg+xml']]],
+        'a program' => [fn () => __('uploads.wrong_type'), [['name' => 'a.exe', 'type' => 'application/x-msdownload']]],
+        // Only a form for staff takes these.
+        'a document that can hold a program' => [fn () => __('uploads.wrong_type'), [['name' => 'a.xls', 'type' => 'application/vnd.ms-excel']]],
+    ]);
+
+    it('knows a file by its ending where the browser has no good word for it', function (string $name, string $said, ?string $type, bool $staff = false) {
+        expect(DirectUploads::typeOf($name, $said, $staff))->toBe($type);
+    })->with([
+        'a phone\'s own word' => ['photo.jpg', 'image/jpg', 'image/jpeg'],
+        'that word without an ending' => ['photo', 'image/pjpeg', 'image/jpeg'],
+        'no word at all' => ['Clip.MP4', '', 'video/mp4'],
+        'an iPhone video' => ['clip.mov', '', 'video/quicktime'],
+        'what it says, over its ending' => ['photo.mp4', 'image/png', 'image/png'],
+        'nothing to go by' => ['file', '', null],
+        'a document, for staff' => ['prices.xls', 'application/vnd.ms-excel', 'application/vnd.ms-excel', true],
+        'a document, for anybody else' => ['prices.xls', 'application/vnd.ms-excel', null],
+    ]);
+
+    it('takes a library video as large as the library does', function () {
+        directUploadsR2();
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->postJson(route('uploads.store'), [
+            'for' => route('admin.content-library.uploads.store'), 'method' => 'POST',
+            'files' => [['name' => 'clip.mp4', 'type' => 'video/mp4', 'size' => ContentBlocks::FILE_MAX_BYTES]],
+        ])->assertJsonPath('direct', true);
+    });
 
     it('is given for a form that says in its address that it changes something', function () {
         directUploadsR2();
@@ -364,8 +413,8 @@ describe('a form that carries receipts', function () {
         directUploadTicket([$receipt])->assertSessionHasErrors('attachments.0');
     });
 
-    it('takes nothing on a receipt that is not good', function (Closure $receipt) {
-        directUploadTicket([$receipt()])->assertSessionHasErrors(['attachments.0' => __('uploads.not_received')]);
+    it('takes nothing on a receipt that is not good', function (Closure $receipt, ?Closure $words = null) {
+        directUploadTicket([$receipt()])->assertSessionHasErrors(['attachments.0' => $words === null ? __('uploads.not_received') : $words()]);
 
         expect(SupportTicket::query()->count())->toBe(0)->and(directUploadsOnThisServer())->toBe(0);
     })->with([
@@ -379,8 +428,8 @@ describe('a form that carries receipts', function () {
         }],
         'for a file larger than it said' => [fn () => directUploadSent('a.png', directUploadPhoto(), size: 10)],
         'for a file smaller than it said' => [fn () => directUploadSent('a.png', directUploadPhoto(), size: 900_000)],
-        // Given on a form that takes 200 MB, and carried to one that takes 25.
-        'for a file larger than this form takes' => [fn () => directUploadSent('a.png', directUploadPhoto(), size: 26 * 1024 * 1024)],
+        // Given on a form that takes 1 GB, and carried to one that takes 25 MB.
+        'for a file larger than this form takes' => [fn () => directUploadSent('a.png', directUploadPhoto(), size: 26 * 1024 * 1024), fn () => trans_choice('uploads.too_large', 25, ['most' => 25])],
         'that waited too long' => [function () {
             $receipt = directUploadSent('a.png', directUploadPhoto());
             test()->travel(config('uploads.direct.claim_hours') + 1)->hours();
@@ -403,7 +452,7 @@ describe('a form that carries receipts', function () {
         // Nothing can be fetched now, and nothing is asked for.
         $this->mock(R2Manager::class, fn ($mock) => $mock->shouldReceive('disk')->never());
 
-        directUploadTicket($receipts)->assertSessionHasErrors('uploads');
+        directUploadTicket($receipts)->assertSessionHasErrors('attachments');
         expect(directUploadsOnThisServer())->toBe(0);
     })->with([
         'twice' => [fn () => array_fill(0, 2, directUploadSent('a.png', directUploadPhoto()))],
@@ -487,6 +536,35 @@ describe('a form that carries receipts', function () {
             ->and($media->pluck('disk')->unique()->all())->toBe(['r2'])
             ->and($media[0]->width)->toBe(40)
             ->and(directUploadsOnThisServer())->toBe(0);
+    });
+
+    it('lets the form refuse an empty file chosen beside a good one', function () {
+        // The browser sends no empty file to R2, so it is posted with the form.
+        $empty = (string) tempnam(sys_get_temp_dir(), 'empty-');
+
+        directUploadTicket([directUploadSent('a.png', directUploadPhoto()), new UploadedFile($empty, 'invoice.pdf', 'application/pdf', test: true)])
+            ->assertSessionHasErrors('attachments');
+
+        expect(SupportTicket::query()->count())->toBe(0);
+        unlink($empty);
+    });
+
+    it('holds a file that never came through PHP to the form\'s limit, not to PHP\'s', function () {
+        $file = app(DirectUploads::class)->receive(directUploadSent('a.png', directUploadPhoto()), hash('sha256', 'direct-uploads|this-page'));
+
+        expect(UploadLimit::for(PHP_INT_MAX, $file))->toBe(PHP_INT_MAX)
+            ->and(UploadLimit::for(PHP_INT_MAX))->toBe(UploadLimit::throughServer())
+            ->and(UploadLimit::shown(50 * 1024 * 1024))->toBe(50 * 1024 * 1024)
+            ->and(ProductMediaStore::maxBytesFor('video', $file))->toBe(ProductMediaStore::VIDEO_MAX_BYTES);
+
+        unlink($file->getPathname());
+    });
+
+    it('says it once to whoever asked for data', function () {
+        $this->withSession(['_token' => 'this-page'])
+            ->postJson(route('cases.evidence.store'), ['order' => 'x', 'file' => DirectUploads::PREFIX.'not one of ours'])
+            ->assertUnprocessable()
+            ->assertExactJson(['message' => __('uploads.not_received'), 'errors' => ['file' => [__('uploads.not_received')]]]);
     });
 
     it('leaves a form without receipts exactly as it was', function () {
@@ -622,9 +700,9 @@ describe('finding out whether browsers may send files', function () {
      * R2's side of it: leave for this site or not, and a file taken only as its
      * address was signed. Takes the faults to play.
      */
-    function directUploadsPlays(DirectUploadsFakeR2 $r2, bool $allows = true, bool $holdsType = true, bool $holdsLength = true, bool $takesLength = true, ?int $down = null): void
+    function directUploadsPlays(DirectUploadsFakeR2 $r2, bool $allows = true, bool $holdsType = true, bool $holdsLength = true, bool $takesLength = true, ?int $down = null, array $grants = ['Access-Control-Allow-Methods' => 'GET, HEAD, PUT', 'Access-Control-Allow-Headers' => 'Content-Type, Content-Disposition']): void
     {
-        Http::fake(function (SentRequest $request) use ($r2, &$allows, $holdsType, $holdsLength, $takesLength, $down) {
+        Http::fake(function (SentRequest $request) use ($r2, &$allows, $holdsType, $holdsLength, $takesLength, $down, $grants) {
             if ($down === 0) {
                 throw new ConnectionException('cURL error 28: timed out for '.$request->url().'?X-Amz-Credential=THE-KEY-ID&X-Amz-Signature=abc');
             }
@@ -638,7 +716,7 @@ describe('finding out whether browsers may send files', function () {
             $leave = $may ? ['Access-Control-Allow-Origin' => DirectUploads::origin()] : [];
 
             if ($request->method() === 'OPTIONS') {
-                return Http::response('', $may ? 204 : 403, $leave);
+                return Http::response('', $may ? 204 : 403, $may ? [...$leave, ...$grants] : []);
             }
 
             $address = collect($r2->addresses)->last();
@@ -692,6 +770,43 @@ describe('finding out whether browsers may send files', function () {
             ->and(Storage::disk('r2_test')->allFiles())->toBe([]);
     });
 
+    it('does not say yes to a rule that stops every browser', function (array $grants) {
+        // PHP sends the file all the same: it asks nobody's leave.
+        $r2 = directUploadsR2(browsersMay: false);
+        directUploadsPlays($r2, grants: $grants);
+
+        expect(app(CheckDirectUploads::class)->handle(waitSeconds: 0)['ok'])->toBeFalse()
+            ->and(app(DirectUploads::class)->lastCheck()['reason'])->toBe(CheckDirectUploads::NOT_ALLOWED)
+            // So the right one is added.
+            ->and($r2->ruleAsked)->toBe(1);
+    })->with([
+        'no headers named' => [['Access-Control-Allow-Methods' => 'PUT']],
+        'not all of them' => [['Access-Control-Allow-Methods' => 'PUT', 'Access-Control-Allow-Headers' => 'content-type']],
+        'for reading only' => [['Access-Control-Allow-Methods' => 'GET', 'Access-Control-Allow-Headers' => '*']],
+    ]);
+
+    it('says the rule was added while R2 does not follow it yet, and asks nobody to add it', function () {
+        $r2 = directUploadsR2(browsersMay: false);
+        $r2->mayAddRule = true;
+        Http::fake(fn () => Http::response('', 403));
+
+        expect(app(CheckDirectUploads::class)->handle(waitSeconds: 0)['reason'])->toBe(__('uploads.check.rule_added'));
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SystemAdministrator))->get(route('admin.storage-settings.index'))
+            ->assertInertia(fn ($page) => $page->where('settings.uploads.needs_rule', false)->where('settings.uploads.check.reason', __('uploads.check.rule_added')));
+    });
+
+    it('is looked at every hour until it works, and daily after that', function () {
+        $due = fn (string $at) => tap(null, fn () => $this->travelTo(CarbonImmutable::parse($at))) ?? collect(app(Schedule::class)->events())
+            ->first(fn (Event $event) => $event->description === 'See whether browsers can send files straight to Cloudflare R2 (D71)')->filtersPass(app());
+
+        expect($due('2026-12-16 15:40'))->toBeFalse();
+        directUploadsR2(browsersMay: false);
+        expect($due('2026-12-16 15:40'))->toBeTrue();
+        directUploadsR2();
+        expect($due('2026-12-16 15:40'))->toBeFalse()->and($due('2026-12-16 04:40'))->toBeTrue();
+    });
+
     it('adds the bucket\'s rule where Banij\'s key may, and looks again', function () {
         $r2 = directUploadsR2(browsersMay: false);
         $r2->mayAddRule = true;
@@ -710,8 +825,14 @@ describe('finding out whether browsers may send files', function () {
 
         expect(app(DirectUploads::class)->isReady())->toBeFalse();
 
+        // In the reader's language, whoever ran the check.
+        app()->setLocale('bn');
+        expect(CheckDirectUploads::say(app(DirectUploads::class)->lastCheck()['reason']))->toBe(__('uploads.check.not_allowed', locale: 'bn'));
+        app()->setLocale('en');
+
         $this->get(route('admin.storage-settings.index'))->assertInertia(fn ($page) => $page
             ->where('settings.uploads.straight', false)
+            ->where('settings.uploads.needs_rule', true)
             ->where('settings.uploads.check.reason', __('uploads.check.not_allowed'))
             ->where('settings.uploads.rule', fn (string $rule) => str_contains($rule, DirectUploads::origin()) && str_contains($rule, '"PUT"') && str_contains($rule, '"content-disposition"')));
     });
@@ -781,12 +902,88 @@ describe('what Banij asks of R2 itself', function () {
         expect($query['X-Amz-SignedHeaders'])->toBe('content-disposition;content-type;host');
     });
 
-    it('never reads more of a file than it should have', function () {
-        [$manager, $handler] = directUploadsClient([new Result(['ETag' => '"abc"'])]);
+    /** R2 answering each request with these bytes and this version, over the real client. */
+    function directUploadsReading(string $bytes, ?string $version = null, int $faults = 0): object
+    {
+        return new class($bytes, $version, $faults) extends R2Manager
+        {
+            /** @var list<array{range: string, decodes: mixed}> */
+            public array $asked = [];
 
-        expect($manager->readInto(directUploadsCredentials(), 'incoming/x', '/tmp/x', 1000))->toBe('"abc"')
+            public function __construct(private readonly string $bytes, private readonly ?string $version, private int $faults) {}
+
+            public function diskConfig(array $credentials): array
+            {
+                return [...parent::diskConfig($credentials), 'http_handler' => function (RequestInterface $request, array $options) {
+                    $this->asked[] = ['range' => $request->getHeaderLine('Range'), 'decodes' => $options['decode_content'] ?? null];
+
+                    foreach (str_split($this->bytes, 8192) as $part) {
+                        if ($options['sink']->write($part) < strlen($part)) {
+                            return Create::rejectionFor(['exception' => new RuntimeException('cURL error 23: failed writing'), 'connection_error' => false]);
+                        }
+
+                        if ($this->faults > 0) {
+                            $this->faults--;
+
+                            return Create::rejectionFor(['exception' => new RuntimeException('cURL error 56: connection reset'), 'connection_error' => true]);
+                        }
+                    }
+
+                    return Create::promiseFor(new PsrResponse(206, ['ETag' => '"'.($this->version ?? md5($this->bytes)).'"']));
+                }];
+            }
+        };
+    }
+
+    it('reads a file as it is kept, and says which version it is', function () {
+        $bytes = random_bytes(20000);
+        // The connection goes once, half way: nothing of that try is left in the file.
+        $r2 = directUploadsReading($bytes, faults: 1);
+        $path = (string) tempnam(sys_get_temp_dir(), 'banij-r2-');
+
+        expect($r2->readInto(directUploadsCredentials(), 'incoming/x', $path, 20000))->toBe('"'.md5($bytes).'"')
+            ->and(file_get_contents($path))->toBe($bytes)
+            ->and($r2->asked)->toHaveCount(2)
             // One byte more than was promised is enough to know it is not the file.
-            ->and($handler->getLastCommand()['Range'])->toBe('bytes=0-1000');
+            ->and($r2->asked[0])->toBe(['range' => 'bytes=0-20000', 'decodes' => false]);
+
+        unlink($path);
+    });
+
+    it('stops a file that unpacks to more than was sent, whoever unpacks it', function () {
+        $r2 = directUploadsReading(str_repeat('0', 5 * 1024 * 1024));
+        $path = (string) tempnam(sys_get_temp_dir(), 'banij-r2-');
+
+        expect(fn () => $r2->readInto(directUploadsCredentials(), 'incoming/x', $path, 1832))->toThrow(S3Exception::class)
+            ->and(filesize($path))->toBeLessThanOrEqual(1833)
+            // Not asked for again: it would only be the same.
+            ->and($r2->asked)->toHaveCount(1);
+
+        unlink($path);
+    });
+
+    it('does not judge one file and keep another', function () {
+        // Unpacked on the way here: the right length, and not what is in the bucket.
+        $path = (string) tempnam(sys_get_temp_dir(), 'banij-r2-');
+
+        expect(fn () => directUploadsReading('a picture', version: md5('the packed one'))->readInto(directUploadsCredentials(), 'incoming/x', $path, 9))
+            ->toThrow(RuntimeException::class, 'not what is kept there');
+
+        unlink($path);
+    });
+
+    it('never writes the place of a private file to the log', function () {
+        Exceptions::fake();
+        $r2 = directUploadsR2();
+        $file = app(DirectUploads::class)->receive(directUploadSent('a.png', directUploadPhoto()), hash('sha256', 'direct-uploads|this-page'));
+        [$manager] = directUploadsClient([fn ($command) => new S3Exception('Error executing "CopyObject" on "https://a.test/b/support-attachments/SECRET.png"', $command, ['code' => 'AccessDenied', 'response' => new PsrResponse(403)])]);
+        app()->instance(R2Manager::class, $manager);
+
+        expect(app(ManagedStorage::class)->moveWithin($file, 'support-attachments/SECRET.png'))->toBeFalse()
+            ->and($r2->addresses)->toHaveCount(1);
+
+        Exceptions::assertReported(fn (RuntimeException $said) => ! str_contains($said->getMessage(), 'SECRET') && str_contains($said->getMessage(), 'AccessDenied') && $said->getPrevious() === null);
+        unlink($file->getPathname());
     });
 
     it('copies only the version it read, under the type its bytes are', function () {
@@ -813,10 +1010,12 @@ describe('what Banij asks of R2 itself', function () {
         } else {
             expect($last->getName())->toBe('PutBucketCors')
                 ->and($last['CORSConfiguration']['CORSRules'])->toHaveCount($rules)
-                ->and(last($last['CORSConfiguration']['CORSRules'])['AllowedOrigins'])->toBe(['https://hub.example.test']);
+                // First, because the first rule that fits is the one that counts.
+                ->and($last['CORSConfiguration']['CORSRules'][0]['AllowedOrigins'])->toBe(['https://hub.example.test']);
         }
     })->with([
         'beside another site\'s' => [fn () => [new Result(['CORSRules' => [['AllowedOrigins' => ['https://other.test'], 'AllowedMethods' => ['GET']]]]), new Result([])], true, 2],
+        'before a looser one that hides it' => [fn () => [new Result(['CORSRules' => [['AllowedOrigins' => ['*'], 'AllowedMethods' => ['GET', 'PUT']], R2Manager::uploadRule('https://hub.example.test')]]), new Result([])], true, 2],
         'to a bucket with none' => [fn () => [directUploadsRefusal('NoSuchCORSConfiguration', 404), new Result([])], true, 1],
         'not when it is there already' => [fn () => [new Result(['CORSRules' => [R2Manager::uploadRule('https://hub.example.test')]])], false, null],
         'not with a key that may not look' => [fn () => [directUploadsRefusal('AccessDenied', 403)], false, null],

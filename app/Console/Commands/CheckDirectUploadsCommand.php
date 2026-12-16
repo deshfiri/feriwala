@@ -20,7 +20,8 @@ class CheckDirectUploadsCommand extends Command
 
     public function handle(CheckDirectUploads $check): int
     {
-        $result = $check->handle();
+        // A rule just added takes R2 up to half a minute to follow.
+        $result = $check->handle(tries: 12);
 
         if ($result['ok']) {
             $this->components->info('Files go from the browser straight to Cloudflare R2.'.($result['rule_added'] ? ' The bucket\'s rule for it was added.' : ''));

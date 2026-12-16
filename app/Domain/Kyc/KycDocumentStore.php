@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * eventually be called from a template, and §7.5 forbids these files ever being
  * reachable without an authorisation check.
  *
- * Resolves through {@see ManagedStorage::diskForLocal()}: moves to Cloudflare
+ * Kept through {@see ManagedStorage::keep()}: moves to Cloudflare
  * R2 the moment that is configured, but keeps landing on the dedicated `kyc`
  * disk (never the generic shared `private` one) while R2 is off, so existing
  * rows and app-level encryption are untouched. R2 or not, the bytes written

@@ -141,7 +141,7 @@ class ReceiveDirectUploads
      */
     protected function putBack(Request $request, array $receipts, int $mostBytes, int $most, array &$received): void
     {
-        $this->refuseTooMuch($receipts, $mostBytes, $most);
+        $this->refuseTooMuch($request, $receipts, $mostBytes, $most);
 
         $input = $request->request->all();
 
@@ -152,12 +152,16 @@ class ReceiveDirectUploads
                 try {
                     $files[$place] = $received[] = $this->uploads->receive($receipt, self::sessionOf($request), $mostBytes);
                 } catch (DirectUploadRefused $refused) {
-                    throw $this->refusal($field, $place, $refused);
+                    throw $this->refusal($request, $field, $place, $refused);
                 }
             }
 
             unset($input[$field]);
-            $request->files->set($field, array_key_exists('', $files) ? $files[''] : $files);
+
+            // Beside any the browser posted itself, such as an empty one, which
+            // the form has to be able to refuse.
+            $posted = $request->files->all()[$field] ?? [];
+            $request->files->set($field, $files[''] ?? [...array_values($files), ...(is_array($posted) ? array_values($posted) : [])]);
         }
 
         $request->request->replace($input);
@@ -169,43 +173,60 @@ class ReceiveDirectUploads
     }
 
     /**
-     * More than the form takes, or one file named twice: said from the receipts
-     * alone, before any file is fetched.
+     * More than the form takes, one file named twice, or one that was not worth
+     * sending: said from the receipts alone, before any file is fetched.
      *
      * @param  array<string, array<int|string, string>>  $receipts
      *
      * @throws ValidationException
      */
-    protected function refuseTooMuch(array $receipts, int $mostBytes, int $most): void
+    protected function refuseTooMuch(Request $request, array $receipts, int $mostBytes, int $most): void
     {
-        $together = (int) config('uploads.direct.most_megabytes_together') * 1024 * 1024;
+        $mostTogether = DirectUploads::mostTogether($mostBytes);
         $seen = [];
+        $unsent = null;
 
         foreach ($receipts as $field => $found) {
             foreach ($found as $place => $receipt) {
                 $file = $this->uploads->describe($receipt);
 
-                if ($file === null
-                    || isset($seen[$file['key']])
-                    || count($seen) >= $most
-                    || $file['size'] > $mostBytes
-                    || array_sum($seen) + $file['size'] > $together) {
-                    throw $this->refusal($field, $place, new DirectUploadRefused);
+                $refused = match (true) {
+                    $file === null => $this->uploads->refusedBefore($receipt) ?? new DirectUploadRefused,
+                    isset($seen[$file['key']]) => new DirectUploadRefused,
+                    $file['size'] > $mostBytes => new DirectUploadRefused(DirectUploadRefused::TOO_LARGE, intdiv($mostBytes, 1024 * 1024)),
+                    count($seen) >= $most => new DirectUploadRefused(DirectUploadRefused::TOO_MANY, $most),
+                    array_sum($seen) + $file['size'] > $mostTogether => new DirectUploadRefused(DirectUploadRefused::TOO_MUCH, intdiv($mostTogether, 1024 * 1024)),
+                    default => null,
+                };
+
+                // The others of a form that was not sent have no reason of their
+                // own: the one that has is the one to name.
+                if ($refused !== null && $refused->reason !== DirectUploadRefused::NOT_RECEIVED) {
+                    throw $this->refusal($request, $field, $place, $refused);
                 }
 
-                $seen[$file['key']] = $file['size'];
+                $unsent ??= $refused === null ? null : $this->refusal($request, $field, $place, $refused);
+
+                if ($file !== null) {
+                    $seen[$file['key']] = $file['size'];
+                }
             }
+        }
+
+        if ($unsent !== null) {
+            throw $unsent;
         }
     }
 
-    protected function refusal(string $field, int|string $place, DirectUploadRefused $refused): ValidationException
+    protected function refusal(Request $request, string $field, int|string $place, DirectUploadRefused $refused): ValidationException
     {
         return ValidationException::withMessages([
             // On the file and on its field: a form shows one or the other.
             $place === '' ? $field : "{$field}.{$place}" => $refused->getMessage(),
             $field => $refused->getMessage(),
-            // Tells the browser to send its files afresh next time.
-            'uploads' => $refused->getMessage(),
+            // Tells a page's form to send its files afresh next time. Whoever asked
+            // for data sends them afresh anyway, and would count it as an error more.
+            ...($refused->reason === DirectUploadRefused::NOT_RECEIVED && ($request->inertia() || ! $request->expectsJson()) ? ['uploads' => $refused->getMessage()] : []),
         ]);
     }
 }

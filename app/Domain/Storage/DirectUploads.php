@@ -16,6 +16,7 @@ use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Filesystem\FilesystemAdapter;
 use League\Flysystem\StorageAttributes;
+use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
 /**
@@ -46,7 +47,7 @@ class DirectUploads
     public const SETTING = 'storage.r2.direct_uploads';
 
     /** Changes with the way files are sent, so a check of the old way does not count. */
-    private const WAY = '1';
+    private const WAY = '2';
 
     public function __construct(
         protected ManagedStorage $storage,
@@ -71,7 +72,7 @@ class DirectUploads
      * What the last check found, or null when there has been none for this
      * bucket and this site: a check of another bucket says nothing about this one.
      *
-     * @return array{ok: bool, sized: bool, reason: string|null, checked_at: string}|null
+     * @return array{ok: bool, sized: bool, reason: string|null, rule_added: bool, checked_at: string}|null `reason` is one of {@see CheckDirectUploads}'s words
      */
     public function lastCheck(): ?array
     {
@@ -82,6 +83,7 @@ class DirectUploads
                 'ok' => (bool) ($check['ok'] ?? false),
                 'sized' => (bool) ($check['sized'] ?? false),
                 'reason' => $check['reason'] ?? null,
+                'rule_added' => (bool) ($check['rule_added'] ?? false),
                 'checked_at' => (string) ($check['checked_at'] ?? ''),
             ]
             : null;
@@ -101,10 +103,55 @@ class DirectUploads
         return ($url['scheme'] ?? 'https').'://'.($url['host'] ?? 'localhost').(isset($url['port']) ? ':'.$url['port'] : '');
     }
 
-    /** Whether a file of this type may wait in the bucket. */
-    public static function takes(string $type): bool
+    /**
+     * The type a file waits in the bucket under, or null when its kind may not:
+     * what the browser says it is, or, for a name some phones and programs make
+     * up or leave out (`image/jpg`), what its ending says. Only a label: the file
+     * is judged by its own bytes when the form arrives.
+     *
+     * @param  bool  $staff  whether the form is in the admin panel, some of which take documents
+     */
+    public static function typeOf(string $name, string $said, bool $staff = false): ?string
     {
-        return in_array(strtolower($type), (array) config('uploads.direct.types'), true);
+        $taken = [...(array) config('uploads.direct.types'), ...($staff ? (array) config('uploads.direct.staff_types') : [])];
+        $said = strtolower(trim($said));
+
+        $could = [
+            $said,
+            ...(in_array($said, ['image/jpg', 'image/pjpeg'], true) ? ['image/jpeg'] : []),
+            ...MimeTypes::getDefault()->getMimeTypes(strtolower(pathinfo($name, PATHINFO_EXTENSION))),
+        ];
+
+        return array_values(array_intersect($could, $taken))[0] ?? null;
+    }
+
+    /**
+     * The most bytes the files of one form come to together. A form that takes a
+     * larger single file takes that one.
+     */
+    public static function mostTogether(int $mostBytes): int
+    {
+        return max($mostBytes, (int) config('uploads.direct.most_megabytes_together') * 1024 * 1024);
+    }
+
+    /**
+     * What a form carries in the place of a file that is not worth sending: sealed
+     * like a receipt, it says why, so the form is refused on that field in the same
+     * way as any other, without the file having travelled anywhere.
+     */
+    public function refuse(?DirectUploadRefused $why): string
+    {
+        return self::PREFIX.$this->encrypter->encryptString((string) json_encode(
+            $why === null ? ['refused' => DirectUploadRefused::NOT_RECEIVED] : ['refused' => $why->reason, 'most' => $why->most],
+        ));
+    }
+
+    /** Why this receipt's file was never sent, or null for a receipt of one that was. */
+    public function refusedBefore(string $receipt): ?DirectUploadRefused
+    {
+        $said = $this->unseal($receipt);
+
+        return isset($said['refused']) ? DirectUploadRefused::known($said['refused'], $said['most'] ?? null) : null;
     }
 
     /**
@@ -274,19 +321,27 @@ class DirectUploads
      */
     protected function open(string $receipt): ?array
     {
-        try {
-            $ticket = json_decode($this->encrypter->decryptString(substr($receipt, strlen(self::PREFIX))), true);
-        } catch (DecryptException) {
-            return null;
-        }
+        $ticket = $this->unseal($receipt);
 
-        return is_array($ticket)
+        return $ticket !== null
             && is_string($ticket['key'] ?? null) && str_starts_with($ticket['key'], self::folder().'/')
             && is_string($ticket['name'] ?? null) && is_string($ticket['type'] ?? null)
             && is_int($ticket['size'] ?? null) && $ticket['size'] > 0
             && is_string($ticket['session'] ?? null) && is_int($ticket['until'] ?? null)
                 ? ['key' => $ticket['key'], 'name' => $ticket['name'], 'type' => $ticket['type'], 'size' => $ticket['size'], 'session' => $ticket['session'], 'until' => $ticket['until']]
                 : null;
+    }
+
+    /** @return array<array-key, mixed>|null what a receipt holds; null when Banij did not seal it */
+    protected function unseal(string $receipt): ?array
+    {
+        try {
+            $held = json_decode($this->encrypter->decryptString(substr($receipt, strlen(self::PREFIX))), true);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return is_array($held) ? $held : null;
     }
 
     protected function bucket(): Filesystem

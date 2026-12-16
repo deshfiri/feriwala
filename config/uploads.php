@@ -24,8 +24,9 @@ return [
         'claim_hours' => 6,
         'claims' => 5,
 
-        // The most one form's files come to together: they are read back and
-        // checked while the form is answered.
+        // The most one form's files come to together, or its one file when the
+        // form takes a larger one: they are read back and checked while the form
+        // is answered.
         'most_megabytes_together' => 300,
 
         // A file no form ever named is deleted after this: later than it could
@@ -36,13 +37,17 @@ return [
          * What may wait in the bucket, whose public address serves anything
          * whose name is known: the pictures, videos and documents the forms
          * take. Never a page or a script, which could be shown to somebody as
-         * Banij's own. Another type goes to the form the usual way.
+         * Banij's own. A file of another kind is not sent.
          */
         'types' => [
             'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
             'image/x-icon', 'image/vnd.microsoft.icon',
             'video/mp4', 'video/webm', 'video/quicktime', 'video/ogg',
             'application/pdf',
+        ],
+
+        // And on the admin panel's forms, which take these for a product.
+        'staff_types' => [
             'application/msword',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'application/vnd.ms-excel',

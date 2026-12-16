@@ -39,7 +39,7 @@ class CheckDirectUploads
     private const OK = 'ok';
 
     /** The bucket does not let this site's pages send files. */
-    private const NOT_ALLOWED = 'not_allowed';
+    public const NOT_ALLOWED = 'not_allowed';
 
     /** R2 did not do one of the things straight uploads rest on. */
     private const NOT_ACCEPTED = 'not_accepted';
@@ -61,12 +61,13 @@ class CheckDirectUploads
 
     /**
      * @param  int  $waitSeconds  between tries after the rule was added: R2 takes a moment to follow it
+     * @param  int  $tries  how many
      * @return array{ok: bool, reason: string|null, rule_added: bool}
      */
-    public function handle(int $waitSeconds = 3): array
+    public function handle(int $waitSeconds = 3, int $tries = 5): array
     {
         if (! $this->r2Settings->isAvailable()) {
-            return ['ok' => false, 'reason' => $this->say('r2_off'), 'rule_added' => false];
+            return ['ok' => false, 'reason' => self::say('r2_off'), 'rule_added' => false];
         }
 
         $origin = DirectUploads::origin();
@@ -76,7 +77,7 @@ class CheckDirectUploads
         if ($outcome === self::NOT_ALLOWED) {
             $added = $this->r2->allowUploadsFrom($this->r2Settings->toR2ManagerCredentials(), $origin);
 
-            for ($try = 0; $added && $outcome !== self::OK && $try < 5; $try++) {
+            for ($try = 0; $added && $outcome !== self::OK && $try < $tries; $try++) {
                 if ($waitSeconds > 0) {
                     sleep($waitSeconds);
                 }
@@ -85,8 +86,6 @@ class CheckDirectUploads
             }
         }
 
-        $reason = $outcome === self::OK ? null : $this->say($outcome);
-
         // R2 could not be asked just now: what was seen of this bucket stands.
         if ($outcome !== self::UNREACHABLE || ! $this->uploads->isReady()) {
             $this->settings->define(DirectUploads::SETTING, 'storage', SettingType::Json, label: 'Files go from the browser straight to R2');
@@ -94,12 +93,14 @@ class CheckDirectUploads
                 'for' => $this->uploads->subject(),
                 'ok' => $outcome === self::OK,
                 'sized' => $sized,
-                'reason' => $reason,
+                // The word for it, not the sentence: it is read in the reader's language.
+                'reason' => $outcome === self::OK ? null : $outcome,
+                'rule_added' => $added,
                 'checked_at' => now()->toIso8601String(),
             ]);
         }
 
-        return ['ok' => $this->uploads->isReady(), 'reason' => $reason, 'rule_added' => $added];
+        return ['ok' => $this->uploads->isReady(), 'reason' => self::say($outcome, $added), 'rule_added' => $added];
     }
 
     /**
@@ -140,7 +141,7 @@ class CheckDirectUploads
                 return self::UNREACHABLE;
             }
 
-            if (! $leave->successful() || ! $this->permits($leave, $origin)) {
+            if (! $leave->successful() || ! $this->permits($leave, $origin) || ! $this->grants($leave, array_keys($address['headers']))) {
                 return self::NOT_ALLOWED;
             }
 
@@ -213,14 +214,35 @@ class CheckDirectUploads
         return $allowed === '*' || rtrim($allowed, '/') === $origin;
     }
 
+    /**
+     * Whether what was asked first gives leave for the rest, as a browser reads
+     * it: to send a file, with these headers.
+     *
+     * @param  list<string>  $headers
+     */
+    protected function grants(Response $answer, array $headers): bool
+    {
+        $words = fn (string $header): array => array_map(fn (string $word) => strtolower(trim($word)), explode(',', (string) $answer->header($header)));
+        $methods = $words('Access-Control-Allow-Methods');
+        $allowed = $words('Access-Control-Allow-Headers');
+
+        return array_intersect(['put', '*'], $methods) !== []
+            && (in_array('*', $allowed, true) || array_diff(array_map(strtolower(...), $headers), $allowed) === []);
+    }
+
     /** Logged without the signed address, which holds the R2 key's ID. */
     protected function note(Throwable $exception): void
     {
         report(new RuntimeException('Checking straight uploads to R2 failed: '.class_basename($exception).': '.Str::limit(Str::before($exception->getMessage(), '?'), 300)));
     }
 
-    protected function say(string $reason): string
+    /** What a check found, in the reader's language; null when there is nothing to say. */
+    public static function say(?string $outcome, bool $ruleAdded = false): ?string
     {
-        return trans_choice("uploads.check.{$reason}", 1);
+        return match ($outcome) {
+            null, self::OK => null,
+            self::NOT_ALLOWED => trans_choice($ruleAdded ? 'uploads.check.rule_added' : 'uploads.check.not_allowed', 1),
+            default => trans_choice("uploads.check.{$outcome}", 1),
+        };
     }
 }
