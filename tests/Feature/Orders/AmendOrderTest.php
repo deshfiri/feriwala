@@ -7,6 +7,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\DeliveryChargeSettings;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
@@ -18,10 +19,14 @@ use App\Domain\Inventory\StockAllocations;
 use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
+use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
+use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -409,6 +414,61 @@ describe('prices and money', function () {
             ->and($payment->refresh()->amount->toDecimal())->toBe('5200.00')
             ->and($order->refresh()->total->toDecimal())->toBe('2600.00');
     });
+
+    it('asks for both when part of an order made smaller comes back before its difference is refunded (D75)', function (bool $approved) {
+        $order = amendOrderPlace(3, 'online');
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(6)])->save();
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 2)]));
+        $edit = RefundRequest::query()->where('payment_id', $payment->id)->sole();
+        if ($approved) {
+            $edit->transitionTo(RefundStatus::Approved)->save();
+        }
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            responsibility: ChargeResponsibility::Banij,
+            keptQuantities: [$order->items()->sole()->public_id => 1],
+        ));
+
+        // ৳2,600 for the edit and ৳2,600 for what was not kept, once each.
+        $open = RefundRequest::query()->where('payment_id', $payment->id)->whereIn('status', ['requested', 'approved'])->orderBy('id')->get();
+        expect($open->map(fn (RefundRequest $refund) => $refund->amount->toDecimal())->all())->toBe($approved ? ['2600.00', '2600.00'] : ['5200.00'])
+            ->and($edit->refresh()->status)->toBe($approved ? RefundStatus::Approved : RefundStatus::Rejected);
+    })->with(['approved already' => true, 'nobody has decided it' => false]);
+
+    it('pays the Partner for what is left of the order once the difference is decided (D75)', function (RefundStatus $decided) {
+        $order = amendOrderPlace(2, 'online');
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(6)])->save();
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 1)]));
+
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped, OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::Delivered] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'test'), OrderStatusChangeSource::Staff);
+        }
+
+        $profit = fn () => app(SettleStorefrontProfit::class)->sync($order->refresh());
+        expect($profit()->status_reason)->toBe('refund_open');
+
+        $refund = RefundRequest::query()->where('payment_id', $payment->id)->sole();
+        if ($decided === RefundStatus::Processed) {
+            $refund->transitionTo(RefundStatus::Approved)->save();
+            // Turned down by the gateway, it is still to be given back: the profit goes on waiting.
+            $refund->transitionTo(RefundStatus::Failed)->save();
+            expect($profit()->status_reason)->toBe('refund_open');
+        }
+        $refund->transitionTo($decided)->save();
+
+        // Never "the amount collected does not match": the difference was never part of the sale.
+        expect($profit()->status_reason)->not->toBe('collection_mismatch')->not->toBe('refund_open');
+    })->with(['given back' => RefundStatus::Processed, 'refused' => RefundStatus::Rejected]);
 });
 
 describe('the rules around it', function () {

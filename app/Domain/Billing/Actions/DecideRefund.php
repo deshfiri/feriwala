@@ -4,8 +4,12 @@ namespace App\Domain\Billing\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Enums\Refundability;
 use App\Domain\Billing\Enums\RefundStatus;
+use App\Domain\Billing\Exceptions\RefundRefused;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Billing\RefundabilityPolicy;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Notification\Actions\NotifyRequesterOfDecision;
@@ -28,11 +32,16 @@ use InvalidArgumentException;
  * and the decision the account can be activated, and a package fee that was
  * refundable on Monday is not on Wednesday. Trusting the request would pay out
  * against a rule that had already stopped applying.
+ *
+ * Money a customer paid for an order is not judged by that rule (D75): it is owed
+ * because of what happened to the order, which was settled when the request was
+ * opened. What is checked again is that the money arrived at Banij and is still there.
  */
 class DecideRefund
 {
     public function __construct(
         protected RefundabilityPolicy $policy,
+        protected RefundableAmount $refundable,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -44,6 +53,12 @@ class DecideRefund
     {
         $decided = $this->database->transaction(function () use ($request, $by, $note) {
             $locked = $this->lock($request);
+
+            if ($locked->allocation_type->isOrderMoney() && $locked->refundability === Refundability::Always) {
+                $this->checkStillThere($locked);
+
+                return $this->settle($locked, RefundStatus::Approved, $by, $note, 'billing.refund_approved');
+            }
 
             // Re-checked here, inside the lock, against the state as it is now.
             $eligibility = $this->policy->evaluate(
@@ -66,9 +81,36 @@ class DecideRefund
     }
 
     /**
+     * The money is Banij's to give back, and this much of it is left.
+     *
      * @throws InvalidArgumentException
      */
-    public function reject(RefundRequest $request, User $by, string $note): RefundRequest
+    protected function checkStillThere(RefundRequest $request): void
+    {
+        // Locked: two requests on one payment never both take the last of it.
+        $payment = $request->payment()->lockForUpdate()->firstOrFail();
+
+        if ($payment->isPartnerOwned()) {
+            throw new InvalidArgumentException(RefundRefused::partnerOwnedPayment()->getMessage());
+        }
+
+        if (! $payment->status->isSettled() && $payment->status !== PaymentStatus::PartiallyRefunded) {
+            throw new InvalidArgumentException(RefundRefused::notSettled($payment->status->label())->getMessage());
+        }
+
+        $remaining = $this->refundable->handle($payment, excluding: $request);
+
+        if ($request->amount->greaterThan($remaining)) {
+            throw new InvalidArgumentException(RefundRefused::exceedsRemaining($request->amount, $remaining)->getMessage());
+        }
+    }
+
+    /**
+     * @param  bool  $withdrawing  an approval is taken back, rather than a request refused
+     *
+     * @throws InvalidArgumentException
+     */
+    public function reject(RefundRequest $request, User $by, string $note, bool $withdrawing = false): RefundRequest
     {
         if (trim($note) === '') {
             // A refusal with no explanation is the one a chargeback dispute
@@ -78,7 +120,7 @@ class DecideRefund
 
         $decided = $this->database->transaction(
             fn () => $this->settle(
-                $this->lock($request),
+                $this->lock($request, $withdrawing),
                 RefundStatus::Rejected,
                 $by,
                 $note,
@@ -117,16 +159,19 @@ class DecideRefund
             [
                 'audience' => $isStaff ? 'staff' : 'account',
                 'payment' => $decided->payment->public_id,
+                'refund' => $decided->public_id,
             ],
         );
     }
 
-    protected function lock(RefundRequest $request): RefundRequest
+    protected function lock(RefundRequest $request, bool $withdrawing = false): RefundRequest
     {
         /** @var RefundRequest $locked */
         $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
 
-        if (! $locked->isOpen()) {
+        // An approval nobody has sent yet, or that the gateway turned down, can be taken
+        // back (D75), by somebody who means to: never by a decision made at the same time.
+        if (! ($withdrawing ? $locked->canBeRejected() && ! $locked->isOpen() : $locked->isOpen())) {
             // Two administrators deciding at once: one wins, and the loser is
             // told rather than silently overwriting a decision already taken.
             throw new InvalidArgumentException(

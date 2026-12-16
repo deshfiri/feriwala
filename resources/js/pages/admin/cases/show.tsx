@@ -17,6 +17,7 @@ import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import WaitingRefundsNotice from '@/components/refunds/waiting-refunds-notice';
 import SectionCard from '@/components/section-card';
 import SectionTabs from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
@@ -98,6 +99,8 @@ export default function AdminCase(props: AdminCaseProps) {
                         <p>{warning.text}</p>
                     </Notice>
                 ))}
+
+                <WaitingRefundsNotice refunds={props.waiting_refunds} />
 
                 <section
                     aria-label={t('cases.next_steps')}

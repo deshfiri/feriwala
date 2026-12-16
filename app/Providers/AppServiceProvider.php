@@ -10,6 +10,7 @@ use App\Domain\Courier\Events\SteadfastStatusNeedsReview;
 use App\Domain\Health\Listeners\RecordWorkerHeartbeat;
 use App\Domain\Notification\Listeners\BroadcastStoredNotification;
 use App\Domain\Notification\MailSettings;
+use App\Domain\Order\Actions\SyncCancelledOrderRefund;
 use App\Domain\Order\Actions\SyncReturnRefund;
 use App\Domain\Order\Actions\SyncUndeliveredRefund;
 use App\Domain\Settings\SettingsRepository;
@@ -145,6 +146,8 @@ class AppServiceProvider extends ServiceProvider
                 app(SyncReturnRefund::class)->handle($refund);
                 // An undelivered order refunded at its customer's request (D56).
                 app(SyncUndeliveredRefund::class)->handle($refund);
+                // A cancelled order whose customer has all their money back (D75).
+                app(SyncCancelledOrderRefund::class)->handle($refund);
             }
         });
     }

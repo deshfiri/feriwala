@@ -407,7 +407,20 @@ class SslCommerzGateway extends Gateway
             'refund_remarks' => $intent->reason,
             'refe_id' => $intent->reference,
             'format' => 'json',
-        ]);
+        ], instructing: true);
+
+        // Answered, and not carried out: the account, its credentials or the request was
+        // refused before the refund was looked at. It can be put right and sent again, or
+        // given back another way; leaving it "unanswered" allowed neither.
+        $connect = (string) $body['APIConnect'];
+
+        if ($connect !== 'DONE') {
+            return RefundResult::failed(
+                error: 'SSLCommerz refused the request ('.$connect.'). Check the store and its refund access there.',
+                errorCode: $connect,
+                raw: $body,
+            );
+        }
 
         $status = mb_strtolower((string) ($body['status'] ?? ''));
 
@@ -498,14 +511,22 @@ class SslCommerzGateway extends Gateway
      * rather than being read as a refusal, because "your refund failed" and "we
      * could not ask" are not the same thing to say about somebody's money.
      *
+     * An instruction is another matter: one SSLCommerz says it did not take was not
+     * carried out, which is an answer, so `instructing` hands that back.
+     *
      * @param  array<string, string>  $query
      * @return array<string, mixed>
      */
-    protected function query(array $query): array
+    protected function query(array $query, bool $instructing = false): array
     {
-        $response = $this->http
-            ->timeout(20)
-            ->get($this->host().'/validator/api/merchantTransIDvalidationAPI.php', $query);
+        try {
+            $response = $this->http
+                ->timeout(20)
+                ->get($this->host().'/validator/api/merchantTransIDvalidationAPI.php', $query);
+        } catch (ConnectionException) {
+            // Never the message: it carries the address, and the password with it (§42).
+            throw GatewayUnavailable::forGateway($this->name(), 'connection failed');
+        }
 
         if ($response->failed()) {
             throw GatewayUnavailable::forGateway($this->name(), 'HTTP '.$response->status());
@@ -523,6 +544,10 @@ class SslCommerzGateway extends Gateway
                 'parameters' => array_keys($query),
                 'api_connect' => $connect,
             ]);
+
+            if ($instructing && in_array($connect, ['INVALID_REQUEST', 'FAILED', 'INACTIVE'], true)) {
+                return $body;
+            }
 
             throw GatewayUnavailable::forGateway(
                 $this->name(),

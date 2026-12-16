@@ -68,6 +68,7 @@ use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
+use App\Domain\Order\Queries\RefundBook;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
@@ -700,6 +701,7 @@ class OrderController extends Controller
             // What the "Update delivery status" button at the top of the page opens
             // with, and an undelivered order's send-again or refund choices (D55,
             // D56), once the order has gone out.
+            'waiting_refunds' => app(RefundBook::class)->waitingOn($record, $actor),
             'delivery_settlement' => $record->delivery_status === OrderDeliveryStatus::NotShipped
                 ? null
                 : app(OrderDeliveryPanel::class)->for($record, $actor),

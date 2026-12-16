@@ -30,6 +30,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 /**
  * The platform's returns desk (§18.2, §19.1, §26.3, P6-12).
@@ -280,10 +281,13 @@ class OrderReturnController extends Controller
             throw ValidationException::withMessages(['refund' => __('returns.admin.refused.refund_not_waiting')]);
         }
 
-        if ($approve) {
-            $this->refundDecisions->approve($refund, $actor, $validated['note'] ?? null);
-        } else {
-            $this->refundDecisions->reject($refund, $actor, (string) $validated['note']);
+        try {
+            $approve
+                ? $this->refundDecisions->approve($refund, $actor, $validated['note'] ?? null)
+                : $this->refundDecisions->reject($refund, $actor, (string) $validated['note']);
+        } catch (InvalidArgumentException $refused) {
+            // `case` is where the case workspace shows it, `refund` the older page.
+            throw ValidationException::withMessages(['refund' => $refused->getMessage(), 'case' => $refused->getMessage()]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __($approve ? 'returns.admin.flash.refund_approved' : 'returns.admin.flash.refund_rejected')]);

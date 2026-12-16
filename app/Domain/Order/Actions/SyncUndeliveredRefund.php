@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Models\User;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
@@ -40,18 +41,28 @@ class SyncUndeliveredRefund
     public function handle(RefundRequest $refund): void
     {
         /** @var OrderUndeliveredRefund|null $row */
-        $row = OrderUndeliveredRefund::query()->where('refund_request_id', $refund->id)->lockForUpdate()->first();
+        $row = OrderUndeliveredRefund::forRequest($refund);
 
         if ($row === null) {
             return;
         }
 
-        $status = match ($refund->status) {
-            RefundStatus::Processed => UndeliveredRefundStatus::Completed,
-            RefundStatus::Rejected => UndeliveredRefundStatus::Rejected,
-            RefundStatus::Failed => UndeliveredRefundStatus::Failed,
-            default => UndeliveredRefundStatus::Requested,
+        /** @var OrderUndeliveredRefund $row */
+        $row = OrderUndeliveredRefund::query()->lockForUpdate()->findOrFail($row->id);
+
+        // Paid in several payments, it has a request for each (D71): the order follows
+        // all of them, and is over only when the last one is.
+        $requests = $row->allRequests();
+        $returned = $requests->filter(fn (RefundRequest $request) => $request->status === RefundStatus::Processed);
+        $open = fn (RefundStatus $status) => $requests->contains(fn (RefundRequest $request) => $request->status === $status);
+
+        $status = match (true) {
+            $open(RefundStatus::Requested), $open(RefundStatus::Approved) => UndeliveredRefundStatus::Requested,
+            $open(RefundStatus::Failed) => UndeliveredRefundStatus::Failed,
+            $returned->isNotEmpty() => UndeliveredRefundStatus::Completed,
+            default => UndeliveredRefundStatus::Rejected,
         };
+        $amount = $returned->reduce(fn (Money $sum, RefundRequest $request) => $sum->plus($request->amount), Money::zero($row->amount->currency));
 
         if ($row->status === $status) {
             return;
@@ -69,7 +80,7 @@ class SyncUndeliveredRefund
         $actor = $refund->decided_by !== null ? User::query()->find($refund->decided_by) : $row->actor;
 
         if ($status === UndeliveredRefundStatus::Completed) {
-            $reason = __('undelivered.history.refunded', ['amount' => $row->amount->toDecimal()]);
+            $reason = __('undelivered.history.refunded', ['amount' => $amount->toDecimal()]);
 
             foreach ($this->outcomes->path($order->delivery_status, OrderDeliveryStatus::Refunded) as $step) {
                 $this->advance->handle($order->refresh(), $step, $actor, $reason);
@@ -86,7 +97,7 @@ class SyncUndeliveredRefund
                 'order' => $order->reference,
                 'refund' => $refund->public_id,
                 'status' => $status->value,
-                'amount' => $row->amount->toDecimal(),
+                'amount' => ($status === UndeliveredRefundStatus::Completed ? $amount : $row->amount)->toDecimal(),
             ],
             module: 'order',
         ));

@@ -120,13 +120,13 @@ it('sends a partner\'s return decision to their own order screen', function () {
     );
 });
 
-it('sends a refund decision to the requester\'s own receipt, or to payments for the staff member who raised it', function () {
+it('sends a refund decision to the requester\'s own receipt, or to the refund itself for the staff member who raised it', function () {
     $partner = decisionNotificationPartner();
     $staff = testPlatformStaff(PlatformRole::PaymentManager);
     $notify = app(NotifyRequesterOfDecision::class);
 
     $notify->handle($partner, RequestDecided::REFUND, true, 'refund-1', 'RFD-1', ['audience' => 'account', 'payment' => 'pay-1']);
-    $notify->handle($staff, RequestDecided::REFUND, false, 'refund-2', 'RFD-2', ['audience' => 'staff', 'payment' => 'pay-2']);
+    $notify->handle($staff, RequestDecided::REFUND, false, 'refund-2', 'RFD-2', ['audience' => 'staff', 'payment' => 'pay-2', 'refund' => 'refund-2']);
 
     $this->actingAs($partner)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('notifications.0.title', 'Your refund request was approved')
@@ -135,7 +135,7 @@ it('sends a refund decision to the requester\'s own receipt, or to payments for 
 
     $this->actingAs($staff)->get(route('admin.dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('notifications.0.title', 'Your refund request was not approved')
-        ->where('notifications.0.href', route('admin.payments.index')),
+        ->where('notifications.0.href', route('admin.refunds.show', 'refund-2')),
     );
 });
 

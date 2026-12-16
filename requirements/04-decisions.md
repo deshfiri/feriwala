@@ -3192,3 +3192,18 @@ Files were kept on R2 already (D66), but each one travelled through the server t
 - **One refund for one count.** Receiving the parcel confirms the same count again and no longer asks for a second refund (D67).
 - **In bulk** such an order is refused, with the reason: what was kept is counted item by item.
 - D65's "recorded without kept quantities" keeps its meaning for the delivery and return charges only. The order page no longer saves a partial delivery without them.
+
+## D75 — Refunds have a screen: decided, then given back (2026-12-16) — **amends D17, D56 and D67**
+
+**Project Owner:** "yes build the refund approval screen next". A refund opened by a partial delivery, a failed delivery or a change to a paid order could be approved nowhere. The customer was not refunded, and the Partner's profit on what was kept waited for ever. A return's refund could be approved on its case, but then sent from nowhere.
+
+- **Partner Finance → Refunds** lists every refund asked for, with what it is for, the order, the payment and the customer. Staff with `payment.view` read it. Those who may are told when a new one waits, and the order and its return case lead to it.
+- **Two steps.** Approving (`payment.approve`) or rejecting with a reason (`payment.reject`) moves no money. An approval can be taken back until the money is sent, or after the gateway turned it down. Giving it back needs `payment.reverse_transaction`, a fresh password and two-factor, as before.
+- **What a customer paid for an order is not judged by the rule on fees (D17).** That rule says by default that nothing may be refunded, so it refused every one of these. Such a refund is owed because of what happened to the order. Approving checks that the money arrived at Banij and that this much of it is left. Fees and top-ups follow D17 as before.
+- **Sent by whoever took the money**, where they take refund instructions: today SSLCommerz, and the wallet for what was paid from it.
+- **By hand where they do not** (EPS today), or where the gateway turned it down: staff give the money back themselves, then record how, with the transaction number if there is one. One transaction number belongs to one refund. From then on it counts exactly as one the gateway confirmed.
+- **Never twice.** While a gateway has a refund, it can be neither sent again nor recorded by hand. One it turned down and then took is followed up like any other. An answer that refuses the request outright counts as turned down, so it can be given back another way; no answer at all does not. A wallet is credited once for one refund, whatever stopped half way.
+- **A cancelled paid order opens its refund.** Until now a storefront customer was told their payment would be refunded and nothing was opened. The order is Refunded once all of it is back. `refunds:missing` lists the orders cancelled before this; it opens a request only for those named, and moves no money. One refused by mistake can be asked for again from its own page.
+- **An undelivered order paid in several payments** (D71) follows all its refunds, and ends only with the last. While one the gateway turned down can still be paid, the order can be neither sent again nor refunded again. Its parcel can still be received after the refund.
+- **A paid order made smaller** (D38): once the difference is given back or refused, the Partner's profit on the rest is paid. If part of the order comes back while nobody has decided that difference, the two are asked for as one.
+- Who sent or recorded it is kept on the refund, beside who approved it.
