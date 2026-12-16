@@ -11,6 +11,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\UndeliveredRefundStatus;
@@ -21,6 +22,7 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -148,7 +150,7 @@ class RequestUndeliveredRefund
 
     protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason): RefundRequest
     {
-        return RefundRequest::create([
+        $refund = RefundRequest::create([
             'payment_id' => $payment->id,
             'business_account_id' => $payment->business_account_id,
             // "Send my stock to me" paid only its delivery charge (2026-12-15).
@@ -164,6 +166,10 @@ class RequestUndeliveredRefund
             'reason' => __('undelivered.refund_reason', ['order' => $order->reference, 'reason' => $reason]),
             'requested_by' => $actor->id,
         ]);
+
+        DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));
+
+        return $refund;
     }
 
     /**

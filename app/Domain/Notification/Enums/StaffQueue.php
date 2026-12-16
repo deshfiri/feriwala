@@ -159,7 +159,7 @@ enum StaffQueue: string
             self::OrderReturn => route('admin.cases.index', ['type' => 'return']),
             self::ExchangeCase => route('admin.cases.index', ['type' => 'exchange']),
             self::DamageCase => route('admin.cases.index', ['type' => 'damage']),
-            self::RefundRequest => route('admin.payments.index'),
+            self::RefundRequest => route('admin.refunds.index', ['status' => 'requested']),
             self::WebsiteRequest => route('admin.websites.index'),
             self::AccountDeletion, self::SupplierDeletion => route('admin.deletions.index'),
         };

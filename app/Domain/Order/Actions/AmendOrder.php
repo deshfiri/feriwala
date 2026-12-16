@@ -25,6 +25,7 @@ use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerLotWarehouseScope;
 use App\Domain\Inventory\Queries\PartnerStockSingleWarehouse;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Actions\Concerns\RecordsOrderAmendment;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\RevisableOrderState;
@@ -63,6 +64,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -762,6 +764,8 @@ class AmendOrder
                 'reason' => sprintf('Order %s revised (revision %d): the total fell by %s.', $order->reference, $revision->revision_number, $difference->toDecimal()),
                 'requested_by' => $actor->id,
             ]);
+
+            DB::afterCommit(fn () => StaffQueue::RefundRequest->announce($refund));
 
             $this->adjust($revision, RevisionAdjustmentKind::RefundRequest, $difference, $direction, $refund, ['payment' => $payment->public_id]);
 

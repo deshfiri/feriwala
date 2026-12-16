@@ -122,6 +122,7 @@ import { index as adminPartnerPayables } from '@/routes/admin/partner-payables';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
 import { index as paymentLog } from '@/routes/admin/payments';
+import { index as adminRefunds } from '@/routes/admin/refunds';
 import { index as referralCommissions } from '@/routes/admin/referral-commissions';
 import { index as referralSettings } from '@/routes/admin/referral-settings';
 import { index as adminCases } from '@/routes/admin/cases';
@@ -692,6 +693,11 @@ export function useNavigation(): {
                       title: t('nav.payments'),
                       href: paymentLog(),
                       icon: CreditCard,
+                  },
+                  {
+                      title: t('refunds.nav'),
+                      href: adminRefunds(),
+                      icon: Undo2,
                   },
               ]
             : []),

@@ -3176,3 +3176,14 @@ Files were kept on R2 already (D66), but each one travelled through the server t
 **The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. `storage:direct-uploads` finds out by sending a small picture of its own the whole way, and by trying what R2 must refuse (another type, another length, a file changed after it was read). It judges the bucket's answer as a browser does. It runs after every deploy, whenever Storage settings are saved, every hour until it succeeds and daily after that. It adds the rule before the rules the bucket has, where Banij's R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before, and are not kept there.
 
 **Also put right:** staff reviewing a vendor's batch now see its pictures. They were given an address only the vendor could open.
+
+## D75 — Refunds have a screen: decided, then given back (2026-12-16) — **amends D17, D56 and D67**
+
+**Project Owner:** "yes build the refund approval screen next". A refund opened by a partial delivery, a failed delivery or a change to a paid order could be approved nowhere. The customer was not refunded, and the Partner's profit on what was kept waited for ever. A return's refund could be approved on its case, but then sent from nowhere.
+
+- **Partner Finance → Refunds** lists every refund asked for, with what it is for, the order, the payment and the customer. Staff with `payment.view` read it. Those who may are told when a new one waits, and the order and its return case lead to it.
+- **Two steps.** Approving (`payment.approve`) or rejecting with a reason (`payment.reject`) moves no money and cannot be changed afterwards. Giving it back needs `payment.reverse_transaction`, a fresh password and two-factor, as before.
+- **What a customer paid for an order is not judged by the rule on fees (D17).** That rule says by default that nothing may be refunded, so it refused every one of these. Such a refund is owed because of what happened to the order. Approving checks that the money arrived at Banij and that this much of it is left. Fees and top-ups follow D17 as before.
+- **Sent by whoever took the money**, where they take refund instructions: today SSLCommerz, and the wallet for what was paid from it.
+- **By hand where they do not** (EPS today), or where the gateway turned it down: staff give the money back themselves, then record how, with the transaction number if there is one. It is refused while the gateway still has the refund, and one transaction number belongs to one refund. From then on it counts exactly as one the gateway confirmed.
+- Who sent or recorded it is kept on the refund, beside who approved it.

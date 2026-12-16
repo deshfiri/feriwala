@@ -9,6 +9,8 @@ import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
+import type { WaitingRefund } from '@/components/refunds/types';
+import WaitingRefundsNotice from '@/components/refunds/waiting-refunds-notice';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
@@ -267,6 +269,8 @@ type Props = {
     delivery_settlement?:
         | (DeliveryPanel & { undelivered?: UndeliveredOrder | null })
         | null;
+    /** Refunds of this order that wait to be decided or given back (D75). */
+    waiting_refunds?: WaitingRefund[];
 };
 
 const controlClass =
@@ -290,6 +294,7 @@ export default function AdminOrder({
     order_steps = null,
     revision = null,
     delivery_settlement = null,
+    waiting_refunds,
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
@@ -438,6 +443,8 @@ export default function AdminOrder({
                         </p>
                     </Notice>
                 )}
+
+                <WaitingRefundsNotice refunds={waiting_refunds} />
 
                 {order.payment?.reconciliation_reason && (
                     <Notice
