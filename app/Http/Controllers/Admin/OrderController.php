@@ -911,13 +911,17 @@ class OrderController extends Controller
         // recorded (D74), and then it is short only of what the kept units come to.
         $uncounted = OrderDeliveryOutcome::awaitsCount($record);
         $collected = $uncounted ? null : $profit?->collected_amount;
-        $short = $outcome?->outcome === DeliveryOutcome::PartiallyDelivered
-            ? $outcome->cod_adjustment_amount
-            : ($collected === null ? null : $record->total->minus($collected));
+        $short = match (true) {
+            $collected === null => null,
+            // Nothing was sold: only the delivery was there to be paid for.
+            $outcome?->nothingKept() === true => $outcome->original_delivery_charge->minus($collected),
+            $outcome?->outcome === DeliveryOutcome::PartiallyDelivered => $outcome->cod_adjustment_amount,
+            default => $record->total->minus($collected),
+        };
 
         return [
             'collected' => $collected?->jsonSerialize(),
-            'short_by' => $collected !== null && $short?->isPositive() === true ? $short->jsonSerialize() : null,
+            'short_by' => $short?->isPositive() === true ? $short->jsonSerialize() : null,
             'confirmed_by' => $profit?->cod_confirmed_by !== null ? User::query()->whereKey($profit->cod_confirmed_by)->value('name') : null,
             'reason' => $outcome?->hasApprovedCodAdjustment() ? $outcome->adjustment_reason : null,
             'can_edit' => $mayRecord && $refusal === null,

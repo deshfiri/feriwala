@@ -66,6 +66,7 @@ use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Data\ReturnSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\DispatchGate;
+use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
@@ -99,6 +100,7 @@ use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
 use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Order\Queries\ExchangeProfitReview;
+use App\Domain\Order\Queries\PaidBeforeCount;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -1838,9 +1840,7 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         $wallet = websiteTestWallet($this->account, '0.00');
         $replacement = exShip($case = exDearerCase(), cod: '800.00');
 
-        foreach ([OrderDeliveryStatus::OutForDelivery, OrderDeliveryStatus::PartiallyDelivered] as $step) {
-            app(AdvanceOrderDeliveryStatus::class)->handle($replacement->refresh(), $step, null, 'The courier says so.');
-        }
+        app(AdvanceOrderDeliveryStatus::class)->handle($replacement->refresh(), OrderDeliveryStatus::PartiallyDelivered, null, 'The courier says so.');
 
         app(SettleExchangeShare::class)->releaseDue(now()->addHours(25)->toImmutable());
 
@@ -1862,6 +1862,33 @@ describe('the Partner\'s share of an exchange (D35, amended 2027-01-16)', functi
         expect($case->refresh()->exchange_partner_share->toDecimal())->toBe('296.00')
             ->and($wallet->refresh()->total->toDecimal())->toBe('296.00');
     });
+
+    it('takes back what a share was credited before anybody counted the replacement (D74)', function (int $kept, string $left) {
+        $wallet = websiteTestWallet($this->account, '0.00');
+        $replacement = exShip($case = exDearerCase(), cod: '800.00');
+
+        app(AdvanceOrderDeliveryStatus::class)->handle($replacement->refresh(), OrderDeliveryStatus::PartiallyDelivered, null, 'The courier says so.');
+
+        // As it was until 2026-12-16: credited on the whole replacement, whatever was kept.
+        (fn (OrderReturn $posted) => $this->post($posted))->call(app(SettleExchangeShare::class), OrderReturn::query()->with('businessAccount')->findOrFail($case->id));
+        expect($wallet->refresh()->total->toDecimal())->toBe('592.00');
+
+        expect(app(PaidBeforeCount::class)->for($replacement->refresh())->toDecimal())->toBe('592.00');
+
+        $count = fn () => app(RecordDeliveryOutcome::class)->handle($this->manager, $replacement->refresh(), new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::PartiallyDelivered,
+            deliveryChargeCollected: $kept === 0 ? Money::zero(Currency::BDT) : null,
+            returnStatus: ReturnProgress::Pending,
+            responsibility: ChargeResponsibility::Banij,
+            keptQuantities: [$replacement->items()->sole()->public_id => $kept],
+        ));
+        $count();
+        $count();
+
+        expect($wallet->refresh()->total->toDecimal())->toBe($left)
+            ->and(app(PaidBeforeCount::class)->for($replacement->refresh())?->toDecimal() ?? '0.00')->toBe($left)
+            ->and(exMoneyRows($case->refresh())['exchange_share_taken_back']['note'])->toBe(__('cases.financials.share.taken_back'));
+    })->with(['one kept' => [1, '296.00'], 'none kept' => [0, '0.00']]);
 
     it('credits an online payment\'s share less the gateway fee the Partner covers', function () {
         exGatewayOn();

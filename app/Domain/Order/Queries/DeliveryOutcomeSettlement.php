@@ -168,6 +168,12 @@ class DeliveryOutcomeSettlement
         $nothingKept = $kept !== null && array_sum($kept) === 0;
         $everythingKept = $kept !== null && $returned === [];
 
+        // Nothing was sold, so what was paid is for the delivery, and is said outright:
+        // whatever is missing of it is charged, and a count is recorded only once.
+        if ($nothingKept && ! $online && ($submission->deliveryChargeCollected === null || $submission->collectedCod !== null)) {
+            throw new InvalidArgumentException(__('delivery_outcome.refused.count_delivery_paid_required'));
+        }
+
         if ($nothingKept && $online) {
             // The goods and their tax; the delivery charge they paid stays paid (D67).
             $customerRefund = $order->items->reduce(

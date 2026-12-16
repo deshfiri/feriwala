@@ -505,7 +505,11 @@ class SettleStorefrontProfit
         $fixed = $profit->figuresAreFixed();
         $formula = $fixed ? (int) $profit->formula_version : StorefrontProfitCalculator::CURRENT_FORMULA;
         $totals = $this->calculator->totals($order, $lines, $formula);
-        $holdEnded = $this->holdEndsAt($profit)?->lessThanOrEqualTo($now ?? CarbonImmutable::now()) === true;
+        // While nobody has counted a partial delivery its collection is unknown, and the
+        // 24 hours still run from the delivery (D74): a price raised later never counts.
+        $holdEnds = $this->holdEndsAt($profit)
+            ?? (OrderDeliveryOutcome::awaitsCount($order) ? $profit->delivered_at?->addHours(PartnerStorefrontProfit::HOLD_HOURS) : null);
+        $holdEnded = $holdEnds?->lessThanOrEqualTo($now ?? CarbonImmutable::now()) === true;
         $coveredWhenItCounted = false;
         $shortWhenItCounted = true;
 
@@ -547,11 +551,13 @@ class SettleStorefrontProfit
         if ($profit->status === StorefrontProfitStatus::Released) {
             $this->takeBackWhatNoLongerStands($profit, $order);
             $profit->save();
+            $this->chargeLossCountedLate($profit, $order);
 
             return $profit;
         }
 
-        if ($profit->status->isTerminal()) {
+        // Settled for good: cancelled, or credited and all of it taken back since.
+        if (! $profit->status->isUnsettled()) {
             $profit->save();
 
             return $profit;
@@ -684,10 +690,11 @@ class SettleStorefrontProfit
         // (D55): the latest confirmation stands until the profit is credited.
         // The 24 hours still count from delivery.
         $outcome = OrderDeliveryOutcome::currentFor($order);
+        $countedLate = $profit->status === StorefrontProfitStatus::Released && $outcome?->countedAfter($profit->released_at) === true;
 
         // Partly delivered, and the customer kept none of it (D74): all that was
         // collected is what they paid for the delivery.
-        if ($outcome?->nothingKept() === true && $profit->delivered_at !== null && $profit->status->isUnsettled()) {
+        if ($outcome?->nothingKept() === true && $profit->delivered_at !== null && ($countedLate || $profit->status->isUnsettled())) {
             $profit->forceFill([
                 'collection_channel' => CollectionChannel::Cod,
                 'collected_at' => $profit->collected_at ?? $profit->delivered_at,
@@ -702,8 +709,7 @@ class SettleStorefrontProfit
             && in_array($outcome->outcome, [DeliveryOutcome::Delivered, DeliveryOutcome::PartiallyDelivered], true)
             && $outcome->collected_cod_amount !== null
             && $profit->delivered_at !== null
-            && $profit->status !== StorefrontProfitStatus::Released
-            && ! $profit->status->isTerminal()) {
+            && ($countedLate || $profit->status->isUnsettled())) {
             $profit->forceFill([
                 'collection_channel' => CollectionChannel::Cod,
                 'collected_at' => $profit->collected_at ?? $profit->delivered_at,
@@ -1290,6 +1296,31 @@ class SettleStorefrontProfit
     }
 
     /**
+     * A partial delivery counted after its profit was credited (D74) that comes to a
+     * loss, because less was paid than the kept units cost: the Partner owes it, as
+     * they would have had it been counted in time (D65). Once.
+     */
+    protected function chargeLossCountedLate(PartnerStorefrontProfit $profit, Order $order): void
+    {
+        $outcome = OrderDeliveryOutcome::currentFor($order);
+        $loss = $profit->profit_amount?->minus($profit->legacy_credited_amount);
+
+        if ($loss?->isNegative() !== true || $outcome === null || ! $outcome->countedAfter($profit->released_at) || ! $outcome->hasApprovedCodAdjustment() || $this->codShortfallCharged($order)) {
+            return;
+        }
+
+        $this->deliveryCharges->handle(
+            order: $order,
+            kind: DeliveryChargeKind::CodShortfall,
+            party: ChargeParty::Partner,
+            amount: $loss->negated(),
+            reason: __('storefront_profit.ledger.cod_shortfall', ['order' => $order->reference]),
+            outcome: $outcome,
+            subject: 'profit',
+        );
+    }
+
+    /**
      * Why a credited profit shrank: the order was cancelled, units came back,
      * a partial delivery was counted afterwards and less was paid for it (D74),
      * or — with none of them — the profit was credited under an older formula.
@@ -1313,10 +1344,7 @@ class SettleStorefrontProfit
 
         $outcome = OrderDeliveryOutcome::currentFor($order);
 
-        if ($order->delivery_status === OrderDeliveryStatus::PartiallyDelivered
-            && $outcome?->hasApprovedCodAdjustment() === true
-            && $profit->released_at !== null
-            && $outcome->created_at->greaterThan($profit->released_at)) {
+        if ($outcome?->countedAfter($profit->released_at) === true && $outcome->hasApprovedCodAdjustment()) {
             return ['partial_delivery', 'Less was paid for this partly delivered order than its profit was credited on.'];
         }
 

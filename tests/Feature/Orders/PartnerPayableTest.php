@@ -458,7 +458,7 @@ describe('raising what is owed', function () {
         ));
         payableHoldEnds();
 
-        expect(PartnerPayable::query()->where('order_id', $order->id)->sole()->amount->toDecimal())->toBe($profit()->profit_amount->negated()->toDecimal())
+        expect(PartnerPayable::query()->where('order_id', $order->id)->sole()->original_amount->toDecimal())->toBe($profit()->profit_amount->negated()->toDecimal())
             ->and($profit()->status_reason)->toBe('wholesale_shortfall');
     });
 

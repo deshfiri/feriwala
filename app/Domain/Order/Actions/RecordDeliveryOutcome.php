@@ -66,14 +66,28 @@ class RecordDeliveryOutcome
         protected SettleExchangeShare $exchangeShares,
     ) {}
 
-    public function handle(User $actor, Order $order, DeliveryOutcomeSubmission $submission): OrderDeliveryOutcome
+    /**
+     * @param  bool  $updating  staff update the delivery from the order or the list, which is
+     *                          held to {@see DeliveryOutcomeSettlement::refusal()}; a COD
+     *                          correction or a parcel received works it out again whenever
+     */
+    public function handle(User $actor, Order $order, DeliveryOutcomeSubmission $submission, bool $updating = false): OrderDeliveryOutcome
     {
         // Checked before the lock too, so a mistake is refused without waiting on it.
         $this->settlement->plan($order, $submission);
 
-        $outcome = $this->database->transaction(function () use ($actor, $order, $submission) {
+        $firstCount = false;
+
+        $outcome = $this->database->transaction(function () use ($actor, $order, $submission, $updating, &$firstCount) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
+
+            // Somebody else may have recorded it while this one waited for the lock.
+            if ($updating && ($refusal = DeliveryOutcomeSettlement::refusal($locked)) !== null) {
+                throw new InvalidArgumentException($refusal);
+            }
+
+            $firstCount = OrderDeliveryOutcome::awaitsCount($locked);
 
             // Counted after the courier's word (D74): whether its parcel is back yet
             // decides the return charge, so nobody may receive it meanwhile.
@@ -133,8 +147,11 @@ class RecordDeliveryOutcome
                 $this->partnerStockSold->kept($locked, $plan['kept_quantities']);
             }
 
-            // Paid online (D67): the customer is refunded the goods they did not keep.
-            if ($plan['customer_refund']?->isPositive() === true) {
+            // Paid online (D67): the customer is refunded the goods they did not keep. Once
+            // for a count: the same one again, as when its parcel is received, asks for nothing.
+            $sameCount = $previous !== null && $previous->attempt === $outcome->attempt && $previous->kept_quantities == $outcome->kept_quantities;
+
+            if ($plan['customer_refund']?->isPositive() === true && ! $sameCount) {
                 $this->partialRefunds->handle($actor, $locked, $plan['customer_refund']);
             }
 
@@ -180,7 +197,9 @@ class RecordDeliveryOutcome
         // An exchange's share waits for the count too (D74): recorded without a
         // delivery move, nothing else would tell it.
         if ($order->source === OrderSource::Exchange && $order->exchange_return_id !== null) {
-            $this->exchangeShares->settle($order->exchange_return_id);
+            $firstCount
+                ? $this->exchangeShares->counted($order->exchange_return_id)
+                : $this->exchangeShares->settle($order->exchange_return_id);
         }
 
         return $outcome;

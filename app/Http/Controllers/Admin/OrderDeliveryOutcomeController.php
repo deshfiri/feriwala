@@ -85,7 +85,7 @@ class OrderDeliveryOutcomeController extends Controller
         [$model, $submission, $actor] = $this->submission($request, $order, storing: true);
 
         try {
-            $record->handle($actor, $model, $submission);
+            $record->handle($actor, $model, $submission, updating: true);
         } catch (InvalidArgumentException|IllegalStateTransition $exception) {
             throw ValidationException::withMessages(['outcome' => $exception->getMessage()]);
         }

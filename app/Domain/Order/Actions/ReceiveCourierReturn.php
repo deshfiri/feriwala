@@ -26,6 +26,7 @@ use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\CourierReturnItem;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\SupplierStockLedger;
@@ -87,6 +88,10 @@ class ReceiveCourierReturn
         }
 
         return $this->database->transaction(function () use ($actor, $return, $counts, $note, $damageResponsibility, $returnChargeResponsibility) {
+            // The order first, as recording what was kept does (D74): the two never wait
+            // for each other.
+            Order::query()->whereKey($return->order_id)->lockForUpdate()->firstOrFail();
+
             /** @var CourierReturn $locked */
             $locked = CourierReturn::query()->lockForUpdate()->findOrFail($return->id);
 
@@ -189,7 +194,10 @@ class ReceiveCourierReturn
         if ($latest === null
             || $latest->return_status !== ReturnProgress::Pending
             || ! $latest->outcome->isUndelivered()
-            || $latest->responsibility === ChargeResponsibility::Shared) {
+            || $latest->responsibility === ChargeResponsibility::Shared
+            // Sent again, then partly delivered and not counted (D74): the outcome on record
+            // is the earlier attempt's. The count, once recorded, finds the parcel back.
+            || ($latest->outcome !== DeliveryOutcome::PartiallyDelivered && OrderDeliveryOutcome::awaitsCount($order))) {
             return;
         }
 
