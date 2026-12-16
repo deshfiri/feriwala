@@ -656,7 +656,7 @@ Schedule::call(fn () => app(CheckDirectUploads::class)->handle())
 // on this server all the same -- kept while R2 was off, or the original of one moved
 // since -- goes to R2 by itself, and its copy here once R2 is proved to hold the same.
 Schedule::call(function (): void {
-    app(RunStorageMigration::class)->handle('migrate');
+    rescue(fn () => app(RunStorageMigration::class)->handle('migrate'));
     app(ClearServerCopies::class)->handle();
 })
     ->name('uploads:leave-the-server')

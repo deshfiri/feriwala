@@ -5,18 +5,31 @@ import type { Trace } from '@/lib/skeleton/trace';
  * being opened, marked `data-stays="settings-menu"` on both. Nothing about it is
  * loading, so it is never turned to bars: it flashed, on every press of the very
  * menu somebody was using (2026-12-17).
+ *
+ * One that belongs to something -- a website's heading, with its name and logo --
+ * says whose it is in `data-stays-for`, part of the address of every page it is the
+ * same on. Opening another website's page, it does not stay.
  */
 const STAYS = / data-stays="([a-z-]+)"/;
 
-const named = (root: ParentNode, name: string) =>
-    root.querySelector<HTMLElement>(`[data-stays="${name}"]`);
+const real = (page: ParentNode, name: string, opening: string) => {
+    const found = page.querySelector<HTMLElement>(`[data-stays="${name}"]`);
+
+    return found && opening.includes(found.dataset.staysFor ?? '')
+        ? found
+        : null;
+};
 
 /** Whether the screen being opened keeps something this one shows now. */
-export function keepsSomething(trace: Trace, page: ParentNode): boolean {
+export function keepsSomething(
+    trace: Trace,
+    page: ParentNode,
+    opening: string,
+): boolean {
     return trace.heads.some((head) => {
         const name = STAYS.exec(head)?.[1];
 
-        return name !== undefined && named(page, name) !== null;
+        return name !== undefined && real(page, name, opening) !== null;
     });
 }
 
@@ -30,13 +43,13 @@ export function putBackWhatStays(
     opening: string,
 ): void {
     skeleton.querySelectorAll<HTMLElement>('[data-stays]').forEach((bars) => {
-        const real = named(page, bars.dataset.stays ?? '');
+        const shown = real(page, bars.dataset.stays ?? '', opening);
 
-        if (!real) {
+        if (!shown) {
             return;
         }
 
-        const same = real.cloneNode(true) as HTMLElement;
+        const same = shown.cloneNode(true) as HTMLElement;
 
         // One of each on a page: a label or a script must still find the real one.
         same.removeAttribute('id');
@@ -46,8 +59,8 @@ export function putBackWhatStays(
         same.setAttribute('data-kept', '');
         light(same, opening);
         bars.replaceWith(same);
-        same.scrollLeft = real.scrollLeft;
-        same.scrollTop = real.scrollTop;
+        same.scrollLeft = shown.scrollLeft;
+        same.scrollTop = shown.scrollTop;
     });
 }
 

@@ -19,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -157,7 +158,10 @@ class ClearServerCopies
             return 'needed';
         }
 
-        $local->delete($path);
+        // A folder may refuse without saying why: what is still there is not called gone.
+        if (! $local->delete($path) || $local->exists($path)) {
+            throw new RuntimeException('A copy of a file that is on Cloudflare R2 could not be removed from this server. Check who owns storage/app.');
+        }
 
         return 'removed';
     }

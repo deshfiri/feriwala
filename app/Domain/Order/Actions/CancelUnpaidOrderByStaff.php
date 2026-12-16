@@ -43,7 +43,7 @@ class CancelUnpaidOrderByStaff
      * @throws OrderRefused when the order is not waiting for payment, or its payment is being confirmed
      * @throws LockTimeout when settlement is holding the payment
      */
-    public function handle(User $actor, Order $order, string $reason): Order
+    public function handle(User $actor, Order $order, string $reason, bool $withCourier = false): Order
     {
         Gate::forUser($actor)->authorize('transition', $order);
 
@@ -61,7 +61,7 @@ class CancelUnpaidOrderByStaff
 
         $before = $order->status;
 
-        $this->cancel->handle($order, UnpaidOrderCancellation::ByStaff, $actor, $reason);
+        $this->cancel->handle($order, UnpaidOrderCancellation::ByStaff, $actor, $reason, $withCourier);
 
         $this->audit->handle(new AuditEntry(
             action: 'order.cancelled_unpaid',

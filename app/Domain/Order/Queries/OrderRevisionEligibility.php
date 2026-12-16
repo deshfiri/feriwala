@@ -7,6 +7,7 @@ use App\Domain\Courier\Models\CourierBookingAttempt;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
 use Illuminate\Database\Eloquent\Builder;
@@ -102,6 +103,29 @@ final class OrderRevisionEligibility
             ->where('status', '<>', OrderCourierStatus::Cancelled->value)
             ->exists()
             || self::unsettledBookings($order)->exists();
+    }
+
+    /**
+     * A courier was booked for it once, whatever became of the parcel: from then on
+     * only staff cancel it, as only they know where its goods are (2026-12-17).
+     */
+    public static function wasEverBooked(Order $order): bool
+    {
+        return Shipment::query()->where('order_id', $order->id)->exists() || self::unsettledBookings($order)->exists();
+    }
+
+    /**
+     * Its parcel was handed over once. Read from the history: a parcel that failed to
+     * be delivered, and was then cancelled, reads Cancelled like one that never left.
+     */
+    public static function everHandedOver(Order $order): bool
+    {
+        return OrderStage::everLeft($order) || $order->deliveryStatusHistory()
+            ->whereIn('new_status', [
+                OrderDeliveryStatus::Shipped->value, OrderDeliveryStatus::InTransit->value, OrderDeliveryStatus::OutForDelivery->value,
+                OrderDeliveryStatus::Delivered->value, OrderDeliveryStatus::PartiallyDelivered->value, OrderDeliveryStatus::FailedDelivery->value,
+            ])
+            ->exists();
     }
 
     /**

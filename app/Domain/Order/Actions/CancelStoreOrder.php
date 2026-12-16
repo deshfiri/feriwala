@@ -135,7 +135,7 @@ class CancelStoreOrder
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
-            if (OrderRevisionEligibility::hasLiveCourierBooking($locked)) {
+            if ($byStaff ? OrderRevisionEligibility::hasLiveCourierBooking($locked) : OrderRevisionEligibility::wasEverBooked($locked)) {
                 throw StoreOrderRefused::courierHoldsParcel($byStaff);
             }
 
@@ -225,7 +225,7 @@ class CancelStoreOrder
     /** The same, for an order: not once its parcel is booked, which only staff can undo. */
     public static function mayBeCancelledByPartner(Order $order): bool
     {
-        return self::partnerMayCancel($order->status) && ! OrderRevisionEligibility::hasLiveCourierBooking($order);
+        return self::partnerMayCancel($order->status) && ! OrderRevisionEligibility::wasEverBooked($order);
     }
 
     /** @return list<OrderStatus> the steps before dispatch it may be cancelled from */

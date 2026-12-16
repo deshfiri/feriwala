@@ -102,10 +102,12 @@ class EndCourierBooking
      */
     protected function end(Order $order, User $actor, string $reason, bool $confirmed): void
     {
+        $left = OrderRevisionEligibility::everHandedOver($order);
+
         foreach ($this->parcels($order)->lockForUpdate()->get() as $shipment) {
             $courier = $shipment->courierProvider->code->label();
 
-            if (! in_array($shipment->status, self::NOT_COLLECTED, true) || $this->courierSaysItLeft($shipment)) {
+            if ($left || ! in_array($shipment->status, self::NOT_COLLECTED, true) || $this->courierSaysItLeft($shipment)) {
                 throw new CourierHoldsParcel(__('courier.parcel.already_left', ['courier' => $courier]));
             }
 

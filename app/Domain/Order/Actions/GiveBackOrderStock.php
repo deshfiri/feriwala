@@ -125,28 +125,37 @@ class GiveBackOrderStock
      */
     public function line(Order $order, OrderItem $item, ?User $actor, string $reason, bool $throughReturn = false): void
     {
-        // The hold a return counts in: the line's own, once its units were taken.
-        $counted = $throughReturn && $item->stockReservation?->status === StockReservationStatus::Committed ? $item->stockReservation->id : null;
-
         foreach ($item->activeAllocations as $allocation) {
-            $this->standDown($allocation, $order, $actor, $reason, $counted);
+            $this->standDown($allocation, $order, $actor, $reason, $throughReturn);
         }
 
         foreach ($this->reservationsOf($item) as $reservation) {
-            if ($reservation->id !== $counted) {
+            if (! $this->comesThroughReturn($reservation, $throughReturn)) {
                 $this->giveBack($reservation, $order, $order->reference.': '.$reason);
             }
         }
     }
 
     /**
+     * Units already taken for the line are what its parcel carried, whichever of its
+     * holds took them: the first, or one taken again after a cancellation was undone.
+     * Units only held never left the shelf, and are let go here.
+     */
+    protected function comesThroughReturn(StockReservation $reservation, bool $throughReturn): bool
+    {
+        return $throughReturn && $reservation->status === StockReservationStatus::Committed;
+    }
+
+    /**
      * The lines whose units come back, or came back, with the order's parcel. One
-     * still expected is closed unless the courier has the goods.
+     * still expected is closed unless the courier has the goods -- or they are a
+     * Partner's own, gone with it: those only ever come back through a return.
      *
      * @return array<int, true> by order line
      */
     protected function settleParcel(Order $order, bool $withCourier): array
     {
+        $withCourier = $withCourier || $this->partnerUnitsWent($order);
         $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
         $returns = CourierReturn::query()
             ->with('items')
@@ -174,6 +183,19 @@ class GiveBackOrderStock
         }
 
         return $lines;
+    }
+
+    protected function partnerUnitsWent(Order $order): bool
+    {
+        foreach ($order->items()->with('stockReservation')->get() as $item) {
+            foreach ($this->reservationsOf($item) as $reservation) {
+                if ($reservation->isPartnerSourced() && $reservation->status === StockReservationStatus::Committed) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** How many units a cancellation would put back, across the order's lines. Reads only. */
@@ -214,9 +236,9 @@ class GiveBackOrderStock
             ->get();
     }
 
-    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason, ?int $counted = null): void
+    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason, bool $throughReturn = false): void
     {
-        if ($allocation->reservation !== null && $allocation->reservation->id !== $counted) {
+        if ($allocation->reservation !== null && ! $this->comesThroughReturn($allocation->reservation, $throughReturn)) {
             $this->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
         }
 

@@ -197,6 +197,7 @@ export default function WebsiteWorkspace({
             {!standalone && (
                 <div
                     data-stays="website-heading"
+                    data-stays-for={website.id}
                     className="bg-card flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4"
                 >
                     {website.logo_url ? (
@@ -268,6 +269,7 @@ export default function WebsiteWorkspace({
                         className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5"
                         data-test="website-bar"
                         data-stays="website-bar"
+                        data-stays-for={website.id}
                     >
                         {website.logo_url ? (
                             <span className="grid h-9 max-w-24 shrink-0 place-items-center overflow-hidden rounded-md border bg-white px-1.5">
@@ -357,6 +359,7 @@ export default function WebsiteWorkspace({
 
                     <nav
                         data-stays="website-menu"
+                        data-stays-for={website.id}
                         aria-label={t('website.menu.label')}
                         className="bg-card sticky top-20 hidden max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto rounded-xl border p-3 lg:block"
                     >
