@@ -2411,6 +2411,11 @@ existing functionality"). The recommendation was approved the same day.
 - **Partial delivery** is recorded on the courier and delivery tracks and shown as the stage, and the
   parcel is flagged for a person, who opens the return for what came back. Settling the delivered share
   automatically is not designed yet.
+- **A hold always has a way back** (2026-12-16): an order held at Pending review, before anybody worked on
+  it, could not be released. And a paid purchase from before the store-or-deliver choice, whose units are
+  the Partner's own stock already, can be ended by staff on its page with **Keep as Warehoused**, which was
+  a server command only. It is offered while nothing of it has left; cancelling it stays refused while its
+  units are held or sold, and now says how many, and in which orders.
 
 ## D51 — Store updates by release and on request (2026-12-05) — **amends D49**
 
