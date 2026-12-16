@@ -166,7 +166,9 @@ class WholesaleOrderTracking
     {
         $reservations = $order->items->map(fn (OrderItem $item) => $item->stockReservation)->filter();
 
-        if ($reservations->isEmpty()) {
+        // Cancelled, its units are back on sale, though a committed reservation stays so on
+        // the record. One whose parcel alone was cancelled still holds them.
+        if ($reservations->isEmpty() || $order->cancelled_at !== null) {
             return ['state' => 'released', 'held_until' => null];
         }
 

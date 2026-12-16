@@ -32,6 +32,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\WholesaleOrderTracking;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
@@ -48,6 +49,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -293,8 +295,9 @@ describe('a paid wholesale order on hold', function () {
         expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
             ->and($order->cancelled_at)->not->toBeNull()
             ->and($order->cancellation_reason)->toBe(CANCEL_HELD_REASON)
-            // Ended, not left reading as on hold.
+            // Ended: not left reading as on hold, nor as holding stock for the business.
             ->and($order->hold_reason)->toBeNull()
+            ->and(app(WholesaleOrderTracking::class)->detail($order)['stock']['state'])->toBe('released')
             ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
             ->and(cancelHeldWallet()->total->toDecimal())->toBe('0.00')
             ->and(RefundRequest::query()->count())->toBe(0);
@@ -304,6 +307,18 @@ describe('a paid wholesale order on hold', function () {
         expect(Artisan::output())->not->toContain($order->reference);
         $this->artisan('orders:held', ['--apply' => true, '--order' => [$order->reference], '--reason' => CANCEL_HELD_REASON])->assertFailed();
         expect(cancelHeldShelf()['available'])->toBe(50);
+    });
+
+    it('ends Cancelled, not Refunded, when it was kept at the warehouse and nobody had paid for it', function () {
+        $order = wholesaleOpsOrder($this->account, $this->stock, 1, ['wholesale_payment_model' => null, 'wholesale_destination' => null]);
+        $order->payment->forceFill(['amount' => Money::fromDecimal('0.00')])->save();
+        $order = wholesaleOpsPayOnline($order->refresh());
+        $order->moveTo(OrderStatus::Stored, new StatusChange(reason: 'Kept at Banij Warehouse.'), OrderStatusChangeSource::Staff);
+
+        cancelHeldByStaff($order->refresh())->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and(RefundRequest::query()->count())->toBe(0);
     });
 
     it('is refused while a courier holds its parcel, and cancelled once the parcel is', function () {

@@ -384,6 +384,15 @@ function OrderState({ order }: Props) {
             heading = t('orders.states.cancelled_title');
             body = t('orders.states.cancelled_body');
         }
+    } else if (order.cancelled_at && order.paid_at) {
+        // Cancelled after it was paid: never "its stock is set aside for you", as a paid order reads.
+        Icon = XCircle;
+        heading = t('orders.states.cancelled_title');
+        body = t(
+            order.status === 'refunded'
+                ? 'orders.states.refunded_body'
+                : 'orders.states.refunding_body',
+        );
     } else if (order.paid_at) {
         tone = 'success';
         Icon = CheckCircle2;

@@ -271,11 +271,13 @@ class CancelPaidWholesaleOrder
             if ($neverPaid && ! $locked->canTransitionTo(OrderStatus::Cancelled) && $locked->canTransitionTo(OrderStatus::OnHold)) {
                 $locked->forceFill(['held_at' => $now, 'hold_reason' => $reason]);
                 $locked->moveTo(OrderStatus::OnHold, new StatusChange(actorId: $actor?->id, reason: $reason), $source);
-                $locked->forceFill(['held_at' => null, 'hold_reason' => null]);
             }
 
             $ended = $neverPaid && $locked->canTransitionTo(OrderStatus::Cancelled);
             $locked->moveTo($ended ? OrderStatus::Cancelled : OrderStatus::RefundPending, $cancelled, $source);
+
+            // Ended, so nothing about it still reads as on hold.
+            $locked->forceFill(['held_at' => null, 'hold_reason' => null, 'hold_resume' => null])->save();
 
             foreach ($waiting as $change) {
                 $this->changes->releaseClaim($change);
