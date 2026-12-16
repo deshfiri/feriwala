@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Ban, PauseCircle, PlayCircle, Undo2 } from 'lucide-react';
+import { Ban, PauseCircle, PlayCircle, Undo2, Warehouse } from 'lucide-react';
 import { useState } from 'react';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,8 @@ import { useTranslation } from '@/hooks/use-translation';
 export type OrderActionUrls = {
     hold: string | null;
     release: string | null;
+    /** An old purchase whose units are the business's own stock already. */
+    keep?: string | null;
     cancel: string | null;
     reinstate: string | null;
 };
@@ -27,6 +29,7 @@ type Kind = keyof OrderActionUrls;
 const ICONS = {
     hold: PauseCircle,
     release: PlayCircle,
+    keep: Warehouse,
     cancel: Ban,
     reinstate: Undo2,
 } as const;
@@ -41,8 +44,8 @@ const ICONS = {
 export default function OrderActions({ urls }: { urls: OrderActionUrls }) {
     const { t } = useTranslation();
     const [open, setOpen] = useState<Kind | null>(null);
-    const available = (Object.keys(ICONS) as Kind[]).filter(
-        (kind) => urls[kind] !== null,
+    const available = (Object.keys(ICONS) as Kind[]).filter((kind) =>
+        Boolean(urls[kind]),
     );
 
     if (available.length === 0) {
@@ -71,7 +74,7 @@ export default function OrderActions({ urls }: { urls: OrderActionUrls }) {
                 );
             })}
 
-            {open !== null && urls[open] !== null && (
+            {open !== null && urls[open] && (
                 <ConfirmAction
                     kind={open}
                     url={urls[open] as string}

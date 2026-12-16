@@ -71,9 +71,11 @@ enum OrderFulfillmentStatus: string implements TransitionableState
 
             self::Fulfilled => [],
 
+            // Back to exactly the step it was held at, also one nobody had started on (D50).
             self::OnHold => [
                 self::SourceAllocationPending, self::SupplierConfirmationPending, self::Processing,
-                self::Picking, self::Packing, self::ReadyForDispatch, self::PartiallyFulfilled, self::Cancelled,
+                self::Picking, self::Packing, self::ReadyForDispatch, self::PartiallyFulfilled, self::PendingReview,
+                self::Cancelled,
             ],
 
             self::Cancelled => [],
