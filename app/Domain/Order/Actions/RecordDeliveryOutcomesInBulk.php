@@ -10,6 +10,7 @@ use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderDeliveryOutcome;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -107,6 +108,13 @@ class RecordDeliveryOutcomesInBulk
                 continue;
             }
 
+            // What the customer kept is counted item by item, on the order itself (D74).
+            if (OrderDeliveryOutcome::awaitsCount($order)) {
+                $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => __('delivery_outcome.refused.count_on_order')];
+
+                continue;
+            }
+
             // Updated only while shipped (2026-12-14): once delivered there is nothing to update.
             if (($refusal = DeliveryOutcomeSettlement::refusal($order)) !== null) {
                 $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refusal];
@@ -115,7 +123,7 @@ class RecordDeliveryOutcomesInBulk
             }
 
             try {
-                $this->record->handle($actor, $order, $submission);
+                $this->record->handle($actor, $order, $submission, updating: true);
                 $result['changed']++;
             } catch (InvalidArgumentException|IllegalStateTransition $refused) {
                 $result['refused'][] = ['id' => $id, 'reference' => $order->reference, 'reason' => $refused->getMessage()];

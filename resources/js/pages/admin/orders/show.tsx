@@ -321,7 +321,10 @@ export default function AdminOrder({
     } | null>(null);
     const at = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
-    const mayRecordDelivery = delivery_settlement?.can_record === true;
+    // What the customer kept of a partial delivery is asked in its own notice (D74).
+    const awaitsCount = delivery_settlement?.awaits_count === true;
+    const mayRecordDelivery =
+        delivery_settlement?.can_record === true && !awaitsCount;
     const hasActions =
         order.source === 'website' ||
         mayRecordDelivery ||
@@ -435,6 +438,36 @@ export default function AdminOrder({
                         <p>{order.hold_reason}</p>
                         <p className="text-xs">
                             {t('orders.admin.resolution_pending')}
+                        </p>
+                    </Notice>
+                )}
+
+                {delivery_settlement && awaitsCount && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t('delivery_outcome.ui.count_notice_title')}
+                        action={
+                            delivery_settlement.can_record ? (
+                                <DeliveryOutcomeDialog
+                                    orderId={order.id}
+                                    panel={delivery_settlement}
+                                />
+                            ) : undefined
+                        }
+                        data-test="awaits-count"
+                    >
+                        <p>
+                            {delivery_settlement.paid_profit
+                                ? t('delivery_outcome.ui.count_paid_profit', {
+                                      amount: delivery_settlement.paid_profit
+                                          .formatted,
+                                  })
+                                : t(
+                                      delivery_settlement.earns_profit
+                                          ? 'delivery_outcome.ui.count_notice'
+                                          : 'delivery_outcome.ui.count_notice_other',
+                                  )}
                         </p>
                     </Notice>
                 )}

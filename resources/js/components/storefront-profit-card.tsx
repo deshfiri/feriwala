@@ -50,7 +50,8 @@ export type StorefrontProfitSummary = {
         /** Null for staff who may not open it. */
         url: string | null;
     } | null;
-    breakdown?: StorefrontProfitBreakdown;
+    /** Null while what the customer kept is not recorded (D74). */
+    breakdown?: StorefrontProfitBreakdown | null;
 };
 
 /**

@@ -8,6 +8,7 @@ use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
@@ -31,6 +32,7 @@ class OrderDeliveryPanel
         protected ResendUndeliveredOrder $resend,
         protected RequestUndeliveredRefund $refund,
         protected DeliveryOutcomeSettlement $settlement,
+        protected PaidBeforeCount $paidBeforeCount,
     ) {}
 
     /**
@@ -41,16 +43,22 @@ class OrderDeliveryPanel
         $online = $order->payment?->gateway !== null;
         $outcomes = OrderDeliveryOutcome::query()->where('order_id', $order->id)->with('actor:id,name')->orderByDesc('revision')->get();
         $charges = OrderDeliveryCharge::query()->where('order_id', $order->id)->orderBy('id')->get();
+        $uncounted = OrderDeliveryOutcome::awaitsCount($order);
 
         return [
             'can_record' => $withControls
                 && $actor !== null
-                && DeliveryOutcomeSettlement::isOpen($order)
+                && ($uncounted || DeliveryOutcomeSettlement::isOpen($order))
                 && Gate::forUser($actor)->allows('transition', $order),
+            // Partly delivered, and nobody has recorded what the customer kept (D74):
+            // that is all the dialog asks then.
+            'awaits_count' => $uncounted,
+            'earns_profit' => $order->source === OrderSource::Website,
+            'paid_profit' => $withControls && $uncounted ? $this->paidBeforeCount->for($order)?->jsonSerialize() : null,
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
             'payment_method' => $online ? 'online' : 'cod',
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
-            'original_delivery' => $order->delivery->jsonSerialize(),
+            'original_delivery' => ($uncounted && ! $online ? $this->settlement->deliveryToCollect($order) : $order->delivery)->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
             // What the parcel coming back will cost, by today's setting (D55).
             'return_charge' => $this->rate->chargeFor($order->delivery)->jsonSerialize(),
