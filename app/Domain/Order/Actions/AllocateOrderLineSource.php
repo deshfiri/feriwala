@@ -15,11 +15,13 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Data\AllocationCandidate;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Exceptions\AllocationRefused;
+use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
@@ -190,9 +192,15 @@ class AllocateOrderLineSource
                 throw AllocationRefused::because('This order line already has its stock set aside, so no other source can be allocated to it.');
             }
 
-            // Its units are the Partner's own by now, and move as such.
-            if ($order->status === OrderStatus::Stored && $sourceType === AllocationSourceType::Warehouse && $this->isBanijHold($held)) {
+            // Its units are the Partner's own by now, and move as such. Another source
+            // would put units the Partner owns back on sale.
+            if ($order->status === OrderStatus::Stored && $this->isBanijHold($held)) {
                 throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
+            }
+
+            // Back on the shelf already, so they cannot be given back again.
+            if ($this->isBanijHold($held) && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
+                throw AllocationRefused::because('The parcel of this order came back and its units are in stock again, so its source can no longer be changed.');
             }
 
             $activeAllocations = OrderItemAllocation::query()
@@ -276,8 +284,10 @@ class AllocateOrderLineSource
 
             if ($replacing !== null) {
                 // A hold the line was placed with stays with it whoever is picked. One
-                // it has only because a warehouse was picked goes with that pick.
-                $keeps = $asItsHold || $locked->stock_reservation_id !== null ? $held : null;
+                // it has only because a warehouse was picked goes when a Vendor takes
+                // the whole line instead, and not before: the order still needs it.
+                $vendorTakesAll = $sourceType !== AllocationSourceType::Warehouse && $requestedQuantity === (int) $locked->quantity;
+                $keeps = $vendorTakesAll && $locked->stock_reservation_id === null ? null : $held;
 
                 $this->standDown($replacing, $keeps, $order, $actor, $reason);
             }
@@ -490,7 +500,9 @@ class AllocateOrderLineSource
     {
         return in_array($order->status, [OrderStatus::PaymentPending, OrderStatus::OnHold, OrderStatus::Paid], true)
             && $order->cancelled_at === null
-            && $order->fulfillment_status !== OrderFulfillmentStatus::Cancelled;
+            && $order->fulfillment_status !== OrderFulfillmentStatus::Cancelled
+            // Over, though its own status stays Paid when an undelivered order is refunded.
+            && ! in_array($order->delivery_status, [OrderDeliveryStatus::ReturnRequested, OrderDeliveryStatus::Returned, OrderDeliveryStatus::Refunded], true);
     }
 
     /** Whether a hold still has Banij's own units set aside, or committed, for its line. */
