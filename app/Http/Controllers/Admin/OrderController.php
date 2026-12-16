@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Cases\Queries\AdminOrderCases;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Catalog\Policies\CatalogPolicy;
@@ -658,15 +659,16 @@ class OrderController extends Controller
                 // wholesale order Banij has not started processing: cancelled
                 // with the money back in the business's wallet, as when the
                 // business cancels it itself.
+                // An order on hold is either of the two.
                 'cancel' => $actor->can('transition', $record)
-                    && ((in_array($record->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending], true)
+                    && ((in_array($record->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending, OrderStatus::OnHold], true)
                         && $payment !== null
                         && $payment->status !== PaymentStatus::Pending
                         && ! $payment->status->isSettled())
-                        || CancelPaidWholesaleOrder::cancellable($record)),
+                        || CancelPaidWholesaleOrder::cancellableByStaff($record)),
                 // Cancelling refunds: the dialog says how much goes back to the wallet.
-                'cancel_refund' => CancelPaidWholesaleOrder::cancellable($record)
-                    ? $record->total->jsonSerialize()
+                'cancel_refund' => $payment !== null && CancelPaidWholesaleOrder::cancellableByStaff($record)
+                    ? app(RefundableAmount::class)->handle($payment)->jsonSerialize()
                     : null,
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
@@ -929,7 +931,9 @@ class OrderController extends Controller
 
         return [
             'timeline' => $timeline,
-            'courier' => null,
+            // A wholesale parcel is booked on the way to Processing, like a storefront
+            // order's; null for one kept at Banij Warehouse, or any other kind.
+            'courier' => $this->storeCourier->forStaff($record, $actor),
             'urls' => [
                 'advance' => route('admin.orders.steps.advance', [$record->public_id, '__action__']),
                 'cancel' => '',
@@ -1034,8 +1038,8 @@ class OrderController extends Controller
         $storefront = $order->source === OrderSource::Website;
         $beforeShipping = in_array($order->stage, [...HoldOrder::HOLDABLE, OrderStage::OnHold], true);
         $mayCancel = $storefront
-            ? StoreOrderController::cancellable($order) || ($order->stage === OrderStage::OnHold && $order->status !== OrderStatus::Cancelled)
-            : $beforeShipping && $order->status !== OrderStatus::Cancelled;
+            ? StoreOrderController::cancellable($order)
+            : ($beforeShipping && $order->status !== OrderStatus::Cancelled) || CancelPaidWholesaleOrder::cancellableByStaff($order);
 
         return [
             'hold' => in_array($order->stage, HoldOrder::HOLDABLE, true) ? route('admin.orders.hold', $order->public_id) : null,
@@ -1061,13 +1065,15 @@ class OrderController extends Controller
             'reason' => ['required', 'string', 'min:'.CancelUnpaidOrderByStaff::MINIMUM_REASON, 'max:1000'],
         ]);
 
-        // A paid wholesale order: cancelled and refunded to the business's
-        // wallet at once, the same action the business cancels it with.
-        $refunds = CancelPaidWholesaleOrder::cancellable($record);
+        // A paid wholesale order, on hold or not: cancelled and refunded to the
+        // business's wallet at once, the same action the business cancels it with.
+        $refunds = CancelPaidWholesaleOrder::cancellableByStaff($record) && $record->payment !== null
+            ? app(RefundableAmount::class)->handle($record->payment)
+            : null;
 
         try {
-            if ($refunds) {
-                app(CancelPaidWholesaleOrder::class)->handle($record, $actor, $validated['reason']);
+            if ($refunds !== null) {
+                app(CancelPaidWholesaleOrder::class)->handleByStaff($record, $actor, $validated['reason']);
             } else {
                 $this->cancel->handle($actor, $record, $validated['reason']);
             }
@@ -1077,8 +1083,8 @@ class OrderController extends Controller
             throw ValidationException::withMessages(['reason' => __('orders.refused.busy')]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $refunds
-            ? __('orders.admin.cancelled_refunded', ['reference' => $record->reference, 'amount' => $record->total->format()])
+        Inertia::flash('toast', ['type' => 'success', 'message' => $refunds !== null
+            ? __('orders.admin.cancelled_refunded', ['reference' => $record->reference, 'amount' => $refunds->format()])
             : __('orders.admin.cancelled', ['reference' => $record->reference])]);
 
         return back();

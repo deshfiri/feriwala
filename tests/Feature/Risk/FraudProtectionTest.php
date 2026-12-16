@@ -9,10 +9,10 @@ use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Location\Queries\DeliveryAreas;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\ConfirmCodOrder;
+use App\Domain\Order\Actions\HoldOrder;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
-use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Risk\Actions\AssessOrderRisk;
 use App\Domain\Risk\Actions\ConfigureFraudProtection;
@@ -462,11 +462,16 @@ describe('holding a risky order', function () {
         expect($order->riskAssessment->refresh()->hold_state)->toBe(RiskHoldState::Rejected);
     });
 
-    it('does not cancel an order that is on hold for another reason', function () {
+    // Staff end any hold by cancelling too, since 2026-12-16; only its own review is recorded here.
+    it('records no review when staff cancel an order held for another reason', function () {
         $order = fraudTestOrder();
-        fraudTestPut($order, ['status' => OrderStatus::OnHold->value]);
+        app(HoldOrder::class)->handle($order, $this->staff, 'The customer asked us to wait.');
 
-        expect(fn () => app(CancelStoreOrder::class)->handle($order, $this->staff, 'No'))->toThrow(StoreOrderRefused::class);
+        app(CancelStoreOrder::class)->handle($order->refresh(), $this->staff, 'The customer changed their mind.');
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->riskAssessment?->hold_state)->not->toBe(RiskHoldState::Rejected)
+            ->and($order->riskAssessment?->reviewed_by)->toBeNull();
     });
 
     it('holds nothing while holding is off, and never a trusted customer', function () {
