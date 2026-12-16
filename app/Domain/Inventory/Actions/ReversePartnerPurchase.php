@@ -6,6 +6,7 @@ use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\PartnerStockLotMovement;
 use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\PartnerStockCostLots;
@@ -138,6 +139,36 @@ class ReversePartnerPurchase
 
             return $taken;
         });
+    }
+
+    /**
+     * Where the units {@see handle()} took back were kept: for each line, how many
+     * by Banij warehouse, as their lots say. Units in no known warehouse are left
+     * out. Reads only.
+     *
+     * @return array<int, array<int, int>>
+     */
+    public function keptAt(Order $order): array
+    {
+        $kept = [];
+
+        foreach ($order->items()->get() as $item) {
+            $taken = PartnerStockLotMovement::query()
+                ->with('lot')
+                ->where('type', PartnerStockLotMovement::TYPE_REVERSED)
+                ->whereIn('partner_stock_movement_id', PartnerStockMovement::query()->where('idempotency_key', self::reversalKey($item))->select('id'))
+                ->get();
+
+            foreach ($taken as $movement) {
+                $warehouseId = $movement->lot->warehouse_id;
+
+                if ($warehouseId !== null) {
+                    $kept[$item->id][$warehouseId] = ($kept[$item->id][$warehouseId] ?? 0) - $movement->quantity;
+                }
+            }
+        }
+
+        return $kept;
     }
 
     /** The key {@see ReceivePartnerPurchase} credits a line under. */
