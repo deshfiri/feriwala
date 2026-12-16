@@ -122,6 +122,8 @@ return [
         'reconciliation_body' => 'Your payment arrived after this order had already been cancelled. Our team will contact you about a refund.',
         'cancelled_title' => 'This order was cancelled',
         'cancelled_body' => 'No stock is held for it, and nothing further will be charged.',
+        'refunded_body' => 'No stock is held for it, and what was paid for it has been given back.',
+        'refunding_body' => 'No stock is held for it, and what was paid for it is being given back.',
     ],
 
     'hero' => ['total' => 'Order total'],
