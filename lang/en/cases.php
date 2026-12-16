@@ -659,6 +659,7 @@ return [
         'cancel_reasons' => [
             'sent_again' => 'The order was sent to the customer again, so this parcel is not coming back.',
             'delivered' => 'The order was delivered after all, so nothing is coming back.',
+            'order_cancelled' => 'The order was cancelled with its goods still in the warehouse, so nothing is coming back.',
         ],
         'lines' => [
             'responsible' => 'Responsible',

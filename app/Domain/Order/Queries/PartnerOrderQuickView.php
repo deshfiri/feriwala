@@ -115,7 +115,7 @@ class PartnerOrderQuickView
     protected function cancelUrl(Order $order): ?string
     {
         if ($order->source === OrderSource::Website) {
-            return CancelStoreOrder::partnerMayCancel($order->status)
+            return CancelStoreOrder::mayBeCancelledByPartner($order)
                 ? route('store-orders.cancel', $order->public_id)
                 : null;
         }

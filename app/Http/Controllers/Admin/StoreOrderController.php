@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Courier\Actions\EndCourierBooking;
+use App\Domain\Courier\Exceptions\CourierHoldsParcel;
 use App\Domain\Order\Actions\AdvanceStoreOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Enums\OrderSource;
@@ -32,6 +34,7 @@ class StoreOrderController extends Controller
     public function __construct(
         protected AdvanceStoreOrder $advance,
         protected CancelStoreOrder $cancel,
+        protected EndCourierBooking $parcel,
     ) {}
 
     /**
@@ -96,10 +99,18 @@ class StoreOrderController extends Controller
 
         Gate::forUser($actor)->authorize('transition', $record);
 
-        $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'max:1000'],
+            // "I cancelled the parcel with the courier", and "the courier still has the goods".
+            'parcel_cancelled' => ['sometimes', 'boolean'],
+            'goods_with_courier' => ['sometimes', 'boolean'],
+        ]);
 
         try {
-            $this->cancel->handle($record, $actor, $validated['reason']);
+            $this->parcel->before($record, $actor, $validated['reason'], $request->boolean('parcel_cancelled'), fn () => $this->cancel
+                ->handle($record, $actor, $validated['reason'], withCourier: $request->boolean('goods_with_courier')));
+        } catch (CourierHoldsParcel $held) {
+            throw ValidationException::withMessages(['parcel_cancelled' => $held->getMessage()]);
         } catch (StoreOrderRefused $refused) {
             throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
         }
@@ -116,7 +127,7 @@ class StoreOrderController extends Controller
     public static function cancellable(Order $order): bool
     {
         return ! StoreOrderStep::hasDispatched($order->status)
-            && (! in_array($order->status->value, ['cancelled', 'refund_pending', 'refunded', 'on_hold', 'courier_assigned'], true)
+            && (! in_array($order->status->value, ['cancelled', 'refund_pending', 'partially_refunded', 'refunded', 'on_hold'], true)
                 // Held for a person: cancelling is one of the answers, unless the
                 // customer's money is with the Partner's own gateway (D36).
                 || ($order->status === OrderStatus::OnHold && ! CancelStoreOrder::heldOverPartnerPayment($order)));

@@ -45,7 +45,7 @@ type Props = {
         received_by: string | null;
         received_note: string | null;
         cancelled_at: string | null;
-        cancel_reason: 'sent_again' | 'delivered' | null;
+        cancel_reason: 'sent_again' | 'delivered' | 'order_cancelled' | null;
         order: { reference: string; url: string };
         partner: string;
         store: string | null;
