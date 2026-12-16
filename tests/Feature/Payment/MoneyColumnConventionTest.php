@@ -78,7 +78,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
     'order_undelivered_refunds' => ['amount'],
-    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'total'],
+    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
     'package_charges' => ['amount'],
     // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
     'partner_stock_cost_lots' => ['net_cost', 'unit_cost'],
@@ -86,9 +86,12 @@ const MONEY_COLUMN_INVENTORY = [
     // A Partner's Storefront profit (D40): the order, its lines, any corrections,
     // reversals and top-ups to the formula of 2026-11-28.
     'partner_storefront_profit_corrections' => ['cost_amount'],
-    'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price'],
+    'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price', 'hold_end_unit_price'],
     'partner_storefront_profit_reversals' => ['amount'],
     'partner_storefront_profit_top_ups' => ['amount'],
+    // What a sale below its wholesale price left owing, and every recovery of it (D72).
+    'partner_payable_entries' => ['amount'],
+    'partner_payables' => ['original_amount', 'recovered_amount', 'reversed_amount'],
     'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
     'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
@@ -130,6 +133,8 @@ const MONEY_COLUMN_INVENTORY = [
     'website_product_price_rules' => ['min_price', 'max_price', 'suggested_price'],
     'website_products' => ['price', 'promotional_price'],
     'websites' => ['setup_fee', 'domain_fee', 'hosting_fee', 'required_deposit', 'minimum_balance'],
+    // A wholesale change waiting for its money (D71).
+    'wholesale_change_requests' => ['total_before', 'total_after', 'amount_due', 'wallet_amount', 'online_amount'],
 ];
 
 /**

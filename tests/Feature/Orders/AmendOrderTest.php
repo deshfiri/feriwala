@@ -11,8 +11,10 @@ use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Actions\ReceivePartnerPurchase;
 use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\StockAllocations;
 use App\Domain\Order\Actions\AmendOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
@@ -344,6 +346,22 @@ describe('prices and money', function () {
                     ->and($changes->keys())->not->toContain('delivery_fee_rule_id')
                     ->and($changes->keys())->not->toContain('delivery_district_id');
             });
+    });
+
+    it('gives units set aside for the business back to it when a confirmed order is edited', function () {
+        $stock = StockItem::query()->where('product_id', $this->product->id)->sole();
+        app(StockAllocations::class)->allocate($stock, $this->account, 20);
+        $order = amendOrderPlace(5, 'online');
+        $payment = $order->payment;
+        $payment->transitionTo(PaymentStatus::Initiated)->save();
+        $payment->transitionTo(PaymentStatus::Paid);
+        $payment->forceFill(['completed_at' => now(), 'gateway_reference' => 'am-'.Str::random(6)])->save();
+        app(ConfirmOrderPayment::class)->handle($payment->refresh());
+
+        amendOrderApply($order->refresh(), amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect(StockAllocation::query()->sole()->quantity)->toBe(17)
+            ->and([$stock->refresh()->available, $stock->allocated, $stock->processing])->toBe([30, 17, 3]);
     });
 
     it('confirms an order the customer pays for after staff changed its products', function () {

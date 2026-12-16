@@ -31,6 +31,7 @@ enum ReferencePrefix: string
     case SupplierLedgerEntry = 'SPE';
     case SupplierFulfilmentCommitment = 'SFC';
     case SupportTicket = 'TKT';
+    case PartnerPayable = 'PBL';
 
     public function label(): string
     {
@@ -55,6 +56,7 @@ enum ReferencePrefix: string
             self::SupplierLedgerEntry => 'Vendor ledger entry',
             self::SupplierFulfilmentCommitment => 'Vendor fulfilment commitment',
             self::SupportTicket => 'Support ticket',
+            self::PartnerPayable => 'Partner payable',
         };
     }
 }

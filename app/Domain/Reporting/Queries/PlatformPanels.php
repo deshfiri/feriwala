@@ -198,7 +198,9 @@ class PlatformPanels
             'balance' => Metric::money(Metric::decimal($balances->total ?? null)),
             'platform_credit' => Metric::money(Metric::decimal($balances->credit ?? null)),
             'reserved' => Metric::money(bcadd(Metric::decimal($balances->reserved ?? null), Metric::decimal($balances->hold ?? null), 2)),
-            'profit_holding' => Metric::money(Metric::decimal(DB::table('partner_storefront_profits')->where('status', 'holding')->tap(fn ($q) => $account($q))
+            'profit_holding' => Metric::money(Metric::decimal(DB::table('partner_storefront_profits')->where('status', 'holding')
+                // A loss waiting out the same hold is charged, not paid (D72).
+                ->where('profit_amount', '>', 0)->tap(fn ($q) => $account($q))
                 ->selectRaw('coalesce(sum(profit_amount), 0)::text as total')->value('total'))),
             'profit_released' => Metric::money(Metric::decimal(DB::table('partner_storefront_profits')->tap(fn ($q) => $account($q))
                 ->tap(fn (Builder $q) => $this->between($q, 'released_at', $filters->start, $filters->end))

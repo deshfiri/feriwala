@@ -149,9 +149,15 @@ class AllocateOrderLineSource
         ?string $replacingAllocationId,
     ): OrderItemAllocation {
         return $this->database->transaction(function () use ($line, $sourceType, $sourceId, $actor, $reason, $override, $quantity, $replacingAllocationId) {
+            // The order first, as everything that changes it does.
+            $order = $line->order()->lockForUpdate()->firstOrFail();
             /** @var OrderItem $locked */
             $locked = OrderItem::query()->lockForUpdate()->findOrFail($line->id);
-            $order = $locked->order()->lockForUpdate()->firstOrFail();
+
+            // A change may have replaced the line since the page was opened (D71).
+            if ($locked->superseded_by_revision_id !== null) {
+                throw AllocationRefused::because('This line was changed and is no longer on the order. Reload the page to see the current one.');
+            }
 
             // A website order's line is filled from the stock its own reservation
             // holds — the Partner's own or Banij's. Allocating another source on top

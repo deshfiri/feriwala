@@ -17,6 +17,7 @@ import {
     ClipboardList,
     Contact,
     Container,
+    Coins,
     CreditCard,
     FolderTree,
     Gauge,
@@ -117,6 +118,7 @@ import {
     wholesale as adminWholesaleOrders,
 } from '@/routes/admin/orders';
 import { index as undeliveredOrders } from '@/routes/admin/orders/undelivered';
+import { index as adminPartnerPayables } from '@/routes/admin/partner-payables';
 import { index as adminStorefrontProfits } from '@/routes/admin/storefront-profits';
 import { index as packageCatalogue } from '@/routes/admin/packages';
 import { index as paymentLog } from '@/routes/admin/payments';
@@ -487,6 +489,12 @@ export function useNavigation(): {
                                             title: t('nav.wallet'),
                                             href: wallet(),
                                             icon: WalletIcon,
+                                            // Its top-ups, movements and payables are pages of it.
+                                            isActive:
+                                                partnerPath === wallet().url ||
+                                                partnerPath.startsWith(
+                                                    `${wallet().url}/`,
+                                                ),
                                         },
                                         // Withdrawals hold the payout methods too: add one, then withdraw.
                                         {
@@ -693,6 +701,11 @@ export function useNavigation(): {
                       title: t('nav.wallets_short'),
                       href: accountWallets(),
                       icon: WalletIcon,
+                  },
+                  {
+                      title: t('payables.nav'),
+                      href: adminPartnerPayables(),
+                      icon: Coins,
                   },
               ]
             : []),

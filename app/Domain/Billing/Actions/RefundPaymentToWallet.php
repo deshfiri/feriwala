@@ -33,7 +33,10 @@ class RefundPaymentToWallet
 {
     public function __construct(protected WalletService $wallets) {}
 
-    public function handle(Payment $payment, RefundRequest $request): RefundResult
+    /**
+     * @param  Order|null  $for  the order, when the payment is not the one it was placed with (D71)
+     */
+    public function handle(Payment $payment, RefundRequest $request, ?Order $for = null): RefundResult
     {
         $wallet = Wallet::query()->where('business_account_id', $payment->business_account_id)->first()
             ?? throw new LogicException('A payment taken from a wallet has a wallet to go back to.');
@@ -59,7 +62,7 @@ class RefundPaymentToWallet
         $platformPart = $request->amount->greaterThan($platformLeft) ? $platformLeft : $request->amount;
         $withdrawablePart = $request->amount->minus($platformPart);
 
-        $order = Order::query()->where('payment_id', $payment->id)->first();
+        $order = $for ?? Order::query()->where('payment_id', $payment->id)->first();
         $description = __('wallet.pay.refund_description', [
             'order' => $order instanceof Order ? $order->reference : $payment->reference,
         ]);
