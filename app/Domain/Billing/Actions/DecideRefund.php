@@ -106,9 +106,11 @@ class DecideRefund
     }
 
     /**
+     * @param  bool  $withdrawing  an approval is taken back, rather than a request refused
+     *
      * @throws InvalidArgumentException
      */
-    public function reject(RefundRequest $request, User $by, string $note): RefundRequest
+    public function reject(RefundRequest $request, User $by, string $note, bool $withdrawing = false): RefundRequest
     {
         if (trim($note) === '') {
             // A refusal with no explanation is the one a chargeback dispute
@@ -118,7 +120,7 @@ class DecideRefund
 
         $decided = $this->database->transaction(
             fn () => $this->settle(
-                $this->lock($request, rejecting: true),
+                $this->lock($request, $withdrawing),
                 RefundStatus::Rejected,
                 $by,
                 $note,
@@ -162,13 +164,14 @@ class DecideRefund
         );
     }
 
-    protected function lock(RefundRequest $request, bool $rejecting = false): RefundRequest
+    protected function lock(RefundRequest $request, bool $withdrawing = false): RefundRequest
     {
         /** @var RefundRequest $locked */
         $locked = RefundRequest::query()->lockForUpdate()->findOrFail($request->id);
 
-        // An approval nobody has sent yet, or that the gateway turned down, can be taken back (D75).
-        if (! ($rejecting ? $locked->canBeRejected() : $locked->isOpen())) {
+        // An approval nobody has sent yet, or that the gateway turned down, can be taken
+        // back (D75), by somebody who means to: never by a decision made at the same time.
+        if (! ($withdrawing ? $locked->canBeRejected() && ! $locked->isOpen() : $locked->isOpen())) {
             // Two administrators deciding at once: one wins, and the loser is
             // told rather than silently overwriting a decision already taken.
             throw new InvalidArgumentException(

@@ -112,12 +112,13 @@ class RequestCancelledOrderRefund
         });
     }
 
-    /** The refund already opened for the cancellation, whatever became of it. */
+    /** The refund of the cancellation that is not finished. One refused may be asked for again. */
     public function opened(Order $order): ?RefundRequest
     {
         return RefundRequest::query()
             ->where('payment_id', $order->payment_id)
             ->where('created_at', '>=', $order->cancelled_at)
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
             ->orderBy('id')
             ->first();
     }

@@ -33,7 +33,8 @@ vi.mock('@/hooks/use-confirm', () => ({
     useConfirm: () => () => Promise.resolve(true),
 }));
 
-const { DecideRefundCard, GiveBackCard } = await import('./refund-actions');
+const { DecideRefundCard, GiveBackCard, ReopenRefundCard } =
+    await import('./refund-actions');
 
 const money = (amount: string) => ({
     amount,
@@ -108,6 +109,15 @@ describe('deciding a refund (D75)', () => {
 
         expect(button('refunds.decide.approve')).toBeNull();
         expect(button('refunds.decide.reject')).not.toBeNull();
+    });
+});
+
+describe('a cancelled order whose refund was refused (D75)', () => {
+    it('says what the customer was told, and offers a new request', () => {
+        render(<ReopenRefundCard refund={refund({ status: 'rejected' })} />);
+
+        expect(screen.getByText('refunds.reopen.help')).toBeInTheDocument();
+        expect(button('refunds.reopen.button')).toBeEnabled();
     });
 });
 

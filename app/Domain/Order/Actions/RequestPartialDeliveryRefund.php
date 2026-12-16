@@ -13,10 +13,13 @@ use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderRevisionAdjustment;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -56,11 +59,31 @@ class RequestPartialDeliveryRefund
 
         $open = RefundRequest::query()
             ->whereIn('payment_id', $payments->pluck('id'))
-            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
-            ->exists();
+            ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value, RefundStatus::Failed->value])
+            ->lockForUpdate()
+            ->get();
 
-        if ($open) {
+        // What an edit left to give back (D38) is money of its own, owed besides this.
+        $fromEdits = OrderRevisionAdjustment::query()
+            ->where('kind', RevisionAdjustmentKind::RefundRequest->value)
+            ->where('subject_type', (new RefundRequest)->getMorphClass())
+            ->whereIn('subject_id', $open->pluck('id'))
+            ->pluck('subject_id');
+
+        if ($open->contains(fn (RefundRequest $refund) => ! $fromEdits->contains($refund->id))) {
             return null;
+        }
+
+        // Only one may wait for a decision on a payment, so one nobody has decided yet is
+        // joined to this: closed, and its amount asked for here as well (D75).
+        foreach ($open->filter(fn (RefundRequest $refund) => $refund->isOpen()) as $edit) {
+            $edit->transitionTo(RefundStatus::Rejected);
+            $edit->forceFill([
+                'decided_by' => $actor->id,
+                'decided_at' => CarbonImmutable::now(),
+                'decision_note' => __('refunds.joined_instead'),
+            ])->save();
+            $amount = $amount->plus($edit->amount);
         }
 
         $left = $amount;

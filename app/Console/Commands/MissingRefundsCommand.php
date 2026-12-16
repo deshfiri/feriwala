@@ -63,6 +63,11 @@ class MissingRefundsCommand extends Command
                     }
 
                     $amount = $refundable->handle($payment);
+
+                    if (! $amount->isPositive()) {
+                        continue;
+                    }
+
                     $opened = $apply ? $refunds->handle($order, null, (string) ($order->cancellation_reason ?? 'Cancelled before its refund was opened.')) : null;
                     $total = $total->plus($amount);
 

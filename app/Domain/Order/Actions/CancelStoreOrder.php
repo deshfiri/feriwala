@@ -58,6 +58,9 @@ class CancelStoreOrder
      */
     private const PARTNER_UNTIL_CONFIRMED = [...self::PENDING, OrderStatus::Confirmed, OrderStatus::Paid];
 
+    /** Where a cancelled storefront order can stand: one paid for is refunded (D75). */
+    public const CANCELLED = [OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::Refunded];
+
     public const STOREFRONT_REASON = 'Cancelled by the customer on the storefront.';
 
     public function __construct(
@@ -97,8 +100,8 @@ class CancelStoreOrder
             // A cancelled order earns nothing: its profit follows once this commits.
             $this->storefrontProfit->syncAfterCommit($locked);
 
-            // Already cancelled, or already on its way to a refund: the repeat is answered.
-            if (in_array($locked->status, [OrderStatus::Cancelled, OrderStatus::RefundPending], true)) {
+            // Already cancelled, on its way to a refund or refunded since: the repeat is answered.
+            if (in_array($locked->status, self::CANCELLED, true)) {
                 return [$locked, false];
             }
 

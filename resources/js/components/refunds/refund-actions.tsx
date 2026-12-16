@@ -28,6 +28,8 @@ import { edit as securitySettings } from '@/routes/security';
 export type RefundAbilities = {
     approve: boolean;
     reject: boolean;
+    /** A cancelled order's refund was refused, and can be asked for again. */
+    reopen?: boolean;
     send: boolean;
     record: boolean;
 };
@@ -145,7 +147,11 @@ export function DecideRefundCard({
                                 <input
                                     type="hidden"
                                     name="decision"
-                                    value="reject"
+                                    value={
+                                        refund.status === 'requested'
+                                            ? 'reject'
+                                            : 'withdraw'
+                                    }
                                 />
                                 <FormField
                                     label={t('refunds.decide.why')}
@@ -185,6 +191,31 @@ export function DecideRefundCard({
                     </Form>
                 </DialogContent>
             </Dialog>
+        </SectionCard>
+    );
+}
+
+/** A cancelled order's refund was refused, but is owed after all (D75). */
+export function ReopenRefundCard({ refund }: { refund: RefundDetail }) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard
+            title={t('refunds.reopen.title')}
+            description={t('refunds.reopen.help')}
+        >
+            <Form {...RefundController.reopen.form(refund.id)}>
+                {({ processing }) => (
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        disabled={processing}
+                    >
+                        {processing && <Spinner />}
+                        {t('refunds.reopen.button')}
+                    </Button>
+                )}
+            </Form>
         </SectionCard>
     );
 }

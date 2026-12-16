@@ -55,6 +55,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -117,9 +118,11 @@ function refundScreenTaka(string $amount): Money
 /** Paid through `$gateway` and on its way. EPS takes no refund instructions; SSLCommerz does. */
 function refundScreenOrder(string $gateway = 'eps', bool $dispatched = true): Order
 {
-    Http::fake(fn () => config('testing.refund_answer') !== null
-        ? Http::response(...config('testing.refund_answer'))
-        : Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']));
+    Http::fake(fn () => match (true) {
+        config('testing.refund_answer') === 'timeout' => throw new ConnectionException('cURL error 28: timed out'),
+        config('testing.refund_answer') !== null => Http::response(...config('testing.refund_answer')),
+        default => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']),
+    });
     $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
 
     [$order] = app(PlaceWebsiteOrder::class)->handle(test()->website->refresh(), new WebsiteOrderSubmission(
@@ -217,9 +220,15 @@ function refundScreenSend(RefundRequest $refund): TestResponse
         ->post(route('admin.refunds.process', $refund->public_id), ['confirm' => '1']);
 }
 
-/** What SSLCommerz answers from here on; null when it cannot be reached. */
-function refundScreenAnswers(?array $answer): void
+/** What SSLCommerz answers from here on; null when it answers nothing, 'timeout' when it never does. */
+function refundScreenAnswers(array|string|null $answer): void
 {
+    if ($answer === 'timeout') {
+        config(['testing.refund_answer' => 'timeout']);
+
+        return;
+    }
+
     config(['testing.refund_answer' => $answer === null ? ['', 503] : [['APIConnect' => 'DONE', ...$answer]]]);
 }
 
@@ -329,6 +338,54 @@ describe('from asked for to given back', function () {
         expect($refund->refresh()->status)->toBe(RefundStatus::Approved);
     });
 
+    it('reads a refusal of the gateway as one, so the refund can be given back another way', function (string $refusal) {
+        $refund = refundScreenPartial(refundScreenOrder('sslcommerz'));
+        refundScreenDecide($refund);
+        refundScreenAnswers(['APIConnect' => $refusal]);
+        refundScreenSend($refund);
+
+        expect($refund->refresh()->status)->toBe(RefundStatus::Failed)
+            ->and($refund->failure_reason)->toContain($refusal)
+            ->and(refundScreenToast())->toBe('error')
+            ->and($refund->canBeRejected())->toBeTrue();
+
+        refundScreenRecord($refund, ['how' => 'Refunded in the SSLCommerz panel.'])->assertSessionHasNoErrors();
+        expect($refund->refresh()->status)->toBe(RefundStatus::Processed);
+    })->with(['INACTIVE', 'INVALID_REQUEST', 'FAILED']);
+
+    it('says so when the gateway never answers, and lets it be sent again at once', function () {
+        $refund = refundScreenPartial(refundScreenOrder('sslcommerz'));
+        refundScreenDecide($refund);
+        refundScreenAnswers('timeout');
+        refundScreenSend($refund)->assertRedirect();
+
+        expect(refundScreenToast())->toBe('warning')->and($refund->refresh()->status)->toBe(RefundStatus::Approved);
+
+        refundScreenAnswers(['status' => 'success', 'refund_ref_id' => 'REF-9']);
+        refundScreenSend($refund);
+        expect($refund->refresh()->isInFlight())->toBeTrue();
+    });
+
+    it('asks again for a cancelled order whose refund was refused', function () {
+        $order = refundScreenOrder(dispatched: false);
+        app(CancelStoreOrder::class)->handle($order, $this->orders, 'The customer changed their mind.');
+        $refund = RefundRequest::query()->sole();
+        $page = fn (RefundRequest $shown) => $this->actingAs($this->manager)->get(route('admin.refunds.show', $shown->public_id));
+        $reopen = fn () => $this->actingAs($this->manager)->post(route('admin.refunds.reopen', $refund->public_id));
+
+        $page($refund)->assertInertia(fn (Assert $shown) => $shown->where('can.reopen', false));
+        refundScreenDecide($refund, 'reject', 'Rejected by mistake.');
+        $page($refund)->assertInertia(fn (Assert $shown) => $shown->where('can.reopen', true));
+
+        $reopen()->assertRedirect(route('admin.refunds.show', RefundRequest::query()->latest('id')->first()->public_id));
+        $reopen();
+
+        // One new request, for everything, however often it is pressed.
+        expect(RefundRequest::query()->count())->toBe(2)
+            ->and(RefundRequest::query()->latest('id')->first()->amount->toDecimal())->toBe('2720.00');
+        $page($refund)->assertInertia(fn (Assert $shown) => $shown->where('can.reopen', false));
+    });
+
     it('leaves a refund being sent alone, and lets it be sent again once the gateway did not answer', function () {
         $refund = refundScreenPartial(refundScreenOrder('sslcommerz'));
         refundScreenDecide($refund);
@@ -353,7 +410,11 @@ describe('from asked for to given back', function () {
         $refund = refundScreenPartial(refundScreenOrder());
         refundScreenDecide($refund);
 
-        refundScreenDecide($refund, 'reject', 'Approved by mistake.')->assertSessionHasNoErrors();
+        // Never by a colleague refusing it at the same moment, whose page still says it waits.
+        refundScreenDecide($refund, 'reject', 'We should not refund this.');
+        expect(refundScreenToast())->toBe('error')->and($refund->refresh()->status)->toBe(RefundStatus::Approved);
+
+        refundScreenDecide($refund, 'withdraw', 'Approved by mistake.')->assertSessionHasNoErrors();
         expect($refund->refresh()->status)->toBe(RefundStatus::Rejected);
 
         refundScreenRecord($refund);
@@ -386,8 +447,11 @@ describe('from asked for to given back', function () {
         expect(OrderUndeliveredRefund::query()->sole()->status)->toBe(UndeliveredRefundStatus::Failed)
             ->and(app(ResendUndeliveredOrder::class)->refusal($order->refresh()))->not->toBeNull()
             ->and(app(RequestUndeliveredRefund::class)->refusal($order))->toBe(__('undelivered.refused.refund_open'));
+        // Nothing to decide about the order: its refund is what waits.
+        $this->actingAs($this->admin)->get(route('admin.orders.undelivered.index'))->assertInertia(fn (Assert $shown) => $shown
+            ->where('orders.data.0.state', 'refund_requested'));
 
-        refundScreenDecide($refund, 'reject', 'The customer wants the order after all.')->assertSessionHasNoErrors();
+        refundScreenDecide($refund, 'withdraw', 'The customer wants the order after all.')->assertSessionHasNoErrors();
         expect(app(ResendUndeliveredOrder::class)->refusal($order->refresh()))->toBeNull();
     });
 
@@ -405,6 +469,9 @@ describe('from asked for to given back', function () {
             ->assertInertia(fn (Assert $shown) => $shown->where('refund.kind', 'cancelled'));
         refundScreenDecide($refund);
         refundScreenRecord($refund);
+
+        // Cancelled again from a tab left open: already done, not refused.
+        expect(app(CancelStoreOrder::class)->byStorefront($order->refresh())[1])->toBeFalse();
 
         expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
             ->and($order->statusHistory()->get()->last()->changed_by)->toBe($this->manager->id);

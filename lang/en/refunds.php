@@ -118,11 +118,19 @@ return [
         'open' => 'Open refund',
     ],
 
+    'joined_instead' => 'Closed: refunded together with what the customer did not keep of the delivery.',
     'cancelled_instead' => 'Closed: the order was cancelled, and all of it is refunded instead.',
     'cancelled_reason' => 'Order :order was cancelled: :reason',
     'order_refunded' => 'All of the customer\'s money was given back.',
 
+    'reopen' => [
+        'title' => 'Refund it after all',
+        'help' => 'This order was cancelled and the customer was told they would be refunded. Nothing is open for it now.',
+        'button' => 'Open a new refund',
+    ],
+
     'refused' => [
+        'nothing_to_reopen' => 'There is nothing left to refund here, or a new request is already open.',
         'being_sent' => 'Somebody sent this refund a moment ago. Wait for the gateway\'s answer.',
         'send_instead' => 'This refund can be sent from here. Send it instead of recording it.',
         'in_flight' => 'The gateway already has this refund and has not answered yet. Recording it by hand could pay the customer twice.',
@@ -130,6 +138,7 @@ return [
     ],
 
     'flash' => [
+        'reopened' => 'A new refund request is open.',
         'sent' => 'Refund sent: the money is back.',
         'with_gateway' => 'Refund sent. The gateway confirms it later.',
         'unanswered' => 'The gateway did not answer, so the refund may not have gone. You can send it again.',
