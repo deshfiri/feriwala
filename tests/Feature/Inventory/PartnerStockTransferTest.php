@@ -15,16 +15,21 @@ use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockMovement;
 use App\Domain\Inventory\Models\PartnerStockTransfer;
+use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\Queries\MyProductsOverview;
+use App\Domain\Inventory\StockAllocations;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Enums\PackageFeature;
@@ -309,6 +314,113 @@ describe('a stored purchase whose units were moved', function () {
 
         expect(fn () => app(ReversePartnerPurchase::class)->handle($purchase, null, 'The business cancelled.'))
             ->toThrow(InventoryRefused::class);
+    });
+});
+
+/** Central stock of the product in one warehouse: what is for sale, set aside and sold. */
+function partnerTransferCentral(Warehouse $warehouse): ?array
+{
+    $row = StockItem::query()->where('warehouse_id', $warehouse->id)->where('product_id', test()->product->id)->first();
+
+    return $row === null ? null : ['available' => $row->available, 'allocated' => $row->allocated, 'processing' => $row->processing, 'sold' => $row->sold];
+}
+
+function partnerTransferCancel(Order $order): bool
+{
+    return app(CancelPaidWholesaleOrder::class)->handleByStaff($order->refresh(), test()->manager, 'The business changed its mind.')[1];
+}
+
+describe('a cancelled purchase whose units were moved', function () {
+    beforeEach(fn () => websiteTestWallet($this->account, '0.00'));
+
+    it('goes back on sale where its units are, once', function () {
+        $purchase = partnerTransferBuy(5);
+        expect($purchase->status)->toBe(OrderStatus::Stored)
+            ->and(partnerTransferCentral($this->tejgaon))->toBe(['available' => 45, 'allocated' => 0, 'processing' => 0, 'sold' => 5]);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+
+        expect(partnerTransferCancel($purchase))->toBeTrue()
+            ->and(partnerTransferCentral($this->tejgaon))->toBe(['available' => 47, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur))->toBe(['available' => 3, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferBuckets()['available'])->toBe(0);
+
+        // Each warehouse's own record says why.
+        $in = StockMovement::query()->where('warehouse_id', $this->mirpur->id)->sole();
+        expect($in->from_bucket)->toBeNull()
+            ->and($in->to_bucket)->toBe(StockBucket::Available)
+            ->and($in->actor_id)->toBe($this->manager->id)
+            ->and($in->reason)->toContain($purchase->reference)->toContain('Moved here earlier from Tejgaon.');
+
+        expect(partnerTransferCancel($purchase))->toBeFalse()
+            ->and(partnerTransferCentral($this->tejgaon)['available'])->toBe(47)
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(3);
+    });
+
+    it('goes back to the first warehouse when the units were moved back there', function () {
+        $purchase = partnerTransferBuy(5);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+        partnerTransferPost(['quantity' => 3, 'from' => $this->mirpur->public_id, 'to' => $this->tejgaon->public_id])->assertSessionHasNoErrors();
+
+        partnerTransferCancel($purchase);
+
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 50, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur))->toBeNull();
+    });
+
+    it('takes only its own units, and adds them to what the other warehouse already has', function () {
+        $mirpur = StockItem::create(['warehouse_id' => $this->mirpur->id, 'product_id' => $this->product->id]);
+        app(StockLedger::class)->move($mirpur, null, StockBucket::Available, 10, StockMovementType::Adjustment);
+        $first = partnerTransferBuy(2);
+        $this->travel(1)->hours();
+        $second = partnerTransferBuy(4);
+        // The oldest move first: both of the first purchase's, and one of the second's.
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+
+        partnerTransferCancel($second);
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 47, 'allocated' => 0, 'processing' => 0, 'sold' => 2])
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(11);
+
+        partnerTransferCancel($first);
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 47, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(13);
+    });
+
+    it('stays set aside for the business where its units are, when it was bought from what was set aside', function () {
+        $central = StockItem::query()->where('warehouse_id', $this->tejgaon->id)->sole();
+        app(StockAllocations::class)->allocate($central, $this->account, 10);
+        $purchase = partnerTransferBuy(4);
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 40, 'allocated' => 6, 'processing' => 0, 'sold' => 4]);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+
+        partnerTransferCancel($purchase);
+
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 40, 'allocated' => 7, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur))->toBe(['available' => 0, 'allocated' => 3, 'processing' => 0, 'sold' => 0])
+            ->and(StockAllocation::query()->where('business_account_id', $this->account->id)->orderBy('id')->pluck('quantity')->all())->toBe([7, 3]);
+    });
+
+    it('is counted in a warehouse switched off since, which sells nothing', function () {
+        $purchase = partnerTransferBuy(5);
+        partnerTransferPost(['quantity' => 5])->assertSessionHasNoErrors();
+        $this->mirpur->forceFill(['is_active' => false])->save();
+
+        partnerTransferCancel($purchase);
+
+        expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(45)
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(5)
+            ->and(app(StockReservations::class)->canReserve($this->product, null, 46))->toBeFalse();
+    });
+
+    it('goes back where its units are when it is from before lots existed too', function () {
+        $purchase = partnerTransferBuy(5);
+        partnerStockFromBeforeLots();
+        app(AssignPartnerLotWarehouses::class)->handle(true);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+
+        partnerTransferCancel($purchase);
+
+        expect(partnerTransferCentral($this->tejgaon))->toBe(['available' => 47, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(3);
     });
 });
 
