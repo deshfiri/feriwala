@@ -48,6 +48,8 @@ jobs:
       DB_DATABASE: feriwala
       DB_USERNAME: feriwala
       DB_PASSWORD: secret
+      # The application and its database keep Bangladesh time; the container starts in UTC.
+      PGTZ: Asia/Dhaka
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: 6379
       # predis rather than the phpredis extension, matching local development.
