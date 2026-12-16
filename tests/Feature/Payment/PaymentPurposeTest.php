@@ -67,9 +67,9 @@ function settlePurpose(Payment $payment): void
     app(SettlePayment::class)->handle($payment, 'val-'.$payment->id);
 }
 
-it('names all twelve purposes §26.3 lists, and the exchange payment', function () {
-    expect(PaymentPurpose::cases())->toHaveCount(13)
-        ->and(PaymentPurpose::cases())->toContain(PaymentPurpose::ExchangeDifference);
+it('names all twelve purposes §26.3 lists, the exchange payment, and what a change adds to a wholesale order', function () {
+    expect(PaymentPurpose::cases())->toHaveCount(14)
+        ->and(PaymentPurpose::cases())->toContain(PaymentPurpose::ExchangeDifference, PaymentPurpose::WholesaleAdjustment);
 });
 
 it('says which purposes have a module behind them and which do not', function () {
@@ -94,6 +94,8 @@ it('says which purposes have a module behind them and which do not', function ()
         PaymentPurpose::WalletTopUp,
         // Settling it marks the exchange paid and lets its replacement go (D35).
         PaymentPurpose::ExchangeDifference,
+        // Settling it makes the change, or puts the money in the wallet (D70).
+        PaymentPurpose::WholesaleAdjustment,
     ]);
 });
 
@@ -106,7 +108,8 @@ it('issues the invoice when the payment is recorded for everything but an order,
 
     // An order's invoice is a record of a sale, issued once it is paid (P4-11). An
     // exchange's payment is no sale: the original sale stands (D35, amended 2027-01-16).
-    expect($later)->toBe([PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder, PaymentPurpose::ExchangeDifference]);
+    // A change's invoice, like its order's, waits for the money (D70).
+    expect($later)->toBe([PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder, PaymentPurpose::ExchangeDifference, PaymentPurpose::WholesaleAdjustment]);
 });
 
 it('says whose money it is: a shop\'s customer pays for their order and their exchange, the account for everything else', function () {
@@ -121,6 +124,7 @@ it('says whose money it is: a shop\'s customer pays for their order and their ex
             PaymentPurpose::WholesaleOrder,
             PaymentPurpose::WebsiteOrder,
             PaymentPurpose::ExchangeDifference,
+            PaymentPurpose::WholesaleAdjustment,
         ]);
 });
 

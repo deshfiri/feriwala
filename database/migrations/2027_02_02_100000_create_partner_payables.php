@@ -36,8 +36,8 @@ return new class extends Migration
 
             $table->char('currency_code', 3)->default('BDT');
             $table->decimal('original_amount', 19, 2);
-            $table->decimal('recovered_amount', 19, 2)->default(0);
-            $table->decimal('reversed_amount', 19, 2)->default(0);
+            $table->decimal('recovered_amount', 19, 2)->default('0.00');
+            $table->decimal('reversed_amount', 19, 2)->default('0.00');
 
             // Each product sold below its wholesale price, as it was worked out.
             $table->jsonb('details');

@@ -338,6 +338,23 @@ describe('raising what is owed', function () {
             ->and(payableOf($order)->details['breakdown'])->toEqual(['below_wholesale' => '50.00', 'fees' => '15.00', 'earned_on_other_products' => '0.00', 'total' => '65.00']);
     });
 
+    it('leaves a loss worked out on a price staff typed in with a person', function () {
+        payableFund('900.00');
+        $order = payableSale();
+        $item = $order->items()->sole();
+        DB::table('order_item_wholesale_backfills')->insert([
+            'public_id' => (string) Str::ulid(), 'order_id' => $order->id, 'order_item_id' => $item->id, 'currency_code' => 'BDT', 'unit_price' => '1200.00',
+            'reason' => 'Typed from the price list', 'reference' => 'FIN-1', 'created_at' => now(),
+        ]);
+        payableWholesalePrice('550.00');
+        payableDeliver($order);
+        payableHoldEnds();
+
+        expect(PartnerPayable::query()->count())->toBe(0)
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
+            ->and(payableWallet()->total->toDecimal())->toBe('900.00');
+    });
+
     it('charges nothing when the sale still made a profit', function () {
         $order = payableSale();
         payableWholesalePrice('450.00');

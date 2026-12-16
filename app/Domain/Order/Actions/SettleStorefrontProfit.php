@@ -819,7 +819,9 @@ class SettleStorefrontProfit
      * Below zero because a product of Banij's sold for less than its wholesale
      * price (D71): the Partner owes what is missing, charged when the hold ends,
      * at the moment a profit would have been paid. Any other loss, and every sale
-     * delivered before the rule started, waits for a person as before.
+     * delivered before the rule started, waits for a person as before — and so
+     * does one worked out on a price or a cost that staff typed in: a slip there
+     * is never taken from a Partner.
      *
      * @return array{0: StorefrontProfitStatus, 1: string}
      */
@@ -838,8 +840,13 @@ class SettleStorefrontProfit
             ->where('cost_basis', PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE)
             ->where('profit_amount', '<', 0)
             ->exists();
+        $typedIn = PartnerStorefrontProfitLine::query()
+            ->where('partner_storefront_profit_id', $profit->id)
+            ->where('cost_basis', PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION)
+            ->exists()
+            || DB::table('order_item_wholesale_backfills')->whereIn('order_item_id', $order->items()->select('id'))->exists();
 
-        return $belowWholesale && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
+        return $belowWholesale && ! $typedIn && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
             ? [StorefrontProfitStatus::Holding, 'wholesale_shortfall']
             : [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
     }
