@@ -25,6 +25,7 @@ use App\Domain\Order\Actions\CancelUnpaidOrderByStaff;
 use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\EvaluateOrderProceedsEligibility;
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\KeepLegacyPurchaseStored;
 use App\Domain\Order\Actions\RecordCodCollection;
 use App\Domain\Order\Actions\RecordDeliveryOutcomesInBulk;
 use App\Domain\Order\Actions\ReviseOrderDetails;
@@ -1027,12 +1028,12 @@ class OrderController extends Controller
      * What staff may do to the order from the sidebar right now, and where each
      * one goes. Each action still checks everything again on the server.
      *
-     * @return array{hold: string|null, release: string|null, cancel: string|null, reinstate: string|null}
+     * @return array{hold: string|null, release: string|null, keep: string|null, cancel: string|null, reinstate: string|null}
      */
     protected function orderActions(Order $order, User $actor): array
     {
         if (! Gate::forUser($actor)->allows('transition', $order)) {
-            return ['hold' => null, 'release' => null, 'cancel' => null, 'reinstate' => null];
+            return ['hold' => null, 'release' => null, 'keep' => null, 'cancel' => null, 'reinstate' => null];
         }
 
         $storefront = $order->source === OrderSource::Website;
@@ -1044,6 +1045,7 @@ class OrderController extends Controller
         return [
             'hold' => in_array($order->stage, HoldOrder::HOLDABLE, true) ? route('admin.orders.hold', $order->public_id) : null,
             'release' => $order->stage === OrderStage::OnHold ? route('admin.orders.hold.release', $order->public_id) : null,
+            'keep' => app(KeepLegacyPurchaseStored::class)->may($order) ? route('admin.orders.keep-warehoused', $order->public_id) : null,
             'cancel' => $mayCancel
                 ? ($storefront ? route('admin.store-orders.cancel', $order->public_id) : route('admin.orders.cancellation.store', $order->public_id))
                 : null,
