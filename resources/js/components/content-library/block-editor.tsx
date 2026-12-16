@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { sendFilesStraight } from '@/lib/direct-upload';
 import { compressImage } from '@/lib/image-compression';
 import type { EditorBlock, LibraryLimits } from '@/types/content-library';
 
@@ -109,25 +110,27 @@ export default function BlockEditor({
         setUploading((current) => ({ ...current, [key]: true }));
         setUploadErrors(({ [key]: _dropped, ...rest }) => rest);
 
-        const body = new FormData();
-        body.append('kind', kind);
+        const form = new FormData();
+        form.append('kind', kind);
         // Photos go up under 2 MB (D66).
-        body.append('file', await compressImage(file));
+        form.append('file', await compressImage(file));
 
         try {
-            const response = await fetch(
-                ContentLibraryController.upload.url(),
-                {
+            const url = ContentLibraryController.upload.url();
+            const response = await fetch(url, {
+                method: 'POST',
+                // Straight to Cloudflare R2 (D73); this posts its receipt.
+                body: await sendFilesStraight(form, {
+                    url,
                     method: 'POST',
-                    body,
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-XSRF-TOKEN': xsrfToken(),
-                    },
+                }),
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': xsrfToken(),
                 },
-            );
+            });
 
             const json = (await response.json()) as {
                 id?: string;

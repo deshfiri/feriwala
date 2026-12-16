@@ -16,6 +16,7 @@ use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Storage\Actions\StoreManagedFile;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\Exceptions\UnacceptableFile;
+use App\Domain\Storage\UploadLimit;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -174,7 +175,7 @@ class StoreCaseEvidence
         string $status,
     ): CaseEvidence {
         $mimes = (array) config('case_evidence.mime_types');
-        $maxBytes = $this->maxBytes();
+        $maxBytes = $this->maxBytes($file);
 
         try {
             $stored = $this->files->handle(
@@ -236,35 +237,22 @@ class StoreCaseEvidence
     }
 
     /**
-     * The largest file: the configured limit, held down to what the server
-     * itself will take in one upload.
+     * The largest file that is taken: the configured limit, which a file coming
+     * through the server also has to fit in what PHP takes ({@see UploadLimit}).
      */
-    public function maxBytes(): int
+    public function maxBytes(?UploadedFile $file = null): int
     {
-        $limits = array_filter([
-            (int) config('case_evidence.max_bytes'),
-            $this->iniBytes((string) ini_get('upload_max_filesize')),
-            $this->iniBytes((string) ini_get('post_max_size')),
-        ], fn (int $bytes) => $bytes > 0);
-
-        return $limits === [] ? 8 * 1024 * 1024 : min($limits);
+        return UploadLimit::for($this->ownLimit(), $file);
     }
 
-    protected function iniBytes(string $value): int
+    /** What a page of the panels tells people. */
+    public function shownMaxBytes(): int
     {
-        $value = trim($value);
+        return UploadLimit::shown($this->ownLimit());
+    }
 
-        if ($value === '') {
-            return 0;
-        }
-
-        $number = (int) $value;
-
-        return match (strtolower(substr($value, -1))) {
-            'g' => $number * 1024 * 1024 * 1024,
-            'm' => $number * 1024 * 1024,
-            'k' => $number * 1024,
-            default => $number,
-        };
+    protected function ownLimit(): int
+    {
+        return (int) config('case_evidence.max_bytes') ?: 8 * 1024 * 1024;
     }
 }

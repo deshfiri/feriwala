@@ -44,7 +44,7 @@ class UploadContentLibraryFile
             purpose: ContentBlocks::PURPOSE,
             visibility: StorageVisibility::Public,
             allowedMimeTypes: $isImage ? ContentBlocks::IMAGE_TYPES : ContentBlocks::VIDEO_TYPES,
-            maxBytes: ContentBlocks::NO_LIMIT,
+            maxBytes: ContentBlocks::FILE_MAX_BYTES,
             createdBy: $actor->id,
         );
     }

@@ -3146,3 +3146,33 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Undone with the sale.** When the order is cancelled, or products come back, the part no longer owed is let go first, and what was taken for it returns to the wallet as the kind of money it was. Nothing moves while a return, damage or refund is still open.
 - **Nothing old is charged.** The rule covers sales delivered after its release (`orders.wholesale_shortfall_from`). Earlier ones stay with staff.
 - **Who sees it.** Staff with `wallet.view` see every Partner's under Partner Finance → Payables. A Partner sees their own under Wallet, with the total, the reason and every recovery. The Partner is told when one is raised, partly recovered, settled or reversed.
+
+## D73 — Files go from the browser straight to Cloudflare R2, and are kept nowhere else (2026-12-16) — **amends D66**
+
+**Instructed by the Project Owner:** "never upload anything, image, videos or anything, to the server; everything will be directly uploaded to the Cloudflare R2 … hard fix it."
+
+Files were kept on R2 already (D66), but each one travelled through the server to get there.
+
+**Sending a file.**
+
+- The browser asks Banij for an address, and Banij signs one in the bucket for each file. The browser sends the file there, with the form's progress bar as before, and the form carries a sealed receipt in the file's place.
+- Banij then reads the file back from R2 and judges it by its own bytes: its type, its size and every rule of the form, exactly as for a posted file. A photo over 2 MB is still made smaller (D66). Only then is the very version that was judged given a place of its own, inside R2.
+- A file the form would refuse (too large, one too many, a kind it does not take) is not sent anywhere. The form carries the reason in its place and says it on the field.
+- A receipt works for the sign-in it was given to, for six hours and five tries. A form that is refused and corrected does not send its files again. A file no form ever names is deleted after seven hours.
+- It is one hook for every form, and one mark on each route that takes files. `direct-uploads:25,5,attachments` means at most 25 MB in one file, at most five files, in the field `attachments`. Support tickets, case and delivery evidence, product, brand, category and website pictures, branding, profile photos, business logos, the content library, learning thumbnails and vendors' listings all carry it.
+
+**The bucket has a public address**, which serves any file whose name is known. So:
+
+- only the kinds of file the forms take may wait there (`config/uploads.php`), never a page or a script; an address takes one file of the type and length it was signed for; and a waiting file is only ever served as a download;
+- **a private file is still opened through Banij**, which checks the person may see it. A link straight to R2 would show the file's name, and with it the file could be opened by anybody, for good. A ticket's attachment, case evidence and a vendor's pictures are therefore read through Banij, and never kept there. **One exception, older than this decision:** a private learning video is played from a signed R2 link, which shows its name.
+- a file that waits is read back as it is kept, never unpacked, and never past the length it was sent with; a Cloudflare rule that blocks `/incoming/*` on the bucket's public domain would close that folder to the public altogether.
+
+**What still comes to Banij first:** identity documents (KYC) and the proof of a contact, because Banij encrypts them itself before they are kept on R2; and whatever the mobile app sends. None of it is kept on the server.
+
+**No new upload is kept on the server.** On the live site a file is kept on R2 or not at all (`uploads.r2_only`). While R2 is switched off an upload is refused before anything is saved, with the reason, instead of being left on the server's disk unseen. Files from before R2 was connected were copied there and their originals left where they were; contact proofs, old logos and branding of that time were not copied. Deleting what is left is a step of its own.
+
+**A file is held to Banij's own limits only**, not to PHP's: those are for files that come through the server. A file in the content library may be up to 1 GB.
+
+**The bucket has to allow it.** R2 takes a file from a web page only when the bucket's CORS policy names that site. `storage:direct-uploads` finds out by sending a small picture of its own the whole way, and by trying what R2 must refuse (another type, another length, a file changed after it was read). It judges the bucket's answer as a browser does. It runs after every deploy, whenever Storage settings are saved, every hour until it succeeds and daily after that. It adds the rule before the rules the bucket has, where Banij's R2 key may. Where it may not, **Settings → Storage** shows the rule to paste into Cloudflare. Until the bucket allows it, or when a network blocks it, files reach R2 through the server as before, and are not kept there.
+
+**Also put right:** staff reviewing a vendor's batch now see its pictures. They were given an address only the vendor could open.

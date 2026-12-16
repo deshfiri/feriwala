@@ -116,7 +116,7 @@ class CaseController extends Controller
         $store = app(StoreCaseEvidence::class);
 
         return [
-            'max_bytes' => $store->maxBytes(),
+            'max_bytes' => $store->shownMaxBytes(),
             'max_per_case' => $store->maxPerCase(),
             'mime_types' => array_keys((array) config('case_evidence.mime_types')),
         ];

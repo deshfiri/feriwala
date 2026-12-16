@@ -10,6 +10,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Storage\UploadLimit;
 use App\Http\Controllers\Admin\ProductController;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -154,7 +155,7 @@ describe('uploading', function () {
         // validation sees it, with nothing on the screen to say why.
         foreach (['image', 'video'] as $type) {
             expect(ProductMediaStore::maxBytesFor($type))
-                ->toBeLessThanOrEqual(ProductMediaStore::serverUploadLimit());
+                ->toBeLessThanOrEqual(UploadLimit::throughServer());
         }
 
         expect(ProductMediaStore::maxBytesFor('video'))->toBeLessThanOrEqual(ProductMediaStore::VIDEO_MAX_BYTES)

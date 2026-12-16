@@ -149,7 +149,7 @@ class DamageController extends Controller
             'minimum_description' => ReportDamage::MINIMUM_DESCRIPTION,
             'drafts' => $this->drafts($this->actor($request), $record),
             'evidence_limits' => [
-                'max_bytes' => $this->uploads->maxBytes(),
+                'max_bytes' => $this->uploads->shownMaxBytes(),
                 'max_per_case' => $this->uploads->maxPerCase(),
                 'mime_types' => array_keys((array) config('case_evidence.mime_types')),
             ],
