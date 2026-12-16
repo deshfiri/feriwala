@@ -1475,7 +1475,8 @@ class SettleStorefrontProfit
 
         match ($profit->status) {
             // A loss is not a profit on its way: the Partner is told when it is charged.
-            StorefrontProfitStatus::Holding => $profit->profit_amount?->isNegative() === true
+            // One whose 24 hours are over already is credited by the next sweep, which says so.
+            StorefrontProfitStatus::Holding => $profit->profit_amount?->isNegative() === true || $profit->release_at?->isPast() === true
                 ? null
                 : $this->notifyPartner($profit, StorefrontProfitUpdated::PENDING, $profit->profit_amount?->minus($profit->legacy_credited_amount)),
             StorefrontProfitStatus::ReviewRequired => $this->notifyStaff($profit),

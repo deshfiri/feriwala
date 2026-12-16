@@ -543,8 +543,24 @@ describe('a partial delivery nobody has counted', function () {
             ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::PartiallyDelivered)
             ->and(CourierReturn::query()->where('order_id', $order->id)->sole()->items()->sole()->quantity_sent)->toBe(1)
             // The 24 hours were over already: the next sweep pays it.
+            // Its 24 hours are over, so the Partner is not told to wait for them.
+            ->and($this->account->owner->notifications()->get()->pluck('data.event')->all())->not->toContain('orders.storefront_profit_pending')
             ->and(partialAfterHold($order))->toBe(['released', null, '535.80'])
             ->and(partialProfit($order)->collected_amount->toDecimal())->toBe('1420.00');
+    });
+
+    it('keeps who confirmed the cash when the parcel arrives after the profit was paid', function () {
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        partialCount($order, 1);
+        partialAfterHold($order);
+
+        $this->travelTo(now()->addDays(3));
+        $return = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $return, [$return->items()->sole()->public_id => ['restock' => 1, 'damaged' => 0]]);
+
+        expect(partialProfit($order)->cod_confirmed_by)->toBe($this->staff->id)
+            ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('535.80');
     });
 
     it('settles an order the customer kept nothing of: no profit, and the return charged when it is back', function () {
@@ -620,15 +636,15 @@ describe('a partial delivery nobody has counted', function () {
     });
 
     /** As it was until 2026-12-16: credited on the whole order, a day before this. */
-    function partialCreditedEarly(Order $order): void
+    function partialCreditedEarly(Order $order, string $amount = '1072.80'): void
     {
         $profit = partialProfit($order);
         $credit = app(WalletService::class)->credit(
-            app(OpenWallet::class)->handle(test()->account, Currency::BDT), LedgerTransactionType::SalesCredit, partialTaka('1072.80'),
+            app(OpenWallet::class)->handle(test()->account, Currency::BDT), LedgerTransactionType::SalesCredit, partialTaka($amount),
             new PostingContext(source: 'partner_storefront_profit', description: 'Storefront profit', idempotencyKey: $profit->creditKey()), BalanceType::Withdrawable,
         );
         $profit->transitionTo(StorefrontProfitStatus::Released);
-        $profit->forceFill(['status_reason' => null, 'released_amount' => partialTaka('1072.80'), 'released_at' => now(), 'wallet_transaction_id' => $credit->id, 'collected_at' => now(), 'collected_amount' => partialTaka('2720.00')])->save();
+        $profit->forceFill(['status_reason' => null, 'released_amount' => partialTaka($amount), 'released_at' => now(), 'wallet_transaction_id' => $credit->id, 'collected_at' => now(), 'collected_amount' => partialTaka('2720.00')])->save();
         test()->travelTo(now()->addDay());
     }
 
@@ -663,6 +679,18 @@ describe('a partial delivery nobody has counted', function () {
         'all kept, for less' => [2, '2000.00', '360.00', '2000.00'],
         'all kept, in full' => [2, null, '1072.80', '2720.00'],
     ]);
+
+    it('pays the rest when what was kept earned more than the whole order did', function () {
+        $order = partialShippedOrder();
+        partialCourierSays($order);
+        // As when the product sold at a loss is the one that came back: less was credited than the rest earned.
+        partialCreditedEarly($order, '230.80');
+
+        partialCount($order, 1);
+
+        expect(partialProfit($order)->netCredited()->toDecimal())->toBe('535.80')
+            ->and(partialProfit($order)->topUps()->sole()->amount->toDecimal())->toBe('305.00');
+    });
 
     it('charges a loss the count finds after the profit was paid, as if it had been counted in time', function () {
         websiteTestWallet($this->account, '500.00');

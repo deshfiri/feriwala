@@ -96,7 +96,7 @@ return [
         'already_credited' => 'Already credited by the earlier per-line settlement.',
         'technical_failure' => 'Crediting failed for a technical reason.',
         'review_required_after_release' => 'Credited, but a cost can no longer be proven.',
-        'negative_profit_after_release' => 'Credited, then reduced below zero by a return.',
+        'negative_profit_after_release' => 'Credited, then reduced below zero: goods came back, or less was paid than they cost.',
         'possible_duplicate' => 'An earlier credit may already represent this profit.',
         'delivered_time_unproven' => 'The original delivery time cannot be proven.',
     ],

@@ -65,7 +65,7 @@ class CaseFinancials
                 : $this->row('exchange_delivery', $case->exchange_delivery_charge, 'debit', bearer: $deliveryParty);
 
             // The price difference settled like a sale, once the replacement is delivered.
-            array_push($summary, ...$this->shareRows($case, $currency));
+            array_push($summary, ...$this->shareRows($case, $currency, $forPartner));
 
             if ($case->exchange_customer_due?->isPositive() === true && $case->exchange_payment_method !== null) {
                 $summary[] = $this->row('exchange_customer_pays', $case->exchange_customer_due, 'neutral', note: 'cases.financials.customer_pays.'.$case->exchange_payment_method->value);
@@ -103,12 +103,18 @@ class CaseFinancials
      *
      * @return list<array<string, mixed>>
      */
-    protected function shareRows(OrderReturn $case, Currency $currency): array
+    protected function shareRows(OrderReturn $case, Currency $currency, bool $forPartner): array
     {
         $status = $case->exchange_share_status;
 
         if ($status === null || $status === SettleExchangeShare::NONE) {
             return [];
+        }
+
+        // Partly kept, and nobody has recorded how much (D74): the figures are still the
+        // whole replacement's, so a Partner reads only that it waits.
+        if ($forPartner && $status === SettleExchangeShare::BLOCKED && $case->exchange_share_reason === 'kept_not_recorded') {
+            return [$this->row('exchange_partner_share', null, 'credit', note: 'cases.financials.share.blocked.kept_not_recorded')];
         }
 
         $breakdown = $case->exchange_share_breakdown ?? [];

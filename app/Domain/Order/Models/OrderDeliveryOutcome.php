@@ -141,15 +141,24 @@ class OrderDeliveryOutcome extends Model
     }
 
     /**
-     * Whether this is a partial delivery's count saved after the profit was credited
-     * (D74): the credit was for the whole order, and what it says now decides.
+     * Whether this is a partial delivery's count first saved after the profit was
+     * credited (D74): the credit was for the whole order, and what it says now
+     * decides. A count made in time and only confirmed again since, as when its
+     * parcel arrives, is not.
      */
     public function countedAfter(?CarbonImmutable $creditedAt): bool
     {
         return $creditedAt !== null
             && $this->outcome === DeliveryOutcome::PartiallyDelivered
             && $this->kept_quantities !== null
-            && $this->created_at->greaterThan($creditedAt);
+            && $this->created_at->greaterThan($creditedAt)
+            && self::query()
+                ->where('order_id', $this->order_id)
+                ->where('attempt', $this->attempt)
+                ->where('outcome', DeliveryOutcome::PartiallyDelivered->value)
+                ->whereNotNull('kept_quantities')
+                ->where('created_at', '<=', $creditedAt)
+                ->doesntExist();
     }
 
     /**

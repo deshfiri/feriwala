@@ -203,6 +203,12 @@ class DeliveryOutcomeSettlement
             }
         }
 
+        // A replacement's delivery is in what its customer owes on the exchange, never on
+        // the order itself (D35).
+        if ($nothingKept && ! $online) {
+            $originalDelivery = $this->deliveryToCollect($order);
+        }
+
         $deliveryCollected = null;
         $shortfall = $zero;
         $returnStatus = ReturnProgress::NotApplicable;
@@ -235,7 +241,7 @@ class DeliveryOutcomeSettlement
 
             // A share of the delivery charge, or the fixed amount (D55, amended 2026-12-14).
             $percent = $this->rate->isPercent() ? $this->rate->percent() : null;
-            $returnCharge = $this->rate->chargeFor($originalDelivery);
+            $returnCharge = $this->rate->chargeFor($order->delivery);
             $payable = $returnStatus === ReturnProgress::Confirmed;
         }
 
@@ -351,6 +357,20 @@ class DeliveryOutcomeSettlement
         }
 
         return [$kept, $returned];
+    }
+
+    /**
+     * What the customer was to pay at the door for the delivery alone, when they keep
+     * nothing: the order's own delivery charge, or on an exchange's replacement the
+     * part of it the customer bears (D35).
+     */
+    public function deliveryToCollect(Order $order): Money
+    {
+        if ($order->source !== OrderSource::Exchange) {
+            return $order->delivery;
+        }
+
+        return app(SettleExchangeShare::class)->codDue($order, $order->items->pluck('quantity', 'id')->all()) ?? $order->delivery;
     }
 
     /** Whether a partly delivered parcel was received back before its count was recorded. */
