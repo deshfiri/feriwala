@@ -5,9 +5,6 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Billing\Actions\SettleCouponRedemption;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
-use App\Domain\Inventory\Enums\StockReservationStatus;
-use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
@@ -49,7 +46,7 @@ use Illuminate\Database\DatabaseManager;
 class CancelUnpaidOrder
 {
     public function __construct(
-        protected StockReservations $reservations,
+        protected GiveBackOrderStock $stock,
         protected SettleCouponRedemption $coupons,
         protected CloseOrderedCart $carts,
         protected CancelSupplierPayable $supplierPayables,
@@ -99,7 +96,7 @@ class CancelUnpaidOrder
 
             // Waiting for a payment, or for the customer to confirm a
             // cash-on-delivery order: in both, nobody has paid (P6-10).
-            if ($locked === null || ! in_array($locked->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending], true)) {
+            if ($locked === null || ! $this->mayCancel($locked, $why)) {
                 return $this->refuse($why, OrderRefused::notAwaitingPayment());
             }
 
@@ -126,7 +123,7 @@ class CancelUnpaidOrder
                 $this->closePayment($payment, $why);
             }
 
-            $this->releaseStock($locked, $why);
+            $this->stock->handle($locked, $actor, $why->reason());
 
             $locked->forceFill([
                 'cancelled_at' => CarbonImmutable::now(),
@@ -159,6 +156,17 @@ class CancelUnpaidOrder
         return (bool) $cancelled;
     }
 
+    /**
+     * Waiting for a payment, or for the customer to confirm — and, for staff
+     * only, an order on hold that nobody paid for (found 2026-12-16): the
+     * payment itself is checked next, so one that did arrive is never lost here.
+     */
+    protected function mayCancel(Order $order, UnpaidOrderCancellation $why): bool
+    {
+        return in_array($order->status, [OrderStatus::PaymentPending, OrderStatus::CustomerVerificationPending], true)
+            || ($why === UnpaidOrderCancellation::ByStaff && $order->status === OrderStatus::OnHold);
+    }
+
     protected function closePayment(Payment $payment, UnpaidOrderCancellation $why): void
     {
         $to = $why->paymentStatus();
@@ -169,27 +177,6 @@ class CancelUnpaidOrder
             ? ['failed_at' => CarbonImmutable::now(), 'failure_reason' => $why->reason()]
             : ['cancelled_at' => CarbonImmutable::now()])
             ->save();
-    }
-
-    /**
-     * Give back the stock each line still holds.
-     */
-    protected function releaseStock(Order $order, UnpaidOrderCancellation $why): void
-    {
-        foreach ($order->items()->with('stockReservation')->get() as $item) {
-            $reservation = $item->stockReservation;
-
-            if ($reservation === null || $reservation->status !== StockReservationStatus::Active) {
-                continue;
-            }
-
-            try {
-                $this->reservations->release($reservation, $order->reference.': '.$why->reason());
-            } catch (InventoryRefused) {
-                // Ended another way under its own lock since it was read — the
-                // expiry sweep got there first. Its units are already back.
-            }
-        }
     }
 
     /**

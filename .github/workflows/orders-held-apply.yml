@@ -1,0 +1,58 @@
+name: orders-held-apply
+
+# Actions → orders-held-apply → Run workflow, naming each order to cancel. Waits
+# for approval in the `production` environment, then runs `php artisan
+# orders:held --apply` on the server for exactly those orders: cancelled, their
+# stock put back, and a paid wholesale order refunded to its business's wallet.
+# CHANGES DATA. Run `orders-held` first and read what it says. An order that is
+# refused is left as it was; running it again changes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      orders:
+        description: Order references to cancel, separated by spaces
+        required: true
+      reason:
+        description: Why, recorded on each order (at least 10 characters)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Cancel the named orders
+        env:
+          ORDERS: ${{ inputs.orders }}
+          REASON: ${{ inputs.reason }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Order references only: nothing else reaches the server's shell.
+          options=''
+          for order in $ORDERS; do
+            case "$order" in
+              *[!A-Z0-9-]*) echo "Not an order reference: $order"; exit 1 ;;
+            esac
+            options="$options --order=$order"
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan orders:held --apply$options --reason=$(printf '%q' "$REASON") --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

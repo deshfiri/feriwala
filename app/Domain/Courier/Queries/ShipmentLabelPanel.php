@@ -6,7 +6,6 @@ use App\Domain\Courier\Enums\ShipmentLabelStatus;
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Models\ShipmentLabel;
 use App\Domain\Order\Enums\OrderCourierStatus;
-use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
@@ -33,7 +32,7 @@ class ShipmentLabelPanel
         $current = $shipment->currentLabel;
         $status = ShipmentLabelStatus::of($shipment, $current);
         $manage = Gate::forUser($actor)->allows('manageShipments', Shipment::class);
-        $storefrontParcel = $shipment->order->source === OrderSource::Website && $shipment->status !== OrderCourierStatus::Cancelled;
+        $labelled = CourierBookability::ships($shipment->order) && $shipment->status !== OrderCourierStatus::Cancelled;
 
         return [
             'shipment' => $shipment->public_id,
@@ -51,8 +50,8 @@ class ShipmentLabelPanel
             'reissue_url' => route('admin.shipments.label.reissue', $shipment->public_id),
             'can' => [
                 'print' => $status->isPrintable(),
-                'issue' => $manage && $storefrontParcel && $current === null,
-                'reissue' => $manage && $storefrontParcel && $current !== null,
+                'issue' => $manage && $labelled && $current === null,
+                'reissue' => $manage && $labelled && $current !== null,
             ],
             'versions' => $withVersions ? $this->versions($shipment) : [],
         ];

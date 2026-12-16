@@ -99,7 +99,8 @@ it('shows staff why an order is held and the notes the buyer never sees', functi
             ->where('order.history.0.new_status', 'on_hold')
             ->where('order.history.0.internal_note', 'INTERNAL-HOLD-NOTE')
             ->where('order.history.0.source', 'payment_gateway')
-            ->where('can.cancel', false));
+            // Let go on, or cancelled: either ends the hold (found 2026-12-16).
+            ->where('can.cancel', true));
 });
 
 it('shows staff the order\'s delivery charge and the rest of its breakdown', function () {

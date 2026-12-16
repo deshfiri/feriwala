@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\PaymentStatus;
@@ -9,11 +10,13 @@ use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\InitiateOrderPayment;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\SetPartnerCollectionDeadline;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\ReceivableCollectionStatus;
+use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderPlatformReceivable;
@@ -34,6 +37,7 @@ use App\Domain\Wallet\WalletService;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Withdrawal\Actions\RequestAccountWithdrawal;
 use App\Domain\Withdrawal\Exceptions\AccountWithdrawalRefused;
+use App\Http\Controllers\Admin\StoreOrderController;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -707,4 +711,14 @@ it('does not run anything for an order paid to Banij\'s own gateway', function (
 
     expect(OrderReceivableCollection::query()->count())->toBe(0)
         ->and($order->refresh()->payment->isPartnerOwned())->toBeFalse();
+});
+
+it('is not Banij\'s to cancel while held, when the customer paid the Partner\'s own gateway', function () {
+    [$order] = partnerCollectVerified();
+
+    expect($order->status)->toBe(OrderStatus::OnHold)
+        ->and(StoreOrderController::cancellable($order))->toBeFalse()
+        ->and(fn () => app(CancelStoreOrder::class)->handle($order, testPlatformStaff(PlatformRole::SuperAdmin), 'The customer asked us to.'))
+        ->toThrow(StoreOrderRefused::class, 'own payment gateway')
+        ->and($order->refresh()->status)->toBe(OrderStatus::OnHold);
 });
