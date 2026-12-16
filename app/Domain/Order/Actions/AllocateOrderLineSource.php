@@ -38,6 +38,7 @@ use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
@@ -90,8 +91,11 @@ use Illuminate\Support\Str;
  * the picked warehouse, for as long, and committed if the first was. So the line
  * never holds its units twice, and what is sold is counted where it leaves from
  * (found 2026-12-17: the pick took a second hold, in any warehouse, and payment
- * still sold the units of the first). A source for part of a line, or a Vendor's,
- * leaves the line's own hold as it is.
+ * still sold the units of the first). A line nothing is held for any more, or
+ * never was, is held there the same way, so the pick does not lapse on an order
+ * that needs it. Once a courier is booked or it is packed, its hold moves only by
+ * the override. A source for part of a line, or a Vendor's, leaves the line's own
+ * hold as it is.
  *
  * Idempotent. Re-confirming the source a line already holds returns the
  * existing allocation and touches nothing, so a double-clicked confirmation or
@@ -255,17 +259,30 @@ class AllocateOrderLineSource
                 );
             }
 
-            if ($replacing !== null) {
-                $this->standDown($replacing, $held, $actor, $reason);
-            }
-
-            $moving = $order->source === OrderSource::ErpWholesale
+            // The whole of a wholesale line from a Banij warehouse: its own hold is
+            // what the pick decides, unless a Vendor holds it at an agreed rate.
+            $asItsHold = $order->source === OrderSource::ErpWholesale
                 && $sourceType === AllocationSourceType::Warehouse
                 && $requestedQuantity === (int) $locked->quantity
-                && $this->isBanijHold($held)
-                && $this->canReallocate($order) ? $held : null;
+                && ($this->isBanijHold($held) || (($held === null || $held->stock_item_id !== null) && $this->stillNeedsItsStock($order)));
 
-            return $this->commitTo($locked, $candidate, $replacing, $actor, $reason, $overrideUsed, $requestedQuantity, $moving);
+            if ($asItsHold && $held !== null && $this->isBanijHold($held) && ! $this->canReallocate($order) && $held->item?->warehouse?->public_id !== $sourceId) {
+                if (! $override) {
+                    throw AllocationRefused::because('This line has already been picked or dispatched and can no longer be reallocated.');
+                }
+
+                $overrideUsed = true;
+            }
+
+            if ($replacing !== null) {
+                // A hold the line was placed with stays with it whoever is picked. One
+                // it has only because a warehouse was picked goes with that pick.
+                $keeps = $asItsHold || $locked->stock_reservation_id !== null ? $held : null;
+
+                $this->standDown($replacing, $keeps, $order, $actor, $reason);
+            }
+
+            return $this->commitTo($locked, $candidate, $replacing, $actor, $reason, $overrideUsed, $requestedQuantity, $asItsHold, $held);
         });
     }
 
@@ -276,15 +293,20 @@ class AllocateOrderLineSource
      * reservation with a live payable would owe a Supplier for stock nobody is
      * holding, and the reverse would hold stock nobody is paying for.
      *
-     * The line's own hold is not this source's to give up: it moves with the next
-     * pick, or stays with the line.
+     * `$keeps` is the line's own hold, which is not this source's to give up: it
+     * moves with the next pick, or stays with the line.
      */
-    protected function standDown(OrderItemAllocation $current, ?StockReservation $held, User $actor, string $reason): void
+    protected function standDown(OrderItemAllocation $current, ?StockReservation $keeps, Order $order, User $actor, string $reason): void
     {
         $reservation = $current->reservation;
 
-        if ($reservation !== null && $reservation->id !== $held?->id && $reservation->status === StockReservationStatus::Active) {
-            $this->reservations->release($reservation, 'Reallocated: '.$reason, $actor->id);
+        if ($reservation !== null && $reservation->id !== $keeps?->id) {
+            if ($reservation->status === StockReservationStatus::Active) {
+                $this->reservations->release($reservation, 'Reallocated: '.$reason, $actor->id);
+            } elseif ($this->isBanijHold($reservation)) {
+                // Being worked on already, for a paid order: back on sale just the same.
+                $this->stock->giveBack($reservation, $order, $order->reference.': reallocated. '.$reason);
+            }
         }
 
         // A non-ready-stock allocation never held a reservation at all (see
@@ -323,7 +345,8 @@ class AllocateOrderLineSource
         string $reason,
         bool $overrideUsed,
         int $quantity,
-        ?StockReservation $moving,
+        bool $asItsHold,
+        ?StockReservation $held,
     ): OrderItemAllocation {
         $currency = Currency::from($line->currency_code);
         $key = 'order-line-allocation:'.$line->public_id.':'.Str::lower((string) Str::ulid());
@@ -363,7 +386,7 @@ class AllocateOrderLineSource
         $isNonReadyStockOffer = $offer !== null && $offer->supply_mode !== SupplyMode::ReadyStock;
         $reservation = match (true) {
             $isNonReadyStockOffer => null,
-            $moving !== null && $warehouse !== null => $this->moveHold($line, $moving, $warehouse, $linkedStockItem, $actor, $reason),
+            $asItsHold && $warehouse !== null => $this->holdThere($line, $held, $warehouse, $linkedStockItem, $actor, $reason),
             default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
         };
 
@@ -462,6 +485,14 @@ class AllocateOrderLineSource
         return $allocation;
     }
 
+    /** Whether an order none of whose stock is held still waits for it: not ended, and not kept at Banij Warehouse. */
+    protected function stillNeedsItsStock(Order $order): bool
+    {
+        return in_array($order->status, [OrderStatus::PaymentPending, OrderStatus::OnHold, OrderStatus::Paid], true)
+            && $order->cancelled_at === null
+            && $order->fulfillment_status !== OrderFulfillmentStatus::Cancelled;
+    }
+
     /** Whether a hold still has Banij's own units set aside, or committed, for its line. */
     protected function isBanijHold(?StockReservation $held): bool
     {
@@ -472,29 +503,30 @@ class AllocateOrderLineSource
     }
 
     /**
-     * Set the line's units aside in the warehouse staff picked instead of where
-     * they are held now. Given back first, so units it needs are never its own in
-     * the way; all in the caller's transaction, so a line is never left with none.
+     * Set the line's units aside in the warehouse staff picked, as the line's own
+     * hold: instead of where they are held now, or because nothing holds them.
+     * Given back first, so units it needs are never its own in the way; all in the
+     * caller's transaction, so a line is never left with none.
      *
      * @throws AllocationRefused
      */
-    protected function moveHold(OrderItem $line, StockReservation $held, Warehouse $warehouse, ?StockItem $linkedStockItem, User $actor, string $reason): StockReservation
+    protected function holdThere(OrderItem $line, ?StockReservation $held, Warehouse $warehouse, ?StockItem $linkedStockItem, User $actor, string $reason): StockReservation
     {
-        $order = $line->order;
-        $there = $linkedStockItem === null
-            ? $held->item?->warehouse_id === $warehouse->id && $held->item->product_id === $line->product_id && $held->item->product_variant_id === $line->product_variant_id
-            : $held->stock_item_id === $linkedStockItem->id;
+        /** @var Order $order */
+        $order = $line->order()->with('payment')->firstOrFail();
+        $live = $this->isBanijHold($held) ? $held : null;
 
-        // Picked where its units are already: nothing moves.
-        if ($there) {
-            return $held;
+        if ($live !== null) {
+            // Picked where its units are already: nothing moves.
+            if ($linkedStockItem === null ? $live->item?->warehouse_id === $warehouse->id : $live->stock_item_id === $linkedStockItem->id) {
+                return $live;
+            }
+
+            $this->stock->giveBack($live, $order, $order->reference.': taken from '.$warehouse->name.' instead. '.$reason);
         }
 
-        $wasCommitted = $held->status === StockReservationStatus::Committed;
-        $this->stock->giveBack($held, $order, $order->reference.': taken from '.$warehouse->name.' instead. '.$reason);
-
         $sequence = OrderHoldReservation::query()->where('order_item_id', $line->id)->count() + 1;
-        $reservation = $this->reserve($line, null, $warehouse, $linkedStockItem, (int) $line->quantity, $held->kind, $order->reference.'-L'.$line->line_number.'-S'.$sequence);
+        $reservation = $this->reserve($line, null, $warehouse, $linkedStockItem, (int) $line->quantity, $held->kind ?? ReservationKind::OnlinePayment, $order->reference.'-L'.$line->line_number.'-S'.$sequence);
 
         OrderHoldReservation::query()->create([
             'order_receivable_collection_id' => null,
@@ -504,10 +536,20 @@ class AllocateOrderLineSource
             'sequence' => $sequence,
         ]);
 
-        // As long as the first would have held, however long the customer still has to pay.
-        $this->reservations->extend($reservation, $held->expires_at);
+        // Paid for: the units go on to be worked on, as payment does with them.
+        if ($live === null ? $order->paid_at !== null : $live->status === StockReservationStatus::Committed) {
+            return $this->reservations->commit($reservation);
+        }
 
-        return $wasCommitted ? $this->reservations->commit($reservation) : $reservation;
+        // Otherwise it holds as long as the first did, as the customer has to pay, or
+        // as the order waits on hold.
+        $until = collect([$live?->expires_at, $order->payment?->expires_at, $order->status === OrderStatus::OnHold ? CarbonImmutable::now()->addYear() : null])->filter()->max();
+
+        if ($until instanceof CarbonImmutable && $until->isFuture()) {
+            $this->reservations->extend($reservation, $until);
+        }
+
+        return $reservation;
     }
 
     /**

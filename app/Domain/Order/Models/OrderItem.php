@@ -294,12 +294,13 @@ class OrderItem extends Model
 
     /**
      * Whether a stock reservation was taken for this very line: when the order was
-     * placed (`…-L2`), by the staff edit that put the line on it (`…-R1-L2`), or
-     * in the warehouse staff picked for it (`…-L2-S1`).
+     * placed (`…-L2`), by the staff edit that put the line on it (`…-R1-L2`), in
+     * the warehouse staff picked for it (`…-L2-S1`), or again after the first ended
+     * (`…-L2-R1`).
      */
     public function tookReservation(StockReservation $reservation, Order $order): bool
     {
-        return preg_match('/^'.preg_quote($order->reference, '/').'(-R\\d+)?-L'.$this->line_number.'(-S\\d+)?$/', $reservation->reference) === 1
+        return preg_match('/^'.preg_quote($order->reference, '/').'(-R\\d+)?-L'.$this->line_number.'(-[RS]\\d+)?$/', $reservation->reference) === 1
             && $reservation->quantity === $this->quantity;
     }
 
