@@ -49,7 +49,6 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
-use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -104,9 +103,16 @@ function cancelHeldShelf(): array
 }
 
 /** A paid purchase from before 2026-12-14, when every one credited the Partner's stock and was also due to ship. */
-function cancelHeldLegacy(): Order
+function cancelHeldLegacy(bool $free = false): Order
 {
-    $order = wholesaleOpsPayOnline(wholesaleOpsOrder(test()->account, test()->stock, 2, ['wholesale_destination' => null]));
+    $order = wholesaleOpsOrder(test()->account, test()->stock, 2, ['wholesale_destination' => null, ...($free ? ['wholesale_payment_model' => null] : [])]);
+
+    // Before D34 only the delivery was paid for when it was placed, and that could be free.
+    if ($free) {
+        $order->payment->forceFill(['amount' => Money::fromDecimal('0.00')])->save();
+    }
+
+    $order = wholesaleOpsPayOnline($order->refresh());
     $line = $order->items()->sole();
 
     app(PartnerStock::class)->receive(test()->account, $line->product_id, null, 2, new MovementContext(
@@ -310,15 +316,17 @@ describe('a paid wholesale order on hold', function () {
     });
 
     it('ends Cancelled, not Refunded, when it was kept at the warehouse and nobody had paid for it', function () {
-        $order = wholesaleOpsOrder($this->account, $this->stock, 1, ['wholesale_payment_model' => null, 'wholesale_destination' => null]);
-        $order->payment->forceFill(['amount' => Money::fromDecimal('0.00')])->save();
-        $order = wholesaleOpsPayOnline($order->refresh());
-        $order->moveTo(OrderStatus::Stored, new StatusChange(reason: 'Kept at Banij Warehouse.'), OrderStatusChangeSource::Staff);
+        $order = cancelHeldPut(cancelHeldLegacy(free: true));
+        $this->actingAs($this->staff)->post(route('admin.orders.keep-warehoused', $order->public_id), ['reason' => null])->assertSessionHasNoErrors();
+        expect($order->refresh()->status)->toBe(OrderStatus::Stored);
 
         cancelHeldByStaff($order->refresh())->assertSessionHasNoErrors();
 
         expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
-            ->and(RefundRequest::query()->count())->toBe(0);
+            ->and(RefundRequest::query()->count())->toBe(0)
+            // Back on Banij's shelf, and no longer the business's.
+            ->and(cancelHeldShelf())->toBe(['available' => 50, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(PartnerStockItem::query()->sole()->available)->toBe(0);
     });
 
     it('is refused while a courier holds its parcel, and cancelled once the parcel is', function () {
