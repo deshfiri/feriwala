@@ -31,6 +31,10 @@ return [
 
     'retry_after' => '{1} You can try again in :seconds second.|[2,*] You can try again in :seconds seconds.',
 
+    // Told instead of being moved to a dashboard (EnsureBusinessAccountIsActivated).
+    'partner_page_as_staff' => 'You are signed in as Banij staff, and this page belongs to a Partner\'s business.',
+    'partner_page_without_business' => 'That page is for a Partner with a business on Banij, and your sign-in does not belong to one.',
+
     'kinds' => [
         'package_expired' => [
             'title' => 'Your package has expired',

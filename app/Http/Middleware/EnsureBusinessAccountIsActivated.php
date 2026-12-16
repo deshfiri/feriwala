@@ -3,9 +3,14 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Support\Errors\ErrorKind;
+use App\Support\Errors\RestrictedAccess;
 use App\Support\Navigation\HomeRoute;
+use App\Support\Security\SignInPortal;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -50,6 +55,7 @@ class EnsureBusinessAccountIsActivated
         'checkout.',        // the combined activation payment and its return
         'security.',        // 2FA, passkeys, sessions
         'user-password.',
+        'appearance.',      // light or dark: the person's own, like the two above
         'well-known.',      // passkey discovery, needed to sign in at all
         'staff.invitation.', // joining someone else's account needs no account
         'locale.',
@@ -111,15 +117,8 @@ class EnsureBusinessAccountIsActivated
             return $next($request);
         }
 
-        /*
-         * Somebody with no account at all is not half-way through onboarding.
-         * They are an invitee waiting to join a business, or Banij's own
-         * staff — and the activation stepper 403s without an account, so
-         * sending them there turned "you cannot see this page" into "you cannot
-         * use the product" (D23).
-         */
         if ($user->businessAccount === null) {
-            return redirect()->to($this->home->urlFor($user));
+            return $this->sendHome($request, $user);
         }
 
         // Redirected rather than refused with a 403: the account holder has
@@ -129,20 +128,50 @@ class EnsureBusinessAccountIsActivated
             ->with('info', __('Finish setting up your account to reach this.'));
     }
 
+    /**
+     * Somebody with no account at all is not half-way through onboarding. They
+     * are an invitee waiting to join a business, or Banij's own staff -- and the
+     * activation stepper 403s without an account, so sending them there turned
+     * "you cannot see this page" into "you cannot use the product" (D23).
+     *
+     * Only the dashboard's address means "home", and leads there without a word.
+     * Anybody else who asked for a page is told why they did not get it: staff
+     * stay where they were, as being moved to their own dashboard read as a page
+     * that had been ignored (2026-12-17).
+     */
+    protected function sendHome(Request $request, User $user): Response
+    {
+        if ($request->routeIs('dashboard')) {
+            return redirect()->to($this->home->urlFor($user));
+        }
+
+        if (SignInPortal::for($user) === SignInPortal::Admin) {
+            throw RestrictedAccess::because(ErrorKind::WrongAccount, __('errors.partner_page_as_staff'));
+        }
+
+        return redirect()
+            ->to($this->home->urlFor($user))
+            ->with('info', __('errors.partner_page_without_business'));
+    }
+
     protected function isAllowed(Request $request): bool
     {
-        $name = $request->route()?->getName();
+        return self::opensForAnybody($request->route()?->getName());
+    }
 
-        if ($name === null) {
-            return false;
-        }
+    /**
+     * Whether a page is for a trading business alone, so a sign-in does not end
+     * on one that will not open for the person ({@see HomeRoute::afterSignIn()}).
+     */
+    public static function guards(?Route $route): bool
+    {
+        return $route !== null
+            && array_intersect(['business.activated', self::class], $route->gatherMiddleware()) !== []
+            && ! self::opensForAnybody($route->getName());
+    }
 
-        foreach (self::ALLOWED_ROUTE_PREFIXES as $prefix) {
-            if (str_starts_with($name, $prefix)) {
-                return true;
-            }
-        }
-
-        return false;
+    protected static function opensForAnybody(?string $name): bool
+    {
+        return $name !== null && Str::startsWith($name, self::ALLOWED_ROUTE_PREFIXES);
     }
 }

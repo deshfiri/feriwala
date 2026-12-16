@@ -29,7 +29,8 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
      */
     Route::match(['GET', 'HEAD'], 'settings', RedirectController::class)
         ->defaults('destination', '/settings/profile')
-        ->defaults('status', 302);
+        ->defaults('status', 302)
+        ->name('profile.index');
 
     /*
      * The account's own subscription (§8.2).
@@ -54,10 +55,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
      */
     // Invoices and receipts live under Finance now (D68); the old Settings
     // addresses keep working for anything that still links to them.
-    Route::get('settings/invoices', fn () => redirect('/invoices', 301));
-    Route::get('settings/invoices/{rest}', fn (string $rest) => redirect('/invoices/'.$rest, 301))->where('rest', '.*');
-    Route::get('settings/receipts', fn () => redirect('/receipts', 301));
-    Route::get('settings/receipts/{rest}', fn (string $rest) => redirect('/receipts/'.$rest, 301))->where('rest', '.*');
+    Route::get('settings/invoices', fn () => redirect('/invoices', 301))->name('subscription.invoices.moved');
+    Route::get('settings/invoices/{rest}', fn (string $rest) => redirect('/invoices/'.$rest, 301))->where('rest', '.*')->name('subscription.invoices.moved-item');
+    Route::get('settings/receipts', fn () => redirect('/receipts', 301))->name('subscription.receipts.moved');
+    Route::get('settings/receipts/{rest}', fn (string $rest) => redirect('/receipts/'.$rest, 301))->where('rest', '.*')->name('subscription.receipts.moved-item');
 
     /*
      * Invoices and package payment history (§8.2).

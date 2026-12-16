@@ -205,18 +205,16 @@ describe('what a member may never see', function () {
 
     it('has nothing to show a platform staff member with no business', function () {
         /*
-         * Turned back by the §5.4 funnel gate rather than refused: they have no
+         * Refused by the §5.4 funnel gate, with the reason (D76): they have no
          * business account, so there is no wallet of theirs to look at. Their
          * route to somebody else's is the administration screen, behind
          * `wallet.view` — see WalletAdministrationTest.
          */
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $response = $this->actingAs(testPlatformStaff(PlatformRole::WalletManager))
-            ->get(route('wallet.show'));
-
-        $response->assertRedirect();
-        expect($response->headers->get('location'))->not->toContain('/wallet');
+        $this->actingAs(testPlatformStaff(PlatformRole::WalletManager))
+            ->get(route('wallet.show'))
+            ->assertForbidden();
     });
 });
 

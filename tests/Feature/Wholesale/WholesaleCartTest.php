@@ -364,8 +364,8 @@ describe('who reaches a cart', function () {
     it('turns platform staff away, since they have no business account', function () {
         $staff = testPlatformStaff(PlatformRole::ProductManager);
 
-        $this->actingAs($staff)->get(route('wholesale.cart.show'))->assertRedirect();
-        $this->actingAs($staff)->post(route('wholesale.cart.items.store'), ['product' => $this->kettle->slug, 'quantity' => 6])->assertRedirect();
+        $this->actingAs($staff)->get(route('wholesale.cart.show'))->assertForbidden();
+        $this->actingAs($staff)->post(route('wholesale.cart.items.store'), ['product' => $this->kettle->slug, 'quantity' => 6])->assertForbidden();
     });
 
     it('keeps a line out of reach of another account and of another member of the same account', function () {

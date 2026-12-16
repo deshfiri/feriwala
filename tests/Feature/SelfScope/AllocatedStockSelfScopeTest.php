@@ -88,13 +88,11 @@ it('lets a member of the account\'s staff read it too', function () {
 });
 
 it('is not a screen for platform staff, who have no business', function () {
-    // D23: the business gate sends them back to their own side, as it does from
-    // every business screen, and no allocation is ever rendered for them.
-    $response = $this->actingAs(testPlatformStaff(PlatformRole::InventoryManager))
+    // D23, D76: the business gate refuses them and says why, as it does on every
+    // business screen, and no allocation is ever rendered for them.
+    $this->actingAs(testPlatformStaff(PlatformRole::InventoryManager))
         ->get(route('allocated-stock.index'))
-        ->assertRedirect();
-
-    expect($response->headers->get('Location'))->not->toContain('allocated-stock');
+        ->assertForbidden();
 });
 
 it('leaves out stock in a switched-off warehouse and allocations already emptied', function () {
