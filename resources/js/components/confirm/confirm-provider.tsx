@@ -86,7 +86,10 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                             </span>
                         )}
                         <div className="min-w-0 space-y-1.5 wrap-anywhere">
-                            <DialogTitle>{options?.title}</DialogTitle>
+                            {/* Clear of the close button, however long. */}
+                            <DialogTitle className="sm:pr-5">
+                                {options?.title}
+                            </DialogTitle>
                             {options?.description && (
                                 <DialogDescription>
                                     {options.description}

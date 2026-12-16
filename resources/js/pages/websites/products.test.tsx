@@ -1,9 +1,22 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+    act,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { requests } from '@/test/fake-use-form';
 import type { WebsiteSelection } from '@/types/website';
+
+const destroy = vi.hoisted(() => vi.fn());
+
+vi.mock('@/hooks/use-confirm', () => ({
+    useConfirm: () => vi.fn(async () => true),
+}));
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -13,6 +26,7 @@ vi.mock('@inertiajs/react', async () => {
     return {
         useForm: fakeUseForm,
         Head: () => null,
+        setLayoutProps: vi.fn(),
         Link: ({
             href,
             children,
@@ -45,6 +59,7 @@ vi.mock('@inertiajs/react', async () => {
             reload: vi.fn(),
             get: vi.fn(),
             visit: vi.fn(),
+            delete: destroy,
             on: vi.fn(() => () => {}),
         },
         usePage: () => ({
@@ -186,6 +201,51 @@ describe('a storefront’s products', () => {
                 name: 'website.products.unpublish',
             }).length,
         ).toBeGreaterThan(0);
+    });
+
+    it.each([
+        ['partner', '/websites/01WEBSITE/products/01SELECTION'],
+        ['admin', '/admin/websites/01WEBSITE/products/01SELECTION'],
+    ] as const)(
+        'deletes a product that is off sale, for the %s',
+        async (scope, url) => {
+            destroy.mockReset();
+            render(
+                <WebsiteProducts
+                    {...baseProps}
+                    scope={scope}
+                    selections={paginator([
+                        selection({ status: 'unpublished' }),
+                    ])}
+                />,
+            );
+
+            fireEvent.click(
+                screen.getAllByRole('button', {
+                    name: 'common.actions.delete',
+                })[0],
+            );
+
+            await waitFor(() =>
+                expect(destroy).toHaveBeenCalledWith(
+                    expect.stringMatching(new RegExp(`${url}$`)),
+                    expect.anything(),
+                ),
+            );
+        },
+    );
+
+    it('offers no delete while a product is on sale', () => {
+        render(
+            <WebsiteProducts
+                {...baseProps}
+                selections={paginator([selection({ status: 'published' })])}
+            />,
+        );
+
+        expect(
+            screen.queryByRole('button', { name: 'common.actions.delete' }),
+        ).not.toBeInTheDocument();
     });
 
     it('says a product has no price rather than showing nothing', () => {

@@ -444,6 +444,8 @@ export type PartnerOwnership = {
         id: string;
         name: string;
         state: 'not_selected' | 'selected' | 'published';
+        /** Its selection there, to delete it by; null while it is not there. */
+        selection: string | null;
         /** The Partner's own selling price on this storefront, once set. */
         price: Money | null;
         /** The range the administrator lets this account price within. */

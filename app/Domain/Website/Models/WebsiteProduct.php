@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
  * One central product, selected for one storefront (§15, §15.1, P5-2).
@@ -31,6 +32,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * The website, the account and the product it points at are locked once
  * written: moving a selection between shops would carry a price agreed for one
  * storefront onto another.
+ *
+ * One deleted from the website stays as a record nothing lists, because the
+ * orders sold from it name it. Read what an order names `withTrashed()`.
  *
  * @property int $id
  * @property string $public_id
@@ -61,6 +65,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
+ * @property CarbonImmutable|null $deleted_at deleted from the website, and kept for its orders
  * @property-read Website $website
  * @property-read BusinessAccount $businessAccount
  * @property-read Product $product
@@ -70,7 +75,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class WebsiteProduct extends Model
 {
-    use HasPublicId;
+    use HasPublicId, SoftDeletes;
 
     protected $guarded = [];
 
@@ -93,6 +98,7 @@ class WebsiteProduct extends Model
             'synced_availability' => 'array',
             'published_at' => 'immutable_datetime',
             'unpublished_at' => 'immutable_datetime',
+            'deleted_at' => 'immutable_datetime',
         ];
     }
 

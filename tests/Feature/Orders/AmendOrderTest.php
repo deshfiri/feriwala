@@ -40,6 +40,7 @@ use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\WalletService;
+use App\Domain\Website\Actions\DeleteProductFromWebsite;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -195,6 +196,17 @@ describe('lines and stock', function () {
             ->and($revision->lines()->sole()->change)->toBe(RevisionLineChange::QuantityChanged)
             ->and($revision->adjustments()->pluck('kind')->all())->toContain(RevisionAdjustmentKind::StockReturnedFromProcessing, RevisionAdjustmentKind::StockReserved, RevisionAdjustmentKind::PaymentAmountUpdated)
             ->and($revision->stock_difference)->toBe([['sku' => $line->sku, 'before' => 2, 'after' => 3]]);
+    });
+
+    it('changes an order whose product was deleted from the website since', function () {
+        $order = amendOrderPlace(2);
+        $selection = WebsiteProduct::query()->where('product_id', $this->product->id)->sole();
+        app(DeleteProductFromWebsite::class)->handle($selection, $this->staff);
+
+        amendOrderApply($order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
+
+        expect($order->refresh()->total->toDecimal())->toBe('7800.00')
+            ->and($order->items()->sole()->website_product_id)->toBe($selection->id);
     });
 
     it('adds a product at the website\'s price and removes another', function () {
