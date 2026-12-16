@@ -19,6 +19,7 @@ use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\AllocationRefused;
@@ -34,6 +35,7 @@ use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -87,6 +89,33 @@ function pickedSourceHolds(): array
     $holds = StockReservation::query()->where('status', StockReservationStatus::Active)->get();
 
     return [$holds->count(), (int) $holds->sum('quantity')];
+}
+
+/** An order whose one line was placed while stock did not block orders, with nothing held for it. */
+function pickedSourceUnheld(int $quantity = 2, array $overrides = []): Order
+{
+    app(StockEnforcement::class)->switchTo(false, test()->staff, 'Partners must always be able to order.');
+    $order = wholesaleOpsOrder(test()->account, test()->tejgaon, $quantity, $overrides);
+    $placed = $order->items()->sole();
+    app(StockReservations::class)->release($placed->stockReservation, 'Given back by hand.');
+    $pdo = DB::connection()->getPdo();
+    $pdo->exec('ALTER TABLE order_items DISABLE TRIGGER USER');
+    DB::table('order_items')->where('id', $placed->id)->update(['stock_reservation_id' => null]);
+    $pdo->exec('ALTER TABLE order_items ENABLE TRIGGER USER');
+
+    return $order->refresh();
+}
+
+function pickedSourceVendor(Order $order, OrderItemAllocation $replacing, ?int $quantity = null): OrderItemAllocation
+{
+    $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), test()->tejgaon->product, supplierRate: '300.00');
+    $offer->stock()->update(['quantity' => 10]);
+    supplierTestOfferPriceVersion($offer);
+
+    return app(AllocateOrderLineSource::class)->handle(
+        $order->items()->sole(), AllocationSourceType::SupplierOffer, $offer->public_id, test()->staff, 'The Vendor has it ready.',
+        quantity: $quantity, replacingAllocationId: $replacing->public_id,
+    );
 }
 
 describe('before the order is paid', function () {
@@ -244,6 +273,13 @@ describe('after the order is paid', function () {
 
         expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
             ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+
+        // Back already: not given back a second time, whoever asks.
+        expect(fn () => app(AllocateOrderLineSource::class)->handle(
+            $order->items()->sole(), AllocationSourceType::Warehouse, $this->tejgaon->warehouse->public_id, $this->staff, 'Sent from Tejgaon after all.',
+            override: true, replacingAllocationId: OrderItemAllocation::query()->sole()->public_id,
+        ))->toThrow(AllocationRefused::class, 'came back')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
     });
 });
 
@@ -334,25 +370,49 @@ describe('a line nothing is held for', function () {
             ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50]);
     });
 
-    it('gives a pick\'s units back when a Vendor is picked instead, also once they are worked on', function () {
-        app(StockEnforcement::class)->switchTo(false, $this->staff, 'Partners must always be able to order.');
-        $order = wholesaleOpsOrder($this->account, $this->tejgaon, 2, ['reference' => 'ORD-NO-HOLD-1']);
-        $held = $order->items()->sole();
-        app(StockReservations::class)->release($held->stockReservation, 'Given back by hand.');
-        // Placed with nothing to hold: the line names no reservation at all.
-        $line = $order->items()->create([...$held->only(['product_id', 'sku', 'product_name', 'quantity', 'currency_code', 'unit_price', 'line_subtotal', 'line_total']), 'line_number' => 2]);
-        $order = wholesaleOpsPayOnline($order->refresh());
-        $pick = fn (AllocationSourceType $type, string $source, ?string $instead = null) => app(AllocateOrderLineSource::class)->handle($line->refresh(), $type, $source, $this->staff, 'Chosen by staff.', replacingAllocationId: $instead);
-
-        $first = $pick(AllocationSourceType::Warehouse, $this->mirpur->warehouse->public_id);
+    it('gives a pick\'s units back when a Vendor takes the whole line, and no longer reads as held', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld());
+        $first = pickedSource($order, $this->mirpur->warehouse);
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 8, 'processing' => 2]);
 
-        $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), $this->tejgaon->product, supplierRate: '300.00');
-        $offer->stock()->update(['quantity' => 10]);
-        supplierTestOfferPriceVersion($offer);
-        $pick(AllocationSourceType::SupplierOffer, $offer->public_id, $first->public_id);
+        pickedSourceVendor($order, $first);
 
-        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
+            ->and(OrderLineReservation::current($order->items()->sole()))->toBeNull();
+    });
+
+    it('keeps holding the whole line when only a part is picked elsewhere', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        $first = pickedSource($order, $this->mirpur->warehouse);
+
+        $part = pickedSource($order, $this->mirpur->warehouse, quantity: 3, replacing: $first);
+        expect(pickedSourceShelf($this->mirpur))->toMatchArray(['processing' => 4]);
+
+        pickedSourceVendor($order, $part, quantity: 2);
+        expect(pickedSourceShelf($this->mirpur))->toMatchArray(['processing' => 4]);
+    });
+
+    it('never puts units the Partner owns back on sale', function () {
+        $order = pickedSourceUnheld(2, ['wholesale_destination' => WholesaleDestination::Warehouse]);
+        $first = pickedSource($order, $this->mirpur->warehouse);
+        $order = wholesaleOpsPayOnline($order->refresh());
+        expect($order->status)->toBe(OrderStatus::Stored)
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 8, 'sold' => 2])
+            ->and(fn () => pickedSourceVendor($order, $first))->toThrow(AllocationRefused::class, 'use Partner stock')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 8, 'sold' => 2])
+            ->and((int) PartnerStockCostLot::query()->sum('remaining_quantity'))->toBe(2);
+    });
+
+    it('is not held for an undelivered order that was refunded', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld());
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $order->id)->update(['delivery_status' => OrderDeliveryStatus::Refunded->value]);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+
+        pickedSource($order->refresh(), $this->mirpur->warehouse);
+
+        expect(pickedSourceShelf($this->mirpur))->not->toHaveKey('processing');
     });
 
     it('is not held again for an order that has ended', function () {

@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 
@@ -28,14 +29,24 @@ class OrderLineReservation
             return $picked;
         }
 
-        if ($own !== null && in_array($own->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
+        if ($own !== null && self::stands($own)) {
             return $own;
         }
 
         return self::again($item) ?? $own;
     }
 
-    /** The latest hold taken again for the line, for one purpose or any, that still holds or is committed. */
+    /**
+     * Whether a hold still holds, or is committed with its units not given back: a
+     * committed hold stays so on the record after they are.
+     */
+    protected static function stands(StockReservation $hold): bool
+    {
+        return $hold->status === StockReservationStatus::Active
+            || ($hold->status === StockReservationStatus::Committed && ! GiveBackOrderStock::wasReturned($hold));
+    }
+
+    /** The latest hold taken again for the line, for one purpose or any, that still stands. */
     protected static function again(OrderItem $item, ?string $purpose = null): ?StockReservation
     {
         return StockReservation::query()
@@ -45,7 +56,8 @@ class OrderLineReservation
                 ->select('stock_reservation_id'))
             ->whereIn('status', [StockReservationStatus::Active->value, StockReservationStatus::Committed->value])
             ->latest('id')
-            ->first();
+            ->get()
+            ->first(fn (StockReservation $hold) => self::stands($hold));
     }
 
     /**
