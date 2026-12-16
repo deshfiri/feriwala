@@ -42,7 +42,7 @@ export default function PaymentMethodOption({
                 usable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
                 selected && usable
                     ? 'border-brand bg-brand-subtle'
-                    : 'border-input',
+                    : 'border-input bg-card',
                 usable && !selected && 'hover:bg-muted',
             )}
         >

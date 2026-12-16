@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { toast } from 'sonner';
+import { showToast } from '@/lib/show-toast';
 
 /** When each set of errors was last shown, so a re-render never repeats it. */
 const shown = new Map<string, number>();
@@ -28,17 +28,7 @@ export default function AlertError({
         }
 
         shown.set(key, now);
-        toast.error(heading, {
-            description: (
-                <ul className="list-inside list-disc space-y-0.5">
-                    {unique.slice(0, 5).map((error, index) => (
-                        <li key={index}>{error}</li>
-                    ))}
-                    {unique.length > 5 && <li>+{unique.length - 5}</li>}
-                </ul>
-            ),
-            duration: 8000,
-        });
+        showToast({ type: 'error', message: heading, details: unique });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key]);
 

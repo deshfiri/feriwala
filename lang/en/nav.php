@@ -77,7 +77,7 @@ return [
     'website_coupons' => 'Coupons',
     'website_messages' => 'Customer messages',
     'stores' => 'Connected stores',
-    'all_orders' => 'All orders',
+    'all_orders' => 'All Orders',
     'customers' => 'Customers',
     'staff' => 'Staff',
     'profile' => 'Profile',

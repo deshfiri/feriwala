@@ -106,6 +106,89 @@ class AddressDirectory
             ->first();
     }
 
+    /**
+     * The active district and area an address names in words, for one saved
+     * before areas were chosen from the list. Only a whole name counts, or one
+     * of a place's other names ("Mirpur 11" is listed as "Mirpur - 11" too):
+     * a near match would open the editor on somewhere the parcel is not going.
+     * The area is null when only the district is known.
+     *
+     * Two names are read with care. A city that only repeats the district says
+     * no more than the district does, though a district may have an area of its
+     * own name (Gazipur): it counts only when it is all there is. And an older
+     * address gives its union before its upazila; a union may share its name
+     * with another upazila of the district, so where the two words stand for two
+     * upazilas, the upazila's own word is the one that is right.
+     *
+     * @param  list<string>  $districts  the names to try, the likeliest first
+     * @param  list<string>  $areas  from the smallest place to the largest
+     * @return array{0: AddressDistrict, 1: AddressArea|null}|null
+     */
+    public function named(array $districts, array $areas): ?array
+    {
+        $district = $this->firstNamed($districts, AddressDistrict::query()
+            ->where('is_active', true)
+            ->whereHas('district', fn ($district) => $district->where('is_active', true))
+            ->with('district')
+            ->get());
+
+        if ($district === null) {
+            return null;
+        }
+
+        $places = $areas === [] ? new Collection : $this->activeAreas($district);
+        $found = [];
+
+        foreach ($areas as $position => $name) {
+            if ($position > 0 && $this->firstNamed([$name], new Collection([$district])) !== null) {
+                continue;
+            }
+
+            $area = $this->firstNamed([$name], $places);
+
+            if ($area !== null) {
+                $found[] = $area;
+            }
+        }
+
+        [$area, $wider] = [$found[0] ?? null, $found[1] ?? null];
+
+        if ($area?->upazila_id !== null && $wider?->upazila_id !== null && $wider->upazila_id !== $area->upazila_id) {
+            $area = $wider;
+        }
+
+        return [$district, $area];
+    }
+
+    /**
+     * @template TPlace of AddressDistrict|AddressArea
+     *
+     * @param  list<string>  $names
+     * @param  Collection<int, TPlace>  $places
+     * @return TPlace|null
+     */
+    protected function firstNamed(array $names, Collection $places): AddressDistrict|AddressArea|null
+    {
+        // Letters and digits only, so "Mirpur-10" and "mirpur 10" are one name.
+        $plain = fn (?string $name): string => (string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower((string) $name));
+
+        foreach ($names as $name) {
+            $wanted = $plain($name);
+
+            $found = $wanted === '' ? null : $places->first(fn (AddressDistrict|AddressArea $place): bool => in_array(
+                $wanted,
+                array_map($plain, [$place->name_en, $place->name_bn, ...$place->aliases]),
+                true,
+            ));
+
+            if ($found !== null) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+
     /** The zone an area is in: its own, else its district's. */
     public function zoneOf(AddressArea $area): DeliveryArea
     {

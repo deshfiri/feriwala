@@ -2,6 +2,7 @@
 
 namespace App\Domain\Supplier\Actions;
 
+use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
 use Throwable;
 
@@ -20,31 +21,38 @@ class BulkSettleSupplierPayables
     ) {}
 
     /**
+     * `already` marks one that was settled before: it is fine as it is, and
+     * nothing was paid for it now.
+     *
      * @param  iterable<SupplierPayable>  $payables
-     * @return array<int, array{payable_id: int, reference: string, ok: bool, message: ?string}>
+     * @return array<int, array{payable_id: int, reference: string, ok: bool, already: bool, message: ?string}>
      */
     public function handle(iterable $payables, ?int $actorId = null): array
     {
         $results = [];
 
         foreach ($payables as $payable) {
+            // Read before: settling works on a copy of its own.
+            $already = $payable->settled_at !== null;
+            $message = null;
+
             try {
                 $this->settle->handle($payable, $actorId);
-
-                $results[] = [
-                    'payable_id' => $payable->id,
-                    'reference' => $payable->reference,
-                    'ok' => true,
-                    'message' => null,
-                ];
+            } catch (SupplierPayableSettlementRefused $refused) {
+                $message = $refused->getMessage();
             } catch (Throwable $exception) {
-                $results[] = [
-                    'payable_id' => $payable->id,
-                    'reference' => $payable->reference,
-                    'ok' => false,
-                    'message' => $exception->getMessage(),
-                ];
+                // A fault, not a refusal: logged, and never shown as it is.
+                report($exception);
+                $message = trans_choice('supplier.admin.payables.refused.failed', 1);
             }
+
+            $results[] = [
+                'payable_id' => $payable->id,
+                'reference' => $payable->reference,
+                'ok' => $message === null,
+                'already' => $message === null && $already,
+                'message' => $message,
+            ];
         }
 
         return $results;

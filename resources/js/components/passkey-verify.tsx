@@ -2,6 +2,7 @@ import type { UrlMethodPair } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { usePasskeyVerify } from '@laravel/passkeys/react';
 import { KeyRound } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -18,6 +19,8 @@ type Props = {
     loadingLabel: string;
     separator: string;
 };
+
+const neverChanges = () => () => {};
 
 export default function PasskeyVerify({
     routes,
@@ -36,7 +39,15 @@ export default function PasskeyVerify({
         },
     });
 
-    if (!isSupported) {
+    // Shown until the browser has answered, since nearly all can. Arriving
+    // late it pushed the whole form down, under people's fingers.
+    const hasAnswered = useSyncExternalStore(
+        neverChanges,
+        () => true,
+        () => false,
+    );
+
+    if (hasAnswered && !isSupported) {
         return null;
     }
 

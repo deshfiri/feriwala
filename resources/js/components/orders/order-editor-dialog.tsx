@@ -18,6 +18,7 @@ import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import OrderAddressFields, {
+    keyOf,
     OrderPhoneField,
 } from '@/components/orders/order-address-fields';
 import PasswordInput from '@/components/password-input';
@@ -607,10 +608,18 @@ export default function OrderEditorDialog({
 
     const codes = details.dialling_codes ?? [];
 
+    // A wholesale order keeps the person's name as `contact_name`.
+    const nameField = keyOf(details.form.customer ?? {}, [
+        'name',
+        'contact_name',
+    ]);
+
     const customerText = (field: string) => (
         <div key={field} className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={`customer-${field}`}>
-                {t(`orders.revision.fields.${field}`)}
+                {t(
+                    `orders.revision.fields.${field === nameField ? 'name' : field}`,
+                )}
             </Label>
             <Input
                 id={`customer-${field}`}
@@ -736,7 +745,7 @@ export default function OrderEditorDialog({
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
                                 <SectionTabPanel tab="customer" active={tab}>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        {customerText('name')}
+                                        {customerText(nameField)}
                                         {customerText('email')}
                                         <OrderPhoneField
                                             id="customer-mobile"
@@ -767,7 +776,7 @@ export default function OrderEditorDialog({
                                             .filter(
                                                 (field) =>
                                                     ![
-                                                        'name',
+                                                        nameField,
                                                         'email',
                                                         'mobile',
                                                     ].includes(field),
