@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\SensitiveActionGuard;
+use App\Domain\Storage\Actions\CheckDirectUploads;
 use App\Domain\Storage\Actions\ConfigureR2Storage;
 use App\Domain\Storage\Actions\TestR2Connection;
+use App\Domain\Storage\DirectUploads;
 use App\Domain\Storage\Policies\StorageSettingsPolicy;
 use App\Domain\Storage\R2StorageSettings;
 use App\Http\Controllers\Controller;
+use App\Integrations\Storage\R2Manager;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -36,6 +39,7 @@ class StorageSettingsController extends Controller
     public function __construct(
         protected ConfigureR2Storage $configure,
         protected TestR2Connection $test,
+        protected DirectUploads $uploads,
     ) {}
 
     public function index(Request $request, R2StorageSettings $settings): Response
@@ -88,6 +92,8 @@ class StorageSettingsController extends Controller
             throw ValidationException::withMessages(['account_id' => $exception->getMessage()]);
         }
 
+        $this->checkUploads();
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('storage_settings.saved')]);
 
         return back();
@@ -119,12 +125,39 @@ class StorageSettingsController extends Controller
             throw ValidationException::withMessages(['enabled' => $exception->getMessage()]);
         }
 
+        if ($validated['enabled']) {
+            $this->checkUploads();
+        }
+
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => __($validated['enabled'] ? 'storage_settings.enabled' : 'storage_settings.disabled'),
         ]);
 
         return back();
+    }
+
+    /**
+     * Look again whether browsers can send files straight to the bucket, adding
+     * the bucket's rule for it where Banij's key may (D73).
+     */
+    public function checkDirectUploads(Request $request, CheckDirectUploads $check): RedirectResponse
+    {
+        abort_unless(StorageSettingsPolicy::canManage($this->actor($request)), 403);
+
+        $result = $check->handle();
+
+        Inertia::flash('toast', $result['ok']
+            ? ['type' => 'success', 'message' => __('uploads.settings.now_straight')]
+            : ['type' => 'warning', 'message' => (string) $result['reason']]);
+
+        return back();
+    }
+
+    /** After a change of bucket or key. Never a reason to lose what was just saved. */
+    protected function checkUploads(): void
+    {
+        rescue(fn () => app(CheckDirectUploads::class)->handle(waitSeconds: 1));
     }
 
     /**
@@ -158,6 +191,8 @@ class StorageSettingsController extends Controller
      */
     protected function payload(R2StorageSettings $settings): array
     {
+        $check = $this->uploads->lastCheck();
+
         return [
             'enabled' => $settings->isEnabled(),
             'is_configured' => $settings->isConfigured(),
@@ -171,6 +206,17 @@ class StorageSettingsController extends Controller
             'public_domain' => $settings->publicDomain(),
             'default_visibility' => $settings->defaultVisibility(),
             'signed_url_expiry_minutes' => $settings->signedUrlExpiryMinutes(),
+            'uploads' => [
+                'straight' => $this->uploads->isReady(),
+                'check' => $check === null ? null : [
+                    'reason' => CheckDirectUploads::say($check['reason'], $check['rule_added']),
+                    'checked_at' => $check['checked_at'],
+                ],
+                // Only when the rule is what is missing, and Banij has not added it.
+                'needs_rule' => $check === null || ($check['reason'] === CheckDirectUploads::NOT_ALLOWED && ! $check['rule_added']),
+                // What to paste into Cloudflare when Banij's key may not add it itself.
+                'rule' => (string) json_encode([R2Manager::uploadRule(DirectUploads::origin())], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+            ],
         ];
     }
 

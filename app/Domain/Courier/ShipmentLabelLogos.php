@@ -119,14 +119,14 @@ class ShipmentLabelLogos
             }
 
             $path = 'shipment-labels/logos/'.hash('sha256', $bytes).'.'.$extension;
-            $disk = $this->storage->diskFor(StorageVisibility::Private);
+            $disk = $this->storage->diskNameFor(StorageVisibility::Private);
 
-            if (! $disk->exists($path)) {
-                $disk->put($path, $bytes);
+            if (! $this->storage->resolveNamedDisk($disk)->exists($path)) {
+                $disk = $this->storage->keep($bytes, $path, 'private');
             }
 
             return [
-                'store_logo_disk' => $this->storage->diskNameFor(StorageVisibility::Private),
+                'store_logo_disk' => $disk,
                 'store_logo_path' => $path,
                 'store_logo_mime' => $mime,
             ];

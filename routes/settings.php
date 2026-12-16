@@ -126,9 +126,9 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('settings/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware('throttle:10,1')->name('profile.photo.update');
+    Route::post('settings/profile/photo', [ProfileController::class, 'updatePhoto'])->middleware(['throttle:10,1', 'direct-uploads:5,1,photo'])->name('profile.photo.update');
     Route::delete('settings/profile/photo', [ProfileController::class, 'destroyPhoto'])->name('profile.photo.destroy');
-    Route::post('settings/profile/business-logo', [BusinessLogoController::class, 'update'])->middleware('throttle:10,1')->name('profile.business-logo.update');
+    Route::post('settings/profile/business-logo', [BusinessLogoController::class, 'update'])->middleware(['throttle:10,1', 'direct-uploads:5,1,logo'])->name('profile.business-logo.update');
     Route::delete('settings/profile/business-logo', [BusinessLogoController::class, 'destroy'])->name('profile.business-logo.destroy');
 
     // Nobody deletes or erases their own account, and there is no request to

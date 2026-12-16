@@ -4,6 +4,7 @@ namespace App\Domain\Supplier;
 
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Storage\ManagedStorage;
+use App\Domain\Storage\UploadLimit;
 use App\Domain\Supplier\Actions\ManageSupplierListingMedia;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use Illuminate\Http\UploadedFile;
@@ -21,7 +22,7 @@ use InvalidArgumentException;
  * ({@see ManageSupplierListingMedia}), not by
  * this class -- exactly the division `ProductMediaStore` already draws.
  *
- * Resolves through {@see ManagedStorage::diskForLocal()}: switches to
+ * Kept through {@see ManagedStorage::keep()}: switches to
  * Cloudflare R2 the moment that is configured, exactly like every other
  * surface, but keeps landing on its own dedicated `supplier-media` disk
  * (never the generic shared `private` one) while R2 is off, so existing
@@ -52,22 +53,12 @@ class SupplierListingMediaStore
     ) {}
 
     /**
-     * The largest file the server will actually take, never above what PHP
-     * itself accepts for one upload.
+     * The largest picture that is taken: one the browser put in R2 itself is held
+     * to Banij's own limit only ({@see UploadLimit}).
      */
-    public static function maxBytes(): int
+    public static function maxBytes(?UploadedFile $file = null): int
     {
-        return min(self::IMAGE_MAX_BYTES, self::serverUploadLimit());
-    }
-
-    public static function serverUploadLimit(): int
-    {
-        $limits = array_filter([
-            self::iniBytes((string) ini_get('upload_max_filesize')),
-            self::iniBytes((string) ini_get('post_max_size')),
-        ], fn (int $bytes) => $bytes > 0);
-
-        return $limits === [] ? PHP_INT_MAX : min($limits);
+        return UploadLimit::for(self::IMAGE_MAX_BYTES, $file);
     }
 
     /**
@@ -101,11 +92,11 @@ class SupplierListingMediaStore
             self::EXTENSIONS[$mime],
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, (string) file_get_contents($file->getRealPath()));
+        $disk = $this->storage->keep($file, $path, self::DISK);
 
         return [
             'path' => $path,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'mime_type' => $mime,
             'size_bytes' => $size,
             'width' => $width,
@@ -123,23 +114,5 @@ class SupplierListingMediaStore
         }
 
         $this->storage->resolveNamedDisk($disk ?? self::DISK)->delete($path);
-    }
-
-    protected static function iniBytes(string $value): int
-    {
-        $value = trim($value);
-
-        if ($value === '') {
-            return 0;
-        }
-
-        $number = (int) $value;
-
-        return match (strtolower(substr($value, -1))) {
-            'g' => $number * 1024 * 1024 * 1024,
-            'm' => $number * 1024 * 1024,
-            'k' => $number * 1024,
-            default => $number,
-        };
     }
 }
