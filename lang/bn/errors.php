@@ -31,6 +31,10 @@ return [
 
     'retry_after' => '{1} :seconds সেকেন্ড পর আবার চেষ্টা করতে পারবেন।|[2,*] :seconds সেকেন্ড পর আবার চেষ্টা করতে পারবেন।',
 
+    // Told instead of being moved to a dashboard (EnsureBusinessAccountIsActivated).
+    'partner_page_as_staff' => 'আপনি Banij-এর স্টাফ হিসেবে সাইন ইন করেছেন, আর এই পেজটি একজন পার্টনারের ব্যবসার।',
+    'partner_page_without_business' => 'ওই পেজটি Banij-এ ব্যবসা আছে এমন পার্টনারের জন্য, আর আপনার সাইন-ইন কোনো ব্যবসার সঙ্গে যুক্ত নয়।',
+
     'kinds' => [
         'package_expired' => [
             'title' => 'আপনার প্যাকেজের মেয়াদ শেষ',
