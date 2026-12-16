@@ -2,13 +2,17 @@
 
 namespace App\Domain\Courier\Queries;
 
+use App\Domain\Billing\DeliveryWeightSettings;
 use App\Domain\Courier\Exceptions\CourierBookingRefused;
 use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\AreaAddress;
 use App\Domain\Location\Queries\DeliveryAreas;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Integrations\Courier\Booking\ParcelOrder;
+use Illuminate\Support\Collection;
 
 /**
  * An order as a parcel for Pathao, RedX or Carrybee.
@@ -23,6 +27,7 @@ class ParcelOrderBuilder
     public function __construct(
         protected SteadfastOrderRequestBuilder $steadfast,
         protected DeliveryAreas $areas,
+        protected DeliveryWeightSettings $weights,
     ) {}
 
     /**
@@ -35,7 +40,7 @@ class ParcelOrderBuilder
         $address = app(AreaAddress::class)->complete($order->shipping_address ?? []);
         [$area, $district] = $this->chosenPlace($address['area_id'] ?? null);
 
-        $items = $order->items()->get(['product_name', 'variant_label', 'quantity']);
+        $items = $order->items()->with(['product', 'variant'])->get();
         $names = $items->take(3)->map(fn ($item) => trim($item->product_name.($item->variant_label ? ' ('.$item->variant_label.')' : '')))->all();
 
         return new ParcelOrder(
@@ -48,15 +53,39 @@ class ParcelOrderBuilder
                 ...$area,
                 $this->text($address['city'] ?? null),
                 $this->text($address['area'] ?? null),
-                $this->text($address['line2'] ?? null),
+                $this->text($address['line2'] ?? null) ?? $this->text($address['line_2'] ?? null),
             ]))),
             postcode: $this->text($address['postcode'] ?? null),
             codAmount: $base->codAmount,
             itemCount: max(1, (int) $items->sum('quantity')),
-            weightKg: (float) config('courier.default_weight_kg', 0.5),
+            weightKg: $this->weight($order, $items),
             description: $names === [] ? $order->reference : implode(', ', $names),
             note: $this->text($order->customer_note ?? null),
         );
+    }
+
+    /**
+     * What the parcel weighs, in kilograms, for the courier's own charge.
+     *
+     * A wholesale parcel is many units of a product, so it is weighed: each
+     * unit's own weight, or the default piece's, and never under the usual small
+     * parcel. A storefront order keeps the usual weight it has always been
+     * booked at.
+     *
+     * @param  Collection<int, OrderItem>  $items
+     */
+    protected function weight(Order $order, Collection $items): float
+    {
+        $usual = (float) config('courier.default_weight_kg', 0.5);
+
+        if ($order->source !== OrderSource::ErpWholesale) {
+            return $usual;
+        }
+
+        $grams = $items->sum(fn (OrderItem $item): int => $item->quantity
+            * max(0, ($item->variant ?? $item->product)?->logistics()->unitWeightGrams() ?? $this->weights->defaultItemGrams()));
+
+        return max($usual, $grams / 1000);
     }
 
     /**

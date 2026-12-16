@@ -4,8 +4,8 @@ namespace App\Domain\Courier\Enums;
 
 use App\Domain\Courier\Models\Shipment;
 use App\Domain\Courier\Models\ShipmentLabel;
+use App\Domain\Courier\Queries\CourierBookability;
 use App\Domain\Order\Enums\OrderCourierStatus;
-use App\Domain\Order\Enums\OrderSource;
 
 /**
  * Where a parcel's shipping label stands, as staff and the Partner see it.
@@ -15,7 +15,7 @@ use App\Domain\Order\Enums\OrderSource;
  */
 enum ShipmentLabelStatus: string
 {
-    /** Not a Storefront parcel, cancelled, or not attempted yet. */
+    /** A parcel that needs none, cancelled, or not attempted yet. */
     case NotAvailable = 'not_available';
 
     /** Something must arrive or be fixed first: the courier's references, the recipient, the warehouse. */
@@ -33,7 +33,9 @@ enum ShipmentLabelStatus: string
             return $current->version > 1 ? self::Corrected : self::Ready;
         }
 
-        if ($shipment->status === OrderCourierStatus::Cancelled || $shipment->order->source !== OrderSource::Website) {
+        // Every parcel that goes out by courier gets a label, so one that could
+        // not be made says what it is waiting for.
+        if ($shipment->status === OrderCourierStatus::Cancelled || ! CourierBookability::ships($shipment->order)) {
             return self::NotAvailable;
         }
 

@@ -591,6 +591,79 @@ describe('admin order page', () => {
         // standing on their own: a reference carries a six-digit date.
         expect(container.textContent).not.toMatch(/(?<![\d-])\d{6}(?![\d-])/);
     });
+    it('keeps "sent another way" on a wholesale order until a courier is booked for it', () => {
+        const courier = {
+            courier: { code: 'steadfast', name: 'Steadfast', logo: null },
+            enabled: true,
+            switched_on: true,
+            warehouse_problem: null,
+            booking: null,
+            shipment: null,
+            can: { book: true, reconcile: false, mark_not_booked: false },
+            urls: { book: '/book', reconcile: null, not_booked: null },
+        };
+        const page = (shipment: object | null) => (
+            <AdminOrder
+                order={order()}
+                can={{
+                    cancel: false,
+                    manage_shipments: true,
+                    record_cod_collection: false,
+                }}
+                order_steps={{
+                    timeline: {
+                        steps: [],
+                        next_action: {
+                            key: 'start_processing',
+                            label: 'Move to Processing',
+                        },
+                        exception: null,
+                        cancelled: false,
+                        payment: null,
+                    },
+                    courier: { ...courier, shipment } as never,
+                    urls: { advance: '/advance/__action__', cancel: '' },
+                    can: { advance: true, cancel: false },
+                }}
+            />
+        );
+        const { rerender } = render(page(null));
+
+        expect(
+            screen.getByRole('button', {
+                name: 'courier.admin.create_action',
+            }),
+        ).toBeInTheDocument();
+
+        rerender(
+            page({
+                id: 'SHP1',
+                courier_code: 'steadfast',
+                courier_name: 'Steadfast',
+                courier_logo: null,
+                consignment_id: '1',
+                tracking_number: '15BAEB8A',
+                raw_status: null,
+                raw_status_label: null,
+                status: 'assigned',
+                status_label: 'Assigned',
+                status_tone: 'info',
+                charge: null,
+                last_checked_at: null,
+                sync_error: null,
+                needs_review: false,
+                can_sync: false,
+                sync_url: '/sync',
+            }),
+        );
+
+        expect(
+            screen.queryByRole('button', {
+                name: 'courier.admin.create_action',
+            }),
+        ).not.toBeInTheDocument();
+    });
+
     it('moves a wholesale order by its next step alone, with no track cards', () => {
         render(
             <AdminOrder

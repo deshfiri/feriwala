@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Domain\Order\Actions;
+
+use App\Domain\Inventory\Data\MovementContext;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Enums\StockReservationStatus;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Inventory\StockLedger;
+use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderHoldReservation;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\SupplierStockLedger;
+use App\Models\User;
+
+/**
+ * Everything a cancelled order still holds goes back, once.
+ *
+ * Runs inside the caller's transaction, with the order locked, before the order
+ * leaves the warehouse. For each line:
+ *
+ *   - a source staff assigned to it stands down: its hold is released, a
+ *     Vendor's capacity and unpaid payable for it are cancelled;
+ *   - units still reserved are released to where they came from;
+ *   - units a paid or confirmed order had moved into processing return to
+ *     available, through the stock ledger that moved them, under a key. A
+ *     purchase kept at Banij Warehouse had recorded them as sold to the Partner.
+ *
+ * The line's own reservation and any set aside for it since (a hold let go on,
+ * a cancellation taken back) are both looked at, so none is left behind. A
+ * Partner's own units already committed have left the warehouse: they are never
+ * touched here, and come back through a return.
+ *
+ * A committed reservation stays committed on the record — it ends once — so
+ * {@see wasReturned()} is how anything later knows its units are back on sale.
+ */
+class GiveBackOrderStock
+{
+    public function __construct(
+        protected StockReservations $reservations,
+        protected StockLedger $ledger,
+        protected SupplierStockLedger $vendorLedger,
+        protected AdvanceSupplierFulfilmentCommitment $commitments,
+        protected CancelSupplierPayable $payables,
+    ) {}
+
+    public function handle(Order $order, ?User $actor, string $reason): void
+    {
+        $why = $order->reference.': '.$reason;
+
+        foreach ($order->items()->with(['stockReservation', 'activeAllocations'])->get() as $item) {
+            foreach ($item->activeAllocations as $allocation) {
+                $this->standDown($allocation, $order, $actor, $reason);
+            }
+
+            foreach ($this->reservationsOf($item) as $reservation) {
+                $this->giveBack($reservation, $order, $why);
+            }
+        }
+    }
+
+    /** How many units a cancellation would put back, across the order's lines. Reads only. */
+    public function unitsHeld(Order $order): int
+    {
+        $held = [];
+
+        foreach ($order->items()->with(['stockReservation', 'activeAllocations.reservation'])->get() as $item) {
+            foreach ([...$this->reservationsOf($item), ...$item->activeAllocations->map->reservation->filter()] as $reservation) {
+                $counts = $reservation->status === StockReservationStatus::Active
+                    || ($reservation->status === StockReservationStatus::Committed && ! $reservation->isPartnerSourced() && ! self::wasReturned($reservation));
+                $held[$reservation->id] = $counts ? $reservation->quantity : 0;
+            }
+        }
+
+        return array_sum($held);
+    }
+
+    /** Whether a committed reservation's units were already put back on sale by a cancellation. */
+    public static function wasReturned(StockReservation $reservation): bool
+    {
+        return StockMovement::query()->where('idempotency_key', self::key($reservation))->exists();
+    }
+
+    /**
+     * @return iterable<StockReservation>
+     */
+    protected function reservationsOf(OrderItem $item): iterable
+    {
+        if ($item->stockReservation !== null) {
+            yield $item->stockReservation;
+        }
+
+        yield from StockReservation::query()
+            ->whereIn('id', OrderHoldReservation::query()->where('order_item_id', $item->id)->select('stock_reservation_id'))
+            ->whereIn('status', [StockReservationStatus::Active->value, StockReservationStatus::Committed->value])
+            ->orderBy('id')
+            ->get();
+    }
+
+    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason): void
+    {
+        if ($allocation->reservation !== null) {
+            $this->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
+        }
+
+        $commitment = $allocation->fulfilmentCommitment;
+
+        if ($commitment !== null && ! $commitment->status->isTerminal()) {
+            $this->commitments->cancel($commitment, $actor, 'The order was cancelled: '.$reason);
+        }
+
+        if ($allocation->payable !== null) {
+            $this->payables->cancelOne($allocation->payable, 'The order was cancelled: '.$reason, $actor?->id);
+        }
+
+        $allocation->forceFill([
+            'status' => AllocationStatus::Cancelled,
+            'released_by' => $actor?->id,
+            'released_at' => now(),
+            'release_reason' => $reason,
+        ])->save();
+    }
+
+    protected function giveBack(StockReservation $reservation, Order $order, string $why): void
+    {
+        if ($reservation->status === StockReservationStatus::Active) {
+            try {
+                $this->reservations->release($reservation, $why);
+            } catch (InventoryRefused) {
+                // Ended another way under its own lock since it was read — the
+                // expiry sweep got there first. Its units are already back.
+            }
+
+            return;
+        }
+
+        if ($reservation->status !== StockReservationStatus::Committed || $reservation->isPartnerSourced()) {
+            return;
+        }
+
+        if ($reservation->supplierStock !== null) {
+            $this->vendorLedger->move(
+                $reservation->supplierStock,
+                StockBucket::Processing,
+                StockBucket::Available,
+                $reservation->quantity,
+                'reservation_released',
+                reservationId: $reservation->id,
+                idempotencyKey: self::key($reservation),
+                reason: $why,
+            );
+
+            return;
+        }
+
+        if ($reservation->stock_item_id === null) {
+            return;
+        }
+
+        /** @var StockItem $stock */
+        $stock = StockItem::query()->findOrFail($reservation->stock_item_id);
+
+        $this->ledger->move(
+            $stock,
+            $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
+            StockBucket::Available,
+            $reservation->quantity,
+            StockMovementType::Adjustment,
+            new MovementContext(
+                reason: $why,
+                sourceType: 'stock_reservation',
+                sourceId: $reservation->id,
+                idempotencyKey: self::key($reservation),
+            ),
+        );
+    }
+
+    protected static function key(StockReservation $reservation): string
+    {
+        return 'order-cancelled:returned:'.$reservation->id;
+    }
+}

@@ -8,6 +8,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
@@ -64,12 +65,23 @@ class DispatchGate
             return false;
         }
 
+        // Stopped for a person: nothing is booked until it is let go on.
+        if ($order->source !== OrderSource::Website && $order->status === OrderStatus::OnHold) {
+            return false;
+        }
+
         if ($this->isOpen($order)) {
             return true;
         }
 
         if ($order->source === OrderSource::Website) {
             return in_array(StoreOrderStep::for($order->status), [StoreOrderStep::Confirmed, StoreOrderStep::Processing, StoreOrderStep::Packing, StoreOrderStep::Packed], true);
+        }
+
+        // A wholesale order is Confirmed by its payment, which leaves the
+        // fulfilment track where it started (found 2026-12-16: none could be booked).
+        if ($order->status === OrderStatus::Paid && $order->fulfillment_status === OrderFulfillmentStatus::PendingReview) {
+            return true;
         }
 
         return in_array($order->fulfillment_status, [
