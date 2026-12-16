@@ -26,6 +26,8 @@ class SupplierAllocationController extends Controller
 
         $items = OrderItem::query()
             ->whereNotNull('supplier_id')
+            // As the order stands: a line a change replaced is nothing to supply.
+            ->whereNull('superseded_by_revision_id')
             ->with(['order:id,reference,status,placed_at', 'supplier:id,public_id,business_name', 'product:id,name', 'variant:id,public_id'])
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
             ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('reference', 'ilike', '%'.$request->string('order').'%')))

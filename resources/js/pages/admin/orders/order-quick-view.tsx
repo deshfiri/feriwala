@@ -68,6 +68,7 @@ export type OrderQuickViewData = {
             delivery_area: string | null;
             tax: Money | null;
             cod_fee: Money | null;
+            extra_charge?: { amount: Money; label: string } | null;
             total: Money;
         };
         lines: {
@@ -741,6 +742,13 @@ function Body({ data }: { data: OrderQuickViewData }) {
                     {order.totals.tax && (
                         <Row label={t('orders.admin.quick_view.tax')}>
                             <MoneyAmount amount={order.totals.tax} />
+                        </Row>
+                    )}
+                    {order.totals.extra_charge && (
+                        <Row label={order.totals.extra_charge.label}>
+                            <MoneyAmount
+                                amount={order.totals.extra_charge.amount}
+                            />
                         </Row>
                     )}
                     {order.totals.cod_fee && (

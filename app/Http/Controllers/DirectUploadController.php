@@ -16,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Hands a signed-in person's browser an address in Cloudflare R2 for each file a
- * form is about to send (D71), so the files go there and not to the server.
+ * form is about to send (D73), so the files go there and not to the server.
  *
  * The browser says which form it is sending. Only a form whose route takes such
  * files (`direct-uploads`), in a panel the person is signed in to, is given

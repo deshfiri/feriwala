@@ -93,9 +93,9 @@ class StorefrontProfitCalculator
      */
     public function versionFor(Order $order): int
     {
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'formula_version']);
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'formula_version']);
 
-        return $profit !== null && ! $profit->status->isUnsettled() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
+        return $profit !== null && $profit->figuresAreFixed() ? (int) $profit->formula_version : self::CURRENT_FORMULA;
     }
 
     /**
@@ -104,7 +104,7 @@ class StorefrontProfitCalculator
      */
     public function codChargePercentFor(Order $order): string
     {
-        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['status', 'cod_charge_percent']));
+        return $this->codFee()->forProfit(PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status', 'cod_charge_percent']));
     }
 
     protected function codFee(): CodFeeRate
@@ -280,9 +280,10 @@ class StorefrontProfitCalculator
 
     /**
      * @param  array<int, int>|null  $returned  units not kept, by order line id; null: as the order's records say
+     * @param  Collection<int, Money|null>|null  $unitPrices  wholesale unit prices to work Banij's own lines out on, by order line id, instead of today's (D72)
      * @return list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>
      */
-    public function lines(Order $order, ?array $returned = null): array
+    public function lines(Order $order, ?array $returned = null, ?Collection $unitPrices = null): array
     {
         $order->loadMissing(['items.stockReservation', 'items.product', 'items.variant']);
         $returned ??= $this->returnedQuantities($order);
@@ -295,7 +296,7 @@ class StorefrontProfitCalculator
             $kept = $item->quantity - $back;
 
             $selling = $this->lots->share($this->netSelling($item), $item->quantity, 0, $kept);
-            [$basis, $cost, $unproven, $unit] = $this->cost($order, $item, $back, $kept, $creditedPrices->get($item->id)?->wholesale_unit_price, live: ! $credited);
+            [$basis, $cost, $unproven, $unit] = $this->cost($order, $item, $back, $kept, $creditedPrices->get($item->id)->wholesale_unit_price ?? $unitPrices?->get($item->id), live: ! $credited);
 
             $lines[] = [
                 'item' => $item,
@@ -341,14 +342,15 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * Credited: each line stays on the unit price it was credited on.
+     * Credited, or charged as a shortfall (D72): each line stays on the unit
+     * price that was done on.
      *
      * @return array{0: bool, 1: Collection<int|string, PartnerStorefrontProfitLine>}
      */
     protected function creditedPrices(Order $order): array
     {
-        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'status']);
-        $credited = $profit !== null && ! $profit->status->isUnsettled();
+        $profit = PartnerStorefrontProfit::query()->where('order_id', $order->id)->first(['id', 'order_id', 'status']);
+        $credited = $profit !== null && $profit->figuresAreFixed();
 
         return [$credited, $credited
             ? PartnerStorefrontProfitLine::query()->where('partner_storefront_profit_id', $profit->id)->whereNotNull('wholesale_unit_price')->get(['order_item_id', 'wholesale_unit_price'])->keyBy('order_item_id')

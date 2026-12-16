@@ -20,7 +20,7 @@ use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
 /**
- * Files that go from the browser straight to Cloudflare R2 (D71).
+ * Files that go from the browser straight to Cloudflare R2 (D73).
  *
  * Banij signs an address in the bucket for each file; the browser sends the
  * file there; and the form then carries a **receipt** in the file's place. The

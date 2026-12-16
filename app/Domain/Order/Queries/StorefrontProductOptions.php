@@ -112,7 +112,7 @@ class StorefrontProductOptions
     }
 
     /** The product's own photo, or its variation's when it has one. */
-    protected function photo(Product $product, ?int $variantId): ?string
+    public function photo(Product $product, ?int $variantId): ?string
     {
         $media = ($variantId === null ? null : $product->media->firstWhere('product_variant_id', $variantId))
             ?? $product->media->first();

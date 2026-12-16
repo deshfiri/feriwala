@@ -5,7 +5,7 @@ namespace App\Integrations\Storage;
 use Aws\Signature\S3SignatureV4;
 
 /**
- * Signs an address that takes one file and no other (D71).
+ * Signs an address that takes one file and no other (D73).
  *
  * The library leaves a file's type and length out of a signed address, because
  * it cannot know what will be sent there: whoever holds the address could then

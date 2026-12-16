@@ -22,12 +22,13 @@ use InvalidArgumentException;
  */
 final class RevisableOrderState
 {
-    /** Kept in step with the migration that created the trigger (2026_11_24_162410). */
+    /** Kept in step with the trigger's own list (2026_11_24_162410, 2027_02_01_100000). */
     public const COLUMNS = [
         'customer', 'billing_address', 'shipping_address',
         'subtotal', 'discount', 'delivery',
         'delivery_area', 'delivery_district_id', 'delivery_fee_rule_id', 'delivery_tax', 'delivery_tax_mode',
         'tax', 'tax_included', 'cod_fee', 'total', 'coupon_code',
+        'extra_charge', 'extra_charge_label',
     ];
 
     private const JSON_COLUMNS = ['customer', 'billing_address', 'shipping_address'];
@@ -124,7 +125,7 @@ final class RevisableOrderState
 
             $attributes[$column] = match (true) {
                 $value === null => null,
-                in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total'], true) => Money::fromDecimal((string) $value, Currency::from($currency)),
+                in_array($column, ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'total', 'extra_charge'], true) => Money::fromDecimal((string) $value, Currency::from($currency)),
                 default => $value,
             };
         }

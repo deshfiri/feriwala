@@ -10,6 +10,8 @@ use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Order\Queries\PartnerOwed;
+use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Wallet\Actions\CreditSettledPayment;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Actions\RecordTopUpPayment;
@@ -20,6 +22,7 @@ use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\Gateways\GatewayCredentials;
 use App\Integrations\Payment\PaymentGatewayManager;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
@@ -74,6 +77,10 @@ class WalletTopUpController extends Controller
              * decide.
              */
             'suggested' => $wallet->obligationShortfall()->jsonSerialize(),
+            // A wholesale change waiting for this money, and what it still needs (D71).
+            'change' => $this->waitingChange($request, $account),
+            // What is owed, taken from this money as it arrives (D72).
+            'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
 
             'gateways' => array_map(fn (string $gateway) => [
                 'value' => $gateway,
@@ -196,7 +203,36 @@ class WalletTopUpController extends Controller
                 'paid_at' => $payment->completed_at?->toIso8601String(),
             ],
             'balances' => $this->walletFor($account)->toBalances(),
+            'change' => $this->waitingChange($request, $account),
+            'owed' => app(PartnerOwed::class)->forWallet($account, $this->walletFor($account)),
         ]);
+    }
+
+    /**
+     * The wholesale change waiting for this money, with how much to add for it:
+     * what is owed is taken first, so it is counted in (D71, D72).
+     *
+     * @return array{reference: string, url: string, shortfall: array<string, mixed>|null, top_up: array<string, mixed>|null, with_owed: bool}|null
+     */
+    protected function waitingChange(Request $request, BusinessAccount $account): ?array
+    {
+        $person = $request->user();
+        $waiting = $person instanceof User ? app(WholesaleChangePanel::class)->waitingFor($account, $person) : null;
+
+        if ($waiting === null) {
+            return null;
+        }
+
+        $owed = app(PartnerOwed::class);
+        $wallet = $this->walletFor($account);
+
+        return [
+            'reference' => $waiting['reference'],
+            'url' => $waiting['url'],
+            'shortfall' => $waiting['shortfall'],
+            'top_up' => $waiting['due'] === null || $waiting['shortfall'] === null ? null : $owed->topUpWith($account, $wallet, $waiting['due'])->jsonSerialize(),
+            'with_owed' => $owed->total($account->id, Currency::from($wallet->currency_code))->isPositive(),
+        ];
     }
 
     /**

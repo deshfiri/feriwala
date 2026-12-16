@@ -30,7 +30,7 @@ use Throwable;
  * stays on the local disk until the migration command (Commit 5) moves it.
  *
  * Every file is written through {@see keep()}, the one place that decides where
- * a file may be kept: on the live site R2, or nowhere (D71).
+ * a file may be kept: on the live site R2, or nowhere (D73).
  */
 class ManagedStorage
 {

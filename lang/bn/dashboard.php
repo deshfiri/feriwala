@@ -216,6 +216,7 @@ return [
             'package_upgrade' => 'প্যাকেজ আপগ্রেড',
             'package_downgrade' => 'প্যাকেজ ডাউনগ্রেড',
             'wholesale_order' => 'হোলসেল অর্ডার',
+            'wholesale_adjustment' => 'হোলসেল অর্ডারের পরিবর্তন',
             'website_order' => 'ওয়েবসাইট অর্ডার',
             'wallet_deposit' => 'ওয়ালেট জমা',
             'wallet_top_up' => 'ওয়ালেট টপ-আপ',

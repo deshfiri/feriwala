@@ -139,7 +139,7 @@ class StorageSettingsController extends Controller
 
     /**
      * Look again whether browsers can send files straight to the bucket, adding
-     * the bucket's rule for it where Banij's key may (D71).
+     * the bucket's rule for it where Banij's key may (D73).
      */
     public function checkDirectUploads(Request $request, CheckDirectUploads $check): RedirectResponse
     {

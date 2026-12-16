@@ -11,6 +11,7 @@ use App\Domain\Billing\Models\PaymentLog;
 use App\Domain\Billing\PartnerGatewayResolver;
 use App\Domain\Order\Actions\CancelUnpaidOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
+use App\Domain\Order\Actions\FinishWholesaleChange;
 use App\Domain\Order\Actions\MarkExchangePaid;
 use App\Domain\Order\Actions\SynchronizeOnlineCollectionWithPayment;
 use App\Domain\Order\Enums\UnpaidOrderCancellation;
@@ -60,6 +61,7 @@ class SettlePayment
         protected DistributedLock $lock,
         protected LogManager $log,
         protected MarkExchangePaid $exchangePaid,
+        protected FinishWholesaleChange $wholesaleChanges,
     ) {}
 
     /**
@@ -477,6 +479,10 @@ class SettlePayment
             // What a customer owed on an exchange: paid, and its replacement free to go (D35).
             PaymentPurpose::ExchangeDifference => $this->markExchangePaid($payment),
 
+            // What a change added to a paid wholesale order: the change is made, or
+            // the money goes to the business's wallet (D71).
+            PaymentPurpose::WholesaleAdjustment => $this->finishWholesaleChange($payment),
+
             /*
              * Charged to the wallet, never through a gateway (P5-10). Reaching
              * this means something reached the payment table it should not
@@ -624,6 +630,28 @@ class SettlePayment
                 outcome: 'exchange_unapplied',
                 context: ['error' => $throwable->getMessage()],
             );
+        }
+    }
+
+    /**
+     * Make the change a business paid for online, or give the money back when it
+     * can no longer be made ({@see FinishWholesaleChange}).
+     *
+     * Wrapped like every other consequence: the money arrived either way. One
+     * left unfinished is picked up by the minute sweep, which runs the same
+     * idempotent step.
+     */
+    protected function finishWholesaleChange(Payment $payment): void
+    {
+        try {
+            $this->wholesaleChanges->paid($payment);
+        } catch (Throwable $throwable) {
+            $this->log->channel('payment')->critical('Could not finish a paid wholesale order change', [
+                'payment' => $payment->reference,
+                'business_account' => $payment->business_account_id,
+                'amount' => $payment->amount->toDecimal(),
+                'error' => $throwable->getMessage(),
+            ]);
         }
     }
 
@@ -853,6 +881,20 @@ class SettlePayment
                 $this->unpaidOrders->forPaymentWithinSettlement($payment, UnpaidOrderCancellation::PaymentFailed);
             } catch (Throwable $throwable) {
                 $this->log->channel('payment')->error('Could not cancel an order after its payment failed', [
+                    'payment' => $payment->reference,
+                    'error' => $throwable->getMessage(),
+                ]);
+            }
+        }
+
+        // A change to a paid wholesale order waiting on it is let go, and what the
+        // wallet set aside for it is spendable again (D71). The sweep catches it
+        // if this cannot finish.
+        if ($payment->purpose === PaymentPurpose::WholesaleAdjustment) {
+            try {
+                $this->wholesaleChanges->declined($payment);
+            } catch (Throwable $throwable) {
+                $this->log->channel('payment')->error('Could not let a wholesale change go after its payment failed', [
                     'payment' => $payment->reference,
                     'error' => $throwable->getMessage(),
                 ]);

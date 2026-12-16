@@ -29,7 +29,7 @@ class ContentBlocks
     /**
      * No cap on how many blocks or how long a text. One file may be up to 1 GB:
      * it goes to Cloudflare R2 in one piece and is read back once to be checked
-     * (D71), and the route says the same (`direct-uploads:1024,1,file`). Only what
+     * (D73), and the route says the same (`direct-uploads:1024,1,file`). Only what
      * a browser may be handed safely is taken: SVG is left out because it can
      * carry script.
      */

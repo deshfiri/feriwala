@@ -119,7 +119,7 @@ export default function BlockEditor({
             const url = ContentLibraryController.upload.url();
             const response = await fetch(url, {
                 method: 'POST',
-                // Straight to Cloudflare R2 (D71); this posts its receipt.
+                // Straight to Cloudflare R2 (D73); this posts its receipt.
                 body: await sendFilesStraight(form, {
                     url,
                     method: 'POST',

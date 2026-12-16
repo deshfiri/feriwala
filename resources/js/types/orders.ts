@@ -107,6 +107,8 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
         subtotal: Money;
         discount: Money;
         delivery: Money;
+        /** One additional charge, by the name Banij gave it (D71). */
+        extra_charge?: { amount: Money; label: string } | null;
         tax: Money;
         tax_included: Money;
         total: Money;

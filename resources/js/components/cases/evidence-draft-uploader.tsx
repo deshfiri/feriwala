@@ -108,7 +108,7 @@ export default function EvidenceDraftUploader({
         form.append('order', orderId);
         form.append('file', file);
 
-        // Straight to Cloudflare R2 (D71); what is posted here is its receipt.
+        // Straight to Cloudflare R2 (D73); what is posted here is its receipt.
         const body = await sendFilesStraight(
             form,
             { url: uploadUrl, method: 'POST' },

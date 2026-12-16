@@ -19,7 +19,7 @@ use Throwable;
 
 /**
  * Finds out whether a browser on this site can send a file straight to the R2
- * bucket, and remembers the answer (D71).
+ * bucket, and remembers the answer (D73).
  *
  * By doing it, from end to end, with a file of its own: ask for an address, ask
  * R2's leave as a browser does, send the file, read it back, give it a place and

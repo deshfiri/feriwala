@@ -7,7 +7,7 @@ use Illuminate\Http\UploadedFile;
 
 /**
  * A file the browser put in Cloudflare R2 itself, read back so it can be judged
- * like any other upload: by its own bytes, its real size and its type (D71).
+ * like any other upload: by its own bytes, its real size and its type (D73).
  *
  * To a controller it is an uploaded file and nothing else. What keeps files
  * ({@see ManagedStorage::keep()}) knows the bytes are in the bucket already, and

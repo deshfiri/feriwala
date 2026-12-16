@@ -120,7 +120,7 @@
     </table>
     <p><code>Account\Actions\EraseAccount</code> deletes files via <code>resolveNamedDisk($file['disk'])</code>.</p>
 
-    <h3>From the browser straight to R2 (D71)</h3>
+    <h3>From the browser straight to R2 (D73)</h3>
     <p>A form's files do not pass through the server. One hook in <code>resources/js/app.tsx</code> does this for every form; <code>evidence-draft-uploader.tsx</code> and the content library's <code>block-editor.tsx</code>, which send a file on their own, call the same <code>sendFilesStraight()</code>.</p>
     <ol>
         <li>The browser posts the form's address and method and each file's name, type and size to <code>uploads.store</code>. <code>DirectUploadController</code> finds the route the form goes to and reads its <code>direct-uploads:&lt;MB&gt;,&lt;most files&gt;,&lt;field&gt;&hellip;</code> middleware. No such words, another panel's form or a check that has not passed yet: <code>direct: false</code>, and the form is posted the old way. A file that is too large, one too many or of a type not in <code>config/uploads.php</code> is not sent anywhere: the answer is <code>refused</code>, a sealed reason for each file, which the form carries in its place and the middleware turns into the field's error.</li>

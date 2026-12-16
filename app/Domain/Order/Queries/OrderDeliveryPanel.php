@@ -126,7 +126,7 @@ class OrderDeliveryPanel
         $resendRefusal = $this->resend->refusal($order);
         $refundRefusal = $online ? $this->refund->refusal($order) : null;
         $refundAmount = $online && $refundRefusal === null && $order->payment !== null
-            ? $this->refund->amount($order, $order->payment)
+            ? $this->refund->amount($order)
             : null;
 
         return [

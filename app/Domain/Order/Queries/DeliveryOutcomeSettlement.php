@@ -7,18 +7,14 @@ use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryChargeKind;
-use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\ProductAcceptance;
-use App\Domain\Order\Enums\ReturnChargeStatus;
 use App\Domain\Order\Enums\ReturnProgress;
 use App\Domain\Order\Models\Order;
-use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryStatusChange;
-use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Order\ReturnChargeRate;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -467,18 +463,6 @@ class DeliveryOutcomeSettlement
     /** What the Partner already owes and has not paid, across every order. */
     protected function pendingDeductions(Order $order, Money $zero): Money
     {
-        $delivery = OrderDeliveryCharge::query()
-            ->where('business_account_id', $order->business_account_id)
-            ->where('entry_type', OrderDeliveryCharge::CHARGE)
-            ->where('status', DeliveryChargeStatus::Outstanding->value)
-            ->get()
-            ->reduce(fn (Money $sum, OrderDeliveryCharge $charge) => $sum->plus($charge->amount), $zero);
-
-        return ReturnCharge::query()
-            ->where('business_account_id', $order->business_account_id)
-            ->where('entry_type', ReturnCharge::CHARGE)
-            ->where('status', ReturnChargeStatus::Outstanding->value)
-            ->get()
-            ->reduce(fn (Money $sum, ReturnCharge $charge) => $sum->plus($charge->amount), $delivery);
+        return app(PartnerOwed::class)->total($order->business_account_id, $zero->currency);
     }
 }

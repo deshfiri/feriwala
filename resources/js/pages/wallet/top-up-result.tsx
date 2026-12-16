@@ -4,6 +4,7 @@ import MoneyAmount from '@/components/money-amount';
 import Notice, { type NoticeTone } from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import type { WalletOwed } from '@/components/partner-payables/types';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -27,6 +28,10 @@ type Props = {
         paid_at: string | null;
     };
     balances: WalletBalances;
+    /** A wholesale change that was waiting for this money (D71). */
+    change?: { reference: string; url: string } | null;
+    /** What is still owed after this money was used (D72). */
+    owed?: WalletOwed | null;
 };
 
 /** How often, and for how long, a payment still being confirmed is asked about again. */
@@ -50,14 +55,19 @@ const tones: Record<ResultState, NoticeTone> = {
  * plainly instead of spinning forever. The wallet is credited by the payment
  * provider's own confirmation whether or not this page is open.
  */
-export default function WalletTopUpResult({ payment, balances }: Props) {
+export default function WalletTopUpResult({
+    payment,
+    balances,
+    change = null,
+    owed = null,
+}: Props) {
     const { t } = useTranslation();
     const checking = payment.state === 'checking';
     const [slow, setSlow] = useState(false);
 
     const { stop } = usePoll(
         POLL_EVERY_MS,
-        { only: ['payment', 'balances'] },
+        { only: ['payment', 'balances', 'owed'] },
         { autoStart: checking },
     );
 
@@ -167,9 +177,35 @@ export default function WalletTopUpResult({ payment, balances }: Props) {
                     </dl>
                 </SectionCard>
 
+                {state === 'paid' && owed && (
+                    <Notice tone="warning">
+                        {t('payables.wallet_notice.left', {
+                            amount: owed.total.formatted,
+                        })}{' '}
+                        <Link
+                            href={owed.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('payables.wallet_notice.view')}
+                        </Link>
+                    </Notice>
+                )}
+
                 {/* On a phone the buttons share the width. */}
                 <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
-                    <Button asChild>
+                    {state === 'paid' && change && (
+                        <Button asChild>
+                            <Link href={change.url}>
+                                {t('wallet.top_up.back_to_change')}
+                            </Link>
+                        </Button>
+                    )}
+                    <Button
+                        asChild
+                        variant={
+                            state === 'paid' && change ? 'outline' : 'default'
+                        }
+                    >
                         <Link href={show()}>
                             {t('wallet.top_up.result.to_wallet')}
                         </Link>

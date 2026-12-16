@@ -30,6 +30,8 @@ enum PaymentPurpose: string
     case MaintenanceCharge = 'maintenance_charge';
     // What a customer pays online for an exchange: a dearer replacement, and the delivery when it is theirs (D35, amended 2027-01-16).
     case ExchangeDifference = 'exchange_difference';
+    // What a change to a paid wholesale order adds to it (D71).
+    case WholesaleAdjustment = 'wholesale_adjustment';
 
     public function label(): string
     {
@@ -47,6 +49,7 @@ enum PaymentPurpose: string
             self::HostingCharge => 'Hosting',
             self::MaintenanceCharge => 'Maintenance',
             self::ExchangeDifference => 'Exchange payment',
+            self::WholesaleAdjustment => 'Wholesale order change',
         };
     }
 
@@ -77,7 +80,9 @@ enum PaymentPurpose: string
             self::WalletDeposit,
             self::WalletTopUp,
             // Settling marks the exchange paid, and its replacement free to go (D35).
-            self::ExchangeDifference => true,
+            self::ExchangeDifference,
+            // Settling applies the change it pays for, or gives the money back (D71).
+            self::WholesaleAdjustment => true,
 
             /*
              * Not taken through a gateway. Website setup and its recurring
@@ -110,11 +115,12 @@ enum PaymentPurpose: string
      * website — is a record of a sale, issued once the payment has settled and
      * the order is paid (P4-11) — an order nobody paid for never carries one.
      * An exchange's payment is no sale at all (D35, amended 2027-01-16): the
-     * original sale stands, so it never carries an invoice of its own.
+     * original sale stands, so it never carries an invoice of its own. A change to a
+     * paid wholesale order has its invoice once the change is paid and applied (D71).
      */
     public function issuesInvoiceWhenRecorded(): bool
     {
-        return ! $this->paysForOrder() && $this !== self::ExchangeDifference;
+        return ! $this->paysForOrder() && $this !== self::ExchangeDifference && $this !== self::WholesaleAdjustment;
     }
 
     /**
@@ -150,7 +156,7 @@ enum PaymentPurpose: string
      */
     public function isAccountCheckout(): bool
     {
-        return ! $this->paysForOrder() && $this !== self::ExchangeDifference;
+        return ! $this->paysForOrder() && $this !== self::ExchangeDifference && $this !== self::WholesaleAdjustment;
     }
 
     /**

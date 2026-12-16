@@ -16,6 +16,30 @@ return [
      */
     'events' => [
         'learning.video_published' => ['title' => 'New learning video', 'description' => 'A new video is in the Learning Center.'],
+        'wallet.payable_raised' => [
+            'title' => 'A sale came to less than the wholesale price',
+            'description' => 'The difference is owed to Banij and is taken from your wallet.',
+            'description_amount' => ':amount is owed to Banij. It is taken from your wallet as money arrives.',
+        ],
+
+        'wallet.payable_partly_recovered' => [
+            'title' => 'Part of what you owe was paid',
+            'description' => 'It was taken from your wallet. The rest is taken as money arrives.',
+            'description_amount' => ':amount was taken from your wallet. The rest is taken as money arrives.',
+        ],
+
+        'wallet.payable_settled' => [
+            'title' => 'What you owed is paid',
+            'description' => 'The last of it was taken from your wallet. Nothing more is owed for this sale.',
+            'description_amount' => ':amount was taken from your wallet. Nothing more is owed for this sale.',
+        ],
+
+        'wallet.payable_reversed' => [
+            'title' => 'What you owed was reduced',
+            'description' => 'The sale was undone. Anything already taken is back in your wallet.',
+            'description_amount' => 'The sale was undone, so :amount is no longer owed. Anything already taken for it is back in your wallet.',
+        ],
+
         'wallet.order_refused' => [
             'title' => 'An order could not be taken: wallet balance too low',
             'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',
@@ -119,6 +143,29 @@ return [
         'inventory.stock_out' => [
             'title' => 'Stock has run out',
             'description' => 'A BPC has no stock available in a warehouse.',
+        ],
+
+        'orders.wholesale_changed' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_changed_more' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'The difference was paid. Open the order to see what changed.',
+            'description_amount' => 'Your order was changed and :amount more was paid for it. Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_changed_less' => [
+            'title' => 'Your wholesale order was changed',
+            'description' => 'The difference is back in your wallet. Open the order to see what changed.',
+            'description_amount' => 'Your order was changed and :amount is back in your wallet. Open the order to see what changed.',
+        ],
+
+        'orders.wholesale_change_returned' => [
+            'title' => 'A change to your order could not be made',
+            'description' => 'Your payment arrived, but the change could no longer be made. The money is in your wallet and your order is as it was.',
+            'description_amount' => 'Your payment of :amount arrived, but the change could no longer be made. The money is in your wallet and your order is as it was.',
         ],
 
         'orders.website_order_paid' => [

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Files people upload (D71): they are sent by the browser straight to
+ * Files people upload (D73): they are sent by the browser straight to
  * Cloudflare R2 and kept nowhere else.
  */
 return [

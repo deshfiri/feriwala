@@ -5,7 +5,6 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\Enums\AllocationType;
-use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\Refundability;
 use App\Domain\Billing\Enums\RefundStatus;
@@ -13,10 +12,12 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
@@ -52,6 +53,7 @@ class RequestUndeliveredRefund
         protected DatabaseManager $database,
         protected DeliveryOutcomeSettlement $settlement,
         protected RefundableAmount $refundable,
+        protected WholesaleOrderPayments $wholesalePayments,
         protected RecordAuditLog $audit,
     ) {}
 
@@ -71,31 +73,18 @@ class RequestUndeliveredRefund
                 throw new InvalidArgumentException($refusal);
             }
 
-            /** @var Payment $payment */
-            $payment = Payment::query()->lockForUpdate()->findOrFail($locked->payment_id);
-            $amount = $this->amount($locked, $payment);
+            $parts = $this->parts($locked, lock: true);
 
-            if (! $amount->isPositive()) {
+            if ($parts === []) {
                 throw new InvalidArgumentException(__('undelivered.refused.nothing_to_refund'));
             }
 
-            /** @var RefundRequest $refund */
-            $refund = RefundRequest::create([
-                'payment_id' => $payment->id,
-                'business_account_id' => $payment->business_account_id,
-                // "Send my stock to me" paid only its delivery charge (2026-12-15).
-                'allocation_type' => match (true) {
-                    $locked->shipsPartnerStock() => AllocationType::DeliveryCharge,
-                    $payment->purpose === PaymentPurpose::WholesaleOrder => AllocationType::WholesaleGoods,
-                    default => AllocationType::WebsiteGoods,
-                },
-                'amount' => $amount,
-                'currency_code' => $amount->currency->value,
-                'refundability' => Refundability::Always,
-                'status' => RefundStatus::Requested,
-                'reason' => __('undelivered.refund_reason', ['order' => $locked->reference, 'reason' => $reason]),
-                'requested_by' => $actor->id,
-            ]);
+            $amount = $this->sum($locked, $parts);
+
+            // One request per payment, each decided on its own. The order follows
+            // the last: the payment it was placed with, unless nothing is left of it.
+            $refunds = array_map(fn (array $part): RefundRequest => $this->open($actor, $locked, $part[0], $part[1], $reason), $parts);
+            $refund = $refunds[array_key_last($refunds)];
 
             /** @var OrderUndeliveredRefund $row */
             $row = OrderUndeliveredRefund::create([
@@ -157,14 +146,67 @@ class RequestUndeliveredRefund
         return null;
     }
 
+    protected function open(User $actor, Order $order, Payment $payment, Money $amount, string $reason): RefundRequest
+    {
+        return RefundRequest::create([
+            'payment_id' => $payment->id,
+            'business_account_id' => $payment->business_account_id,
+            // "Send my stock to me" paid only its delivery charge (2026-12-15).
+            'allocation_type' => match (true) {
+                $order->shipsPartnerStock() => AllocationType::DeliveryCharge,
+                $order->source === OrderSource::ErpWholesale => AllocationType::WholesaleGoods,
+                default => AllocationType::WebsiteGoods,
+            },
+            'amount' => $amount,
+            'currency_code' => $amount->currency->value,
+            'refundability' => Refundability::Always,
+            'status' => RefundStatus::Requested,
+            'reason' => __('undelivered.refund_reason', ['order' => $order->reference, 'reason' => $reason]),
+            'requested_by' => $actor->id,
+        ]);
+    }
+
     /**
      * Everything the customer paid for the order — goods and delivery — and never
-     * more than is still refundable on the payment.
+     * more than is still refundable on what they paid it with.
      */
-    public function amount(Order $order, Payment $payment): Money
+    public function amount(Order $order): Money
     {
-        $remaining = $this->refundable->handle($payment);
+        return $this->sum($order, $this->parts($order));
+    }
 
-        return $order->total->greaterThan($remaining) ? $remaining : $order->total;
+    /**
+     * What comes out of each payment. A wholesale order changed after it was paid
+     * for has one for each change that added to it (D71), undone before the first.
+     *
+     * @return list<array{0: Payment, 1: Money}>
+     */
+    protected function parts(Order $order, bool $lock = false): array
+    {
+        $payments = $order->source === OrderSource::ErpWholesale
+            ? $this->wholesalePayments->settled($order, $lock)
+            : Payment::query()->whereKey($order->payment_id)->when($lock, fn ($query) => $query->lockForUpdate())->get();
+        $left = $order->total;
+        $parts = [];
+
+        foreach ($payments as $payment) {
+            $refundable = $this->refundable->handle($payment);
+            $part = $refundable->greaterThan($left) ? $left : $refundable;
+
+            if ($part->isPositive()) {
+                $parts[] = [$payment, $part];
+                $left = $left->minus($part);
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * @param  list<array{0: Payment, 1: Money}>  $parts
+     */
+    protected function sum(Order $order, array $parts): Money
+    {
+        return array_reduce($parts, fn (Money $sum, array $part) => $sum->plus($part[1]), Money::zero($order->total->currency));
     }
 }

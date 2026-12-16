@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A Partner's profit on one Storefront order, and its way to their Wallet.
@@ -56,6 +57,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Order $order
  * @property-read BusinessAccount $businessAccount
  * @property-read WalletTransaction|null $walletTransaction
+ * @property-read PartnerPayable|null $payable
  * @property-read Collection<int, PartnerStorefrontProfitLine> $lines
  * @property-read Collection<int, PartnerStorefrontProfitReversal> $reversals
  * @property-read Collection<int, PartnerStorefrontProfitTopUp> $topUps
@@ -103,6 +105,17 @@ class PartnerStorefrontProfit extends Model
         return 'status';
     }
 
+    /**
+     * Whether its figures are fixed to the prices and fees it was settled on:
+     * once it is credited, or once a sale below its wholesale price was charged
+     * (D72). Until then they follow today's.
+     */
+    public function figuresAreFixed(): bool
+    {
+        return ! $this->status->isUnsettled()
+            || ($this->exists && PartnerPayable::query()->where('order_id', $this->order_id)->exists());
+    }
+
     /** The Wallet key that makes the credit happen at most once. */
     public function creditKey(): string
     {
@@ -131,6 +144,17 @@ class PartnerStorefrontProfit extends Model
     public function netCredited(): Money
     {
         return $this->creditedTotal()->minus($this->reversed_amount);
+    }
+
+    /**
+     * What the Partner owes for this sale, when it came to less than its
+     * wholesale price (D72).
+     *
+     * @return HasOne<PartnerPayable, $this>
+     */
+    public function payable(): HasOne
+    {
+        return $this->hasOne(PartnerPayable::class, 'order_id', 'order_id');
     }
 
     /**

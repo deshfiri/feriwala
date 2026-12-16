@@ -3,6 +3,7 @@
 use App\Http\Controllers\Erp\CustomerController as BusinessCustomerController;
 use App\Http\Controllers\Erp\CustomerHistoryController as ErpCustomerHistoryController;
 use App\Http\Controllers\Erp\OrderController as BusinessOrderController;
+use App\Http\Controllers\Erp\WholesaleChangePaymentReturnController;
 use App\Http\Controllers\Erp\WholesaleOrderPaymentReturnController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,3 +48,10 @@ Route::get('wholesale/orders/{order}/payment/cancelled', [WholesaleOrderPaymentR
     ->name('wholesale.orders.payment.cancelled');
 Route::get('wholesale/orders/{order}/payment/failed', [WholesaleOrderPaymentReturnController::class, 'failed'])
     ->name('wholesale.orders.payment.failed');
+// The same, for the payment of a change to a paid order (D71).
+Route::get('wholesale/orders/{order}/changes/{change}/payment/return', [WholesaleChangePaymentReturnController::class, 'success'])
+    ->name('wholesale.orders.changes.payment.return');
+Route::get('wholesale/orders/{order}/changes/{change}/payment/cancelled', [WholesaleChangePaymentReturnController::class, 'cancelled'])
+    ->name('wholesale.orders.changes.payment.cancelled');
+Route::get('wholesale/orders/{order}/changes/{change}/payment/failed', [WholesaleChangePaymentReturnController::class, 'failed'])
+    ->name('wholesale.orders.changes.payment.failed');
