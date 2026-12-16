@@ -118,7 +118,8 @@ class PriceWholesaleChange
         }
 
         return new WholesaleChangeQuote(
-            before: $order,
+            // As it stands now: the order itself is about to become what it is changed to.
+            before: clone $order,
             entries: $entries,
             subtotal: $subtotal,
             discount: $discount,

@@ -163,6 +163,34 @@ describe("the business's Edit order", () => {
         vi.useRealTimers();
     });
 
+    it('starts again from the order as it was saved, not from what it was opened on', () => {
+        const before = editor();
+        const { rerender } = render(
+            <PartnerEditOrderDialog editor={before} reference="ORD-1" />,
+        );
+
+        // Saved with five units: the page has the new version of the order.
+        const after = editor();
+        after.number = 3;
+        after.form.customer = { name: 'Rahim Uddin', mobile: '+8801812201201' };
+
+        if (after.amend) {
+            after.amend.lines[0] = {
+                ...after.amend.lines[0],
+                id: 'LINE2',
+                quantity: 5,
+            };
+        }
+
+        rerender(<PartnerEditOrderDialog editor={after} reference="ORD-1" />);
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+
+        expect(screen.getByDisplayValue('Rahim Uddin')).toBeInTheDocument();
+        expect(screen.queryByDisplayValue('Khalid Walid')).toBeNull();
+    });
+
     it("is Banij staff's editor without the staff-only parts", () => {
         render(<PartnerEditOrderDialog editor={editor()} reference="ORD-1" />);
         fireEvent.click(

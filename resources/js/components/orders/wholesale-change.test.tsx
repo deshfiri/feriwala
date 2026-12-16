@@ -116,6 +116,7 @@ const amend = (staff: boolean): OrderEditorAmend => ({
     discount: '0.00',
     delivery: '100.00',
     extra_charge: staff ? { amount: '0.00', label: null } : null,
+    settles_at_once: true,
     totals: {
         subtotal: money('5000.00'),
         discount: money('0.00'),
@@ -128,6 +129,11 @@ const amend = (staff: boolean): OrderEditorAmend => ({
         : {
               store: '/wholesale/orders/ORD/changes',
               gateways: [{ name: 'sslcommerz', label: 'SSLCommerz' }],
+              payer_address: {
+                  gateways: ['sslcommerz'],
+                  current: { line_1: 'House 12, Road 5' },
+                  place: null,
+              },
           },
 });
 
@@ -298,7 +304,30 @@ describe('what a change costs, in the editor', () => {
             method: 'online',
             gateway: 'sslcommerz',
             reason: 'We need more for the weekend.',
+            // Asked for here, because none is on file.
+            address: { line_1: 'House 12, Road 5' },
         });
+    });
+
+    it('never saves a total nobody has seen yet', async () => {
+        await change(true, { additional: money('2500.00') });
+        expect(saveButton().closest('button')).toBeEnabled();
+
+        // One more, and Save pressed before the server has answered for it.
+        fireEvent.click(
+            screen.getByRole('button', { name: /increase|common.*increase/i }),
+        );
+        expect(saveButton().closest('button')).toBeDisabled();
+        await act(async () => {
+            fireEvent.submit(saveButton().closest('form') as HTMLFormElement);
+        });
+        expect(asked).not.toHaveBeenCalled();
+        expect(submit).not.toHaveBeenCalled();
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1500);
+        });
+        expect(saveButton().closest('button')).toBeEnabled();
     });
 });
 
