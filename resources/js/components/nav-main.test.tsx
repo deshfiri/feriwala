@@ -2,6 +2,7 @@
 
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Receipt } from 'lucide-react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { NavGroup } from '@/types';
@@ -365,6 +366,64 @@ describe('NavMain sections staying as they were left', () => {
 
         expect(row('Orders')).toHaveAttribute('aria-expanded', 'true');
         expect(row('Finance')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('is drawn by the server with the open section in full, not about to slide', () => {
+        currentUrl = '/wallets';
+        const html = renderToString(tree());
+
+        expect(html).toContain('Wallets');
+        expect(html).not.toContain('animate-collapsible-down');
+    });
+
+    it('does not bring a pop-out back after the rail was opened over it', () => {
+        currentUrl = '/wallets';
+        render(tree());
+        const toggle = document.querySelector<HTMLElement>(
+            '[data-sidebar="trigger"]',
+        )!;
+
+        fireEvent.click(toggle);
+        fireEvent.keyDown(row('Orders'), { key: 'Enter' });
+        expect(screen.getByRole('menu')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+        fireEvent.keyDown(window, { key: 'b', ctrlKey: true });
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
+
+    it('finds a section inside another as it was left', () => {
+        currentUrl = '/wallets';
+        renderNav([
+            {
+                label: 'Administration',
+                items: [
+                    {
+                        title: 'Finance',
+                        href: '/payments',
+                        items: [
+                            {
+                                title: 'Partner Finance',
+                                href: '/wallets',
+                                items: [{ title: 'Wallets', href: '/wallets' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]);
+
+        fireEvent.click(row('Partner Finance'));
+        fireEvent.click(row('Finance'));
+        expect(
+            screen.queryByRole('button', { name: 'Partner Finance' }),
+        ).not.toBeInTheDocument();
+        fireEvent.click(row('Finance'));
+
+        expect(row('Partner Finance')).toHaveAttribute(
+            'aria-expanded',
+            'false',
+        );
     });
 
     it('gives the focus back to the row when the menu beside the rail closes', async () => {

@@ -3,9 +3,12 @@ import { ChevronRight } from 'lucide-react';
 import {
     createContext,
     useContext,
+    useEffect,
     useRef,
     useState,
+    useSyncExternalStore,
     type KeyboardEvent,
+    type PointerEvent,
     type RefObject,
 } from 'react';
 import {
@@ -70,6 +73,8 @@ const rowMotion = cn(
     // Closing, a row narrows with the rail; opening, the rail uncovers it.
     'transition-[height,padding] group-data-[collapsible=icon]:transition-[width,height,padding]',
     'hover:not-data-[active=true]:transition-[height,padding,background-color,color]',
+    // Also the row under the pointer when the rail is closed from the keyboard.
+    'group-data-[collapsible=icon]:hover:not-data-[active=true]:transition-[width,height,padding,background-color,color]',
     railPace,
 );
 
@@ -77,11 +82,11 @@ const rowMotion = cn(
 const fadesWithRail =
     'transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100';
 
-/** A row's words. Cut clean, not to "Das…", while the rail closes over them. */
-const labelClasses = cn(
-    'truncate group-data-[collapsible=icon]:text-clip',
-    fadesWithRail,
-);
+/** Cut clean, not to "Das…", while the rail closes over a name. */
+const cutClean = 'truncate group-data-[collapsible=icon]:text-clip!';
+
+/** A row's words. */
+const labelClasses = cn(cutClean, fadesWithRail);
 
 /**
  * One row of the rail. Icons sit a step quieter than their labels, so the eye
@@ -134,9 +139,25 @@ const branchClasses = cn(
 /**
  * A section sliding open and shut. The little room at its sides and foot is for
  * a row's focus ring, which the slide would otherwise cut.
+ *
+ * It slides open only once the browser has taken over. A page drawn on the server
+ * arrives with its section open already: sliding then, it was drawn shut and
+ * snapped open on every page load.
  */
-const slideClasses =
-    'data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up -mx-1 -mb-1 overflow-hidden px-1 pb-1';
+function useSlideClasses(): string {
+    const takenOver = useSyncExternalStore(
+        neverChanges,
+        () => true,
+        () => false,
+    );
+
+    return cn(
+        'data-[state=closed]:animate-collapsible-up -mx-1 -mb-1 overflow-hidden px-1 pb-1',
+        takenOver && 'data-[state=open]:animate-collapsible-down',
+    );
+}
+
+const neverChanges = () => () => {};
 
 const branchItemClasses = cn(
     'relative pt-0.5 pl-4',
@@ -164,7 +185,7 @@ function NavBadgePill({ badge }: { badge: NavBadge }) {
         <span
             className={cn(
                 'text-2xs ml-auto shrink-0 rounded-full px-1.5 py-0.5 leading-none font-semibold tracking-wide uppercase',
-                'group-data-[collapsible=icon]:hidden',
+                fadesWithRail,
                 badgeToneClasses[badge.tone ?? 'neutral'],
             )}
         >
@@ -212,10 +233,12 @@ function NavLink({
 }
 
 /**
- * Which sections were opened by hand, for as long as the menu is there, so one
- * inside another is found as it was left.
+ * How each section was left, for as long as the menu is there: a section inside
+ * another is taken away with it, and is found again as it was.
  */
-const OpenedSections = createContext<Map<string, boolean>>(new Map());
+type SectionMemory = Map<string, { open: boolean; held: boolean }>;
+
+const LeftSections = createContext<SectionMemory>(new Map());
 
 /**
  * Whether a section is open. One holding the page open now starts open, and
@@ -226,8 +249,12 @@ function useSection(
     key: string,
     holding: boolean,
 ): [boolean, (open: boolean) => void] {
-    const opened = useContext(OpenedSections);
-    const [open, setOpen] = useState(holding || opened.get(key) === true);
+    const left = useContext(LeftSections);
+    const [open, setOpen] = useState(() => {
+        const last = left.get(key);
+
+        return holding && !last?.held ? true : (last?.open ?? holding);
+    });
     const [held, setHeld] = useState(holding);
 
     if (held !== holding) {
@@ -238,13 +265,11 @@ function useSection(
         }
     }
 
-    return [
-        open,
-        (next) => {
-            opened.set(key, next);
-            setOpen(next);
-        },
-    ];
+    useEffect(() => {
+        left.set(key, { open, held: holding });
+    }, [left, key, open, holding]);
+
+    return [open, setOpen];
 }
 
 /**
@@ -274,6 +299,24 @@ function NavBranch({
     const [flyoutOpen, setFlyoutOpen] = useState(false);
     const row = useRef<HTMLButtonElement>(null);
     const unfolded = open && !collapsed;
+    const slideClasses = useSlideClasses();
+
+    // Opened rail, closed pop-out: it would be back by itself the next time.
+    if (!collapsed && flyoutOpen) {
+        setFlyoutOpen(false);
+    }
+
+    /*
+     * The pop-out opens on the press, as every menu does. A second press shuts it
+     * before it reaches the row, so the click that follows must not open it again;
+     * one with no press behind it, from a screen reader, opens it.
+     */
+    const openFlyoutByPress = (event: PointerEvent) => {
+        if (collapsed && event.button === 0 && !event.ctrlKey) {
+            event.preventDefault();
+            setFlyoutOpen(true);
+        }
+    };
 
     const openFlyoutByKey = (event: KeyboardEvent) => {
         if (collapsed && ['Enter', ' ', 'ArrowDown'].includes(event.key)) {
@@ -293,9 +336,14 @@ function NavBranch({
                     data-state={unfolded ? 'open' : 'closed'}
                     aria-haspopup={collapsed ? 'menu' : undefined}
                     aria-expanded={collapsed ? flyoutOpen : open}
-                    onClick={() =>
-                        collapsed ? setFlyoutOpen(true) : setOpen(!open)
-                    }
+                    onPointerDown={openFlyoutByPress}
+                    onClick={(event) => {
+                        if (!collapsed) {
+                            setOpen(!open);
+                        } else if (event.detail === 0) {
+                            setFlyoutOpen(true);
+                        }
+                    }}
                     onKeyDown={openFlyoutByKey}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
@@ -425,7 +473,7 @@ function NavSubLink({
                     aria-current={active ? 'page' : undefined}
                     onClick={closeOnPick}
                 >
-                    <span>{titleCase(item.title)}</span>
+                    <span className={cutClean}>{titleCase(item.title)}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
             </SidebarMenuSubButton>
@@ -448,6 +496,7 @@ function NavSubBranch({
 }) {
     const holding = holdsPage(item, isCurrentUrl);
     const [open, setOpen] = useSection(`${parent}/${item.title}`, holding);
+    const slideClasses = useSlideClasses();
 
     return (
         <Collapsible asChild open={open} onOpenChange={setOpen}>
@@ -463,7 +512,7 @@ function NavSubBranch({
                         )}
                     >
                         <button type="button">
-                            <span className="truncate">
+                            <span className={cutClean}>
                                 {titleCase(item.title)}
                             </span>
                             <NavChevron open={open} />
@@ -510,13 +559,20 @@ function NavFlyout({
         const active = child.isActive ?? isCurrentUrl(child.href);
 
         return (
-            <div key={child.title} className={branchItemClasses}>
+            <div
+                key={child.title}
+                // A touch screen's menu rows are 40px tall (`app.css`).
+                className={cn(
+                    branchItemClasses,
+                    'pointer-coarse:before:h-[1.375rem]',
+                )}
+            >
                 <DropdownMenuItem
                     asChild
                     className={cn(
                         'h-8 cursor-pointer px-2.5',
                         active &&
-                            'bg-nav-active text-nav-active-foreground focus:bg-nav-active focus:text-nav-active-foreground font-semibold',
+                            'bg-nav-active text-nav-active-foreground focus:bg-nav-active focus:text-nav-active-foreground focus-visible:ring-nav-active-foreground/80 font-semibold focus-visible:ring-2 focus-visible:ring-inset',
                     )}
                 >
                     <Link
@@ -582,7 +638,7 @@ function NavFlyout({
  * appearing when a section opens lies over the rail's edge instead of pushing
  * them in, and they are uncovered as the rail opens instead of stretching.
  */
-const railWidth =
+export const railWidth =
     'not-in-data-[mobile=true]:min-w-(--sidebar-width) group-data-[collapsible=icon]:min-w-0!';
 
 /**
@@ -596,10 +652,10 @@ const railWidth =
  */
 export function NavMain({ groups }: { groups: NavGroup[] }) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
-    const [opened] = useState(() => new Map<string, boolean>());
+    const [left] = useState<SectionMemory>(() => new Map());
 
     return (
-        <OpenedSections value={opened}>
+        <LeftSections value={left}>
             {groups
                 .filter((group) => group.items.length > 0)
                 .map((group) => (
@@ -640,6 +696,6 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                         </SidebarMenu>
                     </SidebarGroup>
                 ))}
-        </OpenedSections>
+        </LeftSections>
     );
 }
