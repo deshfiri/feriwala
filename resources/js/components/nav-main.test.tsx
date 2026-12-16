@@ -178,34 +178,49 @@ describe('NavMain nested sections', () => {
 });
 
 describe('NavMain sub-item icons', () => {
-    it('draws a sub-item’s icon beside its name, hidden from screen readers', () => {
-        currentUrl = '/payables';
-        renderNav([
-            {
-                label: 'Administration',
-                items: [
-                    {
-                        title: 'Finance',
-                        href: '/payables',
-                        items: [
-                            {
-                                title: 'Payables',
-                                href: '/payables',
-                                icon: Receipt,
-                            },
-                        ],
-                    },
-                ],
-            },
-        ]);
+    const withIcons: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Finance',
+                    href: '/payables',
+                    icon: Receipt,
+                    items: [
+                        { title: 'Payables', href: '/payables', icon: Receipt },
+                    ],
+                },
+            ],
+        },
+    ];
 
-        const link = screen.getByRole('link', {
-            name: 'Payables',
-            current: 'page',
-        });
-        const icon = link.querySelector('svg');
-        expect(icon).not.toBeNull();
+    it('draws the menu’s icon and none beside its pages, which hang from it by lines', () => {
+        currentUrl = '/payables';
+        renderNav(withIcons);
+
+        const icon = screen
+            .getByRole('button', { name: 'Finance' })
+            .querySelector('svg');
         expect(icon).toHaveAttribute('aria-hidden', 'true');
+        expect(
+            screen
+                .getByRole('link', { name: 'Payables', current: 'page' })
+                .querySelector('svg'),
+        ).toBeNull();
+    });
+
+    it('draws none in the menu that opens beside the collapsed rail either', () => {
+        currentUrl = '/payables';
+        renderNav(withIcons, { collapsed: true });
+        fireEvent.keyDown(screen.getByRole('button', { name: 'Finance' }), {
+            key: 'Enter',
+        });
+
+        expect(
+            screen
+                .getByRole('menuitem', { name: 'Payables' })
+                .querySelector('svg'),
+        ).toBeNull();
     });
 });
 
