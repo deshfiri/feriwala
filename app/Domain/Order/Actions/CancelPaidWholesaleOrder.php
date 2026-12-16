@@ -21,6 +21,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\WholesaleChangeRequest;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
+use App\Domain\Order\Queries\PurchaseUnitsInUse;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Wallet\Models\Wallet;
@@ -146,7 +147,7 @@ class CancelPaidWholesaleOrder
 
         foreach ($this->partnerPurchases->lines($order) as $line) {
             if (! $line['reversed'] && $line['unused'] < $line['credited']) {
-                return $this->say('orders.wholesale_cancel.stock_in_use_staff');
+                return app(PurchaseUnitsInUse::class)->sentence($order);
             }
         }
 
@@ -230,7 +231,7 @@ class CancelPaidWholesaleOrder
             try {
                 $this->partnerPurchases->handle($locked, $actor?->id, $locked->reference.': '.$reason);
             } catch (InventoryRefused) {
-                throw new OrderRefused(__($byStaff ? 'orders.wholesale_cancel.stock_in_use_staff' : 'orders.wholesale_cancel.stock_in_use'), 'order');
+                throw new OrderRefused($byStaff ? app(PurchaseUnitsInUse::class)->sentence($locked) : __('orders.wholesale_cancel.stock_in_use'), 'order');
             }
 
             $this->stock->handle($locked, $actor, $reason);

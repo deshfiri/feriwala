@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Order\Actions\HoldOrder;
+use App\Domain\Order\Actions\KeepLegacyPurchaseStored;
 use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Actions\ReleaseOrderHold;
+use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Http\Controllers\Controller;
@@ -42,6 +44,26 @@ class OrderHoldController extends Controller
 
         $this->attempt(fn () => $release->handle($record, $actor, $validated['reason'] ?? null));
         Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.hold.released_toast', ['reference' => $record->reference])]);
+
+        return back();
+    }
+
+    /**
+     * An old purchase whose units are the business's own stock already: it ends
+     * as Warehoused, with nothing to ship and nothing refunded.
+     */
+    public function keep(Request $request, string $order, KeepLegacyPurchaseStored $keep): RedirectResponse
+    {
+        [$actor, $record] = $this->resolve($request, $order);
+        $validated = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
+
+        try {
+            $keep->handle($record, $validated['reason'] ?? __('orders.keep_warehoused.reason'), $actor);
+        } catch (OrderRefused) {
+            throw ValidationException::withMessages(['reason' => __('orders.keep_warehoused.refused')]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.keep_warehoused.done', ['reference' => $record->reference])]);
 
         return back();
     }
