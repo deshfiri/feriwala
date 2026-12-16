@@ -87,8 +87,6 @@ class RecordDeliveryOutcome
                 throw new InvalidArgumentException($refusal);
             }
 
-            $firstCount = OrderDeliveryOutcome::awaitsCount($locked);
-
             // Counted after the courier's word (D74): whether its parcel is back yet
             // decides the return charge, so nobody may receive it meanwhile.
             if ($locked->delivery_status === OrderDeliveryStatus::PartiallyDelivered) {
@@ -96,6 +94,8 @@ class RecordDeliveryOutcome
             }
 
             $plan = $this->settlement->plan($locked, $submission);
+            // This save says what was kept, and nothing before it did.
+            $firstCount = $plan['kept_quantities'] !== null && OrderDeliveryOutcome::awaitsCount($locked);
             $before = $locked->delivery_status;
             $reason = trim((string) ($submission->remarks ?? '')) ?: $plan['outcome']->label();
 
@@ -193,6 +193,12 @@ class RecordDeliveryOutcome
         });
 
         $this->profits->sync($order->refresh());
+
+        // Credited on the whole order before anybody counted, and what was kept earned
+        // more than that (a product sold at a loss came back): the rest is paid (D74).
+        if ($firstCount) {
+            $this->profits->topUp($order, 'What the customer kept was recorded after the profit was credited.');
+        }
 
         // An exchange's share waits for the count too (D74): recorded without a
         // delivery move, nothing else would tell it.

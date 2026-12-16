@@ -58,7 +58,7 @@ class OrderDeliveryPanel
             'delivery_status' => ['value' => $order->delivery_status->value, 'label' => $order->delivery_status->label()],
             'payment_method' => $online ? 'online' : 'cod',
             'original_cod' => ($online ? $order->total->minus($order->total) : $order->total)->jsonSerialize(),
-            'original_delivery' => $order->delivery->jsonSerialize(),
+            'original_delivery' => ($uncounted && ! $online ? $this->settlement->deliveryToCollect($order) : $order->delivery)->jsonSerialize(),
             'return_percent' => $this->rate->percent(),
             // What the parcel coming back will cost, by today's setting (D55).
             'return_charge' => $this->rate->chargeFor($order->delivery)->jsonSerialize(),

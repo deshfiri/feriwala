@@ -354,8 +354,9 @@ class SettleExchangeShare
      * What the customer kept of a partly delivered replacement was recorded (D74). A
      * share not yet posted is worked out on it. One posted before anybody counted was
      * worked out on the whole replacement: what it was credited beyond the count is
-     * taken back, as a charge on the Partner, owed when the wallet cannot cover it. A
-     * share that was a charge is left for Finance.
+     * taken back, as a charge on the Partner, owed when the wallet cannot cover it, and
+     * so is a loss left by paying less than the rest cost. A share that was a charge,
+     * or that turns out to be worth more, is left for Finance.
      */
     public function counted(int $caseId): void
     {
@@ -379,9 +380,10 @@ class SettleExchangeShare
             /** @var Money $posted */
             $posted = $case->exchange_partner_share;
             $stands = $this->figures($case, $replacement)['share'];
-            $notKept = array_sum(OrderDeliveryOutcome::currentFor($replacement)?->returnedQuantities($replacement) ?? []);
+            $outcome = OrderDeliveryOutcome::currentFor($replacement);
+            $notKept = array_sum($outcome?->returnedQuantities($replacement) ?? []);
 
-            if ($stands === null || ! $posted->isPositive()) {
+            if ($stands === null || ! $posted->isPositive() || $stands->greaterThan($posted)) {
                 if ($stands?->equals($posted) !== true) {
                     $this->flagForReview($case, $notKept);
                 }
@@ -392,6 +394,20 @@ class SettleExchangeShare
             $breakdown = $case->exchange_share_breakdown ?? [];
             $takenBack = is_string($breakdown['taken_back'] ?? null) ? Money::fromDecimal($breakdown['taken_back'], $currency) : Money::zero($currency);
             $due = $posted->minus($stands->isPositive() ? $stands : Money::zero($currency))->minus($takenBack);
+            $reason = __('cases.exchange_share.counted_reason', ['reference' => $case->reference]);
+
+            // Owed as it would have been in time (D65), and only for what was not paid: a
+            // wholesale price raised since never makes a Partner owe.
+            if ($stands->isNegative() && $outcome?->hasApprovedCodAdjustment() === true) {
+                $this->charges->handle(
+                    case: $case,
+                    kind: ReturnChargeKind::ExchangeShare,
+                    amount: $stands->negated(),
+                    bearer: ReturnParty::Partner,
+                    reason: $reason,
+                    subject: 'counted-loss',
+                );
+            }
 
             if (! $due->isPositive()) {
                 return;
@@ -402,7 +418,7 @@ class SettleExchangeShare
                 kind: ReturnChargeKind::ExchangeShare,
                 amount: $due,
                 bearer: ReturnParty::Partner,
-                reason: __('cases.exchange_share.counted_reason', ['reference' => $case->reference]),
+                reason: $reason,
                 subject: 'counted',
             );
 
