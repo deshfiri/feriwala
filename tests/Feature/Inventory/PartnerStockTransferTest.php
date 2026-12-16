@@ -5,6 +5,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
+use App\Domain\Inventory\Actions\AssignPartnerLotWarehouses;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
@@ -44,6 +45,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+
+require_once __DIR__.'/PartnerStockLotFixtures.php';
 
 /*
  * Moving a Partner's stored units between Banij warehouses, and the stock check
@@ -284,6 +287,19 @@ describe('a stored purchase whose units were moved', function () {
             ->and(app(ReversePartnerPurchase::class)->handle($purchase, null, 'The business cancelled.'))->toBe(5)
             ->and(partnerTransferBuckets()['available'])->toBe(0)
             ->and((int) PartnerStockCostLot::query()->sum('remaining_quantity'))->toBe(0);
+    });
+
+    it('can be taken back when it is from before lots existed, also from where its units were moved to', function () {
+        $purchase = partnerTransferBuy(5);
+        partnerStockFromBeforeLots();
+        app(AssignPartnerLotWarehouses::class)->handle(true);
+        partnerTransferPost(['quantity' => 3])->assertSessionHasNoErrors();
+        $later = partnerTransferBuy(2);
+
+        expect(app(ReversePartnerPurchase::class)->lines($purchase)[0]['unused'])->toBe(5)
+            ->and(app(ReversePartnerPurchase::class)->handle($purchase, null, 'The business cancelled.'))->toBe(5)
+            ->and(partnerTransferBuckets()['available'])->toBe(2)
+            ->and(PartnerStockCostLot::query()->where('remaining_quantity', '>', 0)->sole()->source_order_id)->toBe($later->id);
     });
 
     it('cannot be taken back once a sale has used a moved unit', function () {

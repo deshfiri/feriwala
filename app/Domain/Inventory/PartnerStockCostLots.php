@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inventory;
 
+use App\Domain\Inventory\Actions\OpenPartnerStockCostLots;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Data\WarehouseEvidence;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
@@ -487,15 +488,21 @@ class PartnerStockCostLots
     /**
      * Take back the units one purchase gave, from that purchase's own lot and the
      * lots its units were moved into, so the lots left behind still hold what the
-     * Partner paid for the units they kept. Anything those lots no longer hold
-     * (an older purchase with no lot of its own) leaves oldest lot first, as any
-     * other removal does.
+     * Partner paid for the units they kept. A purchase from before lots existed
+     * takes them from the units that were on the shelf then, never from a later
+     * purchase's. Anything those lots no longer hold leaves oldest lot first, as
+     * any other removal does.
      */
     protected function takeOutOfPurchase(PartnerStockItem $item, int $orderItemId, int $quantity, MovementContext $context, PartnerStockMovement $movement): void
     {
         $needed = $quantity;
+        $lots = $this->purchaseLots($item, $orderItemId);
 
-        foreach ($this->purchaseLots($item, $orderItemId) as $lot) {
+        if ($this->purchasesFromBeforeLots($item)->has($orderItemId)) {
+            $lots = $lots->concat($this->lotsFromBefore($item));
+        }
+
+        foreach ($lots as $lot) {
             if ($needed === 0) {
                 break;
             }
@@ -511,6 +518,110 @@ class PartnerStockCostLots
         if ($needed > 0) {
             $this->takeOut($item, $needed, PartnerStockLotMovement::TYPE_REVERSED, $context, $movement);
         }
+    }
+
+    /**
+     * How many of the units one purchase line gave are surely still unused.
+     *
+     * Its own lot says so, with the lots its units were moved into. A purchase
+     * from before lots existed has a lot that never held anything, because which
+     * of its units were sold was not recorded ({@see OpenPartnerStockCostLots}).
+     * What is certain is how many units from before lots are still on the shelf:
+     * even if every unit gone since were this purchase's, what is left beyond the
+     * other such purchases' units is still its own (found 2026-12-17: such a
+     * purchase always counted as used, and could never be cancelled).
+     */
+    public function unusedOf(PartnerStockItem $item, int $orderItemId, bool $lock = true): int
+    {
+        $own = (int) $this->purchaseLots($item, $orderItemId, $lock)->sum('remaining_quantity');
+        $earlier = $this->purchasesFromBeforeLots($item);
+
+        if (! $earlier->has($orderItemId)) {
+            return $own;
+        }
+
+        $others = (int) $earlier->except([$orderItemId])->sum();
+        $shelf = (int) $this->lotsFromBefore($item, $lock)->sum('remaining_quantity');
+
+        return $own + max(0, min((int) $earlier->get($orderItemId), $shelf - $others));
+    }
+
+    /**
+     * Whether one purchase line's units came before lots existed, so no record
+     * says which sales took them.
+     */
+    public function isFromBeforeLots(PartnerStockItem $item, int $orderItemId): bool
+    {
+        return $this->purchasesFromBeforeLots($item)->has($orderItemId);
+    }
+
+    /**
+     * The purchase lines that gave this stock row units before lots existed, with
+     * how many of each are still the Partner's: what it gave, less what was taken
+     * back. Their lots were written afterwards, so nothing was ever received into
+     * them.
+     *
+     * @return Collection<int, int<0, max>> units by order line
+     */
+    protected function purchasesFromBeforeLots(PartnerStockItem $item): Collection
+    {
+        $lots = PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where('provenance', PartnerStockCostLot::PROVENANCE_PURCHASE)
+            ->whereDoesntHave('movements', fn ($movements) => $movements->where('type', PartnerStockLotMovement::TYPE_RECEIVED))
+            ->get(['id', 'source_order_item_id', 'purchased_quantity']);
+
+        $back = $lots->isEmpty() ? collect() : PartnerStockMovement::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where('type', PartnerStockMovementType::PurchaseReversed->value)
+            ->where('source_type', 'order_item')
+            ->whereIn('source_id', $lots->pluck('source_order_item_id'))
+            ->groupBy('source_id')
+            ->selectRaw('source_id, SUM(quantity) AS units')
+            ->pluck('units', 'source_id');
+
+        return $lots->mapWithKeys(fn (PartnerStockCostLot $lot) => [
+            (int) $lot->source_order_item_id => max(0, $lot->purchased_quantity - (int) ($back[$lot->source_order_item_id] ?? 0)),
+        ]);
+    }
+
+    /**
+     * The lots still holding units that came before lots existed, oldest first:
+     * those on the shelf when lots began, those then held for an order and given
+     * back since, and the lots either were moved into.
+     *
+     * A unit sold before lots and returned since is left out: its lot does not
+     * say which purchase it came from, so it proves nothing.
+     *
+     * @return Collection<int, PartnerStockCostLot>
+     */
+    protected function lotsFromBefore(PartnerStockItem $item, bool $lock = true): Collection
+    {
+        $givenBack = PartnerStockMovement::query()
+            ->select('id')
+            ->where('partner_stock_item_id', $item->id)
+            ->whereIn('type', [PartnerStockMovementType::ReservationReleased->value, PartnerStockMovementType::ReservationExpired->value]);
+
+        $origins = PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where(fn ($query) => $query
+                ->where('provenance', PartnerStockCostLot::PROVENANCE_OPENING)
+                ->orWhere(fn ($adjusted) => $adjusted
+                    ->where('provenance', PartnerStockCostLot::PROVENANCE_ADJUSTMENT)
+                    ->whereHas('movements', fn ($movements) => $movements
+                        ->where('type', PartnerStockLotMovement::TYPE_ADJUSTED)
+                        ->where('quantity', '>', 0)
+                        ->whereIn('partner_stock_movement_id', $givenBack))))
+            ->pluck('id');
+
+        return PartnerStockCostLot::query()
+            ->where('partner_stock_item_id', $item->id)
+            ->where(fn ($query) => $query->whereIn('id', $origins)->orWhereIn('origin_lot_id', $origins))
+            ->where('remaining_quantity', '>', 0)
+            ->orderBy('purchased_at')
+            ->orderBy('id')
+            ->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get();
     }
 
     /**

@@ -38,10 +38,11 @@ class ReversePartnerPurchase
     ) {}
 
     /**
-     * Each line's credit, how many of its units are still unused, and whether
+     * Each line's credit, how many of its units are still unused, whether it is
+     * from before lots existed (so no record says who took the rest), and whether
      * it was already taken back. Reads only.
      *
-     * @return list<array{item: OrderItem, row: int, credited: int, unused: int, reversed: bool}>
+     * @return list<array{item: OrderItem, row: int, credited: int, unused: int, before_lots: bool, reversed: bool}>
      */
     public function lines(Order $order, bool $lock = false): array
     {
@@ -65,11 +66,12 @@ class ReversePartnerPurchase
 
             // Unused: still on the shelf, and still in this purchase's own lot
             // when it has one -- or in a lot staff moved its units into, in
-            // another warehouse -- since a sale takes the oldest lot first.
+            // another warehouse -- since a sale takes the oldest lot first. One
+            // from before lots existed counts what is proven still there.
             $unused = min($credit->quantity, $row instanceof PartnerStockItem ? $row->available : 0);
 
             if ($hasLot && $row instanceof PartnerStockItem) {
-                $unused = min($unused, (int) $this->lots->purchaseLots($row, $item->id, $lock)->sum('remaining_quantity'));
+                $unused = min($unused, $this->lots->unusedOf($row, $item->id, $lock));
             }
 
             $lines[] = [
@@ -77,6 +79,7 @@ class ReversePartnerPurchase
                 'row' => $credit->partner_stock_item_id,
                 'credited' => $credit->quantity,
                 'unused' => $unused,
+                'before_lots' => $hasLot && $row instanceof PartnerStockItem && $this->lots->isFromBeforeLots($row, $item->id),
                 'reversed' => PartnerStockMovement::query()->where('idempotency_key', self::reversalKey($item))->exists(),
             ];
         }
