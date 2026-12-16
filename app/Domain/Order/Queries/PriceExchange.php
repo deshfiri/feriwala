@@ -215,7 +215,7 @@ class PriceExchange
         $subtotal = $unit->multipliedBy($quantity);
 
         /** @var WebsiteProduct|null $selection */
-        $selection = $item->website_product_id === null ? null : WebsiteProduct::query()->find($item->website_product_id);
+        $selection = $item->website_product_id === null ? null : WebsiteProduct::withTrashed()->find($item->website_product_id);
 
         return new ExchangeLine(
             replaces: $item,

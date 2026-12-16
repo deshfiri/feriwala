@@ -8,6 +8,7 @@ use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Website\Actions\DeleteProductFromWebsite;
 use App\Domain\Website\Actions\SelectProductForWebsite;
 use App\Domain\Website\Actions\SetWebsiteProductPublication;
 use App\Domain\Website\Actions\UpdateWebsiteProduct;
@@ -178,19 +179,21 @@ class WebsiteProductController extends MobileController
     }
 
     /**
-     * Stop selling a product
+     * Delete a product from the website
      *
-     * Removes the selection from this storefront. The catalogue product is untouched.
+     * Deletes the selection, with its price, promotion and labels, taking it off sale
+     * first if it still is. The catalogue product, the account's stock and the orders
+     * already placed are untouched, and the product can be selected again.
      * `403` without the right to manage the website, `404` for another website's
      * selection.
      */
-    public function destroy(Request $request, string $website, string $selection): Response
+    public function destroy(Request $request, string $website, string $selection, DeleteProductFromWebsite $delete): Response
     {
         $record = $this->websiteFor($request, $website);
 
         Gate::authorize('manage', $record);
 
-        $this->selectionFor($record, $selection)->delete();
+        $delete->handle($this->selectionFor($record, $selection), $this->person($request));
 
         return response()->noContent();
     }

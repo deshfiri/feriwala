@@ -224,7 +224,8 @@ class AttemptWebhookDelivery
         ]);
 
         if ($delivery->event_type->concernsProduct() && $delivery->subject_type === 'website_product') {
-            WebsiteProduct::query()
+            // One deleted since is told about too: its last event took it off sale.
+            WebsiteProduct::withTrashed()
                 ->whereKey($delivery->subject_id)
                 // Only a copy that has not changed again since this was queued,
                 // and without touching `updated_at`, which is the content's.
@@ -292,7 +293,7 @@ class AttemptWebhookDelivery
             : $existing->forceFill(['error' => $error, 'attempts' => $delivery->attempt, 'failed_at' => $now])->save();
 
         if ($delivery->event_type->concernsProduct() && $delivery->subject_type === 'website_product') {
-            WebsiteProduct::query()->whereKey($delivery->subject_id)->toBase()->update([
+            WebsiteProduct::withTrashed()->whereKey($delivery->subject_id)->toBase()->update([
                 'sync_status' => WebsiteSyncStatus::Failed->value,
                 'sync_error' => mb_substr($error, 0, 500),
             ]);

@@ -198,6 +198,8 @@ return [
         'discard_body' => 'You have unsaved changes to this product. If you close now they will be lost.',
         'keep_editing' => 'Keep editing',
         'discard' => 'Discard changes',
+        'delete_title' => 'Delete :name from this website?',
+        'delete_body' => 'It leaves the website, and its price, promotion and labels there are lost. Orders already placed and the stock are not affected, and the product can be added again at any time.',
         'columns' => [
             'product' => 'Product',
             'status' => 'Status',
@@ -795,7 +797,7 @@ return [
         'product_updated' => 'The product has been saved.',
         'product_published' => 'The product is now on sale.',
         'product_unpublished' => 'The product has been taken off sale.',
-        'product_removed' => 'The product has been removed from your website.',
+        'product_removed' => 'The product has been deleted from the website.',
         'rule_opened' => 'The pricing rule is in force.',
         'rule_closed' => 'The pricing rule has been closed.',
         'credential_issued' => 'The credential is ready. Copy the secret now.',

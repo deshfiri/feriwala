@@ -149,6 +149,7 @@ return [
         'edit_price' => 'দাম বদলান',
         'edit_price_title' => ':name-এ দাম বদলান',
         'edit_price_help' => 'এখন থেকে এই ওয়েবসাইটের গ্রাহকরা নতুন দামে কিনবেন।',
+        'delete_title' => ':name থেকে এই পণ্য মুছে ফেলবেন?',
         'put_on_sale_title' => ':name-এ বিক্রিতে দিন',
         'put_on_sale_help' => 'বিক্রয়মূল্য দেখে নিন, তারপর বিক্রিতে দিন।',
         'selling_price' => 'বিক্রয়মূল্য',
