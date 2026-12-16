@@ -28,9 +28,9 @@ type Props = {
         paid_at: string | null;
     };
     balances: WalletBalances;
-    /** A wholesale change that was waiting for this money (D70). */
+    /** A wholesale change that was waiting for this money (D71). */
     change?: { reference: string; url: string } | null;
-    /** What is still owed after this money was used (D71). */
+    /** What is still owed after this money was used (D72). */
     owed?: WalletOwed | null;
 };
 

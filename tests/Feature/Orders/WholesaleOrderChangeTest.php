@@ -44,7 +44,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Changing a wholesale order the business has paid for (D70). One save is one
+ * Changing a wholesale order the business has paid for (D71). One save is one
  * revision and one charge or refund, the difference against what was really
  * paid; a wallet or a shelf that cannot cover it leaves everything as it was.
  *

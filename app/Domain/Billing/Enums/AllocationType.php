@@ -33,7 +33,7 @@ enum AllocationType: string
 
     /** Delivering an order — ERP wholesale (§14, P4-7) or website (P5-23). */
     case DeliveryCharge = 'delivery_charge';
-    // A charge staff put on a wholesale order beside its goods and delivery (D70).
+    // A charge staff put on a wholesale order beside its goods and delivery (D71).
     case AdditionalCharge = 'additional_charge';
 
     case Discount = 'discount';

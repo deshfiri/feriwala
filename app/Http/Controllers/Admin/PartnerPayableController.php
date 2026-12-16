@@ -11,7 +11,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * What every Partner owes Banij for sales below their wholesale price (D71).
+ * What every Partner owes Banij for sales below their wholesale price (D72).
  *
  * Read-only: it is raised by the sale, recovered from the wallet and undone with
  * the sale, so there is nothing here for a person to change.

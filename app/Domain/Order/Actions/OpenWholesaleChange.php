@@ -36,7 +36,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Str;
 
 /**
- * Keep a change a business asked for while it finds the money (D70): saved to
+ * Keep a change a business asked for while it finds the money (D71): saved to
  * finish once its wallet can cover it, or sent to the payment gateway for all of
  * it, or for what the wallet does not have.
  *

@@ -11,7 +11,7 @@ use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Queries\StockAvailability;
 
 /**
- * The products a wholesale order's Edit order may add (D70): what this business
+ * The products a wholesale order's Edit order may add (D71): what this business
  * may buy now, at its wholesale price for the least it may buy, with its photo
  * and stock. The same answer the storefront picker gives, so the one picker
  * shows both ({@see StorefrontProductOptions}). No warehouse is named.

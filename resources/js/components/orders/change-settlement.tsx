@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * What a change to a paid wholesale order means for its money, as the server
- * worked it out (D70). Only what this change needs is there: a refund has no
+ * worked it out (D71). Only what this change needs is there: a refund has no
  * wallet balance, a charge no refund.
  */
 export type ChangeSettlement = {

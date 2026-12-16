@@ -2,7 +2,7 @@
 
 /*
  * What a Partner owes Banij because a sale on their store came to less than the
- * product's wholesale price (D71).
+ * product's wholesale price (D72).
  */
 return [
     'title' => 'বকেয়া পাওনা',

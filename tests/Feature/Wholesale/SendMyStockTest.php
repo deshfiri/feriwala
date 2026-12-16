@@ -207,6 +207,60 @@ describe('placing it', function () {
             ->and(Order::query()->where('ships_partner_stock', true)->exists())->toBeFalse();
     });
 
+    it('lists each address and each way to pay, with the wallet balance, before anything is chosen', function () {
+        $old = sendMyStockAddress($this->account, inAnArea: false);
+
+        $this->actingAs($this->account->owner)->get(route('catalog.mine'))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use ($old) {
+                $send = $page->toArray()['props']['send'];
+                $addresses = collect($send['addresses'])->keyBy('id');
+
+                expect($addresses[$this->address->public_id])->toMatchArray([
+                    'contact_name' => 'Karim Uddin',
+                    'contact_mobile' => '+8801700000000',
+                    'line' => 'House 4, Road 7',
+                    'has_area' => true,
+                ])
+                    ->and($addresses[$this->address->public_id]['place'])->toContain('Dhanmondi')
+                    ->and($addresses[$old->public_id]['has_area'])->toBeFalse();
+
+                $wallet = collect($send['payment_methods'])->firstWhere('name', WalletPaymentMethod::NAME);
+
+                expect($wallet['balance']['amount'])->toBe('1000.00')
+                    ->and($wallet['sufficient'])->toBeTrue();
+            });
+    });
+
+    it('says with the charge whether the wallet covers it and what it would have left', function (string $balance, bool $covers, ?string $after) {
+        $this->account = websiteTestAccount();
+        websiteTestPurchase($this->account, $this->product, quantity: 10);
+        websiteTestWallet($this->account, $balance);
+        $this->address = sendMyStockAddress($this->account);
+
+        $quote = $this->actingAs($this->account->owner)
+            ->postJson(route('catalog.mine.send.quote'), sendMyStockRequest(3))
+            ->assertOk()
+            ->json('data');
+
+        $wallet = collect($quote['payment_methods'])->firstWhere('name', WalletPaymentMethod::NAME);
+
+        expect($wallet['balance']['amount'])->toBe($balance)
+            ->and($wallet['sufficient'])->toBe($covers)
+            ->and($quote['wallet_after']['amount'] ?? null)->toBe($after);
+    })->with([
+        'more than enough' => ['1000.00', true, '920.00'],
+        'exactly enough' => ['80.00', true, '0.00'],
+        'not enough' => ['79.99', false, null],
+    ]);
+
+    it('gives its reason when an address cannot be priced', function () {
+        $this->actingAs($this->account->owner)
+            ->postJson(route('catalog.mine.send.quote'), sendMyStockRequest(1, ['address' => sendMyStockAddress($this->account, inAnArea: false)->public_id]))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.address.0', __('my_products.send.refused.address_area'));
+    });
+
     it('places one order when the same request arrives twice', function () {
         $request = sendMyStockRequest(2);
 

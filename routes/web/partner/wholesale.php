@@ -62,7 +62,7 @@ Route::post('wholesale/orders/{order}/cancellation', [WholesaleOrderController::
 // Correcting where it goes and the note before packing (D68).
 Route::post('wholesale/orders/{order}/details', [WholesaleOrderController::class, 'revise'])
     ->name('wholesale.orders.details');
-// Changing a paid order's products until Banij starts on it (D70).
+// Changing a paid order's products until Banij starts on it (D71).
 Route::get('wholesale/orders/{order}/products', [WholesaleOrderController::class, 'products'])
     ->name('wholesale.orders.products');
 Route::post('wholesale/orders/{order}/lines/preview', [WholesaleOrderController::class, 'previewLines'])
@@ -70,7 +70,7 @@ Route::post('wholesale/orders/{order}/lines/preview', [WholesaleOrderController:
     ->name('wholesale.orders.lines.preview');
 Route::post('wholesale/orders/{order}/lines', [WholesaleOrderController::class, 'amendLines'])
     ->name('wholesale.orders.lines');
-// A change the wallet cannot cover yet: kept, paid online, finished or let go (D70).
+// A change the wallet cannot cover yet: kept, paid online, finished or let go (D71).
 Route::post('wholesale/orders/{order}/changes', [WholesaleOrderController::class, 'storeChange'])
     ->middleware('throttle:20,1')
     ->name('wholesale.orders.changes.store');

@@ -329,7 +329,7 @@ class CancelPaidWholesaleOrder
 
     /**
      * What goes back: everything the order still holds, across its first payment
-     * and every later change's (D70). For the business that must be the whole of
+     * and every later change's (D71). For the business that must be the whole of
      * what it comes to; staff may cancel one some of whose money already went
      * back. Never while a refund of it waits for a decision.
      *
@@ -379,7 +379,7 @@ class CancelPaidWholesaleOrder
     /**
      * A change waiting to be paid for goes with the order, what its wallet set
      * aside given back — unless the gateway is confirming its payment, whose
-     * answer comes first (D70).
+     * answer comes first (D71).
      *
      * @throws OrderRefused
      */

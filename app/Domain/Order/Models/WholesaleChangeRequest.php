@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * A change to a paid wholesale order that waits for money (D70): exactly what
+ * A change to a paid wholesale order that waits for money (D71): exactly what
  * was asked, what it came to when it was asked, and how it is being paid for.
  * None of that is ever rewritten; only where it stands moves. Never deleted.
  *

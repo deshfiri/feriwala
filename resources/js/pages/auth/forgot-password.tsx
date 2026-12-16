@@ -1,5 +1,5 @@
 // Components
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -18,11 +18,6 @@ export default function ForgotPassword({
     portal?: SignInPortal;
 }) {
     const { t } = useTranslation();
-
-    setLayoutProps({
-        title: t('auth.forgot.title'),
-        description: t('auth.forgot.description'),
-    });
 
     return (
         <>

@@ -19,7 +19,7 @@ it('knows the direction of every trading type', function () {
     // website sends its customers (D42), the delivery charge and COD
     // shortfall a delivery outcome puts on a Partner (D55), what an exchange's
     // price difference leaves a Partner owing (D35, amended 2027-01-16), and
-    // what a sale below its wholesale price does (D71).
+    // what a sale below its wholesale price does (D72).
     $directed = collect(LedgerTransactionType::cases())
         ->reject(fn (LedgerTransactionType $type) => $type->isCorrection());
 

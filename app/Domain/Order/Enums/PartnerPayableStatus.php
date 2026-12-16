@@ -6,7 +6,7 @@ use App\Support\StateMachine\TransitionableState;
 use App\Support\Status\HasTranslatedLabel;
 
 /**
- * Where what a Partner owes for a sale stands (D71).
+ * Where what a Partner owes for a sale stands (D72).
  */
 enum PartnerPayableStatus: string implements TransitionableState
 {

@@ -8,7 +8,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Support\Money\Money;
 
 /**
- * A change to a paid wholesale order as the server prices it (D70): what
+ * A change to a paid wholesale order as the server prices it (D71): what
  * happens to each line, and what the whole order then comes to.
  */
 final readonly class WholesaleChangeQuote

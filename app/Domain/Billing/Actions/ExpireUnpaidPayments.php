@@ -148,7 +148,7 @@ class ExpireUnpaidPayments
     protected function overdue(): Builder
     {
         return Payment::query()
-            // Nor is a wholesale change's: closing that gives back the part its wallet had set aside (D70).
+            // Nor is a wholesale change's: closing that gives back the part its wallet had set aside (D71).
             ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder, PaymentPurpose::WholesaleAdjustment])
             ->whereIn('status', self::EXPIRABLE)
             ->whereNotNull('expires_at')

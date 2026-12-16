@@ -16,7 +16,7 @@ use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 
 /**
- * What a wholesale order's page shows its business about changes to it (D70):
+ * What a wholesale order's page shows its business about changes to it (D71):
  * the one waiting for money, worked out again against the order, the prices and
  * the wallet as they stand now; and every change made so far.
  *

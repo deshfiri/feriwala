@@ -31,19 +31,12 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import { showToast } from '@/lib/show-toast';
 import { usePrintLabels } from '@/pages/admin/orders/print-labels';
 import BulkDeliveryOutcomeDialog from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import { steps as bulkSteps } from '@/routes/admin/orders/bulk';
 import { print as printInvoices } from '@/routes/admin/orders/invoices';
-
-/** What one bulk action did, order by order. */
-export type BulkResult = {
-    kind: 'steps' | 'labels' | 'booking' | 'delivery';
-    changed: number;
-    unchanged: number;
-    refused: { id: string; reference: string; reason: string }[];
-};
 
 /** A selected order and the one step it can take next (null: none now). */
 export type NextStep = {
@@ -74,8 +67,8 @@ export const BULK_LIMIT = 100;
  * once. A shipping label carries the courier's own code, so printing labels is
  * offered only when some selected parcel is booked with the courier.
  *
- * The server checks every order on its own and answers with what moved, what
- * was already there, and what was refused and why — shown by the list.
+ * The server checks every order on its own and answers with one notification:
+ * how many moved, and each order that did not with the reason.
  */
 export default function OrderBulkActions({
     ids,
@@ -99,7 +92,8 @@ export default function OrderBulkActions({
     selectedOrders?: { id: string; reference: string; total: Money }[];
     /** Each selected order's next step, as the list shows it. */
     nextSteps: NextStep[];
-    onDone: (result: BulkResult) => void;
+    /** The orders were updated: what was selected is finished with. */
+    onDone: () => void;
     onClear: () => void;
 }) {
     const { t } = useTranslation();
@@ -137,20 +131,24 @@ export default function OrderBulkActions({
         }
 
         const outcome = await print(bookedIds, labelSize);
-        const one = (reason: string) => [{ id: '', reference: '', reason }];
+        const problems = outcome.blocked
+            ? [t('orders.admin.bulk.popup_blocked')]
+            : outcome.failed
+              ? [t('orders.admin.quick_view.failed')]
+              : !outcome.printed && outcome.refused.length === 0
+                ? [t('orders.admin.bulk.labels_none')]
+                : outcome.refused.map(
+                      (refusal) => `${refusal.reference} — ${refusal.reason}`,
+                  );
 
-        onDone({
-            kind: 'labels',
-            changed: outcome.ready,
-            unchanged: 0,
-            refused: outcome.blocked
-                ? one(t('orders.admin.bulk.popup_blocked'))
-                : outcome.failed
-                  ? one(t('orders.admin.quick_view.failed'))
-                  : !outcome.printed && outcome.refused.length === 0
-                    ? one(t('orders.admin.bulk.labels_none'))
-                    : outcome.refused,
-        });
+        // A job that printed everything needs no word.
+        if (problems.length > 0) {
+            showToast({
+                type: outcome.printed ? 'warning' : 'error',
+                message: t('orders.admin.bulk.labels_refused_title'),
+                details: problems,
+            });
+        }
     };
 
     if (tooMany) {
@@ -261,9 +259,9 @@ export default function OrderBulkActions({
                     orders={selectedOrders}
                     options={delivery}
                     onClose={() => setDeliveryOpen(false)}
-                    onDone={(result) => {
+                    onDone={() => {
                         setDeliveryOpen(false);
-                        onDone(result);
+                        onDone();
                     }}
                 />
             )}
@@ -272,9 +270,9 @@ export default function OrderBulkActions({
                 <ConfirmNextStep
                     orders={nextSteps}
                     onClose={() => setMoving(false)}
-                    onDone={(result) => {
+                    onDone={() => {
                         setMoving(false);
-                        onDone(result);
+                        onDone();
                     }}
                 />
             )}
@@ -293,7 +291,7 @@ function ConfirmNextStep({
 }: {
     orders: NextStep[];
     onClose: () => void;
-    onDone: (result: BulkResult) => void;
+    onDone: () => void;
 }) {
     const { t } = useTranslation();
     const [note, setNote] = useState('');
@@ -327,8 +325,6 @@ function ConfirmNextStep({
             return;
         }
 
-        let received: BulkResult | null = null;
-
         router.post(
             bulkSteps.url(),
             {
@@ -343,20 +339,7 @@ function ConfirmNextStep({
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onFlash: (flash) => {
-                    const result = flash.bulk_result as
-                        | Omit<BulkResult, 'kind'>
-                        | undefined;
-
-                    received = result ? { kind: 'steps', ...result } : null;
-                },
-                onSuccess: () => {
-                    if (received) {
-                        onDone(received);
-                    } else {
-                        onClose();
-                    }
-                },
+                onSuccess: onDone,
             },
         );
     };

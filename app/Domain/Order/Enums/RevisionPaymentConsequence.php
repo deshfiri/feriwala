@@ -16,7 +16,7 @@ use App\Support\Status\HasTranslatedLabel;
  *   - **RefundDue** — paid already and now less: a refund request for the
  *     difference, refunded only once it is processed.
  *
- * A paid wholesale order settles its difference in the same save (D70):
+ * A paid wholesale order settles its difference in the same save (D71):
  *
  *   - **WalletCharged** — now more: the difference was taken from the business's wallet.
  *   - **WalletRefunded** — now less: the difference went back to the business's wallet.

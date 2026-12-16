@@ -48,7 +48,7 @@ Route::get('wholesale/orders/{order}/payment/cancelled', [WholesaleOrderPaymentR
     ->name('wholesale.orders.payment.cancelled');
 Route::get('wholesale/orders/{order}/payment/failed', [WholesaleOrderPaymentReturnController::class, 'failed'])
     ->name('wholesale.orders.payment.failed');
-// The same, for the payment of a change to a paid order (D70).
+// The same, for the payment of a change to a paid order (D71).
 Route::get('wholesale/orders/{order}/changes/{change}/payment/return', [WholesaleChangePaymentReturnController::class, 'success'])
     ->name('wholesale.orders.changes.payment.return');
 Route::get('wholesale/orders/{order}/changes/{change}/payment/cancelled', [WholesaleChangePaymentReturnController::class, 'cancelled'])

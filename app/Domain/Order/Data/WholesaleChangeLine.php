@@ -8,7 +8,7 @@ use App\Domain\Tax\Data\TaxCharge;
 use App\Support\Money\Money;
 
 /**
- * One wholesale line as a change will leave it (D70): its price per unit, its
+ * One wholesale line as a change will leave it (D71): its price per unit, its
  * share of the order discount, and its tax at the rate in force when the order
  * was placed.
  */

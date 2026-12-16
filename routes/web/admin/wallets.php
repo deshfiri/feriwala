@@ -68,7 +68,7 @@ Route::get('wallets/{wallet}/statement.csv', [AdminWalletController::class, 'exp
 Route::get('wallets/{wallet}/transactions/{transaction}', [AdminWalletController::class, 'transaction'])
     ->name('wallets.transactions.show');
 
-// What Partners owe for sales below their wholesale price (D71). Read-only, with `wallet.view`.
+// What Partners owe for sales below their wholesale price (D72). Read-only, with `wallet.view`.
 Route::get('partner-payables', [PartnerPayableController::class, 'index'])->name('partner-payables.index');
 Route::get('partner-payables/{payable}', [PartnerPayableController::class, 'show'])->name('partner-payables.show');
 

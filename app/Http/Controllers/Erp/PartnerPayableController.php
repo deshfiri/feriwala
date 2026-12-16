@@ -19,7 +19,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * What the Partner owes Banij for sales below their wholesale price (D71), and
+ * What the Partner owes Banij for sales below their wholesale price (D72), and
  * paying it.
  *
  * Self-scoped like the rest of the wallet: a record is looked for among this

@@ -141,7 +141,7 @@ export type OrderTotalsData = {
     delivery_area?: string | null;
     tax: Money | null;
     cod_fee?: Money | null;
-    /** One additional charge on a wholesale order, by the name staff gave it (D70). */
+    /** One additional charge on a wholesale order, by the name staff gave it (D71). */
     extra_charge?: { amount: Money; label: string } | null;
     total: Money;
 };

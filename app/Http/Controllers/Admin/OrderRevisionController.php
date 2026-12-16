@@ -144,7 +144,7 @@ class OrderRevisionController extends Controller
     /**
      * The products the Edit order picker may add: what the order's storefront
      * sells now, at its price now, with its photo and stock — for a wholesale
-     * order, what its business may buy now at its wholesale price (D70).
+     * order, what its business may buy now at its wholesale price (D71).
      */
     public function products(Request $request, string $order, StorefrontProductOptions $options, WholesaleProductOptions $wholesale): JsonResponse
     {

@@ -25,6 +25,7 @@ import {
     type ChangeSettlement,
 } from '@/components/orders/change-settlement';
 import OrderAddressFields, {
+    keyOf,
     OrderPhoneField,
 } from '@/components/orders/order-address-fields';
 import PasswordInput from '@/components/password-input';
@@ -93,10 +94,10 @@ export type OrderEditorAmend = {
     }[];
     discount: string;
     delivery: string;
-    /** A wholesale order's one additional charge; null where there is none to set (D70). */
+    /** A wholesale order's one additional charge; null where there is none to set (D71). */
     extra_charge?: { amount: string; label: string | null } | null;
     totals: Totals;
-    /** How a business may pay for a change its wallet cannot cover (D70). */
+    /** How a business may pay for a change its wallet cannot cover (D71). */
     payment_options?: ChangePaymentOptions | null;
     payment?: {
         status: string;
@@ -145,7 +146,7 @@ type Preview =
               | 'difference',
               Money
           > & { extra_charge?: Money };
-          /** What a paid wholesale order's change takes or gives back (D70). */
+          /** What a paid wholesale order's change takes or gives back (D71). */
           settlement?: ChangeSettlement;
           payment_consequence?: string;
           payment_consequence_label?: string;
@@ -557,7 +558,7 @@ export default function OrderEditorDialog({
         reset();
     };
 
-    // What the change takes or gives back, on a paid wholesale order (D70).
+    // What the change takes or gives back, on a paid wholesale order (D71).
     const settlement = preview?.ok ? (preview.settlement ?? null) : null;
     const short = settlement !== null && settlement.shortfall !== null;
     // The business pays for such a change another way: that button takes Save's place.
@@ -716,17 +717,18 @@ export default function OrderEditorDialog({
 
     const codes = details.dialling_codes ?? [];
 
-    // Who it is for, by the names the order keeps: a shop's customer has one, a
-    // business its contact and its own. An empty one is never added beside them.
-    const keptNames = ['name', 'contact_name', 'business_name'].filter(
-        (field) => field in customer,
-    );
-    const nameFields = keptNames.length === 0 ? ['name'] : keptNames;
+    // A wholesale order keeps the person's name as `contact_name`.
+    const nameField = keyOf(details.form.customer ?? {}, [
+        'name',
+        'contact_name',
+    ]);
 
     const customerText = (field: string) => (
         <div key={field} className="grid min-w-0 content-start gap-1.5">
             <Label htmlFor={`customer-${field}`}>
-                {t(`orders.revision.fields.${field}`)}
+                {t(
+                    `orders.revision.fields.${field === nameField ? 'name' : field}`,
+                )}
             </Label>
             <Input
                 id={`customer-${field}`}
@@ -861,9 +863,7 @@ export default function OrderEditorDialog({
                             <div className="min-w-0 space-y-6 p-4 sm:p-6 lg:overflow-y-auto">
                                 <SectionTabPanel tab="customer" active={tab}>
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        {nameFields.map((field) =>
-                                            customerText(field),
-                                        )}
+                                        {customerText(nameField)}
                                         {customerText('email')}
                                         <OrderPhoneField
                                             id="customer-mobile"
@@ -894,7 +894,7 @@ export default function OrderEditorDialog({
                                             .filter(
                                                 (field) =>
                                                     ![
-                                                        ...nameFields,
+                                                        nameField,
                                                         'email',
                                                         'mobile',
                                                     ].includes(field),

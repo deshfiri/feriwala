@@ -3,7 +3,7 @@
 namespace App\Domain\Order\Enums;
 
 /**
- * How a business means to pay for a change its wallet cannot cover yet (D70).
+ * How a business means to pay for a change its wallet cannot cover yet (D71).
  */
 enum WholesaleChangeMethod: string
 {

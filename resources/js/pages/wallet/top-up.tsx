@@ -30,9 +30,9 @@ type Props = {
     gateways: { value: string; label: string; fx?: GatewayFx | null }[];
     /** Null unless a method needs a postal address the account lacks (EPS). */
     payer_address?: PayerAddress | null;
-    /** A wholesale change waiting for this money (D70). */
+    /** A wholesale change waiting for this money (D71). */
     change?: { reference: string; url: string; shortfall: Money | null } | null;
-    /** What is owed, taken from this money as it arrives (D71). */
+    /** What is owed, taken from this money as it arrives (D72). */
     owed?: WalletOwed | null;
 };
 

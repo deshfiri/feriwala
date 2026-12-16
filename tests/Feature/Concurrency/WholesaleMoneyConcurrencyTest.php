@@ -41,7 +41,7 @@ use Illuminate\Support\Str;
 
 /*
  * The money of a wholesale order and of a payable, with several processes after
- * it at once, for real (D70, D71): forked workers on a connection whose writes
+ * it at once, for real (D71, D72): forked workers on a connection whose writes
  * commit. Whoever wins, every Taka is in one place and taken once.
  */
 

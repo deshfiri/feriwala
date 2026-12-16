@@ -27,7 +27,7 @@ use Throwable;
 
 /**
  * What Partners owe Banij for storefront sales that came to less than the
- * product's wholesale price (D71) — raised, recovered and undone, here and
+ * product's wholesale price (D72) — raised, recovered and undone, here and
  * nowhere else.
  *
  *   - **Raised** once per order, when its profit would have been credited. What

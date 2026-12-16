@@ -15,7 +15,7 @@ import { index, show } from '@/routes/wallet/payables';
 import type { Paginator } from '@/types';
 
 /**
- * What this business owes Banij for sales below their wholesale price (D71), and
+ * What this business owes Banij for sales below their wholesale price (D72), and
  * paying it. Their own records only.
  */
 export default function WalletPayables({

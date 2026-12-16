@@ -84,9 +84,9 @@ return [
      */
     'gateway_fee' => [
         'title' => 'Payment gateway fee',
-        'description' => 'Charged on money paid through Banij\'s payment gateway: storefront orders paid online (instead of the COD fee) and Banij Hub balance top-ups.',
+        'description' => 'Charged on money paid through Banij\'s payment gateway: storefront orders paid online (instead of the COD fee) and wallet top-ups.',
         'percent' => 'Fee (%)',
-        'topup' => 'Banij Hub balance top-ups',
+        'topup' => 'Wallet top-ups',
         'topup_partner' => 'Partner pays',
         'topup_partner_help' => 'The :percent% fee is added on top: a :amount top-up costs :total, and :amount is credited.',
         'topup_banij' => 'Banij pays (bonus)',

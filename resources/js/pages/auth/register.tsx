@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import CountryPicker from '@/components/forms/country-picker';
 import PhoneField from '@/components/forms/phone-field';
@@ -64,12 +64,6 @@ export default function Register({
             setMobileCountry(value);
         }
     };
-
-    setLayoutProps({
-        title: t('auth.register.layout_title'),
-        description: t('auth.register.layout_description'),
-        wide: true,
-    });
 
     return (
         <>

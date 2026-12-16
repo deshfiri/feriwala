@@ -294,7 +294,7 @@ describe('order review navigation', () => {
     it('gives staff who may view orders the order review', () => {
         renderFor({ permissions: { 'order.view': true }, account: null });
 
-        expect(titles).toContain('nav.orders');
+        expect(titles).toContain('nav.all_orders');
         // Store and wholesale orders each have their own section of the list.
         expect(titles).toContain('nav.store_orders');
         expect(titles).toContain('nav.wholesale_orders');
@@ -318,7 +318,7 @@ describe('order review navigation', () => {
         root = createRoot(document.createElement('div'));
 
         renderFor({ permissions: { 'inventory.view': true }, account: null });
-        expect(titles).not.toContain('nav.orders');
+        expect(titles).not.toContain('nav.all_orders');
     });
 });
 
@@ -1136,7 +1136,7 @@ describe('order list sections', () => {
         sidebarItems
             .filter((item) =>
                 [
-                    'nav.orders',
+                    'nav.all_orders',
                     'nav.store_orders',
                     'nav.wholesale_orders',
                 ].includes(item.title),
@@ -1145,7 +1145,7 @@ describe('order list sections', () => {
             .map((item) => item.title);
 
     it.each([
-        ['/admin/orders', ['nav.orders']],
+        ['/admin/orders', ['nav.all_orders']],
         ['/admin/orders/storefront', ['nav.store_orders']],
         ['/admin/orders/wholesale?status=pending', ['nav.wholesale_orders']],
     ])('lights only the matching line on %s', (url, expected) => {

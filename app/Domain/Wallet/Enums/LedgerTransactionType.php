@@ -124,7 +124,7 @@ enum LedgerTransactionType: string
 
     /**
      * What a storefront sale below its wholesale price left a Partner owing Banij
-     * (D71): taken whole or in part, as the wallet has it.
+     * (D72): taken whole or in part, as the wallet has it.
      *
      * A debit only, answered by a {@see self::ReturnAdjustment} credit when the
      * sale it came from is undone.

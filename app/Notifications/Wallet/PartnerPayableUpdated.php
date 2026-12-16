@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * What a Partner owes for a sale below its wholesale price was raised, partly
- * recovered, settled or undone (D71). References and amounts only.
+ * recovered, settled or undone (D72). References and amounts only.
  */
 class PartnerPayableUpdated extends Notification implements ShouldQueue
 {

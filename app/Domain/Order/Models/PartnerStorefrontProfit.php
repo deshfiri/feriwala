@@ -108,7 +108,7 @@ class PartnerStorefrontProfit extends Model
     /**
      * Whether its figures are fixed to the prices and fees it was settled on:
      * once it is credited, or once a sale below its wholesale price was charged
-     * (D71). Until then they follow today's.
+     * (D72). Until then they follow today's.
      */
     public function figuresAreFixed(): bool
     {
@@ -148,7 +148,7 @@ class PartnerStorefrontProfit extends Model
 
     /**
      * What the Partner owes for this sale, when it came to less than its
-     * wholesale price (D71).
+     * wholesale price (D72).
      *
      * @return HasOne<PartnerPayable, $this>
      */

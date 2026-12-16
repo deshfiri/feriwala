@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasskeyVerify from '@/components/passkey-verify';
 import PasswordInput from '@/components/password-input';
@@ -43,11 +43,6 @@ export default function Login({
     // A vendor may type the mobile number on the account instead, which the
     // browser would refuse in an email box.
     const takesMobile = portal === 'supplier';
-
-    setLayoutProps({
-        title: t(`auth.login.heading.${portal}`),
-        description: t('auth.login.intro'),
-    });
 
     return (
         <>

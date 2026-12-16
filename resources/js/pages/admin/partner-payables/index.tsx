@@ -12,7 +12,7 @@ import { index, show } from '@/routes/admin/partner-payables';
 import type { Paginator } from '@/types';
 
 /**
- * What every Partner owes for sales below their wholesale price (D71), with
+ * What every Partner owes for sales below their wholesale price (D72), with
  * `wallet.view`. Read-only: the sale raises it and the wallet pays it.
  */
 export default function AdminPartnerPayables(props: {

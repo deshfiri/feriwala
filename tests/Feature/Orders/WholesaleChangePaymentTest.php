@@ -40,7 +40,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * A change to a paid wholesale order that the business's wallet cannot cover
- * (D70): kept while it adds money, or paid online, whole or in part. Until the
+ * (D71): kept while it adds money, or paid online, whole or in part. Until the
  * money is really there the order, its stock and the wallet stay as they were;
  * once it is, everything is checked again, and a change that can no longer be
  * made gives the money back. Every gateway answer is faked.

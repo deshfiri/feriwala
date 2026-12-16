@@ -30,7 +30,7 @@ enum PaymentPurpose: string
     case MaintenanceCharge = 'maintenance_charge';
     // What a customer pays online for an exchange: a dearer replacement, and the delivery when it is theirs (D35, amended 2027-01-16).
     case ExchangeDifference = 'exchange_difference';
-    // What a change to a paid wholesale order adds to it (D70).
+    // What a change to a paid wholesale order adds to it (D71).
     case WholesaleAdjustment = 'wholesale_adjustment';
 
     public function label(): string
@@ -81,7 +81,7 @@ enum PaymentPurpose: string
             self::WalletTopUp,
             // Settling marks the exchange paid, and its replacement free to go (D35).
             self::ExchangeDifference,
-            // Settling applies the change it pays for, or gives the money back (D70).
+            // Settling applies the change it pays for, or gives the money back (D71).
             self::WholesaleAdjustment => true,
 
             /*
@@ -116,7 +116,7 @@ enum PaymentPurpose: string
      * the order is paid (P4-11) — an order nobody paid for never carries one.
      * An exchange's payment is no sale at all (D35, amended 2027-01-16): the
      * original sale stands, so it never carries an invoice of its own. A change to a
-     * paid wholesale order has its invoice once the change is paid and applied (D70).
+     * paid wholesale order has its invoice once the change is paid and applied (D71).
      */
     public function issuesInvoiceWhenRecorded(): bool
     {

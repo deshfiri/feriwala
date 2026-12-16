@@ -23,7 +23,7 @@ use Throwable;
 
 /**
  * Where the gateway sends a person back to after paying for a change to their
- * wholesale order (D70). The same rules as the order's own payment
+ * wholesale order (D71). The same rules as the order's own payment
  * ({@see WholesaleOrderPaymentReturnController}): scoped to their account, and
  * deciding nothing on the browser's word. Every return lands on the order, which
  * shows whether the change was made, is being confirmed, or can be paid again.

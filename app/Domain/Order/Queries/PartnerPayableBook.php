@@ -13,7 +13,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
 /**
- * What Partners owe for sales below their wholesale price (D71), as staff and
+ * What Partners owe for sales below their wholesale price (D72), as staff and
  * the Partner themselves read it. Every figure is the record's own: nothing is
  * worked out for a screen.
  */

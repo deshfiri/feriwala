@@ -117,7 +117,7 @@ class PartnerOrderEditor
 
     /**
      * A paid wholesale order's products and quantities, until Banij starts on it
-     * (D70). Its prices and charges are Banij's: shown, never edited here.
+     * (D71). Its prices and charges are Banij's: shown, never edited here.
      *
      * @return array<string, mixed>|null
      */
@@ -160,7 +160,7 @@ class PartnerOrderEditor
                 'save' => route('wholesale.orders.lines', $order->public_id),
                 'products' => route('wholesale.orders.products', $order->public_id),
             ],
-            // How to pay for a change the wallet cannot cover (D70).
+            // How to pay for a change the wallet cannot cover (D71).
             'payment_options' => app(WholesaleChangePanel::class)->options($order),
         ];
     }

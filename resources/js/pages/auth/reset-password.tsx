@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -23,11 +23,6 @@ export default function ResetPassword({
     portal = 'partner',
 }: Props) {
     const { t } = useTranslation();
-
-    setLayoutProps({
-        title: t('auth.reset.title'),
-        description: t('auth.reset.description'),
-    });
 
     return (
         <>

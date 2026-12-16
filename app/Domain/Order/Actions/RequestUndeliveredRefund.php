@@ -177,7 +177,7 @@ class RequestUndeliveredRefund
 
     /**
      * What comes out of each payment. A wholesale order changed after it was paid
-     * for has one for each change that added to it (D70), undone before the first.
+     * for has one for each change that added to it (D71), undone before the first.
      *
      * @return list<array{0: Payment, 1: Money}>
      */

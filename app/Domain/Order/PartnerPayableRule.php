@@ -7,7 +7,7 @@ use App\Domain\Settings\SettingsRepository;
 use Carbon\CarbonImmutable;
 
 /**
- * Since when a storefront sale below its wholesale price is owed to Banij (D71).
+ * Since when a storefront sale below its wholesale price is owed to Banij (D72).
  *
  * Stamped once, when the rule was released. A sale delivered before that is
  * never charged: it waits for staff, as every loss did before. With no start

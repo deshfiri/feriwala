@@ -88,7 +88,7 @@ class GatewayReturnController extends Controller
         return $this->receive($request, 'fail', route('wholesale.orders.payment.failed', $order), $order);
     }
 
-    /** For the payment of a change to a paid wholesale order (D70). */
+    /** For the payment of a change to a paid wholesale order (D71). */
     public function changeReturn(Request $request, string $order, string $change): RedirectResponse
     {
         return $this->receive($request, 'return', route('wholesale.orders.changes.payment.return', [$order, $change]), change: $change);
@@ -315,7 +315,7 @@ class GatewayReturnController extends Controller
     }
 
     /**
-     * The payment of one change to a paid wholesale order (D70), the same way.
+     * The payment of one change to a paid wholesale order (D71), the same way.
      *
      * @return array{0: Payment|null, 1: GatewayResult|null}
      */

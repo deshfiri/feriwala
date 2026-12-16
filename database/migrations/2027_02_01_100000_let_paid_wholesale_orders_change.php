@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A paid wholesale order may change until it is sent (D70, amends D34, D38 and
+ * A paid wholesale order may change until it is sent (D71, amends D34, D38 and
  * D68): its products, quantities, prices, discount, delivery charge and one
  * additional charge, the difference taken from or given back to the business's
  * wallet in the same transaction.

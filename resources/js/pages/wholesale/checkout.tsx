@@ -1,8 +1,9 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, Check, MapPin, Plus } from 'lucide-react';
+import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
+import AddressChoice from '@/components/address-book/address-choice';
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -707,54 +708,14 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                                         const selected = chosen === entry.id;
 
                                         return (
-                                            <label
+                                            <AddressChoice
                                                 key={entry.id}
-                                                className={cn(
-                                                    'relative flex cursor-pointer flex-col gap-1 rounded-xl border p-4 text-sm transition-colors',
-                                                    selected
-                                                        ? 'border-brand bg-brand-subtle ring-brand/20 ring-2'
-                                                        : 'border-border hover:bg-muted/60',
-                                                )}
+                                                address={entry}
+                                                selected={selected}
+                                                disabled={applying}
+                                                onSelect={() => apply(entry.id)}
                                                 data-test="checkout-address"
                                             >
-                                                <input
-                                                    type="radio"
-                                                    name="address"
-                                                    value={entry.id}
-                                                    checked={selected}
-                                                    disabled={applying}
-                                                    onChange={() =>
-                                                        apply(entry.id)
-                                                    }
-                                                    className="sr-only"
-                                                />
-                                                <span className="flex items-start justify-between gap-2">
-                                                    <span className="min-w-0 font-semibold">
-                                                        {entry.contact_name}
-                                                    </span>
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className={cn(
-                                                            'flex size-5 shrink-0 items-center justify-center rounded-full border',
-                                                            selected
-                                                                ? 'border-brand bg-brand text-brand-foreground'
-                                                                : 'border-input',
-                                                        )}
-                                                    >
-                                                        {selected && (
-                                                            <Check className="size-3.5" />
-                                                        )}
-                                                    </span>
-                                                </span>
-                                                <span className="text-muted-foreground tabular-nums">
-                                                    {entry.contact_mobile}
-                                                </span>
-                                                <span className="leading-snug">
-                                                    {entry.line}
-                                                </span>
-                                                <span className="text-muted-foreground leading-snug">
-                                                    {entry.place}
-                                                </span>
                                                 <span className="mt-1 flex flex-wrap gap-1.5">
                                                     {entry.is_default && (
                                                         <StatusPill
@@ -781,7 +742,7 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
                                                         )}
                                                     </span>
                                                 )}
-                                            </label>
+                                            </AddressChoice>
                                         );
                                     })}
                                 </fieldset>

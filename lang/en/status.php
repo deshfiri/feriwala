@@ -42,7 +42,7 @@ return [
     ],
 
     'order' => [
-        'stored' => 'Stored at Banij Warehouse',
+        'stored' => 'Warehoused',
         'draft' => 'Draft',
         'new' => 'New',
         'pending_confirmation' => 'Pending confirmation',
@@ -89,7 +89,7 @@ return [
 
     // The one status everybody sees for an order (D50).
     'order_stage' => [
-        'stored' => 'Stored at Banij Warehouse',
+        'stored' => 'Warehoused',
         'pending' => 'Pending',
         'confirmed' => 'Confirmed',
         'processing' => 'Processing',
