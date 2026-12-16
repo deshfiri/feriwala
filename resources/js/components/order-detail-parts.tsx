@@ -141,6 +141,8 @@ export type OrderTotalsData = {
     delivery_area?: string | null;
     tax: Money | null;
     cod_fee?: Money | null;
+    /** One additional charge on a wholesale order, by the name staff gave it (D71). */
+    extra_charge?: { amount: Money; label: string } | null;
     total: Money;
 };
 
@@ -217,6 +219,11 @@ export function OrderTotals({
                 {totals.cod_fee && (
                     <TotalRow label={t('orders.summary.cod_fee')}>
                         <MoneyAmount amount={totals.cod_fee} />
+                    </TotalRow>
+                )}
+                {totals.extra_charge && (
+                    <TotalRow label={totals.extra_charge.label}>
+                        <MoneyAmount amount={totals.extra_charge.amount} />
                     </TotalRow>
                 )}
                 <TotalRow label={t('orders.view.grand_total')} strong>

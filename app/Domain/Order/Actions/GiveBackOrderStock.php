@@ -7,6 +7,7 @@ use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockMovement;
 use App\Domain\Inventory\Models\StockReservation;
@@ -24,7 +25,8 @@ use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 
 /**
- * Everything a cancelled order still holds goes back, once.
+ * Everything a cancelled order still holds goes back, once — or what one line
+ * holds, when a change to the order replaces it (D71).
  *
  * Runs inside the caller's transaction, with the order locked, before the order
  * leaves the warehouse. For each line:
@@ -56,16 +58,20 @@ class GiveBackOrderStock
 
     public function handle(Order $order, ?User $actor, string $reason): void
     {
-        $why = $order->reference.': '.$reason;
-
         foreach ($order->items()->with(['stockReservation', 'activeAllocations'])->get() as $item) {
-            foreach ($item->activeAllocations as $allocation) {
-                $this->standDown($allocation, $order, $actor, $reason);
-            }
+            $this->line($order, $item, $actor, $reason);
+        }
+    }
 
-            foreach ($this->reservationsOf($item) as $reservation) {
-                $this->giveBack($reservation, $order, $why);
-            }
+    /** One line's, for a change to the order that replaces or removes it (D71). */
+    public function line(Order $order, OrderItem $item, ?User $actor, string $reason): void
+    {
+        foreach ($item->activeAllocations as $allocation) {
+            $this->standDown($allocation, $order, $actor, $reason);
+        }
+
+        foreach ($this->reservationsOf($item) as $reservation) {
+            $this->giveBack($reservation, $order, $order->reference.': '.$reason);
         }
     }
 
@@ -116,11 +122,11 @@ class GiveBackOrderStock
         $commitment = $allocation->fulfilmentCommitment;
 
         if ($commitment !== null && ! $commitment->status->isTerminal()) {
-            $this->commitments->cancel($commitment, $actor, 'The order was cancelled: '.$reason);
+            $this->commitments->cancel($commitment, $actor, 'The order changed: '.$reason);
         }
 
         if ($allocation->payable !== null) {
-            $this->payables->cancelOne($allocation->payable, 'The order was cancelled: '.$reason, $actor?->id);
+            $this->payables->cancelOne($allocation->payable, 'The order changed: '.$reason, $actor?->id);
         }
 
         $allocation->forceFill([
@@ -167,26 +173,46 @@ class GiveBackOrderStock
             return;
         }
 
+        $this->toItsOwner($reservation, $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing, new MovementContext(
+            reason: $why,
+            sourceType: 'stock_reservation',
+            sourceId: $reservation->id,
+            idempotencyKey: self::key($reservation),
+        ));
+    }
+
+    /**
+     * Banij's own units a committed hold took go back on sale — or, where the hold
+     * drew on what staff set aside for this business, back to what is set aside:
+     * never to everyone. Once, under the movement's key. The stock is locked
+     * before what is set aside of it, as when a hold is let go.
+     */
+    public function toItsOwner(StockReservation $reservation, StockBucket $from, MovementContext $context): void
+    {
         /** @var StockItem $stock */
-        $stock = StockItem::query()->findOrFail($reservation->stock_item_id);
+        $stock = StockItem::query()->lockForUpdate()->findOrFail($reservation->stock_item_id);
+        $already = $context->idempotencyKey !== null && StockMovement::query()->where('idempotency_key', $context->idempotencyKey)->exists();
+        $setAside = $reservation->stock_allocation_id === null
+            ? null
+            : StockAllocation::query()->lockForUpdate()->findOrFail($reservation->stock_allocation_id);
 
         $this->ledger->move(
             $stock,
-            $order->status === OrderStatus::Stored ? StockBucket::Sold : StockBucket::Processing,
-            StockBucket::Available,
+            $from,
+            $setAside === null ? StockBucket::Available : StockBucket::Allocated,
             $reservation->quantity,
             StockMovementType::Adjustment,
-            new MovementContext(
-                reason: $why,
-                sourceType: 'stock_reservation',
-                sourceId: $reservation->id,
-                idempotencyKey: self::key($reservation),
-            ),
+            $context,
         );
+
+        if ($setAside !== null && ! $already) {
+            $setAside->forceFill(['quantity' => $setAside->quantity + $reservation->quantity])->save();
+        }
     }
 
     protected static function key(StockReservation $reservation): string
     {
+        // The name it was first released with; a change's line uses it too.
         return 'order-cancelled:returned:'.$reservation->id;
     }
 }

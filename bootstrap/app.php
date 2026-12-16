@@ -162,7 +162,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
             // `direct-uploads:25,5,attachments`: a form whose files the browser
             // may send straight to Cloudflare R2, at most 25 MB each and 5 of
-            // them, in the field `attachments` (D71).
+            // them, in the field `attachments` (D73).
             ReceiveDirectUploads::ALIAS => ReceiveDirectUploads::class,
 
             /*
@@ -238,7 +238,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 : 'Unable to verify passkey. Please try again.',
         ));
 
-        // There is nowhere to keep the file (D71): an app is told as data. A page
+        // There is nowhere to keep the file (D73): an app is told as data. A page
         // is told by the error pop-up, as any refusal is, which leaves the form
         // as it was filled in.
         $exceptions->render(fn (FileStorageNotReady $exception, Request $request) => $request->is('api/*') || ($request->expectsJson() && ! $request->inertia())

@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Files people upload, kept on Cloudflare R2 only (D71).
+ * Files people upload, kept on Cloudflare R2 only (D73).
  */
 return [
     'not_ready' => 'এখন ফাইল আপলোড করা যাচ্ছে না: ফাইল স্টোরেজ সংযুক্ত নেই। কিছুই সেভ হয়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।',

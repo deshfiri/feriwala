@@ -14,6 +14,7 @@ use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,6 +41,7 @@ class CancelHeldOrder
         protected CancelStoreOrder $store,
         protected GiveBackOrderStock $stock,
         protected RefundableAmount $refundable,
+        protected WholesaleOrderPayments $wholesalePayments,
         protected RecordAuditLog $audit,
     ) {}
 
@@ -78,7 +80,12 @@ class CancelHeldOrder
 
         return new HeldOrderCheck(
             blocker: is_string($blocker) ? $blocker : null,
-            refund: $settled && ! $payment->isPartnerOwned() ? $this->refundable->handle($payment) : null,
+            refund: match (true) {
+                ! $settled || $payment->isPartnerOwned() => null,
+                // Everything it holds, across its first payment and every later change's (D71).
+                $order->source === OrderSource::ErpWholesale => $this->wholesalePayments->money($order)->held(),
+                default => $this->refundable->handle($payment),
+            },
             refundByStaff: $storefront,
             units: $this->stock->unitsHeld($order),
         );

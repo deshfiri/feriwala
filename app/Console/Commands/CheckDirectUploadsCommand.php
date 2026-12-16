@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * `php artisan storage:direct-uploads` -- whether a browser can send files
- * straight to R2, adding the bucket's rule for it where Banij's key may (D71).
+ * straight to R2, adding the bucket's rule for it where Banij's key may (D73).
  * Run by every deploy, so a new site address or bucket is picked up by itself.
  */
 class CheckDirectUploadsCommand extends Command

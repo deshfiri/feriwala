@@ -1022,6 +1022,7 @@ describe('admin sidebar organisation', () => {
         expect(finance?.items?.[0].items?.map((item) => item.title)).toEqual([
             'nav.payments',
             'nav.wallets_short',
+            'payables.nav',
             'nav.withdrawals',
         ]);
         expect(finance?.items?.[1].items?.map((item) => item.title)).toEqual([

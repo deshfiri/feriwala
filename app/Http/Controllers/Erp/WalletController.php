@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Models\Wallet;
@@ -50,6 +51,9 @@ class WalletController extends Controller
 
         return Inertia::render('wallet/show', [
             'balances' => $wallet->toBalances(),
+
+            // What sales below their wholesale price left owing (D72); null when nothing is.
+            'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
 
             // Storefront profit on its way to the withdrawable balance: not
             // money in the wallet yet, so shown beside it, never added to it.

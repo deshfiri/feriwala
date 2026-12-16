@@ -62,6 +62,11 @@ trait ReadsOrderAmendment
             'lines.*.unit_price' => $amount,
             'discount' => $amount,
             'delivery' => $amount,
+            // A wholesale order's one additional charge, and what it is for (D71).
+            'extra_charge' => $amount,
+            'extra_charge_label' => ['nullable', 'string', 'max:80'],
+            // The total the preview showed: never used as a price, only to notice it moved.
+            'expected_total' => $amount,
             'reason' => $requireReason
                 ? ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000']
                 : ['nullable', 'string', 'max:1000'],
@@ -106,7 +111,24 @@ trait ReadsOrderAmendment
             delivery: $validated['delivery'] ?? null,
             passwordConfirmed: $passwordConfirmed,
             twoFactorEnabled: $actor->hasEnabledTwoFactorAuthentication(),
+            extraCharge: $validated['extra_charge'] ?? null,
+            extraChargeLabel: $validated['extra_charge_label'] ?? null,
+            expectedTotal: $validated['expected_total'] ?? null,
         );
+    }
+
+    /**
+     * Saving a change to a paid wholesale order moves money at once (D71), so it
+     * is only taken with the total the person was shown: one sent before the
+     * preview answered is refused, and nothing moves.
+     *
+     * @throws ValidationException
+     */
+    protected function assertTotalWasSeen(OrderAmendment $amendment): void
+    {
+        if ($amendment->changesMoney() && $amendment->expectedTotal === null) {
+            throw ValidationException::withMessages(['lines' => __('orders.revision.refused.change_unseen')]);
+        }
     }
 
     /**

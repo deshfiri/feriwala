@@ -25,7 +25,7 @@ Route::put('storage-settings/enabled', [StorageSettingsController::class, 'enabl
     ->name('storage-settings.enable');
 Route::post('storage-settings/test-connection', [StorageSettingsController::class, 'testConnection'])
     ->name('storage-settings.test-connection');
-// Whether browsers can send files straight to the bucket (D71), asked again
+// Whether browsers can send files straight to the bucket (D73), asked again
 // after its rule was added in Cloudflare.
 Route::post('storage-settings/direct-uploads', [StorageSettingsController::class, 'checkDirectUploads'])
     ->middleware('throttle:10,1')

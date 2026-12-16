@@ -11,7 +11,9 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
 use App\Domain\Billing\Queries\RefundableAmount;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Money\Money;
 
@@ -32,24 +34,26 @@ class RequestPartialDeliveryRefund
 {
     public function __construct(
         protected RefundableAmount $refundable,
+        protected WholesaleOrderPayments $wholesalePayments,
         protected RecordAuditLog $audit,
     ) {}
 
-    /** The refund opened, or null when there is nothing for Banij to refund here. */
+    /**
+     * The refund opened, or null when there is nothing for Banij to refund here.
+     * A wholesale order changed after it was paid for has a payment for each
+     * change that added to it (D71): one request for each, the newest undone
+     * first, until the amount is covered. The last opened is returned.
+     */
     public function handle(User $actor, Order $order, Money $amount): ?RefundRequest
     {
-        $payment = $order->payment_id === null ? null : Payment::query()->lockForUpdate()->find($order->payment_id);
-
-        if ($payment === null || $payment->gateway === null || $payment->isPartnerOwned()) {
-            return null;
-        }
-
-        if (! $payment->status->isSettled() && $payment->status !== PaymentStatus::PartiallyRefunded) {
-            return null;
-        }
+        $payments = $order->source === OrderSource::ErpWholesale
+            ? $this->wholesalePayments->settled($order, lock: true)
+            : Payment::query()->whereKey($order->payment_id)->lockForUpdate()->get();
+        $payments = $payments->filter(fn (Payment $payment) => $payment->gateway !== null && ! $payment->isPartnerOwned()
+            && ($payment->status->isSettled() || $payment->status === PaymentStatus::PartiallyRefunded));
 
         $open = RefundRequest::query()
-            ->where('payment_id', $payment->id)
+            ->whereIn('payment_id', $payments->pluck('id'))
             ->whereIn('status', [RefundStatus::Requested->value, RefundStatus::Approved->value])
             ->exists();
 
@@ -57,18 +61,29 @@ class RequestPartialDeliveryRefund
             return null;
         }
 
-        $remaining = $this->refundable->handle($payment);
-        $amount = $amount->greaterThan($remaining) ? $remaining : $amount;
+        $left = $amount;
+        $opened = null;
 
-        if (! $amount->isPositive()) {
-            return null;
+        foreach ($payments as $payment) {
+            $remaining = $this->refundable->handle($payment);
+            $part = $left->greaterThan($remaining) ? $remaining : $left;
+
+            if ($part->isPositive()) {
+                $opened = $this->open($actor, $order, $payment, $part);
+                $left = $left->minus($part);
+            }
         }
 
+        return $opened;
+    }
+
+    protected function open(User $actor, Order $order, Payment $payment, Money $amount): RefundRequest
+    {
         /** @var RefundRequest $refund */
         $refund = RefundRequest::create([
             'payment_id' => $payment->id,
             'business_account_id' => $payment->business_account_id,
-            'allocation_type' => AllocationType::WebsiteGoods,
+            'allocation_type' => $order->source === OrderSource::ErpWholesale ? AllocationType::WholesaleGoods : AllocationType::WebsiteGoods,
             'amount' => $amount,
             'currency_code' => $amount->currency->value,
             'refundability' => Refundability::Always,

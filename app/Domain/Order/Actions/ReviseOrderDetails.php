@@ -234,6 +234,7 @@ class ReviseOrderDetails
                 'sections' => array_map(fn (OrderRevisionSection $section) => $section->value, $sections),
                 'requested_by' => $actor->id,
                 'applied_by' => $actor->id,
+                'made_by' => $byAccount ? AmendWholesaleOrder::BY_PARTNER : AmendWholesaleOrder::BY_STAFF,
                 'reason' => trim($request->reason),
                 // A note for staff, written by staff: never by the business.
                 'internal_note' => $byAccount ? null : $this->clean($request->internalNote),

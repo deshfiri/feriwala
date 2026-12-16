@@ -37,7 +37,7 @@ router.on('error', (event) => {
 });
 
 // Every photo any form uploads goes up under 2 MB (D66), and every file straight
-// to Cloudflare R2 (D71): one place, so no upload screen, today's or a future
+// to Cloudflare R2 (D73): one place, so no upload screen, today's or a future
 // one, has to remember to do it.
 http.onRequest(async (config) => {
     if (!(config.data instanceof FormData)) {

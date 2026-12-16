@@ -15,7 +15,7 @@ use App\Support\Money\Money;
  * is one — times the quantity, taxed at the rule in force for the product. The
  * storefront's claim is compared against this, never the other way round.
  */
-readonly class WebsiteOrderLine
+readonly class WebsiteOrderLine implements AmendedLine
 {
     public function __construct(
         public WebsiteProduct $selection,

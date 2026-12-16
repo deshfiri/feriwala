@@ -51,7 +51,7 @@ use Symfony\Component\Finder\Finder;
 
 /*
  * Files go from the browser straight to Cloudflare R2 and are kept nowhere else
- * (D71; Project Owner, 2026-12-16: "never upload anything, image, videos or
+ * (D73; Project Owner, 2026-12-16: "never upload anything, image, videos or
  * anything, to the server; everything will be directly uploaded to the
  * Cloudflare R2").
  *
@@ -798,7 +798,7 @@ describe('finding out whether browsers may send files', function () {
 
     it('is looked at every hour until it works, and daily after that', function () {
         $due = fn (string $at) => tap(null, fn () => $this->travelTo(CarbonImmutable::parse($at))) ?? collect(app(Schedule::class)->events())
-            ->first(fn (Event $event) => $event->description === 'See whether browsers can send files straight to Cloudflare R2 (D71)')->filtersPass(app());
+            ->first(fn (Event $event) => $event->description === 'See whether browsers can send files straight to Cloudflare R2 (D73)')->filtersPass(app());
 
         expect($due('2026-12-16 15:40'))->toBeFalse();
         directUploadsR2(browsersMay: false);

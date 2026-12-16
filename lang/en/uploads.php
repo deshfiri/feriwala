@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Files people upload, kept on Cloudflare R2 only (D71).
+ * Files people upload, kept on Cloudflare R2 only (D73).
  */
 return [
     'not_ready' => 'Files cannot be uploaded right now: file storage is not connected. Nothing was saved. Please try again later.',

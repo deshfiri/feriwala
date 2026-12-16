@@ -146,7 +146,7 @@ describe('a Partner', function () {
         expect(KycDocument::query()->sole()->slot_key)->toBe('front');
     });
 
-    it('keeps the document somebody already sent while there is nowhere to keep another (D71)', function () {
+    it('keeps the document somebody already sent while there is nowhere to keep another (D73)', function () {
         $this->actingAs($this->applicant)->get(route('kyc.create'));
         $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), ['requirement' => 'national_id', 'slot' => 'front', 'file' => applicantFlowImage('front.jpg')]);
         $kept = KycDocument::query()->sole();

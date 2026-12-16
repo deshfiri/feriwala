@@ -13,8 +13,10 @@ use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Notification\Website\CollectSmsCharges;
+use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
+use App\Domain\Order\Actions\FinishWholesaleChange;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
@@ -304,6 +306,24 @@ Schedule::call(fn () => app(ExpireUnpaidOrders::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Confirm or cancel wholesale orders waiting for payment (§14, §19.1)');
+
+/*
+ * Changes to paid wholesale orders that wait for money (D71).
+ *
+ * First the ones whose payment arrived and whose settlement stopped before them:
+ * made now, or the money given back. Then the ones nobody paid for in time: let
+ * go, and what the wallet had set aside spendable again. The order itself was
+ * never touched, so there is nothing to undo on it.
+ */
+Schedule::call(function () {
+    app(FinishWholesaleChange::class)->catchUp();
+    app(CloseWholesaleChange::class)->expire();
+})
+    ->name('wholesale-change-sweep')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Finish paid wholesale order changes and let go of those nobody paid for (D71)');
 
 /*
  * Cash-on-delivery orders nobody confirmed (contract §6.1.2, P6-10).
@@ -611,15 +631,15 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
     ->withoutOverlapping()
     ->description('Forget fraud protection data past its retention (D47)');
 
-// Files sent to R2 for a form that was never sent (D71).
+// Files sent to R2 for a form that was never sent (D73).
 Schedule::call(fn () => app(DirectUploads::class)->sweep())
     ->hourlyAt(20)
     ->name('uploads:sweep')
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Delete files sent to Cloudflare R2 that no form ever claimed (D71)');
+    ->description('Delete files sent to Cloudflare R2 that no form ever claimed (D73)');
 
-// Whether browsers can send files straight to R2 (D71): every hour while they
+// Whether browsers can send files straight to R2 (D73): every hour while they
 // cannot, because the rule may have been added or R2 could not be reached the last
 // time; and once a day while they can, because somebody may change the bucket.
 Schedule::call(fn () => app(CheckDirectUploads::class)->handle())
@@ -628,7 +648,7 @@ Schedule::call(fn () => app(CheckDirectUploads::class)->handle())
     ->when(fn () => app(R2StorageSettings::class)->isAvailable() && (! app(DirectUploads::class)->isReady() || now()->hour === 4))
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('See whether browsers can send files straight to Cloudflare R2 (D71)');
+    ->description('See whether browsers can send files straight to Cloudflare R2 (D73)');
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])

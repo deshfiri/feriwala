@@ -22,7 +22,7 @@ export type UploadsStatus = {
 };
 
 /**
- * How uploaded files reach Cloudflare R2 (D71): straight from the browser, or
+ * How uploaded files reach Cloudflare R2 (D73): straight from the browser, or
  * through the server until the bucket allows that. Banij adds the bucket's rule
  * itself where its key may; where it may not, this says what to paste and where.
  */

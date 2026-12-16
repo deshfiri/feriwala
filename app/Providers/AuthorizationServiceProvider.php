@@ -32,7 +32,9 @@ use App\Domain\Kyc\Policies\KycDocumentTypePolicy;
 use App\Domain\Kyc\Policies\KycSubmissionPolicy;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Policies\OrderPolicy;
+use App\Domain\Order\Policies\PartnerPayablePolicy;
 use App\Domain\Order\Policies\ReturnCasePolicy;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Policies\PackagePolicy;
@@ -165,6 +167,9 @@ class AuthorizationServiceProvider extends ServiceProvider
          * wallet it draws from.
          */
         Gate::policy(AccountWithdrawal::class, AccountWithdrawalPolicy::class);
+
+        // What a Partner owes for sales below their wholesale price (D72).
+        Gate::policy(PartnerPayable::class, PartnerPayablePolicy::class);
 
         /*
          * The Supplier account domain (D25). Staff-side only — a Supplier's

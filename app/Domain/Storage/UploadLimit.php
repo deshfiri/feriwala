@@ -8,7 +8,7 @@ use Illuminate\Http\UploadedFile;
 /**
  * How large an upload may be: Banij's own limit for that kind of file, and for a
  * file that comes through this server also what PHP will take. A file the browser
- * put in Cloudflare R2 itself never meets PHP's limits (D71).
+ * put in Cloudflare R2 itself never meets PHP's limits (D73).
  */
 final class UploadLimit
 {

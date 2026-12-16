@@ -254,6 +254,9 @@
                     @foreach ($invoice['totals'] as $key => $amount)
                         <div><span>{{ __('orders.invoice.totals.'.$key) }}</span><span class="num">{{ $amount }}</span></div>
                     @endforeach
+                    @if ($invoice['extra_charge'])
+                        <div><span>{{ $invoice['extra_charge']['label'] }}</span><span class="num">{{ $invoice['extra_charge']['amount'] }}</span></div>
+                    @endif
                     <div class="sinv-grand"><span>{{ __('orders.invoice.totals.total') }}</span><span class="num">{{ $invoice['total'] }}</span></div>
                 </div>
             </div>
@@ -373,6 +376,9 @@
                     @foreach ($invoice['totals'] as $key => $amount)
                         <div><span>{{ __('orders.invoice.totals.'.$key) }}</span><span class="num">{{ $amount }}</span></div>
                     @endforeach
+                    @if ($invoice['extra_charge'])
+                        <div><span>{{ $invoice['extra_charge']['label'] }}</span><span class="num">{{ $invoice['extra_charge']['amount'] }}</span></div>
+                    @endif
                     <div class="grand"><span>{{ __('orders.invoice.totals.total') }}</span><span class="num">{{ $invoice['total'] }}</span></div>
                 </div>
             </div>

@@ -2,11 +2,6 @@
 
 namespace App\Domain\Order\Actions;
 
-use App\Domain\Access\Data\SensitiveActionRequest;
-use App\Domain\Access\Enums\PermissionAction;
-use App\Domain\Access\Enums\PermissionModule;
-use App\Domain\Access\Exceptions\SensitiveActionRefused;
-use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Access\SensitiveActionGuard;
 use App\Domain\Account\AccountTypeRules;
 use App\Domain\Account\Models\BusinessAccount;
@@ -24,15 +19,13 @@ use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockBucket;
-use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
-use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerLotWarehouseScope;
 use App\Domain\Inventory\Queries\PartnerStockSingleWarehouse;
-use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Actions\Concerns\RecordsOrderAmendment;
 use App\Domain\Order\Data\OrderAmendment;
 use App\Domain\Order\Data\RevisableOrderState;
 use App\Domain\Order\Data\WebsiteOrderLine;
@@ -53,7 +46,6 @@ use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
-use App\Domain\Order\Models\OrderRevisionLine;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
@@ -66,17 +58,14 @@ use App\Models\User;
 use App\Support\Concurrency\DistributedLock;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Money\Currency;
-use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Throwable;
 
 /**
  * The Order Details editor's one save (D38, amended 2026-11-26): customer,
@@ -107,6 +96,8 @@ use Throwable;
  */
 class AmendOrder
 {
+    use RecordsOrderAmendment;
+
     /** Order statuses in which the customer has not yet confirmed or paid. */
     private const UNCONFIRMED = [
         OrderStatus::Draft, OrderStatus::New, OrderStatus::PendingConfirmation,
@@ -130,7 +121,7 @@ class AmendOrder
         protected SettleStorefrontProfit $settle,
         protected StorefrontProfitCalculator $calculator,
         protected SensitiveActionGuard $guard,
-        protected StockLedger $ledger,
+        protected GiveBackOrderStock $stock,
         protected AccountTypeRules $accountTypes,
     ) {}
 
@@ -306,7 +297,7 @@ class AmendOrder
             throw OrderRevisionRefused::nothingChanged();
         }
 
-        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after);
+        $sections = $this->sections($changed, $noteChanged, $lineChanges, $before, $after, $request->lines);
 
         // The account's own change is held by assertAccountMay(), not staff permissions.
         if (! $byAccount) {
@@ -326,6 +317,7 @@ class AmendOrder
             'sections' => array_map(fn (OrderRevisionSection $section) => $section->value, $sections),
             'requested_by' => $actor->id,
             'applied_by' => $actor->id,
+            'made_by' => $byAccount ? AmendWholesaleOrder::BY_PARTNER : AmendWholesaleOrder::BY_STAFF,
             'reason' => $preview && mb_strlen(trim($details->reason)) < ReviseOrderDetails::MINIMUM_REASON ? 'Preview of an amendment' : trim($details->reason),
             'internal_note' => $this->details->clean($details->internalNote),
             'before_snapshot' => ['order' => $before, 'customer_note' => $noteBefore, 'lines' => $this->lineSnapshot($locked)],
@@ -573,29 +565,19 @@ class AmendOrder
             if ($reservation->status === StockReservationStatus::Committed) {
                 // Central units the confirmed order moved into processing, not
                 // yet dispatched (the state rules guarantee that): they go back
-                // to sale through the stock ledger, once, under a key. A
+                // through the stock ledger, once, under a key. A
                 // Partner's units are only committed at dispatch, so a
                 // committed Partner hold means something left already.
                 if ($reservation->isPartnerSourced() || $reservation->stock_item_id === null) {
                     throw OrderRevisionRefused::because('stock_committed', 'lines');
                 }
 
-                /** @var StockItem $stockItem */
-                $stockItem = StockItem::query()->findOrFail($reservation->stock_item_id);
-
-                $this->ledger->move(
-                    $stockItem,
-                    StockBucket::Processing,
-                    StockBucket::Available,
-                    $reservation->quantity,
-                    StockMovementType::Adjustment,
-                    new MovementContext(
-                        reason: $order->reference.' revision '.$revision->revision_number.': line amended before dispatch',
-                        sourceType: 'stock_reservation',
-                        sourceId: $reservation->id,
-                        idempotencyKey: 'order-revision:'.$revision->public_id.':returned:'.$reservation->id,
-                    ),
-                );
+                $this->stock->toItsOwner($reservation, StockBucket::Processing, new MovementContext(
+                    reason: $order->reference.' revision '.$revision->revision_number.': line amended before dispatch',
+                    sourceType: 'stock_reservation',
+                    sourceId: $reservation->id,
+                    idempotencyKey: 'order-revision:'.$revision->public_id.':returned:'.$reservation->id,
+                ));
 
                 $this->adjust($revision, RevisionAdjustmentKind::StockReturnedFromProcessing, null, null, $reservation, ['sku' => $entry['sku'], 'quantity' => $reservation->quantity]);
 
@@ -703,32 +685,6 @@ class AmendOrder
         } catch (LockTimeout) {
             throw OrderRevisionRefused::busy();
         }
-    }
-
-    /**
-     * @param  array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}  $entry
-     */
-    protected function recordLine(OrderRevision $revision, array $entry, ?OrderItem $new): void
-    {
-        $previous = $entry['item'];
-        $line = $entry['line'];
-
-        OrderRevisionLine::create([
-            'order_revision_id' => $revision->id,
-            'change' => $entry['change'],
-            'previous_order_item_id' => $previous?->id,
-            'new_order_item_id' => $new?->id,
-            'sku' => Str::limit($entry['sku'], 61),
-            'product_name' => Str::limit($previous->product_name ?? $line?->product->name ?? $entry['sku'], 157),
-            'variant_label' => $previous->variant_label ?? $new->variant_label ?? null,
-            'quantity_before' => $previous?->quantity,
-            'quantity_after' => $line?->quantity,
-            'currency_code' => $revision->currency_code,
-            'unit_price_before' => $previous?->unit_price,
-            'unit_price_after' => $line?->unitPrice,
-            'line_total_before' => $previous?->line_total,
-            'line_total_after' => $line?->total(),
-        ]);
     }
 
     /**
@@ -842,104 +798,6 @@ class AmendOrder
         $this->adjust($revision, RevisionAdjustmentKind::PaymentAmountUpdated, $difference, $direction, $payment, [
             'payment' => $payment->public_id, 'before' => $before->toDecimal(), 'after' => $after->toDecimal(),
         ]);
-    }
-
-    /**
-     * @param  array<string, mixed>  $detail
-     */
-    protected function adjust(OrderRevision $revision, RevisionAdjustmentKind $kind, ?Money $amount, ?string $direction, ?Model $subject, array $detail): void
-    {
-        OrderRevisionAdjustment::create([
-            'order_revision_id' => $revision->id,
-            'kind' => $kind,
-            'currency_code' => $amount?->currency->value,
-            'amount' => $amount,
-            'direction' => $direction,
-            'subject_type' => $subject === null ? null : $subject::class,
-            'subject_id' => $subject?->getKey(),
-            'reference' => $subject?->getAttribute('public_id'),
-            'detail' => $detail,
-        ]);
-    }
-
-    /**
-     * @param  list<string>  $changed
-     * @param  list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>  $lineChanges
-     * @param  array<string, mixed>  $before
-     * @param  array<string, mixed>  $after
-     * @return list<OrderRevisionSection>
-     */
-    protected function sections(array $changed, bool $noteChanged, array $lineChanges, array $before, array $after): array
-    {
-        $sections = [];
-
-        if (in_array('customer', $changed, true)) {
-            $sections[] = OrderRevisionSection::Customer;
-        }
-
-        if (array_intersect(['shipping_address', 'billing_address'], $changed) !== []) {
-            $sections[] = OrderRevisionSection::Addresses;
-        }
-
-        $kinds = array_map(fn (array $entry) => $entry['change'], $lineChanges);
-
-        if (array_intersect(array_map(fn (?RevisionLineChange $change) => $change?->value, $kinds), ['added', 'removed', 'quantity_changed']) !== []) {
-            $sections[] = OrderRevisionSection::Items;
-        }
-
-        $repriced = array_filter($lineChanges, fn (array $entry) => $entry['item'] !== null && $entry['line'] !== null && ! $entry['item']->unit_price->equals($entry['line']->unitPrice));
-
-        if ($repriced !== [] || ($before['discount'] ?? null) !== ($after['discount'] ?? null)) {
-            $sections[] = OrderRevisionSection::Pricing;
-        }
-
-        if (($before['delivery'] ?? null) !== ($after['delivery'] ?? null)) {
-            $sections[] = OrderRevisionSection::Delivery;
-        }
-
-        if ($noteChanged) {
-            $sections[] = OrderRevisionSection::Note;
-        }
-
-        if ($sections === [] && $lineChanges !== []) {
-            // Only a line's tax or discount share moved, from another change.
-            $sections[] = OrderRevisionSection::Pricing;
-        }
-
-        return $sections;
-    }
-
-    /**
-     * Each part changed needs its own permission. A change to what something
-     * costs is a financial correction: a confirmed password and two-factor.
-     *
-     * @param  list<OrderRevisionSection>  $sections
-     *
-     * @throws AuthorizationException
-     */
-    protected function authorize(User $actor, array $sections, OrderAmendment $request, bool $preview): void
-    {
-        foreach ($sections as $section) {
-            Gate::forUser($actor)->authorize(PermissionCatalogue::name(PermissionModule::Order, $section->permission() ?? PermissionAction::EditCustomer));
-        }
-
-        $financial = array_intersect(array_map(fn (OrderRevisionSection $section) => $section->value, $sections), ['pricing', 'delivery', 'payment_method']) !== [];
-
-        if (! $financial || $preview) {
-            return;
-        }
-
-        try {
-            $this->guard->authorize($actor, new SensitiveActionRequest(
-                module: PermissionModule::Order,
-                action: PermissionAction::ReviseFinancials,
-                reason: trim($request->details->reason),
-                passwordConfirmed: $request->passwordConfirmed,
-                twoFactorEnabled: $request->twoFactorEnabled,
-            ));
-        } catch (SensitiveActionRefused $refused) {
-            throw new OrderRevisionRefused('confirmation_required', $refused->getMessage(), 'password');
-        }
     }
 
     /**
@@ -1091,61 +949,5 @@ class AmendOrder
             'stock' => $revision->stock_difference,
             'profit' => $profit,
         ];
-    }
-
-    /**
-     * @param  list<array{item: OrderItem|null, line: WebsiteOrderLine|null, change: RevisionLineChange|null, sku: string}>  $entries
-     * @return list<array{sku: string, before: int, after: int}>
-     */
-    protected function stockDifference(array $entries): array
-    {
-        $difference = [];
-
-        foreach ($entries as $entry) {
-            if ($entry['change'] === null) {
-                continue;
-            }
-
-            $before = $entry['item']->quantity ?? 0;
-            $after = $entry['line']->quantity ?? 0;
-
-            if ($before !== $after) {
-                $difference[] = ['sku' => $entry['sku'], 'before' => $before, 'after' => $after];
-            }
-        }
-
-        return $difference;
-    }
-
-    /**
-     * @return list<array<string, mixed>>
-     */
-    protected function lineSnapshot(Order $order): array
-    {
-        return array_values($order->items()->get()->map(fn (OrderItem $item) => [
-            'id' => $item->public_id,
-            'sku' => $item->sku,
-            'quantity' => $item->quantity,
-            'unit_price' => $item->unit_price->toDecimal(),
-            'line_total' => $item->line_total->toDecimal(),
-        ])->all());
-    }
-
-    protected function amount(?string $value, Currency $currency, string $field): ?Money
-    {
-        if ($value === null || trim($value) === '') {
-            return null;
-        }
-
-        try {
-            return DecimalAmount::parse($value, $currency);
-        } catch (Throwable) {
-            throw OrderRevisionRefused::because('amount_invalid', $field);
-        }
-    }
-
-    protected function key(Order $order, OrderAmendment $request): string
-    {
-        return 'order-revision:'.$order->public_id.':'.$request->details->idempotencyKey;
     }
 }

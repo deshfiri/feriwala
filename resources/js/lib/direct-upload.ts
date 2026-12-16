@@ -3,7 +3,7 @@ import { store as askForAddresses } from '@/routes/uploads';
 
 /**
  * Files go from the browser straight to Cloudflare R2, never through the server
- * (D71). Banij signs an address in the bucket for each file; the browser sends
+ * (D73). Banij signs an address in the bucket for each file; the browser sends
  * the file there; and the form carries a receipt in the file's place.
  *
  * Whenever that is not possible (R2 is not set up for it, a network in between

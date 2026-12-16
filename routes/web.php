@@ -129,7 +129,7 @@ Route::middleware(['auth', 'noindex'])->group(function () {
 
 /*
  * An address in Cloudflare R2 for each file a form is about to send, so the
- * browser sends it there and not here (D71). Every panel's forms ask here, the
+ * browser sends it there and not here (D73). Every panel's forms ask here, the
  * vendors' too; the form's own route decides what it takes, and checks the file.
  */
 Route::post('uploads', DirectUploadController::class)
@@ -330,6 +330,12 @@ Route::withoutMiddleware('web')
             ->name('wholesale.orders.payment.cancelled.receive');
         Route::post('wholesale/orders/{order}/payment/failed', [GatewayReturnController::class, 'orderFailed'])
             ->name('wholesale.orders.payment.failed.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/return', [GatewayReturnController::class, 'changeReturn'])
+            ->name('wholesale.orders.changes.payment.return.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/cancelled', [GatewayReturnController::class, 'changeCancelled'])
+            ->name('wholesale.orders.changes.payment.cancelled.receive');
+        Route::post('wholesale/orders/{order}/changes/{change}/payment/failed', [GatewayReturnController::class, 'changeFailed'])
+            ->name('wholesale.orders.changes.payment.failed.receive');
 
         /*
          * A website's customer coming back from the gateway (§17, D12, P5-23).

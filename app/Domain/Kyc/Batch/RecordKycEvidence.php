@@ -49,7 +49,7 @@ final class RecordKycEvidence
         $this->guardFile($slotDefinition, $file);
 
         // The document it replaces goes first, so there must be somewhere to keep
-        // this one before anything is let go (D71).
+        // this one before anything is let go (D73).
         app(ManagedStorage::class)->ensureCanKeep();
 
         $this->select($round, $definition, $requirement);

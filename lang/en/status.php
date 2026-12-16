@@ -308,12 +308,24 @@ return [
         'applied' => 'Applied',
     ],
 
+    'wholesale_change' => [
+        'saved' => 'Saved',
+        'awaiting_payment' => 'Waiting for payment',
+        'applied' => 'Made',
+        'cancelled' => 'Cancelled',
+        'expired' => 'Ran out of time',
+        'refunded' => 'Money returned',
+    ],
+
     'revision_payment' => [
         'none' => 'No change to the amount',
         'payment_amount_updated' => 'Payment amount updated',
         'cod_amount_updated' => 'Cash-on-delivery amount updated',
         'balance_due' => 'Balance due from the customer',
         'refund_due' => 'Refund due to the customer',
+        'wallet_charged' => 'Taken from the wallet',
+        'wallet_refunded' => 'Returned to the wallet',
+        'paid_online' => 'Paid online',
     ],
 
     'revision_courier' => [
@@ -540,6 +552,13 @@ return [
         'customer' => 'Customer',
         'courier' => 'Courier',
         'shared' => 'Custom / Shared',
+    ],
+
+    'partner_payable' => [
+        'pending' => 'Pending',
+        'partially_paid' => 'Partially paid',
+        'paid' => 'Paid',
+        'reversed' => 'Reversed',
     ],
 
     'charge_party' => [

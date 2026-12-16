@@ -292,12 +292,24 @@ return [
         'applied' => 'প্রয়োগ করা হয়েছে',
     ],
 
+    'wholesale_change' => [
+        'saved' => 'রাখা হয়েছে',
+        'awaiting_payment' => 'পেমেন্টের অপেক্ষায়',
+        'applied' => 'করা হয়েছে',
+        'cancelled' => 'বাতিল',
+        'expired' => 'সময় শেষ',
+        'refunded' => 'টাকা ফেরত',
+    ],
+
     'revision_payment' => [
         'none' => 'পরিমাণে কোনো পরিবর্তন নেই',
         'payment_amount_updated' => 'পেমেন্টের পরিমাণ হালনাগাদ হয়েছে',
         'cod_amount_updated' => 'ক্যাশ অন ডেলিভারির পরিমাণ হালনাগাদ হয়েছে',
         'balance_due' => 'গ্রাহকের কাছে বাকি পাওনা',
         'refund_due' => 'গ্রাহককে রিফান্ড দিতে হবে',
+        'wallet_charged' => 'ওয়ালেট থেকে নেওয়া হয়েছে',
+        'wallet_refunded' => 'ওয়ালেটে ফেরত দেওয়া হয়েছে',
+        'paid_online' => 'অনলাইনে পরিশোধিত',
     ],
 
     'revision_courier' => [
@@ -524,6 +536,13 @@ return [
         'customer' => 'গ্রাহক',
         'courier' => 'কুরিয়ার',
         'shared' => 'কাস্টম / ভাগাভাগি',
+    ],
+
+    'partner_payable' => [
+        'pending' => 'বকেয়া',
+        'partially_paid' => 'আংশিক পরিশোধিত',
+        'paid' => 'পরিশোধিত',
+        'reversed' => 'বাতিল',
     ],
 
     'charge_party' => [

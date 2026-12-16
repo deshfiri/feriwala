@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Money $selling_amount
  * @property Money|null $cost_amount
  * @property Money|null $wholesale_unit_price the calculated wholesale unit price a central-stock line was worked out on; kept once the profit is credited
+ * @property Money|null $hold_end_unit_price the one in force while the 24-hour hold ran, kept when it ended (D72)
  * @property Money|null $profit_amount
  * @property string|null $unproven_reason
  * @property CarbonImmutable $created_at
@@ -59,6 +60,7 @@ class PartnerStorefrontProfitLine extends Model
             'selling_amount' => MoneyCast::class,
             'cost_amount' => MoneyCast::class,
             'wholesale_unit_price' => MoneyCast::class,
+            'hold_end_unit_price' => MoneyCast::class,
             'profit_amount' => MoneyCast::class,
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

@@ -8,7 +8,7 @@ use Psr\Http\Message\StreamInterface;
 /**
  * Takes only so many bytes and then no more, which ends the transfer that is
  * writing to it. What somebody put in the bucket may unpack to far more than its
- * own length, so the length asked for is not enough to go by (D71).
+ * own length, so the length asked for is not enough to go by (D73).
  */
 class CappedStream implements StreamInterface
 {

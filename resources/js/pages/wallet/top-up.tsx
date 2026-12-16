@@ -8,6 +8,7 @@ import MoneyInput from '@/components/money-input';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import type { WalletOwed } from '@/components/partner-payables/types';
 import PayerAddressFields, {
     type PayerAddress,
 } from '@/components/payer-address-fields';
@@ -29,6 +30,17 @@ type Props = {
     gateways: { value: string; label: string; fx?: GatewayFx | null }[];
     /** Null unless a method needs a postal address the account lacks (EPS). */
     payer_address?: PayerAddress | null;
+    /** A wholesale change waiting for this money (D71). */
+    change?: {
+        reference: string;
+        url: string;
+        shortfall: Money | null;
+        /** How much to add for it, with anything owed, which is taken first (D72). */
+        top_up: Money | null;
+        with_owed: boolean;
+    } | null;
+    /** What is owed, taken from this money as it arrives (D72). */
+    owed?: WalletOwed | null;
 };
 
 const controlClass =
@@ -52,6 +64,8 @@ export default function WalletTopUp({
     suggested,
     gateways,
     payer_address: payerAddress = null,
+    change = null,
+    owed = null,
 }: Props) {
     const { t } = useTranslation();
     const [gatewayValue, setGatewayValue] = useState(gateways[0]?.value ?? '');
@@ -81,6 +95,55 @@ export default function WalletTopUp({
                         </Button>
                     }
                 />
+
+                {change?.shortfall && (
+                    <Notice
+                        tone="info"
+                        role="status"
+                        title={t('wallet.top_up.for_change_title', {
+                            order: change.reference,
+                        })}
+                    >
+                        {t(
+                            change.with_owed
+                                ? 'wallet.top_up.for_change_body_owed'
+                                : 'wallet.top_up.for_change_body',
+                            {
+                                amount: (change.top_up ?? change.shortfall)
+                                    .formatted,
+                            },
+                        )}{' '}
+                        <Link
+                            href={change.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('wallet.top_up.back_to_change')}
+                        </Link>
+                    </Notice>
+                )}
+
+                {owed && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t('payables.wallet_notice.title', {
+                            amount: owed.total.formatted,
+                        })}
+                    >
+                        {t(
+                            owed.has_other_charges
+                                ? 'payables.wallet_notice.top_up_body_with_charges'
+                                : 'payables.wallet_notice.top_up_body',
+                            { amount: owed.top_up.formatted },
+                        )}{' '}
+                        <Link
+                            href={owed.url}
+                            className="text-primary font-medium underline-offset-4 hover:underline"
+                        >
+                            {t('payables.wallet_notice.view')}
+                        </Link>
+                    </Notice>
+                )}
 
                 {isPositive(suggested) && (
                     <Notice
@@ -114,9 +177,12 @@ export default function WalletTopUp({
                                     label={t('wallet.top_up.amount')}
                                     required
                                     defaultValue={
-                                        isPositive(suggested)
+                                        change?.top_up?.amount ??
+                                        change?.shortfall?.amount ??
+                                        owed?.top_up.amount ??
+                                        (isPositive(suggested)
                                             ? suggested.amount
-                                            : undefined
+                                            : undefined)
                                     }
                                     helpText={t('wallet.top_up.minimum', {
                                         amount: minimum.formatted,

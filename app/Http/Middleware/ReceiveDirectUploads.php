@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Puts the files a form sent to Cloudflare R2 back where the form has them, so
- * the controller behind it finds ordinary uploads (D71).
+ * the controller behind it finds ordinary uploads (D73).
  *
  * On a route it reads `direct-uploads:25,5,attachments`: at most 25 MB in one
  * file, at most 5 files, in the field `attachments`, or in the fields named after
