@@ -203,11 +203,14 @@ class RecentNotifications
                     ? route('store-orders.show', $data['order'])
                     : null),
 
-            // A staff member who raised the refund goes to the platform's
-            // payments screen; an account's own user to their own receipt.
+            // A staff member who raised the refund goes to the refund itself;
+            // an account's own user to their own receipt.
             'decision.refund.approved',
             'decision.refund.rejected' => ($data['audience'] ?? null) === 'staff'
-                ? route('admin.payments.index')
+                // Whoever recorded the delivery may not see payments: told, without a link.
+                ? (($user?->can('payment.view') ?? false)
+                    ? (is_string($data['refund'] ?? null) ? route('admin.refunds.show', $data['refund']) : route('admin.refunds.index'))
+                    : null)
                 : (is_string($data['payment'] ?? null)
                     ? route('subscription.receipts.show', $data['payment'])
                     : null),

@@ -67,22 +67,28 @@ class SyncReturnRefund
             },
         ]);
 
+        // Given back by hand (D75): whoever did it says so, not the gateway.
+        [$by, $source] = $refund->hand_note === null
+            ? [$refund->decided_by, OrderStatusChangeSource::PaymentGateway]
+            : [$refund->sent_by, OrderStatusChangeSource::Staff];
+
         if ($state === ReturnRefundState::Completed && $return->status === ReturnStatus::SettlementPending) {
             // A case: the money went back, so the settlement is done and it completes.
             $return->forceFill(['refunded_at' => $refund->processed_at ?? CarbonImmutable::now()])->save();
 
-            $this->completion->handle($return->refresh(), $refund->decided_by, OrderStatusChangeSource::PaymentGateway);
+            $this->completion->handle($return->refresh(), $by, $source);
         } elseif ($state === ReturnRefundState::Completed && $return->status === ReturnStatus::Received) {
             $return->forceFill(['refunded_at' => $refund->processed_at ?? CarbonImmutable::now()]);
 
             $return->moveTo(
                 ReturnStatus::Refunded,
                 new StatusChange(
-                    actorId: $refund->decided_by,
-                    reason: 'The refund was confirmed by the gateway.',
+                    actorId: $by,
+                    reason: $refund->hand_note === null ? 'The refund was confirmed by the gateway.' : 'Refund settled by hand.',
+                    internalNote: $refund->hand_note,
                     publicNote: 'returns.notes.refunded',
                 ),
-                OrderStatusChangeSource::PaymentGateway,
+                $source,
             );
         } else {
             $return->save();

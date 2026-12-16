@@ -68,6 +68,7 @@ use App\Domain\Order\Queries\OrderDeliveryPanel;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\OrderSteps;
+use App\Domain\Order\Queries\RefundBook;
 use App\Domain\Order\Queries\StorefrontProductOptions;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Order\Queries\StoreOrderTimeline;
@@ -700,6 +701,7 @@ class OrderController extends Controller
             // What the "Update delivery status" button at the top of the page opens
             // with, and an undelivered order's send-again or refund choices (D55,
             // D56), once the order has gone out.
+            'waiting_refunds' => app(RefundBook::class)->waitingOn($record, $actor),
             'delivery_settlement' => $record->delivery_status === OrderDeliveryStatus::NotShipped
                 ? null
                 : app(OrderDeliveryPanel::class)->for($record, $actor),
@@ -907,15 +909,25 @@ class OrderController extends Controller
         $profit = PartnerStorefrontProfit::query()->where('order_id', $record->id)->first();
         $outcome = OrderDeliveryOutcome::currentFor($record);
         $refusal = app(CorrectCodCollection::class)->refusal($record);
-        $collected = $profit?->collected_amount;
+        // Partly delivered: nothing is known to be collected until what was kept is
+        // recorded (D74), and then it is short only of what the kept units come to.
+        $uncounted = OrderDeliveryOutcome::awaitsCount($record);
+        $collected = $uncounted ? null : $profit?->collected_amount;
+        $short = match (true) {
+            $collected === null => null,
+            // Nothing was sold: only the delivery was there to be paid for.
+            $outcome?->nothingKept() === true => $outcome->original_delivery_charge->minus($collected),
+            $outcome?->outcome === DeliveryOutcome::PartiallyDelivered => $outcome->cod_adjustment_amount,
+            default => $record->total->minus($collected),
+        };
 
         return [
             'collected' => $collected?->jsonSerialize(),
-            'short_by' => $collected !== null && $collected->lessThan($record->total) ? $record->total->minus($collected)->jsonSerialize() : null,
+            'short_by' => $short?->isPositive() === true ? $short->jsonSerialize() : null,
             'confirmed_by' => $profit?->cod_confirmed_by !== null ? User::query()->whereKey($profit->cod_confirmed_by)->value('name') : null,
             'reason' => $outcome?->hasApprovedCodAdjustment() ? $outcome->adjustment_reason : null,
             'can_edit' => $mayRecord && $refusal === null,
-            'locked_reason' => $collected !== null ? $refusal : null,
+            'locked_reason' => $collected !== null || $uncounted ? $refusal : null,
         ];
     }
 

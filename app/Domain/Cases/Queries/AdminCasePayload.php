@@ -26,6 +26,7 @@ use App\Domain\Order\Enums\ReturnStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Order\Queries\RefundBook;
 use App\Domain\Order\Queries\ReturnRefundAmount;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -155,6 +156,8 @@ class AdminCasePayload
                 'warehouses' => $this->warehouses(),
             ],
             'financials' => $this->financials->forReturn($case, $viewer),
+            // Approved here, its refund is given back in Refunds (D75).
+            'waiting_refunds' => app(RefundBook::class)->waitingOn($case->order, $viewer),
             'exchange_payment' => app(ExchangePaymentPanel::class)->for(
                 $case,
                 $viewer->can(PermissionCatalogue::name(PermissionModule::Exchange, PermissionAction::Review)),

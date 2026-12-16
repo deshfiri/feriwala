@@ -9,6 +9,8 @@ import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
+import type { WaitingRefund } from '@/components/refunds/types';
+import WaitingRefundsNotice from '@/components/refunds/waiting-refunds-notice';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import OrderCustomerCard from '@/components/order-customer-card';
 import type { OrderCustomerDetails } from '@/components/order-customer-card';
@@ -267,6 +269,8 @@ type Props = {
     delivery_settlement?:
         | (DeliveryPanel & { undelivered?: UndeliveredOrder | null })
         | null;
+    /** Refunds of this order that wait to be decided or given back (D75). */
+    waiting_refunds?: WaitingRefund[];
 };
 
 const controlClass =
@@ -290,6 +294,7 @@ export default function AdminOrder({
     order_steps = null,
     revision = null,
     delivery_settlement = null,
+    waiting_refunds,
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
@@ -321,7 +326,10 @@ export default function AdminOrder({
     } | null>(null);
     const at = (value: string | null) =>
         value ? new Date(value).toLocaleString(locale) : '—';
-    const mayRecordDelivery = delivery_settlement?.can_record === true;
+    // What the customer kept of a partial delivery is asked in its own notice (D74).
+    const awaitsCount = delivery_settlement?.awaits_count === true;
+    const mayRecordDelivery =
+        delivery_settlement?.can_record === true && !awaitsCount;
     const hasActions =
         order.source === 'website' ||
         mayRecordDelivery ||
@@ -435,6 +443,37 @@ export default function AdminOrder({
                         <p>{order.hold_reason}</p>
                         <p className="text-xs">
                             {t('orders.admin.resolution_pending')}
+                        </p>
+                    </Notice>
+                )}
+
+                <WaitingRefundsNotice refunds={waiting_refunds} />
+                {delivery_settlement && awaitsCount && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t('delivery_outcome.ui.count_notice_title')}
+                        action={
+                            delivery_settlement.can_record ? (
+                                <DeliveryOutcomeDialog
+                                    orderId={order.id}
+                                    panel={delivery_settlement}
+                                />
+                            ) : undefined
+                        }
+                        data-test="awaits-count"
+                    >
+                        <p>
+                            {delivery_settlement.paid_profit
+                                ? t('delivery_outcome.ui.count_paid_profit', {
+                                      amount: delivery_settlement.paid_profit
+                                          .formatted,
+                                  })
+                                : t(
+                                      delivery_settlement.earns_profit
+                                          ? 'delivery_outcome.ui.count_notice'
+                                          : 'delivery_outcome.ui.count_notice_other',
+                                  )}
                         </p>
                     </Notice>
                 )}

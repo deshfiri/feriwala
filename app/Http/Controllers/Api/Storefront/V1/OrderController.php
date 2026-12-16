@@ -293,7 +293,7 @@ class OrderController extends StorefrontController
 
         // Past waiting for payment or its code, but not yet dispatched: the
         // customer may still cancel. A paid order goes to Refund pending.
-        if (! $cancelled && ! in_array($record->refresh()->status, [OrderStatus::Cancelled, OrderStatus::RefundPending], true)) {
+        if (! $cancelled && ! in_array($record->refresh()->status, CancelStoreOrder::CANCELLED, true)) {
             try {
                 [, $cancelled] = $this->storeCancellations->byStorefront($record, $why);
             } catch (StoreOrderRefused|LockTimeout) {
@@ -301,7 +301,7 @@ class OrderController extends StorefrontController
             }
         }
 
-        if (! $cancelled && ! in_array($record->refresh()->status, [OrderStatus::Cancelled, OrderStatus::RefundPending], true)) {
+        if (! $cancelled && ! in_array($record->refresh()->status, CancelStoreOrder::CANCELLED, true)) {
             return StorefrontError::respond(
                 $request,
                 409,
