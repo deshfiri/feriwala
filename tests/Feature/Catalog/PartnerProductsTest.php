@@ -201,7 +201,7 @@ describe('the unified Products page', function () {
         $this->get(route('catalog.index'))->assertRedirect();
 
         $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
-            ->get(route('catalog.index'))->assertRedirect();
+            ->get(route('catalog.index'))->assertForbidden();
     });
 });
 
@@ -313,7 +313,7 @@ describe('the wallet quick view', function () {
         $this->getJson(route('wallet.quick-view'))->assertUnauthorized();
 
         $this->actingAs(testPlatformStaff(PlatformRole::FinanceManager))
-            ->getJson(route('wallet.quick-view'))->assertRedirect();
+            ->getJson(route('wallet.quick-view'))->assertForbidden();
     });
 });
 

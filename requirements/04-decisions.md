@@ -3209,3 +3209,14 @@ Files were kept on R2 already (D66), but each one travelled through the server t
 - Who sent or recorded it is kept on the refund, beside who approved it.
 - **A paid wholesale order with nothing left to give back** can be cancelled by staff too (2026-12-16): one whose payment came to nothing, as before D34, ends Cancelled; one whose money has all gone back ends Refunded. Its stock goes back on sale and no money moves. While a refund of it is not finished it is refused, as before.
 - **A purchase from before the Partner's stock kept lots** (before 2026-11-25) can be cancelled while its units are provably unused (found 2026-12-17). Nothing recorded which sales took its units, so it always counted as used, even with all of them on the shelf. Now it counts the units from that time that are still on the shelf, less those every other purchase of that time gave: what is left is certainly its own. They are taken back from that old stock only, never from a later purchase. Where that cannot be shown it is still refused, and staff are told so instead of being told that customers have them.
+
+## D76 — Nobody is moved to a dashboard without a word, and no page is just ignored (2026-12-17) — **amends D23**
+
+Reported as "sometimes a page is ignored and I land on the dashboard". It was four faults.
+
+- **Settings → Appearance opens for everybody**, like Profile and Security. It was not among the pages that open without a trading business, so it sent all of Banij's staff to the admin dashboard, and a Partner still signing up back to their steps.
+- **Staff who open a Partner's page are told so and stay where they are** (the "Wrong account" pop-up), instead of being moved to the admin dashboard. It happens when the same browser signed in as somebody else in another tab. Only the dashboard's own address still means "home". Signing in never ends on such a page either.
+- **A link works again as soon as the connection does.** A page is fetched as soon as the pointer is over its link. When that failed, the link stayed dead until a refresh, under an endless skeleton. A link only passed over now says nothing; one that was pressed says "No connection".
+- **"Try again" opens the page that was asked for**, not the one still showing. A page whose scripts did not arrive, until now a white screen, is asked for once more by itself, and then says so with a button.
+
+`NobodyIsMovedWithoutAWordTest` opens every page as every kind of person and fails when one of them is moved without being told why. A new page is in it by itself. `page-loads.test.ts` covers the connection.

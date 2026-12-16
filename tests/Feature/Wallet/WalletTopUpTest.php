@@ -122,7 +122,7 @@ describe('the screen', function () {
 
         $this->actingAs(testPlatformStaff(PlatformRole::WalletManager))
             ->get(route('wallet.top-up.create'))
-            ->assertRedirect();
+            ->assertForbidden();
     });
 });
 

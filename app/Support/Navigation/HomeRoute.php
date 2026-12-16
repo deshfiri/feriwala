@@ -6,9 +6,12 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Models\AccountInvitation;
+use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Models\User;
 use App\Support\Security\SignInPortal;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Where a signed-in person belongs (§5.4, D23).
@@ -139,6 +142,7 @@ class HomeRoute
         $isTheirs = match (true) {
             $intended === '', $page->is('vendor', 'vendor/*') => false,
             SignInPortal::isStaffAddress($page) => SignInPortal::for($user) === SignInPortal::Admin,
+            $user->businessAccount === null => ! $this->isForABusiness($page),
             default => true,
         };
 
@@ -151,6 +155,19 @@ class HomeRoute
         return $this->nameFor($user) === 'dashboard' && SignInPortal::for($user) === SignInPortal::Admin
             ? route('admin.dashboard', absolute: false)
             : $this->urlFor($user);
+    }
+
+    /**
+     * A Partner's page, which opens for nobody without a business: staff whose
+     * browser last tried one would sign in to a refusal.
+     */
+    protected function isForABusiness(Request $page): bool
+    {
+        try {
+            return EnsureBusinessAccountIsActivated::guards(Route::getRoutes()->match($page));
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
     }
 
     protected function openInvitationFor(User $user): ?AccountInvitation

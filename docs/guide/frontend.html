@@ -69,6 +69,7 @@
         </tbody>
     </table>
     <p>A trace is kept in the browser (IndexedDB <code>banij-skeletons</code>) by the kind of screen and the width of the window. Until a browser has shown a screen, its skeleton comes from the files in <code>resources/js/skeletons</code>, written by <code>scripts/trace-skeletons.mjs</code>: run it on a copy with demo data after a change of design, and after adding a <code>LateSection</code> or a <code>FetchedSection</code>. A screen nobody has traced gets no skeleton rather than a wrong one. How a piece looks is in <code>resources/css/skeleton.css</code>, one grey and one animation for all of Banij; it stands still for people who ask for less motion.</p>
+    <p>A page that does not arrive is never just ignored: <code>lib/page-loads.ts</code> follows every page somebody asks for, and <code>ErrorDialogHost</code> says so and tries <em>that</em> page again. Do not stop Inertia's <code>networkError</code> event anywhere else: a link whose fetch on hover failed would stay dead. Until Banij is running, <code>partials/page-not-loaded.blade.php</code> does the same in plain JavaScript.</p>
     <p>Inertia v3 features are all available (deferred props, prefetching, optimistic updates, <code>useHttp</code>, layout props). Put a deferred prop in a <code>LateSection</code> (see Skeletons above). Activate the <code>inertia-react-development</code> skill when working on client-side Inertia patterns.</p>
 
     <h2>Wayfinder (<code>@/actions</code>, <code>@/routes</code>)</h2>
