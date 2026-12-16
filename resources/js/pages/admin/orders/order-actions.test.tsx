@@ -92,11 +92,11 @@ describe('what staff may do to an order', () => {
         );
 
         // The server's refusal is said beside the question.
-        act(() =>
+        act(() => {
             post.mock.lastCall?.[2].onError({
                 parcel_cancelled: 'Steadfast still has it.',
-            }),
-        );
+            });
+        });
         expect(screen.getByText('Steadfast still has it.')).toBeTruthy();
     });
 

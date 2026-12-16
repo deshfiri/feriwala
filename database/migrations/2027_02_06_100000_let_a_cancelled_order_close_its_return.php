@@ -15,21 +15,21 @@ return new class extends Migration
 {
     public function up(): void
     {
-        $this->allow("'sent_again', 'delivered', 'order_cancelled'");
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE courier_returns DROP CONSTRAINT courier_returns_cancelled_has_reason;
+            ALTER TABLE courier_returns ADD CONSTRAINT courier_returns_cancelled_has_reason CHECK (
+                status <> 'cancelled' OR (cancelled_at IS NOT NULL AND cancel_reason IN ('sent_again', 'delivered', 'order_cancelled'))
+            );
+            SQL);
     }
 
     public function down(): void
     {
-        DB::table('courier_returns')->where('cancel_reason', 'order_cancelled')->update(['cancel_reason' => 'sent_again']);
-        $this->allow("'sent_again', 'delivered'");
-    }
-
-    private function allow(string $reasons): void
-    {
-        DB::unprepared(<<<SQL
+        DB::unprepared(<<<'SQL'
+            UPDATE courier_returns SET cancel_reason = 'sent_again' WHERE cancel_reason = 'order_cancelled';
             ALTER TABLE courier_returns DROP CONSTRAINT courier_returns_cancelled_has_reason;
             ALTER TABLE courier_returns ADD CONSTRAINT courier_returns_cancelled_has_reason CHECK (
-                status <> 'cancelled' OR (cancelled_at IS NOT NULL AND cancel_reason IN ({$reasons}))
+                status <> 'cancelled' OR (cancelled_at IS NOT NULL AND cancel_reason IN ('sent_again', 'delivered'))
             );
             SQL);
     }
