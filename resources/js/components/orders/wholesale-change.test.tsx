@@ -328,6 +328,42 @@ describe('what a change costs, in the editor', () => {
         expect(screen.getByText('৳3250.00')).toBeInTheDocument();
     });
 
+    it('keeps the way to pay and the address typed when a payment is refused', async () => {
+        await change(false, {
+            additional: money('2500.00'),
+            wallet_available: money('1000.00'),
+            shortfall: money('1500.00'),
+        });
+        fireEvent.click(
+            screen.getByRole('radio', { name: /orders.changes.option_online/ }),
+        );
+        fireEvent.change(screen.getByDisplayValue('House 12, Road 5'), {
+            target: { value: 'House 40, Road 2' },
+        });
+        await act(async () => {
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Pay ৳2500.00' }),
+            );
+        });
+        const { onError } = submit.mock.calls[0][1] as {
+            onError: (errors: Record<string, string>) => void;
+        };
+        act(() => onError({ gateway: 'Not now.' }));
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1500);
+        });
+
+        expect(
+            screen.getByRole('radio', { name: /orders.changes.option_online/ }),
+        ).toBeChecked();
+        expect(
+            screen.getByDisplayValue('House 40, Road 2'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'Pay ৳2500.00' }),
+        ).toBeEnabled();
+    });
+
     it('never saves a total nobody has seen yet', async () => {
         await change(true, { additional: money('2500.00') });
         expect(saveButton().closest('button')).toBeEnabled();

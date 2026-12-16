@@ -228,6 +228,28 @@ class PriceWholesaleChange
         // Staff's price is for the whole line, whatever its quantity becomes.
         if (! $samePrice) {
             $this->assertMore($order, $item, $quantity, $total);
+
+            if ($quantity > $item->quantity && $this->isArranged($item)) {
+                throw $this->refused('line_source_arranged', ['sku' => $item->sku]);
+            }
+
+            // Units set aside for this business are held in one place, and more
+            // of them in another: two lines, both at the price staff set.
+            if ($quantity > $item->quantity && $this->isSetAside($item)) {
+                $now = $this->line($product, $item->variant, $item->quantity, $price, Money::zero($price->currency));
+                $share = $item->discount->greaterThan($now->subtotal) ? $now->subtotal : $item->discount;
+
+                return [
+                    $entry($this->line($product, $item->variant, $item->quantity, $price, $share), RevisionLineChange::PriceChanged),
+                    [
+                        'item' => null,
+                        'line' => $this->line($product, $item->variant, $quantity - $item->quantity, $price, Money::zero($price->currency)),
+                        'change' => RevisionLineChange::Added,
+                        'sku' => $item->sku,
+                    ],
+                ];
+            }
+
             $line = $this->line($product, $item->variant, $quantity, $price, Money::zero($price->currency));
             $share = $this->shareOf($item, min($quantity, $item->quantity));
             $share = $share->greaterThan($line->subtotal) ? $line->subtotal : $share;
@@ -266,8 +288,19 @@ class PriceWholesaleChange
      */
     protected function staysWhereItIs(OrderItem $item): bool
     {
-        return $item->stockReservation?->stock_allocation_id !== null
-            || $item->activeAllocations()->exists()
+        return $this->isSetAside($item) || $this->isArranged($item);
+    }
+
+    /** Held out of what staff set aside for this business. */
+    protected function isSetAside(OrderItem $item): bool
+    {
+        return $item->stockReservation?->stock_allocation_id !== null;
+    }
+
+    /** From a source staff chose, or a Vendor at an agreed rate. */
+    protected function isArranged(OrderItem $item): bool
+    {
+        return $item->activeAllocations()->exists()
             || SupplierPayable::query()->where('order_item_id', $item->id)->where('status', '<>', PayableStatus::Cancelled->value)->exists();
     }
 

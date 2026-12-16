@@ -130,7 +130,11 @@ class OpenWholesaleChange
             ->get();
         $same = $earlier->last();
 
-        if ($same !== null && in_array($same->status->value, WholesaleChangeStatus::open(), true) && $same->asksFor($request) && $this->payableWith($same, $method, $gateway)) {
+        if ($same !== null && in_array($same->status->value, WholesaleChangeStatus::open(), true)
+            && $same->asksFor($request)
+            // One the order has moved past can no longer be made: nobody is sent to pay for it.
+            && $same->base_revision === (int) Order::query()->whereKey($order->id)->value('revision_number')
+            && $this->payableWith($same, $method, $gateway)) {
             return $same;
         }
 

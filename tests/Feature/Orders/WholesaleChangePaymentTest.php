@@ -539,6 +539,11 @@ describe('what a wider review found', function () {
         // Its payment page was open all along: nobody is sent there again, and what
         // was paid on it goes to the wallet by itself.
         $this->get(route('wholesale.orders.show', $this->order->public_id))->assertInertia(fn (Assert $page) => $page->where('change.urls.pay', null));
+        // Pay pressed again on the old page: nobody is sent to pay for what cannot be made.
+        $this->post(route('wholesale.orders.changes.store', $this->order->public_id), [
+            ...$two, 'method' => 'wallet_online', 'gateway' => 'sslcommerz', 'idempotency_key' => 'ask-wallet-online-15', 'expected_total' => '7600.00',
+            'lines' => [['id' => $line->public_id, 'sku' => null, 'quantity' => 15, 'unit_price' => null]],
+        ])->assertSessionHasErrors('revision');
         wholesalePayConfirm();
         expect(wholesalePayChange()->status)->toBe(WholesaleChangeStatus::Refunded)
             ->and(wholesalePayWallet()->total->toDecimal())->toBe('1500.00')
