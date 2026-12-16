@@ -78,6 +78,8 @@ Route::post('orders/{order}/hold', [OrderHoldController::class, 'hold'])
 Route::post('orders/{order}/hold/release', [OrderHoldController::class, 'release'])
     ->middleware('throttle:30,1')
     ->name('orders.hold.release');
+Route::post('orders/{order}/warehoused', [OrderHoldController::class, 'keep'])
+    ->name('orders.keep-warehoused');
 Route::post('orders/{order}/reinstatement', [OrderHoldController::class, 'reinstate'])
     ->middleware('throttle:30,1')
     ->name('orders.reinstate');

@@ -952,8 +952,11 @@ return [
             'title' => 'Order actions',
             'hold' => 'Put on hold',
             'release' => 'Release hold',
+            'keep' => 'Keep as Warehoused',
             'cancel' => 'Cancel order',
             'reinstate' => 'Undo cancellation',
+            'keep_title' => 'Keep this order as Warehoused?',
+            'keep_description' => 'This purchase is from before businesses chose between storing and delivery, so its units are already in the business\'s own stock at Banij. The order ends here: nothing is shipped and nothing is refunded.',
             'hold_title' => 'Put this order on hold?',
             'hold_description' => 'It stops at its current step until somebody releases it, and then goes back to exactly that step.',
             'release_title' => 'Release the hold?',
@@ -1336,6 +1339,13 @@ return [
         ],
     ],
 
+    // A purchase from before the store-or-deliver choice, ended by staff as the business's own stock (2026-12-16).
+    'keep_warehoused' => [
+        'reason' => 'Bought before the store-or-deliver choice and never shipped; kept at Banij Warehouse as the business\'s own stock.',
+        'refused' => 'This order can no longer be kept as Warehoused. Refresh the page to see where it stands.',
+        'done' => ':reference is now Warehoused. Its units stay in the business\'s own stock.',
+    ],
+
     // The printed invoice (one page per order) and the packing-desk scan station.
     // A paid wholesale order the business cancels before processing (D34, amended 2026-12-13).
     'wholesale_cancel' => [
@@ -1345,7 +1355,9 @@ return [
         'stock_in_use' => 'Some units from this order are already held or sold through your website, so it can no longer be cancelled here. Contact Banij support.',
         'not_paid' => 'Only a paid order is refunded when cancelled.',
         'needs_support' => 'This order needs Banij support to cancel it. Contact support and they will refund it.',
-        'stock_in_use_staff' => 'Some units from this order are already held or sold through the business\'s website, so it cannot be cancelled. Cancel or finish those website orders first.',
+        'stock_in_use_staff' => 'This order cannot be cancelled: the business\'s own customers already have :used of its :bought units, held or sold. Cancelling would refund goods that are gone.',
+        'stock_in_use_by' => 'They are in :orders.|They are in :orders and :more more.',
+        'stock_in_use_keep' => 'To finish this order, use Keep as Warehoused instead.',
         'already_left' => 'This order has already left the warehouse, so it cannot be cancelled. Use the return process once the parcel is back.',
         'courier_booked' => 'A courier still holds this order\'s parcel. Cancel the parcel with the courier and record that here first, then cancel the order.',
         'refund_open' => 'A refund on this order\'s payment is already waiting or was already made. Finish it in Refunds before cancelling the order.',
