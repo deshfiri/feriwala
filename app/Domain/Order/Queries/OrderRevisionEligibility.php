@@ -9,6 +9,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Whether an order's details may be revised right now, and if not, why (D38
@@ -86,22 +87,37 @@ final class OrderRevisionEligibility
     }
 
     /**
-     * A booking attempt the courier may hold (booked, pending or uncertain), or
-     * a shipment that has not been cancelled.
+     * A parcel the courier has, or may have: a shipment that has not been
+     * cancelled, or a booking still on its way to one (pending or uncertain).
+     *
+     * A booking that was made stays `booked` on the record for good, so it says
+     * nothing once there is a shipment: the shipment does. Read from the booking,
+     * a parcel the courier had cancelled was held for ever, and its order could
+     * never be cancelled (found 2026-12-17).
      */
     public static function hasLiveCourierBooking(Order $order): bool
     {
-        $liveAttempt = CourierBookingAttempt::query()
+        return Shipment::query()
             ->where('order_id', $order->id)
+            ->where('status', '<>', OrderCourierStatus::Cancelled->value)
+            ->exists()
+            || self::unsettledBookings($order)->exists();
+    }
+
+    /**
+     * Bookings whose parcel Banij has no shipment for: the courier has not
+     * answered, or its answer was lost.
+     *
+     * @return Builder<CourierBookingAttempt>
+     */
+    public static function unsettledBookings(Order $order): Builder
+    {
+        return CourierBookingAttempt::query()
+            ->where('order_id', $order->id)
+            ->whereNull('shipment_id')
             ->whereIn('status', array_map(
                 fn (CourierBookingStatus $status) => $status->value,
                 array_filter(CourierBookingStatus::cases(), fn (CourierBookingStatus $status) => $status->isLive()),
-            ))
-            ->exists();
-
-        return $liveAttempt || Shipment::query()
-            ->where('order_id', $order->id)
-            ->where('status', '<>', OrderCourierStatus::Cancelled->value)
-            ->exists();
+            ));
     }
 }

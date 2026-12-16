@@ -3,12 +3,14 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Courier\Actions\EndCourierBooking;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\StorefrontCancellationReason;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Risk\Enums\RiskHoldState;
 use App\Domain\Risk\OrderHolds;
 use App\Models\User;
@@ -25,6 +27,10 @@ use Illuminate\Database\DatabaseManager;
  *   follows the return, failed-delivery and return-to-origin flows, and its stock
  *   comes back only through an accepted return.
  * - **A reason, always**, with who and when on the order's history.
+ * - **First the parcel, then the order** (2026-12-17). Nothing is cancelled while
+ *   a courier holds its parcel, which could still be delivered and its cash
+ *   collected. Only staff can cancel a parcel ({@see EndCourierBooking}), so from
+ *   then on the Partner and the customer ask them.
  * - **Stock goes back once** ({@see GiveBackOrderStock}): what is still reserved
  *   is released, and Banij's own units a confirmed order had moved into
  *   processing return to sale. It is a stock movement, not a refund.
@@ -50,6 +56,9 @@ class CancelStoreOrder
         OrderStatus::ReadyForFulfillment, OrderStatus::Packing, OrderStatus::ReadyForPickup,
     ];
 
+    /** Steps of the work on it that staff may still end, by way of a hold. @var list<OrderStatus> */
+    private const ENDED_FROM_HOLD = [OrderStatus::Picking, OrderStatus::CourierAssigned];
+
     /**
      * Where a Partner may still cancel their own order: pending or confirmed.
      * Processing and later need staff.
@@ -72,6 +81,7 @@ class CancelStoreOrder
     ) {}
 
     /**
+     * @param  bool  $withCourier  the courier still has the goods: they are counted in when their parcel is back
      * @return array{0: Order, 1: bool} the order, and whether this call cancelled it
      *
      * @throws StoreOrderRefused
@@ -82,6 +92,7 @@ class CancelStoreOrder
         string $reason,
         bool $asPartner = false,
         OrderStatusChangeSource $source = OrderStatusChangeSource::Staff,
+        bool $withCourier = false,
     ): array {
         $reason = trim($reason);
 
@@ -89,7 +100,7 @@ class CancelStoreOrder
             throw StoreOrderRefused::reasonRequired();
         }
 
-        return $this->database->transaction(function () use ($order, $actor, $reason, $asPartner, $source) {
+        return $this->database->transaction(function () use ($order, $actor, $reason, $asPartner, $source, $withCourier) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -105,6 +116,7 @@ class CancelStoreOrder
                 return [$locked, false];
             }
 
+            $byStaff = ! $asPartner && $source === OrderStatusChangeSource::Staff;
             $pending = in_array($locked->status, self::PENDING, true);
 
             // Waiting for fraud protection's review: not worked on yet (D47).
@@ -115,7 +127,7 @@ class CancelStoreOrder
             // cancelling it (found 2026-12-16: it could only be let go on).
             if ($onHold) {
                 $this->assertHoldMayBeCancelled($locked, $source);
-            } elseif (! $pending && ! $held && ! in_array($locked->status, self::BEFORE_DISPATCH, true)) {
+            } elseif (! $pending && ! $held && ! in_array($locked->status, self::cancellableFrom($byStaff), true)) {
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
@@ -123,10 +135,14 @@ class CancelStoreOrder
                 throw StoreOrderRefused::cannotCancelNow();
             }
 
+            if (OrderRevisionEligibility::hasLiveCourierBooking($locked)) {
+                throw StoreOrderRefused::courierHoldsParcel($byStaff);
+            }
+
             $payment = $locked->payment()->lockForUpdate()->first();
             $paid = $payment !== null && $payment->status->isSettled();
 
-            $this->stock->handle($locked, $actor, $reason);
+            $this->stock->handle($locked, $actor, $reason, withCourier: $withCourier);
 
             if ($payment !== null && ! $paid && $payment->canTransitionTo(PaymentStatus::Cancelled)) {
                 $payment->transitionTo(PaymentStatus::Cancelled);
@@ -138,8 +154,20 @@ class CancelStoreOrder
                 'cancellation_reason' => $reason,
             ]);
 
+            $ends = $paid ? OrderStatus::RefundPending : OrderStatus::Cancelled;
+
+            // Being picked, or given to a courier: ended by way of On hold, as any order is.
+            if (! $locked->canTransitionTo($ends) && $locked->canTransitionTo(OrderStatus::OnHold)) {
+                $locked->forceFill([
+                    'held_at' => CarbonImmutable::now(), 'hold_reason' => $reason,
+                    // Where it stopped, as every hold keeps it: for a cancellation taken back.
+                    'hold_resume' => ['track' => 'status', 'value' => $locked->status->value],
+                ]);
+                $locked->moveTo(OrderStatus::OnHold, new StatusChange(actorId: $actor?->id, reason: $reason), $source);
+            }
+
             $locked->moveTo(
-                $paid ? OrderStatus::RefundPending : OrderStatus::Cancelled,
+                $ends,
                 new StatusChange(
                     actorId: $actor?->id,
                     reason: $reason,
@@ -192,6 +220,18 @@ class CancelStoreOrder
     public static function partnerMayCancel(OrderStatus $status): bool
     {
         return in_array($status, self::PARTNER_UNTIL_CONFIRMED, true);
+    }
+
+    /** The same, for an order: not once its parcel is booked, which only staff can undo. */
+    public static function mayBeCancelledByPartner(Order $order): bool
+    {
+        return self::partnerMayCancel($order->status) && ! OrderRevisionEligibility::hasLiveCourierBooking($order);
+    }
+
+    /** @return list<OrderStatus> the steps before dispatch it may be cancelled from */
+    protected static function cancellableFrom(bool $byStaff): array
+    {
+        return $byStaff ? [...self::BEFORE_DISPATCH, ...self::ENDED_FROM_HOLD] : self::BEFORE_DISPATCH;
     }
 
     /**

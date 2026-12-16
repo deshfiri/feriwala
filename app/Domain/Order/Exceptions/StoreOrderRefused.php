@@ -37,6 +37,12 @@ class StoreOrderRefused extends RuntimeException
         return new self(__('store_orders.refused.cannot_cancel_now'));
     }
 
+    /** First the parcel, then the order: staff cancel it with the courier, everybody else asks them. */
+    public static function courierHoldsParcel(bool $byStaff): self
+    {
+        return new self(__($byStaff ? 'orders.wholesale_cancel.courier_booked' : 'store_orders.refused.courier_booked'));
+    }
+
     public static function notYetDispatched(): self
     {
         return new self(__('store_orders.refused.not_yet_dispatched'));

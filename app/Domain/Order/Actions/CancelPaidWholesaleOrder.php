@@ -8,6 +8,7 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Courier\Actions\EndCourierBooking;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
@@ -101,7 +102,9 @@ class CancelPaidWholesaleOrder
         return $order->source === OrderSource::ErpWholesale
             && in_array($order->status, self::CANCELLABLE, true)
             && self::notStarted($order)
-            && $order->payment?->status->isSettled() === true;
+            && $order->payment?->status->isSettled() === true
+            // First the parcel, then the order, and only staff cancel a parcel (2026-12-17).
+            && ! OrderRevisionEligibility::hasLiveCourierBooking($order);
     }
 
     /**
@@ -185,18 +188,20 @@ class CancelPaidWholesaleOrder
      * when it cannot cancel an order itself:
      *
      *   - an order on hold, in processing or packed may be cancelled too, until
-     *     it leaves; never while a courier still holds its parcel;
+     *     it leaves; never while a courier still holds its parcel, which staff
+     *     cancel first ({@see EndCourierBooking});
      *   - a Vendor's or a chosen warehouse's part in it stands down with it;
      *   - where some of the payment was already refunded, the rest goes back.
      *
      * @param  User|null  $actor  null only for the repair command, run on the owner's approval
+     * @param  bool  $withCourier  the courier still has the goods: they are counted in when their parcel is back
      * @return array{0: Order, 1: bool} the order, and whether this call cancelled it
      *
      * @throws OrderRefused
      */
-    public function handleByStaff(Order $order, ?User $actor, string $reason): array
+    public function handleByStaff(Order $order, ?User $actor, string $reason, bool $withCourier = false): array
     {
-        return $this->cancel($order, $actor, $reason, byStaff: true);
+        return $this->cancel($order, $actor, $reason, byStaff: true, withCourier: $withCourier);
     }
 
     /**
@@ -204,7 +209,7 @@ class CancelPaidWholesaleOrder
      *
      * @throws OrderRefused
      */
-    protected function cancel(Order $order, ?User $actor, string $reason, bool $byStaff): array
+    protected function cancel(Order $order, ?User $actor, string $reason, bool $byStaff, bool $withCourier = false): array
     {
         $reason = trim($reason);
 
@@ -212,7 +217,7 @@ class CancelPaidWholesaleOrder
             throw new OrderRefused(__('orders.wholesale_cancel.reason_required'), 'reason');
         }
 
-        return $this->database->transaction(function () use ($order, $actor, $reason, $byStaff) {
+        return $this->database->transaction(function () use ($order, $actor, $reason, $byStaff, $withCourier) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
@@ -248,7 +253,7 @@ class CancelPaidWholesaleOrder
             }
 
             // Back on sale in the warehouse that has them, wherever staff moved them.
-            $this->stock->handle($locked, $actor, $reason, $this->partnerPurchases->movedUnits($locked));
+            $this->stock->handle($locked, $actor, $reason, $this->partnerPurchases->movedUnits($locked), $withCourier);
 
             if ($byStaff || $locked->shipsPartnerStock()) {
                 $this->stopFulfilment($locked, $actor, $reason, $byStaff);
@@ -329,6 +334,11 @@ class CancelPaidWholesaleOrder
         if (! $byStaff) {
             if (! in_array($order->status, self::CANCELLABLE, true) || ! self::notStarted($order)) {
                 throw new OrderRefused(__('orders.wholesale_cancel.too_late'), 'order');
+            }
+
+            // Booked while still Confirmed: the courier comes for it all the same.
+            if (OrderRevisionEligibility::hasLiveCourierBooking($order)) {
+                throw new OrderRefused(__('orders.wholesale_cancel.courier_booked_business'), 'order');
             }
 
             return;
