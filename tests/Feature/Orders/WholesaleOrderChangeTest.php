@@ -744,4 +744,26 @@ describe('what a wider review found', function () {
         expect($sold['quantity'])->toBe(14)
             ->and(app(CancelHeldOrder::class)->check($this->order->refresh())->refund?->toDecimal())->toBe('7100.00');
     });
+
+    it('puts more units beside a line whose own come from somewhere arranged', function () {
+        wholesaleChangeWallet('5000.00');
+        app(StockAllocations::class)->allocate($this->stock->refresh(), $this->account, 5);
+        $this->order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock->refresh(), 5));
+
+        // All five set aside are on the order; two more come from what anybody may buy.
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 7]]);
+
+        expect(wholesaleChangeState()['lines'])->toBe(['5 × 500.00', '2 × 500.00'])
+            ->and(StockAllocation::query()->sole()->quantity)->toBe(0)
+            ->and($this->stock->refresh()->available)->toBe(33);
+    });
+
+    it('asks for nothing when only an address is corrected on an order not paid yet', function () {
+        $this->order = wholesaleOpsOrder($this->account, $this->stock->refresh(), 5);
+        $preview = app(AmendWholesaleOrder::class)->preview($this->staff, $this->order, wholesaleChangeRequest(null, ['address' => ['line_1' => 'House 99']]));
+
+        expect($preview['ok'])->toBeTrue()
+            ->and($preview['settlement']['additional'])->toBeNull()
+            ->and($preview['settlement']['shortfall'])->toBeNull();
+    });
 });

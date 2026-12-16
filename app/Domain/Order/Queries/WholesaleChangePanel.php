@@ -46,7 +46,8 @@ class WholesaleChangePanel
         $payment = $change->payment;
         $confirming = $payment !== null && ($payment->status === PaymentStatus::Pending || $payment->status->isSettled());
         $saved = $change->status === WholesaleChangeStatus::Saved;
-        $payable = $payment !== null && in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true) && $payment->expires_at?->isFuture() === true;
+        $payable = $payment !== null && in_array($payment->status, [PaymentStatus::Draft, PaymentStatus::Initiated], true) && $payment->expires_at?->isFuture() === true
+            && $change->base_revision === $order->revision_number;
 
         return [
             'id' => $change->public_id,
@@ -88,12 +89,14 @@ class WholesaleChangePanel
         }
 
         $preview = $this->amend->previewForAccount($person, $change->order, $change->amendment());
+        $due = $preview['settlement']['additional']['amount'] ?? null;
 
         return [
             'reference' => $change->order->reference,
             'url' => route('wholesale.orders.show', $change->order->public_id),
             'shortfall' => $preview['settlement']['shortfall'] ?? null,
-            'due' => ($preview['ok'] ?? false) === true ? $change->amount_due : null,
+            // At today's prices, as the order's page shows it.
+            'due' => is_string($due) ? Money::fromDecimal($due, $change->order->total->currency) : null,
         ];
     }
 

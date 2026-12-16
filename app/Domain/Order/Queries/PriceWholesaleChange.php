@@ -15,6 +15,8 @@ use App\Domain\Order\Enums\RevisionLineChange;
 use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Enums\PayableStatus;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Tax\Data\TaxCharge;
 use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
@@ -243,17 +245,30 @@ class PriceWholesaleChange
         $this->assertMore($order, $item, $quantity, $total);
         $today = $this->prices->unitPrice($product, $item->variant, $total);
 
-        if ($today->equals($item->unit_price)) {
+        if ($today->equals($item->unit_price) && ! $this->staysWhereItIs($item)) {
             return [$entry($this->line($product, $item->variant, $quantity, $item->unit_price, $item->discount), RevisionLineChange::QuantityChanged)];
         }
 
-        // Bought at today's price beside what was already bought at the old one.
+        // Bought at today's price beside what was already bought: at the old price,
+        // or from a source of its own.
         return [$this->kept($item), [
             'item' => null,
             'line' => $this->line($product, $item->variant, $quantity - $item->quantity, $today, Money::zero($today->currency)),
             'change' => RevisionLineChange::Added,
             'sku' => $item->sku,
         ]];
+    }
+
+    /**
+     * Whether a line's units come from somewhere of their own: what staff set
+     * aside for this business, a source staff chose, or a Vendor at an agreed
+     * rate. More units then go on a line beside it, and that arrangement stands.
+     */
+    protected function staysWhereItIs(OrderItem $item): bool
+    {
+        return $item->stockReservation?->stock_allocation_id !== null
+            || $item->activeAllocations()->exists()
+            || SupplierPayable::query()->where('order_item_id', $item->id)->where('status', '<>', PayableStatus::Cancelled->value)->exists();
     }
 
     /**

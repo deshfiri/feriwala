@@ -69,10 +69,12 @@ class CloseWholesaleChange
      *
      * What its wallet part set aside is the caller's to give back
      * ({@see releaseClaim()}), once the stock is done: the wallet is locked last.
-     * One the gateway has taken money for, or is deciding, is left to its answer;
-     * its money then goes to the wallet.
+     * One the gateway has taken money for, or is deciding, is left to its answer.
+     * So is one whose payment page is open: it cannot be taken back from the
+     * person paying. It can no longer be made, so what they pay goes to their
+     * wallet, by itself; left unpaid, it lapses.
      *
-     * @return list<WholesaleChangeRequest>
+     * @return list<WholesaleChangeRequest> whose wallet part is to be given back
      */
     public function makeWay(Order $order): array
     {
@@ -85,7 +87,9 @@ class CloseWholesaleChange
                 continue;
             }
 
-            $gone[] = $this->close($change, WholesaleChangeStatus::Cancelled, 'The order was changed another way.', release: false);
+            $gone[] = $payment?->status === PaymentStatus::Initiated
+                ? $change
+                : $this->close($change, WholesaleChangeStatus::Cancelled, 'The order was changed another way.', release: false);
         }
 
         return $gone;

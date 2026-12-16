@@ -191,6 +191,29 @@ describe("the business's Edit order", () => {
         expect(screen.queryByDisplayValue('Khalid Walid')).toBeNull();
     });
 
+    it('keeps what was typed when somebody else changes the order meanwhile', () => {
+        const { rerender } = render(
+            <PartnerEditOrderDialog editor={editor()} reference="ORD-1" />,
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'orders.amend.open' }),
+        );
+        fireEvent.change(screen.getByDisplayValue('Khalid Walid'), {
+            target: { value: 'Karim Receiver' },
+        });
+
+        rerender(
+            <PartnerEditOrderDialog
+                editor={{ ...editor(), number: 3 }}
+                reference="ORD-1"
+            />,
+        );
+
+        // Still open, so a refused save can say why.
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByDisplayValue('Karim Receiver')).toBeInTheDocument();
+    });
+
     it("is Banij staff's editor without the staff-only parts", () => {
         render(<PartnerEditOrderDialog editor={editor()} reference="ORD-1" />);
         fireEvent.click(

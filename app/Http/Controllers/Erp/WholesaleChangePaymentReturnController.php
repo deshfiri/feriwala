@@ -85,9 +85,12 @@ class WholesaleChangePaymentReturnController extends Controller
         [$type, $message] = match ($change->status) {
             WholesaleChangeStatus::Applied => ['success', 'orders.changes.flash.applied'],
             WholesaleChangeStatus::Refunded => ['warning', 'orders.changes.flash.returned'],
-            WholesaleChangeStatus::Cancelled => ['warning', $change->payment?->status === PaymentStatus::Failed ? 'orders.changes.flash.declined' : 'orders.changes.flash.closed'],
             WholesaleChangeStatus::AwaitingPayment => ['info', $backedOut ? 'orders.changes.flash.not_paid' : 'orders.changes.flash.checking'],
-            default => ['info', $change->payment?->status->needsReconciliation() === true ? 'orders.flash.reconciling' : 'orders.changes.flash.closed'],
+            default => match (true) {
+                $change->payment?->status->needsReconciliation() === true => ['info', 'orders.flash.reconciling'],
+                $change->payment?->status === PaymentStatus::Failed => ['warning', 'orders.changes.flash.declined'],
+                default => ['info', 'orders.changes.flash.closed'],
+            },
         };
 
         Inertia::flash('toast', ['type' => $type, 'message' => __($message)]);

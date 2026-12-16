@@ -309,6 +309,25 @@ describe('what a change costs, in the editor', () => {
         });
     });
 
+    it('works the total out again after a refusal, before it can be saved again', async () => {
+        await change(true, {});
+        await act(async () => {
+            fireEvent.click(saveButton());
+        });
+        const { onError } = submit.mock.calls[0][1] as {
+            onError: (errors: Record<string, string>) => void;
+        };
+        settlement = { ...none, additional: money('3250.00') };
+        act(() => onError({ lines: 'A price has changed.' }));
+        expect(saveButton().closest('button')).toBeDisabled();
+
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(1500);
+        });
+        expect(saveButton().closest('button')).toBeEnabled();
+        expect(screen.getByText('৳3250.00')).toBeInTheDocument();
+    });
+
     it('never saves a total nobody has seen yet', async () => {
         await change(true, { additional: money('2500.00') });
         expect(saveButton().closest('button')).toBeEnabled();
