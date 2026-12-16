@@ -31,7 +31,7 @@ const CLOUDFLARE_SDK = 'https://embed.cloudflarestream.com/embed/sdk.latest.js';
 const HLS_JS = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js';
 const HLS_JS_INTEGRITY =
     'sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2';
-/** How many times a private R2 video asks for a fresh signed link before giving up. */
+/** How many times a private R2 video is asked for again before giving up. */
 const REFRESHES = 3;
 
 /** What both embeds give the reporter, whichever provider it is. */
@@ -836,8 +836,8 @@ function CloudflareFrame({
 /**
  * A Cloudflare R2 or other file link in the browser's own player, with its
  * fullscreen; an HLS playlist through hls.js where the browser has no HLS of
- * its own. A private R2 file's signed link may run out mid-video: then a
- * fresh one is asked for, and playback carries on from where it was.
+ * its own. A private R2 file comes through Banij in parts: when one does not
+ * arrive it is asked for again, and playback carries on from where it was.
  */
 function FileVideo({
     src,
@@ -935,7 +935,7 @@ function FileVideo({
             return;
         }
 
-        // The signed link ran out: ask Banij for a fresh one, from where it was.
+        // A part did not arrive: ask Banij again, from where it was.
         refreshes.current += 1;
         resumeTo.current = video.currentTime || resumeTo.current;
         video.src = `${src}${src.includes('?') ? '&' : '?'}fresh=${Date.now()}`;
