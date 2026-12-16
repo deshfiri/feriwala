@@ -30,7 +30,7 @@ Route::delete('support/saved-replies/{reply}', [SupportSavedReplyController::cla
 Route::get('support/signature', [SupportSignatureController::class, 'edit'])->name('support.signature.edit');
 Route::put('support/signature', [SupportSignatureController::class, 'update'])->name('support.signature.update');
 Route::get('support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
-Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->name('support.replies.store');
+Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->middleware('direct-uploads:25,5,attachments')->name('support.replies.store');
 Route::put('support/{ticket}/status', [AdminSupportTicketController::class, 'status'])->name('support.status.update');
 Route::put('support/{ticket}/assignment', [AdminSupportTicketController::class, 'assign'])->name('support.assignment.update');
 Route::put('support/{ticket}/priority', [AdminSupportTicketController::class, 'priority'])->name('support.priority.update');

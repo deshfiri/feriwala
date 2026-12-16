@@ -35,7 +35,7 @@ Route::prefix('cases/returns/{return}')->name('cases.returns.')->group(function 
     Route::post('settlement', [ReturnCaseActionController::class, 'settle'])->name('settlement');
     Route::post('collection', [ReturnCaseActionController::class, 'recordCollection'])->name('collection');
     Route::post('damages', [ReturnCaseActionController::class, 'openDamage'])->name('damages.store');
-    Route::post('evidence', [ReturnCaseActionController::class, 'addEvidence'])->name('evidence.store');
+    Route::post('evidence', [ReturnCaseActionController::class, 'addEvidence'])->middleware('direct-uploads:10,1,file')->name('evidence.store');
 });
 
 Route::prefix('cases/damages/{damage}')->name('cases.damages.')->group(function () {
@@ -49,7 +49,7 @@ Route::prefix('cases/damages/{damage}')->name('cases.damages.')->group(function 
     Route::post('dispatch', [DamageCaseActionController::class, 'dispatch'])->name('dispatch');
     Route::post('receipt', [DamageCaseActionController::class, 'confirmReceipt'])->name('receipt');
     Route::post('outstanding/{charge}', [DamageCaseActionController::class, 'settleOutstanding'])->name('outstanding');
-    Route::post('evidence', [DamageCaseActionController::class, 'addEvidence'])->name('evidence.store');
+    Route::post('evidence', [DamageCaseActionController::class, 'addEvidence'])->middleware('direct-uploads:10,1,file')->name('evidence.store');
 });
 
 // The old returns desk: its queue is now the unified one. A return placed

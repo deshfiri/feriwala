@@ -40,6 +40,7 @@ use App\Domain\Inventory\Queries\StockAvailability;
 use App\Domain\Package\Models\Package;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Storage\ManagedStorage;
+use App\Domain\Storage\UploadLimit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalog\SaveProductRequest;
 use App\Models\User;
@@ -835,8 +836,7 @@ class ProductController extends Controller
     }
 
     /**
-     * The limits the upload form states — the same figures the server enforces,
-     * never above what PHP accepts.
+     * The limits the upload form states — the same figures the server enforces.
      *
      * @return array<string, mixed>
      */
@@ -847,8 +847,8 @@ class ProductController extends Controller
             'video_types' => ProductMediaStore::VIDEO_TYPES,
             // Strings, already formatted: "2", "2.5". A float in a prop comes
             // back from JSON as whatever it happens to round-trip to.
-            'image_max_mb' => $this->megabytes(ProductMediaStore::maxBytesFor(ProductMedia::TYPE_IMAGE)),
-            'video_max_mb' => $this->megabytes(ProductMediaStore::maxBytesFor(ProductMedia::TYPE_VIDEO)),
+            'image_max_mb' => $this->megabytes(UploadLimit::shown(ProductMediaStore::ownLimitFor(ProductMedia::TYPE_IMAGE))),
+            'video_max_mb' => $this->megabytes(UploadLimit::shown(ProductMediaStore::ownLimitFor(ProductMedia::TYPE_VIDEO))),
             'max_items' => ManageProductMedia::MAX_PER_PRODUCT,
         ];
     }

@@ -24,11 +24,13 @@ use Illuminate\Support\Facades\Route;
 Route::get('catalog/categories', [CategoryController::class, 'index'])
     ->name('catalog.categories.index');
 Route::post('catalog/categories', [CategoryController::class, 'store'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('catalog.categories.store');
 // A branch's whole order in one request (§11.3).
 Route::post('catalog/categories/reorder', [CategoryController::class, 'reorder'])
     ->name('catalog.categories.reorder');
 Route::patch('catalog/categories/{category}', [CategoryController::class, 'update'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('catalog.categories.update');
 /*
  * Switching a range off takes it and its subcategories off every
@@ -50,8 +52,10 @@ Route::delete('catalog/categories/{category}/purge', [CategoryController::class,
 Route::get('catalog/brands', [BrandController::class, 'index'])
     ->name('catalog.brands.index');
 Route::post('catalog/brands', [BrandController::class, 'store'])
+    ->middleware('direct-uploads:5,1,logo')
     ->name('catalog.brands.store');
 Route::patch('catalog/brands/{brand}', [BrandController::class, 'update'])
+    ->middleware('direct-uploads:5,1,logo')
     ->name('catalog.brands.update');
 Route::patch('catalog/brands/{brand}/active', [BrandController::class, 'toggle'])
     ->name('catalog.brands.active');
@@ -69,6 +73,7 @@ Route::get('catalog/products', [ProductController::class, 'index'])
 Route::get('catalog/products/create', [ProductController::class, 'create'])
     ->name('catalog.products.create');
 Route::post('catalog/products', [ProductController::class, 'store'])
+    ->middleware('direct-uploads:50,30,media')
     ->name('catalog.products.store');
 
 // One change to many products, each checked and reported on its own (§11.2).

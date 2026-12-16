@@ -36,8 +36,8 @@ class ListingMediaController extends Controller
                 'file',
                 'mimetypes:'.implode(',', SupplierListingMediaStore::IMAGE_TYPES),
                 function (string $attribute, mixed $value, \Closure $fail): void {
-                    if ($value instanceof UploadedFile && $value->getSize() > SupplierListingMediaStore::maxBytes()) {
-                        $fail(sprintf('This image is too large. The limit is %d MB.', (int) (SupplierListingMediaStore::maxBytes() / (1024 * 1024))));
+                    if ($value instanceof UploadedFile && $value->getSize() > SupplierListingMediaStore::maxBytes($value)) {
+                        $fail(sprintf('This image is too large. The limit is %d MB.', (int) (SupplierListingMediaStore::maxBytes($value) / (1024 * 1024))));
                     }
                 },
             ],

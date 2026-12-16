@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import UploadsCard, {
+    type UploadsStatus,
+} from '@/pages/admin/storage-settings/uploads-card';
 
 type Settings = {
     enabled: boolean;
@@ -28,6 +31,7 @@ type Settings = {
     public_domain: string | null;
     default_visibility: 'public' | 'private';
     signed_url_expiry_minutes: number;
+    uploads: UploadsStatus;
 };
 
 type Props = {
@@ -211,6 +215,14 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                         </Form>
                     )}
                 </SectionCard>
+
+                {settings.enabled && (
+                    <UploadsCard
+                        uploads={settings.uploads}
+                        bucket={settings.bucket}
+                        canManage={can.manage}
+                    />
+                )}
 
                 {can.manage && (
                     <EditCard
