@@ -122,7 +122,7 @@ class RefreshWebsiteBestSellers
             )
             SELECT wp.id, pp.website_id, pp.net_units, pp.order_count, ?, ?
             FROM per_product pp
-            JOIN website_products wp ON wp.website_id = pp.website_id AND wp.product_id = pp.product_id
+            JOIN website_products wp ON wp.website_id = pp.website_id AND wp.product_id = pp.product_id AND wp.deleted_at IS NULL
             WHERE pp.net_units > 0
             SQL,
             implode(', ', array_fill(0, count($returns), '?')),

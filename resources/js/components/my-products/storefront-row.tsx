@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
-import { PencilLine } from 'lucide-react';
+import { PencilLine, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import ConfirmButton from '@/components/confirm/confirm-button';
 import MoneyField from '@/components/forms/money-field';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { update as setOnStorefront } from '@/routes/catalog/mine/websites';
+import { destroy as deleteFromStorefront } from '@/routes/websites/products';
 import type { PartnerOwnership } from '@/types';
 
 type Shop = PartnerOwnership['storefronts'][number];
@@ -31,6 +33,9 @@ type Shop = PartnerOwnership['storefronts'][number];
  * is shown so it can be read, never enforced here: the server checks every
  * price against the current minimum and maximum, and its answer is shown as it
  * is.
+ *
+ * Taken off sale, it can be deleted from the storefront, which leaves the
+ * purchase and its stock as they are.
  */
 export default function StorefrontRow({
     shop,
@@ -67,6 +72,19 @@ export default function StorefrontRow({
             },
         );
     };
+
+    const remove = (selection: string) =>
+        router.delete(
+            deleteFromStorefront({ website: shop.id, selection }).url,
+            {
+                preserveScroll: true,
+                onStart: () => {
+                    setBusy(true);
+                    setError(null);
+                },
+                onFinish: () => setBusy(false),
+            },
+        );
 
     const open = (which: 'publish' | 'price') => {
         setError(null);
@@ -140,6 +158,29 @@ export default function StorefrontRow({
                             {busy && dialog === null && <Spinner />}
                             {t('partner_products.ownership.publish')}
                         </Button>
+                    )}
+                    {!live && shop.selection && (
+                        <ConfirmButton
+                            size="sm"
+                            variant="outline"
+                            className="text-danger"
+                            disabled={busy}
+                            confirm={{
+                                title: t(
+                                    'partner_products.ownership.delete_title',
+                                    {
+                                        name: shop.name,
+                                    },
+                                ),
+                                description: t('website.products.delete_body'),
+                                confirmLabel: t('common.actions.delete'),
+                            }}
+                            onClick={() => remove(shop.selection as string)}
+                            data-test="delete-from-storefront"
+                        >
+                            <Trash2 aria-hidden="true" />
+                            {t('common.actions.delete')}
+                        </ConfirmButton>
                     )}
                 </div>
             </div>
