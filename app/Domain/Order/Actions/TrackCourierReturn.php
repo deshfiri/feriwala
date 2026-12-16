@@ -9,6 +9,7 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRedelivery;
+use App\Domain\Order\Queries\OrderLineReservation;
 use Carbon\CarbonImmutable;
 
 /**
@@ -108,7 +109,7 @@ class TrackCourierReturn
             ->with('stockReservation')
             ->where('quantity', '>', 0)
             ->get()
-            ->filter(fn (OrderItem $item) => $item->stockReservation?->status === StockReservationStatus::Committed)
+            ->filter(fn (OrderItem $item) => OrderLineReservation::current($item)?->status === StockReservationStatus::Committed)
             ->values();
 
         if ($lines->isEmpty()) {

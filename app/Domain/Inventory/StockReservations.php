@@ -186,7 +186,8 @@ class StockReservations
      * Hold `$quantity` units of one SKU for the order named by `$reference`.
      *
      * `$account` is the business account the order is for, when it is for one:
-     * its allocated stock is drawn on first (P3-30).
+     * its allocated stock is drawn on first (P3-30). `$warehouseId` is the one
+     * warehouse it may be held in, when staff picked one.
      *
      * @throws InventoryRefused when no active warehouse holds the whole quantity, or
      *                          the reference already reserved something else
@@ -199,6 +200,7 @@ class StockReservations
         ReservationKind $kind,
         string $reference,
         ?BusinessAccount $account = null,
+        ?int $warehouseId = null,
     ): StockReservation {
         if ($quantity <= 0) {
             throw new InvalidArgumentException('A reservation holds at least one unit.');
@@ -215,12 +217,12 @@ class StockReservations
 
         $key = 'inventory:reserve:'.$product->id.':'.($variant->id ?? 'product');
 
-        return $this->locks->run($key, function () use ($product, $variant, $quantity, $kind, $reference, $account) {
+        return $this->locks->run($key, function () use ($product, $variant, $quantity, $kind, $reference, $account, $warehouseId) {
             if ($existing = $this->find($reference)) {
                 return $this->sameReservation($existing, $product, $variant, $quantity, $kind, $account);
             }
 
-            [$candidates, $held] = $this->candidates($product, $variant, $quantity, $account);
+            [$candidates, $held] = $this->candidates($product, $variant, $quantity, $account, $warehouseId);
 
             $attempt = function (StockItem $item, ?StockAllocation $allocation) use ($product, $variant, $quantity, $kind, $reference, $account): ?StockReservation {
                 try {
@@ -284,12 +286,13 @@ class StockReservations
      *
      * @return array{0: list<array{0: StockItem, 1: StockAllocation|null}>, 1: int}
      */
-    protected function candidates(Product $product, ?ProductVariant $variant, int $quantity, ?BusinessAccount $account): array
+    protected function candidates(Product $product, ?ProductVariant $variant, int $quantity, ?BusinessAccount $account, ?int $warehouseId = null): array
     {
         $items = StockItem::query()
             ->with('warehouse')
             ->where('product_id', $product->id)
             ->where('product_variant_id', $variant?->id)
+            ->when($warehouseId !== null, fn ($query) => $query->where('warehouse_id', $warehouseId))
             ->whereHas('warehouse', fn ($query) => $query->where('is_active', true))
             ->get()
             ->sortBy(fn (StockItem $item) => [
