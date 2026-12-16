@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import AppLogo from '@/components/app-logo';
 import AppearanceToggleTab from '@/components/appearance-tabs';
 import LanguageSwitcher from '@/components/language-switcher';
-import { NavMain } from '@/components/nav-main';
+import { NavMain, railWidth } from '@/components/nav-main';
 import {
     Sidebar,
     SidebarContent,
@@ -14,6 +14,7 @@ import {
     SidebarRail,
     useSidebar,
 } from '@/components/ui/sidebar';
+import { cn } from '@/lib/utils';
 import type { NavGroup, NavItem } from '@/types';
 
 /**
@@ -66,11 +67,16 @@ export function AppSidebar({
             className="border-r-0!"
         >
             {(isMobile || accountCard) && (
-                <SidebarHeader className="gap-0 p-0">
+                <SidebarHeader className="gap-0 overflow-x-clip p-0">
                     {isMobile && <MenuLogoRow href={home} />}
 
                     {accountCard && (
-                        <div className="border-b px-3 py-2.5 group-data-[collapsible=icon]:px-2">
+                        <div
+                            className={cn(
+                                'border-b px-3 py-2.5 transition-[padding] duration-200 ease-linear group-data-[collapsible=icon]:px-2',
+                                railWidth,
+                            )}
+                        >
                             <SidebarMenu>
                                 <SidebarMenuItem>{accountCard}</SidebarMenuItem>
                             </SidebarMenu>
@@ -79,13 +85,13 @@ export function AppSidebar({
                 </SidebarHeader>
             )}
 
-            <SidebarContent className="scrollbar-thin gap-5 py-4">
+            <SidebarContent className="scrollbar-thin gap-5 overflow-x-hidden py-4">
                 <NavMain groups={groups} />
             </SidebarContent>
 
             {/* Set apart by a hairline, as the menu's preferences are. */}
             {footer.length > 0 && (
-                <SidebarFooter className="border-t px-0 py-3">
+                <SidebarFooter className="overflow-x-clip border-t px-0 py-3">
                     <NavMain groups={[{ label: '', items: footer }]} />
                 </SidebarFooter>
             )}
