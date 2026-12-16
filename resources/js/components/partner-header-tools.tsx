@@ -263,15 +263,11 @@ function WalletEye() {
                     </p>
                     <div className="mt-1 min-h-7">
                         {loading && (
-                            <>
-                                <span className="sr-only">
-                                    {t('header.wallet.loading')}
-                                </span>
-                                <Bar
-                                    words={[5]}
-                                    className="text-2xl font-semibold max-sm:text-lg"
-                                />
-                            </>
+                            <Bar
+                                words={[5]}
+                                label={t('header.wallet.loading')}
+                                className="text-2xl font-semibold max-sm:text-lg"
+                            />
                         )}
                         {failed && (
                             <span className="text-danger text-sm">

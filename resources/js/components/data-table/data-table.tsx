@@ -69,9 +69,9 @@ const OWN_CHECKBOX_HIDES_OURS =
  *
  * Covers §33.6 in one place: search, filters, sorting, server-side pagination,
  * column visibility, bulk actions, export, and the empty, error, and
- * permission-denied states. While other rows are on their way the ones on screen
- * turn to bars where they stand ({@see useWaitingRows}). Building it once is what stops seventy screens from
- * each inventing their own half of it.
+ * permission-denied states. While other rows are on their way, the ones on screen
+ * turn to bars where they stand ({@see useWaitingRows}). Building it once is what
+ * stops seventy screens from each inventing their own half of it.
  *
  * Sorting, searching, and paging are all server round trips (§39). The component
  * holds one page of rows and never filters in the browser, because a browser

@@ -192,7 +192,10 @@ export default function CustomerHistoryDrawer({
                         ) : failed ? (
                             '—'
                         ) : (
-                            <Bar words={[5, 8]} />
+                            <Bar
+                                words={[5, 8]}
+                                label={t('fraud.history.loading')}
+                            />
                         )}
                     </SheetDescription>
                 </SheetHeader>

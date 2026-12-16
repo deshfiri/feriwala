@@ -241,7 +241,6 @@ return [
             'action' => 'Force delete permanently',
             'title' => 'Force delete :name?',
             'description' => 'Super Admin only. The Product is removed from every storefront, cart and vendor listing and then erased. Stock movements, orders, status history and audit records stay readable. This cannot be undone.',
-            'loading' => 'Checking what this affects…',
             'load_failed' => 'Could not load what this would affect. Close this and try again.',
             'reason_label' => 'Reason',
             'reason_help' => 'At least 10 characters. Recorded in the audit log.',

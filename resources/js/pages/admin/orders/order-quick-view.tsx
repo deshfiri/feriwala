@@ -265,7 +265,10 @@ export default function OrderQuickView({ orderId, onClose }: Props) {
                         ) : failed ? (
                             '—'
                         ) : (
-                            <Bar words={[5, 6, 4]} />
+                            <Bar
+                                words={[5, 6, 4]}
+                                label={t('orders.admin.quick_view.loading')}
+                            />
                         )}
                     </SheetDescription>
                 </SheetHeader>
