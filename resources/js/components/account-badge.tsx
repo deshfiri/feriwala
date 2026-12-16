@@ -1,6 +1,6 @@
 import { Building2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { SidebarMenuButton, useSidebar } from '@/components/ui/sidebar';
+import { SidebarMenuButton } from '@/components/ui/sidebar';
 import { useWorkingAccount } from '@/hooks/use-working-account';
 
 /**
@@ -11,10 +11,10 @@ import { useWorkingAccount } from '@/hooks/use-working-account';
  *
  * It is a label, not a control: there is nowhere for it to go, so it is not a
  * button, takes no place in the tab order, and is not what the slide-out
- * menu focuses as it opens. Collapsed to icons, the name moves into the
- * rail's tooltip rather than disappearing. On a phone the rail is a drawer at
- * full width, so the name always shows there whatever the desktop rail was
- * left as.
+ * menu focuses as it opens. Collapsed to icons, the name fades as the card
+ * narrows to its mark, and is in the rail's tooltip. On a phone the rail is a
+ * drawer at full width, so the name always shows there whatever the desktop
+ * rail was left as.
  */
 export function AccountCard({
     name,
@@ -26,30 +26,26 @@ export function AccountCard({
     /** The business's logo, or an icon standing in for it. */
     mark: ReactNode;
 }) {
-    const { state, isMobile } = useSidebar();
-
     return (
         <SidebarMenuButton
             asChild
             tooltip={{ children: name }}
-            className="bg-card hover:bg-card active:bg-card h-auto min-h-12 cursor-default gap-2.5 rounded-lg border px-2 py-1.5 shadow-xs group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:min-h-0 group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none"
+            className="bg-card hover:bg-card active:bg-card h-12 cursor-default gap-2.5 rounded-lg border px-2 py-1.5 shadow-xs transition-[width,height,padding,border-width,border-radius,background-color,box-shadow] duration-200 ease-linear group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none"
         >
             <div>
                 <div className="bg-background flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border">
                     {mark}
                 </div>
-                {state === 'expanded' || isMobile ? (
-                    <div className="grid min-w-0 flex-1 text-left leading-tight">
-                        <span className="text-foreground truncate text-sm font-semibold tracking-tight">
-                            {name}
+                <div className="grid min-w-0 flex-1 text-left leading-tight transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100">
+                    <span className="text-foreground truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:text-clip">
+                        {name}
+                    </span>
+                    {detail ? (
+                        <span className="text-muted-foreground truncate text-xs group-data-[collapsible=icon]:text-clip">
+                            {detail}
                         </span>
-                        {detail ? (
-                            <span className="text-muted-foreground truncate text-xs">
-                                {detail}
-                            </span>
-                        ) : null}
-                    </div>
-                ) : null}
+                    ) : null}
+                </div>
             </div>
         </SidebarMenuButton>
     );

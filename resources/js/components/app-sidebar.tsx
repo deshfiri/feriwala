@@ -70,7 +70,7 @@ export function AppSidebar({
                     {isMobile && <MenuLogoRow href={home} />}
 
                     {accountCard && (
-                        <div className="border-b px-3 py-2.5 group-data-[collapsible=icon]:px-2">
+                        <div className="border-b px-3 py-2.5 transition-[padding] duration-200 ease-linear group-data-[collapsible=icon]:px-2">
                             <SidebarMenu>
                                 <SidebarMenuItem>{accountCard}</SidebarMenuItem>
                             </SidebarMenu>
@@ -79,13 +79,13 @@ export function AppSidebar({
                 </SidebarHeader>
             )}
 
-            <SidebarContent className="scrollbar-thin gap-5 py-4">
+            <SidebarContent className="scrollbar-thin gap-5 overflow-x-hidden py-4">
                 <NavMain groups={groups} />
             </SidebarContent>
 
             {/* Set apart by a hairline, as the menu's preferences are. */}
             {footer.length > 0 && (
-                <SidebarFooter className="border-t px-0 py-3">
+                <SidebarFooter className="overflow-x-hidden border-t px-0 py-3">
                     <NavMain groups={[{ label: '', items: footer }]} />
                 </SidebarFooter>
             )}

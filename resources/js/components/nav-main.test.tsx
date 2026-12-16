@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Receipt } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -15,7 +15,7 @@ window.matchMedia = vi.fn().mockReturnValue({
     removeEventListener: vi.fn(),
 });
 
-const { SidebarMenu, SidebarProvider } =
+const { SidebarMenu, SidebarProvider, SidebarTrigger } =
     await import('@/components/ui/sidebar');
 const { NavMain } = await import('./nav-main');
 
@@ -299,5 +299,81 @@ describe('NavMain nested selection', () => {
         expect(document.querySelectorAll('[aria-current="page"]')).toHaveLength(
             1,
         );
+    });
+});
+
+describe('NavMain sections staying as they were left', () => {
+    const sections: NavGroup[] = [
+        {
+            label: 'Administration',
+            items: [
+                {
+                    title: 'Orders',
+                    href: '/orders',
+                    items: [{ title: 'All Orders', href: '/orders' }],
+                },
+                {
+                    title: 'Finance',
+                    href: '/payments',
+                    items: [{ title: 'Wallets', href: '/wallets' }],
+                },
+            ],
+        },
+    ];
+    const tree = () => (
+        <TooltipProvider>
+            <SidebarProvider>
+                <SidebarTrigger />
+                <SidebarMenu>
+                    <NavMain groups={sections} />
+                </SidebarMenu>
+            </SidebarProvider>
+        </TooltipProvider>
+    );
+    const row = (name: string) => screen.getByRole('button', { name });
+
+    it('keeps the same row and an opened section while the rail collapses and opens again', () => {
+        currentUrl = '/wallets';
+        render(tree());
+        fireEvent.click(row('Orders'));
+        const orders = row('Orders');
+        const toggle = document.querySelector<HTMLElement>(
+            '[data-sidebar="trigger"]',
+        )!;
+
+        fireEvent.click(toggle);
+        // Drawn again it would jump to its small size instead of moving to it.
+        expect(row('Orders')).toBe(orders);
+        expect(orders).toHaveAttribute('aria-haspopup', 'menu');
+        expect(orders).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(toggle);
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'true');
+        expect(row('Orders')).not.toHaveAttribute('aria-haspopup');
+        expect(
+            screen.getByRole('link', { name: 'All Orders' }),
+        ).toBeInTheDocument();
+    });
+
+    it('opens the section of a page reached from elsewhere, and shuts none', () => {
+        currentUrl = '/wallets';
+        const { rerender } = render(tree());
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'false');
+
+        currentUrl = '/orders';
+        rerender(tree());
+
+        expect(row('Orders')).toHaveAttribute('aria-expanded', 'true');
+        expect(row('Finance')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('gives the focus back to the row when the menu beside the rail closes', async () => {
+        currentUrl = '/wallets';
+        renderNav(sections, { collapsed: true });
+        fireEvent.keyDown(row('Orders'), { key: 'Enter' });
+        fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+        await waitFor(() => expect(row('Orders')).toHaveFocus());
     });
 });

@@ -1,6 +1,14 @@
 import { Link } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import {
+    createContext,
+    useContext,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type RefObject,
+} from 'react';
+import {
     Collapsible,
     CollapsibleContent,
     CollapsibleTrigger,
@@ -51,13 +59,39 @@ const badgeToneClasses: Record<NavBadgeTone, string> = {
 const thumbRow = 'in-data-[mobile=true]:h-11';
 
 /**
+ * How a row moves (Project Owner, 2026-12-17: "make the sidebar smooth, do not
+ * flicker"). It changes size with the rail, at the rail's own pace. Its colours
+ * fade in only under the pointer: which page is current changes at once, on the
+ * menu and the page together, since a fade there showed two menus half filled.
+ */
+const railPace = 'duration-200 ease-linear';
+
+const rowMotion = cn(
+    // Closing, a row narrows with the rail; opening, the rail uncovers it.
+    'transition-[height,padding] group-data-[collapsible=icon]:transition-[width,height,padding]',
+    'hover:not-data-[active=true]:transition-[height,padding,background-color,color]',
+    railPace,
+);
+
+/** What only the open rail shows: gone before a row is too narrow for it. */
+const fadesWithRail =
+    'transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100';
+
+/** A row's words. Cut clean, not to "Das…", while the rail closes over them. */
+const labelClasses = cn(
+    'truncate group-data-[collapsible=icon]:text-clip',
+    fadesWithRail,
+);
+
+/**
  * One row of the rail. Icons sit a step quieter than their labels, so the eye
  * reads the words down the column and the icons only take over once the rail is
  * collapsed to them.
  */
 const itemClasses = cn(
-    'text-sidebar-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium transition-colors',
+    'text-sidebar-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium',
     '[&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground',
+    rowMotion,
     thumbRow,
 );
 
@@ -91,7 +125,18 @@ const activeItemClasses = cn(
  * them, so the line never breaks; the curve meets the middle of a 32px row, or
  * of the slide-out menu's 44px one.
  */
-const branchClasses = 'mx-0 translate-x-0 gap-0 border-l-0 p-0';
+const branchClasses = cn(
+    'mx-0 translate-x-0 gap-0 border-l-0 p-0',
+    // It slides shut with the rail rather than vanishing as that begins.
+    'group-data-[collapsible=icon]:flex',
+);
+
+/**
+ * A section sliding open and shut. The little room at its sides and foot is for
+ * a row's focus ring, which the slide would otherwise cut.
+ */
+const slideClasses =
+    'data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up -mx-1 -mb-1 overflow-hidden px-1 pb-1';
 
 const branchItemClasses = cn(
     'relative pt-0.5 pl-4',
@@ -156,7 +201,9 @@ function NavLink({
                     onClick={closeOnPick}
                 >
                     {item.icon && <item.icon aria-hidden="true" />}
-                    <span>{titleCase(item.title)}</span>
+                    <span className={labelClasses}>
+                        {titleCase(item.title)}
+                    </span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
                 </Link>
             </SidebarMenuButton>
@@ -165,11 +212,48 @@ function NavLink({
 }
 
 /**
+ * Which sections were opened by hand, for as long as the menu is there, so one
+ * inside another is found as it was left.
+ */
+const OpenedSections = createContext<Map<string, boolean>>(new Map());
+
+/**
+ * Whether a section is open. One holding the page open now starts open, and
+ * opens when a page inside it is reached from anywhere else; it is never shut
+ * for the person.
+ */
+function useSection(
+    key: string,
+    holding: boolean,
+): [boolean, (open: boolean) => void] {
+    const opened = useContext(OpenedSections);
+    const [open, setOpen] = useState(holding || opened.get(key) === true);
+    const [held, setHeld] = useState(holding);
+
+    if (held !== holding) {
+        setHeld(holding);
+
+        if (holding) {
+            setOpen(true);
+        }
+    }
+
+    return [
+        open,
+        (next) => {
+            opened.set(key, next);
+            setOpen(next);
+        },
+    ];
+}
+
+/**
  * A navigation entry that owns children.
  *
- * The parent's own `href` still navigates — the chevron expands, the label goes
- * somewhere. A group that can only be opened is a dead end for anyone driving
- * the sidebar from the keyboard.
+ * Its row unfolds its pages below it. Collapsed to icons there is no room for
+ * that, so they open beside the rail instead ({@link NavFlyout}). It is the same
+ * row either way, so it moves with the rail instead of being drawn again, and a
+ * section left open is open when the rail is.
  */
 function NavBranch({
     item,
@@ -185,55 +269,60 @@ function NavBranch({
         isCurrentOrParentUrl(item.href) ||
         children.some((child) => holdsPage(child, isCurrentUrl));
     const { state, isMobile } = useSidebar();
+    const collapsed = state === 'collapsed' && !isMobile;
+    const [open, setOpen] = useSection(item.title, holdsCurrentPage);
+    const [flyoutOpen, setFlyoutOpen] = useState(false);
+    const row = useRef<HTMLButtonElement>(null);
+    const unfolded = open && !collapsed;
 
-    // Collapsed to icons there is no room to unfold a section, so its pages
-    // open beside the rail instead.
-    if (state === 'collapsed' && !isMobile) {
-        return (
-            <NavFlyout
-                item={item}
-                holdsCurrentPage={holdsCurrentPage}
-                isCurrentUrl={isCurrentUrl}
-            />
-        );
-    }
+    const openFlyoutByKey = (event: KeyboardEvent) => {
+        if (collapsed && ['Enter', ' ', 'ArrowDown'].includes(event.key)) {
+            event.preventDefault();
+            setFlyoutOpen(true);
+        }
+    };
 
     return (
-        <Collapsible
-            asChild
-            className="group/collapsible"
-            defaultOpen={holdsCurrentPage}
-        >
+        <Collapsible asChild open={unfolded}>
             <SidebarMenuItem>
-                <CollapsibleTrigger asChild>
-                    <SidebarMenuButton
-                        className={cn(itemClasses, activeItemClasses)}
-                        isActive={holdsCurrentPage}
-                        tooltip={{ children: item.title }}
-                    >
-                        {item.icon && <item.icon aria-hidden="true" />}
-                        <span>{titleCase(item.title)}</span>
-                        {item.badge && <NavBadgePill badge={item.badge} />}
-                        <ChevronRight
-                            aria-hidden="true"
-                            className={cn(
-                                'ml-auto size-4 shrink-0 transition-transform duration-200',
-                                'group-data-[state=open]/collapsible:rotate-90',
-                                item.badge && 'ml-1',
-                            )}
-                        />
-                    </SidebarMenuButton>
-                </CollapsibleTrigger>
+                <SidebarMenuButton
+                    ref={row}
+                    className={cn(itemClasses, activeItemClasses)}
+                    isActive={holdsCurrentPage}
+                    tooltip={{ children: item.title }}
+                    data-state={unfolded ? 'open' : 'closed'}
+                    aria-haspopup={collapsed ? 'menu' : undefined}
+                    aria-expanded={collapsed ? flyoutOpen : open}
+                    onClick={() =>
+                        collapsed ? setFlyoutOpen(true) : setOpen(!open)
+                    }
+                    onKeyDown={openFlyoutByKey}
+                >
+                    {item.icon && <item.icon aria-hidden="true" />}
+                    <span className={labelClasses}>
+                        {titleCase(item.title)}
+                    </span>
+                    {item.badge && <NavBadgePill badge={item.badge} />}
+                    <NavChevron
+                        open={unfolded}
+                        className={cn(fadesWithRail, item.badge && 'ml-1')}
+                    />
+                </SidebarMenuButton>
 
-                <CollapsibleContent>
+                <CollapsibleContent className={slideClasses}>
                     {/* The line starts under the middle of the menu's icon. */}
                     <SidebarMenuSub
-                        className={cn(branchClasses, 'ml-[1.09375rem]')}
+                        className={cn(
+                            branchClasses,
+                            fadesWithRail,
+                            'ml-[1.09375rem]',
+                        )}
                     >
                         {children.map((child) =>
                             child.items && child.items.length > 0 ? (
                                 <NavSubBranch
                                     key={child.title}
+                                    parent={item.title}
                                     item={child}
                                     isCurrentUrl={isCurrentUrl}
                                 />
@@ -247,8 +336,39 @@ function NavBranch({
                         )}
                     </SidebarMenuSub>
                 </CollapsibleContent>
+
+                {collapsed && (
+                    <NavFlyout
+                        item={item}
+                        open={flyoutOpen}
+                        onOpenChange={setFlyoutOpen}
+                        row={row}
+                        isCurrentUrl={isCurrentUrl}
+                    />
+                )}
             </SidebarMenuItem>
         </Collapsible>
+    );
+}
+
+/** The arrow at the end of a section's row, turned down while it is open. */
+function NavChevron({
+    open,
+    className,
+}: {
+    open: boolean;
+    className?: string;
+}) {
+    return (
+        <ChevronRight
+            aria-hidden="true"
+            className={cn(
+                'ml-auto size-4 shrink-0',
+                className,
+                'transition-[rotate,opacity] duration-200',
+                open && 'rotate-90',
+            )}
+        />
     );
 }
 
@@ -260,6 +380,12 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
     );
 }
 
+/** The same motion as a main row's, and a sub-row slides away with its section. */
+const subRowMotion = cn(
+    'group-data-[collapsible=icon]:flex',
+    'hover:not-data-[active=true]:transition-colors hover:not-data-[active=true]:duration-200',
+);
+
 /*
  * A page inside a section is the same solid brand block as a top-level page,
  * and the main menu holding it stays filled too, so the rail always says both
@@ -267,6 +393,7 @@ function holdsPage(item: NavItem, isCurrentUrl: IsCurrentUrlFn): boolean {
  */
 const subButtonClasses = cn(
     'text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground data-[active=true]:active:bg-nav-active data-[active=true]:active:text-nav-active-foreground h-8 translate-x-0 rounded-lg px-2.5 data-[active=true]:font-semibold',
+    subRowMotion,
     thumbRow,
 );
 
@@ -311,40 +438,39 @@ function NavSubLink({
  * on its own, and starts open when the page open now is inside it.
  */
 function NavSubBranch({
+    parent,
     item,
     isCurrentUrl,
 }: {
+    parent: string;
     item: NavItem;
     isCurrentUrl: IsCurrentUrlFn;
 }) {
     const holding = holdsPage(item, isCurrentUrl);
+    const [open, setOpen] = useSection(`${parent}/${item.title}`, holding);
 
     return (
-        <Collapsible
-            asChild
-            className="group/subcollapsible"
-            defaultOpen={holding}
-        >
+        <Collapsible asChild open={open} onOpenChange={setOpen}>
             <SidebarMenuSubItem className={branchItemClasses}>
                 <CollapsibleTrigger asChild>
                     <SidebarMenuSubButton
                         asChild
                         className={cn(
                             'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 w-full translate-x-0 cursor-pointer rounded-lg px-2.5',
+                            subRowMotion,
                             thumbRow,
                             holding && holdingClasses,
                         )}
                     >
                         <button type="button">
-                            <span>{titleCase(item.title)}</span>
-                            <ChevronRight
-                                aria-hidden="true"
-                                className="ml-auto size-4 shrink-0 transition-transform duration-200 group-data-[state=open]/subcollapsible:rotate-90"
-                            />
+                            <span className="truncate">
+                                {titleCase(item.title)}
+                            </span>
+                            <NavChevron open={open} />
                         </button>
                     </SidebarMenuSubButton>
                 </CollapsibleTrigger>
-                <CollapsibleContent>
+                <CollapsibleContent className={slideClasses}>
                     <SidebarMenuSub className={cn(branchClasses, 'ml-4')}>
                         {(item.items ?? []).map((child) => (
                             <NavSubLink
@@ -368,11 +494,16 @@ function NavSubBranch({
  */
 function NavFlyout({
     item,
-    holdsCurrentPage,
+    open,
+    onOpenChange,
+    row,
     isCurrentUrl,
 }: {
     item: NavItem;
-    holdsCurrentPage: boolean;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    /** The section's own row, which opens it and takes the focus back. */
+    row: RefObject<HTMLButtonElement | null>;
     isCurrentUrl: IsCurrentUrlFn;
 }) {
     const page = (child: NavItem) => {
@@ -401,51 +532,58 @@ function NavFlyout({
     };
 
     return (
-        <SidebarMenuItem>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <SidebarMenuButton
-                        className={cn(itemClasses, activeItemClasses)}
-                        isActive={holdsCurrentPage}
-                        tooltip={{ children: item.title }}
-                    >
-                        {item.icon && <item.icon aria-hidden="true" />}
-                        <span>{titleCase(item.title)}</span>
-                    </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                    side="right"
-                    align="start"
-                    sideOffset={8}
-                    className="max-h-[80vh] min-w-56 overflow-y-auto"
-                >
-                    <DropdownMenuLabel>
-                        {titleCase(item.title)}
-                    </DropdownMenuLabel>
-                    <div className="ml-4">
-                        {(item.items ?? []).map((child) =>
-                            child.items && child.items.length > 0 ? (
-                                <DropdownMenuGroup
-                                    key={child.title}
-                                    className={branchItemClasses}
-                                >
-                                    <DropdownMenuLabel className="text-muted-foreground flex h-8 items-center px-2.5 text-xs font-semibold">
-                                        {titleCase(child.title)}
-                                    </DropdownMenuLabel>
-                                    <div className="ml-4">
-                                        {child.items.map(page)}
-                                    </div>
-                                </DropdownMenuGroup>
-                            ) : (
-                                page(child)
-                            ),
-                        )}
-                    </div>
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </SidebarMenuItem>
+        <DropdownMenu open={open} onOpenChange={onOpenChange}>
+            {/* Only where it opens from: the row itself is what is pressed. */}
+            <DropdownMenuTrigger asChild>
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+                side="right"
+                align="start"
+                sideOffset={8}
+                aria-label={titleCase(item.title)}
+                aria-labelledby={undefined}
+                className="max-h-[80vh] min-w-56 overflow-y-auto"
+                onCloseAutoFocus={(event) => {
+                    event.preventDefault();
+                    row.current?.focus({ preventScroll: true });
+                }}
+            >
+                <DropdownMenuLabel>{titleCase(item.title)}</DropdownMenuLabel>
+                <div className="ml-4">
+                    {(item.items ?? []).map((child) =>
+                        child.items && child.items.length > 0 ? (
+                            <DropdownMenuGroup
+                                key={child.title}
+                                className={branchItemClasses}
+                            >
+                                <DropdownMenuLabel className="text-muted-foreground flex h-8 items-center px-2.5 text-xs font-semibold">
+                                    {titleCase(child.title)}
+                                </DropdownMenuLabel>
+                                <div className="ml-4">
+                                    {child.items.map(page)}
+                                </div>
+                            </DropdownMenuGroup>
+                        ) : (
+                            page(child)
+                        ),
+                    )}
+                </div>
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
+
+/**
+ * The rows are as wide as the open rail whatever else happens: a scroll bar
+ * appearing when a section opens lies over the rail's edge instead of pushing
+ * them in, and they are uncovered as the rail opens instead of stretching.
+ */
+const railWidth =
+    'not-in-data-[mobile=true]:min-w-(--sidebar-width) group-data-[collapsible=icon]:min-w-0!';
 
 /**
  * Sectioned sidebar navigation (§33.2).
@@ -458,15 +596,20 @@ function NavFlyout({
  */
 export function NavMain({ groups }: { groups: NavGroup[] }) {
     const { isCurrentUrl, isCurrentOrParentUrl } = useCurrentUrl();
+    const [opened] = useState(() => new Map<string, boolean>());
 
     return (
-        <>
+        <OpenedSections value={opened}>
             {groups
                 .filter((group) => group.items.length > 0)
                 .map((group) => (
                     <SidebarGroup
                         key={group.label}
-                        className="px-3 py-0 group-data-[collapsible=icon]:px-2"
+                        className={cn(
+                            'px-3 py-0 transition-[padding] group-data-[collapsible=icon]:px-2',
+                            railPace,
+                            railWidth,
+                        )}
                     >
                         {/* A group without a label (the sidebar's foot) shows none. */}
                         {group.label !== '' && (
@@ -497,6 +640,6 @@ export function NavMain({ groups }: { groups: NavGroup[] }) {
                         </SidebarMenu>
                     </SidebarGroup>
                 ))}
-        </>
+        </OpenedSections>
     );
 }
