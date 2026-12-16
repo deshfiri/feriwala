@@ -2,11 +2,18 @@
 
 namespace App\Domain\Storage;
 
+use App\Domain\Storage\Data\DirectUpload;
 use App\Domain\Storage\Enums\StorageVisibility;
+use App\Domain\Storage\Exceptions\FileStorageNotReady;
 use App\Domain\Storage\Models\StoredFile;
 use App\Integrations\Storage\R2Manager;
+use Aws\S3\Exception\S3Exception;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Http\UploadedFile;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -21,6 +28,9 @@ use Throwable;
  * Deliberately does not migrate anything already written to the disk it is
  * no longer resolving to -- a file stored locally before R2 was switched on
  * stays on the local disk until the migration command (Commit 5) moves it.
+ *
+ * Every file is written through {@see keep()}, the one place that decides where
+ * a file may be kept: on the live site R2, or nowhere (D73).
  */
 class ManagedStorage
 {
@@ -60,6 +70,94 @@ class ManagedStorage
     public function diskNameForLocal(string $localDiskName): string
     {
         return $this->r2Settings->isAvailable() ? 'r2' : $localDiskName;
+    }
+
+    /**
+     * Keep a file, and say on which disk it now is.
+     *
+     * On the live site that is Cloudflare R2 or nowhere (`uploads.r2_only`): a
+     * server's own disk is not a place uploads may pile up on unseen because
+     * somebody switched R2 off. A file the browser already put in the bucket is
+     * moved to its place inside it, not sent a second time.
+     *
+     * @param  UploadedFile|string  $file  the upload, or the bytes to keep
+     * @param  string  $localDisk  where it goes on a machine without R2
+     *
+     * @throws FileStorageNotReady
+     */
+    public function keep(UploadedFile|string $file, string $path, string $localDisk): string
+    {
+        $this->ensureCanKeep();
+
+        if (! $this->r2Settings->isAvailable()) {
+            $this->write($this->filesystem->disk($localDisk), $path, $file);
+
+            return $localDisk;
+        }
+
+        $r2 = $this->resolveNamedDisk('r2');
+
+        if (! ($file instanceof DirectUpload && $this->moveWithin($file, $path))) {
+            $this->write($r2, $path, $file);
+        }
+
+        return 'r2';
+    }
+
+    /**
+     * Refuse now, before anything is changed for a file there is nowhere to keep.
+     *
+     * @throws FileStorageNotReady
+     */
+    public function ensureCanKeep(): void
+    {
+        if (! $this->r2Settings->isAvailable() && (bool) config('uploads.r2_only')) {
+            throw new FileStorageNotReady;
+        }
+    }
+
+    /**
+     * Copy a file the browser put in the bucket to where it is kept: the version
+     * that was checked, and no other. False when it has been replaced since, or R2
+     * would not, and the bytes that were checked are then written instead.
+     */
+    public function moveWithin(DirectUpload $file, string $path): bool
+    {
+        $r2 = $this->resolveNamedDisk('r2');
+
+        // A folder standing in for the bucket, on a machine without R2.
+        if (! $r2 instanceof AwsS3V3Adapter) {
+            return $file->version === md5((string) $r2->get($file->key)) && (bool) $r2->copy($file->key, $path);
+        }
+
+        try {
+            return $this->r2->copyVersion($this->r2Settings->toR2ManagerCredentials(), $file->key, $file->version, $path, (string) $file->getMimeType());
+        } catch (Throwable $exception) {
+            // Without R2's own words: they name the place the file is about to have.
+            report(new RuntimeException('Copying an upload inside R2 failed: '.class_basename($exception).($exception instanceof S3Exception ? " {$exception->getStatusCode()} {$exception->getAwsErrorCode()}" : '')));
+
+            return false;
+        }
+    }
+
+    /** An upload is passed on as it is read, never held whole: a video may be large. */
+    protected function write(Filesystem $disk, string $path, UploadedFile|string $file): void
+    {
+        if (is_string($file)) {
+            $disk->put($path, $file);
+
+            return;
+        }
+
+        $bytes = Utils::tryFopen((string) $file->getRealPath(), 'rb');
+
+        try {
+            $disk->put($path, $bytes, ['ContentType' => (string) $file->getMimeType()]);
+        } finally {
+            if (is_resource($bytes)) {
+                fclose($bytes);
+            }
+        }
     }
 
     /**

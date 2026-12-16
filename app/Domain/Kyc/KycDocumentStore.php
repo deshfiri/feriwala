@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * eventually be called from a template, and §7.5 forbids these files ever being
  * reachable without an authorisation check.
  *
- * Resolves through {@see ManagedStorage::diskForLocal()}: moves to Cloudflare
+ * Kept through {@see ManagedStorage::keep()}: moves to Cloudflare
  * R2 the moment that is configured, but keeps landing on the dedicated `kyc`
  * disk (never the generic shared `private` one) while R2 is off, so existing
  * rows and app-level encryption are untouched. R2 or not, the bytes written
@@ -99,11 +99,11 @@ class KycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'kyc_document_type_id' => $type->id,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => $mime,
@@ -141,12 +141,12 @@ class KycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'kyc_document_type_id' => $type?->id,
             'slot_key' => $slotKey,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => (string) $file->getMimeType(),

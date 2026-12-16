@@ -53,6 +53,7 @@ Route::post('websites/{website}/status', [AdminWebsiteController::class, 'update
 // Staff may set a partner's logo and banner too (`website.edit`).
 Route::post('websites/{website}/images/{asset}', [AdminWebsiteController::class, 'updateImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.images.update');
 Route::delete('websites/{website}/images/{asset}', [AdminWebsiteController::class, 'destroyImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
@@ -157,15 +158,18 @@ Route::delete('websites/{website}/settings/labels/{label}', [AdminWebsiteHomeCon
 Route::put('websites/{website}/products/{selection}/labels', [AdminWebsiteHomeController::class, 'updateProductLabels'])
     ->name('websites.products.labels.update');
 Route::post('websites/{website}/settings/slides', [AdminWebsiteSettingsController::class, 'storeSlide'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.slides.store');
 Route::post('websites/{website}/settings/slides/order', [AdminWebsiteSettingsController::class, 'reorderSlides'])
     ->name('websites.settings.slides.reorder');
 Route::post('websites/{website}/settings/slides/{slide}', [AdminWebsiteSettingsController::class, 'updateSlide'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.slides.update');
 Route::delete('websites/{website}/settings/slides/{slide}', [AdminWebsiteSettingsController::class, 'destroySlide'])
     ->name('websites.settings.slides.destroy');
 Route::post('websites/{website}/settings/{asset}', [AdminWebsiteSettingsController::class, 'updateImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.image.update');
 Route::delete('websites/{website}/settings/{asset}', [AdminWebsiteSettingsController::class, 'destroyImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])

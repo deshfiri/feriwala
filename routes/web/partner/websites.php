@@ -100,15 +100,18 @@ Route::delete('websites/{website}/settings/labels/{label}', [WebsiteHomeControll
 Route::put('websites/{website}/products/{selection}/labels', [WebsiteHomeController::class, 'updateProductLabels'])
     ->name('websites.products.labels.update');
 Route::post('websites/{website}/settings/slides', [WebsiteSettingsController::class, 'storeSlide'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.slides.store');
 Route::post('websites/{website}/settings/slides/order', [WebsiteSettingsController::class, 'reorderSlides'])
     ->name('websites.settings.slides.reorder');
 Route::post('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'updateSlide'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.slides.update');
 Route::delete('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'destroySlide'])
     ->name('websites.settings.slides.destroy');
 Route::post('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'updateImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
+    ->middleware('direct-uploads:5,1,image')
     ->name('websites.settings.image.update');
 Route::delete('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'destroyImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])

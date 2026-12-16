@@ -25,6 +25,9 @@ use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
+use App\Domain\Storage\Actions\CheckDirectUploads;
+use App\Domain\Storage\DirectUploads;
+use App\Domain\Storage\R2StorageSettings;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
@@ -627,6 +630,25 @@ Schedule::call(fn () => app(ForgetOldRiskData::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Forget fraud protection data past its retention (D47)');
+
+// Files sent to R2 for a form that was never sent (D73).
+Schedule::call(fn () => app(DirectUploads::class)->sweep())
+    ->hourlyAt(20)
+    ->name('uploads:sweep')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Delete files sent to Cloudflare R2 that no form ever claimed (D73)');
+
+// Whether browsers can send files straight to R2 (D73): every hour while they
+// cannot, because the rule may have been added or R2 could not be reached the last
+// time; and once a day while they can, because somebody may change the bucket.
+Schedule::call(fn () => app(CheckDirectUploads::class)->handle())
+    ->name('uploads:check')
+    ->hourlyAt(40)
+    ->when(fn () => app(R2StorageSettings::class)->isAvailable() && (! app(DirectUploads::class)->isReady() || now()->hour === 4))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('See whether browsers can send files straight to Cloudflare R2 (D73)');
 
 // Error reports are kept 90 days: long enough to answer anyone quoting a reference.
 Schedule::command('model:prune', ['--model' => [ErrorReport::class]])

@@ -3,6 +3,7 @@
 namespace App\Domain\Kyc\Batch;
 
 use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Storage\ManagedStorage;
 use Illuminate\Http\UploadedFile;
 use Symfony\Component\Mime\MimeTypes;
 
@@ -46,6 +47,10 @@ final class RecordKycEvidence
         }
 
         $this->guardFile($slotDefinition, $file);
+
+        // The document it replaces goes first, so there must be somewhere to keep
+        // this one before anything is let go (D73).
+        app(ManagedStorage::class)->ensureCanKeep();
 
         $this->select($round, $definition, $requirement);
 

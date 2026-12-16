@@ -70,6 +70,7 @@ Route::post('vendor-listings/{listing}/decision', [SupplierListingController::cl
 
 // The listing-lot review queue (Supplier Bulk Product Listing batch).
 Route::get('vendor-listing-lots', [SupplierListingLotReviewController::class, 'index'])->name('supplier-listing-lots.index');
+Route::get('vendor-listing-lots/pictures/{media}', [SupplierListingLotReviewController::class, 'picture'])->name('supplier-listing-lots.picture');
 Route::get('vendor-listing-lots/{lot}', [SupplierListingLotReviewController::class, 'show'])->name('supplier-listing-lots.show');
 Route::post('vendor-listing-lots/{lot}/decision', [SupplierListingLotReviewController::class, 'decide'])
     ->name('supplier-listing-lots.decision.store');

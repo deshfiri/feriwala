@@ -146,6 +146,26 @@ describe('a Partner', function () {
         expect(KycDocument::query()->sole()->slot_key)->toBe('front');
     });
 
+    it('keeps the document somebody already sent while there is nowhere to keep another (D73)', function () {
+        $this->actingAs($this->applicant)->get(route('kyc.create'));
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), ['requirement' => 'national_id', 'slot' => 'front', 'file' => applicantFlowImage('front.jpg')]);
+        $kept = KycDocument::query()->sole();
+
+        // The live site, with Cloudflare R2 switched off.
+        config()->set(['uploads.r2_only' => true, 'app.debug' => false]);
+
+        // The same slot again, and then another way of proving the same thing,
+        // which lets go of the first.
+        foreach ([['national_id', 'front'], ['passport', 'bio_page']] as [$requirement, $slot]) {
+            $this->actingAs($this->applicant)
+                ->post(route('kyc.evidence.file'), ['requirement' => $requirement, 'slot' => $slot, 'file' => applicantFlowImage('newer.jpg')])
+                ->assertStatus(422);
+        }
+
+        expect(KycDocument::query()->sole()->is($kept))->toBeTrue()
+            ->and(Storage::disk('kyc')->allFiles())->toHaveCount(1);
+    });
+
     it('takes a typed value, shows it masked, and never echoes it back in full', function () {
         $this->actingAs($this->applicant)->get(route('kyc.create'));
 

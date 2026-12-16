@@ -7,9 +7,11 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Sourcing\Queries\ProductLinkSummaries;
+use App\Domain\Storage\ManagedStorage;
 use App\Domain\Supplier\Actions\DecideSupplierListingLot;
 use App\Domain\Supplier\Actions\MatchSupplierListingItemToVariant;
 use App\Domain\Supplier\Enums\LotStatus;
+use App\Domain\Supplier\Models\SupplierListingMedia;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierProductListingItem;
 use App\Domain\Supplier\Models\SupplierProductListingLot;
@@ -27,6 +29,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Staff review of a Supplier's listing lot (Supplier Bulk Product Listing
@@ -112,7 +115,7 @@ class SupplierListingLotReviewController extends Controller
                         ? null
                         : app(ProductLinkSummaries::class)->one($entry->connectedProduct),
                     'primary_media_url' => $entry->primaryMedia() !== null
-                        ? route('supplier.listings.media.download', $entry->primaryMedia()->public_id)
+                        ? route('admin.supplier-listing-lots.picture', $entry->primaryMedia()->public_id)
                         : null,
                     'items' => $entry->items->map(fn (SupplierProductListingItem $item) => [
                         'id' => $item->public_id,
@@ -244,5 +247,22 @@ class SupplierListingLotReviewController extends Controller
         ));
 
         return back();
+    }
+
+    /**
+     * A vendor's picture, for the staff who review the listing. The vendor's own
+     * address for it asks for the vendor, so staff saw no picture at all.
+     */
+    public function picture(string $media, ManagedStorage $storage): SymfonyResponse
+    {
+        Gate::authorize('viewAny', SupplierProductListingLot::class);
+
+        $picture = SupplierListingMedia::query()->where('public_id', $media)->firstOrFail();
+
+        return $storage->resolveNamedDisk($picture->disk)->response($picture->path, null, [
+            'Content-Type' => $picture->mime_type,
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 }

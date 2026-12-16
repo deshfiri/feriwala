@@ -26,7 +26,7 @@ use Symfony\Component\Mime\MimeTypes;
  *   - encrypted at rest
  *   - no method anywhere returns a public URL
  *
- * Resolves through {@see ManagedStorage::diskForLocal()}: moves to Cloudflare
+ * Kept through {@see ManagedStorage::keep()}: moves to Cloudflare
  * R2 the moment that is configured, but keeps landing on the dedicated `kyc`
  * disk while R2 is off.
  */
@@ -109,11 +109,11 @@ class SupplierKycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'document_type' => $requirement->key,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => $mime,
@@ -149,12 +149,12 @@ class SupplierKycDocumentStore
             bin2hex(random_bytes(16)),
         );
 
-        $this->storage->diskForLocal(self::DISK)->put($path, encrypt($contents));
+        $disk = $this->storage->keep(encrypt($contents), $path, self::DISK);
 
         return $submission->documents()->create([
             'document_type' => $requirementKey,
             'slot_key' => $slotKey,
-            'disk' => $this->storage->diskNameForLocal(self::DISK),
+            'disk' => $disk,
             'path' => $path,
             'original_name' => $file->getClientOriginalName(),
             'mime_type' => (string) $file->getMimeType(),

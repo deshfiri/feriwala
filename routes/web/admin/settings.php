@@ -101,6 +101,7 @@ Route::delete('settings/branding/background', [BrandingController::class, 'destr
     ->name('branding.background.destroy');
 Route::post('settings/branding/{asset}', [BrandingController::class, 'update'])
     ->whereIn('asset', ['logo', 'favicon'])
+    ->middleware('direct-uploads:5,1,file')
     ->name('branding.update');
 Route::delete('settings/branding/{asset}', [BrandingController::class, 'destroy'])
     ->whereIn('asset', ['logo', 'favicon'])
