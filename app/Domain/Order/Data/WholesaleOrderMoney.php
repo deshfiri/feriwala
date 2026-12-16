@@ -6,7 +6,7 @@ use App\Support\Money\Money;
 
 /**
  * Where a wholesale order's money stands, and what a new total would mean for
- * it (D70). Worked out from the order's payments and their refunds, never from
+ * it (D71). Worked out from the order's payments and their refunds, never from
  * a figure kept on the order.
  */
 final readonly class WholesaleOrderMoney

@@ -7,7 +7,7 @@ import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/partner-payables';
 
-/** One Partner's payable in full (D71). */
+/** One Partner's payable in full (D72). */
 export default function AdminPartnerPayable({
     payable,
 }: {

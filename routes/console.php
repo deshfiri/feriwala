@@ -305,7 +305,7 @@ Schedule::call(fn () => app(ExpireUnpaidOrders::class)->handle())
     ->description('Confirm or cancel wholesale orders waiting for payment (§14, §19.1)');
 
 /*
- * Changes to paid wholesale orders that wait for money (D70).
+ * Changes to paid wholesale orders that wait for money (D71).
  *
  * First the ones whose payment arrived and whose settlement stopped before them:
  * made now, or the money given back. Then the ones nobody paid for in time: let
@@ -320,7 +320,7 @@ Schedule::call(function () {
     ->everyMinute()
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Finish paid wholesale order changes and let go of those nobody paid for (D70)');
+    ->description('Finish paid wholesale order changes and let go of those nobody paid for (D71)');
 
 /*
  * Cash-on-delivery orders nobody confirmed (contract §6.1.2, P6-10).

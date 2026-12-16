@@ -12,6 +12,7 @@ use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Feedback\BulkActionToast;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -145,12 +146,19 @@ class SupplierPayableController extends Controller
 
         $results = $bulk->handle($payables, $user->id);
 
+        $refused = array_values(array_filter($results, fn (array $result) => ! $result['ok']));
+        $already = count(array_filter($results, fn (array $result) => $result['already']));
+
+        Inertia::flash('toast', BulkActionToast::make(
+            'supplier.admin.payables.bulk_settled',
+            count($results) - count($refused) - $already,
+            $already,
+            array_map(fn (array $result) => ['name' => $result['reference'], 'reason' => (string) $result['message']], $refused),
+        ));
+
         return back()->with('bulk_result', [
-            'succeeded' => count(array_filter($results, fn (array $result) => $result['ok'])),
-            'refused' => array_values(array_map(
-                fn (array $result) => ['reference' => $result['reference'], 'reason' => $result['message']],
-                array_filter($results, fn (array $result) => ! $result['ok']),
-            )),
+            'succeeded' => count($results) - count($refused),
+            'refused' => array_map(fn (array $result) => ['reference' => $result['reference'], 'reason' => $result['message']], $refused),
         ]);
     }
 

@@ -18,7 +18,7 @@ use Illuminate\Log\LogManager;
 use Throwable;
 
 /**
- * Apply a change that was waiting for money, once the money is there (D70).
+ * Apply a change that was waiting for money, once the money is there (D71).
  *
  * Everything is checked again from the beginning by {@see AmendWholesaleOrder}:
  * the order's revision, its step, the stock, the prices and the wallet. And it

@@ -28,7 +28,7 @@ use Throwable;
 
 /**
  * What a change to a paid wholesale order comes to, worked out on the server
- * from what was asked (D70). Reads only.
+ * from what was asked (D71). Reads only.
  *
  *   - **Units already bought keep the price they were bought at.** Taking some
  *     away takes away exactly what was paid for them, their share of the order

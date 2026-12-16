@@ -7,7 +7,7 @@ use App\Support\Status\HasTranslatedLabel;
 
 /**
  * Where a change a business asked for, and could not pay from its wallet at
- * once, stands (D70). Until it is applied nothing on the order has moved.
+ * once, stands (D71). Until it is applied nothing on the order has moved.
  */
 enum WholesaleChangeStatus: string implements TransitionableState
 {

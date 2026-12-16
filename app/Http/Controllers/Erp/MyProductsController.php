@@ -9,10 +9,11 @@ use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Queries\MyProductsOverview;
-use App\Domain\Wallet\WalletPaymentMethod;
+use App\Domain\Wholesale\Actions\UseSavedAddressForCheckout;
+use App\Domain\Wholesale\Queries\PaymentMethodChoices;
 use App\Http\Controllers\Controller;
-use App\Integrations\Payment\PaymentGatewayManager;
 use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,7 +33,8 @@ class MyProductsController extends Controller
 
     public function __construct(
         protected MyProductsOverview $overview,
-        protected PaymentGatewayManager $gateways,
+        protected PaymentMethodChoices $paymentChoices,
+        protected UseSavedAddressForCheckout $addresses,
     ) {}
 
     public function index(Request $request): Response
@@ -52,22 +54,11 @@ class MyProductsController extends Controller
                     ->orderByDesc('is_default')
                     ->orderBy('id')
                     ->get()
-                    ->map(fn (SharedAddress $address) => [
-                        'id' => $address->public_id,
-                        'label' => $address->contact_name.' · '.$address->detailed_address.(($place = $address->location_snapshot['district']['en'] ?? null) ? ', '.$place : ''),
-                        'is_default' => $address->is_default,
-                        // An address saved before areas cannot be priced; it says so when chosen.
-                        'has_area' => $address->area_id !== null,
-                    ])
+                    ->map($this->addresses->cardFor(...))
                     ->values()
                     ->all(),
-                'payment_methods' => [
-                    ...array_map(fn (string $name) => [
-                        'name' => $name,
-                        'label' => is_string($label = config("payment.gateways.{$name}.label")) && $label !== '' ? $label : $name,
-                    ], $this->gateways->availableFor(Currency::base())),
-                    ['name' => WalletPaymentMethod::NAME, 'label' => WalletPaymentMethod::label()],
-                ],
+                // With the wallet's balance, before there is a charge to pay from it.
+                'payment_methods' => $this->paymentChoices->for($account, Money::zero(Currency::base())),
             ],
         ]);
     }

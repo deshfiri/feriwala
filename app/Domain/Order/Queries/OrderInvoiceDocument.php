@@ -72,7 +72,7 @@ class OrderInvoiceDocument
                 'cod_fee' => $order->cod_fee->isPositive() ? $order->cod_fee->format() : null,
             ], fn (?string $value) => $value !== null),
             'total' => $order->total->format(),
-            // One additional charge on a wholesale order, by the name Banij gave it (D70).
+            // One additional charge on a wholesale order, by the name Banij gave it (D71).
             'extra_charge' => $order->extra_charge?->isPositive() === true
                 ? ['label' => (string) $order->extra_charge_label, 'amount' => $order->extra_charge->format()]
                 : null,

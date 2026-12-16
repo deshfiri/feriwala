@@ -40,7 +40,7 @@ export type StorefrontProfitSummary = {
     released_at: string | null;
     reported_only: boolean;
     payment_method?: 'cod' | 'online';
-    /** What the sale left owing, below its wholesale price (D71). */
+    /** What the sale left owing, below its wholesale price (D72). */
     payable?: {
         id: string;
         reference: string;

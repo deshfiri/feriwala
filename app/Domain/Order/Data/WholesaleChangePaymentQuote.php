@@ -11,7 +11,7 @@ use App\Support\Money\Money;
 
 /**
  * What a change added to a paid wholesale order, as the payment and the invoice
- * for the difference carry it (D70): a line for each thing that went up, and
+ * for the difference carry it (D71): a line for each thing that went up, and
  * everything that went down in the same change taken off in one. It always
  * comes to exactly what is being paid.
  */

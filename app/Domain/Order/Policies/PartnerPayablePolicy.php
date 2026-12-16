@@ -8,7 +8,7 @@ use App\Domain\Wallet\Policies\WalletPolicy;
 use App\Models\User;
 
 /**
- * Who may read what a Partner owes, and who may pay it (D71).
+ * Who may read what a Partner owes, and who may pay it (D72).
  *
  * Staff read every Partner's with the same right as their wallets. A Partner's
  * people read their own business's by membership; paying it moves the business's

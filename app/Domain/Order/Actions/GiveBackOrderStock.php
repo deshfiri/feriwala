@@ -25,7 +25,7 @@ use App\Models\User;
 
 /**
  * Everything a cancelled order still holds goes back, once — or what one line
- * holds, when a change to the order replaces it (D70).
+ * holds, when a change to the order replaces it (D71).
  *
  * Runs inside the caller's transaction, with the order locked, before the order
  * leaves the warehouse. For each line:
@@ -62,7 +62,7 @@ class GiveBackOrderStock
         }
     }
 
-    /** One line's, for a change to the order that replaces or removes it (D70). */
+    /** One line's, for a change to the order that replaces or removes it (D71). */
     public function line(Order $order, OrderItem $item, ?User $actor, string $reason): void
     {
         foreach ($item->activeAllocations as $allocation) {

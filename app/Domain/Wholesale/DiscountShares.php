@@ -7,7 +7,7 @@ use App\Support\Money\Money;
 
 /**
  * An order discount shared across a wholesale order's lines, the same way at
- * checkout and when the order is changed afterwards (D70).
+ * checkout and when the order is changed afterwards (D71).
  */
 final class DiscountShares
 {

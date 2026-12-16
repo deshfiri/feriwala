@@ -10,7 +10,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * A business paid online for a change to its wholesale order that could no
- * longer be made (D70): the order is as it was, and the money is in its wallet.
+ * longer be made (D71): the order is as it was, and the money is in its wallet.
  */
 class WholesaleChangeNotApplied extends Notification implements ShouldQueue
 {

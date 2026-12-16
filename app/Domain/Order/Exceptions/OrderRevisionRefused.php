@@ -38,7 +38,7 @@ class OrderRevisionRefused extends RuntimeException
 
     /**
      * A change to a paid wholesale order adds more than the business's wallet
-     * can pay (D70): the amount, what is there, and what is missing.
+     * can pay (D71): the amount, what is there, and what is missing.
      */
     public static function walletShort(Money $due, Money $available): self
     {

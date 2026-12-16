@@ -19,7 +19,7 @@ use Illuminate\Log\LogManager;
 use Throwable;
 
 /**
- * Let a waiting change go without applying it (D70): the business changed its
+ * Let a waiting change go without applying it (D71): the business changed its
  * mind, asked for another, cancelled the order, or the time to pay ran out. The
  * order was never touched, so there is nothing to undo on it: its payment is
  * closed and what was set aside in the wallet is spendable again.

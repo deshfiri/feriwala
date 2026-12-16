@@ -12,7 +12,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { show as wallet } from '@/routes/wallet';
 import { index } from '@/routes/wallet/payables';
 
-/** One record of what this business owes (D71): why, and what has been paid. */
+/** One record of what this business owes (D72): why, and what has been paid. */
 export default function WalletPayable({
     payable,
     settle,

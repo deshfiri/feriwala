@@ -11,6 +11,7 @@ use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalog\BulkProductRequest;
 use App\Models\User;
+use App\Support\Feedback\BulkActionToast;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 
@@ -46,14 +47,16 @@ class ProductBulkController extends Controller
         };
 
         Inertia::flash([
-            'toast' => [
-                'type' => $result['refused'] === [] ? 'success' : 'warning',
-                'message' => __('catalog.products.bulk.summary', [
-                    'changed' => $result['changed'],
-                    'unchanged' => $result['unchanged'],
-                    'refused' => count($result['refused']),
-                ]),
-            ],
+            'toast' => BulkActionToast::make(
+                'catalog.products.bulk.changed',
+                $result['changed'],
+                $result['unchanged'],
+                array_map(fn (array $refusal) => [
+                    // A product deleted since has no name left to give.
+                    'name' => $refusal['name'] === null ? null : "{$refusal['name']} ({$refusal['sku']})",
+                    'reason' => $refusal['reason'],
+                ], array_values($result['refused'])),
+            ),
             'bulk_result' => $result,
         ]);
 

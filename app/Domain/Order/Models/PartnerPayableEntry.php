@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 
 /**
- * One thing that happened to what a Partner owes (D71): an amount recovered from
+ * One thing that happened to what a Partner owes (D72): an amount recovered from
  * the wallet, given back to it, or let go because the sale was undone. Written
  * once, never edited, never deleted.
  *

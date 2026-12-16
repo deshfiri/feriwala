@@ -37,6 +37,19 @@ enum OrderStepAction: string
         };
     }
 
+    /** The stage everyone sees the order at once this action is done (D50). */
+    public function stage(): OrderStage
+    {
+        return match ($this) {
+            self::Confirm => OrderStage::Confirmed,
+            self::StartProcessing, self::StartPacking => OrderStage::Processing,
+            self::MarkPacked => OrderStage::Packed,
+            self::Dispatch => OrderStage::Shipped,
+            self::OutForDelivery => OrderStage::OutForDelivery,
+            self::MarkDelivered => OrderStage::Delivered,
+        };
+    }
+
     public function isDelivery(): bool
     {
         return in_array($this, [self::Dispatch, self::OutForDelivery, self::MarkDelivered], true);

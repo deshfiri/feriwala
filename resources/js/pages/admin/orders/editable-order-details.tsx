@@ -59,7 +59,7 @@ export type OrderRevisionEntry = {
     courier_consequence: string;
     changes: { field: string; before: string | null; after: string | null }[];
     is_current: boolean;
-    /** Who made it: Banij's staff or the business; null before it was recorded (D70). */
+    /** Who made it: Banij's staff or the business; null before it was recorded (D71). */
     made_by?: 'staff' | 'partner' | null;
     lines?: OrderChangeLine[];
     money?: OrderChangeMoney[];

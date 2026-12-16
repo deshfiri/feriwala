@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * What a Partner owes Banij because a storefront sale came to less than the
- * product's wholesale price (D71, amends D40).
+ * product's wholesale price (D72, amends D40).
  *
  * - `partner_payables`: one per order, with what was owed, how much of it has
  *   been recovered and how much was undone. What it was raised for is never

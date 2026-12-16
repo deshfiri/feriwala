@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Every payment a wholesale order has had: the one it was placed with, and one
- * for each later change that added to it (D70).
+ * for each later change that added to it (D71).
  *
  * Money that arrived for a change not made yet, or never to be made, is not the
  * order's: it is counted only once the change is, or goes to the wallet.

@@ -59,7 +59,7 @@ Route::get('wallet/transactions/{transaction}', [WalletController::class, 'trans
     ->name('wallet.transactions.show');
 
 /*
- * What the account owes for sales below their wholesale price (D71), and paying
+ * What the account owes for sales below their wholesale price (D72), and paying
  * it from the wallet. Paying online is a top-up: what is owed is taken from the
  * money as it arrives.
  */

@@ -37,12 +37,12 @@ use App\Domain\Order\Queries\WholesaleProductOptions;
 use App\Domain\Wallet\WalletPaymentMethod;
 use App\Domain\Wholesale\Actions\ConfirmCheckout;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
+use App\Domain\Wholesale\Queries\PaymentMethodChoices;
 use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Concerns\RevisesOrderDetailsForAccount;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
-use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Money\DecimalAmount;
@@ -80,7 +80,7 @@ class WholesaleOrderController extends Controller
     public function __construct(
         protected WholesaleOrderTracking $tracking,
         protected ProductEligibility $eligibility,
-        protected PaymentGatewayManager $gateways,
+        protected PaymentMethodChoices $paymentChoices,
     ) {}
 
     /**
@@ -120,7 +120,7 @@ class WholesaleOrderController extends Controller
             'courier' => $courier->forPartner($record),
             // Correcting where it goes and the note until packing starts, as on a storefront order.
             'editor' => $editor->for($record, $this->mayRevise($request, $record), route('wholesale.orders.details', $record->public_id)),
-            // A change waiting for money, worked out again as it stands now (D70).
+            // A change waiting for money, worked out again as it stands now (D71).
             'change' => $this->mayRevise($request, $record) ? $changes->for($record, $this->person($request)) : null,
             // Every change made to it so far, in the buyer's own words: never a staff note.
             'changes' => $changes->history($record),
@@ -191,8 +191,8 @@ class WholesaleOrderController extends Controller
     /**
      * "Send my stock to me" (My Products release C2): what sending these units of
      * the Partner's own stock to one of their saved addresses would cost — the
-     * delivery charge and its tax, as the order would be charged — and whether
-     * the wallet covers it. Nothing is held or paid here.
+     * delivery charge and its tax, as the order would be charged — with each way
+     * to pay it, and what the wallet would have left. Nothing is held or paid here.
      */
     public function sendQuote(Request $request, PlacePartnerStockDelivery $place): JsonResponse
     {
@@ -205,11 +205,17 @@ class WholesaleOrderController extends Controller
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
 
+        $total = $quote['total'];
+
         return new JsonResponse(['data' => [
             'delivery' => $quote['delivery']->jsonSerialize(),
             'tax' => $quote['tax']->jsonSerialize(),
-            'total' => $quote['total']->jsonSerialize(),
-            'wallet' => WalletPaymentMethod::offer($account, $quote['total']),
+            'total' => $total->jsonSerialize(),
+            'payment_methods' => $this->paymentChoices->for($account, $total),
+            // Null when the wallet does not cover it.
+            'wallet_after' => WalletPaymentMethod::canCover($account, $total)
+                ? WalletPaymentMethod::spendable($account, $total)?->minus($total)->jsonSerialize()
+                : null,
         ]]);
     }
 
@@ -443,19 +449,7 @@ class WholesaleOrderController extends Controller
             return [];
         }
 
-        $gateways = array_map(function (string $name) use ($amount): array {
-            $label = config("payment.gateways.{$name}.label");
-
-            return [
-                'name' => $name,
-                'label' => is_string($label) && $label !== '' ? $label : $name,
-                'fx' => $this->gateways->conversionNotice($name, $amount->currency, $amount),
-                'balance' => null,
-                'sufficient' => true,
-            ];
-        }, $this->gateways->availableFor($amount->currency));
-
-        return [...$gateways, WalletPaymentMethod::offer($order->businessAccount, $amount)];
+        return $this->paymentChoices->for($order->businessAccount, $amount);
     }
 
     protected function canPay(Order $order): bool
@@ -492,7 +486,7 @@ class WholesaleOrderController extends Controller
 
     /**
      * Change the products and quantities of a paid order until Banij starts on
-     * it (D70), as one recorded revision with a reason. What it adds is taken
+     * it (D71), as one recorded revision with a reason. What it adds is taken
      * from the wallet, and what it takes off goes back there.
      */
     public function amendLines(Request $request, string $order, AmendWholesaleOrder $amend): RedirectResponse
@@ -511,7 +505,7 @@ class WholesaleOrderController extends Controller
     }
 
     /**
-     * Keep a change the wallet cannot cover yet (D70): saved while the business
+     * Keep a change the wallet cannot cover yet (D71): saved while the business
      * adds money, or sent to the gateway for all of it or for what is missing.
      */
     public function storeChange(Request $request, string $order, OpenWholesaleChange $open, CollectPayerAddress $payerAddress): SymfonyResponse

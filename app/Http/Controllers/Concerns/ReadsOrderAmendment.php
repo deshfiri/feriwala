@@ -62,7 +62,7 @@ trait ReadsOrderAmendment
             'lines.*.unit_price' => $amount,
             'discount' => $amount,
             'delivery' => $amount,
-            // A wholesale order's one additional charge, and what it is for (D70).
+            // A wholesale order's one additional charge, and what it is for (D71).
             'extra_charge' => $amount,
             'extra_charge_label' => ['nullable', 'string', 'max:80'],
             // The total the preview showed: never used as a price, only to notice it moved.

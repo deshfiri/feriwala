@@ -2772,6 +2772,8 @@ one party bears the charges for every selected order: Partner, Banij, customer o
 split, a reduced COD, a partial delivery or a delivery charge the customer paid is still recorded
 on the order itself.
 
+**Amended 2026-12-16: the result is one notification** (Project Owner: "its not looking good when we are changing bulk product order status show this as a notification"). A bulk change to orders, products or vendor payables, and the decisions on a vendor's listing batch, end with one pop-up that says only what happened, such as "11 orders moved to Packed"; a count of nothing is left out. What was refused is listed under it, one line for each reason with the first few orders named. Nothing about it stays on the page.
+
 ## D61 — Admin sidebar organisation (2026-12-11)
 
 The admin sidebar is grouped by who the work is for:
@@ -3106,7 +3108,15 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Admin pages with no permission of their own** (the dashboard and the Settings index) are refused to a Partner. They were empty for one before; now they are closed.
 - The mobile app still has one sign-in for Partners and staff: it opens no admin function.
 
-## D70 — A paid wholesale order can be changed, and the difference is settled at once (2026-12-16) — **amends D34 and D68**
+## D70 — Warehoused and All Orders, a wholesale order's own place, and the Send to me window (2026-12-16) — **amends D68**
+
+**"Stored" reads "Warehoused"** (Project Owner: "all over the banij website rename Stored as Warehoused"). One word for the status on every list, tab, badge and order page, to the Partner and to staff. Only the word changed: the status keeps its code (`stored`), and the checkout still offers _Store at Banij Warehouse_. The full list of orders is called **All Orders** in the admin panel's menu, as in the Partner's.
+
+**Edit order opens on a wholesale order's own place** (Project Owner: "in the wholesale order the customer name is not adding … the shipping and billing address … are not filling district and area"). A wholesale order names its district and area in words, so the editor looks them up in the address list by those names, or by a place's other names, and never by a near match. A district's own name beside an area that is not listed is no answer, and a place found by name is only shown: a new order, which is priced from its area, still has its area picked. Opening it changes nothing: the order keeps its words until somebody picks an area, and then lets go of the old ones, so its label never reads two places. The person's name is the field the order already keeps it in.
+
+**The "Send to me" window** (Project Owner: "Make it Banij consistent UI and make this show wallet balance and show the payment gateway logo and proper info"). It is built from the wholesale checkout's own parts: each product with its photo and what is available, the saved addresses as cards, each way to pay with its logo, the wallet with its balance, and a summary with the delivery charge, the total and what the wallet would have left. A wallet that cannot cover the charge is shown greyed out with a way to top it up, and an address without an area says so and cannot be chosen.
+
+## D71 — A paid wholesale order can be changed, and the difference is settled at once (2026-12-16) — **amends D34 and D68**
 
 **Project Owner's list of 2026-12-16, tasks 2 to 6 and 10 to 12.** The four money rules below were proposed to the Project Owner with the plan; they take effect with the release the Project Owner approves.
 
@@ -3119,7 +3129,7 @@ The sidebar has one line for each list. "All orders" is gone. Without a section,
 - **Every payment is kept.** The order's own and one for each change that added to it. Cancelling the order returns all of them, newest first; an order that could not be delivered opens a refund request for each.
 - **History.** Every change is kept for good with who made it, what changed, the money and its references. The database refuses to edit or delete it.
 
-## D71 — A sale below the wholesale price is owed by the Partner (2026-12-16) — **amends D40**
+## D72 — A sale below the wholesale price is owed by the Partner (2026-12-16) — **amends D40**
 
 **Project Owner's list of 2026-12-16, tasks 7 and 8:** the wholesale price rises after a Partner has sold a product, and the sale no longer covers it. Until now such a loss waited for staff and nothing was charged. Takes effect with the release the Project Owner approves.
 

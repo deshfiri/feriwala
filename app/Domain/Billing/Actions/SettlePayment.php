@@ -480,7 +480,7 @@ class SettlePayment
             PaymentPurpose::ExchangeDifference => $this->markExchangePaid($payment),
 
             // What a change added to a paid wholesale order: the change is made, or
-            // the money goes to the business's wallet (D70).
+            // the money goes to the business's wallet (D71).
             PaymentPurpose::WholesaleAdjustment => $this->finishWholesaleChange($payment),
 
             /*

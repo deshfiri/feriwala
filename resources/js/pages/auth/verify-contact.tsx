@@ -1,4 +1,4 @@
-import { Form, Head, setLayoutProps } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { CircleCheck, Clock, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/input-otp';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { verifyContactTitle } from '@/lib/auth-heading';
 
 type Props =
     | { expired: true; channel: 'email' | 'mobile' }
@@ -35,13 +36,7 @@ type Props =
 export default function VerifyContact(props: Props) {
     const { t } = useTranslation();
     const channelName = t(`contact_verification.channels.${props.channel}`);
-    const title = props.expired
-        ? t('contact_verification.page.expired_title')
-        : !props.expired && props.verified
-          ? t('contact_verification.page.done_title')
-          : t(`contact_verification.page.${props.channel}_title`);
-
-    setLayoutProps({ title, description: '' });
+    const title = t(verifyContactTitle(props));
 
     if (props.expired) {
         return (

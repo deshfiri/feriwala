@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * What a Partner owes Banij for a storefront sale that came to less than the
- * product's wholesale price (D71). One per order.
+ * product's wholesale price (D72). One per order.
  *
  * What it was raised for never changes. How much was recovered or undone moves
  * only with an entry that says so ({@see PartnerPayableEntry}), and the database

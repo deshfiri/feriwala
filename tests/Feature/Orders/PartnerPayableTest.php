@@ -56,7 +56,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * A storefront sale that came to less than the product's wholesale price (D71).
+ * A storefront sale that came to less than the product's wholesale price (D72).
  *
  * The owner's example: the wholesale price was ৳400, the Partner sold at ৳500,
  * and by the time the profit was due it had become ৳550. Paid online, so nothing

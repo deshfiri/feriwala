@@ -791,7 +791,7 @@ class SettleStorefrontProfit
         }
 
         if ($profit->profit_amount->isNegative()) {
-            // Charged below its wholesale price already (D71): that stands, and no
+            // Charged below its wholesale price already (D72): that stands, and no
             // other charge is raised for the same loss.
             $charged = PartnerPayable::query()->where('order_id', $order->id)->where('status', '<>', PartnerPayableStatus::Reversed->value)->exists();
 
@@ -817,7 +817,7 @@ class SettleStorefrontProfit
 
     /**
      * Below zero because a product of Banij's sold for less than its wholesale
-     * price (D71): the Partner owes what is missing, charged when the hold ends,
+     * price (D72): the Partner owes what is missing, charged when the hold ends,
      * at the moment a profit would have been paid. Any other loss, and every sale
      * delivered before the rule started, waits for a person as before — and so
      * does one worked out on a price or a cost that staff typed in: a slip there
@@ -960,7 +960,7 @@ class SettleStorefrontProfit
 
     /**
      * Charge the Partner what a sale below its wholesale price left missing
-     * (D71): taken from the wallet, and whatever it cannot carry stays owed.
+     * (D72): taken from the wallet, and whatever it cannot carry stays owed.
      */
     protected function chargeWholesaleShortfall(PartnerStorefrontProfit $profit, Order $order, Money $amount): void
     {

@@ -26,7 +26,7 @@ use LogicException;
 
 /**
  * Give part or all of what a business paid for a wholesale order back to its
- * wallet, at once (D34 as amended 2026-12-14, D70) — the one place it is done,
+ * wallet, at once (D34 as amended 2026-12-14, D71) — the one place it is done,
  * whether the order is cancelled or a change makes it cost less.
  *
  * Out of the order's payments, newest first, so a later change's payment is
@@ -88,7 +88,7 @@ class RefundWholesaleOrder
 
     /**
      * Everything left of one payment, whatever the order holds besides: money
-     * that paid for a change which was never made (D70).
+     * that paid for a change which was never made (D71).
      */
     public function payment(Order $order, Payment $payment, string $reason, string $note, string $key): ?RefundRequest
     {
@@ -109,7 +109,7 @@ class RefundWholesaleOrder
             'currency_code' => $amount->currency->value,
             'amount' => $amount,
             // Not the general refund rule for wholesale goods: an order changed or
-            // cancelled before it is sent always refunds (D34, D70).
+            // cancelled before it is sent always refunds (D34, D71).
             'refundability' => Refundability::Always,
             'status' => RefundStatus::Requested,
             'reason' => $reason,

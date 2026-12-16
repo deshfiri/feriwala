@@ -341,7 +341,7 @@ class StorefrontProfitCalculator
     }
 
     /**
-     * Credited, or charged as a shortfall (D71): each line stays on the unit
+     * Credited, or charged as a shortfall (D72): each line stays on the unit
      * price that was done on.
      *
      * @return array{0: bool, 1: Collection<int|string, PartnerStorefrontProfitLine>}

@@ -18,7 +18,6 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import type { BulkResult } from '@/pages/admin/orders/order-bulk-actions';
 import { delivery as bulkDelivery } from '@/routes/admin/orders/bulk';
 
 /** What the list offers for recording one outcome on many orders (D60). */
@@ -52,7 +51,7 @@ export default function BulkDeliveryOutcomeDialog({
     orders?: { id: string; reference: string; total: Money }[];
     options: BulkDeliveryOptions;
     onClose: () => void;
-    onDone: (result: BulkResult) => void;
+    onDone: () => void;
 }) {
     const { t } = useTranslation();
     const [outcome, setOutcome] = useState(options.outcomes[0] ?? '');
@@ -84,8 +83,6 @@ export default function BulkDeliveryOutcomeDialog({
             return;
         }
 
-        let received: BulkResult | null = null;
-
         router.post(
             bulkDelivery.url(),
             {
@@ -103,20 +100,7 @@ export default function BulkDeliveryOutcomeDialog({
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
                 onError: (failedFields) => setErrors(failedFields),
-                onFlash: (flash) => {
-                    const result = flash.bulk_result as
-                        | Omit<BulkResult, 'kind'>
-                        | undefined;
-
-                    received = result ? { kind: 'delivery', ...result } : null;
-                },
-                onSuccess: () => {
-                    if (received) {
-                        onDone(received);
-                    } else {
-                        onClose();
-                    }
-                },
+                onSuccess: onDone,
             },
         );
     };

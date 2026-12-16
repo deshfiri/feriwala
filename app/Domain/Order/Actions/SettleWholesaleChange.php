@@ -24,7 +24,7 @@ use App\Models\User;
 use App\Support\Money\Money;
 
 /**
- * The money of every change to a paid wholesale order (D70): one place, whatever
+ * The money of every change to a paid wholesale order (D71): one place, whatever
  * changed and whoever changed it.
  *
  * The new total is held against what the order really holds — everything paid

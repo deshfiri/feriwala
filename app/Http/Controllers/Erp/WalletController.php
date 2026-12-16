@@ -52,7 +52,7 @@ class WalletController extends Controller
         return Inertia::render('wallet/show', [
             'balances' => $wallet->toBalances(),
 
-            // What sales below their wholesale price left owing (D71); null when nothing is.
+            // What sales below their wholesale price left owing (D72); null when nothing is.
             'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
 
             // Storefront profit on its way to the withdrawable balance: not

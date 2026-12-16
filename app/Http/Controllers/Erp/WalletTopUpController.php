@@ -77,9 +77,9 @@ class WalletTopUpController extends Controller
              * decide.
              */
             'suggested' => $wallet->obligationShortfall()->jsonSerialize(),
-            // A wholesale change waiting for this money, and what it still needs (D70).
+            // A wholesale change waiting for this money, and what it still needs (D71).
             'change' => $this->waitingChange($request, $account),
-            // What is owed, taken from this money as it arrives (D71).
+            // What is owed, taken from this money as it arrives (D72).
             'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
 
             'gateways' => array_map(fn (string $gateway) => [

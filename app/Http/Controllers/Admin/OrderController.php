@@ -760,7 +760,7 @@ class OrderController extends Controller
                 'total_difference' => $revision->total_difference->jsonSerialize(),
                 'changes' => $this->revisionChanges($revision, $record->currency_code),
                 'is_current' => $revision->revision_number === $record->revision_number,
-                // Who it was made by, each product it touched, and where its money went (D70).
+                // Who it was made by, each product it touched, and where its money went (D71).
                 'made_by' => $revision->made_by,
                 'lines' => WholesaleChangePanel::lines($revision),
                 'money' => WholesaleChangePanel::money($revision),
@@ -792,7 +792,7 @@ class OrderController extends Controller
     {
         $payment = $record->payment;
         $wholesale = $record->source === OrderSource::ErpWholesale;
-        // A paid wholesale order's, until it is sent (D70); a storefront order's as before.
+        // A paid wholesale order's, until it is sent (D71); a storefront order's as before.
         $editableLines = $wholesale
             ? app(AmendWholesaleOrder::class)->moneyBlocker($record) === null
             : $record->source === OrderSource::Website && $record->website_id !== null;
@@ -816,7 +816,7 @@ class OrderController extends Controller
             ])->values()->all(),
             'discount' => $record->discount->toDecimal(),
             'delivery' => $record->delivery->toDecimal(),
-            // One additional charge, on a wholesale order only (D70).
+            // One additional charge, on a wholesale order only (D71).
             'extra_charge' => $wholesale ? ['amount' => $record->extra_charge?->toDecimal() ?? '0.00', 'label' => $record->extra_charge_label] : null,
             'totals' => [
                 'subtotal' => $record->subtotal->jsonSerialize(),

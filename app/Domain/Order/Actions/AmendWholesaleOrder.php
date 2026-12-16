@@ -57,7 +57,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Change a wholesale order the business has paid for, until it is sent (D70):
+ * Change a wholesale order the business has paid for, until it is sent (D71):
  * who it goes to, its products and quantities, and — for staff — its prices,
  * the discount, the delivery charge and one additional charge. One save is one
  * applied, append-only revision with a reason, exactly as a storefront order's

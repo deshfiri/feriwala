@@ -36,7 +36,7 @@ type Props = {
     /** Storefront profit on its way to the withdrawable balance — not in the wallet yet. */
     pending_storefront_profit?: PendingStorefrontProfit;
     storefront_profits?: Paginator<StorefrontProfitSummary>;
-    /** What is owed for sales below their wholesale price (D71); null when nothing is. */
+    /** What is owed for sales below their wholesale price (D72); null when nothing is. */
     owed?: WalletOwed | null;
 };
 

@@ -5,7 +5,7 @@ namespace App\Domain\Order\Data;
 use App\Support\Money\Money;
 
 /**
- * What a business's change comes to, and what its wallet has for it now (D70).
+ * What a business's change comes to, and what its wallet has for it now (D71).
  */
 final readonly class WholesaleChangeFunding
 {

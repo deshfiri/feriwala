@@ -74,7 +74,7 @@ class StorefrontProfitSummary
             'delivered_at' => $profit->delivered_at?->toIso8601String(),
             'release_at' => $profit->release_at?->toIso8601String(),
             'released_at' => $profit->released_at?->toIso8601String(),
-            // What the sale left owing, when it came to less than its wholesale price (D71).
+            // What the sale left owing, when it came to less than its wholesale price (D72).
             'payable' => $profit->payable === null ? null : [
                 'id' => $profit->payable->public_id,
                 'reference' => $profit->payable->reference,

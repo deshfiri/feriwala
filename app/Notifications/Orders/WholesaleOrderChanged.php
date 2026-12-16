@@ -9,7 +9,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 /**
- * A business's paid wholesale order was changed, by Banij or by itself (D70):
+ * A business's paid wholesale order was changed, by Banij or by itself (D71):
  * what it comes to now, and what was taken from or returned to its wallet.
  *
  * References and amounts only — never the reason, a staff note or an address.

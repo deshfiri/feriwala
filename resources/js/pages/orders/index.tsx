@@ -122,9 +122,8 @@ export default function OrdersIndex({
               ),
           )
         : options.sources;
-    const title = filters.section
-        ? t(`orders.unified.list_sections.${filters.section}`)
-        : t('orders.unified.title');
+    // Named as its menu item and its tab: "All orders", or the section open.
+    const title = t(`orders.unified.list_sections.${filters.section ?? 'all'}`);
 
     const sectionRow = useRef<HTMLDivElement>(null);
     useKeepInView(sectionRow, `[data-section="${filters.section ?? 'all'}"]`);

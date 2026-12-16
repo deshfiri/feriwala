@@ -89,7 +89,7 @@ const MONEY_COLUMN_INVENTORY = [
     'partner_storefront_profit_lines' => ['selling_amount', 'cost_amount', 'profit_amount', 'wholesale_unit_price'],
     'partner_storefront_profit_reversals' => ['amount'],
     'partner_storefront_profit_top_ups' => ['amount'],
-    // What a sale below its wholesale price left owing, and every recovery of it (D71).
+    // What a sale below its wholesale price left owing, and every recovery of it (D72).
     'partner_payable_entries' => ['amount'],
     'partner_payables' => ['original_amount', 'recovered_amount', 'reversed_amount'],
     'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
@@ -133,7 +133,7 @@ const MONEY_COLUMN_INVENTORY = [
     'website_product_price_rules' => ['min_price', 'max_price', 'suggested_price'],
     'website_products' => ['price', 'promotional_price'],
     'websites' => ['setup_fee', 'domain_fee', 'hosting_fee', 'required_deposit', 'minimum_balance'],
-    // A wholesale change waiting for its money (D70).
+    // A wholesale change waiting for its money (D71).
     'wholesale_change_requests' => ['total_before', 'total_after', 'amount_due', 'wallet_amount', 'online_amount'],
 ];
 

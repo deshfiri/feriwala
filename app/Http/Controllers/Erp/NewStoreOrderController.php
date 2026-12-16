@@ -193,7 +193,7 @@ class NewStoreOrderController extends Controller
             return null;
         }
 
-        $place = $this->places->of($address);
+        $place = $this->places->of($address, byName: false);
 
         return [
             'place' => $place,

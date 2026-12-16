@@ -85,7 +85,7 @@ class PartnerPurchaseOutcome
     public static function label(string $outcome): string
     {
         return match ($outcome) {
-            self::STORED => 'Stored (chosen at checkout)',
+            self::STORED => 'Warehoused (chosen at checkout)',
             self::NOT_SHIPPED => 'Never shipped',
             self::DELIVERED => 'Delivered to the Partner',
             self::PARTLY_DELIVERED => 'Partly delivered',

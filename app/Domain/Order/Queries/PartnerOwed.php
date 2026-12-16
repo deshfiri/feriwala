@@ -17,7 +17,7 @@ use App\Support\Money\Money;
 /**
  * Everything a Partner owes Banij and has not paid: delivery and return charges
  * their wallet could not carry (D55, D35), and what sales below their wholesale
- * price left missing (D71). The same three the recovery takes, summed here once.
+ * price left missing (D72). The same three the recovery takes, summed here once.
  */
 class PartnerOwed
 {

@@ -24,7 +24,7 @@ use Throwable;
  * outcome's charge, or a D35 return, exchange or damage charge. They are never
  * waived and never forced negative. This collects them, oldest first, each only
  * when the wallet can cover its whole amount — except what a sale below its
- * wholesale price left owing (D71), which is taken in part as money arrives.
+ * wholesale price left owing (D72), which is taken in part as money arrives.
  *
  * Runs on every wallet credit (top-ups, settlements, profits) and on a minute
  * sweep. Each charge is collected under its own key, inside a lock, so a credit

@@ -91,7 +91,7 @@ export default function WholesaleOrder({
     timeline?: StoreOrderTimelineData;
     /** Its courier and tracking number, once a parcel is booked; null until then. */
     courier?: PartnerCourierData | null;
-    /** A change asked for and not paid for yet (D70). */
+    /** A change asked for and not paid for yet (D71). */
     change?: WaitingChangeData | null;
     /** Every change made since it was placed, newest first. */
     changes?: OrderChangeEntry[];

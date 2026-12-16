@@ -168,7 +168,7 @@ class AuthorizationServiceProvider extends ServiceProvider
          */
         Gate::policy(AccountWithdrawal::class, AccountWithdrawalPolicy::class);
 
-        // What a Partner owes for sales below their wholesale price (D71).
+        // What a Partner owes for sales below their wholesale price (D72).
         Gate::policy(PartnerPayable::class, PartnerPayablePolicy::class);
 
         /*
