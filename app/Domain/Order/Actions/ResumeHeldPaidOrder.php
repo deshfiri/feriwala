@@ -11,6 +11,7 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -129,6 +130,15 @@ class ResumeHeldPaidOrder
         }
     }
 
+    /** The Banij warehouse staff picked for the whole line, which its parcel leaves from: nowhere else will do. */
+    protected function pickedWarehouse(OrderItem $item): ?int
+    {
+        return $item->activeAllocations()
+            ->where('source_type', AllocationSourceType::Warehouse->value)
+            ->where('quantity', $item->quantity)
+            ->value('warehouse_id');
+    }
+
     /**
      * @throws InventoryRefused
      * @throws StoreOrderRefused
@@ -144,7 +154,7 @@ class ResumeHeldPaidOrder
 
         $reservation = $fromPartner
             ? $this->reservations->reserveFromPartner($order->businessAccount, $item->product, $item->variant, $item->quantity, $kind, $reference)
-            : $this->reservations->reserve($item->product, $item->variant, $item->quantity, $kind, $reference, $order->businessAccount);
+            : $this->reservations->reserve($item->product, $item->variant, $item->quantity, $kind, $reference, $order->businessAccount, $this->pickedWarehouse($item));
 
         OrderHoldReservation::query()->create([
             'order_receivable_collection_id' => null,
