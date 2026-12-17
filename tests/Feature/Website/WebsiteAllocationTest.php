@@ -760,7 +760,9 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
         $replacement = Website::query()->where('subdomain', 'karim-again')->sole();
 
         expect(WebsiteAllocation::query()->sole()->website_id)->toBe($replacement->id)
-            ->and(AuditLog::query()->where('action', 'website.allocation_reused')->count())->toBe(1);
+            ->and(AuditLog::query()->where('action', 'website.allocation_reused')->count())->toBe(1)
+            // It took the closed one's place, and gets what it had on sale (2026-12-18).
+            ->and($replacement->replaces_website_id)->toBe($closed->id);
     });
 
     it('continues each slot with its own website through a renewal', function () {

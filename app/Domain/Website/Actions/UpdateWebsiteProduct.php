@@ -50,7 +50,7 @@ class UpdateWebsiteProduct
      *
      * @throws WebsiteRefused
      */
-    public function handle(WebsiteProduct $selection, User $actor, array $attributes): WebsiteProduct
+    public function handle(WebsiteProduct $selection, ?User $actor, array $attributes): WebsiteProduct
     {
         $selection->loadMissing(['website', 'product']);
 
@@ -127,7 +127,8 @@ class UpdateWebsiteProduct
 
         $this->audit->handle(new AuditEntry(
             action: 'website.product_updated',
-            actorId: $actor->id,
+            actorId: $actor?->id,
+            actorType: $actor === null ? 'system' : 'user',
             auditableType: WebsiteProduct::class,
             auditableId: $selection->id,
             after: array_intersect_key($selection->getChanges(), $changes),

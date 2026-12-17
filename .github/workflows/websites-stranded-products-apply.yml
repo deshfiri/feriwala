@@ -1,0 +1,56 @@
+name: websites-stranded-products-apply
+
+# Actions → websites-stranded-products-apply → Run workflow, naming each open
+# website to put products back on. Waits for approval in the `production`
+# environment, then runs `php artisan websites:stranded-products --apply` on
+# the server for exactly those websites: each is given the products the closed
+# website it replaced had on sale, published where they may be. CHANGES DATA:
+# only adds products to the named websites; nothing is changed or removed.
+# Run `websites-stranded-products` first and read what it says. Running it
+# again adds nothing twice.
+on:
+  workflow_dispatch:
+    inputs:
+      websites:
+        description: Open website ids to put products back on, separated by spaces
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+
+    steps:
+      - name: Put the products back on the named websites
+        env:
+          WEBSITES: ${{ inputs.websites }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Website ids only: nothing else reaches the server's shell.
+          options=''
+          for website in $WEBSITES; do
+            case "$website" in
+              *[!A-Z0-9]*) echo "Not a website id: $website"; exit 1 ;;
+            esac
+            options="$options --website=$website"
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan websites:stranded-products --apply$options --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

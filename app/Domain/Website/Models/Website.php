@@ -84,6 +84,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $suspension_reason
  * @property string|null $maintenance_message
  * @property CarbonImmutable|null $closed_at
+ * @property int|null $replaces_website_id the closed website this one took the place of
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
