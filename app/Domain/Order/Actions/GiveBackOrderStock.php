@@ -15,15 +15,19 @@ use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 /**
  * Everything a cancelled order still holds goes back, once — or what one line
@@ -46,6 +50,13 @@ use App\Models\User;
  * Partner's own units already committed have left the warehouse: they are never
  * touched here, and come back through a return.
  *
+ * **Once, whichever way they come back.** A parcel the courier cancelled is
+ * expected back in Returns, where receiving it puts the same units back
+ * ({@see ReceiveCourierReturn}). So a return already received leaves nothing to
+ * give back here; one still waiting is closed, as the units are put back now; or,
+ * when staff say the courier still has the goods, it stays open and they are put
+ * back when the parcel is counted in (found 2026-12-17: both could happen).
+ *
  * A committed reservation stays committed on the record — it ends once — so
  * {@see wasReturned()} is how anything later knows its units are back on sale.
  */
@@ -64,14 +75,16 @@ class GiveBackOrderStock
      * @param  array<int, list<array{from: int, to: int, units: int}>>  $moved  the units of each line staff had moved
      *                                                                          to another warehouse while they were a
      *                                                                          Partner's
+     * @param  bool  $withCourier  the courier still has the goods: they go back when their parcel is received
      */
-    public function handle(Order $order, ?User $actor, string $reason, array $moved = []): void
+    public function handle(Order $order, ?User $actor, string $reason, array $moved = [], bool $withCourier = false): void
     {
         $items = $order->items()->with(['stockReservation', 'activeAllocations.reservation'])->get();
+        $throughReturns = $this->settleParcel($order, $withCourier);
         $returning = [];
 
         foreach ($items as $item) {
-            if (isset($moved[$item->id])) {
+            if (isset($moved[$item->id]) && ! isset($throughReturns[$item->id])) {
                 $returning[$item->id] = ['returned' => $this->returningToBanij($item), 'moved' => $moved[$item->id]];
             }
         }
@@ -79,7 +92,7 @@ class GiveBackOrderStock
         $this->elsewhere->lock(array_values($returning));
 
         foreach ($items as $item) {
-            $this->line($order, $item, $actor, $reason);
+            $this->line($order, $item, $actor, $reason, isset($throughReturns[$item->id]));
 
             if (isset($returning[$item->id])) {
                 $this->elsewhere->handle($returning[$item->id]['returned'], $returning[$item->id]['moved'], $order->reference.': '.$reason, $actor?->id);
@@ -105,16 +118,84 @@ class GiveBackOrderStock
         return array_values($returning);
     }
 
-    /** One line's, for a change to the order that replaces or removes it (D71). */
-    public function line(Order $order, OrderItem $item, ?User $actor, string $reason): void
+    /**
+     * One line's, for a change to the order that replaces or removes it (D71).
+     *
+     * @param  bool  $throughReturn  the units the line took come back, or came back, with its parcel
+     */
+    public function line(Order $order, OrderItem $item, ?User $actor, string $reason, bool $throughReturn = false): void
     {
         foreach ($item->activeAllocations as $allocation) {
-            $this->standDown($allocation, $order, $actor, $reason);
+            $this->standDown($allocation, $order, $actor, $reason, $throughReturn);
         }
 
         foreach ($this->reservationsOf($item) as $reservation) {
-            $this->giveBack($reservation, $order, $order->reference.': '.$reason);
+            if (! $this->comesThroughReturn($reservation, $throughReturn)) {
+                $this->giveBack($reservation, $order, $order->reference.': '.$reason);
+            }
         }
+    }
+
+    /**
+     * Units already taken for the line are what its parcel carried, whichever of its
+     * holds took them: the first, or one taken again after a cancellation was undone.
+     * Units only held never left the shelf, and are let go here.
+     */
+    protected function comesThroughReturn(StockReservation $reservation, bool $throughReturn): bool
+    {
+        return $throughReturn && $reservation->status === StockReservationStatus::Committed;
+    }
+
+    /**
+     * The lines whose units come back, or came back, with the order's parcel. One
+     * still expected is closed unless the courier has the goods -- or they are a
+     * Partner's own, gone with it: those only ever come back through a return.
+     *
+     * @return array<int, true> by order line
+     */
+    protected function settleParcel(Order $order, bool $withCourier): array
+    {
+        $withCourier = $withCourier || $this->partnerUnitsWent($order);
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+        $returns = CourierReturn::query()
+            ->with('items')
+            ->where('order_id', $order->id)
+            ->whereIn('status', [CourierReturnStatus::WaitingForParcel->value, CourierReturnStatus::Received->value])
+            ->when($lastSent !== null, fn ($query) => $query->where('opened_at', '>=', $lastSent))
+            ->lockForUpdate()
+            ->get();
+        $lines = [];
+
+        foreach ($returns as $return) {
+            if ($return->isWaiting() && ! $withCourier) {
+                $return->forceFill([
+                    'status' => CourierReturnStatus::Cancelled,
+                    'cancelled_at' => CarbonImmutable::now(),
+                    'cancel_reason' => CourierReturn::CANCELLED_WITH_ORDER,
+                ])->save();
+
+                continue;
+            }
+
+            foreach ($return->items as $line) {
+                $lines[$line->order_item_id] = true;
+            }
+        }
+
+        return $lines;
+    }
+
+    protected function partnerUnitsWent(Order $order): bool
+    {
+        foreach ($order->items()->with('stockReservation')->get() as $item) {
+            foreach ($this->reservationsOf($item) as $reservation) {
+                if ($reservation->isPartnerSourced() && $reservation->status === StockReservationStatus::Committed) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /** How many units a cancellation would put back, across the order's lines. Reads only. */
@@ -155,9 +236,9 @@ class GiveBackOrderStock
             ->get();
     }
 
-    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason): void
+    protected function standDown(OrderItemAllocation $allocation, Order $order, ?User $actor, string $reason, bool $throughReturn = false): void
     {
-        if ($allocation->reservation !== null) {
+        if ($allocation->reservation !== null && ! $this->comesThroughReturn($allocation->reservation, $throughReturn)) {
             $this->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
         }
 

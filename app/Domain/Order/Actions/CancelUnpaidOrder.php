@@ -55,12 +55,13 @@ class CancelUnpaidOrder
     ) {}
 
     /**
+     * @param  bool  $withCourier  the courier still has the goods: they are counted in when their parcel is back
      * @return bool whether this call cancelled the order
      *
      * @throws OrderRefused when a person asks to cancel an order that cannot be
      * @throws LockTimeout when settlement is holding the payment
      */
-    public function handle(Order $order, UnpaidOrderCancellation $why, ?User $actor = null, ?string $internalNote = null): bool
+    public function handle(Order $order, UnpaidOrderCancellation $why, ?User $actor = null, ?string $internalNote = null, bool $withCourier = false): bool
     {
         if ($order->payment_id === null) {
             return false;
@@ -68,7 +69,7 @@ class CancelUnpaidOrder
 
         return $this->lock->run(
             key: 'payment:settle:'.$order->payment_id,
-            callback: fn () => $this->cancel($order, $why, $actor, $internalNote),
+            callback: fn () => $this->cancel($order, $why, $actor, $internalNote, $withCourier),
             ttlSeconds: 30,
             waitSeconds: 10,
         );
@@ -86,11 +87,11 @@ class CancelUnpaidOrder
         return $order !== null && $this->cancel($order, $why, null);
     }
 
-    protected function cancel(Order $order, UnpaidOrderCancellation $why, ?User $actor, ?string $internalNote = null): bool
+    protected function cancel(Order $order, UnpaidOrderCancellation $why, ?User $actor, ?string $internalNote = null, bool $withCourier = false): bool
     {
         $payment = null;
 
-        $cancelled = $this->database->transaction(function () use ($order, $why, $actor, $internalNote, &$payment) {
+        $cancelled = $this->database->transaction(function () use ($order, $why, $actor, $internalNote, $withCourier, &$payment) {
             /** @var Order|null $locked */
             $locked = Order::query()->lockForUpdate()->find($order->id);
 
@@ -123,7 +124,7 @@ class CancelUnpaidOrder
                 $this->closePayment($payment, $why);
             }
 
-            $this->stock->handle($locked, $actor, $why->reason());
+            $this->stock->handle($locked, $actor, $why->reason(), withCourier: $withCourier);
 
             $locked->forceFill([
                 'cancelled_at' => CarbonImmutable::now(),

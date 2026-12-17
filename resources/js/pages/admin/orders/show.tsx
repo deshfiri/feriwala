@@ -9,6 +9,10 @@ import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
+import CancelParcelFields, {
+    noParcelAnswers,
+    type CancelParcel,
+} from '@/components/orders/cancel-parcel-fields';
 import type { WaitingRefund } from '@/components/refunds/types';
 import WaitingRefundsNotice from '@/components/refunds/waiting-refunds-notice';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
@@ -250,6 +254,10 @@ type Props = {
         cancel_refund?: Money | null;
         /** Paid for, with nothing to give back: cancelling moves no money. */
         cancel_without_refund?: boolean;
+        /** What a courier still has of it, asked about before it is cancelled. */
+        cancel_parcel?: CancelParcel | null;
+        /** The courier cancelled its parcel; the order itself is not cancelled. */
+        parcel_ended?: boolean;
         manage_shipments: boolean;
         record_cod_collection: boolean;
     };
@@ -300,6 +308,7 @@ export default function AdminOrder({
 }: Props) {
     const { t, locale } = useTranslation();
     const [cancelling, setCancelling] = useState(false);
+    const [parcelAnswers, setParcelAnswers] = useState(noParcelAnswers);
     const [amending, setAmending] = useState(false);
     // The parcel still going, and its label: what the progress checklist prints.
     const liveShipment =
@@ -393,6 +402,27 @@ export default function AdminOrder({
                         ) : undefined
                     }
                 />
+
+                {/* The courier ended the parcel; only staff end the order. */}
+                {can.parcel_ended && (
+                    <Notice
+                        tone="warning"
+                        title={t('orders.admin.cancel_parcel.ended_title')}
+                        action={
+                            mayCancel ? (
+                                <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => setCancelling(true)}
+                                >
+                                    {t('orders.admin.cancel')}
+                                </Button>
+                            ) : undefined
+                        }
+                    >
+                        {t('orders.admin.cancel_parcel.ended')}
+                    </Notice>
+                )}
 
                 {/* The four facts staff look for first. */}
                 <OrderSummaryStrip
@@ -1189,6 +1219,22 @@ export default function AdminOrder({
                         >
                             {({ errors, processing }) => (
                                 <>
+                                    <CancelParcelFields
+                                        parcel={can.cancel_parcel}
+                                        answers={parcelAnswers}
+                                        onChange={setParcelAnswers}
+                                        error={errors.parcel_cancelled}
+                                    />
+                                    {Object.entries(parcelAnswers).map(
+                                        ([name, value]) => (
+                                            <input
+                                                key={name}
+                                                type="hidden"
+                                                name={name}
+                                                value={value ? '1' : '0'}
+                                            />
+                                        ),
+                                    )}
                                     <div className="grid gap-2">
                                         <Label htmlFor="cancel-reason">
                                             {t('orders.admin.reason')}

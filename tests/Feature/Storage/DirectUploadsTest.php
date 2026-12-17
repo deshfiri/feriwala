@@ -652,6 +652,8 @@ describe('the server keeps no file', function () {
             // Reports an operator asked for, kept for them to read.
             'Domain/Order/Actions/ReconcileStorefrontHistory.php',
             'Domain/Order/Actions/RepairStorefrontProfitDistributions.php',
+            // Puts a picture that only an address names on R2, then removes its copy here.
+            'Domain/Storage/Actions/ClearServerCopies.php',
             // Moves old files onto R2.
             'Domain/Storage/Actions/MigrateManagedFileToR2.php',
             'Domain/Storage/ManagedStorage.php',

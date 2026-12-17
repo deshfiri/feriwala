@@ -8,6 +8,7 @@ use App\Domain\Storage\Actions\ConfigureR2Storage;
 use App\Domain\Storage\Actions\TestR2Connection;
 use App\Domain\Storage\DirectUploads;
 use App\Domain\Storage\Policies\StorageSettingsPolicy;
+use App\Domain\Storage\Queries\WhereFilesAre;
 use App\Domain\Storage\R2StorageSettings;
 use App\Http\Controllers\Controller;
 use App\Integrations\Storage\R2Manager;
@@ -42,7 +43,7 @@ class StorageSettingsController extends Controller
         protected DirectUploads $uploads,
     ) {}
 
-    public function index(Request $request, R2StorageSettings $settings): Response
+    public function index(Request $request, R2StorageSettings $settings, WhereFilesAre $files): Response
     {
         $actor = $this->actor($request);
 
@@ -50,6 +51,7 @@ class StorageSettingsController extends Controller
 
         return Inertia::render('admin/storage-settings/index', [
             'settings' => $this->payload($settings),
+            'files' => $files->handle(),
             'can' => ['manage' => StorageSettingsPolicy::canManage($actor)],
         ]);
     }

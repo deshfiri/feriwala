@@ -9,6 +9,7 @@ use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\StockReservations;
+use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -79,6 +80,12 @@ class ReinstateCancelledOrder
             // closed-unpaid or still waiting means money may have moved.
             if ($payment !== null && ! in_array($payment->status, [PaymentStatus::Cancelled, PaymentStatus::Pending], true)) {
                 throw new StoreOrderRefused(__('orders.reinstate.paid'));
+            }
+
+            // A parcel cancelled with the courier ends the order's delivery for good, and no
+            // other can be booked for it: it would come back unable to go on.
+            if ($locked->delivery_status === OrderDeliveryStatus::Cancelled) {
+                throw new StoreOrderRefused(__('orders.reinstate.parcel_cancelled'));
             }
 
             $back = $this->stepBefore($locked);

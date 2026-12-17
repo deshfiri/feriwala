@@ -51,6 +51,9 @@ class CourierReturn extends Model
 
     public const CANCELLED_DELIVERED = 'delivered';
 
+    /** The order was cancelled with its goods here: its own cancellation put them back. */
+    public const CANCELLED_WITH_ORDER = 'order_cancelled';
+
     protected $guarded = [];
 
     protected function casts(): array

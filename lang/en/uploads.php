@@ -26,7 +26,7 @@ return [
         'straight_body' => 'The browser sends each file straight to Cloudflare R2. Banij reads it there once to check it, and keeps no copy here.',
         'through_server_body' => 'Files pass through this server on their way to Cloudflare R2. They are not kept here, but large files are slower to upload.',
         'encrypted_note' => 'Identity documents always come to Banij first, because Banij encrypts them before they are kept on R2.',
-        'never_kept' => 'New uploads are never kept on this server. While R2 is switched off, uploads are refused. Originals of files from before R2 was connected may still be here.',
+        'never_kept' => 'New uploads are never kept on this server. While R2 is switched off, uploads are refused. Originals of files from before R2 was connected are removed once R2 holds the same file.',
         'one_step' => 'One step in Cloudflare',
         'steps' => 'Open Cloudflare, then R2, then the bucket ":bucket", then Settings. Under CORS policy choose Edit, add this rule and save. Then press Check again.',
         'copy_rule' => 'CORS rule',

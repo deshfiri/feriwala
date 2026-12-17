@@ -193,4 +193,48 @@ describe('the skeleton of the screen being opened', () => {
         await wait(1000);
         expect(skeleton()).toBeNull();
     });
+
+    it('leaves a menu both pages share as it is, and waits longer beside it', async () => {
+        remember('/customers', {
+            heads: ['nav data-stays="shop-menu"', 'section class="customers"'],
+            pieces: [[0], [1, '2 3']],
+        });
+        render(
+            <NavigationSkeleton>
+                <nav data-stays="shop-menu">
+                    <a href="/orders" aria-current="page" className="lit">
+                        Orders
+                    </a>
+                    <a href="/customers">Customers</a>
+                </nav>
+            </NavigationSkeleton>,
+        );
+        say('before', { visit: visit('/customers') });
+
+        await wait(350);
+        expect(skeleton()).toBeNull();
+        await wait(100);
+        const menu = skeleton()?.querySelector('[data-stays="shop-menu"]');
+        expect(menu?.textContent).toBe('OrdersCustomers');
+        expect(menu?.querySelector('.lit')?.textContent).toBe('Customers');
+        expect(skeleton()?.querySelector('.customers')).not.toBeNull();
+    });
+
+    it('does not draw late for a page that arrived while it still waited', async () => {
+        remember('/customers', {
+            heads: ['nav data-stays="shop-menu"'],
+            pieces: [[0]],
+        });
+        render(
+            <NavigationSkeleton>
+                <nav data-stays="shop-menu">Menu</nav>
+            </NavigationSkeleton>,
+        );
+        const going = visit('/customers');
+        say('before', { visit: going });
+        await wait(250);
+        say('finish', { visit: going });
+        await wait(1000);
+        expect(skeleton()).toBeNull();
+    });
 });

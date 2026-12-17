@@ -62,6 +62,7 @@
         <thead><tr><th>Where</th><th>What to use</th></tr></thead>
         <tbody>
         <tr><td>Moving to another screen</td><td>Nothing to do. <code>NavigationSkeleton</code> (in <code>layouts/app/app-frame.tsx</code>) shows the trace of the screen being opened after 150 ms, over the one being left, which stays as it was until the new one is there. A new screen is covered the first time it is opened.</td></tr>
+        <tr><td>A menu or tab row that is the same on the next screen</td><td><code>data-stays="…"</code> on it, the same plain name on every screen that has it. It is shown as it is, never as bars, and the screen beside it waits a little longer before its skeleton. Light the pressed entry at once with <code>useOpeningPath</code>.</td></tr>
         <tr><td>A list waiting for other rows (search, filter, sort, page)</td><td>Nothing to do in a <code>DataTable</code>. Elsewhere <code>useWaitingRows</code>, with <code>data-rows</code> on the element that holds the rows. Only the rows turn to bars, after 250 ms; the realtime refresh never does.</td></tr>
         <tr><td>A deferred prop (<code>Inertia::defer</code>)</td><td><code>&lt;LateSection name data shape&gt;</code> instead of <code>&lt;Deferred fallback&gt;</code>. It keeps the section's height, also on a page loaded afresh.</td></tr>
         <tr><td>What a window, side panel or card fetches after it opens</td><td><code>&lt;FetchedSection name content shape&gt;</code>, with <code>as="ul"</code> or <code>as="tbody"</code> where only such an element may stand.</td></tr>

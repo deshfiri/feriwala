@@ -148,7 +148,7 @@ class StoreOrderController extends MobileController
             'can' => [
                 'advance' => false,
                 // Until the order is confirmed (D34, amended 2026-12-13).
-                'cancel' => CancelStoreOrder::partnerMayCancel($order->status) && ! $timeline['cancelled'],
+                'cancel' => CancelStoreOrder::mayBeCancelledByPartner($order) && ! $timeline['cancelled'],
                 'request_case' => $this->mayRequestCase($request, $order),
                 'report_damage' => $this->mayReportDamage($request, $order),
             ],

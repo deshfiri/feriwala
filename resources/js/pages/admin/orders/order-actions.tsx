@@ -2,6 +2,10 @@ import { router } from '@inertiajs/react';
 import { Ban, PauseCircle, PlayCircle, Undo2, Warehouse } from 'lucide-react';
 import { useState } from 'react';
 import Textarea from '@/components/forms/textarea';
+import CancelParcelFields, {
+    noParcelAnswers,
+    type CancelParcel,
+} from '@/components/orders/cancel-parcel-fields';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -41,7 +45,14 @@ const ICONS = {
  * confirmed with an optional reason ("No reason given." stands in on the
  * server), and a refusal shows under it.
  */
-export default function OrderActions({ urls }: { urls: OrderActionUrls }) {
+export default function OrderActions({
+    urls,
+    parcel,
+}: {
+    urls: OrderActionUrls;
+    /** What a courier still has of it, asked about before it is cancelled. */
+    parcel?: CancelParcel | null;
+}) {
     const { t } = useTranslation();
     const [open, setOpen] = useState<Kind | null>(null);
     const available = (Object.keys(ICONS) as Kind[]).filter((kind) =>
@@ -78,6 +89,7 @@ export default function OrderActions({ urls }: { urls: OrderActionUrls }) {
                 <ConfirmAction
                     kind={open}
                     url={urls[open] as string}
+                    parcel={open === 'cancel' ? parcel : null}
                     onClose={() => setOpen(null)}
                 />
             )}
@@ -88,15 +100,19 @@ export default function OrderActions({ urls }: { urls: OrderActionUrls }) {
 function ConfirmAction({
     kind,
     url,
+    parcel,
     onClose,
 }: {
     kind: Kind;
     url: string;
+    parcel?: CancelParcel | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
     const [reason, setReason] = useState('');
     const [error, setError] = useState<string | null>(null);
+    const [parcelError, setParcelError] = useState<string>();
+    const [answers, setAnswers] = useState(noParcelAnswers);
     const [processing, setProcessing] = useState(false);
 
     const submit = () => {
@@ -106,13 +122,15 @@ function ConfirmAction({
 
         router.post(
             url,
-            { reason: reason.trim() || null },
+            { reason: reason.trim() || null, ...(parcel ? answers : {}) },
             {
                 preserveScroll: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => setProcessing(false),
-                onError: (errors) =>
-                    setError(errors.reason ?? Object.values(errors)[0] ?? null),
+                onError: ({ parcel_cancelled, ...errors }) => {
+                    setParcelError(parcel_cancelled);
+                    setError(errors.reason ?? Object.values(errors)[0] ?? null);
+                },
                 onSuccess: () => onClose(),
             },
         );
@@ -129,9 +147,17 @@ function ConfirmAction({
                         {t(`orders.admin.order_actions.${kind}_title`)}
                     </DialogTitle>
                     <DialogDescription>
-                        {t(`orders.admin.order_actions.${kind}_description`)}
+                        {t(
+                            `orders.admin.order_actions.${kind}_description${parcel ? '_booked' : ''}`,
+                        )}
                     </DialogDescription>
                 </DialogHeader>
+                <CancelParcelFields
+                    parcel={parcel}
+                    answers={answers}
+                    onChange={setAnswers}
+                    error={parcelError}
+                />
                 <Textarea
                     value={reason}
                     onChange={(event) => setReason(event.target.value)}

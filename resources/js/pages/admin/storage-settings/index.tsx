@@ -14,6 +14,9 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import FilesCard, {
+    type FilesKept,
+} from '@/pages/admin/storage-settings/files-card';
 import UploadsCard, {
     type UploadsStatus,
 } from '@/pages/admin/storage-settings/uploads-card';
@@ -36,6 +39,7 @@ type Settings = {
 
 type Props = {
     settings: Settings;
+    files: FilesKept;
     can: { manage: boolean };
 };
 
@@ -70,7 +74,7 @@ const selectClass =
  * route's `RequirePassword` middleware) and a reason, same as a wallet
  * reversal -- an R2 secret is standing access, not a one-time transaction.
  */
-export default function StorageSettingsIndex({ settings, can }: Props) {
+export default function StorageSettingsIndex({ settings, files, can }: Props) {
     const { t } = useTranslation();
     const [testResult, setTestResult] = useState<ConnectionTestResponse | null>(
         null,
@@ -215,6 +219,8 @@ export default function StorageSettingsIndex({ settings, can }: Props) {
                         </Form>
                     )}
                 </SectionCard>
+
+                <FilesCard files={files} />
 
                 {settings.enabled && (
                     <UploadsCard

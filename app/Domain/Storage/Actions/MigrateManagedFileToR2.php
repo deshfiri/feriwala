@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Model;
  * byte-for-byte, and only then flip where it is read from
  * (beta-critical batch, Commit 5).
  *
- * The local original is never touched. A row's `disk` column flips to `r2`
+ * The local original is never touched here; once nothing points at it, {@see
+ * ClearServerCopies} takes it away. A row's `disk` column flips to `r2`
  * only after the upload has been read back and checksummed against the
  * local bytes -- a dropped connection or a partial write fails the
  * verification and leaves the row pointed at its local copy, which is why

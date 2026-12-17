@@ -14,6 +14,7 @@ use App\Domain\Order\Enums\UnpaidOrderCancellation;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
@@ -71,7 +72,11 @@ class CancelHeldOrder
         $settled = $payment?->status->isSettled() === true || (! $storefront && $payment?->status === PaymentStatus::Refunded);
 
         $blocker = match (true) {
-            $storefront => CancelStoreOrder::heldOverPartnerPayment($order) ? __('store_orders.refused.held_partner_payment') : null,
+            $storefront => match (true) {
+                CancelStoreOrder::heldOverPartnerPayment($order) => __('store_orders.refused.held_partner_payment'),
+                OrderRevisionEligibility::hasLiveCourierBooking($order) => __('orders.wholesale_cancel.courier_booked'),
+                default => null,
+            },
             $order->source !== OrderSource::ErpWholesale => __($order->source === OrderSource::Exchange ? 'orders.refused.exchange_from_case' : 'orders.refused.no_payment_record'),
             $settled => $this->paid->blockerForStaff($order),
             $payment === null => __('orders.refused.no_payment_record'),

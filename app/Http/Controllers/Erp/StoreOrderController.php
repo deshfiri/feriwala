@@ -204,7 +204,7 @@ class StoreOrderController extends Controller
             'can' => [
                 'advance' => false,
                 // Until the order is confirmed (D34, amended 2026-12-13).
-                'cancel' => CancelStoreOrder::partnerMayCancel($record->status) && ! $timeline['cancelled'],
+                'cancel' => CancelStoreOrder::mayBeCancelledByPartner($record) && ! $timeline['cancelled'],
                 'request_case' => $this->mayRequestCase($request, $record),
                 'report_damage' => $this->mayReportDamage($request, $record),
                 'confirm_with_code' => $record->status === OrderStatus::CustomerVerificationPending && $this->mayManageOrderStore($request, $record),
