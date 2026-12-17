@@ -1,14 +1,13 @@
 import { Form, Head } from '@inertiajs/react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
-import { KycPrivacy, KycWithTeam } from '@/components/kyc/kyc-page-parts';
+import { KycHeader, KycWithTeam } from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
@@ -95,18 +94,16 @@ export default function SupplierKyc({
             <PageContainer
                 width={round.is_editable && batch ? 'form' : 'narrow'}
             >
-                <PageHeader
+                <KycHeader
                     title={t('supplier.kyc.title')}
                     description={t('supplier.kyc.description')}
-                    meta={
+                    status={
                         <StatusPill
                             tone={TONES[round.status] ?? 'neutral'}
                             label={round.status_label}
                         />
                     }
                 />
-
-                <KycPrivacy />
 
                 {round.decision_note && (
                     <Notice
