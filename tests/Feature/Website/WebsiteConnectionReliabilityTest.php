@@ -37,6 +37,7 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 
 /**
  * Partner storefront connections that put themselves right (2026-12-18).
@@ -192,6 +193,43 @@ describe('recovering what did not arrive', function () {
 
         expect($order->refresh()->state)->toBe(WebhookDeliveryState::Delivered)
             ->and($failure->refresh()->resolved_at)->not->toBeNull();
+    });
+
+    it('is never held up by old updates a newer one replaced, however many there are', function () {
+        Queue::fake();
+
+        // Twenty orders, each with two given-up updates: more replaced ones
+        // than one pass takes, and all of them older than the ones to send.
+        $given = fn (int $order, WebhookEvent $event, int $minutesAgo) => SyncQueueFailure::create([
+            'website_id' => $this->website->id,
+            'kind' => SyncQueueFailure::KIND_WEBHOOK,
+            'webhook_delivery_id' => WebhookDelivery::create([
+                'event_id' => (string) Str::ulid(),
+                'website_id' => $this->website->id,
+                'event_type' => $event,
+                'payload_version' => 1,
+                'payload' => ['event' => $event->value],
+                'subject_type' => 'order',
+                'subject_id' => $order,
+                'state' => WebhookDeliveryState::Failed,
+                'attempt' => 9,
+            ])->id,
+            'error' => 'The storefront answered 500.',
+            'attempts' => 9,
+            'failed_at' => now()->subMinutes($minutesAgo),
+        ]);
+
+        foreach (range(1, 20) as $order) {
+            $given($order, WebhookEvent::OrderStatusChanged, 120);
+        }
+
+        $newest = collect(range(1, 20))->map(fn (int $order) => $given($order, WebhookEvent::OrderCancelled, 60)->webhook_delivery_id);
+
+        $this->website->forceFill(['last_api_seen_at' => now()])->save();
+
+        expect(app(RecoverWebsiteConnections::class)->handle()['retried'])->toBe(20)
+            ->and(WebhookDelivery::query()->where('state', WebhookDeliveryState::Retrying->value)->orderBy('id')->pluck('id')->all())
+            ->toBe($newest->sort()->values()->all());
     });
 
     it('queues a first delivery whose job was lost, with the changes merged into it since', function () {
