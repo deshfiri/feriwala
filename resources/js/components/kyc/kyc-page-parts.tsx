@@ -34,7 +34,8 @@ export function KycHeader({
     back,
 }: {
     title: string;
-    description: string;
+    /** What it is for; for staff, the account's number and the due date. */
+    description: ReactNode;
     /** Where the verification stands: a status pill, and for staff the account's. */
     status: ReactNode;
     /** At the end of the line: the applicant's history, or staff's way to the review. */
@@ -42,6 +43,11 @@ export function KycHeader({
     /** Staff only: the way back to the partner or vendor. */
     back?: { href: string; label: string };
 }) {
+    // A details line may come as a list of parts; an empty one says nothing.
+    const said = Array.isArray(description)
+        ? description.length > 0
+        : Boolean(description);
+
     return (
         <header className="space-y-1.5" data-test="kyc-header">
             {back && (
@@ -59,17 +65,17 @@ export function KycHeader({
                 </h1>
                 {status}
             </div>
-            <p className="text-muted-foreground text-sm text-pretty">
-                {description}
-                {action && (
-                    <>
+            {(said || action) && (
+                <p className="text-muted-foreground text-sm text-pretty">
+                    {description}
+                    {said && action && (
                         <span aria-hidden="true" className="mx-1.5">
                             ·
                         </span>
-                        {action}
-                    </>
-                )}
-            </p>
+                    )}
+                    {action}
+                </p>
+            )}
         </header>
     );
 }
@@ -147,17 +153,24 @@ export function IssuingCountryChoice({
     value,
     options,
     onChange,
+    staff = false,
 }: {
     value: string;
     options: CountryOption[];
     onChange: (country: string) => void;
+    /** Staff filling it in for them: "their document", not "your". */
+    staff?: boolean;
 }) {
     const { t } = useTranslation();
     const home = options.find((option) => option.value === HOME);
     const [elsewhere, setElsewhere] = useState(value !== HOME);
     const [listing, setListing] = useState(false);
     const anchor = useRef<HTMLDivElement>(null);
-    const label = t('kyc.submission.issuing_country');
+    const label = t(
+        staff
+            ? 'kyc.submission.issuing_country_staff'
+            : 'kyc.submission.issuing_country',
+    );
     const picked =
         elsewhere && value !== HOME
             ? options.find((option) => option.value === value)
@@ -244,7 +257,11 @@ export function IssuingCountryChoice({
             </div>
 
             <p className="text-muted-foreground text-xs">
-                {t('kyc.submission.issuing_country_help')}
+                {t(
+                    staff
+                        ? 'kyc.submission.issuing_country_help_staff'
+                        : 'kyc.submission.issuing_country_help',
+                )}
             </p>
         </fieldset>
     );
