@@ -426,15 +426,22 @@ class AllocateOrderLineSource
         if ($reservation !== null && ! $asItsHold && $offer === null && $this->nothingHolds($held)) {
             /** @var Order $order */
             $order = $line->order()->with('payment')->firstOrFail();
-            $payBy = $order->payment?->expires_at;
 
             if ($this->stillNeedsItsStock($order)) {
-                if ($order->paid_at !== null) {
+                // Until what commits it: a wholesale payment, a cash-on-delivery
+                // confirmation, or the review of a held storefront order. A storefront
+                // payment does not commit it (a Partner's gateway), so it keeps its window.
+                $until = match (true) {
+                    $order->source === OrderSource::ErpWholesale => $order->payment?->expires_at,
+                    $order->source === OrderSource::Website && $order->status === OrderStatus::OnHold => CarbonImmutable::now()->addYear(),
+                    $order->source === OrderSource::Website && in_array($order->status, self::STOREFRONT_AWAITING_CONFIRMATION, true) => $order->payment?->expires_at,
+                    default => null,
+                };
+
+                if ($this->stockTaken($order)) {
                     $reservation = $this->reservations->commit($reservation);
-                } elseif ($order->source === OrderSource::ErpWholesale
-                    // A wholesale payment commits it; a storefront one does not, so it keeps its window.
-                    && $payBy instanceof CarbonImmutable && $payBy->isFuture() && $payBy->greaterThan($reservation->expires_at)) {
-                    $this->reservations->extend($reservation, $payBy);
+                } elseif ($until instanceof CarbonImmutable && $until->isFuture() && $until->greaterThan($reservation->expires_at)) {
+                    $this->reservations->extend($reservation, $until);
                 }
             }
         }
@@ -534,10 +541,33 @@ class AllocateOrderLineSource
         return $allocation;
     }
 
+    /** A cash-on-delivery storefront order waiting for its customer to confirm. */
+    private const STOREFRONT_AWAITING_CONFIRMATION = [OrderStatus::PendingConfirmation, OrderStatus::CustomerVerificationPending];
+
+    /** A storefront order confirmed, its stock taken, and not yet with a courier. */
+    private const STOREFRONT_CONFIRMED = [
+        OrderStatus::Confirmed, OrderStatus::Processing, OrderStatus::StockReserved,
+        OrderStatus::ReadyForFulfillment, OrderStatus::Picking, OrderStatus::Packing, OrderStatus::ReadyForPickup,
+    ];
+
+    /**
+     * Whether the order's stock is taken now: paid for, or a storefront order
+     * confirmed, cash on delivery included, which never has a payment time.
+     */
+    protected function stockTaken(Order $order): bool
+    {
+        return $order->paid_at !== null
+            || ($order->source === OrderSource::Website && in_array($order->status, self::STOREFRONT_CONFIRMED, true));
+    }
+
     /** Whether an order none of whose stock is held still waits for it: not ended, and not kept at Banij Warehouse. */
     protected function stillNeedsItsStock(Order $order): bool
     {
-        return in_array($order->status, [OrderStatus::PaymentPending, OrderStatus::OnHold, OrderStatus::Paid], true)
+        $waiting = in_array($order->status, [OrderStatus::PaymentPending, OrderStatus::OnHold, OrderStatus::Paid], true)
+            || ($order->source === OrderSource::Website
+                && in_array($order->status, [...self::STOREFRONT_AWAITING_CONFIRMATION, ...self::STOREFRONT_CONFIRMED], true));
+
+        return $waiting
             && $order->cancelled_at === null
             && $order->fulfillment_status !== OrderFulfillmentStatus::Cancelled
             // Over, though its own status stays Paid when an undelivered order is refunded.

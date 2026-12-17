@@ -2,6 +2,7 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountType;
+use App\Domain\Account\VerificationCodes;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Enums\RefundStatus;
@@ -12,15 +13,19 @@ use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
@@ -29,9 +34,11 @@ use App\Domain\Order\Actions\RecordDeliveryOutcome;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
+use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\SettleStorefrontProfit;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\CourierReturnStatus;
@@ -48,6 +55,7 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
@@ -966,4 +974,80 @@ describe('a partial delivery paid online that nobody has counted', function () {
 
         expect(RefundRequest::query()->where('payment_id', $order->payment_id)->count())->toBe(1);
     })->with(['one kept' => [1, '1300.00'], 'none kept' => [0, '2600.00']]);
+});
+
+/*
+ * A part of a cash-on-delivery line picked from another warehouse, where nothing
+ * of the line's own holds it (stock not blocking orders, and the line's own hold
+ * ran out before the customer confirmed): taken with the order's confirmation, as
+ * its own hold would have been (2026-12-17). It lapsed before, and the units left
+ * uncounted.
+ */
+describe('a cash-on-delivery part picked from a warehouse', function () {
+    beforeEach(function () {
+        app(StockEnforcement::class)->switchTo(false, $this->staff, 'Partners must always be able to order.');
+        $this->website->forceFill(['sms_verification_enabled' => true])->save();
+        $this->ctg = StockItem::create(['warehouse_id' => Warehouse::create(['code' => 'CTG', 'name' => 'Chattogram'])->id, 'product_id' => $this->product->id, 'available' => 10]);
+    });
+
+    function partialCodPlaced(): Order
+    {
+        $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
+
+        [$order] = app(PlaceWebsiteOrder::class)->handle(test()->website->refresh(), new WebsiteOrderSubmission(
+            deliveryLocation: deliveryTestLocation(),
+            reference: 'SF-CP-'.Str::upper(Str::random(6)),
+            idempotencyKey: (string) Str::uuid(),
+            customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+            shippingAddress: $address,
+            billingAddress: $address,
+            items: [['sku' => test()->product->sku, 'quantity' => 2]],
+            claimedUnitPrices: [partialTaka('1300.00')],
+            claimedTotals: [
+                'subtotal' => partialTaka('2600.00'),
+                'discount' => partialTaka('0.00'),
+                'shipping' => partialTaka('120.00'),
+                'tax' => partialTaka('0.00'),
+                'grand_total' => partialTaka('2720.00'),
+            ],
+            paymentMethod: 'cod',
+        ));
+
+        expect($order->status)->toBe(OrderStatus::CustomerVerificationPending);
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Ran out before the customer confirmed.');
+
+        return $order->refresh();
+    }
+
+    function partialCodPick(Order $order): OrderItemAllocation
+    {
+        return app(AllocateOrderLineSource::class)->handle(
+            $order->items()->sole(), AllocationSourceType::Warehouse, test()->ctg->warehouse->public_id, test()->staff, 'Closer to the customer.', quantity: 1,
+        );
+    }
+
+    it('takes it at once on an order already confirmed', function () {
+        $order = partialCodPlaced();
+        app(ConfirmCodOrder::class)->handle($order, app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $order->public_id));
+        expect($order->refresh()->status)->toBe(OrderStatus::Confirmed);
+
+        partialCodPick($order);
+
+        $this->travel(1)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect($this->ctg->refresh()->only(['available', 'reserved', 'processing']))->toBe(['available' => 9, 'reserved' => 0, 'processing' => 1]);
+    });
+
+    it('holds it while the customer may confirm, and takes it when they do', function () {
+        $order = partialCodPlaced();
+
+        $part = partialCodPick($order);
+        expect($part->reservation->expires_at->equalTo($order->payment->expires_at))->toBeTrue();
+
+        $code = app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $order->public_id);
+        app(ConfirmCodOrder::class)->handle($order->refresh(), $code);
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Confirmed)
+            ->and($this->ctg->refresh()->only(['available', 'reserved', 'processing']))->toBe(['available' => 9, 'reserved' => 0, 'processing' => 1]);
+    });
 });
