@@ -82,8 +82,9 @@ class SyncUndeliveredRefund
         if ($status === UndeliveredRefundStatus::Completed) {
             $reason = __('undelivered.history.refunded', ['amount' => $amount->toDecimal()]);
 
+            // Refunded is where it ends: steps on the way are passed, never a parcel sent (2026-12-18).
             foreach ($this->outcomes->path($order->delivery_status, OrderDeliveryStatus::Refunded) as $step) {
-                $this->advance->handle($order->refresh(), $step, $actor, $reason);
+                $this->advance->handle($order->refresh(), $step, $actor, $reason, endingAt: OrderDeliveryStatus::Refunded);
             }
         }
 
