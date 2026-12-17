@@ -143,15 +143,8 @@ class SettingsController extends Controller
                         'route' => 'admin.packages.index',
                         'permission' => PermissionCatalogue::name(PermissionModule::Package, PermissionAction::View),
                     ],
-                    [
-                        'key' => 'kyc_requirements',
-                        'title' => __('nav.kyc_requirements'),
-                        'description' => __('settings.hub.items.kyc_requirements'),
-                        'route' => 'admin.kyc.document-types.index',
-                        'permission' => PermissionCatalogue::name(PermissionModule::Kyc, PermissionAction::ManageSettings),
-                    ],
-                    // Batch → groups → options → evidence slots (D30). The card above
-                    // is the older screen that knows only a batch and its criteria.
+                    // Batch → groups → options → evidence slots (D30): the one place
+                    // verification is set up, the selfie included.
                     [
                         'key' => 'kyc_batches',
                         'title' => __('nav.kyc_batches'),

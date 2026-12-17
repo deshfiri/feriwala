@@ -292,71 +292,12 @@ export type KycReviewHistoryEntry = {
 
 export type KycDecisionOutcome = 'approve' | 'reject' | 'resubmit';
 
-/**
- * One scope rule on a requirement (§7.2).
- *
- * Both dimensions nullable: null matches anything, so a rule naming only a
- * country applies on every package there. `is_required` null means "use the
- * type's own setting" — the safe fallback.
- */
-export type KycDocumentTypeScopeRow = {
-    package: string | null;
-    country: string | null;
-    is_required: boolean | null;
-};
-
 /** One rule saying who a batch applies to; null matches anything (§7.2). */
 export type KycBatchRule = {
     package: string | null;
     country: string | null;
     /** A Supplier's business type; only used for batches Suppliers complete. */
     business_type?: string | null;
-};
-
-/**
- * A verification batch as the admin screen sees it (§7.2): a group of criteria
- * an applicant completes together, with the rules saying who is asked for it.
- */
-export type KycBatchRow = {
-    /** The public id. */
-    id: string;
-    key: string;
-    audience: 'account' | 'supplier' | 'both';
-    name: string;
-    description: string | null;
-    is_active: boolean;
-    is_archived: boolean;
-    sort_order: number;
-    criteria_count: number;
-    /** Empty means everyone. */
-    rules: KycBatchRule[];
-    can: { update: boolean; delete: boolean };
-};
-
-/** A requirement in the catalogue, as the admin screen sees it (§7.2). */
-export type KycDocumentTypeRow = {
-    /** The public id. §34.2 keeps database ids out of the client. */
-    id: string;
-    key: string;
-    /** Who is asked for it: Client/Partner accounts, Suppliers, or both. */
-    audience: 'account' | 'supplier' | 'both';
-    name: string;
-    instructions: string | null;
-    is_required: boolean;
-    is_active: boolean;
-    is_archived: boolean;
-    requires_file: boolean;
-    requires_value: boolean;
-    value_label: string | null;
-    accepted_mime_types: string[];
-    max_size_kb: number;
-    sort_order: number;
-    /** The batch it sits in (its public id), or null for one made outside the admin screen. */
-    batch: string | null;
-    /** Rounds opened against it — why deletion may be unavailable. */
-    used_by_rounds: number;
-    scopes: KycDocumentTypeScopeRow[];
-    can: { update: boolean; delete: boolean };
 };
 
 /** How far one requirement got in a round, for the applicant's history. */

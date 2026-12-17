@@ -7,19 +7,26 @@ use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Kyc\Actions\OpenKycDraft;
+use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Enums\KycSelfieMode;
 use App\Domain\Kyc\Enums\KycStatus;
-use App\Domain\Kyc\KycSelfiePolicy;
+use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Models\KycBatchGroup;
+use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 
 /*
- * Onboarding v2 (D39): the KYC selfie, globally and for one partner; the
+ * Onboarding v2 (D39): the KYC selfie, which only the KYC batch decides; the
  * issuing country; the preferred-domain check, which never claims a domain is
  * available; and the same application in the mobile app.
  */
@@ -29,50 +36,85 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 });
 
-function verificationSettingsSelfie(?KycSelfieMode $mode): void
+/**
+ * A live default batch for Partners asking for one Passport bio page, with the
+ * live selfie set as given.
+ */
+function verificationSettingsSelfieBatch(KycSelfieMode $selfie): KycBatch
 {
-    $settings = app(SettingsRepository::class);
-    $settings->define(KycSelfiePolicy::SETTING, 'kyc', SettingType::String, null);
-    $settings->set(KycSelfiePolicy::SETTING, $mode?->value);
+    $batch = KycBatch::create([
+        'key' => 'onboarding_selfie',
+        'name' => 'Onboarding selfie',
+        'audience' => KycAudience::Account,
+        'is_default' => true,
+        'selfie_mode' => $selfie->value,
+    ]);
+
+    $type = KycDocumentType::factory()->key('onboarding_selfie_passport')->create(['name' => 'Passport', 'audience' => KycAudience::Account]);
+    $type->slots()->create([
+        'key' => 'bio_page', 'label' => 'Bio page', 'is_required' => true, 'evidence_type' => 'image',
+        'accepted_mime_types' => ['image/jpeg', 'image/png'], 'max_size_kb' => 2048, 'sort_order' => 0,
+    ]);
+
+    $group = KycBatchGroup::create(['kyc_batch_id' => $batch->id, 'key' => 'identity', 'name' => 'Identity', 'completion_rule' => KycCompletionRule::Any, 'sort_order' => 0]);
+    $group->items()->create(['kyc_document_type_id' => $type->id, 'sort_order' => 0]);
+
+    return $batch;
 }
 
 describe('the KYC selfie', function () {
-    it('follows the platform setting, unless the partner has their own', function () {
-        verificationSettingsSelfie(KycSelfieMode::Required);
+    it('is the KYC batch\'s to decide, so a choice left on a draft from the old settings is cleared', function () {
+        verificationSettingsSelfieBatch(KycSelfieMode::Optional);
         $account = testBusinessAccount(AccountStatus::KycPending);
-        $policy = app(KycSelfiePolicy::class);
 
-        expect($policy->forAccount($account))->toBe(KycSelfieMode::Required);
+        // Written by the platform-wide or per-partner setting that used to sit
+        // outside the batches.
+        $draft = KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Draft, 'round' => 1, 'selfie_mode' => 'required']);
 
-        $account->forceFill(['kyc_selfie_mode' => KycSelfieMode::Disabled->value])->save();
+        $this->actingAs($account->owner)
+            ->get(route('kyc.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('batch.selfie.mode', 'optional')
+                ->where('batch.selfie.required', false));
 
-        expect($policy->forAccount($account->refresh()))->toBe(KycSelfieMode::Disabled);
+        expect($draft->refresh()->selfie_mode)->toBeNull();
     });
 
-    it('lets an admin turn the selfie on for one partner, with a reason, and audits it', function () {
+    it('follows the batch whatever the partner\'s old override says', function () {
+        verificationSettingsSelfieBatch(KycSelfieMode::Disabled);
         $account = testBusinessAccount(AccountStatus::KycPending);
-        $admin = testPlatformStaff(PlatformRole::Admin);
+        $account->forceFill(['kyc_selfie_mode' => KycSelfieMode::Required->value])->save();
 
-        $this->actingAs($admin)
-            ->put(route('admin.activations.selfie', $account), ['mode' => 'required', 'reason' => 'Unclear ID photo.'])
-            ->assertSessionHasNoErrors();
+        $this->actingAs($account->owner)
+            ->get(route('kyc.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('batch.selfie', null));
 
-        expect($account->refresh()->kyc_selfie_mode)->toBe('required');
-
-        $this->actingAs($admin)
-            ->put(route('admin.activations.selfie', $account), ['mode' => 'optional'])
-            ->assertSessionHasErrors('reason');
+        expect(KycSubmission::query()->where('business_account_id', $account->id)->sole()->selfie_mode)->toBeNull();
     });
 
-    it('keeps a submitted round as it was when the setting changes later', function () {
-        verificationSettingsSelfie(KycSelfieMode::Optional);
+    it('keeps a submitted round as it asked, so a reviewer judges it on that', function () {
+        verificationSettingsSelfieBatch(KycSelfieMode::Disabled);
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
         $round = KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Submitted, 'round' => 1, 'selfie_mode' => 'optional', 'submitted_at' => now()]);
 
-        $this->actingAs(testPlatformStaff(PlatformRole::Admin))
-            ->put(route('admin.activations.selfie', $account), ['mode' => 'required', 'reason' => 'Policy change.']);
+        app(OpenKycDraft::class)->handle($account);
 
         expect($round->refresh()->selfie_mode)->toBe('optional');
+    });
+
+    it('is set nowhere but the KYC batches', function () {
+        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $this->actingAs($admin)
+            ->get(route('admin.account-verification-settings.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->missing('settings.kyc_selfie_mode')
+                ->missing('selfie_modes'));
+
+        expect(Route::has('admin.activations.selfie'))->toBeFalse();
     });
 
     it('saves the KYC issuing country, and refuses a code that is not a country', function () {

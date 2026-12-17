@@ -110,7 +110,6 @@ import { index as stockLevels } from '@/routes/admin/inventory/stock';
 import { index as warehouses } from '@/routes/admin/inventory/warehouses';
 import { index as kycQueue } from '@/routes/admin/kyc';
 import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
-import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
 import { index as fraudProtection } from '@/routes/admin/fraud-protection';
 import {
     index as adminOrders,
@@ -1197,7 +1196,6 @@ export function useNavigation(): {
                 permissions['website.manage_settings'] ||
                 permissions['referral.view_settings'] ||
                 permissions['package.view'] ||
-                permissions['kyc.manage_settings'] ||
                 permissions['account.manage_settings'] ||
                 permissions['catalog.view'] ||
                 permissions['sms.view'] ||
@@ -1376,15 +1374,6 @@ export function useNavigation(): {
                               title: t('nav.referral_settings'),
                               href: referralSettings(),
                               icon: Network,
-                          },
-                      ]
-                    : []),
-                ...(permissions['kyc.manage_settings']
-                    ? [
-                          {
-                              title: t('nav.kyc_requirements'),
-                              href: kycRequirements(),
-                              icon: ShieldCheck,
                           },
                       ]
                     : []),

@@ -12,11 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import NativeSelect from '@/components/forms/native-select';
-import {
-    domainCheck,
-    requestCorrection,
-    selfie as activationSelfie,
-} from '@/routes/admin/activations';
+import { domainCheck, requestCorrection } from '@/routes/admin/activations';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
 export type SubmittedApplication = {
@@ -58,104 +54,6 @@ export type SubmittedApplication = {
     submitted_at: string | null;
     correction: { sections: string[]; feedback: string | null } | null;
 };
-
-export type PartnerSelfie = {
-    mode: string;
-    effective: string | null;
-    modes: { value: string; label: string }[];
-    can_set: boolean;
-};
-
-/**
- * Whether this one partner's identity verification asks for a selfie (D39),
- * overriding the platform setting. Needs a reason; applies to a round not yet
- * submitted.
- */
-export function PartnerSelfieSetting({
-    accountId,
-    selfie,
-}: {
-    accountId: string;
-    selfie: PartnerSelfie;
-}) {
-    const { t } = useTranslation();
-
-    return (
-        <SectionCard
-            title={t('account_verification_settings.selfie.partner_label')}
-            description={
-                selfie.effective ??
-                t('account_verification_settings.selfie.per_batch')
-            }
-        >
-            {selfie.can_set ? (
-                <Form
-                    {...activationSelfie.form(accountId)}
-                    options={{ preserveScroll: true }}
-                    className="space-y-3"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <FormField
-                                label={t(
-                                    'account_verification_settings.selfie.partner_label',
-                                )}
-                                error={errors.mode}
-                            >
-                                {(props) => (
-                                    <NativeSelect
-                                        {...props}
-                                        name="mode"
-                                        defaultValue={selfie.mode}
-                                    >
-                                        <option value="">
-                                            {t(
-                                                'account_verification_settings.selfie.partner_default',
-                                            )}
-                                        </option>
-                                        {selfie.modes.map((mode) => (
-                                            <option
-                                                key={mode.value}
-                                                value={mode.value}
-                                            >
-                                                {mode.label}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
-                                )}
-                            </FormField>
-                            <FormField
-                                label={t('activation.application.reason')}
-                                error={errors.reason}
-                                required
-                            >
-                                {(props) => (
-                                    <ReasonTextarea
-                                        {...props}
-                                        context="activation_review"
-                                        name="reason"
-                                        rows={2}
-                                        required
-                                        maxLength={1000}
-                                    />
-                                )}
-                            </FormField>
-                            <ConfirmButton
-                                type="submit"
-                                variant="outline"
-                                disabled={processing}
-                                confirm={{ destructive: false }}
-                                className="w-full sm:w-auto"
-                            >
-                                {t('common.actions.save')}
-                            </ConfirmButton>
-                        </>
-                    )}
-                </Form>
-            ) : null}
-        </SectionCard>
-    );
-}
 
 /**
  * What the partner submitted (D39): personal details, business, and the

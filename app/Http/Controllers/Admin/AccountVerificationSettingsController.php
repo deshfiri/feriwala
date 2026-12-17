@@ -10,13 +10,10 @@ use App\Domain\Account\Actions\ConfigureOnboardingSettings;
 use App\Domain\Account\Actions\SkipMobileVerificationIfNotRequired;
 use App\Domain\Account\MobileVerificationRequirement;
 use App\Domain\Account\PreferredDomainExtensions;
-use App\Domain\Kyc\Enums\KycSelfieMode;
-use App\Domain\Kyc\KycSelfiePolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,7 +32,6 @@ class AccountVerificationSettingsController extends Controller
     public function __construct(
         protected MobileVerificationRequirement $requirement,
         protected ConfigureMobileVerificationRequirement $configure,
-        protected KycSelfiePolicy $selfies,
         protected PreferredDomainExtensions $extensions,
     ) {}
 
@@ -48,15 +44,10 @@ class AccountVerificationSettingsController extends Controller
         return Inertia::render('admin/account-verification-settings', [
             'settings' => [
                 'mobile_verification_required' => $this->requirement->isRequired(),
-                // D39: the selfie for everyone ('' leaves it to each KYC batch),
-                // and the extensions a partner may choose a domain from.
-                'kyc_selfie_mode' => $this->selfies->global()->value ?? '',
+                // D39: the extensions a partner may choose a domain from. Whether
+                // KYC asks for a selfie is set on each KYC batch, not here.
                 'domain_extensions' => $this->extensions->enabled(),
             ],
-            'selfie_modes' => array_map(
-                fn (KycSelfieMode $mode) => ['value' => $mode->value, 'label' => $mode->label()],
-                KycSelfieMode::cases(),
-            ),
             'can' => ['manage' => $this->canManage($actor)],
         ]);
     }
@@ -69,20 +60,11 @@ class AccountVerificationSettingsController extends Controller
 
         $validated = $request->validate([
             'mobile_verification_required' => ['required', 'boolean'],
-            'kyc_selfie_mode' => ['sometimes', 'nullable', Rule::in(['', ...array_map(fn (KycSelfieMode $mode) => $mode->value, KycSelfieMode::cases())])],
             'domain_extensions' => ['sometimes', 'array', 'min:1', 'max:20'],
             'domain_extensions.*' => ['string', 'max:24'],
         ]);
 
         $this->configure->handle($actor, (bool) $validated['mobile_verification_required']);
-
-        if (array_key_exists('kyc_selfie_mode', $validated)) {
-            $mode = KycSelfieMode::tryFrom((string) $validated['kyc_selfie_mode']);
-
-            if ($mode?->value !== $this->selfies->global()?->value) {
-                $onboarding->selfie($actor, $mode);
-            }
-        }
 
         if (array_key_exists('domain_extensions', $validated)) {
             try {
