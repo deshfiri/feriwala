@@ -3,8 +3,10 @@
 namespace App\Domain\Website\Actions;
 
 use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Jobs\DeliverWebhook;
 use App\Domain\Website\Models\WebhookDelivery;
+use App\Domain\Website\Models\Website;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -35,6 +37,9 @@ class DispatchDueWebhookRetries
     /** A retry queued this long ago that has still not run is queued again. */
     public const REQUEUE_AFTER_MINUTES = 15;
 
+    /** A lost first delivery older than this is not sent any more. */
+    public const PENDING_WITHIN_DAYS = 7;
+
     public function handle(?CarbonImmutable $now = null): int
     {
         $now ??= CarbonImmutable::now();
@@ -54,6 +59,15 @@ class DispatchDueWebhookRetries
                 ->orWhere(fn (Builder $pending) => $pending
                     ->where('state', WebhookDeliveryState::Pending->value)
                     ->where('created_at', '<=', $lost)
+                    // Recent, and to a website still synchronised: a lost
+                    // delivery to a shop closed long ago is not worth sending.
+                    ->where('created_at', '>=', $now->subDays(self::PENDING_WITHIN_DAYS))
+                    ->whereIn('website_id', Website::query()
+                        ->whereIn('status', array_map(
+                            fn (WebsiteStatus $status): string => $status->value,
+                            array_filter(WebsiteStatus::cases(), fn (WebsiteStatus $status): bool => $status->acceptsSync()),
+                        ))
+                        ->select('id'))
                     ->where(fn (Builder $queued) => $queued
                         ->whereNull('dispatched_at')
                         ->orWhere('dispatched_at', '<=', $lost))))

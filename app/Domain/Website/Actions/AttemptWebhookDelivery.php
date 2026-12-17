@@ -244,6 +244,22 @@ class AttemptWebhookDelivery
             ->unresolved()
             ->update(['resolved_at' => $now]);
 
+        // Something newer about the same order, payment or product has
+        // landed: the older ones given up on are behind it, and are never
+        // sent again over it (2026-12-18).
+        if ($delivery->subject_type !== null && $delivery->subject_id !== null) {
+            SyncQueueFailure::query()
+                ->where('website_id', $delivery->website_id)
+                ->unresolved()
+                ->whereIn('webhook_delivery_id', WebhookDelivery::query()
+                    ->where('website_id', $delivery->website_id)
+                    ->where('subject_type', $delivery->subject_type)
+                    ->where('subject_id', $delivery->subject_id)
+                    ->where('id', '<', $delivery->id)
+                    ->select('id'))
+                ->update(['resolved_at' => $now]);
+        }
+
         if ($delivery->event_type === WebhookEvent::WebsiteUpdated) {
             $this->refreshed($delivery->website_id, $now);
         }
