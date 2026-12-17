@@ -71,10 +71,12 @@ export default function GroupCard({
 
     return (
         <section
+            id={`kyc-group-${group.key}`}
             className={cn(
-                'bg-card rounded-xl border shadow-sm transition-colors',
+                'bg-card scroll-mt-[calc(var(--header-height)+1rem)] rounded-xl border shadow-sm transition-colors',
                 done && 'border-success/40',
             )}
+            data-test="kyc-group"
         >
             {/* The whole row folds the group; the heading's button is what a
                 keyboard or screen reader uses. On a phone the pills take a
@@ -121,14 +123,13 @@ export default function GroupCard({
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
                     <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-start max-sm:pl-10">
-                        <StatusPill
-                            tone={group.required ? 'info' : 'neutral'}
-                            label={t(
-                                group.required
-                                    ? 'kyc.batch_form.required'
-                                    : 'kyc.batch_form.optional',
-                            )}
-                        />
+                        {/* Nearly everything is required: only the exception is said. */}
+                        {!group.required && (
+                            <StatusPill
+                                tone="neutral"
+                                label={t('kyc.batch_form.optional')}
+                            />
+                        )}
                         <StatusPill
                             tone={
                                 done
@@ -185,14 +186,17 @@ export default function GroupCard({
                     {group.rule === 'all' && group.options.length !== 1 && (
                         <>
                             <GroupProgress group={group} />
-                            <div className="space-y-3">
+                            <div className="space-y-4">
                                 {group.options.map((option) => (
                                     <OptionPanel
                                         key={option.key}
                                         option={option}
                                         endpoints={endpoints}
                                         editable={editable}
-                                        optional={!option.required}
+                                        // Said where it differs from its group: an optional group's options all are.
+                                        optional={
+                                            group.required && !option.required
+                                        }
                                     />
                                 ))}
                             </div>
@@ -321,7 +325,7 @@ function ChooseOne({
 
     return (
         <div className="space-y-4">
-            <div className="bg-muted/30 space-y-1.5 rounded-xl border p-4">
+            <div className="space-y-1.5">
                 <Label htmlFor={id}>
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
                 </Label>
@@ -375,11 +379,12 @@ function ChooseOne({
                     {t('kyc.batch_form.any_one_instruction')}
                 </p>
             ) : (
+                // The dropdown above already names it: no second heading.
                 <OptionPanel
                     option={current}
                     endpoints={endpoints}
                     editable={editable}
-                    showCount={false}
+                    bare
                 />
             )}
 
@@ -590,7 +595,9 @@ function OptionPanel({
     const { t } = useTranslation();
 
     return (
-        <div className={bare ? '' : 'bg-muted/20 rounded-xl border p-4'}>
+        <div
+            className={bare ? '' : 'border-t pt-4 first:border-t-0 first:pt-0'}
+        >
             {!bare && (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -738,13 +745,12 @@ function SlotField({
                 <label htmlFor={id} className="text-sm font-medium">
                     {slot.label}
                 </label>
-                <span className="text-muted-foreground text-xs">
-                    {t(
-                        slot.required
-                            ? 'kyc.batch_form.required'
-                            : 'kyc.batch_form.optional',
-                    )}
-                </span>
+                {/* Nearly every item is required: only the exception is said. */}
+                {!slot.required && (
+                    <span className="text-muted-foreground text-xs">
+                        {t('kyc.batch_form.optional')}
+                    </span>
+                )}
                 {accepted && (
                     <StatusPill
                         tone="success"
@@ -925,16 +931,35 @@ function SlotField({
                             type="button"
                             disabled={request.busy}
                             onClick={() => input.current?.click()}
-                            className="flex w-full flex-col items-center gap-2 px-4 py-6 text-center disabled:opacity-60"
+                            className="flex w-full items-center gap-3 px-4 py-3.5 text-start disabled:opacity-60 sm:flex-col sm:gap-2 sm:py-5 sm:text-center"
+                            data-test="kyc-choose-file"
                         >
-                            <span className="bg-brand-subtle text-brand flex size-10 items-center justify-center rounded-full">
+                            <span className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-full">
                                 <Upload className="size-5" aria-hidden="true" />
                             </span>
-                            <span className="text-sm font-medium">
-                                {t('kyc.batch_form.choose_file')}
-                            </span>
-                            <span className="text-muted-foreground text-xs">
-                                {t('kyc.batch_form.drop_hint')}
+                            <span className="grid min-w-0 gap-0.5">
+                                <span className="text-sm font-medium">
+                                    {t('kyc.batch_form.choose_file')}
+                                    <span className="text-muted-foreground font-normal max-sm:hidden">
+                                        {' '}
+                                        {t('kyc.batch_form.drop_hint')}
+                                    </span>
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                    {t('kyc.batch_form.limits', {
+                                        types: slot.mimes
+                                            .map((mime) =>
+                                                mime
+                                                    .split('/')[1]
+                                                    .toUpperCase(),
+                                            )
+                                            .join(', '),
+                                        size: slot.max_kb
+                                            ? Math.round(slot.max_kb / 1024) ||
+                                              1
+                                            : 5,
+                                    })}
+                                </span>
                             </span>
                         </button>
                     )}
@@ -953,21 +978,6 @@ function SlotField({
                                 style={{ width: `${request.progress}%` }}
                             />
                         </div>
-                    )}
-
-                    {!current && !locked && (
-                        <p className="text-muted-foreground border-t px-3 py-2 text-center text-[11px]">
-                            {t('kyc.batch_form.limits', {
-                                types: slot.mimes
-                                    .map((mime) =>
-                                        mime.split('/')[1].toUpperCase(),
-                                    )
-                                    .join(', '),
-                                size: slot.max_kb
-                                    ? Math.round(slot.max_kb / 1024) || 1
-                                    : 5,
-                            })}
-                        </p>
                     )}
                 </div>
             )}

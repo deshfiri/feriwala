@@ -14,8 +14,11 @@ import { useSyncExternalStore } from 'react';
  */
 const MOBILE_QUERY = '(width < 64rem)';
 
+// No window (the server) or no media queries (a test's document): a computer.
 const mql =
-    typeof window === 'undefined' ? undefined : window.matchMedia(MOBILE_QUERY);
+    typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+        ? undefined
+        : window.matchMedia(MOBILE_QUERY);
 
 function mediaQueryListener(callback: (event: MediaQueryListEvent) => void) {
     if (!mql) {

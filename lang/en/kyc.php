@@ -521,6 +521,7 @@ return [
 
     /* The applicant's grouped form for a round on a batch version (D30). */
     'batch_form' => [
+        'ready' => 'Everything is in. Confirm below and submit it for review.',
         'drop_hint' => 'or drag the file here',
         'your_progress' => 'Your progress',
         'optional_group' => 'Optional — add these if you have them.',
