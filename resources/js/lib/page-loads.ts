@@ -132,9 +132,19 @@ export function watchPageLoads(onFailure: (failure: FailedLoad) => void): {
 /**
  * From here on a page that fails is explained by Banij; until now it was the
  * page's own small script that would have (partials/page-not-loaded.blade.php).
+ *
+ * When that script has just asked for the page again, this one is on its way out
+ * and may still get here first. It then leaves the note that it was asked for:
+ * without it the next page would ask again too, and so on without end.
  */
 function tellThePageIsRunning(): void {
-    document.documentElement.dataset.ready = '';
+    const { dataset } = document.documentElement;
+
+    dataset.ready = '';
+
+    if ('askedAgain' in dataset) {
+        return;
+    }
 
     try {
         sessionStorage.removeItem('page-asked-for-again');
