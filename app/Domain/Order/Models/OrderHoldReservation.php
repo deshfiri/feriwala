@@ -43,6 +43,9 @@ class OrderHoldReservation extends Model
     /** Stock set aside again for a paid order held because its first hold could not be committed. */
     public const PAYMENT_HELD = 'payment_held';
 
+    /** Stock set aside in the Banij warehouse staff picked, instead of where the line was first held. */
+    public const SOURCE_PICKED = 'source_picked';
+
     protected $guarded = [];
 
     protected function casts(): array

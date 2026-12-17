@@ -7,6 +7,7 @@ use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Risk\Enums\RiskHoldState;
 use App\Domain\Risk\Enums\RiskLevel;
 use App\Domain\Risk\Models\OrderRiskAssessment;
@@ -83,8 +84,10 @@ class OrderHolds
         $now = CarbonImmutable::now();
 
         foreach ($locked->items()->with('stockReservation')->get() as $item) {
-            if ($item->stockReservation?->status === StockReservationStatus::Active) {
-                $this->reservations->extend($item->stockReservation, $now->addYear());
+            $reservation = OrderLineReservation::current($item);
+
+            if ($reservation?->status === StockReservationStatus::Active) {
+                $this->reservations->extend($reservation, $now->addYear());
             }
         }
 

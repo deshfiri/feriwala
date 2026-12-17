@@ -4,6 +4,7 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 
@@ -13,25 +14,50 @@ use App\Domain\Order\Models\OrderItem;
  * Usually the one the line was placed with. A line is a snapshot and cannot be
  * repointed, so when that reservation ended and stock was set aside again — a
  * lapsed hold (D36) or a cancellation taken back — the latest replacement still
- * holding or committed speaks for the line instead.
+ * holding or committed speaks for the line instead. So does the hold taken in the
+ * Banij warehouse staff picked for the line, whatever became of the first one:
+ * its units were given back when the hold moved there (2026-12-17).
  */
 class OrderLineReservation
 {
     public static function current(OrderItem $item): ?StockReservation
     {
         $own = $item->stockReservation;
+        $picked = self::again($item, OrderHoldReservation::SOURCE_PICKED);
 
-        if ($own !== null && in_array($own->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)) {
+        if ($picked !== null) {
+            return $picked;
+        }
+
+        if ($own !== null && self::stands($own)) {
             return $own;
         }
 
-        $replacement = StockReservation::query()
-            ->whereIn('id', OrderHoldReservation::query()->where('order_item_id', $item->id)->select('stock_reservation_id'))
+        return self::again($item) ?? $own;
+    }
+
+    /**
+     * Whether a hold still holds, or is committed with its units not given back: a
+     * committed hold stays so on the record after they are.
+     */
+    protected static function stands(StockReservation $hold): bool
+    {
+        return $hold->status === StockReservationStatus::Active
+            || ($hold->status === StockReservationStatus::Committed && ! GiveBackOrderStock::wasReturned($hold));
+    }
+
+    /** The latest hold taken again for the line, for one purpose or any, that still stands. */
+    protected static function again(OrderItem $item, ?string $purpose = null): ?StockReservation
+    {
+        return StockReservation::query()
+            ->whereIn('id', OrderHoldReservation::query()
+                ->where('order_item_id', $item->id)
+                ->when($purpose !== null, fn ($query) => $query->where('purpose', $purpose))
+                ->select('stock_reservation_id'))
             ->whereIn('status', [StockReservationStatus::Active->value, StockReservationStatus::Committed->value])
             ->latest('id')
-            ->first();
-
-        return $replacement ?? $own;
+            ->get()
+            ->first(fn (StockReservation $hold) => self::stands($hold));
     }
 
     /**
