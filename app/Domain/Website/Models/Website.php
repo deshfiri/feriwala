@@ -261,6 +261,15 @@ class Website extends Model
     }
 
     /**
+     * When its store was last heard from, either way: the last call the API
+     * answered, or the last update it took. Either is proof it is connected.
+     */
+    public function lastHeardFrom(): ?CarbonImmutable
+    {
+        return collect([$this->last_api_seen_at, $this->last_delivery_at])->filter()->max();
+    }
+
+    /**
      * The address customers reach this storefront at.
      *
      * The partner's own domain once there is one, and the subdomain Banij

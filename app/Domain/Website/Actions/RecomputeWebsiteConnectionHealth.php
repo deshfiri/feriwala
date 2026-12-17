@@ -67,7 +67,7 @@ class RecomputeWebsiteConnectionHealth
                 ->when($lastDelivered, fn ($query, CarbonImmutable $since) => $query->where('created_at', '>', $since))
                 ->exists();
 
-        $lastContact = collect([$website->last_api_seen_at, $lastDelivered])->filter()->max();
+        $lastContact = $website->lastHeardFrom();
         $everConnected = $lastContact !== null || $website->api_connected_at !== null || $website->webhook_connected_at !== null;
 
         if (! $troubled && ! $everConnected) {

@@ -144,7 +144,7 @@ class RecoverWebsiteConnections
      */
     protected function retryGivenUp(Website $website, CarbonImmutable $now): int
     {
-        $heardFrom = collect([$website->last_api_seen_at, $website->last_delivery_at])->filter()->max();
+        $heardFrom = $website->lastHeardFrom();
 
         if ($heardFrom === null) {
             return 0;
