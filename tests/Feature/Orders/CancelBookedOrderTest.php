@@ -18,12 +18,17 @@ use App\Domain\Courier\Models\Shipment;
 use App\Domain\Inventory\Actions\ReversePartnerPurchase;
 use App\Domain\Inventory\Data\MovementContext;
 use App\Domain\Inventory\Enums\ReservationKind;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\PartnerStockItem;
+use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\PartnerStock;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
+use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\CancelPaidWholesaleOrder;
 use App\Domain\Order\Actions\CancelStoreOrder;
 use App\Domain\Order\Actions\CommitPartnerStockAtDispatch;
@@ -32,6 +37,7 @@ use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\ReinstateCancelledOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
@@ -763,4 +769,31 @@ describe('the unusual ways in', function () {
             ->and(CourierReturn::query()->sole()->status)->toBe($withCourier ? CourierReturnStatus::WaitingForParcel : CourierReturnStatus::Cancelled)
             ->and(bookedShelf()['banij'])->toBe($withCourier ? [48, 0, 2, 0] : [50, 0, 0, 0]);
     })->with(['still with the courier' => true, 'in the warehouse' => false]);
+
+    it('puts units back where staff picked them from, once, whichever way they come back', function (string $then) {
+        websiteTestWallet($this->account, '0.00');
+        $other = wholesaleOpsWarehouse();
+        $there = StockItem::create(['warehouse_id' => $other->id, 'product_id' => $this->stock->product_id]);
+        app(StockLedger::class)->move($there, null, StockBucket::Available, 10, StockMovementType::Adjustment);
+        $shelves = fn () => [bookedShelf()['banij'], (fn (StockItem $item) => [$item->available, $item->reserved, $item->processing, $item->sold])($there->refresh())];
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2));
+        app(AllocateOrderLineSource::class)->handle($order->items()->sole(), AllocationSourceType::Warehouse, $other->public_id, $this->staff, 'Closer to the customer.');
+        // The hold moved to the picked warehouse (2026-12-17, #151).
+        expect($shelves())->toBe([[50, 0, 0, 0], [8, 0, 2, 0]]);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.courier-booking.store', $order->public_id))->assertSessionHasNoErrors();
+        bookedCourierCancels($order);
+        $return = CourierReturn::query()->sole();
+        $receive = fn () => app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2]]);
+
+        match ($then) {
+            'received first' => [$receive(), bookedCancel($order)->assertSessionHasNoErrors()],
+            'cancelled first' => bookedCancel($order)->assertSessionHasNoErrors(),
+            'cancelled, received later' => [bookedCancel($order, ['goods_with_courier' => true])->assertSessionHasNoErrors(), $receive()],
+        };
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Refunded)
+            ->and($shelves())->toBe([[50, 0, 0, 0], [10, 0, 0, 0]])
+            ->and(Wallet::query()->where('business_account_id', $this->account->id)->sole()->total->toDecimal())->toBe('1100.00');
+    })->with(['received first', 'cancelled first', 'cancelled, received later']);
 });
