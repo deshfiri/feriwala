@@ -77,8 +77,7 @@ class WebsiteProductController extends Controller
 
         $published = WebsiteProduct::query()
             ->forAccount($record->businessAccount)
-            ->published()
-            ->withLiveProduct()
+            ->countingTowardPublishLimit()
             ->count();
 
         return Inertia::render('websites/products', [

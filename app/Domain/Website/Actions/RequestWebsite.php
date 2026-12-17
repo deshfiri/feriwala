@@ -16,6 +16,7 @@ use App\Domain\Website\Enums\WebsiteChargeType;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Jobs\CarryOverReplacedWebsiteProducts;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteAllocation;
 use App\Domain\Website\Models\WebsiteCharge;
@@ -175,6 +176,12 @@ class RequestWebsite
         ));
 
         StaffQueue::WebsiteRequest->announce($website);
+
+        // Taking a closed website's place: what it had on sale comes across
+        // (2026-12-18), once the request is kept.
+        if ($website->replaces_website_id !== null) {
+            $this->database->afterCommit(fn () => CarryOverReplacedWebsiteProducts::dispatch($website->id));
+        }
 
         return $website;
     }
