@@ -1,5 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { Copy, Eye, Pencil, Plus, Power, Star } from 'lucide-react';
+import { Copy, Eye, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
@@ -27,6 +27,7 @@ import {
     active,
     clone,
     defaultMethod,
+    destroy,
     edit,
     index,
     preview,
@@ -301,6 +302,55 @@ export default function KycBatchTemplates({
                                                     ? 'kyc.builder.remove_default'
                                                     : 'kyc.builder.make_default',
                                             )}
+                                        </Button>
+                                    )}
+                                    {/* Never the default: new rounds would fall back to the
+                                        older form. Another batch is made the default first. */}
+                                    {can.activate && !batch.is_default && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={busy === batch.id}
+                                            onClick={async () => {
+                                                if (
+                                                    !(await confirm({
+                                                        title: t(
+                                                            'kyc.builder.delete_title',
+                                                            {
+                                                                name: batch.name,
+                                                            },
+                                                        ),
+                                                        description: t(
+                                                            batch.deletes_for_good
+                                                                ? 'kyc.builder.delete_for_good'
+                                                                : 'kyc.builder.delete_keeps_history',
+                                                        ),
+                                                        confirmLabel:
+                                                            t(
+                                                                'kyc.builder.delete',
+                                                            ),
+                                                    }))
+                                                ) {
+                                                    return;
+                                                }
+
+                                                act(batch.id, () =>
+                                                    router.delete(
+                                                        destroy.url(batch.id),
+                                                        {
+                                                            preserveScroll: true,
+                                                            onFinish: () =>
+                                                                setBusy(null),
+                                                        },
+                                                    ),
+                                                );
+                                            }}
+                                        >
+                                            <Trash2
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                            {t('kyc.builder.delete')}
                                         </Button>
                                     )}
                                 </div>

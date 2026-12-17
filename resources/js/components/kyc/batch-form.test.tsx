@@ -361,6 +361,29 @@ describe('the other completion rules', () => {
         expect(view.textContent).toContain('kyc.batch_form.all_required');
     });
 
+    it('says which options of an "all required" group are optional, and asks only for the rest', () => {
+        const view = mount(
+            batch([
+                group(
+                    'all',
+                    [
+                        nid({ chosen: true, required: false }),
+                        passport({ chosen: true }),
+                    ],
+                    { selected: ['nid', 'passport'], needed: 1 },
+                ),
+            ]),
+        );
+
+        const panels = Array.from(view.querySelectorAll('h3')).map(
+            (heading) => heading.parentElement?.textContent ?? '',
+        );
+
+        expect(panels[0]).toContain('kyc.batch_form.optional');
+        expect(panels[1]).not.toContain('kyc.batch_form.optional');
+        expect(view.textContent).toContain('kyc.batch_form.all_required_some');
+    });
+
     it('lets an "at least N" group be ticked, and shows only the ticked options\' slots', () => {
         const view = mount(
             batch([

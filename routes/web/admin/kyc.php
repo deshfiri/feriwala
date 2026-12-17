@@ -61,6 +61,7 @@ Route::post('kyc-batches/{batch}/clone', [KycBatchTemplateController::class, 'cl
 Route::post('kyc-batches/{batch}/publish', [KycBatchTemplateController::class, 'publish'])->name('kyc.batch-builder.publish');
 Route::patch('kyc-batches/{batch}/active', [KycBatchTemplateController::class, 'active'])->name('kyc.batch-builder.active');
 Route::patch('kyc-batches/{batch}/default', [KycBatchTemplateController::class, 'default'])->name('kyc.batch-builder.default');
+Route::delete('kyc-batches/{batch}', [KycBatchTemplateController::class, 'destroy'])->name('kyc.batch-builder.destroy');
 
 Route::get('kyc', [KycReviewController::class, 'index'])->name('kyc.index');
 Route::get('kyc/{submission}', [KycReviewController::class, 'show'])->name('kyc.show');
