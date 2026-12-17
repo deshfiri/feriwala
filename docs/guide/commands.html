@@ -104,7 +104,8 @@ php artisan schedule:test        # pick one task and run it now</code></pre>
             <tr><td><code>composer lint</code> / <code>lint:check</code></td><td><code>pint --parallel</code> / <code>pint --parallel --test</code>.</td></tr>
             <tr><td><code>composer types:check</code></td><td><code>bash scripts/phpstan.sh</code> (PHPStan level 8; clears its cache and retries once only on the Larastan <code>LARAVEL_VERSION</code> message).</td></tr>
             <tr><td><code>composer test</code></td><td><code>config:clear</code>, <code>lint:check</code>, <code>types:check</code>, <code>php artisan test</code>.</td></tr>
-            <tr><td><code>composer ci:check</code></td><td><code>npm run check</code>, <code>npm run types:check</code>, then <code>composer test</code>. What CI runs.</td></tr>
+            <tr><td><code>composer ci:check</code></td><td><code>composer ci:code</code>, <code>config:clear</code>, then <code>php artisan test</code>: everything CI checks, in one run.</td></tr>
+            <tr><td><code>composer ci:code</code></td><td><code>npm run check</code>, <code>npm run types:check</code>, <code>lint:check</code>, <code>types:check</code>. CI runs it as its own job, beside the tests.</td></tr>
             <tr><td>automatic</td><td><code>post-autoload-dump</code> runs <code>package:discover</code>; <code>post-update-cmd</code> runs <code>vendor:publish --tag=laravel-assets --force</code> and <code>boost:update</code>.</td></tr>
         </tbody>
     </table>
