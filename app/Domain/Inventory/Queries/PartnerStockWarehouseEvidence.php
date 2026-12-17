@@ -3,6 +3,7 @@
 namespace App\Domain\Inventory\Queries;
 
 use App\Domain\Inventory\Data\WarehouseEvidence;
+use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
@@ -19,9 +20,10 @@ use Illuminate\Support\Facades\DB;
  * it, and stayed there: Partners hold no stock themselves. The line names that
  * warehouse in one of two authoritative ways:
  *
- *  - its active order-line allocations, when staff assigned it a source; or
- *  - the central-stock reservation it was placed with -- the reserved stock
- *    item's warehouse, or that of the allocation the reservation drew on.
+ *  - the central-stock reservation committed for it, which is what Banij's own
+ *    stock recorded as leaving: the Partner's units and Banij's count can then
+ *    never name two warehouses (2026-12-17); or
+ *  - its active order-line allocations, where no such stock was committed.
  *
  * Anything else proves nothing. A Supplier-sourced line names no Banij
  * warehouse; a released or superseded allocation is not where the units went.
@@ -34,10 +36,29 @@ class PartnerStockWarehouseEvidence
      */
     public function forPurchaseLine(int $orderItemId): WarehouseEvidence
     {
+        /** @var OrderItem|null $line */
+        $line = OrderItem::query()->with('stockReservation')->find($orderItemId, ['id', 'stock_reservation_id']);
+
+        // The hold that stands for the line: its own, the one in the warehouse
+        // staff picked, or the one set aside again after the first ended (a paid
+        // order let go on after a hold).
+        $current = $line === null ? null : OrderLineReservation::current($line);
+
+        /** @var StockReservation|null $reservation */
+        $reservation = $current === null ? null : StockReservation::query()->with(['item', 'allocation.item'])->find($current->id);
+        $warehouseId = $reservation === null ? null : ($reservation->item->warehouse_id ?? $reservation->allocation->item->warehouse_id ?? null);
+
         $allocations = OrderItemAllocation::query()
             ->where('order_item_id', $orderItemId)
             ->where('status', AllocationStatus::Active->value)
             ->get(['source_type', 'warehouse_id']);
+
+        // A Vendor's goods name no Banij warehouse, whatever Banij's stock recorded.
+        $fromVendor = $allocations->contains(fn (OrderItemAllocation $allocation) => $allocation->source_type !== AllocationSourceType::Warehouse);
+
+        if ($warehouseId !== null && ! $fromVendor && $reservation?->status === StockReservationStatus::Committed) {
+            return new WarehouseEvidence([(int) $warehouseId], false, WarehouseEvidence::SOURCE_RESERVATION);
+        }
 
         if ($allocations->isNotEmpty()) {
             $warehouses = [];
@@ -53,21 +74,6 @@ class PartnerStockWarehouseEvidence
 
             return new WarehouseEvidence(array_values(array_unique($warehouses)), $unproven, WarehouseEvidence::SOURCE_ALLOCATION);
         }
-
-        /** @var OrderItem|null $line */
-        $line = OrderItem::query()->with('stockReservation')->find($orderItemId, ['id', 'stock_reservation_id']);
-
-        if ($line === null || $line->stock_reservation_id === null) {
-            return new WarehouseEvidence([], true, null);
-        }
-
-        // The hold that stands for the line: its own, or the one set aside again
-        // for it after the first ended (a paid order let go on after a hold).
-        $current = OrderLineReservation::current($line);
-
-        /** @var StockReservation|null $reservation */
-        $reservation = $current === null ? null : StockReservation::query()->with(['item', 'allocation.item'])->find($current->id);
-        $warehouseId = $reservation === null ? null : ($reservation->item->warehouse_id ?? $reservation->allocation->item->warehouse_id ?? null);
 
         return $warehouseId === null
             ? new WarehouseEvidence([], true, null)

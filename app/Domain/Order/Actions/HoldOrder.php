@@ -14,6 +14,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
@@ -74,8 +75,10 @@ class HoldOrder
 
             // What it set aside waits with it.
             foreach ($locked->items()->with('stockReservation')->get() as $item) {
-                if ($item->stockReservation?->status === StockReservationStatus::Active) {
-                    $this->reservations->extend($item->stockReservation, CarbonImmutable::now()->addYear());
+                $reservation = OrderLineReservation::current($item);
+
+                if ($reservation?->status === StockReservationStatus::Active) {
+                    $this->reservations->extend($reservation, CarbonImmutable::now()->addYear());
                 }
             }
 

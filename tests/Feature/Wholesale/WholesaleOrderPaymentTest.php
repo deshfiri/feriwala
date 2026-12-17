@@ -480,13 +480,13 @@ describe('placing the order (P4-9, P4-10)', function () {
         {
             public int $calls = 0;
 
-            public function reserve(Product $product, ?ProductVariant $variant, int $quantity, ReservationKind $kind, string $reference, ?BusinessAccount $account = null): StockReservation
+            public function reserve(Product $product, ?ProductVariant $variant, int $quantity, ReservationKind $kind, string $reference, ?BusinessAccount $account = null, ?int $warehouseId = null): StockReservation
             {
                 if (++$this->calls === 2) {
                     throw InventoryRefused::outOfStock($product->sku, $quantity, 0);
                 }
 
-                return parent::reserve($product, $variant, $quantity, $kind, $reference, $account);
+                return parent::reserve($product, $variant, $quantity, $kind, $reference, $account, $warehouseId);
             }
         });
 
@@ -514,13 +514,13 @@ describe('placing the order (P4-9, P4-10)', function () {
         {
             public int $calls = 0;
 
-            public function reserve(Product $product, ?ProductVariant $variant, int $quantity, ReservationKind $kind, string $reference, ?BusinessAccount $account = null): StockReservation
+            public function reserve(Product $product, ?ProductVariant $variant, int $quantity, ReservationKind $kind, string $reference, ?BusinessAccount $account = null, ?int $warehouseId = null): StockReservation
             {
                 if (++$this->calls === 2) {
                     throw InventoryRefused::outOfStock($product->sku, $quantity, 0);
                 }
 
-                return parent::reserve($product, $variant, $quantity, $kind, $reference, $account);
+                return parent::reserve($product, $variant, $quantity, $kind, $reference, $account, $warehouseId);
             }
         });
 
