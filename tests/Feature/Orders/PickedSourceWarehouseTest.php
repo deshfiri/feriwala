@@ -488,6 +488,13 @@ describe('a line nothing is held for', function () {
         app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 3, 'damaged' => 0]]);
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
 
+        // Counted back in already: no part of the line is picked or moved again.
+        expect(fn () => pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1))->toThrow(AllocationRefused::class, 'came back')
+            ->and(fn () => app(AllocateOrderLineSource::class)->handle(
+                $order->items()->sole(), AllocationSourceType::Warehouse, $this->tejgaon->warehouse->public_id, $this->staff, 'From Tejgaon after all.',
+                override: true, replacingAllocationId: OrderItemAllocation::query()->sole()->public_id,
+            ))->toThrow(AllocationRefused::class, 'came back');
+
         $this->travel(1)->hours();
         app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The business asked for it again.');
 

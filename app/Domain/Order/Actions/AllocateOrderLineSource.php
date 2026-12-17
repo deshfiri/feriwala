@@ -198,8 +198,10 @@ class AllocateOrderLineSource
                 throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
             }
 
-            // Back on the shelf already, so they cannot be given back again.
-            if ($this->isBanijHold($held) && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
+            // Back on the shelf already, so they cannot be given back again — whether the
+            // line's own hold sent them, or parts picked from warehouses did (2026-12-17).
+            if (($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty())
+                && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
                 throw AllocationRefused::because('The parcel of this order came back and its units are in stock again, so its source can no longer be changed.');
             }
 
