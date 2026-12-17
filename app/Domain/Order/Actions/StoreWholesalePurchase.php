@@ -61,6 +61,8 @@ class StoreWholesalePurchase
             // The line's own hold, or the one set aside again for it (a paid order let go on after a hold).
             $reservation = OrderLineReservation::current($item);
             $held = $reservation !== null && $reservation->stock_item_id !== null && $reservation->status === StockReservationStatus::Committed
+                // Its units not put back on sale since: those are not the Partner's to have.
+                && ! GiveBackOrderStock::wasReturned($reservation)
                 ? [$reservation]
                 // Nothing of its own: the parts staff picked from warehouses hold its units (2026-12-17).
                 : OrderLineReservation::partPicks($item)->all();

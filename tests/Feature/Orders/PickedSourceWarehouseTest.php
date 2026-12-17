@@ -16,8 +16,10 @@ use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
+use App\Domain\Order\Actions\StoreWholesalePurchase;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
@@ -25,6 +27,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\CourierReturn;
@@ -40,6 +43,7 @@ use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -562,8 +566,23 @@ describe('a line nothing is held for', function () {
 
         // The Partner's now: sold, never on sale again, and no part of the line moves.
         expect($order->status)->toBe(OrderStatus::Stored)
+            ->and(app(WholesaleOrderTracking::class)->detail($order)['stock']['state'])->toBe('committed')
             ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3])
             ->and(fn () => pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1))->toThrow(AllocationRefused::class, 'use Partner stock')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3]);
+    });
+
+    it('sells only what still stands when a purchase is kept at Banij Warehouse, not a hold whose units went back', function () {
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 4));
+        // The line's own units went back on sale (Vendors took it, and later staff picked a part here).
+        app(GiveBackOrderStock::class)->giveBack($order->items()->sole()->stockReservation, $order, 'Given back by the test.');
+        pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        app(StoreWholesalePurchase::class)->markStored($order->refresh(), StatusChange::bySystem('Kept by the test.'), OrderStatusChangeSource::Staff);
+
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
             ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3]);
     });
 
