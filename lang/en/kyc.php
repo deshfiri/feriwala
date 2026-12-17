@@ -206,6 +206,9 @@ return [
 
     /* Reviewing a round on a batch, group by group. */
     'review_ui' => [
+        'not_chosen_list' => 'Not chosen: :options',
+        'add_details' => 'Add an expiry date or a staff note',
+        'open_new_tab' => 'Open in a new tab',
         'subtitle' => 'Reviewing against version :version of the batch.',
         'accept_all' => 'Accept the :count not yet reviewed',
         'ready' => 'Everything owed has been accepted. It can be approved.',
@@ -439,6 +442,11 @@ return [
     ],
 
     'detail' => [
+        'name' => 'Name',
+        'email' => 'Email',
+        'mobile' => 'Mobile',
+        'country' => 'Country',
+        'account_status' => 'Account status',
         'title' => 'Submission',
         'applicant' => 'Applicant',
         'documents' => 'Documents',

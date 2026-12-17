@@ -206,6 +206,9 @@ return [
 
     /* Reviewing a round on a batch, group by group. */
     'review_ui' => [
+        'not_chosen_list' => 'বাছাই করা হয়নি: :options',
+        'add_details' => 'মেয়াদ শেষের তারিখ বা স্টাফ নোট যোগ করুন',
+        'open_new_tab' => 'নতুন ট্যাবে খুলুন',
         'subtitle' => 'ব্যাচের সংস্করণ :version অনুযায়ী পর্যালোচনা হচ্ছে।',
         'accept_all' => 'এখনও পর্যালোচনা না হওয়া :count টি গ্রহণ করুন',
         'ready' => 'যা চাওয়া হয়েছিল সব গৃহীত হয়েছে। অনুমোদন করা যাবে।',
@@ -437,6 +440,11 @@ return [
     ],
 
     'detail' => [
+        'name' => 'নাম',
+        'email' => 'ইমেইল',
+        'mobile' => 'মোবাইল',
+        'country' => 'দেশ',
+        'account_status' => 'অ্যাকাউন্টের অবস্থা',
         'title' => 'আবেদন',
         'applicant' => 'আবেদনকারী',
         'documents' => 'নথিপত্র',
