@@ -23,7 +23,8 @@ concurrency:
 jobs:
   # The whole suite in one job took 4½ to 6 hours and was often cut off by
   # GitHub's 6-hour limit with no result. It now runs in eight parts side by
-  # side, beside one job for formatting, lint, types and PHPStan.
+  # side, beside one job for formatting, lint, types, PHPStan and the screen
+  # (Vitest) tests.
   #
   # Pest's --shard splits the tests by file. tests/.pest/shards.json holds each
   # file's time from a full run, so the parts take about as long as each other;
@@ -128,8 +129,9 @@ jobs:
       - name: Build assets
         run: npm run build
 
-      # Pint, PHPStan, plus the frontend format, lint, and type checks.
-      - name: Check formatting, lint and types
+      # Pint, PHPStan, plus the frontend format, lint and type checks and the
+      # screen (Vitest) tests.
+      - name: Check formatting, lint, types and screen tests
         if: matrix.part == 'code'
         run: composer ci:code
 
