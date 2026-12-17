@@ -189,6 +189,16 @@ class ConfirmOrderPayment
         foreach ($items as $item) {
             $reservation = $holds[$item->id];
 
+            // Nothing of the line's own holds it: the parts staff picked from warehouses
+            // before payment are its stock, and go on to be worked on (2026-12-17). One
+            // that lapsed meanwhile holds nothing, as a lapsed line does.
+            foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
+                try {
+                    $this->reservations->commit($part);
+                } catch (InventoryRefused) {
+                }
+            }
+
             if ($reservation !== null && ($enforced || $reservation->status === StockReservationStatus::Active)) {
                 if ($reservation->isPartnerSourced()) {
                     // The payment keeps the stock held; dispatch is what consumes it (D34).

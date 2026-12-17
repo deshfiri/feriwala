@@ -164,7 +164,8 @@ class WholesaleOrderTracking
      */
     protected function stock(Order $order): array
     {
-        $reservations = $order->items->map(fn (OrderItem $item) => OrderLineReservation::current($item))->filter();
+        // A line nothing of its own holds is held by the parts staff picked for it (2026-12-17).
+        $reservations = $order->items->map(fn (OrderItem $item) => OrderLineReservation::partPicks($item)->first() ?? OrderLineReservation::current($item))->filter();
 
         // Cancelled, its units are back on sale, though a committed reservation stays so on
         // the record. One whose parcel alone was cancelled still holds them.

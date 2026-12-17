@@ -60,27 +60,31 @@ class StoreWholesalePurchase
         foreach ($order->items()->with('stockReservation')->get() as $item) {
             // The line's own hold, or the one set aside again for it (a paid order let go on after a hold).
             $reservation = OrderLineReservation::current($item);
+            $held = $reservation !== null && $reservation->stock_item_id !== null && $reservation->status === StockReservationStatus::Committed
+                // Its units not put back on sale since: those are not the Partner's to have.
+                && ! GiveBackOrderStock::wasReturned($reservation)
+                ? [$reservation]
+                // Nothing of its own: the parts staff picked from warehouses hold its units (2026-12-17).
+                : OrderLineReservation::partPicks($item)->all();
 
-            if ($reservation === null || $reservation->stock_item_id === null || $reservation->status !== StockReservationStatus::Committed) {
-                continue;
+            foreach ($held as $hold) {
+                /** @var StockItem $stock */
+                $stock = StockItem::query()->findOrFail($hold->stock_item_id);
+
+                $this->ledger->move(
+                    $stock,
+                    StockBucket::Processing,
+                    StockBucket::Sold,
+                    $hold->quantity,
+                    StockMovementType::Adjustment,
+                    new MovementContext(
+                        reason: $order->reference.': sold to the Partner, kept at Banij Warehouse.',
+                        sourceType: 'stock_reservation',
+                        sourceId: $hold->id,
+                        idempotencyKey: 'wholesale-stored:'.$hold->id,
+                    ),
+                );
             }
-
-            /** @var StockItem $stock */
-            $stock = StockItem::query()->findOrFail($reservation->stock_item_id);
-
-            $this->ledger->move(
-                $stock,
-                StockBucket::Processing,
-                StockBucket::Sold,
-                $reservation->quantity,
-                StockMovementType::Adjustment,
-                new MovementContext(
-                    reason: $order->reference.': sold to the Partner, kept at Banij Warehouse.',
-                    sourceType: 'stock_reservation',
-                    sourceId: $reservation->id,
-                    idempotencyKey: 'wholesale-stored:'.$reservation->id,
-                ),
-            );
         }
 
         $order->moveTo(OrderStatus::Stored, $change, $source);
