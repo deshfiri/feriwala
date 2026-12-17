@@ -48,7 +48,7 @@ class HomeRoute
             'admin.kyc.index' => [PermissionModule::Kyc, PermissionAction::View],
             'admin.activations.index' => [PermissionModule::Account, PermissionAction::View],
             'admin.packages.index' => [PermissionModule::Package, PermissionAction::View],
-            'admin.kyc.document-types.index' => [PermissionModule::Kyc, PermissionAction::ManageSettings],
+            'admin.kyc.batch-builder.index' => [PermissionModule::KycBatch, PermissionAction::View],
         ];
     }
 

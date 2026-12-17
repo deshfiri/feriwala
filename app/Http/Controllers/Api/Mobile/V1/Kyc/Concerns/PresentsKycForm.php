@@ -18,13 +18,19 @@ trait PresentsKycForm
 {
     protected function kycForm(BusinessAccount $account, KycSubmission $submission): KycFormResource
     {
+        $store = app(KycDocumentStore::class);
+
+        // A correction: what the reviewer sent back, and why, is on the round before.
+        $sentBack = $submission->status->isEditable() ? $submission->sentBackRound() : null;
+
         return new KycFormResource([
             'submission' => $submission,
             'batch' => app(KycRoundPresenter::class)->present(
-                new PartnerKycRound($submission, app(KycDocumentStore::class)),
+                new PartnerKycRound($submission, $store),
+                $sentBack === null ? null : new PartnerKycRound($sentBack, $store),
             ),
             'requirements' => app(ApplicableRequirements::class)->forForm($account, $submission),
-            'feedback' => $submission->reviews()->first()?->user_visible_feedback,
+            'feedback' => ($sentBack ?? $submission)->reviews()->first()?->user_visible_feedback,
         ]);
     }
 }

@@ -8,9 +8,11 @@ import {
     Trash2,
     Upload,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
-import NativeSelect from '@/components/forms/native-select';
+import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
+import DocumentViewer from '@/components/kyc/document-viewer';
+import Notice from '@/components/notice';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +24,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { KycBatchGroup, KycBatchOption, KycBatchSlot } from '@/types';
@@ -52,7 +53,10 @@ export default function GroupCard({
     position,
     open = true,
     onToggle,
+    lead,
 }: {
+    /** At the top of the open group: the issuing country, for the identity group. */
+    lead?: ReactNode;
     group: KycBatchGroup;
     endpoints: KycBatchEndpoints;
     editable: boolean;
@@ -62,21 +66,137 @@ export default function GroupCard({
     open?: boolean;
     onToggle?: () => void;
 }) {
-    const { t } = useTranslation();
-    const bodyId = useId();
     const chosen = group.options.filter((option) =>
         group.selected.includes(option.key),
     );
-    const done = group.status === 'complete';
+
+    return (
+        <StepCard
+            id={`kyc-group-${group.key}`}
+            title={group.name}
+            description={group.description}
+            position={position}
+            status={group.status}
+            sentBack={group.sent_back}
+            kept={group.kept}
+            required={group.required}
+            open={open}
+            onToggle={onToggle}
+            data-test="kyc-group"
+        >
+            {lead}
+
+            {group.rule === 'any' && (
+                <ChooseOne
+                    group={group}
+                    current={chosen[0] ?? null}
+                    endpoints={endpoints}
+                    editable={editable}
+                />
+            )}
+
+            {group.rule === 'min' && (
+                <ChooseSome
+                    group={group}
+                    chosen={chosen}
+                    endpoints={endpoints}
+                    editable={editable}
+                />
+            )}
+
+            {group.rule === 'all' &&
+                group.options.length === 1 && (
+                    // One required option: nothing to choose, so its files are
+                    // simply there under the group.
+                    <OptionPanel
+                        option={group.options[0]}
+                        endpoints={endpoints}
+                        editable={editable}
+                        bare
+                    />
+                )}
+
+            {group.rule === 'all' && group.options.length !== 1 && (
+                <>
+                    <GroupProgress group={group} />
+                    <div className="space-y-4">
+                        {group.options.map((option) => (
+                            <OptionPanel
+                                key={option.key}
+                                option={option}
+                                endpoints={endpoints}
+                                editable={editable}
+                                // Said where it differs from its group: an optional group's options all are.
+                                optional={group.required && !option.required}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
+        </StepCard>
+    );
+}
+
+/**
+ * One step of the KYC form, folded or open: its number (a tick once done),
+ * its name and what it is for, where it stands, and what it asks for under
+ * it. The document groups and the live selfie are steps alike, so the form
+ * reads as one list of things to do.
+ */
+export function StepCard({
+    id,
+    title,
+    description,
+    position,
+    status,
+    sentBack = false,
+    kept = false,
+    required,
+    open,
+    onToggle,
+    children,
+    'data-test': dataTest,
+}: {
+    id?: string;
+    title: string;
+    description?: string | null;
+    /** Its number on the form, shown until the step is done. */
+    position?: number;
+    status: KycBatchGroup['status'];
+    /** On a correction: the reviewer sent something in this step back. */
+    sentBack?: boolean;
+    /** On a correction: nothing here was sent back; it carried over. */
+    kept?: boolean;
+    required: boolean;
+    open: boolean;
+    onToggle?: () => void;
+    children: ReactNode;
+    'data-test'?: string;
+}) {
+    const { t } = useTranslation();
+    const bodyId = useId();
+    const done = status === 'complete' || kept;
+    // Sent back and not yet given again: that is what this step is about now.
+    const redo = sentBack && !done;
+    const tone = done
+        ? 'success'
+        : redo
+          ? 'warning'
+          : status === 'in_progress'
+            ? 'info'
+            : 'neutral';
 
     return (
         <section
+            id={id}
             className={cn(
-                'bg-card rounded-xl border shadow-sm transition-colors',
+                'bg-card scroll-mt-[calc(var(--header-height)+1rem)] rounded-xl border shadow-sm transition-colors',
                 done && 'border-success/40',
+                redo && 'border-warning/50',
             )}
+            data-test={dataTest}
         >
-            {/* The whole row folds the group; the heading's button is what a
+            {/* The whole row folds the step; the heading's button is what a
                 keyboard or screen reader uses. On a phone the pills take a
                 line of their own under the title, so the title keeps the
                 width; the chevron stays at the end of the first line. From
@@ -89,11 +209,13 @@ export default function GroupCard({
                     aria-hidden="true"
                     className={cn(
                         'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                        done
+                        tone === 'success'
                             ? 'bg-success-subtle text-success'
-                            : group.status === 'in_progress'
-                              ? 'bg-info-subtle text-info'
-                              : 'bg-muted text-muted-foreground',
+                            : tone === 'warning'
+                              ? 'bg-warning-subtle text-warning'
+                              : tone === 'info'
+                                ? 'bg-info-subtle text-info'
+                                : 'bg-muted text-muted-foreground',
                     )}
                 >
                     {done ? <Check className="size-4" /> : (position ?? '•')}
@@ -110,34 +232,33 @@ export default function GroupCard({
                             }}
                             className="focus-visible:ring-ring rounded text-left focus-visible:ring-2 focus-visible:outline-none"
                         >
-                            {group.name}
+                            {title}
                         </button>
                     </h2>
-                    {group.description && (
+                    {description && (
                         <p className="text-muted-foreground text-sm">
-                            {group.description}
+                            {description}
                         </p>
                     )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
                     <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-start max-sm:pl-10">
+                        {/* Nearly everything is required: only the exception is said. */}
+                        {!required && (
+                            <StatusPill
+                                tone="neutral"
+                                label={t('kyc.batch_form.optional')}
+                            />
+                        )}
                         <StatusPill
-                            tone={group.required ? 'info' : 'neutral'}
-                            label={t(
-                                group.required
-                                    ? 'kyc.batch_form.required'
-                                    : 'kyc.batch_form.optional',
-                            )}
-                        />
-                        <StatusPill
-                            tone={
-                                done
-                                    ? 'success'
-                                    : group.status === 'in_progress'
-                                      ? 'info'
-                                      : 'neutral'
+                            tone={tone}
+                            label={
+                                kept
+                                    ? t('kyc.batch_form.status_kept')
+                                    : redo
+                                      ? t('kyc.batch_form.status_sent_back')
+                                      : t(`kyc.batch_form.status_${status}`)
                             }
-                            label={t(`kyc.batch_form.status_${group.status}`)}
                         />
                     </div>
                     <ChevronDown
@@ -152,52 +273,7 @@ export default function GroupCard({
 
             {open && (
                 <div id={bodyId} className="space-y-4 border-t p-4 sm:p-5">
-                    {group.rule === 'any' && (
-                        <ChooseOne
-                            group={group}
-                            current={chosen[0] ?? null}
-                            endpoints={endpoints}
-                            editable={editable}
-                        />
-                    )}
-
-                    {group.rule === 'min' && (
-                        <ChooseSome
-                            group={group}
-                            chosen={chosen}
-                            endpoints={endpoints}
-                            editable={editable}
-                        />
-                    )}
-
-                    {group.rule === 'all' &&
-                        group.options.length === 1 && (
-                            // One required option: nothing to choose, so its files are
-                            // simply there under the group.
-                            <OptionPanel
-                                option={group.options[0]}
-                                endpoints={endpoints}
-                                editable={editable}
-                                bare
-                            />
-                        )}
-
-                    {group.rule === 'all' && group.options.length !== 1 && (
-                        <>
-                            <GroupProgress group={group} />
-                            <div className="space-y-3">
-                                {group.options.map((option) => (
-                                    <OptionPanel
-                                        key={option.key}
-                                        option={option}
-                                        endpoints={endpoints}
-                                        editable={editable}
-                                        optional={!option.required}
-                                    />
-                                ))}
-                            </div>
-                        </>
-                    )}
+                    {children}
                 </div>
             )}
         </section>
@@ -321,26 +397,28 @@ function ChooseOne({
 
     return (
         <div className="space-y-4">
-            <div className="bg-muted/30 space-y-1.5 rounded-xl border p-4">
-                <Label htmlFor={id}>
+            <fieldset className="space-y-2" data-test="kyc-choose-one">
+                <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
-                </Label>
-                <NativeSelect
-                    id={id}
-                    value={current?.key ?? ''}
-                    disabled={!editable || request.busy || locked}
-                    onChange={(event) => onChange(event.target.value)}
-                    className="max-w-md"
+                </legend>
+                <ChoiceList
+                    kind="radio"
+                    label={
+                        group.selector_label ?? t('kyc.batch_form.select_one')
+                    }
                 >
-                    <option value="" disabled={current !== null}>
-                        {t('kyc.batch_form.choose_one')}
-                    </option>
                     {group.options.map((option) => (
-                        <option key={option.key} value={option.key}>
-                            {option.name}
-                        </option>
+                        <OptionTile
+                            key={option.key}
+                            option={option}
+                            kind="radio"
+                            name={id}
+                            checked={current?.key === option.key}
+                            disabled={!editable || request.busy || locked}
+                            onPick={() => onChange(option.key)}
+                        />
                     ))}
-                </NativeSelect>
+                </ChoiceList>
 
                 {locked && editable && (
                     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -353,7 +431,7 @@ function ChooseOne({
                         {request.error}
                     </p>
                 )}
-            </div>
+            </fieldset>
 
             <p
                 className="text-muted-foreground text-sm tabular-nums"
@@ -375,11 +453,12 @@ function ChooseOne({
                     {t('kyc.batch_form.any_one_instruction')}
                 </p>
             ) : (
+                // The dropdown above already names it: no second heading.
                 <OptionPanel
                     option={current}
                     endpoints={endpoints}
                     editable={editable}
-                    showCount={false}
+                    bare
                 />
             )}
 
@@ -473,38 +552,28 @@ function ChooseSome({
             <GroupProgress group={group} />
 
             <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">
+                <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_some')}
                 </legend>
-                <div className="space-y-1.5">
+                <ChoiceList
+                    kind="checkbox"
+                    label={
+                        group.selector_label ?? t('kyc.batch_form.select_some')
+                    }
+                >
                     {group.options.map((option) => (
-                        <label
+                        <OptionTile
                             key={option.key}
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <input
-                                type="checkbox"
-                                checked={group.selected.includes(option.key)}
-                                disabled={
-                                    !editable || request.busy || option.locked
-                                }
-                                onChange={(event) =>
-                                    toggle(option, event.target.checked)
-                                }
-                                className="accent-brand size-4"
-                            />
-                            {option.name}
-                            {option.locked && (
-                                <Lock
-                                    className="text-muted-foreground size-3.5"
-                                    aria-label={t(
-                                        'kyc.batch_form.locked_option',
-                                    )}
-                                />
-                            )}
-                        </label>
+                            option={option}
+                            kind="checkbox"
+                            checked={group.selected.includes(option.key)}
+                            disabled={
+                                !editable || request.busy || option.locked
+                            }
+                            onPick={(on) => toggle(option, on)}
+                        />
                     ))}
-                </div>
+                </ChoiceList>
                 {request.error && (
                     <p role="alert" className="text-danger text-xs font-medium">
                         {request.error}
@@ -569,6 +638,62 @@ function ChooseSome({
 }
 
 /** One option: its name, how far through it the applicant is, and its slots. */
+
+/** One choice in a group: its name, and what its document asks for. */
+function OptionTile({
+    option,
+    kind,
+    name,
+    checked,
+    disabled,
+    onPick,
+}: {
+    option: KycBatchOption;
+    kind: 'radio' | 'checkbox';
+    name?: string;
+    checked: boolean;
+    disabled: boolean;
+    onPick: (on: boolean) => void;
+}) {
+    const { t } = useTranslation();
+    const asks = (
+        option.slots.some((slot) => slot.required)
+            ? option.slots.filter((slot) => slot.required)
+            : option.slots
+    )
+        .map((slot) => slot.label)
+        .join(' · ');
+
+    return (
+        <ChoiceRow
+            kind={kind}
+            name={name}
+            value={option.key}
+            checked={checked}
+            disabled={disabled}
+            onPick={onPick}
+            title={option.name}
+            description={asks || undefined}
+            trailing={
+                option.sent_back && !option.complete ? (
+                    <StatusPill
+                        tone="warning"
+                        label={t('kyc.batch_form.status_sent_back')}
+                    />
+                ) : (
+                    option.locked && (
+                        <Lock
+                            className="text-muted-foreground size-3 shrink-0"
+                            aria-label={t('kyc.batch_form.locked_option')}
+                        />
+                    )
+                )
+            }
+            data-test={`kyc-option-${option.key}`}
+        />
+    );
+}
+
 function OptionPanel({
     option,
     endpoints,
@@ -590,7 +715,9 @@ function OptionPanel({
     const { t } = useTranslation();
 
     return (
-        <div className={bare ? '' : 'bg-muted/20 rounded-xl border p-4'}>
+        <div
+            className={bare ? '' : 'border-t pt-4 first:border-t-0 first:pt-0'}
+        >
             {!bare && (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
@@ -622,6 +749,22 @@ function OptionPanel({
                 <p className="text-muted-foreground mb-3 text-xs">
                     {option.instructions}
                 </p>
+            )}
+
+            {/* Sent back last time: why, before the files to give again. */}
+            {option.sent_back && (
+                <Notice
+                    tone="warning"
+                    title={t('kyc.batch_form.sent_back_title', {
+                        document: option.name,
+                    })}
+                    inset
+                    className="mb-4"
+                    data-test="kyc-sent-back"
+                >
+                    {option.sent_back_note ??
+                        t('kyc.batch_form.sent_back_help')}
+                </Notice>
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -680,6 +823,7 @@ function SlotField({
     // without asking the server for the file back.
     const [localPreview, setLocalPreview] = useState<string | null>(null);
     const [showStored, setShowStored] = useState(false);
+    const [viewing, setViewing] = useState(false);
     const [dragging, setDragging] = useState(false);
     const current = slot.current;
     const accepted = current?.verdict === 'accepted';
@@ -738,13 +882,12 @@ function SlotField({
                 <label htmlFor={id} className="text-sm font-medium">
                     {slot.label}
                 </label>
-                <span className="text-muted-foreground text-xs">
-                    {t(
-                        slot.required
-                            ? 'kyc.batch_form.required'
-                            : 'kyc.batch_form.optional',
-                    )}
-                </span>
+                {/* Nearly every item is required: only the exception is said. */}
+                {!slot.required && (
+                    <span className="text-muted-foreground text-xs">
+                        {t('kyc.batch_form.optional')}
+                    </span>
+                )}
                 {accepted && (
                     <StatusPill
                         tone="success"
@@ -818,20 +961,32 @@ function SlotField({
 
                     {current ? (
                         <div className="flex items-center gap-3 p-3">
-                            {thumbnail ? (
-                                <img
-                                    src={thumbnail}
-                                    alt={`${slot.label}: ${current.name ?? ''}`}
-                                    className="size-16 shrink-0 rounded-lg border object-cover"
-                                />
-                            ) : (
-                                <span className="bg-muted text-muted-foreground flex size-16 shrink-0 items-center justify-center rounded-lg border">
-                                    <FileText
-                                        className="size-6"
-                                        aria-hidden="true"
+                            {/* The picture, or the file's mark, opens the document large. */}
+                            <button
+                                type="button"
+                                disabled={!storedUrl}
+                                onClick={() => {
+                                    setShowStored(true);
+                                    setViewing(true);
+                                }}
+                                className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+                                aria-label={`${t('kyc.batch_form.preview')}: ${slot.label}`}
+                            >
+                                {thumbnail ? (
+                                    <img
+                                        src={thumbnail}
+                                        alt=""
+                                        className="size-16 object-cover"
                                     />
-                                </span>
-                            )}
+                                ) : (
+                                    <span className="bg-muted text-muted-foreground flex size-16 items-center justify-center">
+                                        <FileText
+                                            className="size-6"
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                )}
+                            </button>
                             <div className="min-w-0 flex-1 space-y-1">
                                 <p className="truncate text-sm font-medium">
                                     {current.name}
@@ -842,42 +997,20 @@ function SlotField({
                                         : ''}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-1">
-                                    {!thumbnail &&
-                                        storedUrl &&
-                                        current.image && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 px-2"
-                                                onClick={() =>
-                                                    setShowStored(true)
-                                                }
-                                            >
-                                                <Eye aria-hidden="true" />
-                                                {t('kyc.batch_form.preview')}
-                                            </Button>
-                                        )}
-                                    {storedUrl && !current.image && (
+                                    {storedUrl && (
                                         <Button
+                                            type="button"
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 px-2"
-                                            asChild
+                                            onClick={() => {
+                                                setShowStored(true);
+                                                setViewing(true);
+                                            }}
+                                            data-test="kyc-preview"
                                         >
-                                            {/* Opened on purpose, in its own tab: the
-                                                route authorises, and the file is not
-                                                fetched until the applicant asks. */}
-                                            <a
-                                                href={storedUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                            >
-                                                <Eye aria-hidden="true" />
-                                                {t(
-                                                    'kyc.batch_form.preview_open',
-                                                )}
-                                            </a>
+                                            <Eye aria-hidden="true" />
+                                            {t('kyc.batch_form.preview')}
                                         </Button>
                                     )}
                                     {!locked && (
@@ -925,16 +1058,35 @@ function SlotField({
                             type="button"
                             disabled={request.busy}
                             onClick={() => input.current?.click()}
-                            className="flex w-full flex-col items-center gap-2 px-4 py-6 text-center disabled:opacity-60"
+                            className="flex w-full items-center gap-3 px-4 py-3.5 text-start disabled:opacity-60 sm:flex-col sm:gap-2 sm:py-5 sm:text-center"
+                            data-test="kyc-choose-file"
                         >
-                            <span className="bg-brand-subtle text-brand flex size-10 items-center justify-center rounded-full">
+                            <span className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-full">
                                 <Upload className="size-5" aria-hidden="true" />
                             </span>
-                            <span className="text-sm font-medium">
-                                {t('kyc.batch_form.choose_file')}
-                            </span>
-                            <span className="text-muted-foreground text-xs">
-                                {t('kyc.batch_form.drop_hint')}
+                            <span className="grid min-w-0 gap-0.5">
+                                <span className="text-sm font-medium">
+                                    {t('kyc.batch_form.choose_file')}
+                                    <span className="text-muted-foreground font-normal max-sm:hidden">
+                                        {' '}
+                                        {t('kyc.batch_form.drop_hint')}
+                                    </span>
+                                </span>
+                                <span className="text-muted-foreground text-xs">
+                                    {t('kyc.batch_form.limits', {
+                                        types: slot.mimes
+                                            .map((mime) =>
+                                                mime
+                                                    .split('/')[1]
+                                                    .toUpperCase(),
+                                            )
+                                            .join(', '),
+                                        size: slot.max_kb
+                                            ? Math.round(slot.max_kb / 1024) ||
+                                              1
+                                            : 5,
+                                    })}
+                                </span>
                             </span>
                         </button>
                     )}
@@ -953,21 +1105,6 @@ function SlotField({
                                 style={{ width: `${request.progress}%` }}
                             />
                         </div>
-                    )}
-
-                    {!current && !locked && (
-                        <p className="text-muted-foreground border-t px-3 py-2 text-center text-[11px]">
-                            {t('kyc.batch_form.limits', {
-                                types: slot.mimes
-                                    .map((mime) =>
-                                        mime.split('/')[1].toUpperCase(),
-                                    )
-                                    .join(', '),
-                                size: slot.max_kb
-                                    ? Math.round(slot.max_kb / 1024) || 1
-                                    : 5,
-                            })}
-                        </p>
                     )}
                 </div>
             )}
@@ -1035,6 +1172,24 @@ function SlotField({
                     />
                     {slot.value_label ?? slot.label}
                 </label>
+            )}
+
+            {storedUrl && current && (
+                <DocumentViewer
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                    title={slot.label}
+                    description={[
+                        current.name,
+                        current.size_bytes !== null
+                            ? formatSize(current.size_bytes)
+                            : null,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    image={current.image}
+                    url={storedUrl}
+                />
             )}
 
             {request.error && (

@@ -44,7 +44,7 @@ import type { StatusTone } from '@/lib/status';
 import type { AccountSubscriptionRow } from '@/types';
 import RequestKycUpdateDialog, {
     type ConsequenceOption,
-    type DocumentTypeOption,
+    type RequestBatch,
 } from './request-kyc-update-dialog';
 import AssignPackageDialog, {
     type AssignablePackage,
@@ -155,11 +155,13 @@ type Props = {
     people: Person[];
     /** Plans an administrator may grant this account without a sale (§8.3). */
     assignable_packages: AssignablePackage[];
-    document_types: DocumentTypeOption[];
     /** What staff may attach to a re-verification round (§7.4). */
     kyc_consequences: ConsequenceOption[];
     /** Batch templates a re-verification round may be opened against (D30). */
-    kyc_batches: { id: string; name: string; is_default: boolean }[];
+    /** What a verification update may ask for, by batch (the default first). */
+    kyc_batches: RequestBatch[];
+    /** May choose a batch other than the default. */
+    can_choose_kyc_batch?: boolean;
     can: {
         request_kyc_update: boolean;
         withdraw_kyc_request: boolean;
@@ -208,9 +210,9 @@ export default function AdminAccountShow({
     staff,
     people,
     assignable_packages: assignablePackages,
-    document_types: documentTypes,
     kyc_consequences: kycConsequences,
     kyc_batches: kycBatches,
+    can_choose_kyc_batch: canChooseKycBatch = false,
     contact,
     verification_history = [],
     verification_links = null,
@@ -1080,9 +1082,9 @@ export default function AdminAccountShow({
                 open={requesting}
                 onOpenChange={setRequesting}
                 accountId={business.id}
-                documentTypes={documentTypes}
                 consequenceOptions={kycConsequences}
                 batches={kycBatches}
+                canChooseBatch={canChooseKycBatch}
             />
 
             <WithdrawKycRequestDialog

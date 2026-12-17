@@ -151,18 +151,48 @@ describe('BatchReview', () => {
         expect(text).toContain('Identity — Passport — Slot back: Blurred.');
     });
 
-    it('links a file only to the authorised document route', () => {
+    it('fetches a file only when it is opened, and only from the authorised document route', () => {
         const view = mount(batch());
-        const link = view.querySelector('a[href^="/documents/"]');
 
-        expect(link?.getAttribute('href')).toBe('/documents/doc-front');
-    });
-
-    it('accepts one slot with a single verdict', () => {
-        const view = mount(batch());
+        // Nothing on the page points at the file until a reviewer opens it:
+        // each opening is recorded (§7.5).
+        expect(
+            document.querySelector(
+                '[src^="/documents/"], [href^="/documents/"]',
+            ),
+        ).toBeNull();
 
         act(() => {
-            button(view, 'kyc.review_ui.accept')?.click();
+            button(view, 'kyc.detail.view')?.click();
+        });
+
+        const viewer = document.querySelector(
+            '[data-test="kyc-document-viewer"]',
+        );
+
+        expect(viewer?.querySelector('img, iframe')?.getAttribute('src')).toBe(
+            '/documents/doc-front',
+        );
+        expect(
+            viewer?.querySelector('a[target="_blank"]')?.getAttribute('href'),
+        ).toBe('/documents/doc-front');
+    });
+
+    it('accepts a document as one thing: every side in one request', () => {
+        const view = mount(batch());
+
+        // One Accept for the document, not one per side.
+        expect(
+            [...view.querySelectorAll('[data-test="kyc-review-accept"]')]
+                .length,
+        ).toBe(1);
+
+        act(() => {
+            (
+                view.querySelector(
+                    '[data-test="kyc-review-accept"]',
+                ) as HTMLButtonElement
+            ).click();
         });
 
         expect(post).toHaveBeenCalledTimes(1);
@@ -170,6 +200,51 @@ describe('BatchReview', () => {
         expect(post.mock.calls[0][1]).toEqual({
             verdicts: [
                 { requirement: 'passport', slot: 'front', status: 'accepted' },
+                { requirement: 'passport', slot: 'back', status: 'accepted' },
+            ],
+        });
+    });
+
+    it('sends both sides back together, with one note', () => {
+        const fresh = batch();
+        fresh.groups[0].options[0].slots = [
+            slot('front', evidence('front', null)),
+            slot('back', evidence('back', null)),
+        ];
+        const view = mount(fresh);
+
+        act(() => {
+            button(view, 'kyc.review_ui.reject')?.click();
+        });
+
+        const note = view.querySelector('textarea') as HTMLTextAreaElement;
+
+        act(() => {
+            Object.getOwnPropertyDescriptor(
+                HTMLTextAreaElement.prototype,
+                'value',
+            )?.set?.call(note, 'The photo is blurred.');
+            note.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        act(() => {
+            button(view, 'kyc.review_ui.confirm_reject')?.click();
+        });
+
+        expect(post.mock.calls[0][1]).toEqual({
+            verdicts: [
+                {
+                    requirement: 'passport',
+                    slot: 'front',
+                    status: 'rejected',
+                    note: 'The photo is blurred.',
+                },
+                {
+                    requirement: 'passport',
+                    slot: 'back',
+                    status: 'rejected',
+                    note: 'The photo is blurred.',
+                },
             ],
         });
     });

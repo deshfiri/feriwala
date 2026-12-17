@@ -36,11 +36,21 @@ final class PartnerKycRound implements KycRound
             return null;
         }
 
-        return KycRoundDefinition::fromVersion(
+        $definition = KycRoundDefinition::fromVersion(
             KycBatchVersion::query()->whereKey($versionId)->firstOrFail(),
             // The selfie as resolved for this partner (D39); null follows the batch.
             is_string($this->submission->selfie_mode) ? KycSelfieMode::tryFrom($this->submission->selfie_mode) : null,
         );
+
+        // Asked to verify only some things again: the round is just those.
+        $asked = $this->submission->requested_items;
+
+        return is_array($asked)
+            ? $definition->narrowedTo(
+                array_values(array_filter($asked['requirements'] ?? [], 'is_string')),
+                (bool) ($asked['selfie'] ?? false),
+            )
+            : $definition;
     }
 
     public function audience(): string

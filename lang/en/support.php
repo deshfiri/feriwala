@@ -22,6 +22,11 @@ return [
     'submit_ticket' => 'Open ticket',
     'details' => 'Details',
     'conversation' => 'Conversation',
+    'new_messages' => ':count new messages',
+    'to_latest' => 'Latest messages',
+    'day_today' => 'Today',
+    'day_yesterday' => 'Yesterday',
+    'staff_cannot_reply' => 'Your role can read tickets but not answer them.',
     'older_messages' => ':count earlier messages are not shown.',
     'banij_support' => ':name · Banij support',
     'internal_note' => 'Internal note',
@@ -57,7 +62,18 @@ return [
 
     'from' => 'From',
     'to' => 'To',
+    'tabs' => [
+        'all' => 'All',
+    ],
+    'preview' => [
+        'you' => 'You',
+        'banij' => 'Banij support',
+        'partner' => 'Partner',
+        'note' => 'Internal note',
+        'files' => 'Sent files',
+    ],
     'files' => [
+        'attach' => 'Attach',
         'remove' => 'Remove :name',
         'too_many' => 'You can attach up to :count files.',
         'hint' => 'Drop files here, or paste a screenshot.',

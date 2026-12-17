@@ -46,6 +46,49 @@ final class KycRoundDefinition
         return new self($version->definition, $version->kyc_batch_id, $version->version, $selfieOverride);
     }
 
+    /**
+     * Only part of the batch: what staff asked a partner to verify again
+     * (Project Owner, 2026-12-17). A group the partner chooses one option from
+     * stays whole, so they may prove it with whichever they like; any other
+     * group keeps only the documents asked for, and a group with none of them
+     * is left out. The selfie is asked for only with identity.
+     *
+     * @param  list<string>  $requirements  the requirement keys asked for
+     */
+    public function narrowedTo(array $requirements, bool $selfie): self
+    {
+        $data = $this->data;
+        $groups = [];
+
+        foreach ($data['groups'] as $group) {
+            $asked = array_values(array_filter(
+                $group['requirements'],
+                fn (array $requirement) => in_array($requirement['key'], $requirements, true),
+            ));
+
+            if ($asked === []) {
+                continue;
+            }
+
+            if ($group['rule'] !== 'any') {
+                $group['requirements'] = $asked;
+            }
+
+            // Asked for, so owed, even where the batch made the group optional.
+            $group['required'] = true;
+            $groups[] = $group;
+        }
+
+        $data['groups'] = $groups;
+
+        return new self(
+            $data,
+            $this->batchId,
+            $this->version,
+            $selfie ? $this->selfieOverride : KycSelfieMode::Disabled,
+        );
+    }
+
     public function batchKey(): string
     {
         return $this->data['batch']['key'];

@@ -1,13 +1,22 @@
 import { router } from '@inertiajs/react';
-import { CheckCircle2, Circle, CircleDot, Lock, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+    Camera,
+    CheckCircle2,
+    Eye,
+    Lock,
+    RefreshCw,
+    Upload,
+    UserRound,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
+import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
-import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import GroupCard from './batch-group';
+import GroupCard, { StepCard } from './batch-group';
+import DocumentViewer from './document-viewer';
 import {
     useEvidenceRequest,
     type KycBatchEndpoints,
@@ -28,148 +37,71 @@ export type { KycBatchEndpoints };
 export default function BatchKycForm({
     batch,
     endpoints,
+    identityLead,
 }: {
     batch: KycBatch;
     endpoints: KycBatchEndpoints;
+    /**
+     * At the top of the group where the identity document is chosen (the
+     * first "any one" group, else the first): the country that issued it.
+     */
+    identityLead?: ReactNode;
 }) {
     const { t } = useTranslation();
-    const requiredGroups = batch.groups.filter((group) => group.required);
-    const doneGroups = requiredGroups.filter((group) => group.satisfied);
-
     const { openGroups, toggle } = useOneGroupAtATime(batch);
-    const percent =
-        requiredGroups.length === 0
-            ? 100
-            : Math.round((doneGroups.length / requiredGroups.length) * 100);
+    const identityGroup = (
+        batch.groups.find((group) => group.rule === 'any') ?? batch.groups[0]
+    )?.key;
 
+    // One column, the groups the whole width of the form; Submit appears under
+    // the last one once everything required is in (Project Owner, 2026-12-17:
+    // no panel beside it).
     return (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-            <div className="min-w-0 space-y-4 sm:space-y-6">
-                <header className="space-y-1">
-                    <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-                        {t('kyc.batch_form.batch_label')}
-                    </p>
-                    <h2 className="text-lg font-semibold">{batch.name}</h2>
-                    {batch.description && (
-                        <p className="text-muted-foreground text-sm">
-                            {batch.description}
-                        </p>
-                    )}
-                </header>
-
-                {!batch.editable && (
-                    <p className="text-muted-foreground bg-muted flex items-center gap-2 rounded-lg p-3 text-sm">
+        <div className="space-y-4 sm:space-y-6" data-test="kyc-form">
+            {!batch.editable && (
+                <Notice tone="neutral">
+                    <span className="flex items-center gap-2">
                         <Lock className="size-4" aria-hidden="true" />
                         {t('kyc.batch_form.locked')}
-                    </p>
-                )}
+                    </span>
+                </Notice>
+            )}
 
-                {batch.groups.map((group, index) => (
-                    <GroupCard
-                        key={group.key}
-                        group={group}
-                        endpoints={endpoints}
-                        editable={batch.editable}
-                        position={index + 1}
-                        open={!batch.editable || openGroups.has(group.key)}
-                        onToggle={() => toggle(group.key)}
-                    />
-                ))}
+            {batch.groups.map((group, index) => (
+                <GroupCard
+                    key={group.key}
+                    group={group}
+                    endpoints={endpoints}
+                    editable={batch.editable}
+                    position={index + 1}
+                    open={!batch.editable || openGroups.has(group.key)}
+                    onToggle={() => toggle(group.key)}
+                    lead={
+                        group.key === identityGroup ? identityLead : undefined
+                    }
+                />
+            ))}
 
-                {batch.selfie && (
-                    <SelfieCard
-                        selfie={batch.selfie}
-                        endpoints={endpoints}
-                        editable={batch.editable}
-                    />
-                )}
-            </div>
+            {batch.selfie && (
+                <SelfieCard
+                    selfie={batch.selfie}
+                    endpoints={endpoints}
+                    editable={batch.editable}
+                    position={batch.groups.length + 1}
+                />
+            )}
 
-            <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-                <section className="bg-card space-y-4 rounded-xl border p-4 shadow-sm sm:p-5">
-                    <div className="space-y-2">
-                        <div className="flex items-baseline justify-between gap-2">
-                            <h2 className="text-sm font-semibold">
-                                {t('kyc.batch_form.your_progress')}
-                            </h2>
-                            <span className="text-muted-foreground text-xs tabular-nums">
-                                {percent}%
-                            </span>
-                        </div>
-                        <div
-                            className="bg-muted h-2 overflow-hidden rounded-full"
-                            role="progressbar"
-                            aria-valuenow={percent}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-label={t('kyc.batch_form.your_progress')}
-                        >
-                            <div
-                                className="bg-brand h-full transition-[width] duration-300"
-                                style={{ width: `${percent}%` }}
-                            />
-                        </div>
-                        <p
-                            className="text-muted-foreground text-xs tabular-nums"
-                            aria-live="polite"
-                        >
-                            {t('kyc.batch_form.summary', {
-                                done: doneGroups.length,
-                                total: requiredGroups.length,
-                            })}
-                        </p>
-                    </div>
-
-                    <ol className="space-y-2">
-                        {batch.groups.map((group) => (
-                            <li
-                                key={group.key}
-                                className="flex items-start gap-2.5 text-sm"
-                            >
-                                {/* A tick means done: an optional group that is
-                                    merely owed nothing stays an empty circle. */}
-                                {group.status === 'complete' ||
-                                (group.required && group.satisfied) ? (
-                                    <CheckCircle2
-                                        className="text-success mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                ) : group.status === 'in_progress' ? (
-                                    <CircleDot
-                                        className="text-info mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                ) : (
-                                    <Circle
-                                        className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                )}
-                                <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium">
-                                        {group.name}
-                                    </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {t(
-                                            group.required
-                                                ? 'kyc.batch_form.required'
-                                                : 'kyc.batch_form.optional',
-                                        )}
-                                        {' · '}
-                                        {t(
-                                            `kyc.batch_form.status_${group.status}`,
-                                        )}
-                                    </span>
-                                </span>
-                            </li>
-                        ))}
-                    </ol>
-                </section>
-
-                {batch.editable && (
+            {batch.editable &&
+                (batch.complete ? (
                     <SubmitPanel batch={batch} endpoints={endpoints} />
-                )}
-            </aside>
+                ) : (
+                    <p
+                        className="text-muted-foreground text-center text-sm"
+                        data-test="kyc-submit-later"
+                    >
+                        {t('kyc.batch_form.submit_when_ready')}
+                    </p>
+                ))}
         </div>
     );
 }
@@ -243,14 +175,24 @@ function useOneGroupAtATime(batch: KycBatch) {
     return { openGroups, toggle };
 }
 
+/**
+ * The live selfie as one more step of the form, drawn as the document groups
+ * are (Project Owner, 2026-12-17): its number, its standing, and under it
+ * either a box to open the camera in — the camera then runs inside it — or,
+ * once saved, the selfie as a saved file is shown: a mark that opens it large,
+ * "Taken live", Preview and Retake. A photo may be uploaded instead only where
+ * the batch allows it.
+ */
 function SelfieCard({
     selfie,
     endpoints,
     editable,
+    position,
 }: {
     selfie: NonNullable<KycBatch['selfie']>;
     endpoints: KycBatchEndpoints;
     editable: boolean;
+    position: number;
 }) {
     const { t } = useTranslation();
     const request = useEvidenceRequest();
@@ -262,154 +204,244 @@ function SelfieCard({
     // A saved selfie is shown as saved, with a way to retake it; the camera only
     // comes back when the applicant asks (or the reviewer sent it back).
     const [retaking, setRetaking] = useState(false);
+    const [viewing, setViewing] = useState(false);
     const savedUrl =
         current?.document && endpoints.preview
             ? endpoints.preview(current.document)
             : null;
     const showSaved = current !== null && !rejected && !retaking;
+    const status =
+        current === null
+            ? 'not_started'
+            : rejected
+              ? 'in_progress'
+              : 'complete';
+    const [open, setOpen] = useState(status !== 'complete');
 
     useEffect(() => {
         setRetaking(false);
     }, [current?.document]);
 
+    const sendFile = (file: File, live = false, meta?: object) =>
+        request.send(
+            endpoints.file,
+            {
+                requirement: selfie.requirement,
+                slot: selfie.slot.key,
+                file,
+                ...(live ? { captured_live: 1, capture_meta: meta } : {}),
+            },
+            true,
+        );
+
     return (
-        <SectionCard
+        <StepCard
+            id="kyc-group-selfie"
             title={t('kyc.batch_form.selfie_title')}
-            description={selfie.slot.instructions ?? undefined}
-            actions={
-                <>
-                    <StatusPill
-                        tone={selfie.required ? 'info' : 'neutral'}
-                        label={t(
-                            selfie.required
-                                ? 'kyc.batch_form.selfie_required'
-                                : 'kyc.batch_form.optional',
-                        )}
-                    />
-                    {current && !rejected && (
-                        <StatusPill
-                            tone="success"
-                            label={t('kyc.batch_form.live_badge')}
-                        />
-                    )}
-                </>
+            description={
+                selfie.slot.instructions ?? t('kyc.batch_form.selfie_help')
             }
+            position={position}
+            status={status}
+            sentBack={selfie.sent_back}
+            kept={selfie.kept}
+            required={selfie.required}
+            open={!editable || open}
+            onToggle={() => setOpen((was) => !was)}
+            data-test="kyc-selfie"
         >
-            <div className="space-y-3">
-                {rejected && (
-                    <p
-                        role="alert"
-                        className="text-warning bg-warning-subtle rounded-md px-2.5 py-1.5 text-xs font-medium"
+            {/* Sent back last time: why, before taking it again. */}
+            {selfie.sent_back && current === null && (
+                <Notice
+                    tone="warning"
+                    title={t('kyc.batch_form.selfie_sent_back')}
+                    inset
+                    data-test="kyc-sent-back"
+                >
+                    {selfie.sent_back_note ??
+                        t('kyc.batch_form.sent_back_help')}
+                </Notice>
+            )}
+
+            {rejected && (
+                <p
+                    role="alert"
+                    className="text-warning bg-warning-subtle rounded-md px-2.5 py-1.5 text-xs font-medium"
+                >
+                    {t('kyc.batch_form.needs_replacing')}
+                    {current?.note ? `: ${current.note}` : ''}
+                </p>
+            )}
+
+            {showSaved ? (
+                // Saved: as an uploaded file is shown.
+                <div
+                    className="border-border bg-card flex items-center gap-3 rounded-xl border-2 p-3"
+                    data-test="kyc-selfie-saved"
+                >
+                    <button
+                        type="button"
+                        disabled={!savedUrl}
+                        onClick={() => setViewing(true)}
+                        className="bg-muted text-muted-foreground hover:border-brand/50 focus-visible:ring-ring flex size-16 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+                        aria-label={`${t('kyc.batch_form.preview')}: ${t('kyc.batch_form.selfie_title')}`}
                     >
-                        {t('kyc.batch_form.needs_replacing')}
-                        {current?.note ? `: ${current.note}` : ''}
-                    </p>
-                )}
-
-                {showSaved && (
-                    <div className="space-y-2">
-                        <p className="text-success flex items-center gap-1.5 text-sm font-medium">
-                            <CheckCircle2
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            {accepted
-                                ? t('kyc.batch_form.accepted')
-                                : t('kyc.batch_form.selfie_saved')}
+                        <UserRound className="size-6" aria-hidden="true" />
+                    </button>
+                    <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-sm font-medium">
+                            {t('kyc.batch_form.selfie_name')}
                         </p>
-                        {savedUrl && current?.image && (
-                            <img
-                                src={savedUrl}
-                                alt={t('kyc.batch_form.selfie_title')}
-                                className="aspect-[4/3] w-full max-w-xs rounded-xl border object-cover"
-                            />
-                        )}
-                        {!locked && (
-                            <Button
+                        <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
+                            {accepted ? (
+                                <span className="text-success inline-flex items-center gap-1 font-medium">
+                                    <CheckCircle2
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {t('kyc.batch_form.accepted')}
+                                </span>
+                            ) : current?.live ? (
+                                <span className="inline-flex items-center gap-1">
+                                    <Camera
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                    />
+                                    {t('kyc.batch_form.live_badge')}
+                                </span>
+                            ) : (
+                                t('kyc.batch_form.selfie_saved')
+                            )}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1">
+                            {savedUrl && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2"
+                                    onClick={() => setViewing(true)}
+                                    data-test="kyc-selfie-preview"
+                                >
+                                    <Eye aria-hidden="true" />
+                                    {t('kyc.batch_form.preview')}
+                                </Button>
+                            )}
+                            {!locked && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2"
+                                    onClick={() => setRetaking(true)}
+                                >
+                                    <RefreshCw aria-hidden="true" />
+                                    {t('kyc.batch_form.selfie_retake')}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            ) : locked ? (
+                <p className="text-muted-foreground rounded-xl border-2 border-dashed p-4 text-center text-sm">
+                    {t('kyc.batch_form.nothing_provided')}
+                </p>
+            ) : (
+                <SelfieCapture
+                    saving={request.busy}
+                    onCancel={
+                        current && !rejected
+                            ? () => setRetaking(false)
+                            : undefined
+                    }
+                    onCapture={(file, meta) => sendFile(file, true, meta)}
+                    idle={(start) => (
+                        <div className="space-y-2">
+                            {/* As an upload box looks, opening the camera. */}
+                            <button
                                 type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setRetaking(true)}
+                                disabled={request.busy}
+                                onClick={start}
+                                className="hover:border-brand/60 hover:bg-accent/40 flex w-full items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 text-start transition-colors disabled:opacity-60 sm:flex-col sm:gap-2 sm:py-5 sm:text-center"
+                                data-test="kyc-selfie-open"
                             >
-                                {t('kyc.batch_form.selfie_retake')}
-                            </Button>
-                        )}
-                    </div>
-                )}
+                                <span className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-full">
+                                    <Camera
+                                        className="size-5"
+                                        aria-hidden="true"
+                                    />
+                                </span>
+                                <span className="grid min-w-0 gap-0.5">
+                                    <span className="text-sm font-medium">
+                                        {t('kyc.batch_form.selfie_start')}
+                                    </span>
+                                    <span className="text-muted-foreground text-xs">
+                                        {t('kyc.batch_form.selfie_start_hint')}
+                                    </span>
+                                </span>
+                            </button>
+                            {current && !rejected && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setRetaking(false)}
+                                >
+                                    {t('kyc.batch_form.selfie_cancel')}
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                />
+            )}
 
-                {!locked && !showSaved && (
-                    <SelfieCapture
-                        saving={request.busy}
-                        onCancel={
-                            current && !rejected
-                                ? () => setRetaking(false)
-                                : undefined
-                        }
-                        onCapture={(file, meta) =>
-                            request.send(
-                                endpoints.file,
-                                {
-                                    requirement: selfie.requirement,
-                                    slot: selfie.slot.key,
-                                    file,
-                                    captured_live: 1,
-                                    capture_meta: meta,
-                                },
-                                true,
-                            )
-                        }
+            {!locked && !showSaved && selfie.allows_upload && (
+                <p className="text-muted-foreground text-xs">
+                    {t('kyc.batch_form.selfie_fallback')}{' '}
+                    <button
+                        type="button"
+                        disabled={request.busy}
+                        onClick={() => input.current?.click()}
+                        className="text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+                    >
+                        <Upload className="size-3.5" aria-hidden="true" />
+                        {t('kyc.batch_form.selfie_upload')}
+                    </button>
+                    <input
+                        ref={input}
+                        type="file"
+                        accept={selfie.slot.mimes.join(',')}
+                        className="sr-only"
+                        aria-label={t('kyc.batch_form.selfie_upload')}
+                        onChange={(event) => {
+                            const file = event.target.files?.[0];
+
+                            if (file) {
+                                sendFile(file);
+                            }
+
+                            event.target.value = '';
+                        }}
                     />
-                )}
+                </p>
+            )}
 
-                {!locked && selfie.allows_upload && (
-                    <div className="space-y-1.5">
-                        <p className="text-muted-foreground text-xs">
-                            {t('kyc.batch_form.selfie_fallback')}
-                        </p>
-                        <input
-                            ref={input}
-                            type="file"
-                            accept={selfie.slot.mimes.join(',')}
-                            className="sr-only"
-                            aria-label={t('kyc.batch_form.selfie_upload')}
-                            onChange={(event) => {
-                                const file = event.target.files?.[0];
+            {request.error && (
+                <p role="alert" className="text-danger text-xs font-medium">
+                    {request.error}
+                </p>
+            )}
 
-                                if (file) {
-                                    request.send(
-                                        endpoints.file,
-                                        {
-                                            requirement: selfie.requirement,
-                                            slot: selfie.slot.key,
-                                            file,
-                                        },
-                                        true,
-                                    );
-                                }
-
-                                event.target.value = '';
-                            }}
-                        />
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={request.busy}
-                            onClick={() => input.current?.click()}
-                        >
-                            <Upload className="size-4" aria-hidden="true" />
-                            {t('kyc.batch_form.selfie_upload')}
-                        </Button>
-                    </div>
-                )}
-
-                {request.error && (
-                    <p role="alert" className="text-danger text-xs font-medium">
-                        {request.error}
-                    </p>
-                )}
-            </div>
-        </SectionCard>
+            {savedUrl && current && (
+                <DocumentViewer
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                    title={t('kyc.batch_form.selfie_title')}
+                    image
+                    url={savedUrl}
+                />
+            )}
+        </StepCard>
     );
 }
 

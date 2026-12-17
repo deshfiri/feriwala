@@ -6,10 +6,14 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Batch\AssignKycBatch;
+use App\Domain\Kyc\Batch\KycVerificationItems;
+use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Enums\KycConsequence;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
+use App\Domain\Kyc\Exceptions\InvalidKycRequestItems;
 use App\Domain\Kyc\KycDeadlines;
+use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Models\User;
@@ -48,6 +52,8 @@ class RequestKycUpdate
         protected AssignKycBatch $batches,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected KycVerificationItems $verifications,
+        protected KycDocumentStore $store,
     ) {}
 
     /**
@@ -62,6 +68,9 @@ class RequestKycUpdate
      *                                                         business while the
      *                                                         round is open (§7.4);
      *                                                         null carries none
+     * @param  list<string>|null  $items  which verifications to ask for again, as
+     *                                    {@see KycVerificationItems} names them;
+     *                                    null asks for the whole batch
      *
      * @throws InvalidArgumentException
      */
@@ -74,6 +83,7 @@ class RequestKycUpdate
         ?array $documentTypeIds = null,
         ?array $consequences = null,
         ?KycBatch $batch = null,
+        ?array $items = null,
     ): KycSubmission {
         $reason = trim($reason);
         $instructions = trim($instructions);
@@ -106,6 +116,15 @@ class RequestKycUpdate
             );
         }
 
+        if ($items !== null && $documentTypeIds !== null) {
+            // Verifications are read off a batch; documents are the older flow.
+            throw new InvalidKycRequestItems(__('account.kyc_update.items_unknown'));
+        }
+
+        if ($items !== null && $items === []) {
+            throw new InvalidKycRequestItems(__('account.kyc_update.items_empty'));
+        }
+
         if ($batch !== null && $documentTypeIds !== null) {
             // A batch is the whole request; picking documents out of it is a
             // different thing, and doing both would ask for neither clearly.
@@ -126,6 +145,7 @@ class RequestKycUpdate
                 $documentTypeIds,
                 $consequences,
                 $batch,
+                $items,
             )
         );
 
@@ -177,6 +197,7 @@ class RequestKycUpdate
     /**
      * @param  array<int, string>|null  $documentTypeIds
      * @param  array<int, string>|null  $consequences
+     * @param  list<string>|null  $items
      */
     protected function open(
         BusinessAccount $account,
@@ -187,6 +208,7 @@ class RequestKycUpdate
         ?array $documentTypeIds = null,
         ?array $consequences = null,
         ?KycBatch $batch = null,
+        ?array $items = null,
     ): KycSubmission {
         /*
          * The **account** is locked, not the latest round.
@@ -276,6 +298,21 @@ class RequestKycUpdate
             throw new InvalidArgumentException(
                 'None of the selected documents apply to this account.'
             );
+        }
+
+        // Only part of the batch: the verifications chosen, read off the version
+        // the round was just pinned to, and kept on it.
+        if ($items !== null) {
+            $definition = $pinned ? (new PartnerKycRound($submission, $this->store))->definition() : null;
+
+            if ($definition === null) {
+                // No batch to read them from: nothing could be asked for.
+                throw new InvalidKycRequestItems(__('account.kyc_update.verifications_none'));
+            }
+
+            $submission->forceFill([
+                'requested_items' => $this->verifications->resolve($definition, $items),
+            ])->save();
         }
 
         $this->audit->handle(new AuditEntry(

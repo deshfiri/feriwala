@@ -61,7 +61,6 @@ return [
     'partners' => 'Partners',
     'wallets_short' => 'Wallets',
     'withdrawals' => 'Withdrawals',
-    'all_settings' => 'All settings',
     'dashboard' => 'Dashboard',
     'verification' => 'Verification',
     'subscription' => 'Subscription',
@@ -85,8 +84,7 @@ return [
     'appearance' => 'Appearance',
 
     'kyc_review' => 'KYC review',
-    'kyc_requirements' => 'Verification requirements',
-    'kyc_batches' => 'KYC batches',
+    'kyc_batches' => 'Verification requirements',
     'packages' => 'Packages',
     'products' => 'Products',
     'product_categories' => 'Product categories',

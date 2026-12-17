@@ -84,7 +84,7 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $preferred_domain_checked_at
  * @property int|null $preferred_domain_checked_by
  * @property string|null $preferred_domain_check_note
- * @property string|null $kyc_selfie_mode this partner's selfie override; null follows the platform setting
+ * @property string|null $kyc_selfie_mode no longer read: a KYC batch decides whether its rounds ask for a selfie
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at

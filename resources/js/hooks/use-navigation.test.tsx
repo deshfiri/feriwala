@@ -1051,25 +1051,27 @@ describe('admin sidebar organisation', () => {
         expect(sidebarTitles).not.toContain('nav.sections.partner_finance');
     });
 
-    it('puts KYC batches under Settings, still found by name in search', () => {
+    it('keeps Settings one plain link, with Verification requirements on the hub and in search', () => {
         renderFor({
             permissions: { 'kyc_batch.view': true },
             account: null,
         });
 
-        expect(
-            section('nav.settings_hub')?.items?.map((item) => item.title),
-        ).toEqual(['nav.kyc_batches', 'nav.all_settings']);
+        // No settings under Settings: the hub holds every screen.
+        expect(section('nav.settings_hub')?.items).toBeUndefined();
+        expect(sidebarTitles).not.toContain('nav.kyc_batches');
+        expect(sidebarTitles).not.toContain('nav.all_settings');
+        // Still found by name.
         expect(
             titles.filter((title) => title === 'nav.kyc_batches'),
         ).toHaveLength(1);
     });
 
-    it('keeps Settings a plain link for staff who cannot see KYC batches', () => {
+    it('offers no Verification requirements in search to staff who cannot see them', () => {
         renderFor({ permissions: { 'sms.view': true }, account: null });
 
         expect(section('nav.settings_hub')?.items).toBeUndefined();
-        expect(sidebarTitles).not.toContain('nav.kyc_batches');
+        expect(titles).not.toContain('nav.kyc_batches');
     });
 });
 

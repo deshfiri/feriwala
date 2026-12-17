@@ -1,18 +1,28 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowUpRight, CheckCircle2, ShieldCheck, UserCog } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { ArrowUpRight, RotateCcw, UserCog } from 'lucide-react';
+import type { CountryOption } from '@/components/forms/country-list';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
+import {
+    IssuingCountryChoice,
+    KycHeader,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import RequestKycUpdateDialog, {
+    type ConsequenceOption,
+    type RequestBatch,
+} from '@/pages/admin/accounts/request-kyc-update-dialog';
 import type { KycBatch } from '@/types';
 
 type Props = {
@@ -32,6 +42,8 @@ type Props = {
         deadline_at: string | null;
         /** Where the KYC team decides it, once it has been sent. */
         review_url: string | null;
+        /** Partners only: the country their identity document is from. */
+        issuing_country?: string | null;
     };
     feedback: string | null;
     batch: KycBatch | null;
@@ -43,7 +55,18 @@ type Props = {
         evidence: string;
         /** With `__document__` in place of the document's id. */
         preview: string;
+        /** Partners only: where staff save the document's issuing country. */
+        issuing_country?: string;
     };
+    /** Partners only: the countries a document may be issued in. */
+    issuing_countries?: CountryOption[];
+    /** Partners only, once approved: asking them to verify again. */
+    verify_again?: {
+        account_id: string;
+        batches: RequestBatch[];
+        can_choose_batch: boolean;
+        consequences: ConsequenceOption[];
+    } | null;
 };
 
 /**
@@ -58,9 +81,13 @@ export default function ManageKyc({
     batch,
     requirements,
     endpoints,
+    issuing_countries = [],
+    verify_again = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const outstanding = outstandingRequirements(requirements);
+    const [country, setCountry] = useState(submission.issuing_country ?? 'BD');
+    const [asking, setAsking] = useState(false);
     const evidence = (action: string) =>
         endpoints.evidence.replace('__action__', action);
 
@@ -68,13 +95,11 @@ export default function ManageKyc({
         <>
             <Head title={t('kyc.manage.title', { name: subject.name })} />
 
-            {/* The checklist form has a progress panel beside it: a centred column
-                with room for both, never the whole width of a large screen. */}
+            {/* One column, as the applicant's own page is. */}
             <PageContainer
                 width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
-                <PageHeader
-                    title={t('kyc.manage.title', { name: subject.name })}
+                <KycHeader
                     back={{
                         href: subject.back_url,
                         label:
@@ -82,13 +107,9 @@ export default function ManageKyc({
                                 ? t('kyc.manage.back_partner')
                                 : t('kyc.manage.back_vendor'),
                     }}
-                    meta={
+                    title={t('kyc.manage.title', { name: subject.name })}
+                    status={
                         <>
-                            {subject.number && (
-                                <span className="text-muted-foreground font-mono text-xs">
-                                    {subject.number}
-                                </span>
-                            )}
                             <StatusPill
                                 tone={subject.status_tone}
                                 label={subject.status_label}
@@ -99,86 +120,127 @@ export default function ManageKyc({
                                     status: submission.status_label,
                                 })}
                             />
-                            {submission.deadline_at && (
-                                <span className="text-muted-foreground text-xs">
-                                    {t('kyc.manage.due', {
-                                        date: new Date(
-                                            submission.deadline_at,
-                                        ).toLocaleDateString(locale, {
-                                            dateStyle: 'medium',
-                                        }),
-                                    })}
-                                </span>
-                            )}
                         </>
                     }
-                    actions={
-                        submission.review_url && (
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={submission.review_url}>
-                                    {t('kyc.manage.open_review')}
-                                    <ArrowUpRight aria-hidden="true" />
-                                </Link>
-                            </Button>
-                        )
-                    }
+                    description={[
+                        subject.number && (
+                            <span key="number" className="font-mono text-xs">
+                                {subject.number}
+                            </span>
+                        ),
+                        // Due only while there is something still to send.
+                        submission.is_editable && submission.deadline_at && (
+                            <span key="due">
+                                {t('kyc.manage.due', {
+                                    date: new Date(
+                                        submission.deadline_at,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: 'medium',
+                                    }),
+                                })}
+                            </span>
+                        ),
+                    ]
+                        .filter(Boolean)
+                        .flatMap((part, index) =>
+                            index === 0
+                                ? [part]
+                                : [
+                                      <span
+                                          key={`dot-${index}`}
+                                          aria-hidden="true"
+                                          className="mx-1.5"
+                                      >
+                                          ·
+                                      </span>,
+                                      part,
+                                  ],
+                        )}
                 />
 
-                <p className="text-muted-foreground bg-muted flex items-start gap-2 rounded-lg p-3 text-xs">
-                    <UserCog
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span>
+                {/* What acting for them means: short, in the shared notice,
+                    while there is something to fill in. */}
+                {submission.is_editable && (
+                    <Notice tone="info" icon={UserCog}>
                         {t(
                             subject.kind === 'partner'
-                                ? 'kyc.manage.help_partner'
-                                : 'kyc.manage.help_vendor',
+                                ? 'kyc.manage.staff_note_partner'
+                                : 'kyc.manage.staff_note_vendor',
                         )}
-                    </span>
-                </p>
+                    </Notice>
+                )}
 
                 {feedback && (
                     <Notice tone="warning" title={t('kyc.manage.feedback')}>
-                        {feedback}
+                        <p className="whitespace-pre-line">{feedback}</p>
                     </Notice>
                 )}
 
                 {!submission.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-6">
-                        {submission.status === 'approved' ? (
-                            <ShieldCheck
-                                className="text-success mx-auto size-7"
-                                aria-hidden="true"
-                            />
-                        ) : (
-                            <CheckCircle2
-                                className="text-info mx-auto size-7"
-                                aria-hidden="true"
-                            />
-                        )}
-                        <p className="font-medium">
-                            {submission.status === 'approved'
+                    <KycWithTeam
+                        approved={submission.status === 'approved'}
+                        title={
+                            submission.status === 'approved'
                                 ? t('kyc.manage.approved_title')
-                                : t('kyc.manage.with_team_title')}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                            {submission.status === 'approved'
+                                : t('kyc.manage.with_team_title')
+                        }
+                        description={
+                            submission.status === 'approved'
                                 ? t('kyc.manage.approved_help')
-                                : t('kyc.manage.with_team_help')}
-                        </p>
-                        {submission.review_url && (
-                            <Button asChild variant="outline" size="sm">
-                                <Link href={submission.review_url}>
-                                    {t('kyc.manage.open_review')}
-                                    <ArrowUpRight aria-hidden="true" />
-                                </Link>
-                            </Button>
-                        )}
-                    </section>
+                                : t('kyc.manage.with_team_help')
+                        }
+                        action={
+                            <div className="flex flex-wrap justify-center gap-2">
+                                {/* Approved, and still able to ask again:
+                                    a document expired, a rule changed. */}
+                                {submission.status === 'approved' &&
+                                    verify_again && (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            onClick={() => setAsking(true)}
+                                            data-test="kyc-verify-again"
+                                        >
+                                            <RotateCcw aria-hidden="true" />
+                                            {t('kyc.manage.verify_again')}
+                                        </Button>
+                                    )}
+                                {submission.review_url && (
+                                    <Button asChild variant="outline" size="sm">
+                                        <Link href={submission.review_url}>
+                                            {t('kyc.manage.open_review')}
+                                            <ArrowUpRight aria-hidden="true" />
+                                        </Link>
+                                    </Button>
+                                )}
+                            </div>
+                        }
+                    />
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
+                        identityLead={
+                            subject.kind === 'partner' &&
+                            endpoints.issuing_country &&
+                            issuing_countries.length > 0 ? (
+                                <IssuingCountryChoice
+                                    staff
+                                    value={country}
+                                    options={issuing_countries}
+                                    onChange={(value) => {
+                                        setCountry(value);
+                                        router.put(
+                                            endpoints.issuing_country as string,
+                                            { issuing_country: value },
+                                            {
+                                                preserveScroll: true,
+                                                preserveState: true,
+                                            },
+                                        );
+                                    }}
+                                />
+                            ) : undefined
+                        }
                         endpoints={{
                             file: evidence('file'),
                             value: evidence('value'),
@@ -249,6 +311,17 @@ export default function ManageKyc({
                     </>
                 )}
             </PageContainer>
+
+            {verify_again && (
+                <RequestKycUpdateDialog
+                    open={asking}
+                    onOpenChange={setAsking}
+                    accountId={verify_again.account_id}
+                    batches={verify_again.batches}
+                    canChooseBatch={verify_again.can_choose_batch}
+                    consequenceOptions={verify_again.consequences}
+                />
+            )}
         </>
     );
 }

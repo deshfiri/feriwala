@@ -1,7 +1,11 @@
 import { Form, Head } from '@inertiajs/react';
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
+import {
+    KycHeader,
+    KycPrivacy,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
@@ -89,34 +93,21 @@ export default function SupplierKyc({
         <>
             <Head title={t('supplier.kyc.title')} />
 
-            {/* The checklist form has a progress panel beside it: a centred column
-                with room for both, never the whole width of a large screen. */}
+            {/* One column, wide enough for the groups' cards side by side,
+                never the whole width of a large screen. */}
             <PageContainer
                 width={round.is_editable && batch ? 'form' : 'narrow'}
             >
-                <header className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="text-xl font-semibold tracking-tight">
-                            {t('supplier.kyc.title')}
-                        </h1>
+                <KycHeader
+                    title={t('supplier.kyc.title')}
+                    description={t('supplier.kyc.description')}
+                    status={
                         <StatusPill
                             tone={TONES[round.status] ?? 'neutral'}
                             label={round.status_label}
                         />
-                    </div>
-                    <p className="text-muted-foreground text-sm">
-                        {t('supplier.kyc.description')}
-                    </p>
-                </header>
-
-                {/* Why the documents are safe to send, as on a partner's form. */}
-                <p className="text-muted-foreground bg-muted flex items-start gap-2 rounded-lg p-3 text-xs">
-                    <ShieldCheck
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span>{t('kyc.submission.privacy')}</span>
-                </p>
+                    }
+                />
 
                 {round.decision_note && (
                     <Notice
@@ -129,18 +120,7 @@ export default function SupplierKyc({
                 )}
 
                 {!round.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-5">
-                        <CheckCircle2
-                            className="text-success mx-auto size-6"
-                            aria-hidden="true"
-                        />
-                        <p className="text-sm font-medium">
-                            {t('kyc.submission.with_team_title')}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                            {t('supplier.kyc.locked')}
-                        </p>
-                    </section>
+                    <KycWithTeam description={t('supplier.kyc.locked')} />
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
@@ -239,6 +219,7 @@ export default function SupplierKyc({
                         </ul>
                     </SectionCard>
                 )}
+                <KycPrivacy />
             </PageContainer>
         </>
     );

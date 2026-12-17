@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { useState } from 'react';
 import { Eye, FileText, Upload } from 'lucide-react';
 import type { KycStanding } from '@/components/admin/kyc-standing-card';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -90,6 +91,59 @@ export default function SupplierKycReview({
         bytes < 1024
             ? `${bytes} B`
             : `${Math.round(bytes / 1024).toLocaleString(locale)} KB`;
+
+    type Decision = {
+        key: 'approve' | 'correct' | 'reject';
+        label: string;
+        route: { form: (id: string) => object };
+        fields: { name: string; label: string; required?: boolean }[];
+        variant: 'default' | 'destructive' | 'outline';
+    };
+    const decisions: Decision[] = [
+        {
+            key: 'approve',
+            label: t('supplier.admin.suppliers.approve'),
+            route: approval,
+            fields: [
+                { name: 'note', label: t('supplier.admin.suppliers.note') },
+            ],
+            variant: 'default',
+        },
+        ...(round?.can_request_correction
+            ? [
+                  {
+                      key: 'correct' as const,
+                      label: t('supplier.admin.suppliers.request_correction'),
+                      route: correction,
+                      fields: [
+                          {
+                              name: 'feedback',
+                              label: t('supplier.admin.suppliers.feedback'),
+                              // On a batch the rejected slots and their notes are
+                              // added, so it may be empty.
+                              required: !batch,
+                          },
+                      ],
+                      variant: 'default' as const,
+                  },
+              ]
+            : []),
+        {
+            key: 'reject',
+            label: t('supplier.admin.suppliers.reject'),
+            route: rejection,
+            fields: [
+                {
+                    name: 'reason',
+                    label: t('supplier.admin.suppliers.reason'),
+                    required: true,
+                },
+                { name: 'note', label: t('supplier.admin.suppliers.note') },
+            ],
+            variant: 'destructive',
+        },
+    ];
+    const [choice, setChoice] = useState<Decision['key']>('approve');
 
     const decisionForm = (
         route: { form: (id: string) => object },
@@ -210,53 +264,11 @@ export default function SupplierKycReview({
                     }
                 />
 
-                {round !== null && round.missing_required.length > 0 && (
-                    <Notice tone="warning">
-                        {t('supplier.admin.suppliers.missing_required', {
-                            items: round.missing_required.join(', '),
-                        })}
-                    </Notice>
-                )}
-
-                {batch && (
-                    <BatchReview
-                        batch={batch}
-                        withExpiry
-                        verdictUrl={evidenceReview.url(supplier.id)}
-                        documentUrl={(id) =>
-                            documentShow.url([supplier.id, id])
-                        }
-                        revealUrl={(requirement, slot) =>
-                            evidenceValue.url(supplier.id, {
-                                query: { requirement, slot },
-                            })
-                        }
-                    />
-                )}
-
-                {!batch && (
-                    <SectionCard title={t('supplier.admin.suppliers.evidence')}>
-                        {round !== null && round.fields.length > 0 && (
-                            <dl className="border-border mb-4 grid gap-3 border-b pb-4 text-sm sm:grid-cols-2">
-                                {round.fields.map((field) => (
-                                    <div key={field.label}>
-                                        <dt className="text-muted-foreground text-xs">
-                                            {field.label}
-                                        </dt>
-                                        <dd className="font-medium break-words">
-                                            {field.value}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        )}
-
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
                         {round !== null &&
                             round.missing_required.length > 0 && (
-                                <p
-                                    role="alert"
-                                    className="text-danger mb-4 text-sm font-medium"
-                                >
+                                <Notice tone="warning">
                                     {t(
                                         'supplier.admin.suppliers.missing_required',
                                         {
@@ -265,130 +277,186 @@ export default function SupplierKycReview({
                                             ),
                                         },
                                     )}
-                                </p>
+                                </Notice>
                             )}
 
-                        {round === null ||
-                        (round.documents.length === 0 &&
-                            round.fields.length === 0) ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('supplier.admin.suppliers.no_evidence')}
-                            </p>
-                        ) : (
-                            <ul className="divide-border divide-y">
-                                {round.documents.map((document) => (
-                                    <li
-                                        key={document.id}
-                                        className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-                                    >
-                                        <FileText
-                                            className="text-muted-foreground size-4 shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">
-                                                {document.label}
-                                            </p>
-                                            <p className="text-muted-foreground truncate text-xs">
-                                                {document.original_name} ·{' '}
-                                                {formatSize(
-                                                    document.size_bytes,
-                                                )}
-                                            </p>
-                                        </div>
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            asChild
+                        {batch && (
+                            <BatchReview
+                                batch={batch}
+                                withExpiry
+                                verdictUrl={evidenceReview.url(supplier.id)}
+                                documentUrl={(id) =>
+                                    documentShow.url([supplier.id, id])
+                                }
+                                revealUrl={(requirement, slot) =>
+                                    evidenceValue.url(supplier.id, {
+                                        query: { requirement, slot },
+                                    })
+                                }
+                            />
+                        )}
+
+                        {!batch && (
+                            <SectionCard
+                                title={t('supplier.admin.suppliers.evidence')}
+                            >
+                                {round !== null && round.fields.length > 0 && (
+                                    <dl className="border-border mb-4 grid gap-3 border-b pb-4 text-sm sm:grid-cols-2">
+                                        {round.fields.map((field) => (
+                                            <div key={field.label}>
+                                                <dt className="text-muted-foreground text-xs">
+                                                    {field.label}
+                                                </dt>
+                                                <dd className="font-medium break-words">
+                                                    {field.value}
+                                                </dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                )}
+
+                                {round !== null &&
+                                    round.missing_required.length > 0 && (
+                                        <p
+                                            role="alert"
+                                            className="text-danger mb-4 text-sm font-medium"
                                         >
-                                            <a
-                                                href={documentShow.url([
-                                                    supplier.id,
-                                                    document.id,
-                                                ])}
-                                                target="_blank"
-                                                rel="noreferrer"
+                                            {t(
+                                                'supplier.admin.suppliers.missing_required',
+                                                {
+                                                    items: round.missing_required.join(
+                                                        ', ',
+                                                    ),
+                                                },
+                                            )}
+                                        </p>
+                                    )}
+
+                                {round === null ||
+                                (round.documents.length === 0 &&
+                                    round.fields.length === 0) ? (
+                                    <p className="text-muted-foreground text-sm">
+                                        {t(
+                                            'supplier.admin.suppliers.no_evidence',
+                                        )}
+                                    </p>
+                                ) : (
+                                    <ul className="divide-border divide-y">
+                                        {round.documents.map((document) => (
+                                            <li
+                                                key={document.id}
+                                                className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                                             >
-                                                <Eye
-                                                    className="size-4"
+                                                <FileText
+                                                    className="text-muted-foreground size-4 shrink-0"
                                                     aria-hidden="true"
                                                 />
-                                                {t(
-                                                    'supplier.admin.suppliers.view_document',
-                                                )}
-                                            </a>
-                                        </Button>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </SectionCard>
-                )}
-
-                <DocumentStatusSection documents={reviewed} />
-
-                {decisionsOpen && round && (
-                    <SectionCard
-                        title={t('supplier.admin.suppliers.decision')}
-                        description={t(
-                            'supplier.admin.suppliers.decision_help',
-                        )}
-                    >
-                        <div className="grid gap-6 md:grid-cols-3">
-                            {decisionForm(
-                                approval,
-                                t('supplier.admin.suppliers.approve'),
-                                [
-                                    {
-                                        name: 'note',
-                                        label: t(
-                                            'supplier.admin.suppliers.note',
-                                        ),
-                                    },
-                                ],
-                            )}
-                            {round.can_request_correction &&
-                                decisionForm(
-                                    correction,
-                                    t(
-                                        'supplier.admin.suppliers.request_correction',
-                                    ),
-                                    [
-                                        {
-                                            name: 'feedback',
-                                            label: t(
-                                                'supplier.admin.suppliers.feedback',
-                                            ),
-                                            // On a batch the rejected slots and
-                                            // their notes are added, so it may be empty.
-                                            required: !batch,
-                                        },
-                                    ],
-                                    'outline',
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-sm font-medium">
+                                                        {document.label}
+                                                    </p>
+                                                    <p className="text-muted-foreground truncate text-xs">
+                                                        {document.original_name}{' '}
+                                                        ·{' '}
+                                                        {formatSize(
+                                                            document.size_bytes,
+                                                        )}
+                                                    </p>
+                                                </div>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    asChild
+                                                >
+                                                    <a
+                                                        href={documentShow.url([
+                                                            supplier.id,
+                                                            document.id,
+                                                        ])}
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                    >
+                                                        <Eye
+                                                            className="size-4"
+                                                            aria-hidden="true"
+                                                        />
+                                                        {t(
+                                                            'supplier.admin.suppliers.view_document',
+                                                        )}
+                                                    </a>
+                                                </Button>
+                                            </li>
+                                        ))}
+                                    </ul>
                                 )}
-                            {decisionForm(
-                                rejection,
-                                t('supplier.admin.suppliers.reject'),
-                                [
-                                    {
-                                        name: 'reason',
-                                        label: t(
-                                            'supplier.admin.suppliers.reason',
-                                        ),
-                                        required: true,
-                                    },
-                                    {
-                                        name: 'note',
-                                        label: t(
-                                            'supplier.admin.suppliers.note',
-                                        ),
-                                    },
-                                ],
-                                'destructive',
-                            )}
-                        </div>
-                    </SectionCard>
-                )}
+                            </SectionCard>
+                        )}
+
+                        <DocumentStatusSection documents={reviewed} />
+                    </div>
+
+                    <aside className="space-y-4 sm:space-y-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
+                        {decisionsOpen && round && (
+                            <SectionCard
+                                title={t('supplier.admin.suppliers.decision')}
+                                description={t(
+                                    'supplier.admin.suppliers.decision_help',
+                                )}
+                            >
+                                <div
+                                    className="space-y-4"
+                                    data-test="vendor-decision"
+                                >
+                                    {/* Choose first, as on a Partner's review: the
+                                choice decides which fields it needs. */}
+                                    <fieldset className="grid gap-1.5">
+                                        <legend className="mb-1.5 text-sm font-medium">
+                                            {t(
+                                                'supplier.admin.suppliers.decision',
+                                            )}
+                                        </legend>
+                                        {decisions.map((decision) => (
+                                            <label
+                                                key={decision.key}
+                                                className="border-border hover:bg-muted/50 has-checked:border-brand-border has-checked:bg-brand-subtle flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm"
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="vendor-decision"
+                                                    value={decision.key}
+                                                    className="accent-brand"
+                                                    checked={
+                                                        choice === decision.key
+                                                    }
+                                                    onChange={() =>
+                                                        setChoice(decision.key)
+                                                    }
+                                                />
+                                                {decision.label}
+                                            </label>
+                                        ))}
+                                    </fieldset>
+
+                                    {decisions
+                                        .filter(
+                                            (decision) =>
+                                                decision.key === choice,
+                                        )
+                                        .map((decision) => (
+                                            <div key={decision.key}>
+                                                {decisionForm(
+                                                    decision.route,
+                                                    decision.label,
+                                                    decision.fields,
+                                                    decision.variant,
+                                                )}
+                                            </div>
+                                        ))}
+                                </div>
+                            </SectionCard>
+                        )}
+                    </aside>
+                </div>
             </PageContainer>
         </>
     );

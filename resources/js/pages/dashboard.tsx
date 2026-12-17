@@ -5,12 +5,14 @@ import PartnerOverview, {
     type PartnerLists,
 } from '@/components/admin-dashboard/partner-overview';
 import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
+import { create as kycCreate } from '@/routes/kyc';
 import type {
     DashboardGreeting,
     DashboardSpend,
@@ -39,6 +41,11 @@ type Props = {
     lists?: PartnerLists;
     /** Deferred: the Learning Center's newest videos, at the bottom. */
     learning?: LearningDashboard;
+    /** Banij is waiting on this business's verification: asked again, or sent back. */
+    kycRequest?: {
+        kind: 'verify_again' | 'sent_back';
+        deadline_at: string | null;
+    } | null;
 };
 
 /**
@@ -62,8 +69,9 @@ export default function Dashboard({
     charts,
     lists,
     learning,
+    kycRequest = null,
 }: Props) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     return (
         <>
@@ -71,6 +79,38 @@ export default function Dashboard({
 
             <PageContainer>
                 <DashboardHeader greeting={greeting} standing={standing} />
+
+                {/* Banij is waiting on their verification: said first, with the
+                    way to it, not left for them to find under a menu. */}
+                {kycRequest && (
+                    <Notice
+                        tone="warning"
+                        title={
+                            kycRequest.kind === 'verify_again'
+                                ? t('kyc.submission.verify_again_title')
+                                : t('kyc.submission.feedback_title')
+                        }
+                        action={
+                            <Button asChild size="sm">
+                                <Link href={kycCreate()}>
+                                    {t('dashboard.kyc_request.open')}
+                                    <ArrowRight aria-hidden="true" />
+                                </Link>
+                            </Button>
+                        }
+                        data-test="dashboard-kyc-request"
+                    >
+                        {kycRequest.deadline_at
+                            ? t('kyc.submission.verify_again_due', {
+                                  date: new Date(
+                                      kycRequest.deadline_at,
+                                  ).toLocaleDateString(locale, {
+                                      dateStyle: 'medium',
+                                  }),
+                              })
+                            : t('dashboard.kyc_request.help')}
+                    </Notice>
+                )}
 
                 <PartnerOverview
                     walletUsable={walletUsable}

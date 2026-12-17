@@ -1,5 +1,11 @@
 import { Camera, RefreshCw } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -35,12 +41,18 @@ export default function SelfieCapture({
     saving = false,
     disabled = false,
     onCancel,
+    idle,
 }: {
     onCapture: (file: File, meta: SelfieCaptureMeta) => void;
     saving?: boolean;
     disabled?: boolean;
     /** Leave a retake and keep the selfie already saved. */
     onCancel?: () => void;
+    /**
+     * What shows while the camera is off, given the way to start it: the KYC
+     * form's own "Open camera" box. Without it, the plain buttons.
+     */
+    idle?: (start: () => void) => ReactNode;
 }) {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -205,8 +217,10 @@ export default function SelfieCapture({
                 </div>
             )}
 
-            <div className="flex flex-wrap gap-2">
-                {phase === 'idle' && (
+            {phase === 'idle' && idle?.(start)}
+
+            <div className="flex flex-wrap gap-2 empty:hidden">
+                {phase === 'idle' && !idle && (
                     <>
                         <Button
                             type="button"

@@ -1,14 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    ArrowLeft,
-    Building2,
-    Download,
-    Eye,
-    FileText,
-    Lock,
-} from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { Building2, Download, Eye, FileText, Lock } from 'lucide-react';
+import { useState } from 'react';
 import CountryText from '@/components/country-text';
+import DetailList, { DetailItem } from '@/components/detail-list';
 import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
@@ -19,6 +13,7 @@ import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useTranslation } from '@/hooks/use-translation';
 import { show as accountDossier } from '@/routes/admin/accounts';
 import {
@@ -68,6 +63,7 @@ export default function AdminKycShow({
 }) {
     const { t, locale } = useTranslation();
     const [outcome, setOutcome] = useState<KycDecisionOutcome>('approve');
+    const mobile = useIsMobile();
 
     const formatDateTime = (value: string | null) =>
         value === null ? '—' : new Date(value).toLocaleString(locale);
@@ -76,6 +72,32 @@ export default function AdminKycShow({
         bytes < 1024
             ? `${bytes} B`
             : `${Math.round(bytes / 1024).toLocaleString(locale)} KB`;
+
+    // Who applied: at the top of the page on a phone, beside the review on a computer.
+    const applicantCard = (
+        <SectionCard title={t('kyc.detail.applicant')}>
+            <DetailList columns={1}>
+                <DetailItem label={t('kyc.detail.name')}>
+                    {applicant.name ?? '—'}
+                </DetailItem>
+                <DetailItem label={t('kyc.detail.email')}>
+                    {applicant.email ?? '—'}
+                </DetailItem>
+                <DetailItem label={t('kyc.detail.mobile')}>
+                    <PhoneText number={applicant.mobile} />
+                </DetailItem>
+                <DetailItem label={t('kyc.detail.country')}>
+                    <CountryText country={applicant.country} />
+                </DetailItem>
+                <DetailItem label={t('kyc.detail.account_status')}>
+                    {applicant.status_label ?? '—'}
+                </DetailItem>
+                <DetailItem label={t('kyc.detail.submitted_at')}>
+                    {formatDateTime(submission.submitted_at)}
+                </DetailItem>
+            </DetailList>
+        </SectionCard>
+    );
 
     const needsReason = outcome === 'reject';
     const needsFeedback = outcome === 'reject' || outcome === 'resubmit';
@@ -86,116 +108,40 @@ export default function AdminKycShow({
 
             <PageContainer>
                 <PageHeader
-                    title={t('kyc.detail.title')}
-                    description={applicant.name ?? undefined}
+                    title={applicant.name ?? t('kyc.detail.title')}
+                    back={{
+                        href: index(),
+                        label: t('kyc.detail.back_to_queue'),
+                    }}
+                    meta={
+                        <StatusPill
+                            tone={submission.status_tone}
+                            label={submission.status_label}
+                        />
+                    }
                     actions={
-                        <>
-                            <StatusPill
-                                tone={submission.status_tone}
-                                label={submission.status_label}
-                            />
-                            {/*
-                             * The whole business behind this round (P1-79) —
-                             * its other rounds, its package, its payments. Only
-                             * rendered when the reader may actually open it.
-                             */}
-                            {applicant.account_id && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link
-                                        href={accountDossier(
-                                            applicant.account_id,
-                                        )}
-                                    >
-                                        <Building2
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                        {t('kyc.detail.view_account')}
-                                    </Link>
-                                </Button>
-                            )}
-
-                            {/* On a phone the way back is a square arrow,
-                                so the account link keeps the row's room. */}
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                className="size-8 sm:hidden"
-                                asChild
-                            >
+                        // The whole business behind this round (P1-79) — its
+                        // other rounds, its package, its payments. Only shown
+                        // when the reader may actually open it.
+                        applicant.account_id && (
+                            <Button variant="outline" asChild>
                                 <Link
-                                    href={index()}
-                                    aria-label={t('kyc.detail.back_to_queue')}
+                                    href={accountDossier(applicant.account_id)}
                                 >
-                                    <ArrowLeft
+                                    <Building2
                                         className="size-4"
                                         aria-hidden="true"
                                     />
+                                    {t('kyc.detail.view_account')}
                                 </Link>
                             </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="max-sm:hidden"
-                                asChild
-                            >
-                                <Link href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('kyc.detail.back_to_queue')}
-                                </Link>
-                            </Button>
-                        </>
+                        )
                     }
                 />
 
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
-                    <div className="space-y-4 sm:space-y-6 lg:col-span-2">
-                        <SectionCard title={t('kyc.detail.applicant')}>
-                            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-                                {(
-                                    [
-                                        ['Name', applicant.name],
-                                        ['Email', applicant.email],
-                                        [
-                                            'Mobile',
-                                            <PhoneText
-                                                key="mobile"
-                                                number={applicant.mobile}
-                                            />,
-                                        ],
-                                        [
-                                            'Country',
-                                            <CountryText
-                                                key="country"
-                                                country={applicant.country}
-                                            />,
-                                        ],
-                                        [
-                                            'Account status',
-                                            applicant.status_label,
-                                        ],
-                                        [
-                                            t('kyc.detail.submitted_at'),
-                                            formatDateTime(
-                                                submission.submitted_at,
-                                            ),
-                                        ],
-                                    ] satisfies [string, ReactNode][]
-                                ).map(([label, value]) => (
-                                    <div key={label}>
-                                        <dt className="text-muted-foreground text-xs">
-                                            {label}
-                                        </dt>
-                                        <dd className="font-medium break-words">
-                                            {value ?? '—'}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        </SectionCard>
+                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
+                    <div className="min-w-0 space-y-4 sm:space-y-6">
+                        {mobile && applicantCard}
 
                         {batch && (
                             <BatchReview
@@ -398,7 +344,8 @@ export default function AdminKycShow({
                         </SectionCard>
                     </div>
 
-                    <aside className="lg:col-span-1">
+                    <aside className="space-y-4 sm:space-y-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
+                        {!mobile && applicantCard}
                         <SectionCard
                             title={t('kyc.decision.title')}
                             description={t('kyc.decision.description')}

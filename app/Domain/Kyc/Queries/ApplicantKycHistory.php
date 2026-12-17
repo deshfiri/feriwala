@@ -3,6 +3,10 @@
 namespace App\Domain\Kyc\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Kyc\Batch\KycCompletion;
+use App\Domain\Kyc\Batch\KycRoundDefinition;
+use App\Domain\Kyc\Batch\PartnerKycRound;
+use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocument;
 use App\Domain\Kyc\Models\KycReview;
 use App\Domain\Kyc\Models\KycSubmission;
@@ -31,6 +35,11 @@ use Illuminate\Support\Collection;
  */
 class ApplicantKycHistory
 {
+    public function __construct(
+        protected KycCompletion $completion,
+        protected KycDocumentStore $store,
+    ) {}
+
     /**
      * Every round this account has had, newest first.
      *
@@ -79,14 +88,16 @@ class ApplicantKycHistory
             'was_requested' => $submission->wasRequested(),
             'instructions' => $submission->request_instructions,
 
-            'requirements' => $submission->requirements
-                ->map(fn (KycSubmissionRequirement $requirement) => [
-                    'key' => $requirement->key,
-                    'name' => $requirement->name,
-                    'instructions' => $requirement->instructions,
-                    'is_required' => $requirement->is_required,
-                    'status' => $this->requirementStatus($requirement, $documents, $fields),
-                ])->values()->all(),
+            'requirements' => $submission->kyc_batch_version_id !== null
+                ? $this->batchSteps($submission)
+                : $submission->requirements
+                    ->map(fn (KycSubmissionRequirement $requirement) => [
+                        'key' => $requirement->key,
+                        'name' => $requirement->name,
+                        'instructions' => $requirement->instructions,
+                        'is_required' => $requirement->is_required,
+                        'status' => $this->requirementStatus($requirement, $documents, $fields),
+                    ])->values()->all(),
 
             // Only what was written to them, newest first.
             'feedback' => $submission->reviews
@@ -129,6 +140,41 @@ class ApplicantKycHistory
         }
 
         return 'supplied';
+    }
+
+    /**
+     * A round on a batch, as the steps it asked for — identity, business
+     * documents — and whether each was given. Such a round keeps no list of
+     * documents of its own: its batch version is what it asked, narrowed to
+     * what staff asked for again.
+     *
+     * @return list<array{key: string, name: string, instructions: string|null, is_required: bool, status: string}>
+     */
+    protected function batchSteps(KycSubmission $submission): array
+    {
+        $round = new PartnerKycRound($submission, $this->store);
+        $definition = $round->definition();
+
+        if ($definition === null) {
+            return [];
+        }
+
+        $result = $this->completion->evaluate($round);
+        $steps = [];
+
+        foreach ($definition->groups() as $index => $group) {
+            $steps[] = [
+                'key' => (string) $group['key'],
+                'name' => KycRoundDefinition::localized($group, 'name'),
+                'instructions' => KycRoundDefinition::localized($group, 'description') ?: null,
+                'is_required' => (bool) $group['required'],
+                'status' => $result->groups[$index]['satisfied']
+                    ? 'supplied'
+                    : ($group['required'] ? 'outstanding' : 'not_supplied'),
+            ];
+        }
+
+        return $steps;
     }
 
     protected function daysRemaining(KycSubmission $submission): ?int

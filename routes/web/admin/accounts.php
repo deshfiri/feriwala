@@ -70,6 +70,7 @@ Route::post('accounts/{account}/kyc/documents', [KycManageController::class, 'pa
 Route::post('accounts/{account}/kyc/evidence/{action}', [KycManageController::class, 'partnerEvidence'])
     ->whereIn('action', ['file', 'value', 'remove', 'choose', 'deselect'])->name('accounts.kyc.evidence');
 Route::post('accounts/{account}/kyc/submit', [KycManageController::class, 'partnerSubmit'])->name('accounts.kyc.submit');
+Route::put('accounts/{account}/kyc/issuing-country', [KycManageController::class, 'partnerIssuingCountry'])->name('accounts.kyc.issuing-country');
 Route::get('vendors/{supplier}/kyc', [KycManageController::class, 'supplier'])->name('suppliers.kyc.manage');
 Route::get('vendors/{supplier}/kyc/review', [SupplierController::class, 'kycReview'])->name('suppliers.kyc.review');
 Route::post('vendors/{supplier}/kyc/manage/documents', [KycManageController::class, 'supplierDocument'])->name('suppliers.kyc.manage.documents');

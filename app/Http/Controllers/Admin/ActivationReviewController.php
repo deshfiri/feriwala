@@ -7,7 +7,6 @@ use App\Domain\Account\Actions\HoldAccountActivation;
 use App\Domain\Account\Actions\RecordPreferredDomainCheck;
 use App\Domain\Account\Actions\RequestApplicationCorrection;
 use App\Domain\Account\Actions\RequestKycResubmission;
-use App\Domain\Account\Actions\SetPartnerSelfieMode;
 use App\Domain\Account\Actions\SuspendAccount;
 use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Exceptions\ActivationBlocked;
@@ -16,9 +15,7 @@ use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\Queries\PendingActivationQuery;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
-use App\Domain\Kyc\Enums\KycSelfieMode;
 use App\Domain\Kyc\Enums\KycStatus;
-use App\Domain\Kyc\KycSelfiePolicy;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -47,7 +44,6 @@ class ActivationReviewController extends Controller
     public function __construct(
         protected ActivationRequirements $requirements,
         protected OnboardingApplication $application,
-        protected KycSelfiePolicy $selfies,
     ) {}
 
     public function index(Request $request, PendingActivationQuery $pending): Response
@@ -157,14 +153,6 @@ class ActivationReviewController extends Controller
             'application' => $this->application->summary($account),
             'correction_sections' => OnboardingApplication::SECTIONS,
             'can_request_correction' => $reviewer->can('requestKycResubmission', $account),
-
-            // This partner's own selfie setting (D39): '' follows the platform.
-            'selfie' => [
-                'mode' => $account->kyc_selfie_mode ?? '',
-                'effective' => $this->selfies->forAccount($account)?->label(),
-                'modes' => array_map(fn (KycSelfieMode $mode) => ['value' => $mode->value, 'label' => $mode->label()], KycSelfieMode::cases()),
-                'can_set' => $reviewer->can('approveActivation', $account),
-            ],
 
             'history' => $account->statusHistory()->with('changedBy:id,name')->get()
                 ->map(fn ($change) => [
@@ -283,29 +271,6 @@ class ActivationReviewController extends Controller
 
         return to_route('admin.activations.index')
             ->with('success', 'Correction requested.');
-    }
-
-    /**
-     * Whether this one partner's identity verification asks for a selfie (D39),
-     * overriding the platform setting. The same authority as approving.
-     */
-    public function selfie(Request $request, BusinessAccount $account, SetPartnerSelfieMode $action): RedirectResponse
-    {
-        Gate::authorize('approveActivation', $account);
-
-        /** @var User $reviewer */
-        $reviewer = $request->user();
-
-        $validated = $request->validate([
-            'mode' => ['nullable', Rule::in(['', ...array_map(fn (KycSelfieMode $mode) => $mode->value, KycSelfieMode::cases())])],
-            'reason' => ['required', 'string', 'max:1000'],
-        ]);
-
-        $action->handle($account, $reviewer, KycSelfieMode::tryFrom((string) ($validated['mode'] ?? '')), $validated['reason']);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('account_verification_settings.selfie.partner_saved')]);
-
-        return back();
     }
 
     /**

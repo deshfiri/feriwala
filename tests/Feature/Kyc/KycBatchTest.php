@@ -1,9 +1,6 @@
 <?php
 
-use App\Domain\Access\Enums\PermissionAction;
-use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
-use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
@@ -18,7 +15,6 @@ use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Models\Supplier;
-use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -75,102 +71,54 @@ function kycBatchTestType(KycBatch $batch, string $key, array $state = []): KycD
     ]);
 }
 
-/** Somebody who configures the catalogue but is not Super Admin, so the policy is observable. */
-function kycBatchTestConfigurer(): User
+/** The batch actions, as the batch builder calls them. */
+function kycBatchTestManage(): ManageKycBatches
 {
-    $user = User::factory()->staff()->create();
-    $user->givePermissionTo(PermissionCatalogue::name(PermissionModule::Kyc, PermissionAction::ManageSettings));
-
-    return $user;
-}
-
-/**
- * @return array<string, mixed>
- */
-function kycBatchTestPayload(array $overrides = []): array
-{
-    return [
-        'key' => 'identity',
-        'audience' => 'account',
-        'name' => 'Identity verification',
-        'description' => 'Prove who you are.',
-        'is_active' => '1',
-        ...$overrides,
-    ];
+    return app(ManageKycBatches::class);
 }
 
 describe('managing batches', function () {
-    it('lets an administrator create a batch with the rules saying who is asked', function () {
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.batches.store'), kycBatchTestPayload([
-                'rules' => [['package' => '', 'country' => 'BD'], ['package' => '', 'country' => 'IN']],
-            ]))
-            ->assertSessionHasNoErrors();
+    it('creates a batch with the rules saying who is asked', function () {
+        kycBatchTestManage()->create(
+            ['key' => 'identity', 'audience' => 'account', 'name' => 'Identity verification', 'description' => 'Prove who you are.'],
+            [['package' => '', 'country' => 'BD'], ['package' => '', 'country' => 'in']],
+            $this->admin,
+        );
 
         $batch = KycBatch::query()->where('key', 'identity')->sole();
 
         expect($batch->name)->toBe('Identity verification')
             ->and($batch->audience)->toBe(KycAudience::Account)
+            // Normalised on the way in, so a lowercase entry still matches.
             ->and($batch->scopes->pluck('country_code')->sort()->values()->all())->toBe(['BD', 'IN']);
     });
 
     it('lets there be as many batches as the administrator likes, none of them built in', function () {
         foreach (['identity', 'business', 'address'] as $key) {
-            $this->actingAs($this->admin)->post(route('admin.kyc.batches.store'), kycBatchTestPayload(['key' => $key, 'name' => ucfirst($key)]));
+            kycBatchTestManage()->create(['key' => $key, 'audience' => 'account', 'name' => ucfirst($key)], [], $this->admin);
         }
 
         expect(KycBatch::query()->whereIn('key', ['identity', 'business', 'address'])->count())->toBe(3);
-    });
-
-    it('refuses a duplicate key and a rule that names nothing', function () {
-        kycBatchTestBatch('identity', 'Identity');
-
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.batches.store'), kycBatchTestPayload())
-            ->assertSessionHasErrors('key');
-
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.batches.store'), kycBatchTestPayload(['key' => 'other', 'rules' => [['package' => '', 'country' => '']]]))
-            ->assertSessionHasErrors('rules.0.package');
-    });
-
-    it('is closed to anyone without the KYC settings permission', function () {
-        $owner = testBusinessAccount(AccountStatus::Active)->owner;
-
-        $this->actingAs($owner)->post(route('admin.kyc.batches.store'), kycBatchTestPayload())->assertForbidden();
-        $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))->post(route('admin.kyc.batches.store'), kycBatchTestPayload())->assertForbidden();
-
-        expect(KycBatch::query()->where('key', 'identity')->exists())->toBeFalse();
-
-        $this->actingAs(kycBatchTestConfigurer())->post(route('admin.kyc.batches.store'), kycBatchTestPayload())->assertSessionHasNoErrors();
     });
 
     it('carries a batch\'s criteria with it when its audience changes', function () {
         $batch = kycBatchTestBatch('identity', 'Identity');
         $type = kycBatchTestType($batch, 'nid');
 
-        $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['audience' => 'supplier']))
-            ->assertSessionHasNoErrors();
+        kycBatchTestManage()->update($batch, ['audience' => 'supplier'], [], $this->admin);
 
         expect($batch->refresh()->audience)->toBe(KycAudience::Supplier)
             ->and($type->refresh()->audience)->toBe(KycAudience::Supplier);
-
-        // Partner KYC and vendor KYC are separate batches: never one for both.
-        $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['audience' => 'both']))
-            ->assertSessionHasErrors('audience');
     });
 
     it('replaces the rules wholesale on save', function () {
         $batch = kycBatchTestBatch('identity', 'Identity', [['country' => 'BD']]);
 
-        $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['rules' => [['package' => '', 'country' => 'IN']]]));
+        kycBatchTestManage()->update($batch, [], [['package' => '', 'country' => 'IN']], $this->admin);
 
         expect($batch->scopes()->pluck('country_code')->all())->toBe(['IN']);
 
-        $this->actingAs($this->admin)->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload());
+        kycBatchTestManage()->update($batch, [], [], $this->admin);
 
         expect($batch->scopes()->count())->toBe(0);
     });
@@ -178,10 +126,10 @@ describe('managing batches', function () {
     it('pauses and resumes a batch', function () {
         $batch = kycBatchTestBatch('identity', 'Identity');
 
-        $this->actingAs($this->admin)->patch(route('admin.kyc.batches.active', $batch->public_id), ['is_active' => false]);
+        kycBatchTestManage()->setActive($batch, false, $this->admin);
         expect($batch->refresh()->is_active)->toBeFalse();
 
-        $this->actingAs($this->admin)->patch(route('admin.kyc.batches.active', $batch->public_id), ['is_active' => true]);
+        kycBatchTestManage()->setActive($batch, true, $this->admin);
         expect($batch->refresh()->is_active)->toBeTrue();
     });
 
@@ -189,18 +137,15 @@ describe('managing batches', function () {
         $batch = kycBatchTestBatch('identity', 'Identity');
         $type = kycBatchTestType($batch, 'nid');
 
-        $this->actingAs($this->admin)->post(route('admin.kyc.batches.archive', $batch->public_id));
+        kycBatchTestManage()->archive($batch, $this->admin);
 
         expect($batch->refresh()->isArchived())->toBeTrue()
             ->and($batch->is_active)->toBeFalse()
-            ->and($type->refresh()->isArchived())->toBeTrue();
-
-        $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.update', $batch->public_id), kycBatchTestPayload(['name' => 'Renamed']))
-            ->assertSessionHasErrors('name');
-        $this->actingAs($this->admin)
-            ->patch(route('admin.kyc.batches.active', $batch->public_id), ['is_active' => true])
-            ->assertSessionHasErrors('is_active');
+            ->and($type->refresh()->isArchived())->toBeTrue()
+            ->and(fn () => kycBatchTestManage()->update($batch, ['name' => 'Renamed'], [], $this->admin))
+            ->toThrow(InvalidArgumentException::class)
+            ->and(fn () => kycBatchTestManage()->setActive($batch, true, $this->admin))
+            ->toThrow(InvalidArgumentException::class);
     });
 
     it('deletes only a batch that holds nothing and has been used by nobody', function () {
@@ -208,10 +153,11 @@ describe('managing batches', function () {
         kycBatchTestType($holding, 'nid');
         $empty = kycBatchTestBatch('spare', 'Spare');
 
-        $this->actingAs($this->admin)->delete(route('admin.kyc.batches.destroy', $holding->public_id))->assertSessionHasErrors('batch');
-        expect(KycBatch::query()->whereKey($holding->id)->exists())->toBeTrue();
+        expect(fn () => kycBatchTestManage()->delete($holding, $this->admin))->toThrow(InvalidArgumentException::class)
+            ->and(KycBatch::query()->whereKey($holding->id)->exists())->toBeTrue();
 
-        $this->actingAs($this->admin)->delete(route('admin.kyc.batches.destroy', $empty->public_id))->assertSessionHasNoErrors();
+        kycBatchTestManage()->delete($empty, $this->admin);
+
         expect(KycBatch::query()->whereKey($empty->id)->exists())->toBeFalse();
     });
 
@@ -219,64 +165,9 @@ describe('managing batches', function () {
         $first = kycBatchTestBatch('a', 'A');
         $second = kycBatchTestBatch('b', 'B');
 
-        $this->actingAs($this->admin)->post(route('admin.kyc.batches.reorder'), ['order' => [$second->public_id, $first->public_id]]);
+        kycBatchTestManage()->reorder([$second->public_id, $first->public_id], $this->admin);
 
         expect($second->refresh()->sort_order)->toBeLessThan($first->refresh()->sort_order);
-    });
-});
-
-describe('criteria in batches', function () {
-    function kycBatchTestCriterion(array $overrides = []): array
-    {
-        return [
-            'key' => 'national_id',
-            'name' => 'National ID',
-            'is_required' => '1',
-            'is_active' => '1',
-            'requires_file' => '1',
-            'requires_value' => '0',
-            'accepted_mime_types' => ['image/jpeg'],
-            'max_size_kb' => 2048,
-            ...$overrides,
-        ];
-    }
-
-    it('puts a new criterion in the chosen batch and asks it of the same people', function () {
-        $batch = kycBatchTestBatch('vendor_kinds', 'Vendors', state: ['audience' => KycAudience::Supplier]);
-
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.document-types.store'), kycBatchTestCriterion(['batch' => $batch->public_id]))
-            ->assertSessionHasNoErrors();
-
-        $type = KycDocumentType::query()->where('key', 'national_id')->sole();
-
-        expect($type->kyc_batch_id)->toBe($batch->id)
-            ->and($type->audience)->toBe(KycAudience::Supplier);
-    });
-
-    it('refuses a batch that is archived or does not exist', function () {
-        $archived = kycBatchTestBatch('old', 'Old', state: ['archived_at' => now(), 'is_active' => false]);
-
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.document-types.store'), kycBatchTestCriterion(['batch' => $archived->public_id]))
-            ->assertSessionHasErrors('batch');
-        $this->actingAs($this->admin)
-            ->post(route('admin.kyc.document-types.store'), kycBatchTestCriterion(['batch' => '01JNOSUCHBATCH0000000000000']))
-            ->assertSessionHasErrors('batch');
-    });
-
-    it('shows the batches and which one each criterion sits in', function () {
-        $batch = kycBatchTestBatch('identity', 'Identity', [['country' => 'BD']]);
-        kycBatchTestType($batch, 'nid');
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.kyc.document-types.index'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('batches.0.key', 'identity')
-                ->where('batches.0.criteria_count', 1)
-                ->where('batches.0.rules.0.country', 'BD')
-                ->where('types.0.batch', $batch->public_id),
-            );
     });
 });
 
@@ -394,16 +285,18 @@ describe('one submission, however many batches', function () {
             ->and($submission->requirements()->sole()->batch_name)->toBe('Business');
     });
 
-    it('offers the re-verification dialog the batches an account is subject to', function () {
+    it('offers the re-verification dialog verifications, never a list of documents, and no batch with nothing published', function () {
         $account = testBusinessAccount();
         $account->owner->forceFill(['country' => 'BD'])->save();
         KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Approved, 'round' => 1]);
 
+        // These batches were never published, so there is nothing to read a
+        // verification off; what is asked for comes from a published version.
         $this->actingAs($this->admin)
             ->get(route('admin.accounts.show', $account->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('document_types.0.batch.name', 'Identity')
-                ->where('document_types.2.batch.name', 'Business'),
+                ->missing('document_types')
+                ->where('kyc_batches', []),
             );
     });
 });

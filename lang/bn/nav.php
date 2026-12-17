@@ -50,7 +50,6 @@ return [
     'partners' => 'পার্টনার',
     'wallets_short' => 'ওয়ালেট',
     'withdrawals' => 'উইথড্র',
-    'all_settings' => 'সব সেটিংস',
     'dashboard' => 'ড্যাশবোর্ড',
     'verification' => 'যাচাইকরণ',
     'subscription' => 'সাবস্ক্রিপশন',
@@ -74,8 +73,7 @@ return [
     'appearance' => 'অ্যাপিয়ারেন্স',
 
     'kyc_review' => 'কেওয়াইসি পর্যালোচনা',
-    'kyc_requirements' => 'যাচাইকরণের শর্তাবলি',
-    'kyc_batches' => 'কেওয়াইসি ব্যাচ',
+    'kyc_batches' => 'যাচাইয়ের প্রয়োজনীয়তা',
     'packages' => 'প্যাকেজ',
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',
