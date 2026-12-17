@@ -2,114 +2,56 @@
 
 namespace App\Console\Commands;
 
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Actions\CarryOverWebsiteProducts;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\Queries\WebsiteSuccession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
-use Illuminate\Support\Collection;
-use Throwable;
 
 /**
  * `php artisan websites:stranded-products` — products left on sale on a closed
- * website, and the website that replaced it (2026-12-18).
+ * website, and the website the partner runs in its place now (D81).
  *
  * A partner who closed a website and opened another started again with nothing,
  * and the closed website's products went on counting towards their publishing
  * limit. The count is put right by the code; this puts the products back.
  *
- * Reads only unless `--apply` is given, and `--apply` touches only the websites
- * named with `--website`: each is given the products its closed predecessor
- * had on sale, through the same steps a partner takes ({@see CarryOverWebsiteProducts}).
- * It only ever adds: nothing on the named website, and nothing on the closed
- * one, is changed or removed. Running it again adds nothing twice.
+ * Reads only unless `--apply` is given, and `--apply` touches only the closed
+ * websites named with `--closed`: there is no "all", because only a person can
+ * tell a shop that was started again from one the partner had finished with.
+ * Each one's products go to the website in its place now, through the same steps
+ * a partner takes ({@see CarryOverWebsiteProducts}). It only ever adds: nothing
+ * on either website is changed or removed, and a product any shop since has had
+ * is left alone. Running it again adds nothing twice.
  */
 class StrandedWebsiteProductsCommand extends Command
 {
     protected $signature = 'websites:stranded-products
-        {--website=* : Only these open website ids (the replacements)}
-        {--apply : Put the products back on the websites named with --website}
+        {--closed=* : Only these closed website ids}
+        {--apply : Put back what the closed websites named with --closed had on sale}
         {--as= : Email of the staff member doing it; left out, it is recorded as the system}';
 
-    protected $description = 'List products left on closed websites and where they belong; with --apply, put them on the named websites';
+    protected $description = 'List products left on sale on closed websites and where they belong; with --apply, put back those of the closed websites named';
 
-    public function handle(CarryOverWebsiteProducts $carry, Entitlements $entitlements): int
+    public function handle(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession, Entitlements $entitlements): int
     {
         /** @var list<string> $ids */
-        $ids = array_values(array_unique(array_filter(array_map(fn ($id) => trim((string) $id), (array) $this->option('website')))));
+        $ids = array_values(array_unique(array_filter(array_map(fn ($id) => trim((string) $id), (array) $this->option('closed')))));
 
-        return $this->option('apply') ? $this->apply($carry, $ids) : $this->report($entitlements, $ids);
-    }
-
-    /**
-     * The open website that took a closed one's place: recorded on it, else
-     * the slot it took (audit), else the only open website the account has,
-     * when it was opened after the other closed. A website that was already
-     * open then is another shop, not a replacement, and is never named here.
-     */
-    public static function replacementFor(Website $closed): ?Website
-    {
-        /** @var Website|null $recorded */
-        $recorded = Website::query()->open()->where('replaces_website_id', $closed->id)->first();
-
-        if ($recorded !== null) {
-            return $recorded;
-        }
-
-        $reused = AuditLog::query()
-            ->where('action', 'website.allocation_reused')
-            ->where('before->website_id', $closed->id)
-            ->latest('id')
-            ->first();
-        $afterId = is_array($reused?->after) ? ($reused->after['website_id'] ?? null) : null;
-
-        if ($afterId !== null) {
-            /** @var Website|null $slot */
-            $slot = Website::query()->open()->whereKey($afterId)->first();
-
-            if ($slot !== null) {
-                return $slot;
-            }
-        }
-
-        if ($closed->closed_at === null) {
-            return null;
-        }
-
-        $open = Website::query()->open()->where('business_account_id', $closed->business_account_id)->limit(2)->get();
-        $only = $open->count() === 1 ? $open->first() : null;
-
-        return $only !== null && $only->created_at->greaterThanOrEqualTo($closed->closed_at) ? $only : null;
-    }
-
-    /**
-     * The closed websites an open one took the place of, the last one closed
-     * first: a partner may have started again more than once, and the newest
-     * shop's prices are the ones to keep.
-     *
-     * @return Collection<int, Website>
-     */
-    public static function predecessorsOf(Website $website): Collection
-    {
-        return Website::query()
-            ->where('status', WebsiteStatus::Closed->value)
-            ->where('business_account_id', $website->business_account_id)
-            ->orderByDesc('closed_at')
-            ->orderByDesc('id')
-            ->get()
-            ->filter(fn (Website $closed) => self::replacementFor($closed)?->is($website) ?? false)
-            ->values();
+        return $this->option('apply')
+            ? $this->apply($carry, $succession, $ids)
+            : $this->report($carry, $succession, $entitlements, $ids);
     }
 
     /**
      * @param  list<string>  $ids
      */
-    protected function report(Entitlements $entitlements, array $ids): int
+    protected function report(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession, Entitlements $entitlements, array $ids): int
     {
         $rows = [];
         $ready = [];
@@ -117,54 +59,50 @@ class StrandedWebsiteProductsCommand extends Command
         Website::query()
             ->where('status', WebsiteStatus::Closed->value)
             ->whereIn('id', WebsiteProduct::query()->published()->select('website_id'))
+            ->when($ids !== [], fn ($query) => $query->whereIn('public_id', $ids))
             ->with('businessAccount:id,name')
             ->orderBy('id')
-            ->each(function (Website $closed) use (&$rows, &$ready, $ids, $entitlements) {
-                $onSale = CarryOverWebsiteProducts::onSaleAt($closed);
+            ->each(function (Website $closed) use ($carry, $succession, $entitlements, &$rows, &$ready): void {
+                $onSale = $carry->onSaleAt($closed)->count();
 
-                if ($onSale->isEmpty()) {
+                if ($onSale === 0) {
                     return;
                 }
 
-                $target = self::replacementFor($closed);
-
-                if ($ids !== [] && ! in_array($target?->public_id, $ids, true)) {
-                    return;
-                }
-
-                $there = $target === null ? collect() : CarryOverWebsiteProducts::knownTo($target);
-                $missing = $onSale->reject(fn (WebsiteProduct $product) => $there->has($product->product_id))->count();
+                $now = $succession->now($closed);
+                $missing = $carry->missing($closed)->count();
                 $account = $closed->businessAccount;
-                $used = WebsiteProduct::query()->forAccount($account)->countingTowardPublishLimit()->count();
                 $limit = $entitlements->limit($account, PackageFeature::ProductPublishLimit);
 
-                if ($target !== null && $missing > 0) {
-                    $ready[] = $target->public_id;
+                if ($now !== null && $missing > 0) {
+                    $ready[] = $closed->public_id;
                 }
 
                 $rows[] = [
                     mb_strimwidth($account->name ?? '—', 0, 24, '…'),
                     $closed->public_id,
-                    $closed->closed_at?->toDateString() ?? '—',
-                    $onSale->count(),
-                    $target === null ? 'none found' : $target->public_id.' ('.$target->status->value.')',
-                    $onSale->count() - $missing,
-                    $missing,
-                    $used.' of '.($limit ?? 'unlimited'),
+                    mb_strimwidth($closed->name, 0, 20, '…'),
+                    $closed->closed_at?->toDateString() ?? 'not recorded',
+                    $onSale,
+                    $now === null
+                        ? 'no shop'
+                        : sprintf('%s %s (%s, opened %s)', $now->public_id, mb_strimwidth($now->name, 0, 20, '…'), $now->status->value, $now->created_at->toDateString()),
+                    $now === null ? '—' : $missing,
+                    WebsiteProduct::query()->forAccount($account)->countingTowardPublishLimit()->count().' of '.($limit ?? 'unlimited'),
                 ];
             });
 
         if ($rows === []) {
-            $this->components->info('No closed website has products left on sale. Nothing was changed.');
+            $this->components->info('No closed website'.($ids === [] ? '' : ' with those ids').' has products left on sale. Nothing was changed.');
 
             return self::SUCCESS;
         }
 
-        $this->table(['Business', 'Closed website', 'Closed on', 'On sale there', 'Replaced by', 'Already there', 'To put back', 'Published now'], $rows);
-        $this->components->info(sprintf('%d closed website(s) with products left on sale; %d can be put back. Nothing was changed.', count($rows), count(array_unique($ready))));
+        $this->table(['Business', 'Closed website', 'Name', 'Closed on', 'On sale there', 'In its place now', 'Never had since', 'Published now'], $rows);
+        $this->components->info(sprintf('%d closed website(s) with products left on sale; %d can be put back. Nothing was changed.', count($rows), count($ready)));
 
         if ($ready !== []) {
-            $this->line('To put them back: --apply --website='.implode(' --website=', array_unique($ready)));
+            $this->line('To put them back, name the closed websites: --apply --closed='.implode(' --closed=', $ready));
         }
 
         return self::SUCCESS;
@@ -173,10 +111,10 @@ class StrandedWebsiteProductsCommand extends Command
     /**
      * @param  list<string>  $ids
      */
-    protected function apply(CarryOverWebsiteProducts $carry, array $ids): int
+    protected function apply(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession, array $ids): int
     {
         if ($ids === []) {
-            $this->components->error('Name each website to put the products on with --website. Nothing was changed.');
+            $this->components->error('Name each closed website whose products to put back with --closed. Nothing was changed.');
 
             return self::FAILURE;
         }
@@ -194,59 +132,64 @@ class StrandedWebsiteProductsCommand extends Command
         }
 
         $record = [];
+        $wrong = false;
 
         foreach ($ids as $id) {
-            /** @var Website|null $website */
-            $website = Website::query()->open()->where('public_id', $id)->first();
-            $closed = $website === null ? collect() : self::predecessorsOf($website);
+            /** @var Website|null $closed */
+            $closed = Website::query()->where('status', WebsiteStatus::Closed->value)->where('public_id', $id)->first();
+            $now = $closed === null ? null : $succession->now($closed);
 
-            if ($website === null || $closed->isEmpty()) {
-                $this->components->warn("{$id}: no open website that took a closed one's place. Left as it was.");
+            if ($closed === null || $now === null) {
+                $this->components->warn("{$id}: ".($closed === null ? 'no closed website with that id' : 'the partner has no open website in its place').'. Left as it was.');
+                $wrong = true;
 
                 continue;
             }
 
-            $outcomes = [];
-
-            try {
-                foreach ($closed as $one) {
-                    $outcomes = [...$outcomes, ...$carry->handle($one, $website, $actor)];
-                }
-            } catch (Throwable $exception) {
-                report($exception);
-                $this->components->error("{$id}: stopped ({$exception->getMessage()}). What was already added stays.");
-            }
-
-            $record[$id] = ['from' => $closed->pluck('public_id')->all(), 'products' => $outcomes];
+            $outcomes = $carry->handle($closed, $now, $actor);
             $counts = array_count_values(array_column($outcomes, 'outcome'));
+            $record[$id] = ['to' => $now->public_id, 'products' => $outcomes];
 
             $this->components->info(sprintf(
-                '%s: %d published, %d chosen but not published, %d already there, %d refused.',
+                '%s to %s: %d on sale, %d for the partner to finish, %d not theirs to sell any more, %d failed.',
                 $id,
+                $now->public_id,
                 $counts[CarryOverWebsiteProducts::PUBLISHED] ?? 0,
                 $counts[CarryOverWebsiteProducts::CHOSEN] ?? 0,
-                $counts[CarryOverWebsiteProducts::ALREADY_THERE] ?? 0,
                 $counts[CarryOverWebsiteProducts::REFUSED] ?? 0,
+                $counts[CarryOverWebsiteProducts::FAILED] ?? 0,
             ));
 
             foreach ($outcomes as $outcome) {
-                if ($outcome['reason'] !== null) {
+                if ($outcome['outcome'] !== CarryOverWebsiteProducts::PUBLISHED) {
                     $this->line("  {$outcome['product']}: {$outcome['outcome']}, {$outcome['reason']}");
                 }
             }
+
+            $wrong = $wrong || isset($counts[CarryOverWebsiteProducts::FAILED]);
         }
 
         if ($record !== []) {
-            $path = storage_path('app/repairs/stranded-products-'.CarbonImmutable::now()->format('Ymd-His').'.json');
-
-            if (! is_dir(dirname($path))) {
-                mkdir(dirname($path), 0750, true);
-            }
-
-            file_put_contents($path, json_encode($record, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
-            $this->components->info('What was added, product by product: '.$path);
+            $this->components->info('What was added, product by product: '.$this->keep($record));
         }
 
-        return self::SUCCESS;
+        // Anything left undone fails the run, so it is looked at.
+        return $wrong ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * @param  array<string, array{to: string, products: list<array{product: string, outcome: string, reason: string|null}>}>  $record
+     */
+    protected function keep(array $record): string
+    {
+        $path = storage_path('app/repairs/stranded-products-'.CarbonImmutable::now()->format('Ymd-His').'.json');
+
+        if (! is_dir(dirname($path))) {
+            mkdir(dirname($path), 0750, true);
+        }
+
+        file_put_contents($path, json_encode($record, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        return $path;
     }
 }
