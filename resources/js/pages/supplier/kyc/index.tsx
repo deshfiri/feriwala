@@ -1,7 +1,11 @@
 import { Form, Head } from '@inertiajs/react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
-import { KycHeader, KycWithTeam } from '@/components/kyc/kyc-page-parts';
+import {
+    KycHeader,
+    KycPrivacy,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
@@ -215,6 +219,7 @@ export default function SupplierKyc({
                         </ul>
                     </SectionCard>
                 )}
+                <KycPrivacy />
             </PageContainer>
         </>
     );

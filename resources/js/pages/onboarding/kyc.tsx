@@ -1,11 +1,12 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { History } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
 import {
     IssuingCountryChoice,
     KycHeader,
+    KycPrivacy,
     KycWithTeam,
 } from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
@@ -104,19 +105,16 @@ export default function KycForm({
                         // Reachable from the form rather than only from a menu:
                         // "what did they ask me last time" arises here, while the
                         // applicant is looking at a round they were sent back from.
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-brand hover:text-brand"
-                            asChild
+                        <Link
+                            href={kycHistory()}
+                            className="text-brand inline-flex items-center gap-0.5 font-medium whitespace-nowrap underline-offset-4 hover:underline"
                         >
-                            <Link href={kycHistory()}>
-                                <History aria-hidden="true" />
-                                <span className="max-sm:sr-only">
-                                    {t('kyc.submission.view_history')}
-                                </span>
-                            </Link>
-                        </Button>
+                            {t('kyc.submission.view_history')}
+                            <ChevronRight
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        </Link>
                     }
                 />
 
@@ -215,6 +213,7 @@ export default function KycForm({
                         </Form>
                     </>
                 )}
+                <KycPrivacy />
             </PageContainer>
         </>
     );

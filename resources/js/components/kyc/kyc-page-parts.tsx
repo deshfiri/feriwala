@@ -1,10 +1,4 @@
-import {
-    CheckCircle2,
-    ChevronDown,
-    Globe,
-    Lock,
-    ShieldCheck,
-} from 'lucide-react';
+import { CheckCircle2, ChevronDown, Globe, Lock } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import CountryFlag from '@/components/country-flag';
 import CountryList, {
@@ -20,10 +14,9 @@ import { useTranslation } from '@/hooks/use-translation';
  */
 
 /**
- * The top of a KYC page, as one banner (Project Owner, 2026-12-17): a shield,
- * the title and where the verification stands, what it is for, and along its
- * foot why the documents are safe to send — said once, where it is read
- * first. A way to the applicant's history sits in its corner when there is one.
+ * The top of a KYC page, kept minimal (Project Owner, 2026-12-17, after a
+ * banner): the title and where the verification stands, and one line on what
+ * it is for, ending in the way to the applicant's history when there is one.
  */
 export function KycHeader({
     title,
@@ -35,47 +28,50 @@ export function KycHeader({
     description: string;
     /** Where the verification stands: a status pill. */
     status: ReactNode;
-    /** In the corner: the way to the applicant's past submissions. */
+    /** At the end of the line: the way to the applicant's past submissions. */
     action?: ReactNode;
 }) {
+    return (
+        <header className="space-y-1.5" data-test="kyc-header">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
+                    {title}
+                </h1>
+                {status}
+            </div>
+            <p className="text-muted-foreground text-sm text-pretty">
+                {description}
+                {action && (
+                    <>
+                        <span aria-hidden="true" className="mx-1.5">
+                            ·
+                        </span>
+                        {action}
+                    </>
+                )}
+            </p>
+        </header>
+    );
+}
+
+/**
+ * Why the documents are safe to send: one quiet line at the foot of the form,
+ * by where they are submitted.
+ */
+export function KycPrivacy() {
     const { t } = useTranslation();
 
     return (
-        <section
-            className="bg-brand-subtle/50 border-brand/20 overflow-hidden rounded-xl border"
-            data-test="kyc-header"
+        <p
+            className="text-muted-foreground flex items-start justify-center gap-1.5 text-center text-xs"
+            data-test="kyc-privacy"
         >
-            <div className="flex items-start gap-3 p-4 sm:gap-4 sm:p-5">
-                <span
-                    aria-hidden="true"
-                    className="bg-brand text-brand-foreground flex size-10 shrink-0 items-center justify-center rounded-xl shadow-sm sm:size-12"
-                >
-                    <ShieldCheck className="size-5 sm:size-6" />
-                </span>
-                <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h1 className="text-lg font-semibold tracking-tight text-balance sm:text-2xl">
-                            {title}
-                        </h1>
-                        {status}
-                    </div>
-                    <p className="text-muted-foreground text-sm text-pretty">
-                        {description}
-                    </p>
-                </div>
-                {action && <div className="-me-1 -mt-1 shrink-0">{action}</div>}
-            </div>
-            <p
-                className="border-brand/15 text-muted-foreground flex items-start gap-2 border-t px-4 py-2.5 text-xs sm:px-5"
-                data-test="kyc-privacy"
-            >
-                <Lock
-                    className="text-success mt-px size-3.5 shrink-0"
-                    aria-hidden="true"
-                />
-                <span>{t('kyc.submission.privacy')}</span>
-            </p>
-        </section>
+            <Lock
+                className="text-success mt-px size-3.5 shrink-0"
+                aria-hidden="true"
+            />
+            <span>{t('kyc.submission.privacy')}</span>
+        </p>
     );
 }
 
