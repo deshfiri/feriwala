@@ -19,6 +19,7 @@ use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocument;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
+use App\Domain\Kyc\Queries\IssuingCountries;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
@@ -32,6 +33,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -95,7 +97,10 @@ class KycManageController extends Controller
                 'review_url' => ! $round->status->isEditable() && Gate::forUser($viewer)->allows('view', $round)
                     ? route('admin.kyc.show', $round->public_id)
                     : null,
+                // The country that issued the document (D39), chosen here as on the partner's page.
+                'issuing_country' => $round->issuing_country ?? $account->owner?->country,
             ],
+            'issuing_countries' => app(IssuingCountries::class)->options(),
             'feedback' => $round->reviews()->first()?->user_visible_feedback,
             'batch' => $this->presenter->present(new PartnerKycRound($round, $this->partnerStore)),
             'requirements' => array_map(
@@ -109,6 +114,7 @@ class KycManageController extends Controller
                 'document' => route('admin.accounts.kyc.documents.store', $account->public_id),
                 'submit' => route('admin.accounts.kyc.submit', $account->public_id),
                 'evidence' => route('admin.accounts.kyc.evidence', [$account->public_id, '__action__']),
+                'issuing_country' => route('admin.accounts.kyc.issuing-country', $account->public_id),
                 'preview' => route('kyc.documents.show', '__document__'),
             ],
         ]);
@@ -147,6 +153,29 @@ class KycManageController extends Controller
             'kyc',
             $account->id,
         );
+    }
+
+    /**
+     * Which country issued the partner's document (D39), chosen by staff on
+     * their behalf as the partner chooses it: saved on its own, recorded.
+     */
+    public function partnerIssuingCountry(Request $request, BusinessAccount $account, IssuingCountries $countries): RedirectResponse
+    {
+        Gate::authorize('uploadKycDocument', $account);
+
+        // An ISO code is the same country whatever its case.
+        $request->merge(['issuing_country' => strtoupper(trim((string) $request->input('issuing_country')))]);
+
+        $validated = $request->validate([
+            'issuing_country' => ['required', 'string', 'size:2', Rule::in($countries->codes())],
+        ]);
+
+        $round = $this->editable($this->openPartnerRound->handle($account));
+        $round->forceFill(['issuing_country' => $validated['issuing_country']])->save();
+
+        $this->record($request, 'kyc.issuing_country_on_behalf', $round, 'kyc', $account->id);
+
+        return back();
     }
 
     public function partnerSubmit(Request $request, BusinessAccount $account, SubmitKyc $submit): RedirectResponse

@@ -1,8 +1,14 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowUpRight, ChevronRight } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { ArrowUpRight, ChevronRight, UserCog } from 'lucide-react';
+import type { CountryOption } from '@/components/forms/country-list';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
-import { KycHeader, KycWithTeam } from '@/components/kyc/kyc-page-parts';
+import {
+    IssuingCountryChoice,
+    KycHeader,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
@@ -32,6 +38,8 @@ type Props = {
         deadline_at: string | null;
         /** Where the KYC team decides it, once it has been sent. */
         review_url: string | null;
+        /** Partners only: the country their identity document is from. */
+        issuing_country?: string | null;
     };
     feedback: string | null;
     batch: KycBatch | null;
@@ -43,7 +51,11 @@ type Props = {
         evidence: string;
         /** With `__document__` in place of the document's id. */
         preview: string;
+        /** Partners only: where staff save the document's issuing country. */
+        issuing_country?: string;
     };
+    /** Partners only: the countries a document may be issued in. */
+    issuing_countries?: CountryOption[];
 };
 
 /**
@@ -58,9 +70,11 @@ export default function ManageKyc({
     batch,
     requirements,
     endpoints,
+    issuing_countries = [],
 }: Props) {
     const { t, locale } = useTranslation();
     const outstanding = outstandingRequirements(requirements);
+    const [country, setCountry] = useState(submission.issuing_country ?? 'BD');
     const evidence = (action: string) =>
         endpoints.evidence.replace('__action__', action);
 
@@ -83,11 +97,6 @@ export default function ManageKyc({
                     title={t('kyc.manage.title', { name: subject.name })}
                     status={
                         <>
-                            {subject.number && (
-                                <span className="text-muted-foreground font-mono text-xs">
-                                    {subject.number}
-                                </span>
-                            )}
                             <StatusPill
                                 tone={subject.status_tone}
                                 label={subject.status_label}
@@ -98,25 +107,41 @@ export default function ManageKyc({
                                     status: submission.status_label,
                                 })}
                             />
-                            {submission.deadline_at && (
-                                <span className="text-muted-foreground text-xs">
-                                    {t('kyc.manage.due', {
-                                        date: new Date(
-                                            submission.deadline_at,
-                                        ).toLocaleDateString(locale, {
-                                            dateStyle: 'medium',
-                                        }),
-                                    })}
-                                </span>
-                            )}
                         </>
                     }
-                    // What acting for them means, said once under the title.
-                    description={t(
-                        subject.kind === 'partner'
-                            ? 'kyc.manage.help_partner'
-                            : 'kyc.manage.help_vendor',
-                    )}
+                    description={[
+                        subject.number && (
+                            <span key="number" className="font-mono text-xs">
+                                {subject.number}
+                            </span>
+                        ),
+                        submission.deadline_at && (
+                            <span key="due">
+                                {t('kyc.manage.due', {
+                                    date: new Date(
+                                        submission.deadline_at,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: 'medium',
+                                    }),
+                                })}
+                            </span>
+                        ),
+                    ]
+                        .filter(Boolean)
+                        .flatMap((part, index) =>
+                            index === 0
+                                ? [part]
+                                : [
+                                      <span
+                                          key={`dot-${index}`}
+                                          aria-hidden="true"
+                                          className="mx-1.5"
+                                      >
+                                          ·
+                                      </span>,
+                                      part,
+                                  ],
+                        )}
                     action={
                         submission.review_url && (
                             <Link
@@ -132,6 +157,15 @@ export default function ManageKyc({
                         )
                     }
                 />
+
+                {/* What acting for them means: short, in the shared notice. */}
+                <Notice tone="info" icon={UserCog}>
+                    {t(
+                        subject.kind === 'partner'
+                            ? 'kyc.manage.staff_note_partner'
+                            : 'kyc.manage.staff_note_vendor',
+                    )}
+                </Notice>
 
                 {feedback && (
                     <Notice tone="warning" title={t('kyc.manage.feedback')}>
@@ -166,6 +200,28 @@ export default function ManageKyc({
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
+                        identityLead={
+                            subject.kind === 'partner' &&
+                            endpoints.issuing_country &&
+                            issuing_countries.length > 0 ? (
+                                <IssuingCountryChoice
+                                    staff
+                                    value={country}
+                                    options={issuing_countries}
+                                    onChange={(value) => {
+                                        setCountry(value);
+                                        router.put(
+                                            endpoints.issuing_country as string,
+                                            { issuing_country: value },
+                                            {
+                                                preserveScroll: true,
+                                                preserveState: true,
+                                            },
+                                        );
+                                    }}
+                                />
+                            ) : undefined
+                        }
                         endpoints={{
                             file: evidence('file'),
                             value: evidence('value'),

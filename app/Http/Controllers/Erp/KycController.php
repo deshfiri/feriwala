@@ -12,6 +12,7 @@ use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
 use App\Domain\Kyc\Queries\ApplicantKycHistory;
+use App\Domain\Kyc\Queries\IssuingCountries;
 use App\Http\Controllers\Controller;
 use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\RedirectResponse;
@@ -94,14 +95,11 @@ class KycController extends Controller
     /**
      * Every country, for "which country issued this document?" (D39).
      *
-     * @return array<int, array{value: string, label: string}>
+     * @return list<array{value: string, label: string}>
      */
     protected function issuingCountries(): array
     {
-        return array_values(array_map(
-            fn (array $option) => ['value' => $option['value'], 'label' => preg_replace('/ \(\+\d+\)$/', '', $option['label']) ?? $option['label']],
-            app(InternationalMobile::class)->options(),
-        ));
+        return app(IssuingCountries::class)->options();
     }
 
     /**
