@@ -1,4 +1,12 @@
-import { CheckCircle2, ChevronDown, Globe, Lock } from 'lucide-react';
+import { Link } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    CheckCircle2,
+    ChevronDown,
+    Globe,
+    Lock,
+    ShieldCheck,
+} from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import CountryFlag from '@/components/country-flag';
 import CountryList, {
@@ -23,16 +31,28 @@ export function KycHeader({
     description,
     status,
     action,
+    back,
 }: {
     title: string;
     description: string;
-    /** Where the verification stands: a status pill. */
+    /** Where the verification stands: a status pill, and for staff the account's. */
     status: ReactNode;
-    /** At the end of the line: the way to the applicant's past submissions. */
+    /** At the end of the line: the applicant's history, or staff's way to the review. */
     action?: ReactNode;
+    /** Staff only: the way back to the partner or vendor. */
+    back?: { href: string; label: string };
 }) {
     return (
         <header className="space-y-1.5" data-test="kyc-header">
+            {back && (
+                <Link
+                    href={back.href}
+                    className="text-muted-foreground hover:text-foreground mb-1.5 -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
+                >
+                    <ArrowLeft aria-hidden="true" className="size-4" />
+                    {back.label}
+                </Link>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
                     {title}
@@ -75,15 +95,23 @@ export function KycPrivacy() {
     );
 }
 
-/** In place of the form while the documents are with Banij's team. */
+/**
+ * In place of the form while the documents are with Banij's team, or once
+ * they are approved: on the applicant's page and on staff's alike.
+ */
 export function KycWithTeam({
+    title,
     description,
     action,
+    approved = false,
 }: {
+    title?: string;
     description: string;
     action?: ReactNode;
+    approved?: boolean;
 }) {
     const { t } = useTranslation();
+    const Icon = approved ? ShieldCheck : CheckCircle2;
 
     return (
         <SectionCard>
@@ -92,10 +120,10 @@ export function KycWithTeam({
                 data-test="kyc-with-team"
             >
                 <span className="bg-success-subtle text-success flex size-12 items-center justify-center rounded-full">
-                    <CheckCircle2 className="size-6" aria-hidden="true" />
+                    <Icon className="size-6" aria-hidden="true" />
                 </span>
                 <h2 className="text-base font-semibold">
-                    {t('kyc.submission.with_team_title')}
+                    {title ?? t('kyc.submission.with_team_title')}
                 </h2>
                 <p className="text-muted-foreground text-sm">{description}</p>
                 {action}
