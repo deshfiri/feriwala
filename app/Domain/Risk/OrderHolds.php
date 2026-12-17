@@ -89,6 +89,12 @@ class OrderHolds
             if ($reservation?->status === StockReservationStatus::Active) {
                 $this->reservations->extend($reservation, $now->addYear());
             }
+
+            // Parts staff picked from warehouses for a line nothing else holds wait the
+            // same: letting the order through takes them, rejecting it gives them back.
+            foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
+                $this->reservations->extend($part, $now->addYear());
+            }
         }
 
         /** @var OrderRiskAssessment $assessment */
