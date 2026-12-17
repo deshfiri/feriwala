@@ -3,7 +3,6 @@ import {
     Car,
     Check,
     ChevronDown,
-    CircleCheck,
     Eye,
     FileText,
     IdCard,
@@ -13,8 +12,16 @@ import {
     Upload,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+    useEffect,
+    useId,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+} from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DocumentViewer from '@/components/kyc/document-viewer';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -332,7 +339,12 @@ function ChooseOne({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
                 </legend>
-                <div className={OPTION_GRID}>
+                <OptionSegments
+                    count={group.options.length}
+                    label={
+                        group.selector_label ?? t('kyc.batch_form.select_one')
+                    }
+                >
                     {group.options.map((option) => (
                         <OptionTile
                             key={option.key}
@@ -344,7 +356,7 @@ function ChooseOne({
                             onPick={() => onChange(option.key)}
                         />
                     ))}
-                </div>
+                </OptionSegments>
 
                 {locked && editable && (
                     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -481,7 +493,12 @@ function ChooseSome({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_some')}
                 </legend>
-                <div className={OPTION_GRID}>
+                <OptionSegments
+                    count={group.options.length}
+                    label={
+                        group.selector_label ?? t('kyc.batch_form.select_some')
+                    }
+                >
                     {group.options.map((option) => (
                         <OptionTile
                             key={option.key}
@@ -494,7 +511,7 @@ function ChooseSome({
                             onPick={(on) => toggle(option, on)}
                         />
                     ))}
-                </div>
+                </OptionSegments>
                 {request.error && (
                     <p role="alert" className="text-danger text-xs font-medium">
                         {request.error}
@@ -560,9 +577,39 @@ function ChooseSome({
 
 /** One option: its name, how far through it the applicant is, and its slots. */
 
-/** The choices of a group as cards, side by side from a tablet's width up. */
-const OPTION_GRID =
-    'grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]';
+/**
+ * A group's choices as one segmented control: a row of segments in a
+ * shared ground, the chosen one raised. On a phone each segment is its
+ * picture over its name, so three documents take one short row; from a
+ * tablet's width up, picture and name side by side (Project Owner,
+ * 2026-12-17: the cards were too big on a phone).
+ */
+function OptionSegments({
+    count,
+    label,
+    children,
+}: {
+    count: number;
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            role="group"
+            aria-label={label}
+            style={
+                {
+                    '--segments': Math.min(count, 3),
+                    '--segments-sm': Math.min(count, 4),
+                } as CSSProperties
+            }
+            className="bg-muted grid grid-cols-[repeat(var(--segments),minmax(0,1fr))] gap-1 rounded-xl p-1 sm:max-w-2xl sm:grid-cols-[repeat(var(--segments-sm),minmax(0,1fr))]"
+            data-test="kyc-choices"
+        >
+            {children}
+        </div>
+    );
+}
 
 /** A picture for a kind of document, read from its key or name. */
 function optionIcon(option: KycBatchOption): LucideIcon {
@@ -588,10 +635,10 @@ function optionIcon(option: KycBatchOption): LucideIcon {
 }
 
 /**
- * One choice in a group, as a card to tap: its picture, its name and what it
- * asks for (front and back, or one page). A radio for "any one", a checkbox
- * for "at least N"; the real input is inside, so the keyboard and a screen
- * reader work as they do with any form.
+ * One choice in a group, as a segment to tap. A radio for "any one", a
+ * checkbox for "at least N"; the real input is inside, so the keyboard and a
+ * screen reader work as with any form. What the chosen document asks for is
+ * shown under the control, by its upload fields.
  */
 function OptionTile({
     option,
@@ -610,23 +657,16 @@ function OptionTile({
 }) {
     const { t } = useTranslation();
     const Icon = optionIcon(option);
-    const asks = (
-        option.slots.some((slot) => slot.required)
-            ? option.slots.filter((slot) => slot.required)
-            : option.slots
-    )
-        .map((slot) => slot.label)
-        .join(' · ');
 
     return (
         <label
             className={cn(
-                'bg-card relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-[border-color,background-color,box-shadow] sm:items-start sm:p-4',
+                'relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-center text-xs font-medium transition-[color,background-color,box-shadow] sm:flex-row sm:gap-2 sm:px-3 sm:text-sm',
                 'has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2',
                 checked
-                    ? 'border-brand bg-brand-subtle/50 ring-brand/25 ring-2'
-                    : 'hover:border-brand/40 hover:bg-accent/40',
-                disabled && 'hover:bg-card cursor-not-allowed opacity-60',
+                    ? 'bg-background text-foreground ring-brand/40 shadow-sm ring-1'
+                    : 'text-muted-foreground hover:bg-background/50 hover:text-foreground',
+                disabled && 'cursor-not-allowed opacity-60',
             )}
             data-test={`kyc-option-${option.key}`}
         >
@@ -639,39 +679,18 @@ function OptionTile({
                 onChange={(event) => onPick(event.target.checked)}
                 className="sr-only"
             />
-            <span
+            <Icon
                 aria-hidden="true"
                 className={cn(
-                    'flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors',
-                    checked
-                        ? 'bg-brand text-brand-foreground'
-                        : 'bg-muted text-muted-foreground',
+                    'size-5 shrink-0 sm:size-4',
+                    checked && 'text-brand',
                 )}
-            >
-                <Icon className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">
-                    {option.name}
-                </span>
-                {asks && (
-                    <span className="text-muted-foreground block text-xs">
-                        {asks}
-                    </span>
-                )}
-            </span>
-            {option.locked ? (
+            />
+            <span className="line-clamp-2 leading-tight">{option.name}</span>
+            {option.locked && (
                 <Lock
-                    className="text-muted-foreground size-4 shrink-0"
+                    className="text-muted-foreground absolute end-1.5 top-1.5 size-3"
                     aria-label={t('kyc.batch_form.locked_option')}
-                />
-            ) : (
-                <CircleCheck
-                    aria-hidden="true"
-                    className={cn(
-                        'size-5 shrink-0 transition-opacity',
-                        checked ? 'text-brand opacity-100' : 'opacity-0',
-                    )}
                 />
             )}
         </label>
@@ -791,6 +810,7 @@ function SlotField({
     // without asking the server for the file back.
     const [localPreview, setLocalPreview] = useState<string | null>(null);
     const [showStored, setShowStored] = useState(false);
+    const [viewing, setViewing] = useState(false);
     const [dragging, setDragging] = useState(false);
     const current = slot.current;
     const accepted = current?.verdict === 'accepted';
@@ -928,20 +948,32 @@ function SlotField({
 
                     {current ? (
                         <div className="flex items-center gap-3 p-3">
-                            {thumbnail ? (
-                                <img
-                                    src={thumbnail}
-                                    alt={`${slot.label}: ${current.name ?? ''}`}
-                                    className="size-16 shrink-0 rounded-lg border object-cover"
-                                />
-                            ) : (
-                                <span className="bg-muted text-muted-foreground flex size-16 shrink-0 items-center justify-center rounded-lg border">
-                                    <FileText
-                                        className="size-6"
-                                        aria-hidden="true"
+                            {/* The picture, or the file's mark, opens the document large. */}
+                            <button
+                                type="button"
+                                disabled={!storedUrl}
+                                onClick={() => {
+                                    setShowStored(true);
+                                    setViewing(true);
+                                }}
+                                className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+                                aria-label={`${t('kyc.batch_form.preview')}: ${slot.label}`}
+                            >
+                                {thumbnail ? (
+                                    <img
+                                        src={thumbnail}
+                                        alt=""
+                                        className="size-16 object-cover"
                                     />
-                                </span>
-                            )}
+                                ) : (
+                                    <span className="bg-muted text-muted-foreground flex size-16 items-center justify-center">
+                                        <FileText
+                                            className="size-6"
+                                            aria-hidden="true"
+                                        />
+                                    </span>
+                                )}
+                            </button>
                             <div className="min-w-0 flex-1 space-y-1">
                                 <p className="truncate text-sm font-medium">
                                     {current.name}
@@ -952,42 +984,20 @@ function SlotField({
                                         : ''}
                                 </p>
                                 <div className="flex flex-wrap items-center gap-1">
-                                    {!thumbnail &&
-                                        storedUrl &&
-                                        current.image && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-7 px-2"
-                                                onClick={() =>
-                                                    setShowStored(true)
-                                                }
-                                            >
-                                                <Eye aria-hidden="true" />
-                                                {t('kyc.batch_form.preview')}
-                                            </Button>
-                                        )}
-                                    {storedUrl && !current.image && (
+                                    {storedUrl && (
                                         <Button
+                                            type="button"
                                             variant="ghost"
                                             size="sm"
                                             className="h-7 px-2"
-                                            asChild
+                                            onClick={() => {
+                                                setShowStored(true);
+                                                setViewing(true);
+                                            }}
+                                            data-test="kyc-preview"
                                         >
-                                            {/* Opened on purpose, in its own tab: the
-                                                route authorises, and the file is not
-                                                fetched until the applicant asks. */}
-                                            <a
-                                                href={storedUrl}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                            >
-                                                <Eye aria-hidden="true" />
-                                                {t(
-                                                    'kyc.batch_form.preview_open',
-                                                )}
-                                            </a>
+                                            <Eye aria-hidden="true" />
+                                            {t('kyc.batch_form.preview')}
                                         </Button>
                                     )}
                                     {!locked && (
@@ -1149,6 +1159,24 @@ function SlotField({
                     />
                     {slot.value_label ?? slot.label}
                 </label>
+            )}
+
+            {storedUrl && current && (
+                <DocumentViewer
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                    title={slot.label}
+                    description={[
+                        current.name,
+                        current.size_bytes !== null
+                            ? formatSize(current.size_bytes)
+                            : null,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    image={current.image}
+                    url={storedUrl}
+                />
             )}
 
             {request.error && (

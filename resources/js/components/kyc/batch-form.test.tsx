@@ -145,7 +145,7 @@ function mount(value: KycBatch): HTMLDivElement {
 
 const fileInputs = (view: HTMLElement) =>
     view.querySelectorAll('input[type="file"]').length;
-// The "any one" choice is a row of cards, each holding a radio.
+// The "any one" choice is a segmented control, each segment holding a radio.
 const choices = (view: HTMLElement) => [
     ...view.querySelectorAll<HTMLInputElement>(
         '[data-test="kyc-choose-one"] input[type="radio"]',
@@ -174,7 +174,7 @@ afterEach(() => {
 });
 
 describe('an "any one" group', () => {
-    it('shows only the document cards before anything is chosen', () => {
+    it('shows only the document choices before anything is chosen', () => {
         const view = mount(
             batch([group('any', [nid(), passport(), licence()])]),
         );
@@ -200,8 +200,7 @@ describe('an "any one" group', () => {
         // Nothing is chosen for them.
         expect(choices(view).some((choice) => choice.checked)).toBe(false);
 
-        // No upload for any of the three. Each card says what its document
-        // asks for, but nothing outside the cards names a slot yet.
+        // No upload for any of the three, and nothing names a slot yet.
         expect(fileInputs(view)).toBe(0);
         const outside = view.cloneNode(true) as HTMLElement;
         outside.querySelector('[data-test="kyc-choose-one"]')?.remove();
@@ -865,6 +864,62 @@ describe('submitting', () => {
         expect(ready.textContent).toContain('kyc.batch_form.submit_button');
         expect(ready.textContent).not.toContain(
             'kyc.batch_form.submit_when_ready',
+        );
+    });
+});
+
+describe('a saved file', () => {
+    it('opens large when Preview is pressed, fetched only then and only from the authorised route', () => {
+        const withFile = nid({ chosen: true, provided: 1 });
+        withFile.slots[0] = {
+            ...withFile.slots[0],
+            current: {
+                requirement: 'nid',
+                slot: 'front',
+                kind: 'file',
+                document: 'doc-1',
+                name: 'front.jpg',
+                size_bytes: 2048,
+                live: false,
+                image: true,
+                value_preview: null,
+                verdict: null,
+                note: null,
+            },
+        };
+
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+        act(() => {
+            root.render(
+                <BatchKycForm
+                    batch={batch([group('any', [withFile, passport()])])}
+                    endpoints={{
+                        ...endpoints,
+                        preview: (id) => `/documents/${id}`,
+                    }}
+                />,
+            );
+        });
+
+        // Nothing is fetched until the applicant asks.
+        expect(document.querySelector('[src^="/documents/"]')).toBeNull();
+
+        act(() => {
+            (
+                document.querySelector(
+                    '[data-test="kyc-preview"]',
+                ) as HTMLButtonElement
+            ).click();
+        });
+
+        const viewer = document.querySelector(
+            '[data-test="kyc-document-viewer"]',
+        );
+
+        expect(viewer?.querySelector('img')?.getAttribute('src')).toBe(
+            '/documents/doc-1',
         );
     });
 });
