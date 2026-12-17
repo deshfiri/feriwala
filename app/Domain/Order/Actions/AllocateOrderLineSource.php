@@ -194,7 +194,7 @@ class AllocateOrderLineSource
 
             // Its units are the Partner's own by now, and move as such. Another source
             // would put units the Partner owns back on sale.
-            if ($order->status === OrderStatus::Stored && $this->isBanijHold($held)) {
+            if ($order->status === OrderStatus::Stored && ($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty())) {
                 throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
             }
 

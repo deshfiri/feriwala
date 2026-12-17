@@ -554,6 +554,19 @@ describe('a line nothing is held for', function () {
         expect($part->reservation->expires_at->lessThan($order->payment->expires_at))->toBeTrue();
     });
 
+    it('sells a part picked before payment to the Partner when the purchase is kept at Banij Warehouse', function () {
+        $order = pickedSourceUnheld(4, ['wholesale_destination' => WholesaleDestination::Warehouse]);
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+
+        $order = wholesaleOpsPayOnline($order->refresh());
+
+        // The Partner's now: sold, never on sale again, and no part of the line moves.
+        expect($order->status)->toBe(OrderStatus::Stored)
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3])
+            ->and(fn () => pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1))->toThrow(AllocationRefused::class, 'use Partner stock')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3]);
+    });
+
     it('lets a paid order held for its stock go on with parts that hold the whole line', function () {
         $order = pickedSourceUnheld(4);
         app(StockEnforcement::class)->switchTo(true, $this->staff, 'Stock blocks orders again.');
