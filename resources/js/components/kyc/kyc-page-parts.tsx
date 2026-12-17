@@ -68,7 +68,7 @@ const HOME = 'BD';
  * round buttons, Bangladesh or another country. Another country is picked in
  * place (Project Owner, 2026-12-17): choosing it opens the searchable list
  * from that row, and the row then shows the country picked; tapping it again
- * changes it. Saved as soon as it is chosen: Bangladesh at once, another
+ * changes it. Both rows keep one line whatever is chosen: the box never grows. Saved as soon as it is chosen: Bangladesh at once, another
  * country once it is picked.
  */
 export function IssuingCountryChoice({
@@ -112,7 +112,7 @@ export function IssuingCountryChoice({
                             onChange(HOME);
                         }
                     }}
-                    leading={<CountryFlag country={HOME} />}
+                    leading={<CountryFlag country={HOME} className="size-4" />}
                     title={home?.label ?? 'Bangladesh'}
                     data-test="kyc-country-home"
                 />
@@ -125,7 +125,10 @@ export function IssuingCountryChoice({
                     onClick={() => setListing(true)}
                     leading={
                         picked ? (
-                            <CountryFlag country={picked.value} />
+                            <CountryFlag
+                                country={picked.value}
+                                className="size-4"
+                            />
                         ) : (
                             <Globe
                                 className="text-muted-foreground size-4 shrink-0"
@@ -135,13 +138,6 @@ export function IssuingCountryChoice({
                     }
                     title={
                         picked?.label ?? t('kyc.submission.issuing_elsewhere')
-                    }
-                    description={
-                        elsewhere
-                            ? picked
-                                ? t('kyc.submission.issuing_change')
-                                : t('kyc.submission.issuing_pick')
-                            : undefined
                     }
                     trailing={
                         elsewhere && (
