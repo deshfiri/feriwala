@@ -476,8 +476,8 @@ class OrderController extends Controller
                         $record->delivery_status,
                         $record->deliveryStatusHistory,
                         $canAllocate,
-                        fn (OrderDeliveryStatus $to) => $this->dispatchGate->blocksDelivery($record, $to),
-                        $this->dispatchGate->refusal($record),
+                        fn (OrderDeliveryStatus $to) => $this->dispatchGate->blocksDelivery($record, $to) || $this->failedGoesBySendingAgain($record, $to),
+                        DispatchGate::failedSinceLastSent($record) ? __('orders.admin.refused.failed_send_again') : $this->dispatchGate->refusal($record),
                     ),
                     'courier' => $this->lifecycleSummary(
                         $record->courier_status,
@@ -1423,10 +1423,16 @@ class OrderController extends Controller
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $to = OrderDeliveryStatus::from($validated['status']);
+
+        if ($this->failedGoesBySendingAgain($record, $to)) {
+            throw ValidationException::withMessages(['status' => __('orders.admin.refused.failed_send_again')]);
+        }
+
         try {
             $this->advanceDelivery->handle(
                 $record,
-                OrderDeliveryStatus::from($validated['status']),
+                $to,
                 $actor,
                 $validated['reason'] ?? null,
             );
@@ -1437,6 +1443,16 @@ class OrderController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.lifecycle_updated')]);
 
         return back();
+    }
+
+    /**
+     * A failed delivery goes out again only by being sent again (D56): moving it back
+     * on the road by hand, straight or by way of On hold, would skip the attempt,
+     * who pays for the trip and the stock that leaves (2026-12-18).
+     */
+    protected function failedGoesBySendingAgain(Order $order, OrderDeliveryStatus $to): bool
+    {
+        return in_array($to, DispatchGate::BACK_ON_THE_ROAD, true) && DispatchGate::failedSinceLastSent($order);
     }
 
     /**

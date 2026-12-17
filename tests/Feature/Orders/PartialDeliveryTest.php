@@ -804,6 +804,33 @@ describe('a partial delivery nobody has counted', function () {
         expect($shelf())->toBe(['available' => 47, 'processing' => 2, 'damaged' => 1]);
     });
 
+    it('puts a parcel counted back in on the road again only by sending it again', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+        $refused = __('orders.admin.refused.parcel_back_send_again');
+
+        // Its units are on the shelf: not delivered after all, nor handed to a courier, by any path.
+        expect(fn () => app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::CourierAssigned, $this->staff, 'By hand.'))
+            ->toThrow(InvalidArgumentException::class, $refused)
+            ->and(fn () => app(RecordDeliveryOutcome::class)->handle($this->staff, $order->refresh(), new DeliveryOutcomeSubmission(outcome: DeliveryOutcome::Delivered)))
+            ->toThrow(InvalidArgumentException::class, $refused)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 50, 'processing' => 0]);
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'Sent again.');
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 48, 'processing' => 2]);
+    });
+
     it('counts the unit sent in place of one lost on the way', function () {
         websiteTestWallet($this->account, '1000.00');
         $order = partialShippedOrder();
