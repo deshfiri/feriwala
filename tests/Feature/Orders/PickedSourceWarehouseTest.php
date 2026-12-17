@@ -16,14 +16,18 @@ use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
+use App\Domain\Order\Actions\StoreWholesalePurchase;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
+use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\CourierReturn;
@@ -39,6 +43,7 @@ use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -501,12 +506,99 @@ describe('a line nothing is held for', function () {
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
     });
 
-    it('leaves a part picked before payment to its window, never held for a year', function () {
+    it('holds a part picked before payment while the customer may pay, and commits it when they do', function () {
         $order = pickedSourceUnheld(4);
+        $payBy = $order->payment->expires_at;
         $part = pickedSource($order, $this->mirpur->warehouse, quantity: 3);
 
-        expect($part->reservation->status)->toBe(StockReservationStatus::Active)
-            ->and($part->reservation->expires_at->lessThan(now()->addDay()))->toBeTrue();
+        // As long as the payment may come, and never a year.
+        expect($part->reservation->expires_at->equalTo($payBy))->toBeTrue();
+        $this->travel(16)->minutes();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'reserved' => 3]);
+
+        wholesaleOpsPayOnline($order->refresh());
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+    });
+
+    it('lets a part picked before payment go when the whole line is set aside again on letting the order go on', function () {
+        // Stock blocks orders here: the line's own hold ran out before payment, so payment holds the order.
+        $order = wholesaleOpsOrder($this->account, $this->tejgaon, 4);
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Ran out.');
+        pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'reserved' => 3]);
+
+        $order = wholesaleOpsPayOnline($order->refresh());
+        expect($order->status)->toBe(OrderStatus::OnHold);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.hold.release', $order->public_id))->assertSessionHasNoErrors();
+
+        // Set aside once, for the whole line: the part's units are on sale again, and
+        // the parcel leaves from where the line is held, not from the part's warehouse.
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 46, 'processing' => 4])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
+            ->and(OrderItemAllocation::query()->sole()->status)->toBe(AllocationStatus::Released)
+            ->and(app(ResolveShipmentWarehouse::class)->handle($order)->quantities)->toBe([$this->tejgaon->warehouse_id => 4]);
+    });
+
+    it('keeps the part of an order that is not wholesale to its own window: only a wholesale payment commits it', function () {
+        $order = pickedSourceUnheld(4);
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $order->id)->update(['source' => OrderSource::ManualEntry->value]);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+
+        $part = pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: 3);
+
+        expect($part->reservation->expires_at->lessThan($order->payment->expires_at))->toBeTrue();
+    });
+
+    it('sells a part picked before payment to the Partner when the purchase is kept at Banij Warehouse', function () {
+        $order = pickedSourceUnheld(4, ['wholesale_destination' => WholesaleDestination::Warehouse]);
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+
+        $order = wholesaleOpsPayOnline($order->refresh());
+
+        // The Partner's now: sold, never on sale again, and no part of the line moves.
+        expect($order->status)->toBe(OrderStatus::Stored)
+            ->and(app(WholesaleOrderTracking::class)->detail($order)['stock']['state'])->toBe('committed')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3])
+            ->and(fn () => pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1))->toThrow(AllocationRefused::class, 'use Partner stock')
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3]);
+    });
+
+    it('sells only what still stands when a purchase is kept at Banij Warehouse, not a hold whose units went back', function () {
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 4));
+        // The line's own units went back on sale (Vendors took it, and later staff picked a part here).
+        app(GiveBackOrderStock::class)->giveBack($order->items()->sole()->stockReservation, $order, 'Given back by the test.');
+        pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        app(StoreWholesalePurchase::class)->markStored($order->refresh(), StatusChange::bySystem('Kept by the test.'), OrderStatusChangeSource::Staff);
+
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'sold' => 3]);
+    });
+
+    it('lets a paid order held for its stock go on with parts that hold the whole line', function () {
+        $order = pickedSourceUnheld(4);
+        app(StockEnforcement::class)->switchTo(true, $this->staff, 'Stock blocks orders again.');
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1);
+        $order = wholesaleOpsPayOnline($order->refresh());
+        expect($order->status)->toBe(OrderStatus::OnHold);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.hold.release', $order->public_id))->assertSessionHasNoErrors();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3])
+            ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 49, 'processing' => 1]);
     });
 
     it('takes no second hold for a part of a line its own hold still covers', function () {
