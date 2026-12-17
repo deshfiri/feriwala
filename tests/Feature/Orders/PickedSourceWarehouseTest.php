@@ -17,6 +17,7 @@ use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
@@ -36,6 +37,8 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -461,6 +464,34 @@ describe('a line nothing is held for', function () {
 
         $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'The business changed its mind.'])->assertSessionHasNoErrors();
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+    });
+
+    it('counts a part held for a paid line back in when its parcel returns, and out again when it is sent again', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        $shipment = shipmentLabelManual($order, cod: null);
+
+        foreach (['start_processing', 'mark_packed', 'dispatch'] as $step) {
+            $this->actingAs($this->staff)->post(route('admin.orders.steps.advance', [$order->public_id, $step]))->assertSessionHasNoErrors();
+        }
+
+        foreach ([OrderCourierStatus::PickupRequested, OrderCourierStatus::PickedUp, OrderCourierStatus::InTransit, OrderCourierStatus::FailedDelivery] as $status) {
+            if ($shipment->refresh()->canTransitionTo($status)) {
+                app(RecordManualCourierStatusUpdate::class)->handle($shipment, $status, $this->staff, 'Nobody was there to take it.');
+            }
+        }
+
+        // Only the part held for it is expected back: the rest was never counted out.
+        $return = CourierReturn::query()->where('order_id', $order->id)->sole();
+        expect($return->items()->sole()->quantity_sent)->toBe(3);
+
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 3, 'damaged' => 0]]);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+
+        $this->travel(1)->hours();
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The business asked for it again.');
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
     });
 
     it('leaves a part picked before payment to its window, never held for a year', function () {
