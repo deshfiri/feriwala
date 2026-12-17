@@ -8,7 +8,8 @@ import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import {
     PersonAvatar,
-    TicketStatCards,
+    TicketPreview,
+    TicketTabs,
     useAgo,
 } from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
@@ -108,6 +109,7 @@ export default function AdminSupportIndex({
                         )}
                         <span className="truncate">{row.subject}</span>
                     </Link>
+                    <TicketPreview row={row} viewer="staff" />
                     <div className="text-muted-foreground text-xs">
                         <span className="font-mono">{row.reference}</span> ·{' '}
                         {row.category}
@@ -242,18 +244,30 @@ export default function AdminSupportIndex({
                     }
                 />
 
-                <TicketStatCards
-                    items={summary.map((item) => ({
-                        key: item.key,
-                        label: item.label,
-                        count: counts[item.key] ?? 0,
-                        active: isActive(item.filter),
-                        href: index({
-                            query: isActive(item.filter)
-                                ? {}
-                                : (item.filter as Record<string, string>),
-                        }).url,
-                    }))}
+                <TicketTabs
+                    label={t('support.columns.status')}
+                    items={[
+                        {
+                            key: 'all',
+                            label: t('support.tabs.all'),
+                            count: options.statuses.reduce(
+                                (sum, status) =>
+                                    sum + (counts[status.value] ?? 0),
+                                0,
+                            ),
+                            active: !filters.status && !filters.assignee,
+                            href: index().url,
+                        },
+                        ...summary.map((item) => ({
+                            key: item.key,
+                            label: item.label,
+                            count: counts[item.key] ?? 0,
+                            active: isActive(item.filter),
+                            href: index({
+                                query: item.filter as Record<string, string>,
+                            }).url,
+                        })),
+                    ]}
                 />
 
                 <DataTable
@@ -391,9 +405,11 @@ export default function AdminSupportIndex({
                                     label={row.status_label}
                                 />
                             </div>
+                            <TicketPreview row={row} viewer="staff" />
                             <div className="text-muted-foreground text-xs">
                                 {row.reference} · {row.partner} ·{' '}
-                                {row.assignee ?? t('support.unassigned')}
+                                {row.assignee ?? t('support.unassigned')} ·{' '}
+                                {ago(row.last_activity_at)}
                             </div>
                         </div>
                     )}

@@ -6,11 +6,13 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Models\SupportTicket;
+use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 /**
  * The ticket lists. A partner's starts from their own account; staff's starts
@@ -37,7 +39,7 @@ class SupportTicketList
             ->when($filters['from'] ?? null, fn (Builder $q, string $from) => $q->whereDate('created_at', '>=', $from))
             ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->whereDate('created_at', '<=', $to));
 
-        return $this->filtered($query, $filters, $reader, 'last_agent_message_at')
+        return $this->filtered($query, $filters, $reader, 'last_agent_message_at', staff: false)
             ->paginate(self::PER_PAGE)
             ->withQueryString()
             ->through(fn (SupportTicket $ticket) => $this->row($ticket, staff: false));
@@ -86,7 +88,7 @@ class SupportTicketList
 
         $sort = ($filters['sort'] ?? null) === 'created' ? 'created_at' : 'last_activity_at';
 
-        return $this->filtered($query, $filters, $reader, 'last_partner_message_at', $sort)
+        return $this->filtered($query, $filters, $reader, 'last_partner_message_at', staff: true, sort: $sort)
             ->with(['account:id,public_id,name', 'category', 'department', 'assignee:id,public_id,name'])
             ->paginate(self::PER_PAGE)
             ->withQueryString()
@@ -116,7 +118,7 @@ class SupportTicketList
      * @param  array<string, mixed>  $filters
      * @return Builder<SupportTicket>
      */
-    protected function filtered(Builder $query, array $filters, User $reader, string $otherSideColumn, string $sort = 'last_activity_at'): Builder
+    protected function filtered(Builder $query, array $filters, User $reader, string $otherSideColumn, bool $staff, string $sort = 'last_activity_at'): Builder
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $status = (string) ($filters['status'] ?? '');
@@ -130,6 +132,17 @@ class SupportTicketList
                     ->where('support_ticket_reads.user_id', $reader->id)
                     ->limit(1),
                 'reader_last_read_at',
+            )
+            // The newest message, for the line under the subject: a partner's
+            // list only ever reads what the partner may see, never a note.
+            ->selectSub(
+                fn ($sub) => $sub->from('support_ticket_messages')
+                    ->selectRaw("json_build_object('body', left(support_ticket_messages.body, 300), 'from', support_ticket_messages.author_type, 'visibility', support_ticket_messages.visibility)")
+                    ->whereColumn('support_ticket_messages.support_ticket_id', 'support_tickets.id')
+                    ->when(! $staff, fn ($q) => $q->where('support_ticket_messages.visibility', SupportTicketMessage::PUBLIC))
+                    ->orderByDesc('support_ticket_messages.id')
+                    ->limit(1),
+                'latest_message',
             )
             ->with(['category', 'assignee:id,public_id,name'])
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
@@ -166,6 +179,9 @@ class SupportTicketList
     {
         $other = $staff ? $ticket->last_partner_message_at : $ticket->last_agent_message_at;
         $readAt = $ticket->getAttribute('reader_last_read_at');
+        /** @var array{body?: string|null, from?: string|null, visibility?: string|null}|null $latest */
+        $latest = json_decode((string) $ticket->getAttribute('latest_message'), true);
+        $latest = is_array($latest) ? $latest : null;
 
         return [
             'id' => $ticket->public_id,
@@ -179,6 +195,9 @@ class SupportTicketList
             'created_at' => $ticket->created_at->toIso8601String(),
             'last_activity_at' => $ticket->last_activity_at->toIso8601String(),
             'unread' => $other !== null && ($readAt === null || $other->greaterThan(CarbonImmutable::parse((string) $readAt))),
+            'preview' => $latest === null ? null : Str::of((string) ($latest['body'] ?? ''))->squish()->limit(140)->value(),
+            'preview_from' => $latest['from'] ?? null,
+            'preview_internal' => $staff && ($latest['visibility'] ?? null) === SupportTicketMessage::INTERNAL,
             ...($staff ? [
                 'partner' => $ticket->account->name,
                 'department' => $ticket->department?->name,

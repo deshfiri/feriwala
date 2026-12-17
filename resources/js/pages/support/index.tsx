@@ -8,7 +8,8 @@ import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import {
     PersonAvatar,
-    TicketStatCards,
+    TicketPreview,
+    TicketTabs,
     useAgo,
 } from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
@@ -104,6 +105,7 @@ export default function SupportIndex({
                         )}
                         <span className="truncate">{row.subject}</span>
                     </Link>
+                    <TicketPreview row={row} viewer="partner" />
                     <div className="text-muted-foreground text-xs">
                         <span className="font-mono">{row.reference}</span> ·{' '}
                         {row.category}
@@ -179,20 +181,27 @@ export default function SupportIndex({
                     }
                 />
 
-                <TicketStatCards
-                    items={statuses.map((status) => ({
-                        key: status.value,
-                        label: status.label,
-                        count: counts[status.value] ?? 0,
-                        active: filters.status === status.value,
-                        onSelect: () =>
-                            setFilter(
-                                'status',
-                                filters.status === status.value
-                                    ? undefined
-                                    : status.value,
+                <TicketTabs
+                    label={t('support.columns.status')}
+                    items={[
+                        {
+                            key: 'all',
+                            label: t('support.tabs.all'),
+                            count: Object.values(counts).reduce(
+                                (sum, count) => sum + count,
+                                0,
                             ),
-                    }))}
+                            active: !filters.status,
+                            onSelect: () => setFilter('status', undefined),
+                        },
+                        ...statuses.map((status) => ({
+                            key: status.value,
+                            label: status.label,
+                            count: counts[status.value] ?? 0,
+                            active: filters.status === status.value,
+                            onSelect: () => setFilter('status', status.value),
+                        })),
+                    ]}
                 />
 
                 <DataTable
@@ -319,8 +328,10 @@ export default function SupportIndex({
                                     label={row.status_label}
                                 />
                             </div>
+                            <TicketPreview row={row} viewer="partner" />
                             <div className="text-muted-foreground text-xs">
-                                {row.reference} · {row.category}
+                                {row.reference} · {row.category} ·{' '}
+                                {ago(row.last_activity_at)}
                             </div>
                         </div>
                     )}

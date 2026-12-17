@@ -22,6 +22,11 @@ return [
     'submit_ticket' => 'টিকিট খুলুন',
     'details' => 'বিস্তারিত',
     'conversation' => 'কথোপকথন',
+    'new_messages' => ':countটি নতুন বার্তা',
+    'to_latest' => 'সর্বশেষ বার্তা',
+    'day_today' => 'আজ',
+    'day_yesterday' => 'গতকাল',
+    'staff_cannot_reply' => 'আপনার ভূমিকায় টিকিট পড়া যায়, উত্তর দেওয়া যায় না।',
     'older_messages' => 'আগের :count টি বার্তা দেখানো হচ্ছে না।',
     'banij_support' => ':name · বণিজ সাপোর্ট',
     'internal_note' => 'অভ্যন্তরীণ নোট',
@@ -57,7 +62,18 @@ return [
 
     'from' => 'থেকে',
     'to' => 'পর্যন্ত',
+    'tabs' => [
+        'all' => 'সব',
+    ],
+    'preview' => [
+        'you' => 'আপনি',
+        'banij' => 'Banij সাপোর্ট',
+        'partner' => 'পার্টনার',
+        'note' => 'অভ্যন্তরীণ নোট',
+        'files' => 'ফাইল পাঠানো হয়েছে',
+    ],
     'files' => [
+        'attach' => 'ফাইল যুক্ত করুন',
         'remove' => ':name সরান',
         'too_many' => 'সর্বোচ্চ :countটি ফাইল যুক্ত করা যায়।',
         'hint' => 'ফাইল এখানে ছেড়ে দিন, বা স্ক্রিনশট পেস্ট করুন।',
