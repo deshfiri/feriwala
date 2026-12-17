@@ -5,7 +5,7 @@ import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
 import {
     IssuingCountryChoice,
-    KycPrivacy,
+    KycHeader,
     KycWithTeam,
 } from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
@@ -14,7 +14,6 @@ import KycRequirementList, {
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -92,29 +91,34 @@ export default function KycForm({
             <PageContainer
                 width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
-                <PageHeader
+                <KycHeader
                     title={t('kyc.submission.title')}
                     description={t('kyc.submission.help')}
-                    meta={
+                    status={
                         <StatusPill
                             tone={submission.status_tone}
                             label={submission.status_label}
                         />
                     }
-                    actions={
+                    action={
                         // Reachable from the form rather than only from a menu:
                         // "what did they ask me last time" arises here, while the
                         // applicant is looking at a round they were sent back from.
-                        <Button variant="outline" asChild>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-brand hover:text-brand"
+                            asChild
+                        >
                             <Link href={kycHistory()}>
                                 <History aria-hidden="true" />
-                                {t('kyc.submission.view_history')}
+                                <span className="max-sm:sr-only">
+                                    {t('kyc.submission.view_history')}
+                                </span>
                             </Link>
                         </Button>
                     }
                 />
-
-                <KycPrivacy />
 
                 {feedback && (
                     <Notice
