@@ -25,7 +25,9 @@ use Carbon\CarbonImmutable;
  *   or refunded after a failed delivery. Never for an order that was delivered:
  *   goods coming back from a customer are a return case (D35). Only lines whose stock was committed
  *   to the order are expected back; units still only reserved are given back
- *   by the order's own cancellation, never here.
+ *   by the order's own cancellation, never here. Nor are units a cancellation
+ *   already put back on sale, when the courier says only afterwards what became
+ *   of the parcel.
  * - **Moves to the latest reason** while it waits (failed, then returned).
  * - **Cancels** when the order goes out again or is delivered after all:
  *   nothing is coming back.
@@ -110,6 +112,7 @@ class TrackCourierReturn
             ->where('quantity', '>', 0)
             ->get()
             ->filter(fn (OrderItem $item) => OrderLineReservation::current($item)?->status === StockReservationStatus::Committed)
+            ->reject(fn (OrderItem $item) => OrderLineReservation::wasGivenBack($item))
             ->values();
 
         if ($lines->isEmpty()) {

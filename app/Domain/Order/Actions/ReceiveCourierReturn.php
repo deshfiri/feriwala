@@ -52,6 +52,11 @@ use InvalidArgumentException;
  * twice. A line can never take in more units than went out, and when some
  * units did not come back staff must say what happened to them.
  *
+ * **Units already back are never added again.** An order cancelled before its
+ * parcel was closed with it (2026-12-17) had its units put back on sale and left
+ * the parcel waiting here. Received, it is closed as it would be now, and nothing
+ * moves: whoever received it corrects the count if a unit is damaged or missing.
+ *
  * **Damaged units are charged to whoever is responsible** (D65): staff say
  * Partner or Banij. The charge is the damaged units' wholesale cost, posted
  * like any delivery charge: from the Partner's wallet (owed when it cannot
@@ -105,6 +110,12 @@ class ReceiveCourierReturn
             }
 
             $items = $locked->items()->with('orderItem.stockReservation.partnerStock', 'orderItem.stockReservation.supplierStock', 'orderItem.stockReservation.item')->get();
+            $back = $items->filter(fn (CourierReturnItem $item) => OrderLineReservation::wasGivenBack($item->orderItem));
+
+            if ($items->isNotEmpty() && $back->count() === $items->count()) {
+                return $this->close($locked, $actor, $note);
+            }
+
             $missing = false;
 
             foreach ($items as $item) {
@@ -130,7 +141,7 @@ class ReceiveCourierReturn
                 throw ReturnRefused::courierReturnDamageResponsibilityRequired();
             }
 
-            foreach ($items as $item) {
+            foreach ($items->diff($back) as $item) {
                 $this->move($locked, $item, StockBucket::Available, $item->restocked_quantity, $actor);
                 $this->move($locked, $item, StockBucket::Damaged, $item->damaged_quantity, $actor);
 
@@ -174,10 +185,30 @@ class ReceiveCourierReturn
         });
     }
 
-    /**
-     * The damaged units' wholesale cost, on whoever staff say is responsible.
-     * Once per returned line, whatever arrives twice.
-     */
+    /** Nothing in it is still out: its order was cancelled and the units are on sale again. */
+    protected function close(CourierReturn $return, User $actor, ?string $note): CourierReturn
+    {
+        $return->forceFill([
+            'status' => CourierReturnStatus::Cancelled,
+            'cancelled_at' => CarbonImmutable::now(),
+            'cancel_reason' => CourierReturn::CANCELLED_WITH_ORDER,
+        ])->save();
+
+        $this->audit->handle(new AuditEntry(
+            action: 'order.courier_return.closed',
+            actorId: $actor->id,
+            auditableType: CourierReturn::class,
+            auditableId: $return->id,
+            before: ['status' => CourierReturnStatus::WaitingForParcel->value],
+            after: ['status' => CourierReturnStatus::Cancelled->value, 'cancel_reason' => CourierReturn::CANCELLED_WITH_ORDER],
+            note: $note,
+            accountId: $return->business_account_id,
+            module: 'orders',
+        ));
+
+        return $return;
+    }
+
     /**
      * The parcel is back, so the order's delivery outcome says so (D55, amended
      * 2026-12-14): a failed delivery waits for its return, and receiving it here
@@ -230,6 +261,10 @@ class ReceiveCourierReturn
         }
     }
 
+    /**
+     * The damaged units' wholesale cost, on whoever staff say is responsible.
+     * Once per returned line, whatever arrives twice.
+     */
     protected function chargeDamage(CourierReturn $return, CourierReturnItem $item, ChargeParty $party, User $actor): void
     {
         $orderItem = $item->orderItem;

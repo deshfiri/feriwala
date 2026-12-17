@@ -282,14 +282,20 @@ class AllocateOrderLineSource
                 $overrideUsed = true;
             }
 
-            if ($replacing !== null) {
-                // A hold the line was placed with stays with it whoever is picked. One
-                // it has only because a warehouse was picked goes when a Vendor takes
-                // the whole line instead, and not before: the order still needs it.
-                $vendorTakesAll = $sourceType !== AllocationSourceType::Warehouse && $requestedQuantity === (int) $locked->quantity;
-                $keeps = $vendorTakesAll && $locked->stock_reservation_id === null ? null : $held;
+            // A hold the line was placed with stays with it whoever is picked. One it has
+            // only because a warehouse was picked goes once Vendors have the whole line,
+            // at once or a part each, and not before: the order still needs it. Whichever
+            // source is replaced: a part picked since may be all that is left of the pick.
+            $fromVendors = $sourceType === AllocationSourceType::Warehouse ? 0 : $requestedQuantity + (int) $activeAllocations
+                ->reject(fn (OrderItemAllocation $allocation) => $allocation->id === $replacingId || $allocation->source_type === AllocationSourceType::Warehouse)
+                ->sum('quantity');
 
-                $this->standDown($replacing, $keeps, $order, $actor, $reason);
+            if ($held !== null && $locked->stock_reservation_id === null && $fromVendors === (int) $locked->quantity && $this->isBanijHold($held)) {
+                $this->letGo($held, $order, $actor, $reason);
+            }
+
+            if ($replacing !== null) {
+                $this->standDown($replacing, $held, $order, $actor, $reason);
             }
 
             return $this->commitTo($locked, $candidate, $replacing, $actor, $reason, $overrideUsed, $requestedQuantity, $asItsHold, $held);
@@ -304,19 +310,14 @@ class AllocateOrderLineSource
      * holding, and the reverse would hold stock nobody is paying for.
      *
      * `$keeps` is the line's own hold, which is not this source's to give up: it
-     * moves with the next pick, or stays with the line.
+     * moves with the next pick, stays with the line, or was let go already.
      */
     protected function standDown(OrderItemAllocation $current, ?StockReservation $keeps, Order $order, User $actor, string $reason): void
     {
         $reservation = $current->reservation;
 
         if ($reservation !== null && $reservation->id !== $keeps?->id) {
-            if ($reservation->status === StockReservationStatus::Active) {
-                $this->reservations->release($reservation, 'Reallocated: '.$reason, $actor->id);
-            } elseif ($this->isBanijHold($reservation)) {
-                // Being worked on already, for a paid order: back on sale just the same.
-                $this->stock->giveBack($reservation, $order, $order->reference.': reallocated. '.$reason);
-            }
+            $this->letGo($reservation, $order, $actor, $reason);
         }
 
         // A non-ready-stock allocation never held a reservation at all (see
@@ -340,6 +341,17 @@ class AllocateOrderLineSource
             'released_at' => now(),
             'release_reason' => $reason,
         ])->save();
+    }
+
+    /** Units a source no longer holds for the line go back to where they came from. */
+    protected function letGo(StockReservation $reservation, Order $order, User $actor, string $reason): void
+    {
+        if ($reservation->status === StockReservationStatus::Active) {
+            $this->reservations->release($reservation, 'Reallocated: '.$reason, $actor->id);
+        } elseif ($this->isBanijHold($reservation)) {
+            // Being worked on already, for a paid order: back on sale just the same.
+            $this->stock->giveBack($reservation, $order, $order->reference.': reallocated. '.$reason);
+        }
     }
 
     /**
