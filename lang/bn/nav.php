@@ -50,7 +50,6 @@ return [
     'partners' => 'পার্টনার',
     'wallets_short' => 'ওয়ালেট',
     'withdrawals' => 'উইথড্র',
-    'all_settings' => 'সব সেটিংস',
     'dashboard' => 'ড্যাশবোর্ড',
     'verification' => 'যাচাইকরণ',
     'subscription' => 'সাবস্ক্রিপশন',

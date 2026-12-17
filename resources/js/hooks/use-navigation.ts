@@ -1207,27 +1207,13 @@ export function useNavigation(): {
                 permissions['order.view']
                     ? [
                           {
+                              // One plain link: every screen, Verification
+                              // requirements included, is a card on the hub
+                              // (Project Owner, 2026-12-18: no settings under
+                              // Settings).
                               title: t('nav.settings_hub'),
                               href: settingsHub(),
                               icon: Settings,
-                              // KYC batches first (D61), then the hub that
-                              // holds every other configuration screen.
-                              ...(permissions['kyc_batch.view']
-                                  ? {
-                                        items: [
-                                            {
-                                                title: t('nav.kyc_batches'),
-                                                href: kycBatches(),
-                                                icon: Layers,
-                                            },
-                                            {
-                                                title: t('nav.all_settings'),
-                                                href: settingsHub(),
-                                                icon: Settings2,
-                                            },
-                                        ],
-                                    }
-                                  : {}),
                           },
                       ]
                     : []),
@@ -1374,6 +1360,15 @@ export function useNavigation(): {
                               title: t('nav.referral_settings'),
                               href: referralSettings(),
                               icon: Network,
+                          },
+                      ]
+                    : []),
+                ...(permissions['kyc_batch.view']
+                    ? [
+                          {
+                              title: t('nav.kyc_batches'),
+                              href: kycBatches(),
+                              icon: Layers,
                           },
                       ]
                     : []),
