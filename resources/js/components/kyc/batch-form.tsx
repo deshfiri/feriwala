@@ -243,11 +243,26 @@ function SelfieCard({
             }
             position={position}
             status={status}
+            sentBack={selfie.sent_back}
+            kept={selfie.kept}
             required={selfie.required}
             open={!editable || open}
             onToggle={() => setOpen((was) => !was)}
             data-test="kyc-selfie"
         >
+            {/* Sent back last time: why, before taking it again. */}
+            {selfie.sent_back && current === null && (
+                <Notice
+                    tone="warning"
+                    title={t('kyc.batch_form.selfie_sent_back')}
+                    inset
+                    data-test="kyc-sent-back"
+                >
+                    {selfie.sent_back_note ??
+                        t('kyc.batch_form.sent_back_help')}
+                </Notice>
+            )}
+
             {rejected && (
                 <p
                     role="alert"

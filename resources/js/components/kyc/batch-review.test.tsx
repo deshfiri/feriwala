@@ -178,11 +178,21 @@ describe('BatchReview', () => {
         ).toBe('/documents/doc-front');
     });
 
-    it('accepts one slot with a single verdict', () => {
+    it('accepts a document as one thing: every side in one request', () => {
         const view = mount(batch());
 
+        // One Accept for the document, not one per side.
+        expect(
+            [...view.querySelectorAll('[data-test="kyc-review-accept"]')]
+                .length,
+        ).toBe(1);
+
         act(() => {
-            button(view, 'kyc.review_ui.accept')?.click();
+            (
+                view.querySelector(
+                    '[data-test="kyc-review-accept"]',
+                ) as HTMLButtonElement
+            ).click();
         });
 
         expect(post).toHaveBeenCalledTimes(1);
@@ -190,6 +200,51 @@ describe('BatchReview', () => {
         expect(post.mock.calls[0][1]).toEqual({
             verdicts: [
                 { requirement: 'passport', slot: 'front', status: 'accepted' },
+                { requirement: 'passport', slot: 'back', status: 'accepted' },
+            ],
+        });
+    });
+
+    it('sends both sides back together, with one note', () => {
+        const fresh = batch();
+        fresh.groups[0].options[0].slots = [
+            slot('front', evidence('front', null)),
+            slot('back', evidence('back', null)),
+        ];
+        const view = mount(fresh);
+
+        act(() => {
+            button(view, 'kyc.review_ui.reject')?.click();
+        });
+
+        const note = view.querySelector('textarea') as HTMLTextAreaElement;
+
+        act(() => {
+            Object.getOwnPropertyDescriptor(
+                HTMLTextAreaElement.prototype,
+                'value',
+            )?.set?.call(note, 'The photo is blurred.');
+            note.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+
+        act(() => {
+            button(view, 'kyc.review_ui.confirm_reject')?.click();
+        });
+
+        expect(post.mock.calls[0][1]).toEqual({
+            verdicts: [
+                {
+                    requirement: 'passport',
+                    slot: 'front',
+                    status: 'rejected',
+                    note: 'The photo is blurred.',
+                },
+                {
+                    requirement: 'passport',
+                    slot: 'back',
+                    status: 'rejected',
+                    note: 'The photo is blurred.',
+                },
             ],
         });
     });

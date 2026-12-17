@@ -20,9 +20,12 @@ final class KycRoundPresenter
     ) {}
 
     /**
+     * @param  KycRound|null  $sentBackFrom  the round a reviewer sent back, when
+     *                                       this one corrects it: what was sent
+     *                                       back there, and why, is shown here
      * @return array<string, mixed>|null null for a round that keeps the earlier flow
      */
-    public function present(KycRound $round): ?array
+    public function present(KycRound $round, ?KycRound $sentBackFrom = null): ?array
     {
         $definition = $round->definition();
 
@@ -31,6 +34,7 @@ final class KycRoundPresenter
         }
 
         $evidence = $round->evidence();
+        $sentBack = $sentBackFrom === null ? [] : $this->sentBack($sentBackFrom);
         $result = $this->completion->evaluate($round);
         $groups = [];
 
@@ -64,6 +68,10 @@ final class KycRoundPresenter
                     'total' => $option['total'],
                     'has_draft' => $round->isEditable() && $held !== [],
                     'locked' => $accepted !== [] || ($round->hasBeenSubmitted() && $standing !== []),
+                    // Sent back by the reviewer last time, with their words: the
+                    // whole document is asked for again.
+                    'sent_back' => array_key_exists($requirement['key'], $sentBack),
+                    'sent_back_note' => $sentBack[$requirement['key']] ?? null,
                     'slots' => array_map(
                         fn (array $slot) => $this->slot($slot, $evidence[KycEvidenceItem::keyFor($requirement['key'], $slot['key'])] ?? null),
                         $requirement['slots'],
@@ -94,6 +102,12 @@ final class KycRoundPresenter
                 'satisfied' => $state['satisfied'],
                 // Not started / in progress / complete, from what the group holds.
                 'status' => $this->groupStatus($state['satisfied'], $options),
+                // On a correction: something here was sent back, or nothing was
+                // and what it holds carried over, so there is nothing to change.
+                'sent_back' => array_filter($options, fn (array $option) => $option['sent_back']) !== [],
+                'kept' => $sentBackFrom !== null
+                    && $state['satisfied']
+                    && array_filter($options, fn (array $option) => $option['sent_back']) === [],
                 'options' => $options,
             ];
         }
@@ -104,10 +118,38 @@ final class KycRoundPresenter
             'version' => $definition->version,
             'editable' => $round->isEditable(),
             'groups' => $groups,
-            'selfie' => $this->selfie($definition, $result->selfie, $evidence),
+            'selfie' => $this->selfie($definition, $result->selfie, $evidence, $sentBack, $sentBackFrom !== null),
             'complete' => $result->isComplete(),
             'missing' => $result->missing(),
         ];
+    }
+
+    /**
+     * What the reviewer sent back on a round, by document: the note they wrote
+     * (the notes, if each side has its own), or null when they wrote none.
+     *
+     * @return array<string, string|null>
+     */
+    private function sentBack(KycRound $round): array
+    {
+        $notes = [];
+
+        foreach ($round->evidence() as $item) {
+            if (! $item->isRejected()) {
+                continue;
+            }
+
+            $notes[$item->requirement] ??= [];
+
+            if ($item->note !== null && trim($item->note) !== '') {
+                $notes[$item->requirement][] = trim($item->note);
+            }
+        }
+
+        return array_map(
+            fn (array $said) => $said === [] ? null : implode(' · ', array_unique($said)),
+            $notes,
+        );
     }
 
     /**
@@ -151,17 +193,22 @@ final class KycRoundPresenter
     /**
      * @param  array<string, mixed>|null  $state
      * @param  array<string, KycEvidenceItem>  $evidence
+     * @param  array<string, string|null>  $sentBack
      * @return array<string, mixed>|null
      */
-    private function selfie(KycRoundDefinition $definition, ?array $state, array $evidence): ?array
+    private function selfie(KycRoundDefinition $definition, ?array $state, array $evidence, array $sentBack, bool $correcting): ?array
     {
         if ($state === null) {
             return null;
         }
 
         $item = $evidence[KycEvidenceItem::keyFor(KycRoundDefinition::SELFIE_REQUIREMENT, KycRoundDefinition::SELFIE_SLOT)] ?? null;
+        $wasSentBack = array_key_exists(KycRoundDefinition::SELFIE_REQUIREMENT, $sentBack);
 
         return [
+            'sent_back' => $wasSentBack,
+            'sent_back_note' => $sentBack[KycRoundDefinition::SELFIE_REQUIREMENT] ?? null,
+            'kept' => $correcting && ! $wasSentBack && $item !== null,
             'mode' => $state['mode'],
             'required' => $state['required'],
             'satisfied' => $state['satisfied'],

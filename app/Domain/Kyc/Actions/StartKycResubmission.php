@@ -4,6 +4,7 @@ namespace App\Domain\Kyc\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\CarryForwardKycEvidence;
+use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDeadlines;
 use App\Domain\Kyc\Models\KycSubmission;
@@ -62,16 +63,25 @@ class StartKycResubmission
                 'round' => $latest->round + 1,
                 'deadline_at' => $this->deadlineFor($latest),
 
+                // A correction, whatever the round before it was: it fixes what
+                // the reviewer named. Never a second re-verification, which only
+                // staff open, and only one at a time.
+                'purpose' => KycRoundPurpose::Correction,
+
                 // A round opened against a batch version stays on it: the
                 // applicant is being asked to fix what was asked, not a new
                 // question, and what staff accepted is judged against the same
                 // structure it was accepted under.
                 'kyc_batch_id' => $latest->kyc_batch_id,
                 'kyc_batch_version_id' => $latest->kyc_batch_version_id,
+
+                // A correction of a partial re-verification asks about the same
+                // things, not the whole batch.
+                'requested_items' => $latest->requested_items,
             ]);
 
             if ($submission->kyc_batch_version_id !== null) {
-                // What was accepted comes with it: only the rest is asked again.
+                // What was not sent back comes with it: only that is asked again.
                 $this->carryForward->handle($latest, $submission);
 
                 return $submission;

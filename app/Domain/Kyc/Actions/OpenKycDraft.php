@@ -97,7 +97,7 @@ class OpenKycDraft
         // opened to fix or renew something specific (by the reviewer's feedback,
         // or by staff choosing what to ask for), and a different form would answer
         // a different question.
-        $untouched = ($submission->round === 1 || $submission->purpose === KycRoundPurpose::Onboarding)
+        $untouched = ($submission->round === 1 || $this->stillOnboarding($submission))
             && $submission->submitted_at === null
             && ! $submission->documents()->exists()
             && ! $submission->fields()->exists()
@@ -121,6 +121,19 @@ class OpenKycDraft
         $this->captureRequirements->handle($submission);
 
         return $submission;
+    }
+
+    /**
+     * A round still taking the applicant through onboarding: the first pass, or
+     * a correction of it. A correction keeps what was not sent back, so one that
+     * carried nothing over has nothing to keep and may follow the batch as set
+     * now. A re-verification, or a correction of one that asked for only some
+     * things, answers what staff asked, so it keeps its form.
+     */
+    protected function stillOnboarding(KycSubmission $submission): bool
+    {
+        return $submission->purpose === KycRoundPurpose::Onboarding
+            || ($submission->purpose === KycRoundPurpose::Correction && $submission->requested_items === null);
     }
 
     /**

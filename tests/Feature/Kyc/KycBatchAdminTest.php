@@ -486,6 +486,90 @@ describe('opening a round against a chosen template', function () {
     });
 });
 
+describe('asking a trading partner to verify part of it again', function () {
+    beforeEach(function () {
+        // The batch asks for a selfie, which travels with identity.
+        $this->batch = adminBatchLive($this->admin, 'account', 'optional');
+        $this->account = testBusinessAccount(AccountStatus::Active);
+        KycSubmission::create(['business_account_id' => $this->account->id, 'status' => KycStatus::Approved, 'round' => 1, 'submitted_at' => now(), 'reviewed_at' => now()]);
+    });
+
+    it('offers verifications, not documents: identity as one, each business document on its own', function () {
+        $tin = adminBatchKey($this->batch, 'TIN');
+
+        $this->actingAs($this->admin, 'web')->get(route('admin.accounts.show', $this->account->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->missing('document_types')
+                ->where('kyc_batches.0.id', $this->batch->public_id)
+                ->where('kyc_batches.0.items.0.key', 'group:identity')
+                ->where('kyc_batches.0.items.0.detail', fn (string $detail) => str_contains($detail, 'National ID or Passport') && str_contains($detail, 'selfie'))
+                ->where('kyc_batches.0.items.1.key', 'requirement:'.$tin)
+                ->has('kyc_batches.0.items', 2));
+    });
+
+    it('asks for identity only: the partner is given just that, with the selfie, and told why', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.request-update', $this->account), [
+            'reason' => 'Periodic', 'instructions' => 'Please send your ID again.', 'items' => ['group:identity'],
+        ])->assertSessionHasNoErrors();
+
+        $round = KycSubmission::query()->where('business_account_id', $this->account->id)->where('round', 2)->sole();
+
+        expect($round->requested_items['requirements'] ?? null)->toBe([adminBatchKey($this->batch, 'National ID'), adminBatchKey($this->batch, 'Passport')])
+            ->and($round->requested_items['selfie'] ?? null)->toBeTrue();
+
+        $owner = $this->account->owner;
+
+        $this->actingAs($owner)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('batch.groups', 1)
+                ->where('batch.groups.0.key', 'identity')
+                ->whereNot('batch.selfie', null)
+                ->where('verify_again.instructions', 'Please send your ID again.'));
+
+        // Said on the dashboard too, with the way to it.
+        $this->actingAs($owner)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('kycRequest.kind', 'verify_again'));
+
+        // And in their history: the step asked for, still to give.
+        $this->actingAs($owner)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rounds.0.requirements', 1)
+                ->where('rounds.0.requirements.0.key', 'identity')
+                ->where('rounds.0.requirements.0.status', 'outstanding'));
+    });
+
+    it('asks for one business document only, without the selfie', function () {
+        $tin = adminBatchKey($this->batch, 'TIN');
+
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.request-update', $this->account), [
+            'reason' => 'Expired', 'instructions' => 'Your TIN again, please.', 'items' => ['requirement:'.$tin],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->account->owner)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('batch.groups', 1)
+                ->where('batch.groups.0.key', 'business')
+                ->has('batch.groups.0.options', 1)
+                ->where('batch.selfie', null));
+    });
+
+    it('refuses something the batch does not ask for, beside the list', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.request-update', $this->account), [
+            'reason' => 'Periodic', 'instructions' => 'Please update.', 'items' => ['requirement:not_in_this_batch'],
+        ])->assertSessionHasErrors('items');
+
+        expect(KycSubmission::query()->where('business_account_id', $this->account->id)->count())->toBe(1);
+    });
+
+    it('offers to ask again from Manage KYC once approved', function () {
+        $this->actingAs($this->admin, 'web')->get(route('admin.accounts.kyc.manage', $this->account->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('submission.status', 'approved')
+                ->where('verify_again.account_id', $this->account->public_id)
+                ->where('verify_again.batches.0.items.0.key', 'group:identity'));
+    });
+});
+
 /**
  * A Partner who has given everything the live template asks for and submitted.
  *
@@ -620,7 +704,8 @@ describe('reviewing a Partner round group by group', function () {
         $review = $this->round->refresh()->reviews()->latest('id')->firstOrFail();
 
         expect($this->round->status)->toBe(KycStatus::ResubmissionRequired)
-            ->and($review->user_visible_feedback)->toContain('Identity — Passport — Photo page: The photo is blurred.');
+            // One line for the document as a whole: it is asked for again entire.
+            ->and($review->user_visible_feedback)->toContain('Identity — Passport: The photo is blurred.');
     });
 
     it('asks again only for what failed: the accepted evidence comes with the next round', function () {
@@ -638,13 +723,24 @@ describe('reviewing a Partner round group by group', function () {
 
         expect($next->kyc_batch_version_id)->toBe($this->round->kyc_batch_version_id);
 
+        // A correction, and said to be one.
+        expect($next->purpose)->toBe(KycRoundPurpose::Correction);
+
         $this->actingAs($this->applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page
                 // The TIN was accepted, so it is already in and locked.
                 ->where('batch.groups.1.options.0.slots.0.current.verdict', 'accepted')
                 ->where('batch.groups.1.options.0.complete', true)
-                // The passport photo was not, so it is empty and open.
+                ->where('batch.groups.1.kept', true)
+                ->where('batch.groups.1.sent_back', false)
+                // The passport photo was not, so it is empty and open, with why.
                 ->where('batch.groups.0.options.1.slots.0.current', null)
+                ->where('batch.groups.0.options.1.sent_back', true)
+                ->where('batch.groups.0.options.1.sent_back_note', 'Blurred.')
+                ->where('batch.groups.0.sent_back', true)
+                ->where('batch.groups.0.kept', false)
+                // The reviewer's words come from the round they sent back.
+                ->where('feedback', fn (?string $feedback) => str_contains((string) $feedback, 'Blurred.'))
                 ->where('batch.complete', false));
 
         // The accepted value cannot be replaced.
@@ -662,6 +758,29 @@ describe('reviewing a Partner round group by group', function () {
 
         // The reviewed round is untouched.
         expect($this->round->refresh()->documents()->count())->toBe(1);
+    });
+
+    it('keeps what the reviewer did not send back, without claiming anyone accepted it', function () {
+        // Only the passport is judged, and sent back; the TIN is never looked at.
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
+            'verdicts' => [[...adminBatchVerdicts($this->batch)[0], 'status' => 'rejected', 'note' => 'Blurred.']],
+        ]);
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.decide', $this->round), ['outcome' => 'resubmit'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                // Carried over, so the applicant need not give it again...
+                ->where('batch.groups.1.options.0.complete', true)
+                ->where('batch.groups.1.kept', true)
+                // ...but nobody judged it, so the next review still must.
+                ->where('batch.groups.1.options.0.slots.0.current.verdict', null)
+                ->where('batch.groups.0.options.1.sent_back', true));
+
+        $next = KycSubmission::query()->where('round', 2)->sole();
+
+        expect(KycEvidenceReview::query()->where('kyc_submission_id', $next->id)->count())->toBe(0)
+            ->and($next->selections)->toBe($this->round->refresh()->selections);
     });
 
     it('refuses a review by someone who may not review, or on a round not awaiting one', function () {
@@ -737,7 +856,7 @@ describe('reviewing a Supplier round group by group', function () {
             ->assertSessionHasNoErrors();
 
         expect($this->round->refresh()->status->value)->toBe('correction_required')
-            ->and($this->round->decision_note)->toContain('Identity — Passport — Photo page: Page cut off.');
+            ->and($this->round->decision_note)->toContain('Identity — Passport: Page cut off.');
 
         // Same round: the accepted TIN is locked, the rejected photo can be replaced.
         $this->post(route('supplier.kyc.evidence.value'), ['requirement' => adminBatchKey($this->batch, 'TIN'), 'slot' => 'tin_number', 'value' => '999'])

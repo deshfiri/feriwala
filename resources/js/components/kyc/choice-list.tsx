@@ -12,11 +12,14 @@ import { cn } from '@/lib/utils';
 export function ChoiceList({
     kind,
     label,
+    stacked = false,
     children,
     'data-test': dataTest = 'kyc-choices',
 }: {
     kind: 'radio' | 'checkbox';
     label: string;
+    /** One under another at every width: for a longer list. */
+    stacked?: boolean;
     children: ReactNode;
     'data-test'?: string;
 }) {
@@ -24,7 +27,11 @@ export function ChoiceList({
         <div
             role={kind === 'radio' ? 'radiogroup' : 'group'}
             aria-label={label}
-            className="bg-card divide-border grid divide-y overflow-hidden rounded-xl border sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0"
+            className={cn(
+                'bg-card divide-border grid divide-y overflow-hidden rounded-xl border',
+                !stacked &&
+                    'sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0',
+            )}
             data-test={dataTest}
         >
             {children}

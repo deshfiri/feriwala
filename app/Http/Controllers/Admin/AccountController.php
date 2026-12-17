@@ -17,10 +17,9 @@ use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
-use App\Domain\Kyc\Enums\KycConsequence;
-use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
+use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
 use App\Domain\Package\Models\Package;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -130,6 +129,9 @@ class AccountController extends Controller
 
         $subscription = $this->dossier->subscription($account);
         $blockers = $this->blockers($account);
+        /** @var User $viewer */
+        $viewer = $request->user();
+        $requestOptions = app(KycUpdateRequestOptions::class)->forAccount($account, $viewer);
 
         /** @var User $viewer */
         $viewer = $request->user();
@@ -190,70 +192,14 @@ class AccountController extends Controller
                 ->all(),
 
             /*
-             * The documents this account is actually subject to, so the request
-             * dialog offers a real list rather than a free-text box. Same source
-             * the round captures from, or the two would disagree the first time
-             * a scope rule changed.
+             * What a verification update may ask for (§7.2): the batches it may
+             * be made on, each with the verifications it can ask for again —
+             * identity as one, each business document on its own — and what it
+             * may cost the business while open (§7.4). Shared with Manage KYC.
              */
-            'document_types' => $this->requirements
-                ->applicableFor(
-                    $this->requirements->packageIdForAccount($account),
-                    $account->owner?->country,
-                )
-                ->map(fn ($type) => [
-                    'id' => $type->public_id,
-                    'name' => $type->name,
-                    // The batch it sits in, so the dialog offers a whole batch to
-                    // ask again for rather than a flat list of documents.
-                    'batch' => $type->batch === null ? null : [
-                        'id' => $type->batch->public_id,
-                        'name' => $type->batch->name,
-                    ],
-                ])
-                ->all(),
-
-            /*
-             * What staff may attach to a re-verification (§7.4). Sent from the
-             * enum rather than hard-coded in React, so a consequence added or
-             * withdrawn here cannot leave the dialog offering one the server
-             * refuses — and the labels arrive already translated.
-             *
-             * "Warning only" is offered as the explicit default. It stores as
-             * nothing, which is exactly what it means.
-             */
-            'kyc_consequences' => array_map(
-                fn (KycConsequence $consequence) => [
-                    'value' => $consequence->value,
-                    'label' => $consequence->label(),
-                    'applies_before_deadline' => $consequence->appliesBeforeDeadline(),
-                ],
-                KycConsequence::cases(),
-            ),
-
-            /*
-             * The batch templates staff may open this round against (D30): the ones
-             * that are switched on and meant for a Partner, and — for rules that
-             * name a package or a country — that actually reach this account. The
-             * default one is flagged, so the dialog can say what "no choice" means.
-             */
-            'kyc_batches' => ! Gate::allows('assign', KycBatch::class) ? [] : KycBatch::query()
-                ->forAccounts()
-                ->available()
-                ->with('scopes')
-                ->orderBy('sort_order')
-                ->get()
-                ->filter(fn (KycBatch $batch) => $batch->appliesTo(
-                    $this->requirements->packageIdForAccount($account),
-                    $account->owner?->country,
-                    $batch->scopes,
-                ))
-                ->map(fn (KycBatch $batch) => [
-                    'id' => $batch->public_id,
-                    'name' => $batch->name,
-                    'is_default' => $batch->is_default,
-                ])
-                ->values()
-                ->all(),
+            'kyc_consequences' => $requestOptions['consequences'],
+            'kyc_batches' => $requestOptions['batches'],
+            'can_choose_kyc_batch' => $requestOptions['can_choose_batch'],
 
             'can' => [
                 /*
