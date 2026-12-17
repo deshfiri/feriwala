@@ -12,14 +12,7 @@ import {
     Upload,
     type LucideIcon,
 } from 'lucide-react';
-import {
-    useEffect,
-    useId,
-    useRef,
-    useState,
-    type CSSProperties,
-    type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import StatusPill from '@/components/status-pill';
@@ -339,8 +332,7 @@ function ChooseOne({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
                 </legend>
-                <OptionSegments
-                    count={group.options.length}
+                <OptionTabs
                     label={
                         group.selector_label ?? t('kyc.batch_form.select_one')
                     }
@@ -356,7 +348,7 @@ function ChooseOne({
                             onPick={() => onChange(option.key)}
                         />
                     ))}
-                </OptionSegments>
+                </OptionTabs>
 
                 {locked && editable && (
                     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -493,8 +485,7 @@ function ChooseSome({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_some')}
                 </legend>
-                <OptionSegments
-                    count={group.options.length}
+                <OptionPills
                     label={
                         group.selector_label ?? t('kyc.batch_form.select_some')
                     }
@@ -511,7 +502,7 @@ function ChooseSome({
                             onPick={(on) => toggle(option, on)}
                         />
                     ))}
-                </OptionSegments>
+                </OptionPills>
                 {request.error && (
                     <p role="alert" className="text-danger text-xs font-medium">
                         {request.error}
@@ -578,18 +569,37 @@ function ChooseSome({
 /** One option: its name, how far through it the applicant is, and its slots. */
 
 /**
- * A group's choices as one segmented control: a row of segments in a
- * shared ground, the chosen one raised. On a phone each segment is its
- * picture over its name, so three documents take one short row; from a
- * tablet's width up, picture and name side by side (Project Owner,
- * 2026-12-17: the cards were too big on a phone).
+ * The document for an "any one" group, chosen as tabs, as Banij's lists
+ * switch what they show (Project Owner, 2026-12-17, after cards and a
+ * segmented control): the chosen document's upload fields are its tab's
+ * content, right under the row. Radios underneath, so the keyboard and a
+ * screen reader treat it as the choice it is. On a phone the row keeps one
+ * line, without pictures, and scrolls sideways if a language needs more room.
  */
-function OptionSegments({
-    count,
+function OptionTabs({
     label,
     children,
 }: {
-    count: number;
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div
+            role="radiogroup"
+            aria-label={label}
+            className="flex snap-x gap-1 overflow-x-auto border-b max-lg:scrollbar-none"
+            data-test="kyc-choices"
+        >
+            {children}
+        </div>
+    );
+}
+
+/** "At least N": options that each switch on and off, as pills. */
+function OptionPills({
+    label,
+    children,
+}: {
     label: string;
     children: ReactNode;
 }) {
@@ -597,13 +607,7 @@ function OptionSegments({
         <div
             role="group"
             aria-label={label}
-            style={
-                {
-                    '--segments': Math.min(count, 3),
-                    '--segments-sm': Math.min(count, 4),
-                } as CSSProperties
-            }
-            className="bg-muted grid grid-cols-[repeat(var(--segments),minmax(0,1fr))] gap-1 rounded-xl p-1 sm:max-w-2xl sm:grid-cols-[repeat(var(--segments-sm),minmax(0,1fr))]"
+            className="flex flex-wrap gap-2"
             data-test="kyc-choices"
         >
             {children}
@@ -635,10 +639,9 @@ function optionIcon(option: KycBatchOption): LucideIcon {
 }
 
 /**
- * One choice in a group, as a segment to tap. A radio for "any one", a
- * checkbox for "at least N"; the real input is inside, so the keyboard and a
- * screen reader work as with any form. What the chosen document asks for is
- * shown under the control, by its upload fields.
+ * One choice in a group: a tab for "any one", a pill for "at least N". The
+ * real input is inside, so the keyboard and a screen reader work as with any
+ * form.
  */
 function OptionTile({
     option,
@@ -657,15 +660,25 @@ function OptionTile({
 }) {
     const { t } = useTranslation();
     const Icon = optionIcon(option);
+    const tab = kind === 'radio';
 
     return (
         <label
             className={cn(
-                'relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-center text-xs font-medium transition-[color,background-color,box-shadow] sm:flex-row sm:gap-2 sm:px-3 sm:text-sm',
-                'has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2',
-                checked
-                    ? 'bg-background text-foreground ring-brand/40 shadow-sm ring-1'
-                    : 'text-muted-foreground hover:bg-background/50 hover:text-foreground',
+                'has-[:focus-visible]:ring-ring flex shrink-0 cursor-pointer items-center gap-2 text-sm whitespace-nowrap transition-colors focus-visible:outline-none has-[:focus-visible]:ring-2',
+                tab
+                    ? [
+                          '-mb-px snap-start rounded-t-md border-b-2 px-3 py-2 max-sm:px-2.5 max-sm:text-[13px]',
+                          checked
+                              ? 'border-primary text-foreground font-medium'
+                              : 'text-muted-foreground hover:text-foreground border-transparent',
+                      ]
+                    : [
+                          'rounded-full border px-3 py-1.5',
+                          checked
+                              ? 'border-brand bg-brand text-brand-foreground font-medium'
+                              : 'bg-background hover:bg-accent text-foreground',
+                      ],
                 disabled && 'cursor-not-allowed opacity-60',
             )}
             data-test={`kyc-option-${option.key}`}
@@ -679,17 +692,23 @@ function OptionTile({
                 onChange={(event) => onPick(event.target.checked)}
                 className="sr-only"
             />
-            <Icon
-                aria-hidden="true"
-                className={cn(
-                    'size-5 shrink-0 sm:size-4',
-                    checked && 'text-brand',
-                )}
-            />
-            <span className="line-clamp-2 leading-tight">{option.name}</span>
+            {tab ? (
+                <Icon
+                    aria-hidden="true"
+                    className={cn(
+                        'size-4 shrink-0 max-sm:hidden',
+                        checked && 'text-brand',
+                    )}
+                />
+            ) : (
+                checked && (
+                    <Check aria-hidden="true" className="size-3.5 shrink-0" />
+                )
+            )}
+            {option.name}
             {option.locked && (
                 <Lock
-                    className="text-muted-foreground absolute end-1.5 top-1.5 size-3"
+                    className="size-3 shrink-0 opacity-70"
                     aria-label={t('kyc.batch_form.locked_option')}
                 />
             )}
