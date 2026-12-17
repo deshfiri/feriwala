@@ -88,8 +88,7 @@ class SweepWebsiteLifecycle
             ->chunkById(100, function (Collection $websites) use (&$counts) {
                 foreach ($websites as $website) {
                     if ($this->entitled($website)) {
-                        $this->restore($website, $counts);
-                        $this->checkTheWallet($website, $counts);
+                        $this->comeBack($website, $counts);
                     }
                 }
             });
@@ -143,9 +142,27 @@ class SweepWebsiteLifecycle
             return;
         }
 
+        $this->comeBack($website, $counts);
+        $this->checkTheTerms($website, $counts, $now);
+    }
+
+    /**
+     * Back from being held for the package or the wallet, where it may be; a
+     * term that ended meanwhile is flagged once it is active again, after the
+     * wallet has had its say.
+     *
+     * @param  array{grace: int, expired: int, restored: int, low_balance: int, renewals: int, disabled: int, reminders: int}  $counts
+     */
+    protected function comeBack(Website $website, array &$counts): void
+    {
+        $was = $website->status;
+
         $this->restore($website, $counts);
         $this->checkTheWallet($website, $counts);
-        $this->checkTheTerms($website, $counts, $now);
+
+        if ($was !== WebsiteStatus::Active && $website->status === WebsiteStatus::Active) {
+            $this->flagEndedTerms($website);
+        }
     }
 
     /**
@@ -209,9 +226,6 @@ class SweepWebsiteLifecycle
         );
 
         $counts['restored']++;
-
-        // A term that ended while it was held back is flagged now.
-        $this->flagEndedTerms($website);
     }
 
     /**
@@ -251,7 +265,6 @@ class SweepWebsiteLifecycle
             );
 
             $counts['restored']++;
-            $this->flagEndedTerms($website);
         }
     }
 

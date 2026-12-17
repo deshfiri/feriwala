@@ -165,11 +165,22 @@ class RecoverWebsiteConnections
             ->where(fn ($query) => $query
                 ->whereNull('last_retried_at')
                 ->orWhere('last_retried_at', '<=', $now->subMinutes(self::REFRESH_EVERY_MINUTES)))
+            // Only the newest about each order or payment: an older one behind
+            // a newer delivery is never sent, so it never takes a place in
+            // the batch either.
             ->whereIn('webhook_delivery_id', WebhookDelivery::query()
-                ->where('website_id', $website->id)
-                ->where('state', WebhookDeliveryState::Failed->value)
-                ->whereNotIn('event_type', $this->refreshable())
-                ->select('id'))
+                ->from('webhook_deliveries as given')
+                ->where('given.website_id', $website->id)
+                ->where('given.state', WebhookDeliveryState::Failed->value)
+                ->whereNotIn('given.event_type', $this->refreshable())
+                ->whereNotExists(fn ($newer) => $newer
+                    ->selectRaw('1')
+                    ->from('webhook_deliveries as newer')
+                    ->whereColumn('newer.website_id', 'given.website_id')
+                    ->whereColumn('newer.subject_type', 'given.subject_type')
+                    ->whereColumn('newer.subject_id', 'given.subject_id')
+                    ->whereColumn('newer.id', '>', 'given.id'))
+                ->select('given.id'))
             ->with('delivery')
             ->orderBy('failed_at')
             ->limit(20)
