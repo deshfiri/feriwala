@@ -38,11 +38,16 @@ class DeliverWebhook implements ShouldQueue
     }
 
     /**
+     * One attempt at a time per delivery. The lock lets go by itself after
+     * three minutes: a worker killed mid-attempt used to leave it held for
+     * good, and every later attempt at that delivery was dropped (2026-12-18).
+     * An attempt takes at most the ten-second timeout.
+     *
      * @return array<int, object>
      */
     public function middleware(): array
     {
-        return [(new WithoutOverlapping('webhook-delivery:'.$this->deliveryId))->dontRelease()];
+        return [(new WithoutOverlapping('webhook-delivery:'.$this->deliveryId))->dontRelease()->expireAfter(180)];
     }
 
     public function handle(AttemptWebhookDelivery $attempt): void
