@@ -5,6 +5,10 @@
     asks for the page once more by itself, and if that does not help either says
     what is wrong, with a button to try again (2026-12-17).
 
+    Only Banij's own files count. Cloudflare adds a script of its own to every
+    live page, which ad blockers and some networks refuse; that one failing is
+    nothing to Banij, and asking again for it never ended (2026-12-18).
+
     Once Banij is running it says `data-ready` on <html> (page-loads.ts) and looks
     after every later page itself.
 --}}
@@ -12,6 +16,7 @@
     (function() {
         const words = @js(['title' => __('errors.kinds.network.title'), 'reason' => __('errors.kinds.network.reason'), 'retry' => __('errors.actions.retry')]);
         const missing = /dynamically imported module|importing a module script failed|unable to preload css/i;
+        const ours = @js(asset('build').'/');
         const root = document.documentElement;
         const tried = 'page-asked-for-again';
         let told = false;
@@ -47,6 +52,9 @@
                 // Without a connection the browser would put its own page here.
                 if (navigator.onLine && sessionStorage.getItem(tried) !== location.href) {
                     sessionStorage.setItem(tried, location.href);
+                    // This page runs on until the next one is there, and must
+                    // not forget that it was asked for (page-loads.ts).
+                    root.dataset.askedAgain = '';
                     location.reload();
 
                     return;
@@ -59,7 +67,7 @@
         };
 
         addEventListener('error', (event) => {
-            if (event.target instanceof HTMLScriptElement && event.target.src) {
+            if (event.target instanceof HTMLScriptElement && event.target.src.startsWith(ours)) {
                 failed();
             }
         }, true);
