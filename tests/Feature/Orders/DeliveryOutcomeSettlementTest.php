@@ -948,6 +948,35 @@ describe('sending an undelivered order again', function () {
             ->and(deliveryOutcomeCharges($order))->toBe(['return_charge:partner:60.00:outstanding']);
     });
 
+    it('goes out again only by being sent again, never by moving its delivery by hand', function () {
+        $order = undeliveredFailedOrder();
+        $refused = __('orders.admin.refused.failed_send_again');
+        $move = fn (string $to) => $this->actingAs($this->staff)->post(route('admin.orders.delivery-status.advance', $order->public_id), ['status' => $to, 'reason' => 'Moved by hand.']);
+        $page = fn () => $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id));
+
+        $page()->assertInertia(fn (Assert $shown) => $shown
+            ->where('order.lifecycle.delivery.available_actions', fn ($actions) => ! collect($actions)->contains('courier_assigned') && collect($actions)->contains('on_hold'))
+            ->where('order.lifecycle.delivery.locked_reason', $refused));
+
+        $move('courier_assigned')->assertSessionHasErrors(['status' => $refused]);
+
+        // Stopped on hold, it is still not put back on the road by hand.
+        $move('on_hold')->assertSessionHasNoErrors();
+        foreach (['courier_assigned', 'shipped', 'out_for_delivery'] as $to) {
+            $move($to)->assertSessionHasErrors(['status' => $refused]);
+        }
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::OnHold)
+            ->and(OrderRedelivery::query()->where('order_id', $order->id)->count())->toBe(0);
+        $page()->assertInertia(fn (Assert $shown) => $shown->where('delivery_settlement.undelivered.can_resend', true));
+
+        // Sent again, from there too: the attempt and its charge are recorded.
+        $resend = undeliveredResend($order);
+
+        expect($resend->attempt)->toBe(2)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+    });
+
     it('splits a shared trip exactly and refuses one that does not add up', function () {
         $order = undeliveredFailedOrder();
 
