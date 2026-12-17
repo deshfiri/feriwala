@@ -62,6 +62,7 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\PartnerPayableRule;
 use App\Domain\Order\Queries\StorefrontProfitSummary;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Risk\OrderHolds;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Actions\OpenWallet;
@@ -82,6 +83,7 @@ use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -1036,6 +1038,36 @@ describe('a cash-on-delivery part picked from a warehouse', function () {
         $this->travel(1)->days();
         app(ReleaseExpiredReservations::class)->handle();
         expect($this->ctg->refresh()->only(['available', 'reserved', 'processing']))->toBe(['available' => 9, 'reserved' => 0, 'processing' => 1]);
+    });
+
+    it('takes it at once with a courier booked, and keeps it while a held order waits for its review', function () {
+        $booked = partialCodPlaced();
+        app(ConfirmCodOrder::class)->handle($booked, app(VerificationCodes::class)->issue(SendCodConfirmationCode::PURPOSE, $booked->public_id));
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $booked->id)->update(['status' => OrderStatus::CourierAssigned->value]);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+        partialCodPick($booked->refresh());
+        expect($this->ctg->refresh()->processing)->toBe(1);
+
+        // Waiting for its customer, then held for a look: the part waits with it.
+        $waiting = partialCodPlaced();
+        $part = partialCodPick($waiting);
+        DB::transaction(fn () => app(OrderHolds::class)->hold(Order::query()->lockForUpdate()->findOrFail($waiting->id), OrderStatus::Confirmed));
+        expect($part->reservation->refresh()->expires_at->greaterThan(now()->addMonths(6)))->toBeTrue();
+    });
+
+    it('keeps the window of a part on a held order the Partner\'s gateway is paying', function () {
+        $order = partialCodPlaced();
+        $order->payment->forceFill(['gateway' => 'partner_sslcommerz'])->save();
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $order->id)->update(['status' => OrderStatus::OnHold->value, 'held_at' => now(), 'hold_reason' => 'Waiting for the Partner\'s Wallet.']);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+
+        $part = partialCodPick($order->refresh());
+
+        expect($part->reservation->expires_at->lessThan(now()->addDay()))->toBeTrue();
     });
 
     it('holds it while the customer may confirm, and takes it when they do', function () {

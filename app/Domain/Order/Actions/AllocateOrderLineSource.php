@@ -429,11 +429,12 @@ class AllocateOrderLineSource
 
             if ($this->stillNeedsItsStock($order)) {
                 // Until what commits it: a wholesale payment, a cash-on-delivery
-                // confirmation, or the review of a held storefront order. A storefront
-                // payment does not commit it (a Partner's gateway), so it keeps its window.
+                // confirmation, or the review of a held cash-on-delivery order. A
+                // storefront payment does not commit it (a Partner's gateway, the Partner's
+                // Wallet), so it keeps its window.
                 $until = match (true) {
                     $order->source === OrderSource::ErpWholesale => $order->payment?->expires_at,
-                    $order->source === OrderSource::Website && $order->status === OrderStatus::OnHold => CarbonImmutable::now()->addYear(),
+                    $order->status === OrderStatus::OnHold && $order->isCashOnDelivery() => CarbonImmutable::now()->addYear(),
                     $order->source === OrderSource::Website && in_array($order->status, self::STOREFRONT_AWAITING_CONFIRMATION, true) => $order->payment?->expires_at,
                     default => null,
                 };
@@ -548,6 +549,7 @@ class AllocateOrderLineSource
     private const STOREFRONT_CONFIRMED = [
         OrderStatus::Confirmed, OrderStatus::Processing, OrderStatus::StockReserved,
         OrderStatus::ReadyForFulfillment, OrderStatus::Picking, OrderStatus::Packing, OrderStatus::ReadyForPickup,
+        OrderStatus::CourierAssigned,
     ];
 
     /**
