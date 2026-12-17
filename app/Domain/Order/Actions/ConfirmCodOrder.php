@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Risk\Actions\AssessOrderRisk;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Website\CheckoutVerification;
@@ -256,6 +257,16 @@ class ConfirmCodOrder
     {
         foreach ($order->items()->with('stockReservation')->get() as $item) {
             $reservation = $item->stockReservation;
+
+            // Nothing of the line's own holds it: the parts staff picked from warehouses
+            // are its stock, and are taken with the confirmation (2026-12-17). One that
+            // lapsed meanwhile holds nothing, as a lapsed line does.
+            foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
+                try {
+                    $this->reservations->commit($part);
+                } catch (InventoryRefused) {
+                }
+            }
 
             if ($alreadyTaken && $reservation?->status === StockReservationStatus::Committed) {
                 continue;
