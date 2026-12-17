@@ -36,8 +36,10 @@ jobs:
     if: github.event.action != 'closed'
     name: ${{ matrix.part == 'code' && 'code' || format('tests {0} of 8', matrix.part) }}
     runs-on: ubuntu-latest
-    # A part takes 30 to 45 minutes. Hung, it stops here, not at six hours.
-    timeout-minutes: 120
+    # A part takes 45 to 60 minutes, and GitHub's machines differ up to twice
+    # in speed (2026-12-17: one file took 11 minutes on one, 32 on another).
+    # Hung, a part stops here, not at six hours.
+    timeout-minutes: 180
 
     strategy:
       # Every part reports, so one failure does not hide another.
