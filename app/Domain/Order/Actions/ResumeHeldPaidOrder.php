@@ -12,6 +12,7 @@ use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
@@ -19,6 +20,7 @@ use App\Domain\Order\Exceptions\StoreOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
 use App\Models\User;
@@ -103,10 +105,13 @@ class ResumeHeldPaidOrder
     {
         $current = OrderLineReservation::current($item);
 
-        // With stock not blocking orders, a line nothing was set aside for goes on as
-        // it is, with the parts staff picked for it from warehouses, if any (2026-12-17).
+        // A line nothing of its own was set aside for goes on with the parts staff
+        // picked for it from warehouses (2026-12-17): with stock blocking orders, only
+        // where they hold the whole line; otherwise as it is.
         if ($current === null) {
-            if ($this->enforcement->enforced()) {
+            $parts = OrderLineReservation::waitingPartPicks($item);
+
+            if ($this->enforcement->enforced() && (int) $parts->sum('quantity') < (int) $item->quantity) {
                 throw new StoreOrderRefused(__('orders.hold.stock_gone', ['sku' => $item->sku]));
             }
 
@@ -146,13 +151,24 @@ class ResumeHeldPaidOrder
         }
     }
 
+    /**
+     * The parts stand down with what they held: the line ships from where the whole
+     * of it is set aside now, never from a warehouse that no longer holds its part.
+     */
     protected function letPartsGo(OrderItem $item): void
     {
+        $why = 'The whole line was set aside again when its order was let go on.';
+
         foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
             try {
-                $this->reservations->release($part, 'The whole line was set aside again when its order was let go on.');
+                $this->reservations->release($part, $why);
             } catch (InventoryRefused) {
             }
+
+            OrderItemAllocation::query()
+                ->where('stock_reservation_id', $part->id)
+                ->where('status', AllocationStatus::Active->value)
+                ->update(['status' => AllocationStatus::Released->value, 'released_at' => now(), 'release_reason' => $why]);
         }
     }
 

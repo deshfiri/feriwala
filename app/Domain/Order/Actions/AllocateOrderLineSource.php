@@ -431,7 +431,9 @@ class AllocateOrderLineSource
             if ($this->stillNeedsItsStock($order)) {
                 if ($order->paid_at !== null) {
                     $reservation = $this->reservations->commit($reservation);
-                } elseif ($payBy instanceof CarbonImmutable && $payBy->isFuture() && $payBy->greaterThan($reservation->expires_at)) {
+                } elseif ($order->source === OrderSource::ErpWholesale
+                    // A wholesale payment commits it; a storefront one does not, so it keeps its window.
+                    && $payBy instanceof CarbonImmutable && $payBy->isFuture() && $payBy->greaterThan($reservation->expires_at)) {
                     $this->reservations->extend($reservation, $payBy);
                 }
             }
