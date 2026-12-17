@@ -120,7 +120,12 @@ class CourierReturnController extends Controller
                 isset($validated['damage_responsibility']) ? ChargeParty::from($validated['damage_responsibility']) : null,
                 isset($validated['return_charge_responsibility']) ? ChargeResponsibility::from($validated['return_charge_responsibility']) : null,
             ),
-            'cases.flash.courier_return_received',
+            // Units that were back already were not added again: staff are told.
+            fn (CourierReturn $after) => match (true) {
+                $after->status !== CourierReturnStatus::Received => 'cases.flash.courier_return_closed',
+                ReceiveCourierReturn::leavesOut($after) => 'cases.flash.courier_return_received_rest',
+                default => 'cases.flash.courier_return_received',
+            },
         );
     }
 
