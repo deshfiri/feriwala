@@ -10,6 +10,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
@@ -975,6 +976,17 @@ describe('sending an undelivered order again', function () {
 
         expect($resend->attempt)->toBe(2)
             ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+    });
+
+    it('ends refunded when the refund completes while its delivery is on hold', function () {
+        $order = undeliveredFailedOrder();
+        $refund = app(RequestUndeliveredRefund::class)->handle($this->staff, $order, 'Customer cancelled')->refundRequest;
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::OnHold, $this->staff, 'Stopped for a look.');
+
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Refunded);
     });
 
     it('splits a shared trip exactly and refuses one that does not add up', function () {
