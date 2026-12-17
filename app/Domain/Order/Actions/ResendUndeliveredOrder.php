@@ -4,16 +4,29 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Inventory\Data\MovementContext;
+use App\Domain\Inventory\Enums\PartnerStockMovementType;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Inventory\PartnerStock;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Models\CourierReturn;
+use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
+use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
@@ -34,6 +47,9 @@ use InvalidArgumentException;
  * The order goes back to "Courier assigned", and the attempt that starts is
  * recorded, so the charges of the failed attempt stand whatever the new one's
  * outcome turns out to be.
+ *
+ * A parcel that came back and was counted into stock goes out from there again
+ * ({@see takeOutAgain()}).
  */
 class ResendUndeliveredOrder
 {
@@ -45,6 +61,9 @@ class ResendUndeliveredOrder
         protected AdvanceOrderCourierStatus $courier,
         protected PostDeliveryCharge $charges,
         protected RecordAuditLog $audit,
+        protected StockLedger $ledger,
+        protected PartnerStock $partnerStock,
+        protected SupplierStockLedger $vendorLedger,
     ) {}
 
     /**
@@ -86,6 +105,7 @@ class ResendUndeliveredOrder
 
             $attempt = OrderRedelivery::currentAttempt($locked) + 1;
             $before = $locked->delivery_status;
+            $lastSent = OrderRedelivery::query()->where('order_id', $locked->id)->max('created_at');
 
             /** @var OrderRedelivery $redelivery */
             $redelivery = OrderRedelivery::create([
@@ -115,6 +135,8 @@ class ResendUndeliveredOrder
                 );
             }
 
+            $this->takeOutAgain($locked, $attempt, $lastSent, $actor);
+
             $history = __('undelivered.history.resent', ['attempt' => $attempt, 'reason' => $reason]);
             $this->advance->handle($locked, OrderDeliveryStatus::CourierAssigned, $actor, $history);
 
@@ -143,6 +165,76 @@ class ResendUndeliveredOrder
 
             return $redelivery;
         });
+    }
+
+    /**
+     * Units counted back into stock from the parcel that came back go out again
+     * with this attempt (found 2026-12-17). Before, the order was sent again while
+     * the count still had them on the shelf, and a second parcel received put them
+     * back a second time. They leave the stock they came back to — Banij's, a
+     * Vendor's or the Partner's own — once per attempt, under a key. A unit lost on
+     * the way was never received, so it was never put back and is not taken again.
+     *
+     * @throws InvalidArgumentException when the stock no longer has them
+     */
+    protected function takeOutAgain(Order $order, int $attempt, mixed $lastSent, User $actor): void
+    {
+        $lines = CourierReturnItem::query()
+            ->with('orderItem.stockReservation')
+            ->whereIn('courier_return_id', CourierReturn::query()
+                ->where('order_id', $order->id)
+                ->where('status', CourierReturnStatus::Received->value)
+                ->when($lastSent !== null, fn ($query) => $query->where('opened_at', '>=', $lastSent))
+                ->select('id'))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($lines as $line) {
+            $units = $line->restocked_quantity + $line->damaged_quantity;
+            $item = $line->orderItem;
+
+            if ($units < 1) {
+                continue;
+            }
+
+            $hold = OrderLineReservation::current($item);
+            $refused = new InvalidArgumentException(__('undelivered.refused.stock_gone', ['sku' => $item->sku]));
+            $key = 'redelivery:'.$order->public_id.':'.$attempt.':'.$line->public_id;
+            $reason = $order->reference.': sent again, attempt '.$attempt.'.';
+
+            if (! $hold instanceof StockReservation) {
+                throw $refused;
+            }
+
+            try {
+                if ($hold->isPartnerSourced()) {
+                    $stock = $hold->partnerStock ?? throw $refused;
+                    $context = fn (string $step) => new MovementContext(reason: $reason, actorId: $actor->id, sourceType: 'stock_reservation', sourceId: $hold->id, idempotencyKey: $key.':'.$step, orderItemId: $item->id);
+
+                    // Set aside for the order first, so what they cost follows it, then sent.
+                    $this->partnerStock->move($stock, StockBucket::Available, StockBucket::Reserved, $units, PartnerStockMovementType::Reservation, $context('held'));
+                    $this->partnerStock->move($stock, StockBucket::Reserved, StockBucket::Processing, $units, PartnerStockMovementType::ReservationCommitted, $context('sent'));
+
+                    continue;
+                }
+
+                if ($hold->isSupplierSourced()) {
+                    $this->vendorLedger->move($hold->supplierStock ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, 'redelivery', reservationId: $hold->id, idempotencyKey: $key, reason: $reason);
+
+                    continue;
+                }
+
+                $this->ledger->move($hold->item ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'order_redelivery',
+                    sourceId: $order->id,
+                    idempotencyKey: $key,
+                ));
+            } catch (InventoryRefused) {
+                throw $refused;
+            }
+        }
     }
 
     /**

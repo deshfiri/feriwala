@@ -8,6 +8,7 @@ return [
         'not_failed' => 'Only an order whose delivery failed, and that was never delivered, can be sent again.',
         'refund_open' => 'A refund for this order is already in progress or done.',
         'attempts_used' => 'All :limit delivery attempts have been used. Refund or cancel the order instead.',
+        'stock_gone' => 'There are not enough units of BPC :sku in stock to send it again. Its parcel came back and was counted into stock, so it goes out from there.',
         'not_online' => 'Only an order paid online can be refunded here.',
         'partner_gateway' => 'This was paid on the Partner\'s own gateway, so the Partner refunds the customer.',
         'not_settled' => 'The payment for this order has not settled, so there is nothing to refund yet.',
