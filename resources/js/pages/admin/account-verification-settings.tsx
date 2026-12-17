@@ -3,7 +3,6 @@ import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import AccountVerificationSettingsController from '@/actions/App/Http/Controllers/Admin/AccountVerificationSettingsController';
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -14,10 +13,8 @@ import { useTranslation } from '@/hooks/use-translation';
 type Props = {
     settings: {
         mobile_verification_required: boolean;
-        kyc_selfie_mode?: string;
         domain_extensions?: string[];
     };
-    selfie_modes?: { value: string; label: string }[];
     can: { manage: boolean };
 };
 
@@ -31,14 +28,11 @@ const parseExtensions = (text: string): string[] =>
 
 /**
  * Onboarding settings (§5.1, D39): whether mobile verification is required,
- * whether KYC asks for a selfie for every partner (or leaves it to each KYC
- * batch), and which domain extensions a partner may choose their preferred
- * domain from. A partner can be given their own selfie setting from their
- * activation review.
+ * and which domain extensions a partner may choose their preferred domain
+ * from. Whether KYC asks for a selfie is set on each KYC batch.
  */
 export default function AccountVerificationSettingsIndex({
     settings,
-    selfie_modes = [],
     can,
 }: Props) {
     const { t } = useTranslation();
@@ -116,75 +110,6 @@ export default function AccountVerificationSettingsIndex({
                                         )}
                                     </p>
                                 )}
-                                <SubmitButton processing={processing}>
-                                    {t('common.actions.save')}
-                                </SubmitButton>
-                            </>
-                        )}
-                    </EditForm>
-                </EditCard>
-
-                <EditCard
-                    title={t('account_verification_settings.selfie.title')}
-                    description={t(
-                        'account_verification_settings.selfie.description',
-                    )}
-                    canEdit={can.manage}
-                    summary={[
-                        {
-                            label: t(
-                                'account_verification_settings.selfie.label',
-                            ),
-                            value:
-                                selfie_modes.find(
-                                    (mode) =>
-                                        mode.value === settings.kyc_selfie_mode,
-                                )?.label ??
-                                t(
-                                    'account_verification_settings.selfie.per_batch',
-                                ),
-                            wide: true,
-                        },
-                    ]}
-                >
-                    <EditForm
-                        {...AccountVerificationSettingsController.update.form()}
-                        options={{ preserveScroll: true }}
-                        className="space-y-4"
-                    >
-                        {({ processing, errors }) => (
-                            <>
-                                {keepMobile}
-                                <FormField
-                                    label={t(
-                                        'account_verification_settings.selfie.label',
-                                    )}
-                                    error={errors.kyc_selfie_mode}
-                                >
-                                    {(props) => (
-                                        <NativeSelect
-                                            {...props}
-                                            name="kyc_selfie_mode"
-                                            defaultValue={
-                                                settings.kyc_selfie_mode ?? ''
-                                            }
-                                        >
-                                            <option value="">
-                                                {t(
-                                                    'account_verification_settings.selfie.per_batch',
-                                                )}
-                                            </option>
-                                            {selfie_modes.map((mode) => (
-                                                <option
-                                                    key={mode.value}
-                                                    value={mode.value}
-                                                >
-                                                    {mode.label}
-                                                </option>
-                                            ))}
-                                        </NativeSelect>
-                                    )}
-                                </FormField>
                                 <SubmitButton processing={processing}>
                                     {t('common.actions.save')}
                                 </SubmitButton>

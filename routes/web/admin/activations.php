@@ -20,9 +20,6 @@ Route::post('activations/{account}/request-resubmission', [ActivationReviewContr
 // Part of a submitted application back to the partner (D39).
 Route::post('activations/{account}/request-correction', [ActivationReviewController::class, 'requestCorrection'])
     ->name('activations.request-correction');
-// This partner's own KYC selfie setting (D39).
-Route::put('activations/{account}/selfie', [ActivationReviewController::class, 'selfie'])
-    ->name('activations.selfie');
 // Staff's manual check of the preferred domain (D39); buys nothing.
 Route::put('activations/{account}/domain-check', [ActivationReviewController::class, 'domainCheck'])
     ->name('activations.domain-check');

@@ -12,6 +12,7 @@ use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
 use App\Domain\Kyc\Queries\ApplicantKycHistory;
+use App\Domain\Kyc\Queries\IssuingCountries;
 use App\Http\Controllers\Controller;
 use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\RedirectResponse;
@@ -44,10 +45,17 @@ class KycController extends Controller
 
         $submission = $openDraft->handle($account);
 
+        // A correction: the round the reviewer sent back holds what they sent
+        // back and what they said. This one is new and has no review yet.
+        $sentBack = $submission->status->isEditable() ? $submission->sentBackRound() : null;
+
         return Inertia::render('onboarding/kyc', [
             // The grouped form, for a round on a batch version (D30); null for
             // one that keeps the earlier flat list below.
-            'batch' => $presenter->present(new PartnerKycRound($submission, $store)),
+            'batch' => $presenter->present(
+                new PartnerKycRound($submission, $store),
+                $sentBack === null ? null : new PartnerKycRound($sentBack, $store),
+            ),
             'submission' => [
                 'id' => $submission->public_id,
                 'status' => $submission->status->value,
@@ -61,7 +69,15 @@ class KycController extends Controller
             ],
             'issuing_countries' => $this->issuingCountries(),
             'requirements' => $requirements->forForm($account, $submission),
-            'feedback' => $submission->reviews()->first()?->user_visible_feedback,
+            'feedback' => ($sentBack ?? $submission)->reviews()->first()?->user_visible_feedback,
+            // Banij asked this trading partner to verify again: what they were
+            // told, and by when. Never the internal reason (§7.3).
+            'verify_again' => $submission->status->isEditable() && $submission->isReverification()
+                ? [
+                    'instructions' => $submission->request_instructions,
+                    'deadline_at' => $submission->deadline_at?->toIso8601String(),
+                ]
+                : null,
         ]);
     }
 
@@ -94,14 +110,11 @@ class KycController extends Controller
     /**
      * Every country, for "which country issued this document?" (D39).
      *
-     * @return array<int, array{value: string, label: string}>
+     * @return list<array{value: string, label: string}>
      */
     protected function issuingCountries(): array
     {
-        return array_values(array_map(
-            fn (array $option) => ['value' => $option['value'], 'label' => preg_replace('/ \(\+\d+\)$/', '', $option['label']) ?? $option['label']],
-            app(InternationalMobile::class)->options(),
-        ));
+        return app(IssuingCountries::class)->options();
     }
 
     /**

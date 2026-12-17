@@ -96,8 +96,9 @@ it('gives a notification somewhere to go only when there is somewhere', function
             // not a task, and a row that looks clickable but goes nowhere is
             // worse than plain text.
             ->where('notifications.0.href', null)
-            // The overdue one has somewhere to go, so it is a link.
-            ->where('notifications.1.href', route('kyc.history')),
+            // The overdue one has somewhere to go, so it is a link: to the
+            // form itself, where what is asked is waiting.
+            ->where('notifications.1.href', route('kyc.create')),
         );
 });
 

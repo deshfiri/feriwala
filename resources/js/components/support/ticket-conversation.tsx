@@ -4,21 +4,31 @@ import {
     FileText,
     Flag,
     History,
-    ImageIcon,
     Lock,
     UserCheck,
     type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Fragment } from 'react';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/use-translation';
-import type { SupportHistoryEntry, SupportMessage } from '@/types/support';
+import type {
+    SupportAttachment,
+    SupportHistoryEntry,
+    SupportMessage,
+} from '@/types/support';
+
+/** Messages from one person this close together read as one turn: one name, one picture. */
+const SAME_TURN_MS = 5 * 60 * 1000;
 
 /**
  * A ticket as one chronological conversation: messages and the history of
- * what happened to it, interleaved by time. What is passed in is already what
- * the reader may see — the server never sends a partner an internal note.
+ * what happened to it, interleaved by time, under a heading for each day. What
+ * is passed in is already what the reader may see — the server never sends a
+ * partner an internal note.
+ *
+ * Bringing the newest message into view is the page's work
+ * ({@see TicketWorkspace}), as it knows where the reader is.
  */
 export default function TicketConversation({
     messages,
@@ -33,25 +43,16 @@ export default function TicketConversation({
 }) {
     const { t, locale } = useTranslation();
     const ago = useAgo();
-    // A message arriving while the ticket is open is brought into view; the
-    // page itself opens where it always has.
-    const end = useRef<HTMLSpanElement>(null);
-    const seen = useRef(messages.length);
-
-    useEffect(() => {
-        if (messages.length > seen.current) {
-            end.current?.scrollIntoView?.({
-                behavior: 'smooth',
-                block: 'nearest',
-            });
-        }
-        seen.current = messages.length;
-    }, [messages.length]);
 
     const when = (iso: string) =>
         new Date(iso).toLocaleString(locale, {
             dateStyle: 'medium',
             timeStyle: 'short',
+        });
+    const clock = (iso: string) =>
+        new Date(iso).toLocaleTimeString(locale, {
+            hour: 'numeric',
+            minute: '2-digit',
         });
 
     const items = [
@@ -69,164 +70,231 @@ export default function TicketConversation({
     ].sort((a, b) => a.at.localeCompare(b.at));
 
     return (
-        <ol className="grid gap-5" aria-label={t('support.conversation')}>
+        <ol className="grid gap-1" aria-label={t('support.conversation')}>
             {olderMessages > 0 && (
-                <li className="text-muted-foreground text-center text-xs">
+                <li className="text-muted-foreground pb-3 text-center text-xs">
                     {t('support.older_messages', {
                         count: String(olderMessages),
                     })}
                 </li>
             )}
-            {items.map((item) => {
+            {items.map((item, position) => {
+                const previous = items[position - 1];
+                const newDay =
+                    previous === undefined ||
+                    dayOf(previous.at) !== dayOf(item.at);
+                const day = newDay ? (
+                    <li
+                        className="flex items-center gap-3 py-3"
+                        data-test="ticket-day"
+                    >
+                        <span className="bg-border h-px flex-1" />
+                        <span className="text-muted-foreground text-xs font-medium">
+                            {dayLabel(item.at, locale, t)}
+                        </span>
+                        <span className="bg-border h-px flex-1" />
+                    </li>
+                ) : null;
+
                 if (item.kind === 'history') {
                     const Icon = HISTORY_ICONS[item.entry.type] ?? History;
 
                     return (
-                        <li
-                            key={`h-${item.index}`}
-                            className="flex items-center gap-3"
-                        >
-                            <span className="bg-border h-px flex-1" />
-                            <span className="text-muted-foreground bg-muted/60 inline-flex max-w-[80%] flex-wrap items-center justify-center gap-x-1.5 rounded-full px-3 py-1 text-center text-xs">
-                                <Icon
-                                    className="size-3.5 shrink-0"
-                                    aria-hidden
-                                />
-                                {historyLine(item.entry, viewer, t)}
-                                <span aria-hidden>·</span>
-                                <time dateTime={item.at} title={when(item.at)}>
-                                    {ago(item.at)}
-                                </time>
-                                {item.entry.reason && (
-                                    <span className="basis-full italic">
-                                        “{item.entry.reason}”
-                                    </span>
-                                )}
-                            </span>
-                            <span className="bg-border h-px flex-1" />
-                        </li>
+                        <Fragment key={`h-${item.index}`}>
+                            {day}
+                            <li className="flex justify-center py-2">
+                                <span className="text-muted-foreground bg-muted/60 inline-flex max-w-[90%] flex-wrap items-center justify-center gap-x-1.5 rounded-full px-3 py-1 text-center text-xs">
+                                    <Icon
+                                        className="size-3.5 shrink-0"
+                                        aria-hidden
+                                    />
+                                    {historyLine(item.entry, viewer, t)}
+                                    <span aria-hidden>·</span>
+                                    <time
+                                        dateTime={item.at}
+                                        title={when(item.at)}
+                                    >
+                                        {ago(item.at)}
+                                    </time>
+                                    {item.entry.reason && (
+                                        <span className="basis-full italic">
+                                            “{item.entry.reason}”
+                                        </span>
+                                    )}
+                                </span>
+                            </li>
+                        </Fragment>
                     );
                 }
 
                 const message = item.message;
-                const own = ownSide(message, viewer);
+                const own = message.from === viewer;
                 const staff = message.from === 'staff';
+                const before =
+                    previous?.kind === 'message' && !newDay
+                        ? previous.message
+                        : null;
+                // A second message straight after the first, from the same person, in the same kind.
+                const continues =
+                    before !== null &&
+                    before.author === message.author &&
+                    before.internal === message.internal &&
+                    Date.parse(message.created_at) -
+                        Date.parse(before.created_at) <
+                        SAME_TURN_MS;
+                const images = message.attachments.filter((file) =>
+                    file.mime_type.startsWith('image/'),
+                );
+                const others = message.attachments.filter(
+                    (file) => !file.mime_type.startsWith('image/'),
+                );
 
                 return (
-                    <li
-                        key={message.id}
-                        className={cn(
-                            'flex items-end gap-2.5',
-                            own && 'flex-row-reverse',
-                        )}
-                    >
-                        <PersonAvatar
-                            name={message.author}
-                            staff={staff}
-                            className="mb-5"
-                        />
-                        <div
+                    <Fragment key={message.id}>
+                        {day}
+                        <li
                             className={cn(
-                                'grid max-w-[85%] min-w-0 gap-1',
-                                own && 'justify-items-end',
+                                'flex items-start gap-2.5',
+                                own && 'flex-row-reverse',
+                                continues ? 'pt-0.5' : 'pt-3',
                             )}
+                            data-test="ticket-message"
                         >
-                            <header
+                            {continues ? (
+                                <span className="w-8 shrink-0" aria-hidden />
+                            ) : (
+                                <PersonAvatar
+                                    name={message.author}
+                                    staff={staff}
+                                />
+                            )}
+                            <div
                                 className={cn(
-                                    'flex flex-wrap items-center gap-x-2 text-xs',
-                                    own && 'justify-end',
+                                    'grid max-w-[min(85%,42rem)] min-w-0 gap-1',
+                                    own && 'justify-items-end',
                                 )}
                             >
-                                <span className="font-medium">
-                                    {message.author}
-                                </span>
-                                {(staff || viewer === 'staff') && (
-                                    <span className="text-muted-foreground">
-                                        {staff
-                                            ? t('support.from_banij')
-                                            : t('support.from_partner')}
-                                    </span>
-                                )}
-                                {message.internal && (
-                                    <span className="text-warning inline-flex items-center gap-1 font-medium">
-                                        <Lock className="size-3" aria-hidden />
-                                        {t('support.internal_note')}
-                                    </span>
-                                )}
-                            </header>
-                            <article
-                                className={cn(
-                                    'rounded-2xl border px-4 py-3 text-sm shadow-xs',
-                                    own ? 'rounded-br-md' : 'rounded-bl-md',
-                                    message.internal
-                                        ? 'border-warning/40 bg-warning-subtle border-dashed'
-                                        : own
-                                          ? 'bg-brand-subtle border-brand/20'
-                                          : 'bg-card',
-                                )}
-                            >
-                                {message.body !== '' && (
-                                    <p className="break-words whitespace-pre-wrap">
-                                        {message.body}
-                                    </p>
-                                )}
-                                {message.attachments.length > 0 && (
-                                    <ul
+                                {!continues && (
+                                    <header
                                         className={cn(
-                                            'flex flex-wrap gap-2',
-                                            message.body !== '' && 'mt-3',
+                                            'flex flex-wrap items-baseline gap-x-2 text-xs',
+                                            own && 'justify-end',
                                         )}
                                     >
-                                        {message.attachments.map((file) => (
-                                            <li key={file.id}>
-                                                <a
-                                                    href={file.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="bg-background hover:bg-accent inline-flex max-w-64 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors"
-                                                >
-                                                    {file.mime_type.startsWith(
-                                                        'image/',
-                                                    ) ? (
-                                                        <ImageIcon
-                                                            className="text-muted-foreground size-4 shrink-0"
-                                                            aria-hidden
-                                                        />
-                                                    ) : (
-                                                        <FileText
-                                                            className="text-muted-foreground size-4 shrink-0"
-                                                            aria-hidden
-                                                        />
-                                                    )}
-                                                    <span className="truncate font-medium">
-                                                        {file.name}
-                                                    </span>
-                                                    <span className="text-muted-foreground shrink-0">
-                                                        {formatSize(
-                                                            file.size_bytes,
-                                                        )}
-                                                    </span>
-                                                </a>
-                                            </li>
-                                        ))}
-                                    </ul>
+                                        <span className="font-medium">
+                                            {message.author}
+                                        </span>
+                                        {(staff || viewer === 'staff') && (
+                                            <span className="text-muted-foreground">
+                                                {staff
+                                                    ? t('support.from_banij')
+                                                    : t('support.from_partner')}
+                                            </span>
+                                        )}
+                                        {message.internal && (
+                                            <span className="text-warning inline-flex items-center gap-1 font-medium">
+                                                <Lock
+                                                    className="size-3"
+                                                    aria-hidden
+                                                />
+                                                {t('support.internal_note')}
+                                            </span>
+                                        )}
+                                    </header>
                                 )}
-                            </article>
-                            <time
-                                dateTime={message.created_at}
-                                title={when(message.created_at)}
-                                className="text-muted-foreground px-1 text-[11px]"
-                            >
-                                {when(message.created_at)}
-                            </time>
-                        </div>
-                    </li>
+                                <article
+                                    className={cn(
+                                        'rounded-2xl border px-3.5 py-2.5 text-sm',
+                                        own ? 'rounded-tr-md' : 'rounded-tl-md',
+                                        message.internal
+                                            ? 'border-warning/40 bg-warning-subtle border-dashed'
+                                            : own
+                                              ? 'bg-brand-subtle border-brand/20'
+                                              : 'bg-muted/50',
+                                    )}
+                                >
+                                    {message.body !== '' && (
+                                        <p className="break-words whitespace-pre-wrap">
+                                            {message.body}
+                                        </p>
+                                    )}
+                                    {images.length > 0 && (
+                                        <ul
+                                            className={cn(
+                                                'flex flex-wrap gap-2',
+                                                message.body !== '' && 'mt-2.5',
+                                            )}
+                                        >
+                                            {images.map((file) => (
+                                                <li key={file.id}>
+                                                    <a
+                                                        href={file.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="focus-visible:ring-ring block overflow-hidden rounded-lg border focus-visible:ring-2 focus-visible:outline-none"
+                                                        title={file.name}
+                                                    >
+                                                        <img
+                                                            src={file.url}
+                                                            alt={file.name}
+                                                            loading="lazy"
+                                                            className="bg-background h-32 max-w-56 object-cover sm:h-36"
+                                                        />
+                                                    </a>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                    {others.length > 0 && (
+                                        <ul
+                                            className={cn(
+                                                'flex flex-wrap gap-2',
+                                                (message.body !== '' ||
+                                                    images.length > 0) &&
+                                                    'mt-2.5',
+                                            )}
+                                        >
+                                            {others.map((file) => (
+                                                <li key={file.id}>
+                                                    <FileChip file={file} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </article>
+                                <time
+                                    dateTime={message.created_at}
+                                    title={when(message.created_at)}
+                                    className="text-muted-foreground px-1 text-[11px]"
+                                >
+                                    {clock(message.created_at)}
+                                </time>
+                            </div>
+                        </li>
+                    </Fragment>
                 );
             })}
-            <li aria-hidden="true" className="h-0">
-                <span ref={end} />
-            </li>
         </ol>
+    );
+}
+
+function FileChip({ file }: { file: SupportAttachment }) {
+    return (
+        <a
+            href={file.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-background hover:bg-accent inline-flex max-w-64 items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors"
+        >
+            <FileText
+                className="text-muted-foreground size-4 shrink-0"
+                aria-hidden
+            />
+            <span className="truncate font-medium">{file.name}</span>
+            <span className="text-muted-foreground shrink-0">
+                {formatSize(file.size_bytes)}
+            </span>
+        </a>
     );
 }
 
@@ -237,8 +305,39 @@ const HISTORY_ICONS: Record<SupportHistoryEntry['type'], LucideIcon> = {
     priority: Flag,
 };
 
-function ownSide(message: SupportMessage, viewer: 'partner' | 'staff') {
-    return message.from === viewer;
+/** The reader's own calendar day of a moment, for grouping. */
+function dayOf(iso: string): string {
+    const date = new Date(iso);
+
+    return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function dayLabel(
+    iso: string,
+    locale: string,
+    t: (key: string, replace?: Record<string, string>) => string,
+): string {
+    const date = new Date(iso);
+    const today = new Date();
+    const yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+
+    if (dayOf(iso) === dayOf(today.toISOString())) {
+        return t('support.day_today');
+    }
+
+    if (dayOf(iso) === dayOf(yesterday.toISOString())) {
+        return t('support.day_yesterday');
+    }
+
+    return date.toLocaleDateString(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        ...(date.getFullYear() === today.getFullYear()
+            ? {}
+            : { year: 'numeric' }),
+    });
 }
 
 function historyLine(

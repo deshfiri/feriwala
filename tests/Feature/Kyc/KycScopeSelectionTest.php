@@ -1,8 +1,10 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Models\KycBatchScope;
 use App\Domain\Kyc\Models\KycDocumentType;
-use App\Domain\Kyc\Models\KycDocumentTypeScope;
 use App\Domain\Package\Models\Package;
 use App\Support\Localization\Countries;
 use App\Support\Money\Currency;
@@ -12,7 +14,8 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * What a scope rule may name (§7.2).
+ * What a scope rule may name (§7.2): a KYC batch's rules saying who it is
+ * asked of, as the batch builder saves them.
  *
  * Neither dimension is free text. A slug resolving to no package, or a code
  * that is not a country we serve, produces a rule that looks configured and
@@ -38,22 +41,26 @@ function scopeTestPackage(string $name = 'Enterprise'): Package
 }
 
 /**
- * @param  array<int, array<string, mixed>>  $scopes
+ * A new batch's details, with the rules saying who it is asked of.
+ *
+ * @param  array<int, array<string, mixed>>  $rules
  * @return array<string, mixed>
  */
-function scopeTestPayload(array $scopes = []): array
+function scopeTestPayload(array $rules = []): array
 {
     return [
-        'key' => 'trade_licence',
         'name' => 'Trade licence',
-        'is_required' => '1',
-        'is_active' => '1',
-        'requires_file' => '1',
-        'requires_value' => '0',
-        'accepted_mime_types' => ['application/pdf'],
-        'max_size_kb' => 2048,
-        'scopes' => $scopes,
+        'audience' => 'account',
+        'selfie_mode' => 'disabled',
+        'selfie_allows_upload' => '0',
+        'rules' => $rules,
     ];
+}
+
+/** Whether the batch the payload above names was saved. */
+function scopeTestBatchSaved(): bool
+{
+    return KycBatch::query()->where('name', 'Trade licence')->exists();
 }
 
 describe('package scoping', function () {
@@ -61,13 +68,13 @@ describe('package scoping', function () {
         $package = scopeTestPackage();
 
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
-                ['package' => $package->public_id, 'country' => null, 'is_required' => '1'],
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
+                ['package' => $package->public_id, 'country' => null],
             ]))
             ->assertSessionHasNoErrors();
 
-        expect(KycDocumentTypeScope::query()->where('package_public_id', $package->public_id)->exists())
+        expect(KycBatchScope::query()->where('package_public_id', $package->public_id)->exists())
             ->toBeTrue();
     });
 
@@ -93,25 +100,24 @@ describe('package scoping', function () {
         scopeTestPackage();
 
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => '01NOTAREALPACKAGEID000000', 'country' => null],
             ]))
-            ->assertSessionHasErrors('scopes.0.package');
+            ->assertSessionHasErrors('rules.0.package');
 
-        expect(KycDocumentType::query()->where('key', 'trade_licence')->exists())
-            ->toBeFalse();
+        expect(scopeTestBatchSaved())->toBeFalse();
     });
 
     it('refuses any package rule while no packages exist', function () {
-        // P1-32 has not been built. Nothing resolves, so nothing is accepted —
-        // rather than storing a rule that will orphan the moment it is read.
+        // With no packages nothing resolves, so nothing is accepted — rather
+        // than storing a rule that will orphan the moment it is read.
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => 'anything', 'country' => null],
             ]))
-            ->assertSessionHasErrors('scopes.0.package');
+            ->assertSessionHasErrors('rules.0.package');
     });
 
     it('refuses an id belonging to an archived package', function () {
@@ -120,11 +126,11 @@ describe('package scoping', function () {
         $package->delete();
 
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => $package->public_id, 'country' => null],
             ]))
-            ->assertSessionHasErrors('scopes.0.package');
+            ->assertSessionHasErrors('rules.0.package');
     });
 
     it('leaves no orphaned package rules behind', function () {
@@ -132,11 +138,11 @@ describe('package scoping', function () {
         $package = scopeTestPackage();
 
         $this->actingAs($this->admin)
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => $package->public_id, 'country' => null],
             ]));
 
-        $orphans = KycDocumentTypeScope::query()
+        $orphans = KycBatchScope::query()
             ->whereNotNull('package_public_id')
             ->whereNotIn('package_public_id', Package::query()->pluck('public_id'))
             ->count();
@@ -148,32 +154,32 @@ describe('package scoping', function () {
 describe('country scoping', function () {
     it('accepts a supported country, however it was typed', function () {
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => null, 'country' => 'bd'],
             ]))
             ->assertSessionHasNoErrors();
 
-        expect(KycDocumentTypeScope::query()->first()->country_code)->toBe('BD');
+        expect(KycBatchScope::query()->first()->country_code)->toBe('BD');
     });
 
     it('refuses a code that is not a country we serve', function () {
         // "Bangladsh" looks configured and matches nobody.
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => null, 'country' => 'ZZ'],
             ]))
-            ->assertSessionHasErrors('scopes.0.country');
+            ->assertSessionHasErrors('rules.0.country');
     });
 
     it('still refuses a rule naming neither dimension', function () {
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => null, 'country' => null],
             ]))
-            ->assertSessionHasErrors('scopes.0.package');
+            ->assertSessionHasErrors('rules.0.package');
     });
 });
 
@@ -231,11 +237,11 @@ describe('retiring a market', function () {
     it('refuses a new scope rule naming a retired market', function () {
         // Nothing new is scoped there…
         $this->actingAs($this->admin)
-            ->from(route('admin.kyc.document-types.index'))
-            ->post(route('admin.kyc.document-types.store'), scopeTestPayload([
+            ->from(route('admin.kyc.batch-builder.index'))
+            ->post(route('admin.kyc.batch-builder.store'), scopeTestPayload([
                 ['package' => null, 'country' => 'LK'],
             ]))
-            ->assertSessionHasErrors('scopes.0.country');
+            ->assertSessionHasErrors('rules.0.country');
     });
 
     it('leaves a rule written before the market closed working', function () {
@@ -247,13 +253,16 @@ describe('retiring a market', function () {
     });
 });
 
-describe('what the screen is given', function () {
+describe('what the batch builder is given', function () {
+    beforeEach(function () {
+        $this->batch = KycBatch::create(['key' => 'identity', 'name' => 'Identity', 'audience' => KycAudience::Account]);
+    });
+
     it('sends an empty package list while none exist', function () {
-        // The screen reads this as "P1-32 is not built" and shows the
-        // dependency note instead of a control.
+        // Nothing to pick, so a package rule cannot be offered.
         $this->actingAs($this->admin)
-            ->get(route('admin.kyc.document-types.index'))
-            ->assertInertia(fn (Assert $page) => $page->has('packages', 0));
+            ->get(route('admin.kyc.batch-builder.edit', $this->batch))
+            ->assertInertia(fn (Assert $page) => $page->has('options.packages', 0));
     });
 
     it('sends the packages keyed by their immutable id', function () {
@@ -261,20 +270,20 @@ describe('what the screen is given', function () {
         $growth = scopeTestPackage('Growth');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.kyc.document-types.index'))
+            ->get(route('admin.kyc.batch-builder.edit', $this->batch))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('packages', 2)
-                ->where('packages.0.label', 'Growth')
-                ->where('packages.0.value', $growth->public_id),
+                ->has('options.packages', 2)
+                ->where('options.packages.0.label', 'Growth')
+                ->where('options.packages.0.value', $growth->public_id),
             );
     });
 
     it('sends the countries a rule may name', function () {
         $this->actingAs($this->admin)
-            ->get(route('admin.kyc.document-types.index'))
+            ->get(route('admin.kyc.batch-builder.edit', $this->batch))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('countries.0.value', 'BD')
-                ->has('countries', count(app(Countries::class)->codes())),
+                ->where('options.countries.0.value', 'BD')
+                ->has('options.countries', count(app(Countries::class)->codes())),
             );
     });
 });

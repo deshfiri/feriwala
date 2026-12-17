@@ -961,10 +961,10 @@ return [
 
     'kyc_preview' => [
         'title' => 'KYC this Vendor will be asked for',
-        'description' => 'Follows the business type and country you choose. Change what is asked under Admin → KYC batches.',
+        'description' => 'Follows the business type and country you choose. Change what is asked under Admin → Verification requirements.',
         'by_rule' => 'Chosen by a business-type or country rule',
         'by_default' => 'Default Vendor KYC',
-        'none' => 'No KYC batch applies yet: the Vendor gets the older document list. Make a batch the Vendor default under Admin → KYC batches.',
+        'none' => 'No requirement set applies yet: the Vendor gets the older document list. Make a requirement set the Vendor default under Admin → Verification requirements.',
         'failed' => 'Could not load the KYC requirements. They are still applied when the account is created.',
         'any' => 'Any one of these.',
         'min' => 'At least :count of these.',

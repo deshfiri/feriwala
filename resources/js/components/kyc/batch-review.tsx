@@ -3,22 +3,32 @@ import {
     Camera,
     Check,
     CheckCheck,
-    ExternalLink,
+    Eye,
     FileText,
+    Hash,
+    ImageIcon,
     Lock,
     X,
 } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import {
+    createContext,
+    useContext,
+    useId,
+    useState,
+    type ReactNode,
+} from 'react';
+import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import Textarea from '@/components/forms/textarea';
 import { useTranslation } from '@/hooks/use-translation';
 import type {
     KycBatchEvidence,
     KycBatchForReview,
     KycBatchGroup,
-    KycBatchOption,
     KycBatchSlot,
 } from '@/types';
 
@@ -56,8 +66,8 @@ const formatSize = (bytes: number): string =>
     bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
 
 /**
- * A round on a KYC batch as a reviewer works it (D30): group by group, slot by
- * slot, each piece of evidence accepted or sent back with the instruction the
+ * A round on a KYC batch as a reviewer works it (D30): group by group, document
+ * by document, each accepted or sent back as a whole with the instruction the
  * applicant will read.
  *
  * Nothing here decides anything. Whether a group is satisfied, what stands in the
@@ -227,16 +237,21 @@ export default function BatchReview({
                                     )}
                                 />
                             }
+                            contentClassName="p-0"
                         >
-                            <SlotReview
-                                requirement={batch.selfie.requirement}
-                                slot={batch.selfie.slot}
-                                canJudge={review.can_judge}
-                                canOpen={review.can_open_documents}
-                                busy={busy}
-                                send={send}
-                                documentUrl={documentUrl}
-                            />
+                            <div>
+                                <DocumentReview
+                                    requirement={batch.selfie.requirement}
+                                    name={t('kyc.review_ui.selfie')}
+                                    heading={false}
+                                    slots={[batch.selfie.slot]}
+                                    canJudge={review.can_judge}
+                                    canOpen={review.can_open_documents}
+                                    busy={busy}
+                                    send={send}
+                                    documentUrl={documentUrl}
+                                />
+                            </div>
                         </SectionCard>
                     )}
                 </div>
@@ -304,6 +319,15 @@ function ReviewGroup({
                 ? t('kyc.batch_form.all_required_some')
                 : t('kyc.batch_form.all_required');
 
+    // In a choosing group, what the applicant did not choose does not count:
+    // named in one line, not drawn as empty boxes to read past.
+    const shown = group.options.filter(
+        (option) => !group.choose || option.chosen,
+    );
+    const skipped = group.options.filter(
+        (option) => group.choose && !option.chosen,
+    );
+
     return (
         <SectionCard
             title={group.name}
@@ -321,13 +345,16 @@ function ReviewGroup({
                     }
                 />
             }
+            contentClassName="p-0"
         >
-            <div className="space-y-4">
-                {group.options.map((option) => (
-                    <ReviewOption
+            <div className="divide-y" data-test="kyc-review-group">
+                {shown.map((option) => (
+                    <DocumentReview
                         key={option.key}
-                        group={group}
-                        option={option}
+                        requirement={option.key}
+                        name={option.name}
+                        slots={option.slots}
+                        heading={shown.length > 1 || group.choose}
                         canJudge={canJudge}
                         canOpen={canOpen}
                         busy={busy}
@@ -335,22 +362,73 @@ function ReviewGroup({
                         documentUrl={documentUrl}
                     />
                 ))}
+                {shown.length === 0 && (
+                    <p className="text-muted-foreground px-4 py-4 text-sm sm:px-5">
+                        {t('kyc.review_ui.nothing_given')}
+                    </p>
+                )}
+                {skipped.length > 0 && (
+                    <p
+                        className="text-muted-foreground bg-muted/30 px-4 py-2.5 text-xs sm:px-5"
+                        data-test="kyc-review-not-chosen"
+                    >
+                        {t('kyc.review_ui.not_chosen_list', {
+                            options: skipped
+                                .map((option) => option.name)
+                                .join(', '),
+                        })}
+                    </p>
+                )}
             </div>
         </SectionCard>
     );
 }
 
-function ReviewOption({
-    group,
-    option,
+/** One piece of a document as it was given: what the verdict is sent about. */
+type Given = { requirement: string; slot: string; current: KycBatchEvidence };
+
+/**
+ * Where a document stands as one thing: sent back if any side is, accepted once
+ * every side is, otherwise waiting. Null when nothing was given.
+ */
+function documentVerdict(
+    given: Given[],
+): 'accepted' | 'rejected' | 'pending' | null {
+    if (given.length === 0) {
+        return null;
+    }
+
+    if (given.some((item) => item.current.verdict === 'rejected')) {
+        return 'rejected';
+    }
+
+    return given.every((item) => item.current.verdict === 'accepted')
+        ? 'accepted'
+        : 'pending';
+}
+
+/**
+ * One document under review: its name, where it stands, and one Accept and one
+ * Send back for the whole of it. A National ID's front and back are one
+ * document: sending either back sends both back, with one note (Project
+ * Owner, 2026-12-17). Each side is still opened on its own.
+ */
+function DocumentReview({
+    requirement,
+    name,
+    heading,
+    slots,
     canJudge,
     canOpen,
     busy,
     send,
     documentUrl,
 }: {
-    group: KycBatchGroup;
-    option: KycBatchOption;
+    requirement: string;
+    name: string;
+    /** Its name over its items: off where the card's title already says it. */
+    heading: boolean;
+    slots: KycBatchSlot[];
     canJudge: boolean;
     canOpen: boolean;
     busy: boolean;
@@ -358,52 +436,127 @@ function ReviewOption({
     documentUrl: (documentId: string) => string;
 }) {
     const { t } = useTranslation();
-    // An option the applicant did not choose in an "any one" group is shown, but
-    // quietly: it does not count towards the group.
-    const notChosen = group.choose && !option.chosen;
+    const withDetails = useContext(DetailsContext);
+    const [showDetails, setShowDetails] = useState(false);
+    const [expiresOn, setExpiresOn] = useState('');
+    const [internalNote, setInternalNote] = useState('');
+    const given: Given[] = slots.flatMap((slot) =>
+        slot.current
+            ? [{ requirement, slot: slot.key, current: slot.current }]
+            : [],
+    );
+    const verdict = documentVerdict(given);
+    const notes = [
+        ...new Set(
+            given
+                .filter((item) => item.current.verdict === 'rejected')
+                .map((item) => item.current.note?.trim())
+                .filter((note): note is string => Boolean(note)),
+        ),
+    ];
+    const details = withDetails
+        ? {
+              ...(expiresOn ? { expires_on: expiresOn } : {}),
+              ...(internalNote.trim() ? { internal_note: internalNote } : {}),
+          }
+        : {};
+    const tomorrow = new Date(Date.now() + 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+    const judge = (onDone?: () => void) =>
+        canJudge && given.length > 0 ? (
+            <VerdictButtons
+                given={given}
+                busy={busy}
+                send={send}
+                details={details}
+                onDone={onDone}
+            />
+        ) : null;
 
     return (
         <div
-            className={
-                notChosen
-                    ? 'rounded-lg border border-dashed p-3 opacity-70'
-                    : 'rounded-lg border p-3'
-            }
+            className="space-y-3 px-4 py-4 sm:px-5"
+            data-test="kyc-review-document"
         >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">{option.name}</h3>
-
-                {notChosen ? (
-                    <StatusPill
-                        tone="neutral"
-                        label={t('kyc.review_ui.not_chosen')}
-                    />
-                ) : (
-                    <StatusPill
-                        tone={option.complete ? 'success' : 'neutral'}
-                        label={t('kyc.batch_form.items', {
-                            provided: option.provided,
-                            total: option.total,
-                        })}
-                    />
-                )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    {heading && (
+                        <h3 className="text-sm font-semibold">{name}</h3>
+                    )}
+                    <VerdictPill verdict={verdict} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:flex-1">
+                    {judge()}
+                </div>
             </div>
 
-            <ul className="divide-border divide-y">
-                {option.slots.map((slot) => (
-                    <li key={slot.key} className="py-3 first:pt-0 last:pb-0">
+            {verdict === 'rejected' && notes.length > 0 && (
+                <p className="text-warning bg-warning-subtle rounded-md px-2.5 py-1.5 text-xs">
+                    {notes.join(' · ')}
+                </p>
+            )}
+
+            <ul className="divide-border divide-y rounded-lg border">
+                {slots.map((slot) => (
+                    <li key={slot.key} className="px-3 py-2.5">
                         <SlotReview
-                            requirement={option.key}
+                            requirement={requirement}
+                            context={name}
                             slot={slot}
-                            canJudge={canJudge && !notChosen}
                             canOpen={canOpen}
-                            busy={busy}
-                            send={send}
+                            badge={<VerdictPill verdict={verdict} />}
+                            judge={judge}
                             documentUrl={documentUrl}
                         />
                     </li>
                 ))}
             </ul>
+
+            {/* A Vendor's document can carry an expiry date and a staff note: asked
+                for when wanted, not as two empty fields under every document. */}
+            {withDetails &&
+                canJudge &&
+                given.length > 0 &&
+                (showDetails ? (
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <label className="grid gap-1 text-xs">
+                            <span className="font-medium">
+                                {t('supplier.documents.expires_on')}
+                            </span>
+                            <Input
+                                type="date"
+                                min={tomorrow}
+                                value={expiresOn}
+                                onChange={(event) =>
+                                    setExpiresOn(event.target.value)
+                                }
+                            />
+                        </label>
+                        <label className="grid gap-1 text-xs">
+                            <span className="font-medium">
+                                {t('supplier.documents.internal_note')}
+                            </span>
+                            <Input
+                                type="text"
+                                maxLength={1000}
+                                value={internalNote}
+                                onChange={(event) =>
+                                    setInternalNote(event.target.value)
+                                }
+                            />
+                        </label>
+                    </div>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setShowDetails(true)}
+                        className="text-brand text-xs font-medium underline-offset-4 hover:underline"
+                        data-test="kyc-review-add-details"
+                    >
+                        {t('kyc.review_ui.add_details')}
+                    </button>
+                ))}
         </div>
     );
 }
@@ -479,275 +632,291 @@ function ValueView({
     );
 }
 
+/**
+ * One side of a document (a front, a back, a typed number): what was given and
+ * the way into it. Nothing is fetched until it is opened. The verdict is the
+ * document's, so it is given once, above; the viewer offers it again under the
+ * picture.
+ */
 function SlotReview({
     requirement,
+    context,
     slot,
-    canJudge,
     canOpen,
-    busy,
-    send,
+    badge,
+    judge,
     documentUrl,
 }: {
     requirement: string;
+    /** The document it belongs to, for the viewer's heading. */
+    context?: string;
     slot: KycBatchSlot;
-    canJudge: boolean;
     canOpen: boolean;
-    busy: boolean;
-    send: (verdicts: Verdict[], onDone?: () => void) => void;
+    /** Where the document stands, in the viewer's heading. */
+    badge: ReactNode;
+    /** The document's Accept and Send back, for under the picture. */
+    judge: (onDone?: () => void) => ReactNode;
     documentUrl: (documentId: string) => string;
 }) {
     const { t } = useTranslation();
-    const [rejecting, setRejecting] = useState(false);
-    const [note, setNote] = useState('');
-    const withDetails = useContext(DetailsContext);
-    const [expiresOn, setExpiresOn] = useState('');
-    const [internalNote, setInternalNote] = useState('');
+    const [viewing, setViewing] = useState(false);
     const current = slot.current;
-    const noteId = `reject-note-${requirement}-${slot.key}`;
-    const details = withDetails
-        ? {
-              ...(expiresOn ? { expires_on: expiresOn } : {}),
-              ...(internalNote.trim() ? { internal_note: internalNote } : {}),
-          }
-        : {};
-    const tomorrow = new Date(Date.now() + 86_400_000)
-        .toISOString()
-        .slice(0, 10);
+    const opens = current?.kind === 'file' && canOpen && current.document;
 
     return (
-        <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium">{slot.label}</p>
-                {!slot.required && (
-                    <span className="text-muted-foreground text-xs">
-                        {t('kyc.batch_form.optional')}
-                    </span>
-                )}
-                {current?.verdict === 'accepted' && (
-                    <StatusPill
-                        tone="success"
-                        label={t('kyc.review_ui.accepted')}
-                    />
-                )}
-                {current?.verdict === 'rejected' && (
-                    <StatusPill
-                        tone="danger"
-                        label={t('kyc.review_ui.rejected')}
-                    />
-                )}
-                {current && current.verdict === null && (
-                    <StatusPill
-                        tone="warning"
-                        label={t('kyc.review_ui.pending')}
+        <div
+            className="flex flex-wrap items-center gap-x-3 gap-y-2"
+            data-test="kyc-review-item"
+        >
+            {opens ? (
+                <button
+                    type="button"
+                    onClick={() => setViewing(true)}
+                    className="bg-muted text-muted-foreground hover:text-foreground hover:border-brand/50 focus-visible:ring-ring grid size-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                    aria-label={`${t('kyc.detail.view')}: ${slot.label}`}
+                >
+                    {current.image ? (
+                        <ImageIcon className="size-5" aria-hidden="true" />
+                    ) : (
+                        <FileText className="size-5" aria-hidden="true" />
+                    )}
+                </button>
+            ) : (
+                <span className="bg-muted text-muted-foreground grid size-10 shrink-0 place-items-center rounded-lg border">
+                    {current?.kind === 'value' ? (
+                        <Hash className="size-5" aria-hidden="true" />
+                    ) : current?.kind === 'file' ? (
+                        <Lock className="size-4" aria-hidden="true" />
+                    ) : (
+                        <FileText
+                            className="size-5 opacity-50"
+                            aria-hidden="true"
+                        />
+                    )}
+                </span>
+            )}
+
+            <div className="min-w-0 flex-1 basis-40">
+                <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                    {slot.label}
+                    {!slot.required && (
+                        <span className="text-muted-foreground text-xs font-normal">
+                            {t('kyc.batch_form.optional')}
+                        </span>
+                    )}
+                </p>
+
+                {current === null ? (
+                    <p className="text-muted-foreground text-xs">
+                        {t('kyc.review_ui.nothing_given')}
+                    </p>
+                ) : current.kind === 'file' ? (
+                    <p className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-2 text-xs tabular-nums">
+                        <span className="min-w-0 truncate">{current.name}</span>
+                        {current.size_bytes !== null && (
+                            <span>{formatSize(current.size_bytes)}</span>
+                        )}
+                        {current.live && (
+                            <span className="inline-flex items-center gap-1">
+                                <Camera className="size-3" aria-hidden="true" />
+                                {t('kyc.batch_form.live_badge')}
+                            </span>
+                        )}
+                        {!canOpen && (
+                            <span className="inline-flex items-center gap-1">
+                                <Lock className="size-3" aria-hidden="true" />
+                                {t('kyc.detail.documents_hidden')}
+                            </span>
+                        )}
+                    </p>
+                ) : (
+                    <ValueView
+                        requirement={requirement}
+                        slot={slot.key}
+                        preview={
+                            current.value_preview ?? t('kyc.review_ui.declared')
+                        }
+                        typed={slot.evidence === 'value'}
                     />
                 )}
             </div>
 
-            {current === null ? (
-                <p className="text-muted-foreground text-xs">
-                    {t('kyc.review_ui.nothing_given')}
-                </p>
-            ) : (
-                <div className="flex flex-wrap items-center gap-3">
-                    {current.kind === 'file' ? (
-                        <>
-                            <FileText
-                                className="text-muted-foreground size-4 shrink-0"
-                                aria-hidden="true"
-                            />
-                            <div className="min-w-0 flex-1">
-                                <p className="truncate text-sm">
-                                    {current.name}
-                                </p>
-                                <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs tabular-nums">
-                                    {current.size_bytes !== null &&
-                                        formatSize(current.size_bytes)}
-                                    {current.live && (
-                                        <span className="inline-flex items-center gap-1">
-                                            <Camera
-                                                className="size-3"
-                                                aria-hidden="true"
-                                            />
-                                            {t('kyc.batch_form.live_badge')}
-                                        </span>
-                                    )}
-                                </p>
-                            </div>
-
-                            {canOpen && current.document ? (
-                                <Button variant="ghost" size="sm" asChild>
-                                    {/* A plain anchor: the response is a file,
-                                        not a page, and the route authorises and
-                                        records each opening. */}
-                                    <a
-                                        href={documentUrl(current.document)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
-                                        <ExternalLink
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                        {t('kyc.detail.view')}
-                                    </a>
-                                </Button>
-                            ) : (
-                                <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
-                                    <Lock
-                                        className="size-3.5"
-                                        aria-hidden="true"
-                                    />
-                                    {t('kyc.detail.documents_hidden')}
-                                </span>
-                            )}
-                        </>
-                    ) : (
-                        <ValueView
-                            requirement={requirement}
-                            slot={slot.key}
-                            preview={
-                                current.value_preview ??
-                                t('kyc.review_ui.declared')
-                            }
-                            typed={slot.evidence === 'value'}
-                        />
-                    )}
-                </div>
+            {opens && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setViewing(true)}
+                    data-test="kyc-review-view"
+                >
+                    <Eye className="size-4" aria-hidden="true" />
+                    {t('kyc.detail.view')}
+                </Button>
             )}
 
-            {current?.verdict === 'rejected' && current.note && (
-                <p className="text-warning bg-warning-subtle rounded-md px-2.5 py-1.5 text-xs">
-                    {current.note}
-                </p>
-            )}
-
-            {withDetails && canJudge && current !== null && (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <label className="grid gap-1 text-xs">
-                        <span className="font-medium">
-                            {t('supplier.documents.expires_on')}
-                        </span>
-                        <input
-                            type="date"
-                            min={tomorrow}
-                            value={expiresOn}
-                            onChange={(event) =>
-                                setExpiresOn(event.target.value)
-                            }
-                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm max-sm:h-9"
-                        />
-                    </label>
-                    <label className="grid gap-1 text-xs">
-                        <span className="font-medium">
-                            {t('supplier.documents.internal_note')}
-                        </span>
-                        <input
-                            type="text"
-                            maxLength={1000}
-                            value={internalNote}
-                            onChange={(event) =>
-                                setInternalNote(event.target.value)
-                            }
-                            className="border-input h-8 rounded-md border bg-transparent px-2 text-sm max-sm:h-9"
-                        />
-                    </label>
-                </div>
-            )}
-
-            {canJudge && current !== null && !rejecting && (
-                <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
-                    {current.verdict !== 'accepted' && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() =>
-                                send([
-                                    {
-                                        requirement,
-                                        slot: slot.key,
-                                        status: 'accepted',
-                                        ...details,
-                                    },
-                                ])
-                            }
-                        >
-                            <Check className="size-4" aria-hidden="true" />
-                            {t('kyc.review_ui.accept')}
-                        </Button>
-                    )}
-                    {current.verdict !== 'rejected' && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy}
-                            onClick={() => setRejecting(true)}
-                        >
-                            <X className="size-4" aria-hidden="true" />
-                            {t('kyc.review_ui.reject')}
-                        </Button>
-                    )}
-                </div>
-            )}
-
-            {rejecting && (
-                <div className="space-y-2">
-                    <label htmlFor={noteId} className="text-xs font-medium">
-                        {t('kyc.review_ui.note_label')}
-                    </label>
-                    <textarea
-                        id={noteId}
-                        rows={2}
-                        maxLength={500}
-                        value={note}
-                        onChange={(event) => setNote(event.target.value)}
-                        placeholder={t('kyc.review_ui.note_placeholder')}
-                        className="border-input focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
-                    />
-                    <div className="flex gap-2">
-                        <Button
-                            type="button"
-                            size="sm"
-                            disabled={busy || note.trim() === ''}
-                            onClick={() =>
-                                send(
-                                    [
-                                        {
-                                            requirement,
-                                            slot: slot.key,
-                                            status: 'rejected',
-                                            note,
-                                            ...(withDetails &&
-                                            internalNote.trim()
-                                                ? {
-                                                      internal_note:
-                                                          internalNote,
-                                                  }
-                                                : {}),
-                                        },
-                                    ],
-                                    () => {
-                                        setRejecting(false);
-                                        setNote('');
-                                    },
-                                )
-                            }
-                        >
-                            {t('kyc.review_ui.confirm_reject')}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setRejecting(false)}
-                        >
-                            {t('kyc.review_ui.cancel')}
-                        </Button>
-                    </div>
-                </div>
+            {opens && (
+                <DocumentViewer
+                    open={viewing}
+                    onClose={() => setViewing(false)}
+                    title={context ? `${context} · ${slot.label}` : slot.label}
+                    description={[
+                        current.name,
+                        current.size_bytes !== null
+                            ? formatSize(current.size_bytes)
+                            : null,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    badge={badge}
+                    image={current.image}
+                    url={documentUrl(current.document as string)}
+                    footer={judge(() => setViewing(false))}
+                />
             )}
         </div>
+    );
+}
+
+function VerdictPill({
+    verdict,
+}: {
+    verdict: 'accepted' | 'rejected' | 'pending' | null;
+}) {
+    const { t } = useTranslation();
+
+    return verdict === null ? null : verdict === 'accepted' ? (
+        <StatusPill tone="success" label={t('kyc.review_ui.accepted')} />
+    ) : verdict === 'rejected' ? (
+        <StatusPill tone="danger" label={t('kyc.review_ui.rejected')} />
+    ) : (
+        <StatusPill tone="warning" label={t('kyc.review_ui.pending')} />
+    );
+}
+
+/**
+ * Accept, or send back with the instruction the applicant will read: once for
+ * the whole document, beside its name and again under it in the viewer. Every
+ * side that was given is marked the same, in one request.
+ */
+function VerdictButtons({
+    given,
+    busy,
+    send,
+    details,
+    onDone,
+}: {
+    given: Given[];
+    busy: boolean;
+    send: (verdicts: Verdict[], onDone?: () => void) => void;
+    details: Partial<Verdict>;
+    onDone?: () => void;
+}) {
+    const { t } = useTranslation();
+    const [rejecting, setRejecting] = useState(false);
+    const [note, setNote] = useState('');
+    const noteId = useId();
+    const verdict = documentVerdict(given);
+    const allSentBack = given.every(
+        (item) => item.current.verdict === 'rejected',
+    );
+
+    if (rejecting) {
+        return (
+            <div className="grid w-full gap-2" data-test="kyc-review-reject">
+                <label htmlFor={noteId} className="text-xs font-medium">
+                    {t('kyc.review_ui.note_label')}
+                </label>
+                <Textarea
+                    id={noteId}
+                    rows={2}
+                    maxLength={500}
+                    value={note}
+                    autoFocus
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder={t('kyc.review_ui.note_placeholder')}
+                />
+                <div className="flex gap-2">
+                    <Button
+                        type="button"
+                        size="sm"
+                        disabled={busy || note.trim() === ''}
+                        onClick={() =>
+                            send(
+                                given.map((item) => ({
+                                    requirement: item.requirement,
+                                    slot: item.slot,
+                                    status: 'rejected' as const,
+                                    note,
+                                    ...(details.internal_note
+                                        ? {
+                                              internal_note:
+                                                  details.internal_note,
+                                          }
+                                        : {}),
+                                })),
+                                () => {
+                                    setRejecting(false);
+                                    setNote('');
+                                    onDone?.();
+                                },
+                            )
+                        }
+                    >
+                        {t('kyc.review_ui.confirm_reject')}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setRejecting(false)}
+                    >
+                        {t('kyc.review_ui.cancel')}
+                    </Button>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <>
+            {verdict !== 'accepted' && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    className="hover:border-success/50 hover:text-success"
+                    onClick={() =>
+                        send(
+                            given.map((item) => ({
+                                requirement: item.requirement,
+                                slot: item.slot,
+                                status: 'accepted' as const,
+                                ...details,
+                            })),
+                            onDone,
+                        )
+                    }
+                    data-test="kyc-review-accept"
+                >
+                    <Check className="size-4" aria-hidden="true" />
+                    {t('kyc.review_ui.accept')}
+                </Button>
+            )}
+            {!allSentBack && (
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    className="hover:border-danger/50 hover:text-danger"
+                    onClick={() => setRejecting(true)}
+                    data-test="kyc-review-send-back"
+                >
+                    <X className="size-4" aria-hidden="true" />
+                    {t('kyc.review_ui.reject')}
+                </Button>
+            )}
+        </>
     );
 }

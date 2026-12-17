@@ -311,3 +311,30 @@ it('marks a ticket unread for the partner only until they open it', function () 
     expect($unread($this->owner))->toBeFalse()
         ->and($unread($manager))->toBeTrue();
 });
+
+it('shows the newest message under each ticket in both lists, and a note only to staff', function () {
+    $ticket = supportTestOpen($this->owner);
+    $agent = supportTestDepartmentMember();
+
+    $this->actingAs($agent)
+        ->post(route('admin.support.replies.store', $ticket->public_id), ['body' => "Checking with   the courier\nnow."])
+        ->assertSessionHasNoErrors();
+    $this->actingAs($agent)
+        ->post(route('admin.support.replies.store', $ticket->public_id), ['body' => 'Rider lost the parcel. Do not tell the partner yet.', 'internal' => true])
+        ->assertSessionHasNoErrors();
+
+    // The partner's line is the last message they may read, run together on one line.
+    $this->actingAs($this->owner)
+        ->get(route('support.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('tickets.data.0.preview', 'Checking with the courier now.')
+            ->where('tickets.data.0.preview_from', 'staff')
+            ->where('tickets.data.0.preview_internal', false))
+        ->assertDontSee('Rider lost the parcel');
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->get(route('admin.support.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('tickets.data.0.preview', 'Rider lost the parcel. Do not tell the partner yet.')
+            ->where('tickets.data.0.preview_internal', true));
+});

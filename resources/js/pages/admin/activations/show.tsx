@@ -28,8 +28,6 @@ import type {
 } from '@/types';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import ApplicationReview, {
-    PartnerSelfieSetting,
-    type PartnerSelfie,
     type SubmittedApplication,
 } from '@/pages/admin/activations/application-review';
 
@@ -55,10 +53,7 @@ export default function AdminActivationsShow({
     application,
     correction_sections = [],
     can_request_correction = false,
-    selfie,
 }: {
-    /** This partner's own KYC selfie setting (D39). */
-    selfie?: PartnerSelfie;
     account: ActivationAccount;
     conditions: ActivationCondition[];
     history: AccountHistoryEntry[];
@@ -200,13 +195,6 @@ export default function AdminActivationsShow({
                                 application={application}
                                 sections={correction_sections}
                                 canRequestCorrection={can_request_correction}
-                            />
-                        )}
-
-                        {selfie && (
-                            <PartnerSelfieSetting
-                                accountId={account.id}
-                                selfie={selfie}
                             />
                         )}
 

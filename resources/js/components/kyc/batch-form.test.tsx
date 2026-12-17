@@ -145,13 +145,18 @@ function mount(value: KycBatch): HTMLDivElement {
 
 const fileInputs = (view: HTMLElement) =>
     view.querySelectorAll('input[type="file"]').length;
-const select = (view: HTMLElement) =>
-    view.querySelector('select') as HTMLSelectElement;
+// The "any one" choice is a segmented control, each segment holding a radio.
+const choices = (view: HTMLElement) => [
+    ...view.querySelectorAll<HTMLInputElement>(
+        '[data-test="kyc-choose-one"] input[type="radio"]',
+    ),
+];
 
-function pick(element: HTMLSelectElement, value: string) {
+function pick(view: HTMLElement, value: string) {
     act(() => {
-        element.value = value;
-        element.dispatchEvent(new Event('change', { bubbles: true }));
+        choices(view)
+            .find((choice) => choice.value === value)
+            ?.click();
     });
 }
 
@@ -169,26 +174,38 @@ afterEach(() => {
 });
 
 describe('an "any one" group', () => {
-    it('shows only the dropdown before anything is chosen', () => {
+    it('shows only the document choices before anything is chosen', () => {
         const view = mount(
             batch([group('any', [nid(), passport(), licence()])]),
         );
 
-        expect(select(view)).not.toBeNull();
-        expect(view.querySelector('label')?.textContent).toBe(
-            'Select identification document',
-        );
-        expect([...select(view).options].map((o) => o.textContent)).toEqual([
-            'kyc.batch_form.choose_one',
-            'National ID',
-            'Passport',
-            'Driving Licence',
+        expect(
+            view.querySelector('[data-test="kyc-choose-one"] legend')
+                ?.textContent,
+        ).toBe('Select identification document');
+        expect(choices(view).map((choice) => choice.value)).toEqual([
+            'nid',
+            'passport',
+            'dl',
         ]);
+        expect(
+            [...view.querySelectorAll('[data-test^="kyc-option-"]')].map(
+                (card) => card.textContent,
+            ),
+        ).toEqual([
+            expect.stringContaining('National ID'),
+            expect.stringContaining('Passport'),
+            expect.stringContaining('Driving Licence'),
+        ]);
+        // Nothing is chosen for them.
+        expect(choices(view).some((choice) => choice.checked)).toBe(false);
 
-        // No upload for any of the three, and no slot named.
+        // No upload for any of the three, and nothing names a slot yet.
         expect(fileInputs(view)).toBe(0);
-        expect(view.textContent).not.toContain('Front side');
-        expect(view.textContent).not.toContain('Bio page');
+        const outside = view.cloneNode(true) as HTMLElement;
+        outside.querySelector('[data-test="kyc-choose-one"]')?.remove();
+        expect(outside.textContent).not.toContain('Front side');
+        expect(outside.textContent).not.toContain('Bio page');
     });
 
     it('says nothing is selected, and never counts the unchosen options as missing', () => {
@@ -267,7 +284,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'passport');
+        pick(view, 'passport');
 
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0][0]).toBe('/c');
@@ -288,7 +305,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'passport');
+        pick(view, 'passport');
 
         // Nothing is sent until the applicant agrees.
         expect(post).not.toHaveBeenCalled();
@@ -315,7 +332,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'dl');
+        pick(view, 'dl');
 
         act(() => {
             button('kyc.batch_form.change_confirm')?.click();
@@ -339,7 +356,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        expect(select(view).disabled).toBe(true);
+        expect(choices(view).every((choice) => choice.disabled)).toBe(true);
         expect(view.textContent).toContain('kyc.batch_form.locked_option');
     });
 });
@@ -356,7 +373,7 @@ describe('the other completion rules', () => {
             ]),
         );
 
-        expect(select(view)).toBeNull();
+        expect(choices(view)).toHaveLength(0);
         expect(fileInputs(view)).toBe(3);
         expect(view.textContent).toContain('kyc.batch_form.all_required');
     });
@@ -454,7 +471,7 @@ describe('a locked round', () => {
             ),
         );
 
-        expect(select(view).disabled).toBe(true);
+        expect(choices(view).every((choice) => choice.disabled)).toBe(true);
         expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
         expect(view.textContent).toContain('kyc.batch_form.locked');
     });
@@ -490,14 +507,27 @@ describe('group status and a lone required option', () => {
             ]),
         );
 
-        expect(select(view)).toBeNull();
-        expect(view.querySelectorAll('input[type="checkbox"]').length).toBe(1);
+        // Nothing to choose: no cards at all.
+        expect(view.querySelectorAll('[data-test^="kyc-option-"]').length).toBe(
+            0,
+        );
         expect(fileInputs(view)).toBe(2);
         // No per-option heading and no "every option" instruction for one option.
         expect(view.querySelector('h3')).toBeNull();
         expect(view.textContent).not.toContain('kyc.batch_form.all_required');
     });
 });
+
+/** Opens the selfie step when it is folded (a selfie saved is a step done). */
+function unfoldSelfie(view: HTMLElement) {
+    act(() => {
+        (
+            view.querySelector(
+                '[data-test="kyc-selfie"] h2 button',
+            ) as HTMLButtonElement
+        ).click();
+    });
+}
 
 describe('the live selfie', () => {
     const slotOf = (current: unknown = null) => ({
@@ -569,10 +599,11 @@ describe('the live selfie', () => {
         expect(view.textContent).not.toContain('kyc.batch_form.selfie_start');
     });
 
-    it('is labelled required, or optional, as the batch says', () => {
+    it('is labelled optional only when the batch makes it so, as the document steps are', () => {
         const required = mount(batch([], true, selfie(true))).textContent ?? '';
 
-        expect(required).toContain('kyc.batch_form.selfie_required');
+        // Nearly everything is required: only the exception is said.
+        expect(required).not.toContain('kyc.batch_form.optional');
 
         act(() => root.unmount());
         container.remove();
@@ -581,7 +612,6 @@ describe('the live selfie', () => {
             mount(batch([], true, selfie(false))).textContent ?? '';
 
         expect(optional).toContain('kyc.batch_form.optional');
-        expect(optional).not.toContain('kyc.batch_form.selfie_required');
     });
 
     it('offers the camera and no file picker unless the business allows one', () => {
@@ -680,7 +710,13 @@ describe('the live selfie', () => {
         };
         const open = mount(batch([], true, selfie(true, saved)));
 
-        expect(open.textContent).toContain('kyc.batch_form.selfie_saved');
+        // A saved selfie is a step done: folded, as a finished group is.
+        expect(open.textContent).toContain('kyc.batch_form.status_complete');
+        expect(open.textContent).not.toContain('kyc.batch_form.selfie_retake');
+        unfoldSelfie(open);
+
+        expect(open.textContent).toContain('kyc.batch_form.selfie_name');
+        expect(open.textContent).toContain('kyc.batch_form.live_badge');
         expect(open.textContent).toContain('kyc.batch_form.selfie_retake');
         expect(open.textContent).not.toContain('kyc.batch_form.selfie_start');
 
@@ -690,6 +726,9 @@ describe('the live selfie', () => {
         const accepted = mount(
             batch([], true, selfie(true, { ...saved, verdict: 'accepted' })),
         );
+        unfoldSelfie(accepted);
+
+        expect(accepted.textContent).toContain('kyc.batch_form.accepted');
 
         expect(accepted.textContent).not.toContain(
             'kyc.batch_form.selfie_retake',
@@ -817,5 +856,90 @@ describe('one group at a time', () => {
                 (one) => one.getAttribute('aria-expanded') === 'true',
             ),
         ).toBe(true);
+    });
+});
+
+describe('submitting', () => {
+    it('offers Submit only once everything required is in', () => {
+        const view = mount(
+            batch([group('any', [nid({ chosen: true }), passport()])]),
+        );
+
+        expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
+        expect(view.textContent).toContain('kyc.batch_form.submit_when_ready');
+
+        act(() => root.unmount());
+        container.remove();
+
+        const ready = mount({
+            ...batch([
+                group('any', [
+                    nid({ chosen: true, provided: 2, complete: true }),
+                    passport(),
+                ]),
+            ]),
+            complete: true,
+        });
+
+        expect(ready.textContent).toContain('kyc.batch_form.submit_button');
+        expect(ready.textContent).not.toContain(
+            'kyc.batch_form.submit_when_ready',
+        );
+    });
+});
+
+describe('a saved file', () => {
+    it('opens large when Preview is pressed, fetched only then and only from the authorised route', () => {
+        const withFile = nid({ chosen: true, provided: 1 });
+        withFile.slots[0] = {
+            ...withFile.slots[0],
+            current: {
+                requirement: 'nid',
+                slot: 'front',
+                kind: 'file',
+                document: 'doc-1',
+                name: 'front.jpg',
+                size_bytes: 2048,
+                live: false,
+                image: true,
+                value_preview: null,
+                verdict: null,
+                note: null,
+            },
+        };
+
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+        act(() => {
+            root.render(
+                <BatchKycForm
+                    batch={batch([group('any', [withFile, passport()])])}
+                    endpoints={{
+                        ...endpoints,
+                        preview: (id) => `/documents/${id}`,
+                    }}
+                />,
+            );
+        });
+
+        // Nothing is fetched until the applicant asks.
+        expect(document.querySelector('[src^="/documents/"]')).toBeNull();
+
+        act(() => {
+            (
+                document.querySelector(
+                    '[data-test="kyc-preview"]',
+                ) as HTMLButtonElement
+            ).click();
+        });
+
+        const viewer = document.querySelector(
+            '[data-test="kyc-document-viewer"]',
+        );
+
+        expect(viewer?.querySelector('img')?.getAttribute('src')).toBe(
+            '/documents/doc-1',
+        );
     });
 });

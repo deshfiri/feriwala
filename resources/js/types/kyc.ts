@@ -91,6 +91,10 @@ export type KycBatchOption = {
     has_draft: boolean;
     /** It cannot be walked away from: accepted, or sent and not sent back. */
     locked: boolean;
+    /** On a correction: the reviewer sent this document back, all of it. */
+    sent_back?: boolean;
+    /** What they said about it, if anything. */
+    sent_back_note?: string | null;
     slots: KycBatchSlot[];
 };
 
@@ -112,6 +116,10 @@ export type KycBatchGroup = {
     satisfied: boolean;
     /** What the group holds right now, worked out by the server. */
     status: 'not_started' | 'in_progress' | 'complete';
+    /** On a correction: something in it was sent back. */
+    sent_back?: boolean;
+    /** On a correction: nothing in it was sent back, and it carried over whole. */
+    kept?: boolean;
     options: KycBatchOption[];
 };
 
@@ -123,6 +131,11 @@ export type KycBatchSelfie = {
     allows_upload: boolean;
     requirement: string;
     slot: KycBatchSlot;
+    /** On a correction: the reviewer sent the selfie back. */
+    sent_back?: boolean;
+    sent_back_note?: string | null;
+    /** On a correction: it was not sent back, and carried over. */
+    kept?: boolean;
 };
 
 /** A round on a KYC batch, as the applicant's form receives it. */
@@ -279,71 +292,12 @@ export type KycReviewHistoryEntry = {
 
 export type KycDecisionOutcome = 'approve' | 'reject' | 'resubmit';
 
-/**
- * One scope rule on a requirement (§7.2).
- *
- * Both dimensions nullable: null matches anything, so a rule naming only a
- * country applies on every package there. `is_required` null means "use the
- * type's own setting" — the safe fallback.
- */
-export type KycDocumentTypeScopeRow = {
-    package: string | null;
-    country: string | null;
-    is_required: boolean | null;
-};
-
 /** One rule saying who a batch applies to; null matches anything (§7.2). */
 export type KycBatchRule = {
     package: string | null;
     country: string | null;
     /** A Supplier's business type; only used for batches Suppliers complete. */
     business_type?: string | null;
-};
-
-/**
- * A verification batch as the admin screen sees it (§7.2): a group of criteria
- * an applicant completes together, with the rules saying who is asked for it.
- */
-export type KycBatchRow = {
-    /** The public id. */
-    id: string;
-    key: string;
-    audience: 'account' | 'supplier' | 'both';
-    name: string;
-    description: string | null;
-    is_active: boolean;
-    is_archived: boolean;
-    sort_order: number;
-    criteria_count: number;
-    /** Empty means everyone. */
-    rules: KycBatchRule[];
-    can: { update: boolean; delete: boolean };
-};
-
-/** A requirement in the catalogue, as the admin screen sees it (§7.2). */
-export type KycDocumentTypeRow = {
-    /** The public id. §34.2 keeps database ids out of the client. */
-    id: string;
-    key: string;
-    /** Who is asked for it: Client/Partner accounts, Suppliers, or both. */
-    audience: 'account' | 'supplier' | 'both';
-    name: string;
-    instructions: string | null;
-    is_required: boolean;
-    is_active: boolean;
-    is_archived: boolean;
-    requires_file: boolean;
-    requires_value: boolean;
-    value_label: string | null;
-    accepted_mime_types: string[];
-    max_size_kb: number;
-    sort_order: number;
-    /** The batch it sits in (its public id), or null for one made outside the admin screen. */
-    batch: string | null;
-    /** Rounds opened against it — why deletion may be unavailable. */
-    used_by_rounds: number;
-    scopes: KycDocumentTypeScopeRow[];
-    can: { update: boolean; delete: boolean };
 };
 
 /** How far one requirement got in a round, for the applicant's history. */

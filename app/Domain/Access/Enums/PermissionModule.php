@@ -99,7 +99,7 @@ enum PermissionModule: string
             self::Cms => 'Landing page & CMS',
             self::Account => 'Accounts',
             self::Kyc => 'KYC',
-            self::KycBatch => 'KYC batches',
+            self::KycBatch => 'Verification requirements',
             self::Package => 'Packages',
             self::Payment => 'Payments',
             self::Wallet => 'Wallets',

@@ -1,16 +1,21 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
+import {
+    IssuingCountryChoice,
+    KycHeader,
+    KycPrivacy,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
+import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -32,6 +37,12 @@ type Submission = {
     issuing_country?: string | null;
 };
 
+/** Banij asked a trading partner to verify again: what for, and by when. */
+type VerifyAgain = {
+    instructions: string | null;
+    deadline_at: string | null;
+};
+
 /**
  * The applicant's KYC form (§7).
  *
@@ -45,7 +56,10 @@ export default function KycForm({
     feedback,
     batch = null,
     issuing_countries = [],
+    verify_again = null,
 }: {
+    /** Set when Banij asked this (already trading) partner to verify again. */
+    verify_again?: VerifyAgain | null;
     submission: Submission;
     requirements: Requirement[];
     feedback: string | null;
@@ -54,58 +68,94 @@ export default function KycForm({
     /** Every country, for the document's issuing country (D39). */
     issuing_countries?: { value: string; label: string }[];
 }) {
-    const { t } = useTranslation();
-    const [issuingCountry, setIssuingCountry] = useState(
-        submission.issuing_country ?? 'BD',
-    );
+    const { t, locale } = useTranslation();
+    const [country, setCountry] = useState(submission.issuing_country ?? 'BD');
 
     const outstanding = outstandingRequirements(requirements);
+
+    // Which country issued the document (D39): saved on its own, as soon as
+    // it is chosen, at the top of the identity group.
+    const saveCountry = (value: string) => {
+        setCountry(value);
+        router.put(
+            '/kyc/issuing-country',
+            { issuing_country: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+    const issuingCountry =
+        submission.is_editable && issuing_countries.length > 0 ? (
+            <IssuingCountryChoice
+                value={country}
+                options={issuing_countries}
+                onChange={saveCountry}
+            />
+        ) : null;
 
     return (
         <>
             <Head title={t('kyc.submission.page_title')} />
 
-            {/* The checklist form has a progress panel beside it: a centred column
-                with room for both, never the whole width of a large screen. */}
+            {/* One column, wide enough for the groups' cards side by side,
+                never the whole width of a large screen. */}
             <PageContainer
                 width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
-                <header className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <h1 className="text-xl font-semibold tracking-tight">
-                            {t('kyc.submission.title')}
-                        </h1>
+                <KycHeader
+                    title={t('kyc.submission.title')}
+                    description={
+                        verify_again
+                            ? t('kyc.submission.help_again')
+                            : t('kyc.submission.help')
+                    }
+                    status={
                         <StatusPill
                             tone={submission.status_tone}
                             label={submission.status_label}
                         />
-                    </div>
-                    <p className="text-muted-foreground text-sm">
-                        {t('kyc.submission.help')}
-                    </p>
-
-                    {/*
-                     * Reachable from the form rather than only from a menu:
-                     * "what did they ask me last time" is a question that
-                     * arises here, while the applicant is looking at a round
-                     * they have been sent back from.
-                     */}
-                    <Button variant="link" size="sm" className="px-0" asChild>
-                        <Link href={kycHistory()}>
+                    }
+                    action={
+                        // Reachable from the form rather than only from a menu:
+                        // "what did they ask me last time" arises here, while the
+                        // applicant is looking at a round they were sent back from.
+                        <Link
+                            href={kycHistory()}
+                            className="text-brand inline-flex items-center gap-0.5 font-medium whitespace-nowrap underline-offset-4 hover:underline"
+                        >
                             {t('kyc.submission.view_history')}
+                            <ChevronRight
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
                         </Link>
-                    </Button>
-                </header>
+                    }
+                />
 
-                {/* Why the documents are safe to send matters more here than
-                    anywhere else in the product. */}
-                <p className="text-muted-foreground bg-muted flex items-start gap-2 rounded-lg p-3 text-xs">
-                    <ShieldCheck
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span>{t('kyc.submission.privacy')}</span>
-                </p>
+                {/* Asked again by Banij: why, and by when, before the form. */}
+                {verify_again && submission.is_editable && (
+                    <Notice
+                        tone="info"
+                        title={t('kyc.submission.verify_again_title')}
+                        data-test="kyc-verify-again"
+                    >
+                        {verify_again.instructions && (
+                            <p className="whitespace-pre-line">
+                                {verify_again.instructions}
+                            </p>
+                        )}
+                        {verify_again.deadline_at && (
+                            <p className="mt-1.5 font-medium">
+                                {t('kyc.submission.verify_again_due', {
+                                    date: new Date(
+                                        verify_again.deadline_at,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: 'medium',
+                                    }),
+                                })}
+                            </p>
+                        )}
+                    </Notice>
+                )}
 
                 {feedback && (
                     <Notice
@@ -113,76 +163,30 @@ export default function KycForm({
                         role="alert"
                         title={t('kyc.submission.feedback_title')}
                     >
-                        <p>{feedback}</p>
+                        <p className="whitespace-pre-line">{feedback}</p>
+                        {batch?.groups.some((group) => group.sent_back) && (
+                            <p className="mt-1.5 font-medium">
+                                {t('kyc.batch_form.only_sent_back')}
+                            </p>
+                        )}
                     </Notice>
                 )}
 
-                {/* Which country issued the document (D39): saved on its own,
-                    as soon as it is chosen. */}
-                {submission.is_editable && issuing_countries.length > 0 && (
-                    <section className="bg-card border-border space-y-2 rounded-xl border p-4 shadow-sm sm:p-5">
-                        <FormField
-                            label={t('kyc.submission.issuing_country')}
-                            description={t(
-                                'kyc.submission.issuing_country_help',
-                            )}
-                            required
-                        >
-                            {(props) => (
-                                <NativeSelect
-                                    {...props}
-                                    name="issuing_country"
-                                    value={issuingCountry}
-                                    onChange={(event) => {
-                                        setIssuingCountry(event.target.value);
-                                        router.put(
-                                            '/kyc/issuing-country',
-                                            {
-                                                issuing_country:
-                                                    event.target.value,
-                                            },
-                                            {
-                                                preserveScroll: true,
-                                                preserveState: true,
-                                            },
-                                        );
-                                    }}
-                                >
-                                    {issuing_countries.map((option) => (
-                                        <option
-                                            key={option.value}
-                                            value={option.value}
-                                        >
-                                            {option.label}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            )}
-                        </FormField>
-                    </section>
-                )}
-
                 {!submission.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-5">
-                        <CheckCircle2
-                            className="text-success mx-auto size-6"
-                            aria-hidden="true"
-                        />
-                        <p className="text-sm font-medium">
-                            {t('kyc.submission.with_team_title')}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                            {t('kyc.submission.with_team_description')}
-                        </p>
-                        <Button asChild variant="outline" size="sm">
-                            <Link href="/onboarding">
-                                {t('kyc.submission.back_to_status')}
-                            </Link>
-                        </Button>
-                    </section>
+                    <KycWithTeam
+                        description={t('kyc.submission.with_team_description')}
+                        action={
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/onboarding">
+                                    {t('kyc.submission.back_to_status')}
+                                </Link>
+                            </Button>
+                        }
+                    />
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
+                        identityLead={issuingCountry}
                         endpoints={{
                             file: evidence.file.url(),
                             value: evidence.value.url(),
@@ -195,6 +199,9 @@ export default function KycForm({
                     />
                 ) : (
                     <>
+                        {issuingCountry && (
+                            <SectionCard>{issuingCountry}</SectionCard>
+                        )}
                         {/* Every batch that applies, on one form: the applicant
                             completes them all and submits once. */}
                         <KycRequirementList
@@ -250,6 +257,7 @@ export default function KycForm({
                         </Form>
                     </>
                 )}
+                <KycPrivacy />
             </PageContainer>
         </>
     );

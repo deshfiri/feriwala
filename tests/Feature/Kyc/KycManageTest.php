@@ -293,3 +293,36 @@ it('shows the vendors\' default batch on a vendor\'s Manage KYC page, never the 
             ->where('batch.name', $vendors->name)
             ->has('batch.groups', 2));
 });
+
+it('lets staff choose the country that issued the partner\'s document, recorded, as the partner does', function () {
+    manageKycType('nid');
+    $account = testBusinessAccount(AccountStatus::KycPending);
+
+    $this->actingAs($this->staff)
+        ->get(route('admin.accounts.kyc.manage', $account->public_id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('endpoints.issuing_country', route('admin.accounts.kyc.issuing-country', $account->public_id))
+            ->has('issuing_countries')
+            ->where('issuing_countries', fn ($countries) => collect($countries)->contains('value', 'BD')));
+
+    $this->actingAs($this->staff)
+        ->put(route('admin.accounts.kyc.issuing-country', $account->public_id), ['issuing_country' => 'np'])
+        ->assertSessionHasNoErrors();
+
+    $round = KycSubmission::query()->where('business_account_id', $account->id)->latest('id')->firstOrFail();
+
+    expect($round->issuing_country)->toBe('NP')
+        ->and(DB::table('audit_logs')->where('action', 'kyc.issuing_country_on_behalf')->where('actor_id', $this->staff->id)->exists())->toBeTrue();
+
+    // Not a country.
+    $this->actingAs($this->staff)
+        ->put(route('admin.accounts.kyc.issuing-country', $account->public_id), ['issuing_country' => 'ZZ'])
+        ->assertSessionHasErrors('issuing_country');
+
+    // Not staff with KYC access.
+    $this->actingAs(testPlatformStaff(PlatformRole::ContentManager))
+        ->put(route('admin.accounts.kyc.issuing-country', $account->public_id), ['issuing_country' => 'BD'])
+        ->assertForbidden();
+
+    expect($round->refresh()->issuing_country)->toBe('NP');
+});

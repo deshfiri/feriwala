@@ -145,7 +145,7 @@ it('shows every section and every item to a Super Admin', function () {
             ->component('admin/settings/index')
             ->has('sections', 4)
             ->has('sections.0.items', 6)
-            ->has('sections.1.items', 9)
+            ->has('sections.1.items', 8)
             ->where('sections.1.items.1.key', 'storefront_policies')
             ->has('sections.2.items', 3)
             ->where('sections.3.key', 'integrations')

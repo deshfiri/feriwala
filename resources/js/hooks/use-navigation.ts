@@ -110,7 +110,6 @@ import { index as stockLevels } from '@/routes/admin/inventory/stock';
 import { index as warehouses } from '@/routes/admin/inventory/warehouses';
 import { index as kycQueue } from '@/routes/admin/kyc';
 import { index as kycBatches } from '@/routes/admin/kyc/batch-builder';
-import { index as kycRequirements } from '@/routes/admin/kyc/document-types';
 import { index as fraudProtection } from '@/routes/admin/fraud-protection';
 import {
     index as adminOrders,
@@ -1197,7 +1196,6 @@ export function useNavigation(): {
                 permissions['website.manage_settings'] ||
                 permissions['referral.view_settings'] ||
                 permissions['package.view'] ||
-                permissions['kyc.manage_settings'] ||
                 permissions['account.manage_settings'] ||
                 permissions['catalog.view'] ||
                 permissions['sms.view'] ||
@@ -1209,27 +1207,13 @@ export function useNavigation(): {
                 permissions['order.view']
                     ? [
                           {
+                              // One plain link: every screen, Verification
+                              // requirements included, is a card on the hub
+                              // (Project Owner, 2026-12-18: no settings under
+                              // Settings).
                               title: t('nav.settings_hub'),
                               href: settingsHub(),
                               icon: Settings,
-                              // KYC batches first (D61), then the hub that
-                              // holds every other configuration screen.
-                              ...(permissions['kyc_batch.view']
-                                  ? {
-                                        items: [
-                                            {
-                                                title: t('nav.kyc_batches'),
-                                                href: kycBatches(),
-                                                icon: Layers,
-                                            },
-                                            {
-                                                title: t('nav.all_settings'),
-                                                href: settingsHub(),
-                                                icon: Settings2,
-                                            },
-                                        ],
-                                    }
-                                  : {}),
                           },
                       ]
                     : []),
@@ -1379,12 +1363,12 @@ export function useNavigation(): {
                           },
                       ]
                     : []),
-                ...(permissions['kyc.manage_settings']
+                ...(permissions['kyc_batch.view']
                     ? [
                           {
-                              title: t('nav.kyc_requirements'),
-                              href: kycRequirements(),
-                              icon: ShieldCheck,
+                              title: t('nav.kyc_batches'),
+                              href: kycBatches(),
+                              icon: Layers,
                           },
                       ]
                     : []),

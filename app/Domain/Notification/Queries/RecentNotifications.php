@@ -181,10 +181,12 @@ class RecentNotifications
                 ? route('admin.inventory.stock.show', $data['stock_item'])
                 : route('admin.inventory.stock.index'),
 
+            // To the form itself, where what is asked is waiting; it shows the
+            // round as it stands once it has been sent.
             'kyc.deadline_approaching',
             'kyc.deadline_missed',
             'kyc.update_requested',
-            'account.kyc_resubmission_requested' => route('kyc.history'),
+            'account.kyc_resubmission_requested' => route('kyc.create'),
 
             'account.suspended' => route('onboarding.status'),
 

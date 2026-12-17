@@ -25,6 +25,7 @@ use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycBatchGroupRequirement;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycRequirementSlot;
+use App\Domain\Kyc\Policies\KycBatchPolicy;
 use App\Domain\Package\Models\Package;
 use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Http\Controllers\Controller;
@@ -44,10 +45,11 @@ use InvalidArgumentException;
  * KYC batch templates (D30): the list, the builder, the preview, and the acts that
  * take a template live — clone, publish, activate, make default.
  *
- * Every action here uses the permission the criteria screen already uses
- * (`kyc.manage_settings`): who may change what an applicant is asked for is one
- * decision, whichever screen it is made on. A template is configuration, not
- * applicant data, so nothing here reads a submission, a document or an applicant.
+ * This is the one place verification is set up: what an applicant is asked for,
+ * who is asked, and whether a live selfie is part of it. Each act has its own
+ * `kyc_batch.*` permission ({@see KycBatchPolicy}).
+ * A template is configuration, not applicant data, so nothing here reads a
+ * submission, a document or an applicant.
  *
  * What is edited is the live structure; applicants and open rounds see only a
  * published version. The builder says plainly when the two differ.
@@ -120,7 +122,7 @@ class KycBatchTemplateController extends Controller
     {
         Gate::authorize('view', $batch);
 
-        // A batch made on the older criteria screen has criteria but no groups.
+        // A batch made before the builder has criteria but no groups.
         // Give them their place (additive, idempotent) so what is shown is the
         // whole hierarchy — and only for someone who may edit it anyway.
         if (Gate::allows('update', $batch)) {
