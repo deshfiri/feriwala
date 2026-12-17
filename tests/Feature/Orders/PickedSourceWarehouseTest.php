@@ -106,7 +106,7 @@ function pickedSourceUnheld(int $quantity = 2, array $overrides = []): Order
     return $order->refresh();
 }
 
-function pickedSourceVendor(Order $order, OrderItemAllocation $replacing, ?int $quantity = null): OrderItemAllocation
+function pickedSourceVendor(Order $order, ?OrderItemAllocation $replacing = null, ?int $quantity = null): OrderItemAllocation
 {
     $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), test()->tejgaon->product, supplierRate: '300.00');
     $offer->stock()->update(['quantity' => 10]);
@@ -114,7 +114,7 @@ function pickedSourceVendor(Order $order, OrderItemAllocation $replacing, ?int $
 
     return app(AllocateOrderLineSource::class)->handle(
         $order->items()->sole(), AllocationSourceType::SupplierOffer, $offer->public_id, test()->staff, 'The Vendor has it ready.',
-        quantity: $quantity, replacingAllocationId: $replacing->public_id,
+        quantity: $quantity, replacingAllocationId: $replacing?->public_id,
     );
 }
 
@@ -391,6 +391,26 @@ describe('a line nothing is held for', function () {
         pickedSourceVendor($order, $part, quantity: 2);
         expect(pickedSourceShelf($this->mirpur))->toMatchArray(['processing' => 4]);
     });
+
+    it('gives the units back once Vendors take the whole line, after only a part was picked elsewhere', function (bool $inParts) {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        $first = pickedSource($order, $this->mirpur->warehouse);
+        $part = pickedSource($order, $this->tejgaon->warehouse, quantity: 3, replacing: $first);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 6, 'processing' => 4]);
+
+        if ($inParts) {
+            pickedSourceVendor($order, $part, quantity: 3);
+            // One unit is still Banij's to send.
+            expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 6, 'processing' => 4]);
+            pickedSourceVendor($order);
+        } else {
+            pickedSourceVendor($order, $part);
+        }
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
+            ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
+            ->and(OrderLineReservation::current($order->items()->sole()))->toBeNull();
+    })->with(['one Vendor' => false, 'two Vendors, a part each' => true]);
 
     it('never puts units the Partner owns back on sale', function () {
         $order = pickedSourceUnheld(2, ['wholesale_destination' => WholesaleDestination::Warehouse]);

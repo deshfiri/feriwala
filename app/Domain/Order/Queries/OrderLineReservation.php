@@ -37,6 +37,28 @@ class OrderLineReservation
     }
 
     /**
+     * Whether the line's units were already put back on sale, by its order being
+     * cancelled, and nothing was set aside for it since. They are not out with a
+     * parcel then, whatever the courier says of it afterwards.
+     */
+    public static function wasGivenBack(OrderItem $item): bool
+    {
+        $current = self::current($item);
+
+        if ($current !== null && self::stands($current)) {
+            return false;
+        }
+
+        return StockReservation::query()
+            ->where(fn ($query) => $query
+                ->whereKey($item->stock_reservation_id)
+                ->orWhereIn('id', OrderHoldReservation::query()->where('order_item_id', $item->id)->select('stock_reservation_id')))
+            ->where('status', StockReservationStatus::Committed->value)
+            ->get()
+            ->contains(fn (StockReservation $hold) => GiveBackOrderStock::wasReturned($hold));
+    }
+
+    /**
      * Whether a hold still holds, or is committed with its units not given back: a
      * committed hold stays so on the record after they are.
      */

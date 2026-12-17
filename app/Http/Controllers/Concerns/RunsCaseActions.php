@@ -6,6 +6,7 @@ use App\Domain\Cases\Exceptions\CaseEvidenceRefused;
 use App\Domain\Damage\Exceptions\DamageRefused;
 use App\Domain\Order\Exceptions\ReturnRefused;
 use App\Models\User;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,18 +27,19 @@ trait RunsCaseActions
 {
     /**
      * @param  callable(): mixed  $step
+     * @param  string|Closure(mixed): string  $success  the line to say, or one chosen by what the step came to
      */
-    protected function attempt(callable $step, string $success, string $field = 'case'): RedirectResponse
+    protected function attempt(callable $step, string|Closure $success, string $field = 'case'): RedirectResponse
     {
         try {
-            $step();
+            $result = $step();
         } catch (ReturnRefused|DamageRefused|CaseEvidenceRefused $refused) {
             throw ValidationException::withMessages([$field => $this->refusal($refused)]);
         } catch (AuthorizationException) {
             abort(403);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __($success)]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($success instanceof Closure ? $success($result) : $success)]);
 
         return back();
     }

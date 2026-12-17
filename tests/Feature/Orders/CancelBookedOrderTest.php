@@ -515,6 +515,44 @@ describe('units that come back once', function () {
     })->with(['a wholesale order paid online', 'a storefront order, cash on delivery', 'a storefront order paid online']);
 });
 
+/*
+ * Orders cancelled before that: their units went back on sale, and the parcel
+ * the courier had cancelled was left waiting in Returns (2026-12-17).
+ */
+describe('an order cancelled before its parcel was closed with it', function () {
+    it('counts nothing in again when its parcel is received, closes it, and says so', function (string $kind) {
+        $order = bookedOrder($kind);
+        bookedCourierCancels($order);
+        bookedCancel($order)->assertSessionHasNoErrors();
+        $return = CourierReturn::query()->sole();
+        $return->forceFill(['status' => CourierReturnStatus::WaitingForParcel, 'cancelled_at' => null, 'cancel_reason' => null])->save();
+        // Another order's units are in processing: never mistaken for these.
+        wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 3));
+        expect(bookedShelf()['banij'])->toBe([47, 0, 3, 0]);
+
+        $received = $this->actingAs($this->staff)
+            ->post(route('admin.cases.courier-returns.receipt', $return->public_id), ['lines' => [['id' => $return->items()->sole()->public_id, 'restock' => 2, 'damaged' => 0]]])
+            ->assertSessionHasNoErrors();
+
+        expect(bookedShelf()['banij'])->toBe([47, 0, 3, 0]);
+        $received->assertInertiaFlash('toast.message', __('cases.flash.courier_return_closed'));
+        expect($return->refresh()->status)->toBe(CourierReturnStatus::Cancelled)
+            ->and($return->cancel_reason)->toBe(CourierReturn::CANCELLED_WITH_ORDER)
+            ->and($return->received_at)->toBeNull();
+    })->with(['a wholesale order paid online', 'a storefront order, cash on delivery', 'a storefront order paid online']);
+
+    it('waits for no parcel when the courier cancels it only after the units went back', function () {
+        $order = bookedOrder('a storefront order, cash on delivery');
+        app(GiveBackOrderStock::class)->handle($order, $this->staff, BOOKED_REASON);
+        expect(bookedShelf()['banij'])->toBe([50, 0, 0, 0]);
+
+        bookedCourierCancels($order);
+
+        expect($order->delivery_status)->toBe(OrderDeliveryStatus::Cancelled)
+            ->and(CourierReturn::query()->count())->toBe(0);
+    });
+});
+
 describe('a booking the courier never confirmed', function () {
     beforeEach(function () {
         websiteTestWallet($this->account, '0.00');
