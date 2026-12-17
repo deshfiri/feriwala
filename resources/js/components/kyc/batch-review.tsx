@@ -3,7 +3,6 @@ import {
     Camera,
     Check,
     CheckCheck,
-    ExternalLink,
     Eye,
     FileText,
     Hash,
@@ -11,24 +10,11 @@ import {
     Lock,
     X,
 } from 'lucide-react';
-import {
-    createContext,
-    useContext,
-    useId,
-    useState,
-    type ReactNode,
-} from 'react';
+import { createContext, useContext, useId, useState } from 'react';
+import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type {
@@ -716,9 +702,17 @@ function SlotReview({
                 <DocumentViewer
                     open={viewing}
                     onClose={() => setViewing(false)}
-                    title={slot.label}
-                    context={context}
-                    current={current}
+                    title={context ? `${context} · ${slot.label}` : slot.label}
+                    description={[
+                        current.name,
+                        current.size_bytes !== null
+                            ? formatSize(current.size_bytes)
+                            : null,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    badge={<VerdictPill current={current} />}
+                    image={current.image}
                     url={documentUrl(current.document as string)}
                     footer={
                         canJudge ? (
@@ -886,98 +880,5 @@ function VerdictButtons({
                 </Button>
             )}
         </>
-    );
-}
-
-/**
- * One document, opened on the page: the picture or the PDF, and the verdict
- * under it, so a reviewer goes from looking to deciding without a new tab.
- * The file is fetched only when this opens — through the same route as before,
- * which authorises and records each opening (§7.5).
- */
-function DocumentViewer({
-    open,
-    onClose,
-    title,
-    context,
-    current,
-    url,
-    footer,
-}: {
-    open: boolean;
-    onClose: () => void;
-    title: string;
-    context?: string;
-    current: KycBatchEvidence;
-    url: string;
-    footer: ReactNode;
-}) {
-    const { t } = useTranslation();
-    const [loaded, setLoaded] = useState(false);
-
-    return (
-        <Dialog
-            open={open}
-            onOpenChange={(next) => {
-                if (!next) {
-                    onClose();
-                    setLoaded(false);
-                }
-            }}
-        >
-            <DialogContent
-                className="flex max-h-[calc(100svh-2rem)] flex-col gap-3 sm:max-w-4xl"
-                data-test="kyc-document-viewer"
-            >
-                <DialogHeader>
-                    <DialogTitle className="flex flex-wrap items-center gap-2 pe-8">
-                        {context ? `${context} · ${title}` : title}
-                        <VerdictPill current={current} />
-                    </DialogTitle>
-                    <DialogDescription className="truncate">
-                        {current.name}
-                        {current.size_bytes !== null &&
-                            ` · ${formatSize(current.size_bytes)}`}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <div className="bg-muted/40 relative grid min-h-64 flex-1 place-items-center overflow-auto rounded-lg border">
-                    {!loaded && (
-                        <Spinner className="text-muted-foreground absolute size-6" />
-                    )}
-                    {open &&
-                        (current.image ? (
-                            <img
-                                src={url}
-                                alt={title}
-                                onLoad={() => setLoaded(true)}
-                                className="max-h-[65svh] w-auto object-contain"
-                            />
-                        ) : (
-                            <iframe
-                                src={url}
-                                title={title}
-                                onLoad={() => setLoaded(true)}
-                                className="h-[65svh] w-full rounded-lg"
-                            />
-                        ))}
-                </div>
-
-                <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
-                    <Button variant="ghost" size="sm" asChild>
-                        <a href={url} target="_blank" rel="noreferrer">
-                            <ExternalLink
-                                className="size-4"
-                                aria-hidden="true"
-                            />
-                            {t('kyc.review_ui.open_new_tab')}
-                        </a>
-                    </Button>
-                    <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:*:flex-1">
-                        {footer}
-                    </div>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
     );
 }
