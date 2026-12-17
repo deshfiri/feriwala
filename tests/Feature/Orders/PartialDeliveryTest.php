@@ -12,9 +12,12 @@ use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Enums\ShipmentStatusChangeSource;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
 use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
@@ -45,6 +48,7 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderDeliveryCharge;
 use App\Domain\Order\Models\OrderDeliveryOutcome;
+use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\PartnerPayableRule;
@@ -73,6 +77,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use InvalidArgumentException;
 
 /*
  * A partial delivery and a damaged return (D65), worked through the owner's
@@ -746,6 +751,119 @@ describe('a partial delivery nobody has counted', function () {
         'paid in full: nothing owed' => [null, []],
         'paid less: what it was short by then' => ['800.00', ['cod_shortfall:partner:78.00']],
     ]);
+
+    /*
+     * Sent again after its parcel came back and was counted in (found 2026-12-17):
+     * the units went out while the count still had them on the shelf, and a second
+     * parcel received put them back a second time, out of another order's units.
+     */
+    it('takes a parcel counted back in out of stock again when it is sent again, so a second return counts it once', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        // Another order's units, being worked on: never to be mistaken for these.
+        partialShippedOrder();
+        $shelf = fn () => $this->shelf->refresh()->only(['available', 'processing', 'damaged']);
+        expect($shelf())->toBe(['available' => 46, 'processing' => 4, 'damaged' => 0]);
+
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 1, 'damaged' => 1]], damageResponsibility: ChargeParty::Banij);
+        expect($shelf())->toBe(['available' => 47, 'processing' => 2, 'damaged' => 1]);
+
+        // The clock is held still in these tests: each step comes a little later, as it would.
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'The customer asked for it again.');
+
+        // Both go out again: the one back on the shelf, and one in place of the damaged one.
+        expect($shelf())->toBe(['available' => 45, 'processing' => 4, 'damaged' => 1]);
+
+        $this->travel(1)->days();
+
+        foreach ([OrderDeliveryStatus::Shipped, OrderDeliveryStatus::FailedDelivery] as $step) {
+            app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, null, 'Nobody was home again.');
+        }
+
+        $second = CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::WaitingForParcel->value)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $second, [$second->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]], returnChargeResponsibility: ChargeResponsibility::Banij);
+
+        expect($shelf())->toBe(['available' => 47, 'processing' => 2, 'damaged' => 1]);
+    });
+
+    it('counts the unit sent in place of one lost on the way', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        $shelf = fn () => $this->shelf->refresh()->only(['available', 'processing']);
+
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 1, 'damaged' => 0]], 'The courier lost one.');
+        // The lost one is still counted as out, as it always was.
+        expect($shelf())->toBe(['available' => 49, 'processing' => 1]);
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'The customer asked for it again.');
+        $this->travel(1)->days();
+
+        foreach ([OrderDeliveryStatus::Shipped, OrderDeliveryStatus::FailedDelivery] as $step) {
+            app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, null, 'Nobody was home again.');
+        }
+
+        $second = CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::WaitingForParcel->value)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $second, [$second->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]], returnChargeResponsibility: ChargeResponsibility::Banij);
+
+        // 50, less the one lost: both sent the second time are back.
+        expect($shelf())->toBe(['available' => 49, 'processing' => 1]);
+    });
+
+    it('takes the whole parcel out again when every unit of it was lost on the way', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 0, 'damaged' => 0]], 'The courier lost the parcel.');
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'Sent again from the shelf.');
+
+        // The two lost stay counted as out; the two sent in their place leave the shelf.
+        expect($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 46, 'processing' => 4]);
+    });
+
+    it('is not sent again when the units counted back in are no longer on the shelf', function () {
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+        // Sold to someone else meanwhile: one unit is left.
+        app(StockLedger::class)->move($this->shelf->refresh(), StockBucket::Available, null, 49, StockMovementType::Adjustment);
+        partialDispatch($order);
+
+        expect(fn () => app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'The customer asked for it again.'))
+            ->toThrow(InvalidArgumentException::class, __('undelivered.refused.stock_gone', ['sku' => $this->product->sku]));
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::FailedDelivery)
+            ->and(OrderRedelivery::query()->where('order_id', $order->id)->count())->toBe(0)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 1, 'processing' => 0]);
+    });
 
     it('receives a parcel sent a second time before it is counted', function () {
         websiteTestWallet($this->account, '1000.00');

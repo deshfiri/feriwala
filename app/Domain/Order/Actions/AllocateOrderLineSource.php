@@ -198,8 +198,10 @@ class AllocateOrderLineSource
                 throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
             }
 
-            // Back on the shelf already, so they cannot be given back again.
-            if ($this->isBanijHold($held) && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
+            // Back on the shelf already, so they cannot be given back again — whether the
+            // line's own hold sent them, or parts picked from warehouses did (2026-12-17).
+            if (($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty())
+                && CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::Received->value)->exists()) {
                 throw AllocationRefused::because('The parcel of this order came back and its units are in stock again, so its source can no longer be changed.');
             }
 
@@ -415,6 +417,21 @@ class AllocateOrderLineSource
             default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
         };
 
+        // A part of a paid line nothing else holds, from a Banij warehouse: these
+        // units are all that is set aside for it, so they go on to be worked on, as
+        // payment does with a line's units (found 2026-12-17: the hold lapsed after
+        // the payment window and the units left uncounted). Before payment nothing
+        // would commit it later, so it keeps its window as before. Where the line's
+        // own hold still stands, this one only doubles it, and is left to lapse.
+        if ($reservation !== null && ! $asItsHold && $offer === null && $this->nothingHolds($held)) {
+            /** @var Order $order */
+            $order = $line->order()->firstOrFail();
+
+            if ($order->paid_at !== null && $this->stillNeedsItsStock($order)) {
+                $reservation = $this->reservations->commit($reservation);
+            }
+        }
+
         try {
             $allocation = OrderItemAllocation::create([
                 'order_id' => $line->order_id,
@@ -563,13 +580,20 @@ class AllocateOrderLineSource
             'sequence' => $sequence,
         ]);
 
-        // Paid for: the units go on to be worked on, as payment does with them.
+        return $this->keep($order, $reservation, $live);
+    }
+
+    /**
+     * Hold what was just set aside for as long as the order needs it: committed
+     * when it is paid for, as payment does with a line's units; otherwise as long
+     * as `$live` held, as the customer has to pay, or as the order waits on hold.
+     */
+    protected function keep(Order $order, StockReservation $reservation, ?StockReservation $live): StockReservation
+    {
         if ($live === null ? $order->paid_at !== null : $live->status === StockReservationStatus::Committed) {
             return $this->reservations->commit($reservation);
         }
 
-        // Otherwise it holds as long as the first did, as the customer has to pay, or
-        // as the order waits on hold.
         $until = collect([$live?->expires_at, $order->payment?->expires_at, $order->status === OrderStatus::OnHold ? CarbonImmutable::now()->addYear() : null])->filter()->max();
 
         if ($until instanceof CarbonImmutable && $until->isFuture()) {
@@ -577,6 +601,14 @@ class AllocateOrderLineSource
         }
 
         return $reservation;
+    }
+
+    /** Whether nothing of the line's own stands: no hold, one that ended, or one whose units went back. */
+    protected function nothingHolds(?StockReservation $held): bool
+    {
+        return $held === null
+            || ! in_array($held->status, [StockReservationStatus::Active, StockReservationStatus::Committed], true)
+            || ($held->status === StockReservationStatus::Committed && ! $held->isPartnerSourced() && GiveBackOrderStock::wasReturned($held));
     }
 
     /**

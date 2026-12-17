@@ -15,6 +15,7 @@ use App\Domain\Order\Actions\ConfirmCodOrder;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Actions\SendCodConfirmationCode;
 use App\Domain\Order\Actions\TrackCourierReturn;
 use App\Domain\Order\Data\DeliveryOutcomeSubmission;
@@ -42,6 +43,7 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use InvalidArgumentException;
 
 /*
  * A parcel coming back from the courier undelivered (return to origin): it is
@@ -318,6 +320,20 @@ describe('receiving the parcel', function () {
 
         expect(OrderDeliveryCharge::query()->count())->toBe($charges)
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received);
+    });
+
+    it('does not send the Partner\'s own units out again once their parcel was counted back in', function () {
+        $order = courierReturnShipped();
+        courierReturnMove($order, OrderDeliveryStatus::FailedDelivery);
+        $return = courierReturnFor($order);
+        app(ReceiveCourierReturn::class)->handle($this->orderManager, $return, courierReturnCounts($return, 3, 0));
+        $before = $this->stock->refresh()->buckets();
+        $refusal = __('undelivered.refused.partner_units_back', ['sku' => $order->items()->firstOrFail()->sku]);
+
+        expect(app(ResendUndeliveredOrder::class)->refusal($order->refresh()))->toBe($refusal)
+            ->and(fn () => app(ResendUndeliveredOrder::class)->handle($this->orderManager, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The customer asked for it again.'))
+            ->toThrow(InvalidArgumentException::class, $refusal)
+            ->and($this->stock->refresh()->buckets())->toBe($before);
     });
 
     it('cannot receive a parcel that is no longer coming back', function () {

@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Courier\Actions\RecordManualCourierStatusUpdate;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
+use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
@@ -16,6 +17,7 @@ use App\Domain\Inventory\StockLedger;
 use App\Domain\Inventory\StockReservations;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
@@ -35,6 +37,8 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -446,6 +450,73 @@ describe('a line nothing is held for', function () {
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received)
             ->and($return->items()->sole()->only(['restocked_quantity', 'damaged_quantity']))->toBe(['restocked_quantity' => 0, 'damaged_quantity' => 0]);
         $received->assertInertiaFlash('toast.message', __('cases.flash.courier_return_received_rest'));
+    });
+
+    it('holds a part picked for a paid order as long as it needs it, and gives it back when cancelled', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        // Long past any payment window: nothing lapses.
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'The business changed its mind.'])->assertSessionHasNoErrors();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+    });
+
+    it('counts a part held for a paid line back in when its parcel returns, and out again when it is sent again', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        $shipment = shipmentLabelManual($order, cod: null);
+
+        foreach (['start_processing', 'mark_packed', 'dispatch'] as $step) {
+            $this->actingAs($this->staff)->post(route('admin.orders.steps.advance', [$order->public_id, $step]))->assertSessionHasNoErrors();
+        }
+
+        foreach ([OrderCourierStatus::PickupRequested, OrderCourierStatus::PickedUp, OrderCourierStatus::InTransit, OrderCourierStatus::FailedDelivery] as $status) {
+            if ($shipment->refresh()->canTransitionTo($status)) {
+                app(RecordManualCourierStatusUpdate::class)->handle($shipment, $status, $this->staff, 'Nobody was there to take it.');
+            }
+        }
+
+        // Only the part held for it is expected back: the rest was never counted out.
+        $return = CourierReturn::query()->where('order_id', $order->id)->sole();
+        expect($return->items()->sole()->quantity_sent)->toBe(3);
+
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 3, 'damaged' => 0]]);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+
+        // Counted back in already: no part of the line is picked or moved again.
+        expect(fn () => pickedSource($order->refresh(), $this->tejgaon->warehouse, quantity: 1))->toThrow(AllocationRefused::class, 'came back')
+            ->and(fn () => app(AllocateOrderLineSource::class)->handle(
+                $order->items()->sole(), AllocationSourceType::Warehouse, $this->tejgaon->warehouse->public_id, $this->staff, 'From Tejgaon after all.',
+                override: true, replacingAllocationId: OrderItemAllocation::query()->sole()->public_id,
+            ))->toThrow(AllocationRefused::class, 'came back');
+
+        $this->travel(1)->hours();
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The business asked for it again.');
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+    });
+
+    it('leaves a part picked before payment to its window, never held for a year', function () {
+        $order = pickedSourceUnheld(4);
+        $part = pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+
+        expect($part->reservation->status)->toBe(StockReservationStatus::Active)
+            ->and($part->reservation->expires_at->lessThan(now()->addDay()))->toBeTrue();
+    });
+
+    it('takes no second hold for a part of a line its own hold still covers', function () {
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        $this->travel(1)->hours();
+        app(ReleaseExpiredReservations::class)->handle();
+
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 46, 'processing' => 4])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
     });
 
     it('never puts units the Partner owns back on sale', function () {
