@@ -463,6 +463,14 @@ describe('a line nothing is held for', function () {
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
     });
 
+    it('leaves a part picked before payment to its window, never held for a year', function () {
+        $order = pickedSourceUnheld(4);
+        $part = pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+
+        expect($part->reservation->status)->toBe(StockReservationStatus::Active)
+            ->and($part->reservation->expires_at->lessThan(now()->addDay()))->toBeTrue();
+    });
+
     it('takes no second hold for a part of a line its own hold still covers', function () {
         $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 4));
         pickedSource($order, $this->mirpur->warehouse, quantity: 3);

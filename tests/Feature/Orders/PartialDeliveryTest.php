@@ -794,6 +794,37 @@ describe('a partial delivery nobody has counted', function () {
         expect($shelf())->toBe(['available' => 47, 'processing' => 2, 'damaged' => 1]);
     });
 
+    it('counts the unit sent in place of one lost on the way', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        $shelf = fn () => $this->shelf->refresh()->only(['available', 'processing']);
+
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 1, 'damaged' => 0]], 'The courier lost one.');
+        // The lost one is still counted as out, as it always was.
+        expect($shelf())->toBe(['available' => 49, 'processing' => 1]);
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'The customer asked for it again.');
+        $this->travel(1)->days();
+
+        foreach ([OrderDeliveryStatus::Shipped, OrderDeliveryStatus::FailedDelivery] as $step) {
+            app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $step, null, 'Nobody was home again.');
+        }
+
+        $second = CourierReturn::query()->where('order_id', $order->id)->where('status', CourierReturnStatus::WaitingForParcel->value)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $second, [$second->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]], returnChargeResponsibility: ChargeResponsibility::Banij);
+
+        // 50, less the one lost: both sent the second time are back.
+        expect($shelf())->toBe(['available' => 49, 'processing' => 1]);
+    });
+
     it('is not sent again when the units counted back in are no longer on the shelf', function () {
         $order = partialShippedOrder();
         app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(

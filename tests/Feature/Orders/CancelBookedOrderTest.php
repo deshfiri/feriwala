@@ -36,6 +36,7 @@ use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Actions\ReinstateCancelledOrder;
+use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ChargeParty;
@@ -579,6 +580,42 @@ describe('an order cancelled before its parcel was closed with it', function () 
 
         expect($shelf())->toBe(['available' => 7, 'processing' => 3])
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Cancelled);
+    });
+
+    it('sends a Vendor\'s units out again once their parcel was counted back in', function () {
+        websiteTestWallet($this->account, '0.00');
+        $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), $this->stock->product, preferred: true);
+        $shelf = fn () => array_filter($offer->stock()->sole()->buckets());
+        $order = wholesaleOpsOrder($this->account, $this->stock, 2);
+        $line = $order->items()->sole();
+        app(StockReservations::class)->release($line->stockReservation, 'Held at the Vendor instead.');
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE order_items DISABLE TRIGGER USER');
+        DB::table('order_items')->where('id', $line->id)->update(['stock_reservation_id' => app(StockReservations::class)->reserveFromSupplier($offer, 2, ReservationKind::OnlinePayment, $order->reference.'-V1', $this->account)->id]);
+        $pdo->exec('ALTER TABLE order_items ENABLE TRIGGER USER');
+        $order = wholesaleOpsPayOnline($order->refresh());
+        // Payment holds it for a look (the stand-in hold is named apart from the line); staff let it go on.
+        $this->actingAs($this->staff)->post(route('admin.orders.hold.release', $order->public_id))->assertSessionHasNoErrors();
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and($line->refresh()->stockReservation->status)->toBe(StockReservationStatus::Committed);
+        Shipment::create([
+            'order_id' => $order->id, 'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->value('id'),
+            'warehouse_id' => $this->stock->warehouse_id, 'status' => OrderCourierStatus::Assigned, 'tracking_number' => 'VENDOR-2',
+            'currency_code' => 'BDT', 'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
+        ]);
+        foreach ([OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped] as $step) {
+            $order->refresh()->moveDeliveryTo($step, new StatusChange(reason: 'Handed to the courier by the test.'), OrderStatusChangeSource::Staff);
+        }
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::FailedDelivery, $this->staff, 'Nobody was home.');
+        $return = CourierReturn::query()->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2]]);
+        expect($shelf())->toBe(['available' => 10]);
+
+        $this->travel(1)->hours();
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), Money::zero(Currency::BDT), null, [], 'The customer asked for it again.');
+
+        expect($shelf())->toBe(['available' => 8, 'processing' => 2])
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
     });
 
     it('waits for no parcel when the courier cancels it only after the units went back', function () {

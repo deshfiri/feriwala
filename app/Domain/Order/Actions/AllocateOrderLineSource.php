@@ -415,17 +415,18 @@ class AllocateOrderLineSource
             default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
         };
 
-        // A part of a line nothing else holds, from a Banij warehouse: these units are
-        // all that is set aside for it, so they are held for as long as the order
-        // needs them, as a whole line picked there is (found 2026-12-17: the hold
-        // lapsed after the payment window and the units left uncounted). Where the
-        // line's own hold still stands, this one only doubles it, and is left to lapse.
+        // A part of a paid line nothing else holds, from a Banij warehouse: these
+        // units are all that is set aside for it, so they go on to be worked on, as
+        // payment does with a line's units (found 2026-12-17: the hold lapsed after
+        // the payment window and the units left uncounted). Before payment nothing
+        // would commit it later, so it keeps its window as before. Where the line's
+        // own hold still stands, this one only doubles it, and is left to lapse.
         if ($reservation !== null && ! $asItsHold && $offer === null && $this->nothingHolds($held)) {
             /** @var Order $order */
-            $order = $line->order()->with('payment')->firstOrFail();
+            $order = $line->order()->firstOrFail();
 
-            if ($this->stillNeedsItsStock($order)) {
-                $reservation = $this->keep($order, $reservation, null);
+            if ($order->paid_at !== null && $this->stillNeedsItsStock($order)) {
+                $reservation = $this->reservations->commit($reservation);
             }
         }
 

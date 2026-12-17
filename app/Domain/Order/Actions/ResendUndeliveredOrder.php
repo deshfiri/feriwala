@@ -5,12 +5,10 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Inventory\Data\MovementContext;
-use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockReservation;
-use App\Domain\Inventory\PartnerStock;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeParty;
@@ -30,6 +28,7 @@ use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -62,7 +61,6 @@ class ResendUndeliveredOrder
         protected PostDeliveryCharge $charges,
         protected RecordAuditLog $audit,
         protected StockLedger $ledger,
-        protected PartnerStock $partnerStock,
         protected SupplierStockLedger $vendorLedger,
     ) {}
 
@@ -168,18 +166,14 @@ class ResendUndeliveredOrder
     }
 
     /**
-     * Units counted back into stock from the parcel that came back go out again
-     * with this attempt (found 2026-12-17). Before, the order was sent again while
-     * the count still had them on the shelf, and a second parcel received put them
-     * back a second time. They leave the stock they came back to — Banij's, a
-     * Vendor's or the Partner's own — once per attempt, under a key. A unit lost on
-     * the way was never received, so it was never put back and is not taken again.
+     * What came back from this attempt's parcel and was counted into stock: the
+     * return lines received since the order was last sent.
      *
-     * @throws InvalidArgumentException when the stock no longer has them
+     * @return Collection<int, CourierReturnItem>
      */
-    protected function takeOutAgain(Order $order, int $attempt, mixed $lastSent, User $actor): void
+    protected function receivedBack(Order $order, mixed $lastSent): Collection
     {
-        $lines = CourierReturnItem::query()
+        return CourierReturnItem::query()
             ->with('orderItem.stockReservation')
             ->whereIn('courier_return_id', CourierReturn::query()
                 ->where('order_id', $order->id)
@@ -188,12 +182,45 @@ class ResendUndeliveredOrder
                 ->select('id'))
             ->orderBy('id')
             ->get();
+    }
 
-        foreach ($lines as $line) {
-            $units = $line->restocked_quantity + $line->damaged_quantity;
+    /**
+     * A parcel of the Partner's own units, counted back into their stock: they are
+     * not sent again from here. What they cost follows each order through its own
+     * hold, and a resend would have them leave under the old one, losing it. The
+     * Partner orders them again.
+     */
+    protected function partnerUnitsBack(Order $order): ?string
+    {
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+
+        foreach ($this->receivedBack($order, $lastSent) as $line) {
+            if ($line->restocked_quantity + $line->damaged_quantity > 0 && OrderLineReservation::current($line->orderItem)?->isPartnerSourced() === true) {
+                return $line->orderItem->sku;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The parcel that came back and was counted into stock goes out again with this
+     * attempt (found 2026-12-17). Before, the order was sent again while the count
+     * still had its units on the shelf, and a second parcel received put them back
+     * a second time. All it held leaves the stock it came back to, Banij's or a
+     * Vendor's: what was counted back in, what replaces a damaged unit, and what
+     * replaces one lost on the way — a lost unit was never counted back, so it stays
+     * where it was. Once per attempt, under a key.
+     *
+     * @throws InvalidArgumentException when the stock no longer has them
+     */
+    protected function takeOutAgain(Order $order, int $attempt, mixed $lastSent, User $actor): void
+    {
+        foreach ($this->receivedBack($order, $lastSent) as $line) {
+            $units = $line->quantity_sent;
             $item = $line->orderItem;
 
-            if ($units < 1) {
+            if ($line->restocked_quantity + $line->damaged_quantity < 1 || $units < 1) {
                 continue;
             }
 
@@ -202,24 +229,14 @@ class ResendUndeliveredOrder
             $key = 'redelivery:'.$order->public_id.':'.$attempt.':'.$line->public_id;
             $reason = $order->reference.': sent again, attempt '.$attempt.'.';
 
-            if (! $hold instanceof StockReservation) {
+            if (! $hold instanceof StockReservation || $hold->isPartnerSourced()) {
                 throw $refused;
             }
 
             try {
-                if ($hold->isPartnerSourced()) {
-                    $stock = $hold->partnerStock ?? throw $refused;
-                    $context = fn (string $step) => new MovementContext(reason: $reason, actorId: $actor->id, sourceType: 'stock_reservation', sourceId: $hold->id, idempotencyKey: $key.':'.$step, orderItemId: $item->id);
-
-                    // Set aside for the order first, so what they cost follows it, then sent.
-                    $this->partnerStock->move($stock, StockBucket::Available, StockBucket::Reserved, $units, PartnerStockMovementType::Reservation, $context('held'));
-                    $this->partnerStock->move($stock, StockBucket::Reserved, StockBucket::Processing, $units, PartnerStockMovementType::ReservationCommitted, $context('sent'));
-
-                    continue;
-                }
-
                 if ($hold->isSupplierSourced()) {
-                    $this->vendorLedger->move($hold->supplierStock ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, 'redelivery', reservationId: $hold->id, idempotencyKey: $key, reason: $reason);
+                    // Committed to the order again: the one source the Vendor's ledger names for it.
+                    $this->vendorLedger->move($hold->supplierStock ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, 'reservation_committed', reservationId: $hold->id, idempotencyKey: $key, reason: $reason);
 
                     continue;
                 }
@@ -254,6 +271,10 @@ class ResendUndeliveredOrder
 
         if (OrderRedelivery::currentAttempt($order) >= $limit) {
             return __('undelivered.refused.attempts_used', ['limit' => $limit]);
+        }
+
+        if (($sku = $this->partnerUnitsBack($order)) !== null) {
+            return __('undelivered.refused.partner_units_back', ['sku' => $sku]);
         }
 
         return null;
