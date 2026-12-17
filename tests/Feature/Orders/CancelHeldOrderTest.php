@@ -367,7 +367,8 @@ describe('a paid wholesale order on hold', function () {
         cancelHeldPacked($order);
         cancelHeldPut($order->refresh());
 
-        cancelHeldByStaff($order)->assertSessionHasErrors(['reason' => __('orders.wholesale_cancel.courier_booked')]);
+        // First the parcel, then the order (D77): asked beside the parcel itself.
+        cancelHeldByStaff($order)->assertSessionHasErrors(['parcel_cancelled' => __('courier.parcel.cancel_first_by_hand')]);
         expect(cancelHeldWallet()->total->toDecimal())->toBe('0.00')->and(cancelHeldShelf()['processing'])->toBe(2);
 
         app(RecordManualCourierStatusUpdate::class)->handle($order->shipments()->sole(), OrderCourierStatus::Cancelled, $this->staff, 'Cancelled with the courier.');
