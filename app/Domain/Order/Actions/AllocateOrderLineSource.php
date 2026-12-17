@@ -293,6 +293,7 @@ class AllocateOrderLineSource
 
             if ($held !== null && $locked->stock_reservation_id === null && $fromVendors === (int) $locked->quantity
                 && $this->isBanijHold($held) && ($override || $this->canReallocate($order))) {
+                $overrideUsed = $overrideUsed || ! $this->canReallocate($order);
                 $this->letGo($held, $order, $actor, $reason);
             }
 
