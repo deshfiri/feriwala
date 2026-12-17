@@ -38,6 +38,7 @@ use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Website\Actions\AnnouncePromotionWindows;
 use App\Domain\Website\Actions\DispatchDueWebhookRetries;
 use App\Domain\Website\Actions\PruneStorefrontRequests;
+use App\Domain\Website\Actions\RecoverWebsiteConnections;
 use App\Domain\Website\Actions\RefreshWebsiteBestSellers;
 use App\Domain\Website\Actions\SweepWebsiteLifecycle;
 use App\Domain\Website\Actions\SyncWebsiteCatalogue;
@@ -399,7 +400,7 @@ Schedule::call(function (): void {
  * package still entitles a website.
  *
  * `onOneServer` and `withoutOverlapping` are not optional (§41). This pass
- * takes storefronts down and sends renewal warnings; two application servers
+ * moves websites and sends renewal warnings; two application servers
  * running it at once would mean two messages for one expiry. Idempotent on its
  * own as well: every move goes through the status map under a row lock, and the
  * reminder stage stored on each service is what stops a second message.
@@ -454,6 +455,38 @@ Schedule::call(fn () => app(DispatchDueWebhookRetries::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Queue webhook deliveries whose next attempt is due (contract §7.3)');
+
+/*
+ * Partner storefront connections put right without a person (2026-12-18).
+ *
+ * Every five minutes: each website's health worked out again, a refresh sent
+ * for catalogue changes that did not arrive, given-up deliveries sent again
+ * once the store is back, and long waits cut short; and a website held back
+ * for its package or wallet brought back once the account may have one. Daily:
+ * every storefront told to read its catalogue again, so nothing a lost
+ * delivery left behind lasts more than a day. Each is idempotent.
+ */
+Schedule::call(fn () => app(RecoverWebsiteConnections::class)->handle())
+    ->name('website-connection-recovery')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Put partner storefront connections right');
+
+Schedule::call(fn () => app(SweepWebsiteLifecycle::class)->restoreReady())
+    ->name('website-restore-ready')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Bring back websites whose account may have one again');
+
+Schedule::call(fn () => app(RecoverWebsiteConnections::class)->refreshAll())
+    ->name('website-daily-refresh')
+    ->dailyAt('04:30')
+    ->timezone(config('app.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Tell every partner storefront to read its catalogue again');
 
 /*
  * Marketing and conversion tracking: queue every event whose next attempt is

@@ -927,6 +927,8 @@ return [
         'domain_renewal_due' => 'Your domain registration is running out.',
         'hosting_renewal_due' => 'Your hosting term is running out.',
         'renewed' => 'Renewed, and your shop is live again.',
+        'domain_ended' => 'Your domain term on record has ended. Your shop stays online; contact Banij to renew it.',
+        'hosting_ended' => 'Your hosting term on record has ended. Your shop stays online; contact Banij to renew it.',
     ],
 
     // Why the platform moved a website itself, as staff read it.
@@ -943,6 +945,30 @@ return [
         'hosting_expired' => 'The hosting term expired.',
         'domain_renewal_due' => 'The domain registration is due for renewal.',
         'hosting_renewal_due' => 'The hosting term is due for renewal.',
+        'domain_ended' => 'The domain term on record ended. The website stays online until a new date is entered.',
+        'hosting_ended' => 'The hosting term on record ended. The website stays online until a new date is entered.',
+        'switched_back_on' => 'Switched back on: an ended domain or hosting term no longer takes a website offline.',
+    ],
+
+    // For staff who look after websites: one needs a person (2026-12-18).
+    'attention' => [
+        'subject' => [
+            'failing' => 'The website :website cannot be reached',
+            'not_receiving' => 'The website :website is not receiving updates',
+            'term_due' => 'The :service term for :website ends in :days day(s)',
+            'term_ended' => 'The :service term for :website has ended',
+        ],
+        'body' => [
+            'failing' => 'Nothing has been heard from the storefront of :website for six hours, and updates to it are failing. Check that its server is running and can reach Banij.',
+            'not_receiving' => 'The storefront of :website is running, but no update has reached it for a day. Check its webhook address on the Integration page.',
+            'term_due' => 'The :service term for :website ends in :days day(s). Enter the new date once it is renewed.',
+            'term_ended' => 'The :service term for :website has ended. The website stays online; enter the new date once it is renewed.',
+        ],
+        'service' => [
+            'domain' => 'domain',
+            'hosting' => 'hosting',
+        ],
+        'action' => 'Open the website',
     ],
 
     'notifications' => [

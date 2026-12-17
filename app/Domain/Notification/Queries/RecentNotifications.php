@@ -190,6 +190,11 @@ class RecentNotifications
 
             'account.suspended' => route('onboarding.status'),
 
+            // A partner website that needs a person: its admin page, for those who may see it.
+            'website.needs_attention' => is_string($data['website_id'] ?? null) && ($user?->can('website.view') ?? false)
+                ? route('admin.websites.show', $data['website_id'])
+                : null,
+
             /*
              * Security alerts land where they can be acted on. "A new device
              * signed in" is only useful if the next click is the one that

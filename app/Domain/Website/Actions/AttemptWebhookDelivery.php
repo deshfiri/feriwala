@@ -5,7 +5,7 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Billing\PaymentLogRedactor;
 use App\Domain\Website\Api\WebhookSignature;
 use App\Domain\Website\Enums\WebhookDeliveryState;
-use App\Domain\Website\Enums\WebsiteConnectionHealth;
+use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
@@ -35,7 +35,7 @@ use Throwable;
  *     row in the failed-sync queue for a person and the product marked failed.
  *
  * Every attempt is logged with its headers redacted, and the website's
- * connection health is worked out again from how its recent deliveries went.
+ * connection health is worked out again ({@see RecomputeWebsiteConnectionHealth}).
  *
  * Re-reads the delivery under a row lock and does nothing to one that is
  * already finished, so a duplicate job — a retry dispatched twice — sends
@@ -51,6 +51,7 @@ class AttemptWebhookDelivery
         protected HttpFactory $http,
         protected PaymentLogRedactor $redactor,
         protected OutboundAddressGuard $guard,
+        protected RecomputeWebsiteConnectionHealth $health,
     ) {}
 
     /**
@@ -182,7 +183,7 @@ class AttemptWebhookDelivery
             ? $this->delivered($delivery, $status)
             : $this->notDelivered($delivery, $status, $error ?? 'The storefront answered '.$status.'.');
 
-        $this->recomputeHealth($delivery->website_id);
+        $this->health->handle($delivery->website_id);
     }
 
     /**
@@ -242,6 +243,48 @@ class AttemptWebhookDelivery
             ->where('webhook_delivery_id', $delivery->id)
             ->unresolved()
             ->update(['resolved_at' => $now]);
+
+        if ($delivery->event_type === WebhookEvent::WebsiteUpdated) {
+            $this->refreshed($delivery->website_id, $now);
+        }
+    }
+
+    /**
+     * The storefront was told to read everything again, and took it (2026-12-18).
+     *
+     * On a website event it drops every page, product and stock figure it has
+     * cached and reads them from the API, so whatever an earlier delivery failed
+     * to tell it about a product, its stock or a category, it now has. Those
+     * failures are put right, and the products marked as failed are synchronised.
+     * Orders, payments and the rest are not: a refresh carries nothing about them.
+     */
+    protected function refreshed(int $websiteId, CarbonImmutable $now): void
+    {
+        $catalogue = array_values(array_map(
+            fn (WebhookEvent $event): string => $event->value,
+            array_filter(WebhookEvent::cases(), fn (WebhookEvent $event): bool => $event->refreshedByTheWebsite()),
+        ));
+
+        SyncQueueFailure::query()
+            ->where('website_id', $websiteId)
+            ->unresolved()
+            ->where('failed_at', '<=', $now)
+            ->whereIn('webhook_delivery_id', WebhookDelivery::query()
+                ->where('website_id', $websiteId)
+                ->whereIn('event_type', $catalogue)
+                ->select('id'))
+            ->update(['resolved_at' => $now]);
+
+        WebsiteProduct::withTrashed()
+            ->where('website_id', $websiteId)
+            ->where('sync_status', WebsiteSyncStatus::Failed->value)
+            ->where('updated_at', '<=', $now)
+            ->toBase()
+            ->update([
+                'sync_status' => WebsiteSyncStatus::Synced->value,
+                'last_synced_at' => $now,
+                'sync_error' => null,
+            ]);
     }
 
     protected function notDelivered(WebhookDelivery $delivery, ?int $status, string $error): void
@@ -297,40 +340,6 @@ class AttemptWebhookDelivery
                 'sync_status' => WebsiteSyncStatus::Failed->value,
                 'sync_error' => mb_substr($error, 0, 500),
             ]);
-        }
-    }
-
-    /**
-     * How the integration is behaving, from what actually happened (P5-28).
-     *
-     * Failing when anything was dead-lettered in the last day and is still
-     * unresolved; degraded while deliveries are being retried; healthy when the
-     * recent ones arrived. A website that has never been delivered to stays as
-     * it was.
-     */
-    protected function recomputeHealth(int $websiteId): void
-    {
-        $failing = SyncQueueFailure::query()
-            ->where('website_id', $websiteId)
-            ->unresolved()
-            ->where('failed_at', '>=', CarbonImmutable::now()->subDay())
-            ->exists();
-
-        $recent = WebhookDelivery::query()
-            ->where('website_id', $websiteId)
-            ->latest('id')
-            ->limit(20)
-            ->pluck('state');
-
-        $health = match (true) {
-            $failing => WebsiteConnectionHealth::Failing,
-            $recent->contains(WebhookDeliveryState::Retrying) => WebsiteConnectionHealth::Degraded,
-            $recent->contains(WebhookDeliveryState::Delivered) => WebsiteConnectionHealth::Healthy,
-            default => null,
-        };
-
-        if ($health !== null) {
-            Website::query()->whereKey($websiteId)->update(['connection_health' => $health->value]);
         }
     }
 }
