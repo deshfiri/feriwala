@@ -1,50 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\DeletionRequestController;
-use App\Http\Controllers\Admin\KycBatchController;
 use App\Http\Controllers\Admin\KycBatchTemplateController;
-use App\Http\Controllers\Admin\KycDocumentTypeController;
 use App\Http\Controllers\Admin\KycReviewController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * KYC requirements, batches, submissions and past deletion requests.
+ * KYC batches, submissions and past deletion requests.
  * Loaded by routes/web.php, inside the admin group.
  */
-
-/*
- * The requirement catalogue (§7.2).
- *
- * Platform configuration, with no account in any of it: scoping is
- * expressed as rules about packages and countries, so nothing here can
- * reveal what one particular business was asked for.
- */
-Route::get('kyc/document-types', [KycDocumentTypeController::class, 'index'])
-    ->name('kyc.document-types.index');
-Route::post('kyc/document-types', [KycDocumentTypeController::class, 'store'])
-    ->name('kyc.document-types.store');
-Route::post('kyc/document-types/reorder', [KycDocumentTypeController::class, 'reorder'])
-    ->name('kyc.document-types.reorder');
-Route::patch('kyc/document-types/{documentType}', [KycDocumentTypeController::class, 'update'])
-    ->name('kyc.document-types.update');
-Route::patch('kyc/document-types/{documentType}/active', [KycDocumentTypeController::class, 'setActive'])
-    ->name('kyc.document-types.active');
-Route::post('kyc/document-types/{documentType}/archive', [KycDocumentTypeController::class, 'archive'])
-    ->name('kyc.document-types.archive');
-Route::delete('kyc/document-types/{documentType}', [KycDocumentTypeController::class, 'destroy'])
-    ->name('kyc.document-types.destroy');
-
-/*
- * Verification batches: the groups of criteria an applicant completes in
- * one submission, and the package and country rules saying who is asked
- * for each. They live on the criteria screen; these are only its actions.
- */
-Route::post('kyc/batches', [KycBatchController::class, 'store'])->name('kyc.batches.store');
-Route::post('kyc/batches/reorder', [KycBatchController::class, 'reorder'])->name('kyc.batches.reorder');
-Route::patch('kyc/batches/{batch}', [KycBatchController::class, 'update'])->name('kyc.batches.update');
-Route::patch('kyc/batches/{batch}/active', [KycBatchController::class, 'setActive'])->name('kyc.batches.active');
-Route::post('kyc/batches/{batch}/archive', [KycBatchController::class, 'archive'])->name('kyc.batches.archive');
-Route::delete('kyc/batches/{batch}', [KycBatchController::class, 'destroy'])->name('kyc.batches.destroy');
 
 /*
  * KYC batch templates (D30): the list, the builder, the preview and the acts

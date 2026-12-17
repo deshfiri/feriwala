@@ -29,9 +29,9 @@
         <tr><td><code>app/Domain/Kyc/Policies/</code></td><td><code>KycSubmissionPolicy</code>, <code>KycDocumentPolicy</code>, <code>KycBatchPolicy</code>, <code>KycDocumentTypePolicy</code></td></tr>
         <tr><td><code>app/Domain/Kyc/Queries/</code></td><td><code>ApplicableRequirements</code>, <code>ApplicantKycHistory</code></td></tr>
         <tr><td><code>app/Http/Controllers/Erp/</code></td><td><code>KycController</code>, <code>KycEvidenceController</code>, <code>KycDocumentController</code></td></tr>
-        <tr><td><code>app/Http/Controllers/Admin/</code></td><td><code>KycReviewController</code>, <code>KycDocumentTypeController</code>, <code>KycBatchController</code>, <code>KycBatchTemplateController</code>, <code>KycUpdateRequestController</code>, <code>KycReverificationCancellationController</code>, <code>KycUploadOnBehalfController</code></td></tr>
+        <tr><td><code>app/Http/Controllers/Admin/</code></td><td><code>KycReviewController</code>, <code>KycBatchTemplateController</code>, <code>KycUpdateRequestController</code>, <code>KycReverificationCancellationController</code>, <code>KycUploadOnBehalfController</code></td></tr>
         <tr><td><code>app/Http/Controllers/Api/Mobile/V1/Kyc/</code>, <code>Supplier/Kyc/</code></td><td>Mobile endpoints; requests in <code>app/Http/Requests/Mobile/Kyc/</code></td></tr>
-        <tr><td><code>resources/js/pages/</code></td><td><code>onboarding/kyc.tsx</code>, <code>onboarding/kyc-history.tsx</code>, <code>admin/kyc/*</code> (index, show, document-types, batches), <code>supplier/kyc/index.tsx</code></td></tr>
+        <tr><td><code>resources/js/pages/</code></td><td><code>onboarding/kyc.tsx</code>, <code>onboarding/kyc-history.tsx</code>, <code>admin/kyc/*</code> (index, show, manage, batches), <code>supplier/kyc/index.tsx</code></td></tr>
         <tr><td><code>lang/{en,bn}/kyc.php</code></td><td>Including <code>kyc.batch_builder.*</code> and <code>kyc.batch.refused.*</code></td></tr>
         <tr><td><code>database/seeders/StandardKycBatchSeeder.php</code></td><td>Development example batch (refuses to run in production, left switched off)</td></tr>
         <tr><td><code>tests/Feature/Kyc/</code></td><td>See Testing</td></tr>
@@ -59,7 +59,7 @@
         <dt>Evidence</dt>
         <dd>An uploaded <code>KycDocument</code> or a typed <code>KycSubmissionField</code> in a slot, judged per slot by a verdict.</dd>
         <dt>Live selfie</dt>
-        <dd>A batch-level setting, not a requirement. It appears under fixed keys <code>__selfie</code> / <code>capture</code> (<code>KycRoundDefinition::SELFIE_REQUIREMENT</code>, <code>SELFIE_SLOT</code>); stored with <code>captured_live</code> and <code>capture_meta</code>; JPEG/PNG up to 3072 KB.</dd>
+        <dd>A batch-level setting, not a requirement, and set nowhere else: the batch alone decides whether a round asks for it. <code>kyc_submissions.selfie_mode</code> is only read on rounds submitted while an older platform-wide or per-partner setting existed; <code>OpenKycDraft</code> clears it on a draft. It appears under fixed keys <code>__selfie</code> / <code>capture</code> (<code>KycRoundDefinition::SELFIE_REQUIREMENT</code>, <code>SELFIE_SLOT</code>); stored with <code>captured_live</code> and <code>capture_meta</code>; JPEG/PNG up to 3072 KB.</dd>
         <dt>Legacy (flat) round</dt>
         <dd>A round with no batch version, judged against a snapshot of document types (<code>KycSubmissionRequirement</code>). Still supported.</dd>
         <dt>Audience</dt>
@@ -184,8 +184,6 @@
         <tr><td><code>kyc.request-update</code></td><td>POST <code>/admin/accounts/{account}/kyc-update</code></td><td><code>KycUpdateRequestController</code></td></tr>
         <tr><td><code>kyc.withdraw</code></td><td>POST <code>/admin/kyc/{submission}/withdraw</code></td><td><code>KycReverificationCancellationController</code></td></tr>
         <tr><td><code>accounts.kyc-upload.targets|store</code>, <code>suppliers.kyc-upload.*</code></td><td><code>/admin/accounts/{account}/kyc-upload[/targets]</code></td><td><code>KycUploadOnBehalfController</code></td></tr>
-        <tr><td><code>kyc.document-types.*</code></td><td><code>/admin/kyc/document-types</code> (index, store, reorder, update, active, archive, destroy)</td><td><code>KycDocumentTypeController</code></td></tr>
-        <tr><td><code>kyc.batches.*</code></td><td><code>/admin/kyc/batches</code> (store, reorder, update, active, archive, destroy)</td><td><code>KycBatchController</code></td></tr>
         <tr><td><code>kyc.batch-builder.*</code></td><td><code>/admin/kyc-batches</code> (index, store, edit, update, structure, preview, clone, publish, active, default)</td><td><code>KycBatchTemplateController</code></td></tr>
         <tr><td><code>suppliers.kyc.*</code></td><td><code>/admin/suppliers/{supplier}/kyc/…</code> (documents, correction, evidence-review, evidence-value, batch)</td><td><code>SupplierController</code></td></tr>
         </tbody>

@@ -85,7 +85,6 @@ return [
     'appearance' => 'Appearance',
 
     'kyc_review' => 'KYC review',
-    'kyc_requirements' => 'Verification requirements',
     'kyc_batches' => 'KYC batches',
     'packages' => 'Packages',
     'products' => 'Products',

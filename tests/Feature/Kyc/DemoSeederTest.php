@@ -6,6 +6,8 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Models\Package;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
+use Database\Seeders\StandardKycBatchSeeder;
+use Database\Seeders\SupplierKycBatchSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -55,7 +57,7 @@ it('lets every seeded package that includes a website allow one', function () {
     }
 });
 
-it('opens the requirement catalogue for the KYC manager', function () {
+it('opens the KYC batches for the KYC manager', function () {
     $manager = User::query()->where('email', 'kyc@feriwala.test')->firstOrFail();
 
     /*
@@ -65,7 +67,7 @@ it('opens the requirement catalogue for the KYC manager', function () {
      * because no authenticator could produce a code for it and the demo login
      * would stop working entirely. Somebody using the demo data enrols once,
      * exactly as a real staff member does. What this test is about is whether
-     * the seeded catalogue renders.
+     * the seeded batches render.
      */
     $manager->forceFill([
         'two_factor_secret' => encrypt('secret'),
@@ -74,24 +76,26 @@ it('opens the requirement catalogue for the KYC manager', function () {
     ])->save();
 
     $this->actingAs($manager->refresh())
-        ->get(route('admin.kyc.document-types.index'))
+        ->get(route('admin.kyc.batch-builder.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('admin/kyc/document-types')
-            // The six older criteria, five Standard KYC options, the same five in its vendors' copy, and six Supplier KYC options.
-            ->has('types', 22)
+            ->component('admin/kyc/batches/index')
+            // The seeded Partner and Vendor batches are both there to open.
+            ->where('batches', fn ($batches) => collect($batches)->pluck('name')
+                ->intersect([StandardKycBatchSeeder::NAME, SupplierKycBatchSeeder::NAME])
+                ->unique()->count() === 2)
             ->where('can.create', true),
         );
 });
 
-it('keeps the catalogue away from a reviewer who only decides applications', function () {
+it('keeps the KYC batches away from a reviewer who only decides applications', function () {
     // The §7.2 split, made visible: seeded on purpose so it can be seen in the
     // navigation rather than only read in a policy.
     $reviewer = User::query()->where('email', 'reviewer@feriwala.test')->firstOrFail();
 
     $this->actingAs($reviewer)->get(route('admin.kyc.index'))->assertOk();
     $this->actingAs($reviewer)
-        ->get(route('admin.kyc.document-types.index'))
+        ->get(route('admin.kyc.batch-builder.index'))
         ->assertForbidden();
 });
 

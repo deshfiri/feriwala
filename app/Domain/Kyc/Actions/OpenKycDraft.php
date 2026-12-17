@@ -7,7 +7,6 @@ use App\Domain\Kyc\Batch\AssignKycBatch;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDeadlines;
-use App\Domain\Kyc\KycSelfiePolicy;
 use App\Domain\Kyc\Models\KycSubmission;
 use Illuminate\Database\DatabaseManager;
 
@@ -27,7 +26,6 @@ class OpenKycDraft
         protected AssignKycBatch $batches,
         protected KycDeadlines $deadlines,
         protected DatabaseManager $database,
-        protected KycSelfiePolicy $selfies,
     ) {}
 
     public function handle(BusinessAccount $account): KycSubmission
@@ -137,23 +135,18 @@ class OpenKycDraft
     }
 
     /**
-     * Whether this draft asks for a selfie, as the admin has set it for this
-     * partner or for everyone (D39). Kept up to date while the partner is still
-     * filling the round in, and frozen once it is submitted, so a reviewer
-     * judges it against what it asked for.
+     * Whether a round asks for a selfie is the KYC batch's to say (D30). A draft
+     * still carrying a choice from the platform-wide or per-partner selfie
+     * setting that used to sit outside the batches has it cleared, so its batch
+     * decides. A submitted round keeps what it asked for, so a reviewer judges
+     * it against that.
      */
     protected function resolveSelfie(KycSubmission $submission): void
     {
-        $account = $submission->businessAccount;
-
-        if ($account === null || $submission->submitted_at !== null) {
+        if ($submission->submitted_at !== null || $submission->selfie_mode === null) {
             return;
         }
 
-        $mode = $this->selfies->forAccount($account)?->value;
-
-        if ($submission->selfie_mode !== $mode) {
-            $submission->forceFill(['selfie_mode' => $mode])->save();
-        }
+        $submission->forceFill(['selfie_mode' => null])->save();
     }
 }

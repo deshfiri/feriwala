@@ -78,10 +78,6 @@ class HandleInertiaRequests extends Middleware
         [PermissionModule::Account, PermissionAction::Delete],
         [PermissionModule::Supplier, PermissionAction::Delete],
 
-        // Configuring what applicants are asked for is a different job from
-        // reviewing one application (§7.2).
-        [PermissionModule::Kyc, PermissionAction::ManageSettings],
-
         [PermissionModule::Package, PermissionAction::View],
 
         /*

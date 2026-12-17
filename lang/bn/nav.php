@@ -74,7 +74,6 @@ return [
     'appearance' => 'অ্যাপিয়ারেন্স',
 
     'kyc_review' => 'কেওয়াইসি পর্যালোচনা',
-    'kyc_requirements' => 'যাচাইকরণের শর্তাবলি',
     'kyc_batches' => 'কেওয়াইসি ব্যাচ',
     'packages' => 'প্যাকেজ',
     'products' => 'পণ্য',

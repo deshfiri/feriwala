@@ -1,6 +1,5 @@
 <?php
 
-use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
@@ -158,22 +157,4 @@ it('falls back to the built-in documents while no supplier requirement is config
 
     $this->get(route('supplier.kyc.create'))
         ->assertInertia(fn (Assert $page) => $page->has('requirements', 6)->where('requirements.0.key', 'trade_licence'));
-});
-
-it('lets an administrator choose who a requirement is asked of, and refuses anything else', function () {
-    $staff = testPlatformStaff(PlatformRole::SuperAdmin);
-
-    $payload = [
-        'key' => 'supplier_doc', 'name' => 'Supplier doc', 'is_required' => 1, 'is_active' => 1,
-        'requires_file' => 1, 'requires_value' => 0, 'accepted_mime_types' => ['application/pdf'], 'max_size_kb' => 1024,
-    ];
-
-    $this->actingAs($staff)
-        ->post(route('admin.kyc.document-types.store'), [...$payload, 'audience' => 'supplier'])
-        ->assertSessionHasNoErrors();
-
-    expect(KycDocumentType::query()->where('key', 'supplier_doc')->value('audience'))->toBe(KycAudience::Supplier);
-
-    $this->post(route('admin.kyc.document-types.store'), [...$payload, 'key' => 'other_doc', 'audience' => 'everyone'])
-        ->assertSessionHasErrors('audience');
 });

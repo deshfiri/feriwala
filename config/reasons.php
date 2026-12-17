@@ -31,7 +31,6 @@ return [
         'admin.orders.revisions.*',
         // An application sent back for correction records why (D39).
         'admin.activations.request-correction',
-        'admin.activations.selfie',
         'admin.roles.*',
         'admin.permissions.*',
         'admin.staff.*',
