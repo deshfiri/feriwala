@@ -1,8 +1,9 @@
-import { CheckCircle2, Globe, ShieldCheck } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { CheckCircle2, ChevronDown, Globe, ShieldCheck } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import CountryFlag from '@/components/country-flag';
-import CountryPicker from '@/components/forms/country-picker';
-import type { CountryOption } from '@/components/forms/country-list';
+import CountryList, {
+    type CountryOption,
+} from '@/components/forms/country-list';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
@@ -64,9 +65,11 @@ const HOME = 'BD';
 
 /**
  * Which country issued the ID (D39), as the document itself is chosen: two
- * round buttons, Bangladesh or another country, and the searchable list only
- * for the second (Project Owner, 2026-12-17). Saved as soon as it is chosen:
- * Bangladesh at once, another country once it is picked.
+ * round buttons, Bangladesh or another country. Another country is picked in
+ * place (Project Owner, 2026-12-17): choosing it opens the searchable list
+ * from that row, and the row then shows the country picked; tapping it again
+ * changes it. Saved as soon as it is chosen: Bangladesh at once, another
+ * country once it is picked.
  */
 export function IssuingCountryChoice({
     value,
@@ -80,7 +83,13 @@ export function IssuingCountryChoice({
     const { t } = useTranslation();
     const home = options.find((option) => option.value === HOME);
     const [elsewhere, setElsewhere] = useState(value !== HOME);
+    const [listing, setListing] = useState(false);
+    const anchor = useRef<HTMLDivElement>(null);
     const label = t('kyc.submission.issuing_country');
+    const picked =
+        elsewhere && value !== HOME
+            ? options.find((option) => option.value === value)
+            : undefined;
 
     return (
         <fieldset className="space-y-2" data-test="kyc-issuing-country">
@@ -97,6 +106,7 @@ export function IssuingCountryChoice({
                     checked={!elsewhere}
                     onPick={() => {
                         setElsewhere(false);
+                        setListing(false);
 
                         if (value !== HOME) {
                             onChange(HOME);
@@ -112,30 +122,58 @@ export function IssuingCountryChoice({
                     value="elsewhere"
                     checked={elsewhere}
                     onPick={() => setElsewhere(true)}
+                    onClick={() => setListing(true)}
                     leading={
-                        <Globe
-                            className="text-muted-foreground size-4 shrink-0"
-                            aria-hidden="true"
-                        />
+                        picked ? (
+                            <CountryFlag country={picked.value} />
+                        ) : (
+                            <Globe
+                                className="text-muted-foreground size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                        )
                     }
-                    title={t('kyc.submission.issuing_elsewhere')}
+                    title={
+                        picked?.label ?? t('kyc.submission.issuing_elsewhere')
+                    }
+                    description={
+                        elsewhere
+                            ? picked
+                                ? t('kyc.submission.issuing_change')
+                                : t('kyc.submission.issuing_pick')
+                            : undefined
+                    }
+                    trailing={
+                        elsewhere && (
+                            <ChevronDown
+                                className="text-muted-foreground ms-auto size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                        )
+                    }
                     data-test="kyc-country-elsewhere"
                 />
             </ChoiceList>
 
-            {elsewhere && (
-                <div className="max-w-sm pt-1">
-                    <CountryPicker
-                        name="issuing_country"
-                        label={label}
-                        value={value === HOME ? '' : value}
+            {/* The list drops from the "another country" row: under the second
+                half of the box side by side, under its last row stacked. */}
+            <div ref={anchor} className="relative -mt-2 sm:ms-[50%]">
+                {listing && (
+                    <CountryList
+                        box={anchor}
                         options={options.filter(
                             (option) => option.value !== HOME,
                         )}
-                        onChange={onChange}
+                        value={picked?.value ?? ''}
+                        label={label}
+                        onClose={() => setListing(false)}
+                        onSelect={(country) => {
+                            setListing(false);
+                            onChange(country);
+                        }}
                     />
-                </div>
-            )}
+                )}
+            </div>
 
             <p className="text-muted-foreground text-xs">
                 {t('kyc.submission.issuing_country_help')}
