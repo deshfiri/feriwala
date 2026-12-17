@@ -1,7 +1,7 @@
 import { usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { headerControl } from '@/components/header/header-bar';
+import { headerControl, useBarMenuFocus } from '@/components/header/header-bar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -39,10 +39,13 @@ export function HeaderAccountMenu({
     /** Who is signed in, where to go, and last, the way out. */
     children: ReactNode;
 }) {
+    const focus = useBarMenuFocus<HTMLButtonElement>();
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
+                    ref={focus.trigger}
                     type="button"
                     className={cn(
                         headerControl,
@@ -70,6 +73,7 @@ export function HeaderAccountMenu({
                 sideOffset={8}
                 // Never closer than 8px to a phone's edge.
                 collisionPadding={8}
+                onCloseAutoFocus={focus.onCloseAutoFocus}
                 className="w-64 max-w-[calc(100vw-1rem)] rounded-xl p-1.5"
             >
                 {children}

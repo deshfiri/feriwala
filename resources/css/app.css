@@ -710,6 +710,24 @@ html:not(.dark) {
         overflow-x: clip;
         touch-action: manipulation;
     }
+
+    /*
+     * While a menu or dialog is open it stops the page scrolling by putting
+     * `overflow: hidden` on the body. With the `clip` above on the page's root,
+     * that no longer passes up to the window: the body becomes a scroll box of
+     * its own, the top bar sticks to the body's top — already scrolled off the
+     * screen — and the window jumps back to the top of the page (found
+     * 2026-12-17: scrolled a little, then the bell or the account, and the bar
+     * was gone). So the root holds the page still instead, and the body stays
+     * as it was.
+     */
+    html:has(> body[data-scroll-locked]) {
+        overflow: hidden;
+    }
+
+    html > body[data-scroll-locked] {
+        overflow: visible !important;
+    }
 }
 
 /*

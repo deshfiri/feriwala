@@ -13,6 +13,7 @@ import {
     HeaderHint,
     headerIcon,
     headerIconControl,
+    useBarMenuFocus,
 } from '@/components/header/header-bar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useTranslation } from '@/hooks/use-translation';
@@ -37,6 +38,7 @@ export default function AppearanceMenu({ className }: { className?: string }) {
     const { appearance, updateAppearance } = useAppearance();
     const { t } = useTranslation();
 
+    const focus = useBarMenuFocus<HTMLButtonElement>();
     const options: { value: Appearance; icon: LucideIcon; label: string }[] = [
         { value: 'light', icon: Sun, label: t('common.appearance.light') },
         { value: 'dark', icon: Moon, label: t('common.appearance.dark') },
@@ -52,6 +54,7 @@ export default function AppearanceMenu({ className }: { className?: string }) {
             <HeaderHint label={t('common.appearance.label')}>
                 <DropdownMenuTrigger asChild>
                     <Button
+                        ref={focus.trigger}
                         variant="ghost"
                         size="icon"
                         className={cn(headerIconControl, className)}
@@ -73,6 +76,7 @@ export default function AppearanceMenu({ className }: { className?: string }) {
                 align="end"
                 sideOffset={8}
                 collisionPadding={8}
+                onCloseAutoFocus={focus.onCloseAutoFocus}
                 className="w-48"
             >
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">

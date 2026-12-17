@@ -14,6 +14,7 @@ import {
     HeaderHint,
     headerControl,
     headerIcon,
+    useBarMenuFocus,
 } from '@/components/header/header-bar';
 import { useTranslation } from '@/hooks/use-translation';
 import { update } from '@/routes/locale';
@@ -44,6 +45,7 @@ export default function LanguageSwitcher({
 }) {
     const { t, locale, available } = useTranslation();
     const id = useId();
+    const focus = useBarMenuFocus<HTMLButtonElement>();
 
     if (available.length < 2) {
         return null;
@@ -60,6 +62,7 @@ export default function LanguageSwitcher({
              * is on screen.
              */}
             <Button
+                ref={focus.trigger}
                 variant="ghost"
                 aria-labelledby={`${id}-action ${id}-current`}
                 className={cn(
@@ -88,6 +91,7 @@ export default function LanguageSwitcher({
         <HeaderHint label={t('common.language.switch')}>
             <DropdownMenuTrigger asChild>
                 <Button
+                    ref={focus.trigger}
                     variant="ghost"
                     className={cn(
                         headerControl,
@@ -122,6 +126,7 @@ export default function LanguageSwitcher({
                 side={inMenu ? 'top' : 'bottom'}
                 sideOffset={8}
                 collisionPadding={8}
+                onCloseAutoFocus={focus.onCloseAutoFocus}
                 className="w-44"
             >
                 <DropdownMenuLabel className="text-muted-foreground text-xs font-medium">
