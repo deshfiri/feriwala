@@ -1051,7 +1051,7 @@ describe('admin sidebar organisation', () => {
         expect(sidebarTitles).not.toContain('nav.sections.partner_finance');
     });
 
-    it('puts KYC batches under Settings, still found by name in search', () => {
+    it('puts Verification requirements under Settings, still found by name in search', () => {
         renderFor({
             permissions: { 'kyc_batch.view': true },
             account: null,
@@ -1065,7 +1065,7 @@ describe('admin sidebar organisation', () => {
         ).toHaveLength(1);
     });
 
-    it('keeps Settings a plain link for staff who cannot see KYC batches', () => {
+    it('keeps Settings a plain link for staff who cannot see Verification requirements', () => {
         renderFor({ permissions: { 'sms.view': true }, account: null });
 
         expect(section('nav.settings_hub')?.items).toBeUndefined();

@@ -31,7 +31,7 @@ return [
             'storefront_policies' => 'Privacy, terms and delivery & return pages shown on every storefront.',
             'referral_settings' => 'The multi-level Partner Network programme configuration.',
             'packages' => 'The subscription packages accounts can choose from.',
-            'kyc_batches' => 'Reusable verification forms: a batch of groups, each with options to choose from and the evidence each option needs.',
+            'kyc_batches' => 'Reusable verification forms: a set of groups, each with options to choose from and the evidence each option needs.',
             'account_verification_settings' => 'Whether mobile number verification is a required onboarding step.',
             'product_deletion_settings' => 'Which product statuses may be deleted: all statuses, or drafts only.',
             'activity_log_retention' => 'How many days the activity log is kept before it is cleared automatically.',

@@ -109,6 +109,15 @@ function adminBatchImage(string $name = 'photo.jpg'): UploadedFile
 }
 
 describe('building a template', function () {
+    it('lives at Verification requirements, and an old link to KYC batches still lands there', function () {
+        expect(route('admin.kyc.batch-builder.index', absolute: false))->toBe('/admin/verification-requirements');
+
+        $this->actingAs($this->admin, 'web')->get('/admin/kyc-batches')
+            ->assertRedirect('/admin/verification-requirements');
+        $this->actingAs($this->admin, 'web')->get('/admin/kyc-batches/abc/preview')
+            ->assertRedirect('/admin/verification-requirements/abc/preview');
+    });
+
     it('creates it switched off, with a key made from its name', function () {
         $batch = adminBatchBuilt($this->admin, 'account', 'Standard ID');
 
