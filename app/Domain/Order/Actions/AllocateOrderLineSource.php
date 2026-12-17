@@ -286,11 +286,13 @@ class AllocateOrderLineSource
             // only because a warehouse was picked goes once Vendors have the whole line,
             // at once or a part each, and not before: the order still needs it. Whichever
             // source is replaced: a part picked since may be all that is left of the pick.
+            // Once the order is picked or sent its units may have left, so only by the override.
             $fromVendors = $sourceType === AllocationSourceType::Warehouse ? 0 : $requestedQuantity + (int) $activeAllocations
                 ->reject(fn (OrderItemAllocation $allocation) => $allocation->id === $replacingId || $allocation->source_type === AllocationSourceType::Warehouse)
                 ->sum('quantity');
 
-            if ($held !== null && $locked->stock_reservation_id === null && $fromVendors === (int) $locked->quantity && $this->isBanijHold($held)) {
+            if ($held !== null && $locked->stock_reservation_id === null && $fromVendors === (int) $locked->quantity
+                && $this->isBanijHold($held) && ($override || $this->canReallocate($order))) {
                 $this->letGo($held, $order, $actor, $reason);
             }
 
