@@ -825,6 +825,25 @@ describe('a partial delivery nobody has counted', function () {
         expect($shelf())->toBe(['available' => 49, 'processing' => 1]);
     });
 
+    it('takes the whole parcel out again when every unit of it was lost on the way', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 0, 'damaged' => 0]], 'The courier lost the parcel.');
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'Sent again from the shelf.');
+
+        // The two lost stay counted as out; the two sent in their place leave the shelf.
+        expect($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 46, 'processing' => 4]);
+    });
+
     it('is not sent again when the units counted back in are no longer on the shelf', function () {
         $order = partialShippedOrder();
         app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(

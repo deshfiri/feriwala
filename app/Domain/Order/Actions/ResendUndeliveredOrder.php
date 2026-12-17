@@ -195,7 +195,7 @@ class ResendUndeliveredOrder
         $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
 
         foreach ($this->receivedBack($order, $lastSent) as $line) {
-            if ($line->restocked_quantity + $line->damaged_quantity > 0 && OrderLineReservation::current($line->orderItem)?->isPartnerSourced() === true) {
+            if (! OrderLineReservation::wasGivenBack($line->orderItem) && OrderLineReservation::current($line->orderItem)?->isPartnerSourced() === true) {
                 return $line->orderItem->sku;
             }
         }
@@ -220,7 +220,8 @@ class ResendUndeliveredOrder
             $units = $line->quantity_sent;
             $item = $line->orderItem;
 
-            if ($line->restocked_quantity + $line->damaged_quantity < 1 || $units < 1) {
+            // Put back on sale by a cancellation already, not by this parcel: nothing goes out.
+            if ($units < 1 || OrderLineReservation::wasGivenBack($item)) {
                 continue;
             }
 
@@ -228,6 +229,14 @@ class ResendUndeliveredOrder
             $refused = new InvalidArgumentException(__('undelivered.refused.stock_gone', ['sku' => $item->sku]));
             $key = 'redelivery:'.$order->public_id.':'.$attempt.':'.$line->public_id;
             $reason = $order->reference.': sent again, attempt '.$attempt.'.';
+            $parts = OrderLineReservation::partPicks($item);
+
+            // Parts picked from warehouses: each sends again what it sent.
+            if ($parts->isNotEmpty()) {
+                $this->partsOutAgain($parts, $units, $key, $reason, $order, $actor, $refused);
+
+                continue;
+            }
 
             if (! $hold instanceof StockReservation || $hold->isPartnerSourced()) {
                 throw $refused;
@@ -251,6 +260,42 @@ class ResendUndeliveredOrder
             } catch (InventoryRefused) {
                 throw $refused;
             }
+        }
+    }
+
+    /**
+     * @param  Collection<int, StockReservation>  $parts
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function partsOutAgain(Collection $parts, int $units, string $key, string $reason, Order $order, User $actor, InvalidArgumentException $refused): void
+    {
+        $left = $units;
+
+        foreach ($parts as $hold) {
+            $take = min($left, $hold->quantity);
+
+            if ($take < 1) {
+                continue;
+            }
+
+            try {
+                $this->ledger->move($hold->item ?? throw $refused, StockBucket::Available, StockBucket::Processing, $take, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'order_redelivery',
+                    sourceId: $order->id,
+                    idempotencyKey: $key.':'.$hold->id,
+                ));
+            } catch (InventoryRefused) {
+                throw $refused;
+            }
+
+            $left -= $take;
+        }
+
+        if ($left > 0) {
+            throw $refused;
         }
     }
 

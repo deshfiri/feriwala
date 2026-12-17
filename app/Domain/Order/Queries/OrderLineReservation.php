@@ -5,8 +5,11 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Actions\GiveBackOrderStock;
+use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\OrderItemAllocation;
+use Illuminate\Support\Collection;
 
 /**
  * The stock reservation that stands for an order line now.
@@ -45,17 +48,60 @@ class OrderLineReservation
     {
         $current = self::current($item);
 
-        if ($current !== null && self::stands($current)) {
+        if (($current !== null && self::stands($current)) || self::partPicks($item)->isNotEmpty()) {
             return false;
         }
 
         return StockReservation::query()
             ->where(fn ($query) => $query
                 ->whereKey($item->stock_reservation_id)
-                ->orWhereIn('id', OrderHoldReservation::query()->where('order_item_id', $item->id)->select('stock_reservation_id')))
+                ->orWhereIn('id', OrderHoldReservation::query()->where('order_item_id', $item->id)->select('stock_reservation_id'))
+                ->orWhereIn('id', OrderItemAllocation::query()->where('order_item_id', $item->id)->whereNotNull('stock_reservation_id')->select('stock_reservation_id')))
             ->where('status', StockReservationStatus::Committed->value)
             ->get()
             ->contains(fn (StockReservation $hold) => GiveBackOrderStock::wasReturned($hold));
+    }
+
+    /**
+     * The committed holds on Banij's own units that parts of the line picked from a
+     * warehouse stand on, where nothing of the line's own stands (2026-12-17): a
+     * paid line nothing held is committed part by part, so its units went out on
+     * these. Empty for every other line. Oldest first.
+     *
+     * @return Collection<int, StockReservation>
+     */
+    public static function partPicks(OrderItem $item): Collection
+    {
+        $own = self::current($item);
+
+        if ($own !== null && self::stands($own)) {
+            return collect();
+        }
+
+        return StockReservation::query()
+            ->whereIn('id', OrderItemAllocation::query()
+                ->where('order_item_id', $item->id)
+                ->where('source_type', AllocationSourceType::Warehouse->value)
+                ->whereNotNull('stock_reservation_id')
+                ->select('stock_reservation_id'))
+            ->where('status', StockReservationStatus::Committed->value)
+            ->whereNotNull('stock_item_id')
+            ->orderBy('id')
+            ->get()
+            ->reject(fn (StockReservation $hold) => GiveBackOrderStock::wasReturned($hold))
+            ->values();
+    }
+
+    /** How many of the line's units are out with its parcel: all of them on its own hold, else what its part picks hold. */
+    public static function unitsOut(OrderItem $item): int
+    {
+        $parts = self::partPicks($item);
+
+        if ($parts->isNotEmpty()) {
+            return (int) $parts->sum('quantity');
+        }
+
+        return self::current($item)?->status === StockReservationStatus::Committed && ! self::wasGivenBack($item) ? (int) $item->quantity : 0;
     }
 
     /**

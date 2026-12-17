@@ -2,7 +2,6 @@
 
 namespace App\Domain\Order\Actions;
 
-use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Models\CourierReturn;
@@ -107,12 +106,14 @@ class TrackCourierReturn
             return null;
         }
 
+        // A part picked from a warehouse on a line nothing else held carries only its
+        // own units out (2026-12-17).
         $lines = $order->items()
             ->with('stockReservation')
             ->where('quantity', '>', 0)
             ->get()
-            ->filter(fn (OrderItem $item) => OrderLineReservation::current($item)?->status === StockReservationStatus::Committed)
-            ->reject(fn (OrderItem $item) => OrderLineReservation::wasGivenBack($item))
+            ->map(fn (OrderItem $item) => ['line' => $item, 'units' => OrderLineReservation::unitsOut($item)])
+            ->filter(fn (array $out) => $out['units'] > 0)
             ->values();
 
         if ($lines->isEmpty()) {
@@ -129,10 +130,10 @@ class TrackCourierReturn
             'opened_at' => CarbonImmutable::now(),
         ]);
 
-        foreach ($lines as $line) {
+        foreach ($lines as $out) {
             $return->items()->create([
-                'order_item_id' => $line->id,
-                'quantity_sent' => $line->quantity,
+                'order_item_id' => $out['line']->id,
+                'quantity_sent' => $out['units'],
             ]);
         }
 

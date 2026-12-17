@@ -36,6 +36,7 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -111,6 +112,7 @@ class ReceiveCourierReturn
                 throw ReturnRefused::courierReturnClosed();
             }
 
+            $this->takenFromParts = [];
             $items = $locked->items()->with('orderItem.stockReservation.partnerStock', 'orderItem.stockReservation.supplierStock', 'orderItem.stockReservation.item')->get();
             $back = $items->filter(fn (CourierReturnItem $item) => OrderLineReservation::wasGivenBack($item->orderItem));
 
@@ -271,6 +273,50 @@ class ReceiveCourierReturn
         }
     }
 
+    /** @var array<int, int> units already counted back into each part pick, by hold, for the parcel being received */
+    protected array $takenFromParts = [];
+
+    /**
+     * Back into the warehouses the line's part picks drew on, each up to what it
+     * sent, oldest first: good units, then damaged ones, never more than a part held.
+     *
+     * @param  Collection<int, StockReservation>  $parts
+     *
+     * @throws ReturnRefused
+     */
+    protected function backToParts(Collection $parts, CourierReturnItem $item, StockBucket $to, int $quantity, string $reason, string $key, CourierReturn $return, User $actor): void
+    {
+        $left = $quantity;
+
+        foreach ($parts as $hold) {
+            $room = $hold->quantity - ($this->takenFromParts[$hold->id] ?? 0);
+            $units = min($left, $room);
+
+            if ($units < 1) {
+                continue;
+            }
+
+            try {
+                $this->ledger->move($hold->item ?? throw ReturnRefused::courierReturnStockMissing($item->orderItem->sku), StockBucket::Processing, $to, $units, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'courier_return',
+                    sourceId: $return->id,
+                    idempotencyKey: $key.':'.$hold->id,
+                ));
+            } catch (InventoryRefused) {
+                throw ReturnRefused::courierReturnStockMissing($item->orderItem->sku);
+            }
+
+            $this->takenFromParts[$hold->id] = ($this->takenFromParts[$hold->id] ?? 0) + $units;
+            $left -= $units;
+        }
+
+        if ($left > 0) {
+            throw ReturnRefused::courierReturnStockMissing($item->orderItem->sku);
+        }
+    }
+
     /**
      * The damaged units' wholesale cost, on whoever staff say is responsible.
      * Once per returned line, whatever arrives twice.
@@ -336,6 +382,14 @@ class ReceiveCourierReturn
         $reservation = OrderLineReservation::current($orderItem);
         $reason = 'Back from the courier on '.$return->reference.': '.($to === StockBucket::Damaged ? 'damaged' : 'back in stock').'.';
         $key = 'courier-return-item:'.$item->public_id.':'.$to->value;
+        $parts = OrderLineReservation::partPicks($orderItem);
+
+        // Parts picked from warehouses carried the line out: each takes back what it sent.
+        if ($parts->isNotEmpty()) {
+            $this->backToParts($parts, $item, $to, $quantity, $reason, $key, $return, $actor);
+
+            return;
+        }
 
         if (! $reservation instanceof StockReservation) {
             throw ReturnRefused::courierReturnStockMissing($orderItem->sku);
