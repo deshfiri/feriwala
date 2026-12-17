@@ -209,6 +209,9 @@ class SweepWebsiteLifecycle
         );
 
         $counts['restored']++;
+
+        // A term that ended while it was held back is flagged now.
+        $this->flagEndedTerms($website);
     }
 
     /**
@@ -248,6 +251,7 @@ class SweepWebsiteLifecycle
             );
 
             $counts['restored']++;
+            $this->flagEndedTerms($website);
         }
     }
 

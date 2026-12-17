@@ -219,22 +219,56 @@ describe('recovering what did not arrive', function () {
             ->and($middleware->expiresAfter)->toBe(180);
     });
 
-    it('tries a long-waiting update at once when the store calls again', function () {
-        Queue::fake();
+    it('tries a long-waiting update at once when another has landed since, not on an API call alone', function () {
+        $this->answer = 500;
         $delivery = app(SyncWebsiteProduct::class)->handle(connectionTestSelection($this->website), WebhookEvent::ProductUpdated);
-        $delivery->forceFill([
-            'state' => WebhookDeliveryState::Retrying,
+        $delivery->refresh()->forceFill([
             'attempt' => 7,
             'dispatched_at' => now()->subHour(),
             'next_retry_at' => now()->addHours(6),
         ])->save();
 
+        // The store calls the API, but its webhook address may still be broken.
+        $this->website->forceFill(['last_api_seen_at' => now()])->save();
         expect(app(RecoverWebsiteConnections::class)->handle()['hurried'])->toBe(0);
 
-        $this->website->forceFill(['last_api_seen_at' => now()])->save();
+        // Another update lands: it takes deliveries again.
+        $this->answer = 200;
+        app(SyncWebsiteProduct::class)->handle(connectionTestSelection($this->website), WebhookEvent::ProductUpdated);
 
         expect(app(RecoverWebsiteConnections::class)->handle()['hurried'])->toBe(1)
-            ->and(app(DispatchDueWebhookRetries::class)->handle())->toBe(1);
+            ->and(app(DispatchDueWebhookRetries::class)->handle())->toBe(1)
+            ->and($delivery->refresh()->state)->toBe(WebhookDeliveryState::Delivered);
+    });
+
+    it('never sends an old order update again over a newer one', function () {
+        $this->answer = 500;
+        $publish = fn (string $status) => app(PublishWebsiteEvent::class)->handle(
+            $this->website, WebhookEvent::OrderStatusChanged, ['id' => 'ORD-1', 'status' => $status], 'order', 1,
+        );
+        $confirmed = connectionTestGiveUp($publish('confirmed'));
+        $shipped = connectionTestGiveUp($publish('shipped'));
+
+        $this->travel(1)->minutes();
+        $this->website->forceFill(['last_api_seen_at' => now()])->save();
+
+        // Only the newest is sent again.
+        $retries = fn (WebhookDelivery $delivery) => SyncQueueFailure::query()->where('webhook_delivery_id', $delivery->id)->value('retry_count');
+
+        expect(app(RecoverWebsiteConnections::class)->handle()['retried'])->toBe(1)
+            ->and($retries($shipped))->toBe(1)
+            ->and($retries($confirmed))->toBe(0);
+
+        // A newer one lands: the older given-up one is behind it, resolved, and never sent.
+        $this->answer = 200;
+        $publish('delivered');
+
+        expect(SyncQueueFailure::query()->where('webhook_delivery_id', $confirmed->id)->value('resolved_at'))->not->toBeNull()
+            ->and(SyncQueueFailure::query()->where('webhook_delivery_id', $shipped->id)->value('resolved_at'))->not->toBeNull();
+
+        $this->travel(RecoverWebsiteConnections::REFRESH_EVERY_MINUTES + 1)->minutes();
+        expect(app(RecoverWebsiteConnections::class)->handle()['retried'])->toBe(0)
+            ->and($retries($confirmed))->toBe(0);
     });
 
     it('tells every synchronised storefront to read its catalogue again once a day', function () {
@@ -296,9 +330,20 @@ describe('connection health', function () {
 
         $this->travel(RecomputeWebsiteConnectionHealth::NOT_RECEIVING_HOURS + 1)->hours();
         $this->website->forceFill(['last_api_seen_at' => now()])->save();
+
+        // Worked out every few minutes and after every delivery: one email a day, not one each time.
+        $health->handle($this->website->id);
+        $health->handle($this->website->id);
+        app(RecoverWebsiteConnections::class)->handle();
+
+        Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 1);
+        Notification::assertSentTo($this->staff, WebsiteNeedsAttention::class, fn (WebsiteNeedsAttention $notification) => $notification->reason === 'not_receiving');
+
+        $this->travel(1)->days();
+        $this->website->forceFill(['last_api_seen_at' => now()])->save();
         $health->handle($this->website->id);
 
-        Notification::assertSentTo($this->staff, WebsiteNeedsAttention::class, fn (WebsiteNeedsAttention $notification) => $notification->reason === 'not_receiving');
+        Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 2);
     });
 });
 
@@ -314,6 +359,20 @@ describe('the website staying on', function () {
 
         expect(app(SweepWebsiteLifecycle::class)->restoreReady())->toBe(1)
             ->and($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
+    });
+
+    it('flags a term that ended while the website was held back, once it is back', function () {
+        $this->account->currentPackage()->update(['status' => UserPackageStatus::Expired]);
+        app(SweepWebsiteLifecycle::class)->handle();
+
+        // Ended, and marked so, while the website was not active.
+        WebsiteDomain::factory()->expiringIn(-1)->create(['website_id' => $this->website->id, 'status' => WebsiteServiceStatus::Expired]);
+
+        $this->account->currentPackage()->update(['status' => UserPackageStatus::Active]);
+        app(SweepWebsiteLifecycle::class)->restoreReady();
+
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::DomainRenewalPending)
+            ->and($this->website->status->isLive())->toBeTrue();
     });
 
     it('tells staff of a term falling due at 14 days, not at 30', function () {

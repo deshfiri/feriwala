@@ -25,10 +25,15 @@ use Illuminate\Support\Collection;
  *      the store cannot be reached, and never while one is on its way.
  *   2. **Given-up deliveries sent again** once the store can be reached, for
  *      what a refresh does not carry (orders, payments, deliveries, returns):
- *      at most {@see AUTO_RETRIES} times each, an hour apart, the same event so
- *      the store can tell it from a new one. After that a person decides.
+ *      only the newest about each order or payment, and none once something
+ *      newer about it has landed or is on its way, so an old status never
+ *      overwrites a newer one; at most {@see AUTO_RETRIES} times each, an hour
+ *      apart, the same event so the store can tell it from a new one. After
+ *      that a person decides.
  *   3. **A long wait cut short.** A delivery waiting hours for its next attempt
- *      is tried now once the store has called since the last one.
+ *      is tried now once another delivery has landed since its last attempt:
+ *      proof the store takes deliveries again. An API call is not that proof;
+ *      a store can call out while its webhook address is broken.
  *   4. **Health worked out again**, so no state is left stale
  *      ({@see RecomputeWebsiteConnectionHealth}).
  *
@@ -99,12 +104,14 @@ class RecoverWebsiteConnections
      */
     protected function wantsRefresh(Website $website, CarbonImmutable $now): bool
     {
+        // A refresh that was itself given up on is not a reason for another:
+        // the next one is the daily one.
         $missed = SyncQueueFailure::query()
             ->where('website_id', $website->id)
             ->unresolved()
             ->whereIn('webhook_delivery_id', WebhookDelivery::query()
                 ->where('website_id', $website->id)
-                ->whereIn('event_type', $this->refreshable())
+                ->whereIn('event_type', array_values(array_diff($this->refreshable(), [WebhookEvent::WebsiteUpdated->value])))
                 ->select('id'))
             ->exists();
 
@@ -171,7 +178,7 @@ class RecoverWebsiteConnections
         $sent = 0;
 
         foreach ($failures as $failure) {
-            if ($failure->delivery === null) {
+            if ($failure->delivery === null || $this->superseded($failure->delivery)) {
                 continue;
             }
 
@@ -187,12 +194,35 @@ class RecoverWebsiteConnections
     }
 
     /**
+     * Something newer about the same order, payment or delivery is on its way,
+     * or another given-up one is newer: only the newest is worth sending.
+     */
+    protected function superseded(WebhookDelivery $delivery): bool
+    {
+        if ($delivery->subject_type === null || $delivery->subject_id === null) {
+            return false;
+        }
+
+        return WebhookDelivery::query()
+            ->where('website_id', $delivery->website_id)
+            ->where('subject_type', $delivery->subject_type)
+            ->where('subject_id', $delivery->subject_id)
+            ->where('id', '>', $delivery->id)
+            ->exists();
+    }
+
+    /**
      * A delivery waiting a long time for its next attempt is tried now, when
-     * the store has called the API since that attempt failed.
+     * another delivery has landed since that attempt failed.
      */
     protected function hurry(Website $website, CarbonImmutable $now): int
     {
-        if ($website->last_api_seen_at === null) {
+        $delivered = WebhookDelivery::query()
+            ->where('website_id', $website->id)
+            ->where('state', WebhookDeliveryState::Delivered->value)
+            ->max('delivered_at');
+
+        if ($delivered === null) {
             return 0;
         }
 
@@ -200,7 +230,7 @@ class RecoverWebsiteConnections
             ->where('website_id', $website->id)
             ->where('state', WebhookDeliveryState::Retrying->value)
             ->where('next_retry_at', '>', $now->addMinutes(self::LONG_WAIT_MINUTES))
-            ->where('dispatched_at', '<', $website->last_api_seen_at)
+            ->where('dispatched_at', '<', CarbonImmutable::parse($delivered))
             ->update(['next_retry_at' => $now]);
     }
 

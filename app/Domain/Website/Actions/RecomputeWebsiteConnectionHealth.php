@@ -24,8 +24,7 @@ use Carbon\CarbonImmutable;
  *   call or a delivery, within six hours.
  * - **Failing** with trouble and nothing heard from the store for six hours.
  *
- * A store never heard from with nothing wrong stays as it was ("not connected
- * yet"). Staff who look after websites are told when one starts failing, and
+ * A store never heard from with nothing wrong is "not connected yet". Staff who look after websites are told when one starts failing, and
  * once a day while a running store has not taken an update for a day.
  */
 class RecomputeWebsiteConnectionHealth
@@ -76,6 +75,12 @@ class RecomputeWebsiteConnectionHealth
         $everConnected = $lastContact !== null || $website->api_connected_at !== null || $website->webhook_connected_at !== null;
 
         if (! $troubled && ! $everConnected) {
+            // Nothing wrong, and never heard from: not connected yet, whatever
+            // an earlier reading left behind.
+            if (in_array($website->connection_health, [WebsiteConnectionHealth::Degraded, WebsiteConnectionHealth::Failing], true)) {
+                Website::query()->whereKey($websiteId)->update(['connection_health' => WebsiteConnectionHealth::Unknown->value]);
+            }
+
             return null;
         }
 
