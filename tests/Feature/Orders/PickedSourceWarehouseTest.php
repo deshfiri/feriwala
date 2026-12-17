@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Courier\Actions\RecordManualCourierStatusUpdate;
 use App\Domain\Courier\Queries\ResolveShipmentWarehouse;
+use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Enums\StockMovementType;
 use App\Domain\Inventory\Enums\StockReservationStatus;
@@ -446,6 +447,30 @@ describe('a line nothing is held for', function () {
             ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received)
             ->and($return->items()->sole()->only(['restocked_quantity', 'damaged_quantity']))->toBe(['restocked_quantity' => 0, 'damaged_quantity' => 0]);
         $received->assertInertiaFlash('toast.message', __('cases.flash.courier_return_received_rest'));
+    });
+
+    it('holds a part picked for a paid order as long as it needs it, and gives it back when cancelled', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        // Long past any payment window: nothing lapses.
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $order->public_id), ['reason' => 'The business changed its mind.'])->assertSessionHasNoErrors();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+    });
+
+    it('takes no second hold for a part of a line its own hold still covers', function () {
+        $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->tejgaon, 4));
+        pickedSource($order, $this->mirpur->warehouse, quantity: 3);
+        $this->travel(1)->hours();
+        app(ReleaseExpiredReservations::class)->handle();
+
+        expect(pickedSourceShelf($this->tejgaon))->toBe(['available' => 46, 'processing' => 4])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
     });
 
     it('never puts units the Partner owns back on sale', function () {
