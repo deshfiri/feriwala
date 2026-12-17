@@ -18,6 +18,7 @@ use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Actions\ReceiveCourierReturn;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatus;
@@ -106,7 +107,7 @@ function pickedSourceUnheld(int $quantity = 2, array $overrides = []): Order
     return $order->refresh();
 }
 
-function pickedSourceVendor(Order $order, OrderItemAllocation $replacing, ?int $quantity = null): OrderItemAllocation
+function pickedSourceVendor(Order $order, ?OrderItemAllocation $replacing = null, ?int $quantity = null, bool $override = false): OrderItemAllocation
 {
     $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), test()->tejgaon->product, supplierRate: '300.00');
     $offer->stock()->update(['quantity' => 10]);
@@ -114,7 +115,7 @@ function pickedSourceVendor(Order $order, OrderItemAllocation $replacing, ?int $
 
     return app(AllocateOrderLineSource::class)->handle(
         $order->items()->sole(), AllocationSourceType::SupplierOffer, $offer->public_id, test()->staff, 'The Vendor has it ready.',
-        quantity: $quantity, replacingAllocationId: $replacing->public_id,
+        override: $override, quantity: $quantity, replacingAllocationId: $replacing?->public_id,
     );
 }
 
@@ -390,6 +391,61 @@ describe('a line nothing is held for', function () {
 
         pickedSourceVendor($order, $part, quantity: 2);
         expect(pickedSourceShelf($this->mirpur))->toMatchArray(['processing' => 4]);
+    });
+
+    it('gives the units back once Vendors take the whole line, after only a part was picked elsewhere', function (bool $inParts) {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        $first = pickedSource($order, $this->mirpur->warehouse);
+        $part = pickedSource($order, $this->tejgaon->warehouse, quantity: 3, replacing: $first);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 6, 'processing' => 4]);
+
+        if ($inParts) {
+            pickedSourceVendor($order, $part, quantity: 3);
+            // One unit is still Banij's to send.
+            expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 6, 'processing' => 4]);
+            pickedSourceVendor($order);
+        } else {
+            pickedSourceVendor($order, $part);
+        }
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
+            ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 50])
+            ->and(OrderLineReservation::current($order->items()->sole()))->toBeNull();
+    })->with(['one Vendor' => false, 'two Vendors, a part each' => true]);
+
+    it('leaves units that may have left where they are, unless staff say otherwise by the override', function (bool $override) {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld(4));
+        $first = pickedSource($order, $this->mirpur->warehouse);
+        pickedSourceVendor($order, $first, quantity: 3);
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $order->id)->update(['delivery_status' => OrderDeliveryStatus::Shipped->value]);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+
+        // The last unit is put down to a Vendor only after the order went out.
+        $last = pickedSourceVendor($order->refresh(), override: $override);
+
+        expect(pickedSourceShelf($this->mirpur))->toBe($override ? ['available' => 10] : ['available' => 6, 'processing' => 4])
+            ->and($last->override_by)->toBe($override ? $this->staff->id : null);
+    })->with(['without it' => false, 'with it' => true]);
+
+    it('adds nothing for a line a Vendor took over while its parcel was on the way back', function () {
+        $order = wholesaleOpsPayOnline(pickedSourceUnheld());
+        $first = pickedSource($order, $this->mirpur->warehouse);
+        app(RecordManualCourierStatusUpdate::class)->handle(shipmentLabelManual($order, cod: null), OrderCourierStatus::Cancelled, $this->staff, 'The courier lost the booking.');
+        $return = CourierReturn::query()->sole();
+        pickedSourceVendor($order->refresh(), $first, override: true);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
+
+        $received = $this->actingAs($this->staff)
+            ->post(route('admin.cases.courier-returns.receipt', $return->public_id), ['lines' => [['id' => $return->items()->sole()->public_id, 'restock' => 1, 'damaged' => 1]]])
+            ->assertSessionHasNoErrors();
+
+        // The order goes on, so its parcel is received and not closed as cancelled.
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 10])
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::Received)
+            ->and($return->items()->sole()->only(['restocked_quantity', 'damaged_quantity']))->toBe(['restocked_quantity' => 0, 'damaged_quantity' => 0]);
+        $received->assertInertiaFlash('toast.message', __('cases.flash.courier_return_received_rest'));
     });
 
     it('never puts units the Partner owns back on sale', function () {
