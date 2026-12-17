@@ -5,6 +5,7 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Order\Actions\RequestUndeliveredRefund;
 use App\Domain\Order\Actions\ResendUndeliveredOrder;
 use App\Domain\Order\DeliveryAttemptLimit;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -123,7 +124,9 @@ class OrderDeliveryPanel
     {
         $resends = OrderRedelivery::query()->where('order_id', $order->id)->with('actor:id,name')->orderBy('attempt')->get();
         $refund = OrderUndeliveredRefund::query()->where('order_id', $order->id)->latest('id')->first();
-        $stuck = in_array($order->delivery_status, [...RequestUndeliveredRefund::UNDELIVERED, OrderDeliveryStatus::Refunded], true)
+        $stuck = (in_array($order->delivery_status, [...RequestUndeliveredRefund::UNDELIVERED, OrderDeliveryStatus::Refunded], true)
+                // Failed and then stopped on hold: still sent again from here.
+                || ($order->delivery_status === OrderDeliveryStatus::OnHold && DispatchGate::failedSinceLastSent($order)))
             && ! $this->settlement->wasDelivered($order);
 
         if (! $stuck && $resends->isEmpty() && $refund === null) {

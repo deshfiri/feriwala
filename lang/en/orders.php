@@ -632,6 +632,8 @@ return [
         'commitment_updated' => 'Fulfilment commitment updated.',
         'lifecycle_updated' => 'Order status updated.',
         'refused' => [
+            'failed_send_again' => 'This order\'s delivery failed. Use Send again in the Undelivered order panel: it records the new attempt, who pays for the trip, and the stock that leaves.',
+            'parcel_back_send_again' => 'This order\'s parcel came back and was counted into stock. It goes out again only through Send again in the Undelivered order panel, which takes those units out of stock.',
             'confirm_first' => 'Confirm the order before booking a courier or issuing its label.',
             'exchange_payment_first' => 'The customer pays for this replacement online: it is sent once the payment arrives.',
             'fulfilment_first' => 'Fulfilment is :status. Delivery and the courier can start only once fulfilment is :needed.',

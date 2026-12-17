@@ -3,6 +3,7 @@
 namespace App\Domain\Order;
 
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
@@ -10,7 +11,9 @@ use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
+use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderReturn;
 
 /**
@@ -39,6 +42,43 @@ class DispatchGate
 {
     /** The courier moves that book a parcel rather than hand it over. */
     public const BOOKING_COURIER = [OrderCourierStatus::Assigned, OrderCourierStatus::PickupRequested];
+
+    /** Delivery statuses that put a parcel on the road again. */
+    public const BACK_ON_THE_ROAD = [
+        OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped,
+        OrderDeliveryStatus::InTransit, OrderDeliveryStatus::OutForDelivery,
+    ];
+
+    /**
+     * The order's delivery failed and it has not been sent again since (D56): it
+     * goes out again only by being sent again, which records the attempt, who pays
+     * for the trip, and the stock that leaves (2026-12-18).
+     */
+    public static function failedSinceLastSent(Order $order): bool
+    {
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+
+        return $order->deliveryStatusHistory()
+            ->where('new_status', OrderDeliveryStatus::FailedDelivery->value)
+            ->when($lastSent !== null, fn ($query) => $query->where('changed_at', '>', $lastSent))
+            ->exists();
+    }
+
+    /**
+     * Its parcel came back and was counted into stock since it was last sent: those
+     * units are on the shelf, so nothing puts it on the road again but sending it
+     * again, which takes them out ({@see ResendUndeliveredOrder}).
+     */
+    public static function parcelBackSinceLastSent(Order $order): bool
+    {
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+
+        return CourierReturn::query()
+            ->where('order_id', $order->id)
+            ->where('status', CourierReturnStatus::Received->value)
+            ->when($lastSent !== null, fn ($query) => $query->where('opened_at', '>=', $lastSent))
+            ->exists();
+    }
 
     /**
      * Whether goods may be handed over: they are packed.
@@ -124,11 +164,32 @@ class DispatchGate
         return $parcel !== null && $parcel->currentLabel()->exists();
     }
 
-    public function blocksDelivery(Order $order, OrderDeliveryStatus $to): bool
+    /**
+     * @param  OrderDeliveryStatus|null  $endingAt  where a recorded delivery outcome takes the
+     *                                              order, when this move is a step on its way
+     */
+    public function blocksDelivery(Order $order, OrderDeliveryStatus $to, ?OrderDeliveryStatus $endingAt = null): bool
     {
         // A move the state machine does not allow is its refusal to make, not this one's.
         if (! in_array($to, $order->delivery_status->transitionsTo(), true)) {
             return false;
+        }
+
+        // A failed delivery goes out again only by being sent again (D56, 2026-12-18),
+        // which records the attempt first and so is never held here. A recorded outcome
+        // only passes these steps on its way: to "delivered after all", unless the parcel
+        // was counted back in; to a failed or returned delivery, always.
+        if (in_array($to, [OrderDeliveryStatus::NotShipped, ...self::BACK_ON_THE_ROAD], true)) {
+            $toUndelivered = $endingAt !== null
+                && ! in_array($endingAt, [...self::BACK_ON_THE_ROAD, OrderDeliveryStatus::Delivered, OrderDeliveryStatus::PartiallyDelivered], true);
+
+            if (! $toUndelivered && self::parcelBackSinceLastSent($order)) {
+                return true;
+            }
+
+            if ($endingAt === null && self::failedSinceLastSent($order)) {
+                return true;
+            }
         }
 
         if ($this->isOpen($order) || in_array($to, [OrderDeliveryStatus::OnHold, OrderDeliveryStatus::Cancelled], true)) {
@@ -168,6 +229,14 @@ class DispatchGate
      */
     public function refusal(Order $order): string
     {
+        if (self::parcelBackSinceLastSent($order)) {
+            return __('orders.admin.refused.parcel_back_send_again');
+        }
+
+        if (self::failedSinceLastSent($order)) {
+            return __('orders.admin.refused.failed_send_again');
+        }
+
         if ($this->awaitsExchangePayment($order)) {
             return __('orders.admin.refused.exchange_payment_first');
         }
