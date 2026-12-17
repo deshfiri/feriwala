@@ -88,6 +88,47 @@ class AssignKycBatch
     }
 
     /**
+     * Keep a round nobody has begun on the batch as it is set now (2026-12-17): the
+     * default batch that applies to the Partner, else the one it has, at its newest
+     * published version. Before, a round kept the version it was first opened with,
+     * so a batch changed or made the default since never reached a Partner who had
+     * only looked at the form.
+     *
+     * The caller says the round is untouched: no file, no typed value, no choice.
+     *
+     * @return bool whether the round moved
+     */
+    public function followForPartner(KycSubmission $round): bool
+    {
+        $account = $round->businessAccount;
+
+        $batch = $this->defaultFor(
+            KycAudience::Account,
+            $account === null ? null : $this->packages->packageIdForAccount($account),
+            $account?->owner?->country,
+        ) ?? $this->stillAvailable($round->kyc_batch_id, KycAudience::Account);
+
+        return $batch !== null && $this->follow($round, $batch, 'kyc.batch_assigned', $account?->id);
+    }
+
+    /**
+     * The same for a Vendor's round nobody has begun: the batch meant for this
+     * Vendor now, else the one it has, at its newest published version.
+     *
+     * @return bool whether the round moved
+     */
+    public function followForSupplier(SupplierKycSubmission $round): bool
+    {
+        $supplier = $round->supplier;
+
+        $batch = $this->scopedForSupplier($supplier->business_type, $supplier->country_code)
+            ?? $this->defaultFor(KycAudience::Supplier)
+            ?? $this->stillAvailable($round->kyc_batch_id, KycAudience::Supplier);
+
+        return $batch !== null && $this->follow($round, $batch, 'supplier_kyc.batch_assigned', null);
+    }
+
+    /**
      * A batch limited to this Supplier's business type and/or country, when one
      * is switched on: the most specific rule wins, then the default, then the
      * batch's own order. Null when no rule names this Supplier, so the default
@@ -134,6 +175,27 @@ class AssignKycBatch
         return $batch !== null && ($audience === KycAudience::Supplier || $batch->appliesTo($package, $country))
             ? $batch
             : null;
+    }
+
+    private function stillAvailable(?int $batchId, KycAudience $audience): ?KycBatch
+    {
+        return $batchId === null ? null : KycBatch::query()
+            ->available()
+            ->where('audience', $audience->value)
+            ->find($batchId);
+    }
+
+    private function follow(KycSubmission|SupplierKycSubmission $round, KycBatch $batch, string $action, ?int $accountId): bool
+    {
+        $latest = $batch->latestVersion();
+
+        if ($latest === null || $latest->id === $round->kyc_batch_version_id) {
+            return false;
+        }
+
+        $this->pin($round, $batch, false, null, $action, $accountId);
+
+        return true;
     }
 
     /**

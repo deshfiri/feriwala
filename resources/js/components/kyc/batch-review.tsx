@@ -300,7 +300,9 @@ function ReviewGroup({
                     count: group.needed,
                     total: group.offered,
                 })
-              : t('kyc.batch_form.all_required');
+              : group.options.some((option) => !option.required)
+                ? t('kyc.batch_form.all_required_some')
+                : t('kyc.batch_form.all_required');
 
     return (
         <SectionCard

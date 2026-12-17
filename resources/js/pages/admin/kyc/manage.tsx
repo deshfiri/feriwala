@@ -68,9 +68,10 @@ export default function ManageKyc({
         <>
             <Head title={t('kyc.manage.title', { name: subject.name })} />
 
-            {/* The checklist form has a progress panel beside it: give it room. */}
+            {/* The checklist form has a progress panel beside it: a centred column
+                with room for both, never the whole width of a large screen. */}
             <PageContainer
-                width={submission.is_editable && batch ? undefined : 'narrow'}
+                width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
                 <PageHeader
                     title={t('kyc.manage.title', { name: subject.name })}

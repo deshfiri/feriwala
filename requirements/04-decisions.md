@@ -3237,3 +3237,13 @@ An order whose parcel is booked with a courier could not be cancelled by staff, 
 **Files (amends D73).** Uploads stay on Cloudflare R2 and nowhere else. The originals of files moved there used to stay on the server. Every hour, and at each deploy, Banij now moves what is still on the server and removes a copy once R2 is proved to hold the same bytes. Settings → Storage counts where every kind of file is.
 
 **Menus (amends D76).** A menu that is the same on the next page (Settings, a website's own menu, Invoices and Receipts, the vendor tabs) is never covered while it loads, and the entry that was pressed lights at once. Mark a new one `data-stays="…"` (`lib/skeleton/what-stays.ts`).
+
+## D78 — A verification nobody has begun follows the batch as it is set now (2026-12-17) — **amends D30**
+
+The Project Owner found the verification page did not follow the KYC batches as they had set them: a Partner's form kept the batch version it was first opened with, so a change published afterwards, or another batch made the default, never reached anyone who had only looked at the form.
+
+- **A round nobody has begun** (no file, no typed value, no choice) follows the batch each time it is opened: the default batch that applies to the Partner or Vendor now, else the batch it has, at its newest published version. It applies to the first pass only; a re-verification keeps the batch staff chose for it. A round that has begun, or been sent, keeps its version as before (D30).
+- **Unpublished edits reach nobody.** Staff publish a batch for a change to be seen.
+- **Optional options are named.** In a group where every option is asked for, an option marked optional says so, and the group asks for the required ones only.
+- **Deleting a batch.** A batch nothing was ever built on, published or asked with is deleted for good. Any other is archived: it leaves the list and is given to no one again, and the rounds asked with it keep it in their history. The default batch is not deleted; another is made the default first.
+- **Width.** The verification form sits in a centred column (at most 64rem) with its progress panel beside it, for Partners, Vendors, staff filling it in for someone, and the preview.
