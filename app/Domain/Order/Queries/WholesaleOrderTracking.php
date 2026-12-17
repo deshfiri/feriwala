@@ -164,7 +164,7 @@ class WholesaleOrderTracking
      */
     protected function stock(Order $order): array
     {
-        $reservations = $order->items->map(fn (OrderItem $item) => $item->stockReservation)->filter();
+        $reservations = $order->items->map(fn (OrderItem $item) => OrderLineReservation::current($item))->filter();
 
         // Cancelled, its units are back on sale, though a committed reservation stays so on
         // the record. One whose parcel alone was cancelled still holds them.

@@ -16,6 +16,8 @@ use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Exceptions\OrderStockUnconfirmable;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Supplier\Actions\HoldSupplierPayable;
 use App\Domain\Supplier\Actions\QualifySupplierPayablePayment;
@@ -159,9 +161,11 @@ class ConfirmOrderPayment
         }
 
         $enforced = $this->enforcement->enforced();
+        // The hold that stands for each line: in the warehouse staff picked, if they did.
+        $holds = $items->mapWithKeys(fn (OrderItem $item) => [$item->id => OrderLineReservation::current($item)]);
 
         foreach ($items as $item) {
-            $reservation = $item->stockReservation;
+            $reservation = $holds[$item->id];
 
             // With stock not blocking orders, a line that was never held, or
             // whose hold has lapsed, is simply not committed: the payment stands.
@@ -183,7 +187,7 @@ class ConfirmOrderPayment
         }
 
         foreach ($items as $item) {
-            $reservation = $item->stockReservation;
+            $reservation = $holds[$item->id];
 
             if ($reservation !== null && ($enforced || $reservation->status === StockReservationStatus::Active)) {
                 if ($reservation->isPartnerSourced()) {

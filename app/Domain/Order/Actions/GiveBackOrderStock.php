@@ -260,7 +260,8 @@ class GiveBackOrderStock
         ])->save();
     }
 
-    protected function giveBack(StockReservation $reservation, Order $order, string $why): void
+    /** What one hold took goes back, once: for a cancelled line, or one whose hold moves to a picked warehouse. */
+    public function giveBack(StockReservation $reservation, Order $order, string $why): void
     {
         if ($reservation->status === StockReservationStatus::Active) {
             try {

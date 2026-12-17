@@ -3,8 +3,10 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockAllocation;
 use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Data\AllocationCandidate;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
@@ -281,10 +283,17 @@ class AllocationSourceCandidates
             ->where('business_account_id', $line->order->business_account_id)
             ->pluck('quantity', 'stock_item_id');
 
+        // Where the line's own units are held already, they are there to be taken
+        // when the whole line is picked (2026-12-17).
+        $held = $quantity === (int) $line->quantity ? OrderLineReservation::current($line) : null;
+        $holds = $held !== null && ($held->status === StockReservationStatus::Active
+            || ($held->status === StockReservationStatus::Committed && ! GiveBackOrderStock::wasReturned($held)));
+
         $candidates = $items->map(function (StockItem $item) use (
-            $product, $variant, $quantity, $cost, $platformRate, $currency, $active, $setAside
+            $product, $variant, $quantity, $cost, $platformRate, $currency, $active, $setAside, $held, $holds
         ) {
-            $atp = (int) $item->available + (int) ($setAside[$item->id] ?? 0);
+            $atp = (int) $item->available + (int) ($setAside[$item->id] ?? 0)
+                + ($holds && $held->stock_item_id === $item->id ? $held->quantity : 0);
             $isEligible = $atp >= $quantity;
 
             return new AllocationCandidate(

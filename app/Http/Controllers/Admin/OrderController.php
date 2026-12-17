@@ -590,10 +590,11 @@ class OrderController extends Controller
                         && ($record->isNonConditional() || $item->defersProductCost())
                         && ! $record->isCollectedByPayment()
                         && $item->proceedsSettlement?->cod_collected_at === null,
-                    'reservation' => $item->stockReservation === null ? null : [
-                        'reference' => $item->stockReservation->reference,
-                        'status' => $item->stockReservation->status->value,
-                        'expires_at' => $item->stockReservation->expires_at->toIso8601String(),
+                    // The hold that stands for the line: in the warehouse staff picked, if they did.
+                    'reservation' => ($hold = OrderLineReservation::current($item)) === null ? null : [
+                        'reference' => $hold->reference,
+                        'status' => $hold->status->value,
+                        'expires_at' => $hold->expires_at->toIso8601String(),
                     ],
                     /*
                      * The staff-chosen sources currently holding this line
