@@ -71,6 +71,7 @@ class RecoverWebsiteConnections
 
             if ($this->wantsRefresh($website, $now) && $this->announce->handle($website) !== null) {
                 $counts['refreshed']++;
+                $website->refresh();
             }
 
             $counts['retried'] += $this->retryGivenUp($website, $now);
@@ -143,13 +144,7 @@ class RecoverWebsiteConnections
      */
     protected function retryGivenUp(Website $website, CarbonImmutable $now): int
     {
-        $heardFrom = collect([
-            $website->last_api_seen_at,
-            ($delivered = WebhookDelivery::query()
-                ->where('website_id', $website->id)
-                ->where('state', WebhookDeliveryState::Delivered->value)
-                ->max('delivered_at')) === null ? null : CarbonImmutable::parse($delivered),
-        ])->filter()->max();
+        $heardFrom = collect([$website->last_api_seen_at, $website->last_delivery_at])->filter()->max();
 
         if ($heardFrom === null) {
             return 0;
@@ -228,12 +223,7 @@ class RecoverWebsiteConnections
      */
     protected function hurry(Website $website, CarbonImmutable $now): int
     {
-        $delivered = WebhookDelivery::query()
-            ->where('website_id', $website->id)
-            ->where('state', WebhookDeliveryState::Delivered->value)
-            ->max('delivered_at');
-
-        if ($delivered === null) {
+        if ($website->last_delivery_at === null) {
             return 0;
         }
 
@@ -241,7 +231,7 @@ class RecoverWebsiteConnections
             ->where('website_id', $website->id)
             ->where('state', WebhookDeliveryState::Retrying->value)
             ->where('next_retry_at', '>', $now->addMinutes(self::LONG_WAIT_MINUTES))
-            ->where('dispatched_at', '<', CarbonImmutable::parse($delivered))
+            ->where('dispatched_at', '<', $website->last_delivery_at)
             ->update(['next_retry_at' => $now]);
     }
 

@@ -222,6 +222,7 @@ class AttemptWebhookDelivery
         Website::query()->whereKey($delivery->website_id)->update([
             'webhook_connected_at' => DB::raw('COALESCE(webhook_connected_at, NOW())'),
             'last_synced_at' => $now,
+            'last_delivery_at' => $now,
         ]);
 
         if ($delivery->event_type->concernsProduct() && $delivery->subject_type === 'website_product') {
