@@ -53,11 +53,7 @@ class RecomputeWebsiteConnectionHealth
             return null;
         }
 
-        $delivered = WebhookDelivery::query()
-            ->where('website_id', $websiteId)
-            ->where('state', WebhookDeliveryState::Delivered->value)
-            ->max('delivered_at');
-        $lastDelivered = $delivered === null ? null : CarbonImmutable::parse($delivered);
+        $lastDelivered = $website->last_delivery_at;
 
         $troubled = SyncQueueFailure::query()
             ->where('website_id', $websiteId)

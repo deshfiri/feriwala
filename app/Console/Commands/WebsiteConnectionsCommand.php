@@ -92,7 +92,7 @@ class WebsiteConnectionsCommand extends Command
                         $website->status->value.($byTerm ? ' (ended term)' : ''),
                         $website->connection_health->value,
                         $this->ago($this->lastCall($website), $now),
-                        $this->ago($this->lastDelivered($website), $now),
+                        $this->ago($website->last_delivery_at, $now),
                         WebsiteWebhookEndpoint::query()->where('website_id', $website->id)->where('is_active', true)->exists() ? 'yes' : 'no',
                         SyncQueueFailure::query()->where('website_id', $website->id)->unresolved()->count(),
                         WebhookDelivery::query()->where('website_id', $website->id)->whereIn('state', [WebhookDeliveryState::Pending->value, WebhookDeliveryState::Retrying->value])->count(),
@@ -232,16 +232,6 @@ class WebsiteConnectionsCommand extends Command
         $used = WebsiteCredential::query()->where('website_id', $website->id)->max('last_used_at');
 
         return collect([$website->last_api_seen_at, $used === null ? null : CarbonImmutable::parse($used)])->filter()->max();
-    }
-
-    protected function lastDelivered(Website $website): ?CarbonImmutable
-    {
-        $delivered = WebhookDelivery::query()
-            ->where('website_id', $website->id)
-            ->where('state', WebhookDeliveryState::Delivered->value)
-            ->max('delivered_at');
-
-        return $delivered === null ? null : CarbonImmutable::parse($delivered);
     }
 
     protected function ago(?CarbonImmutable $moment, CarbonImmutable $now): string
