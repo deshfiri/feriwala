@@ -6,6 +6,7 @@ use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
@@ -90,6 +91,34 @@ class OrderLineReservation
             ->get()
             ->reject(fn (StockReservation $hold) => GiveBackOrderStock::wasReturned($hold))
             ->values();
+    }
+
+    /**
+     * The holds still waiting for payment that parts of the line picked from a
+     * warehouse took, where nothing of the line's own stands: what the line's
+     * payment commits (2026-12-17). Oldest first.
+     *
+     * @return Collection<int, StockReservation>
+     */
+    public static function waitingPartPicks(OrderItem $item): Collection
+    {
+        $own = self::current($item);
+
+        if ($own !== null && self::stands($own)) {
+            return collect();
+        }
+
+        return StockReservation::query()
+            ->whereIn('id', OrderItemAllocation::query()
+                ->where('order_item_id', $item->id)
+                ->where('status', AllocationStatus::Active->value)
+                ->where('source_type', AllocationSourceType::Warehouse->value)
+                ->whereNotNull('stock_reservation_id')
+                ->select('stock_reservation_id'))
+            ->where('status', StockReservationStatus::Active->value)
+            ->whereNotNull('stock_item_id')
+            ->orderBy('id')
+            ->get();
     }
 
     /** How many of the line's units are out with its parcel: all of them on its own hold, else what its part picks hold. */

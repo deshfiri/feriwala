@@ -194,7 +194,7 @@ class AllocateOrderLineSource
 
             // Its units are the Partner's own by now, and move as such. Another source
             // would put units the Partner owns back on sale.
-            if ($order->status === OrderStatus::Stored && $this->isBanijHold($held)) {
+            if ($order->status === OrderStatus::Stored && ($this->isBanijHold($held) || OrderLineReservation::partPicks($locked)->isNotEmpty())) {
                 throw AllocationRefused::because('This purchase is already kept at Banij Warehouse as the Partner\'s own stock. To move its units, use Partner stock.');
             }
 
@@ -417,18 +417,25 @@ class AllocateOrderLineSource
             default => $this->reserve($line, $offer, $warehouse, $linkedStockItem, $quantity, ReservationKind::OnlinePayment, $key),
         };
 
-        // A part of a paid line nothing else holds, from a Banij warehouse: these
-        // units are all that is set aside for it, so they go on to be worked on, as
-        // payment does with a line's units (found 2026-12-17: the hold lapsed after
-        // the payment window and the units left uncounted). Before payment nothing
-        // would commit it later, so it keeps its window as before. Where the line's
-        // own hold still stands, this one only doubles it, and is left to lapse.
+        // A part of a line nothing else holds, from a Banij warehouse: these units
+        // are all that is set aside for it (found 2026-12-17: the hold lapsed and the
+        // units left uncounted). Paid for, they go on to be worked on, as payment
+        // does with a line's units. Before payment they are held as long as the
+        // customer has to pay, and the payment commits them. Where the line's own
+        // hold still stands, this one only doubles it, and is left to lapse.
         if ($reservation !== null && ! $asItsHold && $offer === null && $this->nothingHolds($held)) {
             /** @var Order $order */
-            $order = $line->order()->firstOrFail();
+            $order = $line->order()->with('payment')->firstOrFail();
+            $payBy = $order->payment?->expires_at;
 
-            if ($order->paid_at !== null && $this->stillNeedsItsStock($order)) {
-                $reservation = $this->reservations->commit($reservation);
+            if ($this->stillNeedsItsStock($order)) {
+                if ($order->paid_at !== null) {
+                    $reservation = $this->reservations->commit($reservation);
+                } elseif ($order->source === OrderSource::ErpWholesale
+                    // A wholesale payment commits it; a storefront one does not, so it keeps its window.
+                    && $payBy instanceof CarbonImmutable && $payBy->isFuture() && $payBy->greaterThan($reservation->expires_at)) {
+                    $this->reservations->extend($reservation, $payBy);
+                }
             }
         }
 
