@@ -9,6 +9,7 @@ return [
         'refund_open' => 'A refund for this order is already in progress or done.',
         'attempts_used' => 'All :limit delivery attempts have been used. Refund or cancel the order instead.',
         'partner_units_back' => 'The parcel came back with the Partner\'s own units of BPC :sku, and they were counted back into the Partner\'s stock. They are not sent again from here: the Partner orders them again.',
+        'order_held' => 'The order itself is on hold. Let it go on first, then send it again.',
         'stock_gone' => 'There are not enough units of BPC :sku in stock to send it again. Its parcel came back and was counted into stock, so it goes out from there.',
         'not_online' => 'Only an order paid online can be refunded here.',
         'partner_gateway' => 'This was paid on the Partner\'s own gateway, so the Partner refunds the customer.',

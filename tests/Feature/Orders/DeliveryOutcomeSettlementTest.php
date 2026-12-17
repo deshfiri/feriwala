@@ -10,6 +10,7 @@ use App\Domain\Billing\Enums\RefundStatus;
 use App\Domain\Billing\Models\FeeRule;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Actions\AdvanceOrderDeliveryStatus;
 use App\Domain\Order\Actions\ConfirmOrderPayment;
 use App\Domain\Order\Actions\PlaceWebsiteOrder;
 use App\Domain\Order\Actions\RecordDeliveryOutcome;
@@ -946,6 +947,46 @@ describe('sending an undelivered order again', function () {
         expect($resend->charge_amount->toDecimal())->toBe('0.00')
             ->and($resend->responsibility)->toBeNull()
             ->and(deliveryOutcomeCharges($order))->toBe(['return_charge:partner:60.00:outstanding']);
+    });
+
+    it('goes out again only by being sent again, never by moving its delivery by hand', function () {
+        $order = undeliveredFailedOrder();
+        $refused = __('orders.admin.refused.failed_send_again');
+        $move = fn (string $to) => $this->actingAs($this->staff)->post(route('admin.orders.delivery-status.advance', $order->public_id), ['status' => $to, 'reason' => 'Moved by hand.']);
+        $page = fn () => $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id));
+
+        $page()->assertInertia(fn (Assert $shown) => $shown
+            ->where('order.lifecycle.delivery.available_actions', fn ($actions) => ! collect($actions)->contains('courier_assigned') && collect($actions)->contains('on_hold'))
+            ->where('order.lifecycle.delivery.locked_reason', $refused));
+
+        $move('courier_assigned')->assertSessionHasErrors(['status' => $refused]);
+
+        // Stopped on hold, it is still not put back on the road by hand.
+        $move('on_hold')->assertSessionHasNoErrors();
+        foreach (['courier_assigned', 'shipped', 'out_for_delivery'] as $to) {
+            $move($to)->assertSessionHasErrors(['status' => $refused]);
+        }
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::OnHold)
+            ->and(OrderRedelivery::query()->where('order_id', $order->id)->count())->toBe(0);
+        $page()->assertInertia(fn (Assert $shown) => $shown->where('delivery_settlement.undelivered.can_resend', true));
+
+        // Sent again, from there too: the attempt and its charge are recorded.
+        $resend = undeliveredResend($order);
+
+        expect($resend->attempt)->toBe(2)
+            ->and($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned);
+    });
+
+    it('ends refunded when the refund completes while its delivery is on hold', function () {
+        $order = undeliveredFailedOrder();
+        $refund = app(RequestUndeliveredRefund::class)->handle($this->staff, $order, 'Customer cancelled')->refundRequest;
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::OnHold, $this->staff, 'Stopped for a look.');
+
+        $refund->transitionTo(RefundStatus::Approved)->save();
+        $refund->transitionTo(RefundStatus::Processed)->save();
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::Refunded);
     });
 
     it('splits a shared trip exactly and refuses one that does not add up', function () {

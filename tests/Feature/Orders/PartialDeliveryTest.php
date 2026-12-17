@@ -804,6 +804,70 @@ describe('a partial delivery nobody has counted', function () {
         expect($shelf())->toBe(['available' => 47, 'processing' => 2, 'damaged' => 1]);
     });
 
+    it('puts a parcel counted back in on the road again only by sending it again', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+        $refused = __('orders.admin.refused.parcel_back_send_again');
+
+        // Its units are on the shelf: not delivered after all, nor handed to a courier, by any path.
+        expect(fn () => app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::CourierAssigned, $this->staff, 'By hand.'))
+            ->toThrow(InvalidArgumentException::class, $refused)
+            ->and(fn () => app(RecordDeliveryOutcome::class)->handle($this->staff, $order->refresh(), new DeliveryOutcomeSubmission(outcome: DeliveryOutcome::Delivered)))
+            ->toThrow(InvalidArgumentException::class, $refused)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 50, 'processing' => 0]);
+
+        $this->travel(1)->hours();
+        partialDispatch($order);
+        app(ResendUndeliveredOrder::class)->handle($this->staff, $order->refresh(), partialTaka('0.00'), null, [], 'Sent again.');
+
+        expect($order->refresh()->delivery_status)->toBe(OrderDeliveryStatus::CourierAssigned)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 48, 'processing' => 2]);
+    });
+
+    it('receives a parcel while its delivery is on hold, and goes out again only by being sent again', function () {
+        websiteTestWallet($this->account, '1000.00');
+        $order = partialShippedOrder();
+        app(RecordDeliveryOutcome::class)->handle($this->staff, $order, new DeliveryOutcomeSubmission(
+            outcome: DeliveryOutcome::FailedDelivery,
+            deliveryChargeCollected: partialTaka('120.00'),
+            returnStatus: ReturnProgress::Pending,
+            responsibility: ChargeResponsibility::Partner,
+        ));
+        $advance = fn (OrderDeliveryStatus $to) => app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), $to, $this->staff, 'Stopped for a look.');
+        $advance(OrderDeliveryStatus::OnHold);
+
+        // Neither back to the courier nor to "not shipped", by hand or by booking one: only by sending it again.
+        foreach ([OrderDeliveryStatus::NotShipped, OrderDeliveryStatus::CourierAssigned, OrderDeliveryStatus::Shipped] as $to) {
+            expect(fn () => $advance($to))->toThrow(InvalidArgumentException::class, __('orders.admin.refused.failed_send_again'));
+        }
+
+        // The parcel arrives while it is on hold: it is counted in and the return confirmed.
+        $first = CourierReturn::query()->where('order_id', $order->id)->sole();
+        app(ReceiveCourierReturn::class)->handle($this->staff, $first, [$first->items()->sole()->public_id => ['restock' => 2, 'damaged' => 0]]);
+
+        expect($first->refresh()->status)->toBe(CourierReturnStatus::Received)
+            ->and($this->shelf->refresh()->only(['available', 'processing']))->toBe(['available' => 50, 'processing' => 0]);
+    });
+
+    it('asks for a held order to be let go on before it is sent again', function () {
+        $order = partialShippedOrder();
+        app(AdvanceOrderDeliveryStatus::class)->handle($order, OrderDeliveryStatus::FailedDelivery, $this->staff, 'Nobody was home.');
+        app(AdvanceOrderDeliveryStatus::class)->handle($order->refresh(), OrderDeliveryStatus::OnHold, $this->staff, 'Stopped for a look.');
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE orders DISABLE TRIGGER USER');
+        DB::table('orders')->where('id', $order->id)->update(['status' => OrderStatus::OnHold->value, 'held_at' => now(), 'hold_reason' => 'Held for a look.']);
+        $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
+
+        expect(app(ResendUndeliveredOrder::class)->refusal($order->refresh()))->toBe(__('undelivered.refused.order_held'));
+    });
+
     it('counts the unit sent in place of one lost on the way', function () {
         websiteTestWallet($this->account, '1000.00');
         $order = partialShippedOrder();

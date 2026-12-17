@@ -11,6 +11,7 @@ use App\Domain\Inventory\Exceptions\InventoryRefused;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\DeliveryAttemptLimit;
+use App\Domain\Order\DispatchGate;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
 use App\Domain\Order\Enums\CourierReturnStatus;
@@ -62,6 +63,7 @@ class ResendUndeliveredOrder
         protected RecordAuditLog $audit,
         protected StockLedger $ledger,
         protected SupplierStockLedger $vendorLedger,
+        protected DispatchGate $gate,
     ) {}
 
     /**
@@ -304,8 +306,17 @@ class ResendUndeliveredOrder
      */
     public function refusal(Order $order): ?string
     {
-        if ($order->delivery_status !== OrderDeliveryStatus::FailedDelivery || $this->settlement->wasDelivered($order)) {
+        // Failed, or failed and then stopped on hold: it goes out again from either.
+        $failed = $order->delivery_status === OrderDeliveryStatus::FailedDelivery
+            || ($order->delivery_status === OrderDeliveryStatus::OnHold && DispatchGate::failedSinceLastSent($order));
+
+        if (! $failed || $this->settlement->wasDelivered($order)) {
             return __('undelivered.refused.not_failed');
+        }
+
+        // The order itself stopped for a look: it is let go on first.
+        if ($order->delivery_status === OrderDeliveryStatus::OnHold && ! $this->gate->isOpen($order) && ! $this->gate->mayBook($order)) {
+            return __('undelivered.refused.order_held');
         }
 
         if (OrderUndeliveredRefund::liveFor($order) !== null) {

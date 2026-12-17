@@ -80,6 +80,8 @@ class AdvanceOrderDeliveryStatus
         ?User $actor,
         ?string $reason = null,
         OrderStatusChangeSource $source = OrderStatusChangeSource::Staff,
+        // Where a recorded delivery outcome takes the order, when this is a step on its way.
+        ?OrderDeliveryStatus $endingAt = null,
     ): OrderDeliveryStatusChange {
         // Every order, Storefront ones included, books and hands over through the one gate (D50).
         $reason = $reason === null ? null : trim($reason);
@@ -88,12 +90,12 @@ class AdvanceOrderDeliveryStatus
             throw new InvalidArgumentException('A reason is required for this move.');
         }
 
-        return $this->database->transaction(function () use ($order, $to, $actor, $reason, $source) {
+        return $this->database->transaction(function () use ($order, $to, $actor, $reason, $source, $endingAt) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             // Asked of the locked row: fulfilment may have moved since this order was loaded.
-            if ($this->dispatchGate->blocksDelivery($locked, $to)) {
+            if ($this->dispatchGate->blocksDelivery($locked, $to, $endingAt)) {
                 throw new InvalidArgumentException($this->dispatchGate->refusal($locked));
             }
 
