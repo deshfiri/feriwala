@@ -90,8 +90,8 @@ export default function SupplierKyc({
         <>
             <Head title={t('supplier.kyc.title')} />
 
-            {/* The checklist form has a progress panel beside it: a centred column
-                with room for both, never the whole width of a large screen. */}
+            {/* One column, wide enough for the groups' cards side by side,
+                never the whole width of a large screen. */}
             <PageContainer
                 width={round.is_editable && batch ? 'form' : 'narrow'}
             >

@@ -145,13 +145,18 @@ function mount(value: KycBatch): HTMLDivElement {
 
 const fileInputs = (view: HTMLElement) =>
     view.querySelectorAll('input[type="file"]').length;
-const select = (view: HTMLElement) =>
-    view.querySelector('select') as HTMLSelectElement;
+// The "any one" choice is a row of cards, each holding a radio.
+const choices = (view: HTMLElement) => [
+    ...view.querySelectorAll<HTMLInputElement>(
+        '[data-test="kyc-choose-one"] input[type="radio"]',
+    ),
+];
 
-function pick(element: HTMLSelectElement, value: string) {
+function pick(view: HTMLElement, value: string) {
     act(() => {
-        element.value = value;
-        element.dispatchEvent(new Event('change', { bubbles: true }));
+        choices(view)
+            .find((choice) => choice.value === value)
+            ?.click();
     });
 }
 
@@ -169,26 +174,39 @@ afterEach(() => {
 });
 
 describe('an "any one" group', () => {
-    it('shows only the dropdown before anything is chosen', () => {
+    it('shows only the document cards before anything is chosen', () => {
         const view = mount(
             batch([group('any', [nid(), passport(), licence()])]),
         );
 
-        expect(select(view)).not.toBeNull();
-        expect(view.querySelector('label')?.textContent).toBe(
-            'Select identification document',
-        );
-        expect([...select(view).options].map((o) => o.textContent)).toEqual([
-            'kyc.batch_form.choose_one',
-            'National ID',
-            'Passport',
-            'Driving Licence',
+        expect(
+            view.querySelector('[data-test="kyc-choose-one"] legend')
+                ?.textContent,
+        ).toBe('Select identification document');
+        expect(choices(view).map((choice) => choice.value)).toEqual([
+            'nid',
+            'passport',
+            'dl',
         ]);
+        expect(
+            [...view.querySelectorAll('[data-test^="kyc-option-"]')].map(
+                (card) => card.textContent,
+            ),
+        ).toEqual([
+            expect.stringContaining('National ID'),
+            expect.stringContaining('Passport'),
+            expect.stringContaining('Driving Licence'),
+        ]);
+        // Nothing is chosen for them.
+        expect(choices(view).some((choice) => choice.checked)).toBe(false);
 
-        // No upload for any of the three, and no slot named.
+        // No upload for any of the three. Each card says what its document
+        // asks for, but nothing outside the cards names a slot yet.
         expect(fileInputs(view)).toBe(0);
-        expect(view.textContent).not.toContain('Front side');
-        expect(view.textContent).not.toContain('Bio page');
+        const outside = view.cloneNode(true) as HTMLElement;
+        outside.querySelector('[data-test="kyc-choose-one"]')?.remove();
+        expect(outside.textContent).not.toContain('Front side');
+        expect(outside.textContent).not.toContain('Bio page');
     });
 
     it('says nothing is selected, and never counts the unchosen options as missing', () => {
@@ -267,7 +285,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'passport');
+        pick(view, 'passport');
 
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0][0]).toBe('/c');
@@ -288,7 +306,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'passport');
+        pick(view, 'passport');
 
         // Nothing is sent until the applicant agrees.
         expect(post).not.toHaveBeenCalled();
@@ -315,7 +333,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        pick(select(view), 'dl');
+        pick(view, 'dl');
 
         act(() => {
             button('kyc.batch_form.change_confirm')?.click();
@@ -339,7 +357,7 @@ describe('an "any one" group', () => {
             ]),
         );
 
-        expect(select(view).disabled).toBe(true);
+        expect(choices(view).every((choice) => choice.disabled)).toBe(true);
         expect(view.textContent).toContain('kyc.batch_form.locked_option');
     });
 });
@@ -356,7 +374,7 @@ describe('the other completion rules', () => {
             ]),
         );
 
-        expect(select(view)).toBeNull();
+        expect(choices(view)).toHaveLength(0);
         expect(fileInputs(view)).toBe(3);
         expect(view.textContent).toContain('kyc.batch_form.all_required');
     });
@@ -454,7 +472,7 @@ describe('a locked round', () => {
             ),
         );
 
-        expect(select(view).disabled).toBe(true);
+        expect(choices(view).every((choice) => choice.disabled)).toBe(true);
         expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
         expect(view.textContent).toContain('kyc.batch_form.locked');
     });
@@ -490,8 +508,10 @@ describe('group status and a lone required option', () => {
             ]),
         );
 
-        expect(select(view)).toBeNull();
-        expect(view.querySelectorAll('input[type="checkbox"]').length).toBe(1);
+        // Nothing to choose: no cards at all.
+        expect(view.querySelectorAll('[data-test^="kyc-option-"]').length).toBe(
+            0,
+        );
         expect(fileInputs(view)).toBe(2);
         // No per-option heading and no "every option" instruction for one option.
         expect(view.querySelector('h3')).toBeNull();
@@ -817,5 +837,34 @@ describe('one group at a time', () => {
                 (one) => one.getAttribute('aria-expanded') === 'true',
             ),
         ).toBe(true);
+    });
+});
+
+describe('submitting', () => {
+    it('offers Submit only once everything required is in', () => {
+        const view = mount(
+            batch([group('any', [nid({ chosen: true }), passport()])]),
+        );
+
+        expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
+        expect(view.textContent).toContain('kyc.batch_form.submit_when_ready');
+
+        act(() => root.unmount());
+        container.remove();
+
+        const ready = mount({
+            ...batch([
+                group('any', [
+                    nid({ chosen: true, provided: 2, complete: true }),
+                    passport(),
+                ]),
+            ]),
+            complete: true,
+        });
+
+        expect(ready.textContent).toContain('kyc.batch_form.submit_button');
+        expect(ready.textContent).not.toContain(
+            'kyc.batch_form.submit_when_ready',
+        );
     });
 });

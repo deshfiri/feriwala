@@ -1,16 +1,20 @@
 import {
+    BookUser,
+    Car,
     Check,
     ChevronDown,
+    CircleCheck,
     Eye,
     FileText,
+    IdCard,
     Lock,
     RefreshCw,
     Trash2,
     Upload,
+    type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
-import NativeSelect from '@/components/forms/native-select';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +26,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { KycBatchGroup, KycBatchOption, KycBatchSlot } from '@/types';
@@ -325,26 +328,23 @@ function ChooseOne({
 
     return (
         <div className="space-y-4">
-            <div className="space-y-1.5">
-                <Label htmlFor={id}>
+            <fieldset className="space-y-2" data-test="kyc-choose-one">
+                <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
-                </Label>
-                <NativeSelect
-                    id={id}
-                    value={current?.key ?? ''}
-                    disabled={!editable || request.busy || locked}
-                    onChange={(event) => onChange(event.target.value)}
-                    className="max-w-md"
-                >
-                    <option value="" disabled={current !== null}>
-                        {t('kyc.batch_form.choose_one')}
-                    </option>
+                </legend>
+                <div className={OPTION_GRID}>
                     {group.options.map((option) => (
-                        <option key={option.key} value={option.key}>
-                            {option.name}
-                        </option>
+                        <OptionTile
+                            key={option.key}
+                            option={option}
+                            kind="radio"
+                            name={id}
+                            checked={current?.key === option.key}
+                            disabled={!editable || request.busy || locked}
+                            onPick={() => onChange(option.key)}
+                        />
                     ))}
-                </NativeSelect>
+                </div>
 
                 {locked && editable && (
                     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -357,7 +357,7 @@ function ChooseOne({
                         {request.error}
                     </p>
                 )}
-            </div>
+            </fieldset>
 
             <p
                 className="text-muted-foreground text-sm tabular-nums"
@@ -478,36 +478,21 @@ function ChooseSome({
             <GroupProgress group={group} />
 
             <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">
+                <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_some')}
                 </legend>
-                <div className="space-y-1.5">
+                <div className={OPTION_GRID}>
                     {group.options.map((option) => (
-                        <label
+                        <OptionTile
                             key={option.key}
-                            className="flex items-center gap-2 text-sm"
-                        >
-                            <input
-                                type="checkbox"
-                                checked={group.selected.includes(option.key)}
-                                disabled={
-                                    !editable || request.busy || option.locked
-                                }
-                                onChange={(event) =>
-                                    toggle(option, event.target.checked)
-                                }
-                                className="accent-brand size-4"
-                            />
-                            {option.name}
-                            {option.locked && (
-                                <Lock
-                                    className="text-muted-foreground size-3.5"
-                                    aria-label={t(
-                                        'kyc.batch_form.locked_option',
-                                    )}
-                                />
-                            )}
-                        </label>
+                            option={option}
+                            kind="checkbox"
+                            checked={group.selected.includes(option.key)}
+                            disabled={
+                                !editable || request.busy || option.locked
+                            }
+                            onPick={(on) => toggle(option, on)}
+                        />
                     ))}
                 </div>
                 {request.error && (
@@ -574,6 +559,125 @@ function ChooseSome({
 }
 
 /** One option: its name, how far through it the applicant is, and its slots. */
+
+/** The choices of a group as cards, side by side from a tablet's width up. */
+const OPTION_GRID =
+    'grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]';
+
+/** A picture for a kind of document, read from its key or name. */
+function optionIcon(option: KycBatchOption): LucideIcon {
+    const words = `${option.key} ${option.name}`.toLowerCase();
+
+    if (words.includes('passport')) {
+        return BookUser;
+    }
+
+    if (words.includes('driving') || words.includes('licence_driv')) {
+        return Car;
+    }
+
+    if (
+        words.includes('national') ||
+        words.includes('nid') ||
+        words.includes('identity')
+    ) {
+        return IdCard;
+    }
+
+    return FileText;
+}
+
+/**
+ * One choice in a group, as a card to tap: its picture, its name and what it
+ * asks for (front and back, or one page). A radio for "any one", a checkbox
+ * for "at least N"; the real input is inside, so the keyboard and a screen
+ * reader work as they do with any form.
+ */
+function OptionTile({
+    option,
+    kind,
+    name,
+    checked,
+    disabled,
+    onPick,
+}: {
+    option: KycBatchOption;
+    kind: 'radio' | 'checkbox';
+    name?: string;
+    checked: boolean;
+    disabled: boolean;
+    onPick: (on: boolean) => void;
+}) {
+    const { t } = useTranslation();
+    const Icon = optionIcon(option);
+    const asks = (
+        option.slots.some((slot) => slot.required)
+            ? option.slots.filter((slot) => slot.required)
+            : option.slots
+    )
+        .map((slot) => slot.label)
+        .join(' · ');
+
+    return (
+        <label
+            className={cn(
+                'bg-card relative flex cursor-pointer items-center gap-3 rounded-xl border p-3 transition-[border-color,background-color,box-shadow] sm:items-start sm:p-4',
+                'has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2',
+                checked
+                    ? 'border-brand bg-brand-subtle/50 ring-brand/25 ring-2'
+                    : 'hover:border-brand/40 hover:bg-accent/40',
+                disabled && 'hover:bg-card cursor-not-allowed opacity-60',
+            )}
+            data-test={`kyc-option-${option.key}`}
+        >
+            <input
+                type={kind}
+                name={name}
+                value={option.key}
+                checked={checked}
+                disabled={disabled}
+                onChange={(event) => onPick(event.target.checked)}
+                className="sr-only"
+            />
+            <span
+                aria-hidden="true"
+                className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors',
+                    checked
+                        ? 'bg-brand text-brand-foreground'
+                        : 'bg-muted text-muted-foreground',
+                )}
+            >
+                <Icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">
+                    {option.name}
+                </span>
+                {asks && (
+                    <span className="text-muted-foreground block text-xs">
+                        {asks}
+                    </span>
+                )}
+            </span>
+            {option.locked ? (
+                <Lock
+                    className="text-muted-foreground size-4 shrink-0"
+                    aria-label={t('kyc.batch_form.locked_option')}
+                />
+            ) : (
+                <CircleCheck
+                    aria-hidden="true"
+                    className={cn(
+                        'size-5 shrink-0 transition-opacity',
+                        checked ? 'text-brand opacity-100' : 'opacity-0',
+                    )}
+                />
+            )}
+        </label>
+    );
+}
+
 function OptionPanel({
     option,
     endpoints,

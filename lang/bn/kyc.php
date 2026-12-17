@@ -519,6 +519,7 @@ return [
 
     /* The applicant's grouped form for a round on a batch version (D30). */
     'batch_form' => [
+        'submit_when_ready' => 'প্রয়োজনীয় সব আপলোড হলে এখানে যাচাইয়ের জন্য জমা দিতে পারবেন।',
         'ready' => 'সব দেওয়া হয়েছে। নিচে নিশ্চিত করে যাচাইয়ের জন্য জমা দিন।',
         'drop_hint' => 'অথবা ফাইলটি এখানে টেনে আনুন',
         'your_progress' => 'অগ্রগতি',

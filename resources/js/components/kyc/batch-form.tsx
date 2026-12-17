@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Check, CheckCircle2, Lock, Upload } from 'lucide-react';
+import { CheckCircle2, Lock, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
@@ -7,9 +7,7 @@ import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import GroupCard from './batch-group';
 import {
     useEvidenceRequest,
@@ -39,182 +37,56 @@ export default function BatchKycForm({
     before?: ReactNode;
 }) {
     const { t } = useTranslation();
-    const mobile = useIsMobile();
-    const { openGroups, toggle, open } = useOneGroupAtATime(batch);
+    const { openGroups, toggle } = useOneGroupAtATime(batch);
 
-    // A step in the progress opens its group and brings it into view.
-    const goTo = (key: string) => {
-        open(key);
-        requestAnimationFrame(() =>
-            document
-                .getElementById(`kyc-group-${key}`)
-                ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
-        );
-    };
-
-    const progress = <ProgressCard batch={batch} onStep={goTo} />;
-    const submit = batch.editable ? (
-        <SubmitPanel batch={batch} endpoints={endpoints} />
-    ) : null;
-
+    // One column, the groups the whole width of the form; Submit appears under
+    // the last one once everything required is in (Project Owner, 2026-12-17:
+    // no panel beside it).
     return (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="min-w-0 space-y-4 sm:space-y-6">
-                {/* On a phone the progress comes first, not under every group. */}
-                {mobile && progress}
-
-                {!batch.editable && (
-                    <Notice tone="neutral">
-                        <span className="flex items-center gap-2">
-                            <Lock className="size-4" aria-hidden="true" />
-                            {t('kyc.batch_form.locked')}
-                        </span>
-                    </Notice>
-                )}
-
-                {before}
-
-                {batch.groups.map((group, index) => (
-                    <GroupCard
-                        key={group.key}
-                        group={group}
-                        endpoints={endpoints}
-                        editable={batch.editable}
-                        position={index + 1}
-                        open={!batch.editable || openGroups.has(group.key)}
-                        onToggle={() => toggle(group.key)}
-                    />
-                ))}
-
-                {batch.selfie && (
-                    <SelfieCard
-                        selfie={batch.selfie}
-                        endpoints={endpoints}
-                        editable={batch.editable}
-                    />
-                )}
-
-                {mobile && submit}
-            </div>
-
-            {!mobile && (
-                <aside className="space-y-4 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
-                    {progress}
-                    {submit}
-                </aside>
+        <div className="space-y-4 sm:space-y-6" data-test="kyc-form">
+            {!batch.editable && (
+                <Notice tone="neutral">
+                    <span className="flex items-center gap-2">
+                        <Lock className="size-4" aria-hidden="true" />
+                        {t('kyc.batch_form.locked')}
+                    </span>
+                </Notice>
             )}
-        </div>
-    );
-}
 
-/**
- * Where the applicant stands: the batch, a bar, and each group as a step that
- * opens it. On a computer it stays beside the form; on a phone it heads it.
- */
-function ProgressCard({
-    batch,
-    onStep,
-}: {
-    batch: KycBatch;
-    onStep: (key: string) => void;
-}) {
-    const { t } = useTranslation();
-    const requiredGroups = batch.groups.filter((group) => group.required);
-    const doneGroups = requiredGroups.filter((group) => group.satisfied);
-    const percent =
-        requiredGroups.length === 0
-            ? 100
-            : Math.round((doneGroups.length / requiredGroups.length) * 100);
+            {before}
 
-    return (
-        <SectionCard
-            title={t('kyc.batch_form.your_progress')}
-            description={batch.name}
-            actions={
-                <span className="text-brand text-lg font-semibold tabular-nums">
-                    {percent}%
-                </span>
-            }
-            actionsInline
-        >
-            <div className="space-y-4" data-test="kyc-progress">
-                <div className="space-y-1.5">
-                    <div
-                        className="bg-muted h-2 overflow-hidden rounded-full"
-                        role="progressbar"
-                        aria-valuenow={percent}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={t('kyc.batch_form.your_progress')}
-                    >
-                        <div
-                            className="bg-brand h-full transition-[width] duration-300"
-                            style={{ width: `${percent}%` }}
-                        />
-                    </div>
+            {batch.groups.map((group, index) => (
+                <GroupCard
+                    key={group.key}
+                    group={group}
+                    endpoints={endpoints}
+                    editable={batch.editable}
+                    position={index + 1}
+                    open={!batch.editable || openGroups.has(group.key)}
+                    onToggle={() => toggle(group.key)}
+                />
+            ))}
+
+            {batch.selfie && (
+                <SelfieCard
+                    selfie={batch.selfie}
+                    endpoints={endpoints}
+                    editable={batch.editable}
+                />
+            )}
+
+            {batch.editable &&
+                (batch.complete ? (
+                    <SubmitPanel batch={batch} endpoints={endpoints} />
+                ) : (
                     <p
-                        className="text-muted-foreground text-xs tabular-nums"
-                        aria-live="polite"
+                        className="text-muted-foreground text-center text-sm"
+                        data-test="kyc-submit-later"
                     >
-                        {batch.complete
-                            ? t('kyc.batch_form.ready')
-                            : t('kyc.batch_form.summary', {
-                                  done: doneGroups.length,
-                                  total: requiredGroups.length,
-                              })}
+                        {t('kyc.batch_form.submit_when_ready')}
                     </p>
-                </div>
-
-                <ol className="-mx-2 space-y-0.5">
-                    {batch.groups.map((group, index) => {
-                        const done =
-                            group.status === 'complete' ||
-                            (group.required && group.satisfied);
-
-                        return (
-                            <li key={group.key}>
-                                <button
-                                    type="button"
-                                    onClick={() => onStep(group.key)}
-                                    className="hover:bg-accent focus-visible:ring-ring flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-start text-sm focus-visible:ring-2 focus-visible:outline-none"
-                                    data-test={`kyc-step-${group.key}`}
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        className={cn(
-                                            'flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                                            done
-                                                ? 'bg-success-subtle text-success'
-                                                : group.status === 'in_progress'
-                                                  ? 'bg-info-subtle text-info'
-                                                  : 'bg-muted text-muted-foreground',
-                                        )}
-                                    >
-                                        {done ? (
-                                            <Check className="size-3.5" />
-                                        ) : (
-                                            index + 1
-                                        )}
-                                    </span>
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block truncate font-medium">
-                                            {group.name}
-                                        </span>
-                                        <span className="text-muted-foreground block text-xs">
-                                            {!group.required &&
-                                                `${t('kyc.batch_form.optional')} · `}
-                                            {t(
-                                                `kyc.batch_form.status_${group.status}`,
-                                            )}
-                                        </span>
-                                    </span>
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ol>
-            </div>
-        </SectionCard>
+                ))}
+        </div>
     );
 }
 
@@ -271,9 +143,6 @@ function useOneGroupAtATime(batch: KycBatch) {
         });
     }, [batch.groups]);
 
-    const open = (key: string) =>
-        setOpenGroups((current) => new Set(current).add(key));
-
     const toggle = (key: string) =>
         setOpenGroups((current) => {
             const next = new Set(current);
@@ -287,7 +156,7 @@ function useOneGroupAtATime(batch: KycBatch) {
             return next;
         });
 
-    return { openGroups, toggle, open };
+    return { openGroups, toggle };
 }
 
 function SelfieCard({
