@@ -61,7 +61,6 @@ return [
     'partners' => 'Partners',
     'wallets_short' => 'Wallets',
     'withdrawals' => 'Withdrawals',
-    'all_settings' => 'All settings',
     'dashboard' => 'Dashboard',
     'verification' => 'Verification',
     'subscription' => 'Subscription',
