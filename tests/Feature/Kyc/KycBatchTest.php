@@ -394,16 +394,18 @@ describe('one submission, however many batches', function () {
             ->and($submission->requirements()->sole()->batch_name)->toBe('Business');
     });
 
-    it('offers the re-verification dialog the batches an account is subject to', function () {
+    it('offers the re-verification dialog verifications, never a list of documents, and no batch with nothing published', function () {
         $account = testBusinessAccount();
         $account->owner->forceFill(['country' => 'BD'])->save();
         KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Approved, 'round' => 1]);
 
+        // These batches were never published, so there is nothing to read a
+        // verification off; what is asked for comes from a published version.
         $this->actingAs($this->admin)
             ->get(route('admin.accounts.show', $account->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('document_types.0.batch.name', 'Identity')
-                ->where('document_types.2.batch.name', 'Business'),
+                ->missing('document_types')
+                ->where('kyc_batches', []),
             );
     });
 });
