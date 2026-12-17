@@ -1,5 +1,9 @@
-import { CheckCircle2, ShieldCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CheckCircle2, Globe, ShieldCheck } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import CountryFlag from '@/components/country-flag';
+import CountryPicker from '@/components/forms/country-picker';
+import type { CountryOption } from '@/components/forms/country-list';
+import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 
@@ -52,5 +56,90 @@ export function KycWithTeam({
                 {action}
             </div>
         </SectionCard>
+    );
+}
+
+/** Where most IDs on Banij come from: offered first, in one tap. */
+const HOME = 'BD';
+
+/**
+ * Which country issued the ID (D39), as the document itself is chosen: two
+ * round buttons, Bangladesh or another country, and the searchable list only
+ * for the second (Project Owner, 2026-12-17). Saved as soon as it is chosen:
+ * Bangladesh at once, another country once it is picked.
+ */
+export function IssuingCountryChoice({
+    value,
+    options,
+    onChange,
+}: {
+    value: string;
+    options: CountryOption[];
+    onChange: (country: string) => void;
+}) {
+    const { t } = useTranslation();
+    const home = options.find((option) => option.value === HOME);
+    const [elsewhere, setElsewhere] = useState(value !== HOME);
+    const label = t('kyc.submission.issuing_country');
+
+    return (
+        <fieldset className="space-y-2" data-test="kyc-issuing-country">
+            <legend className="mb-2 text-sm font-medium">{label}</legend>
+            <ChoiceList
+                kind="radio"
+                label={label}
+                data-test="kyc-country-choices"
+            >
+                <ChoiceRow
+                    kind="radio"
+                    name="issuing-country-choice"
+                    value={HOME}
+                    checked={!elsewhere}
+                    onPick={() => {
+                        setElsewhere(false);
+
+                        if (value !== HOME) {
+                            onChange(HOME);
+                        }
+                    }}
+                    leading={<CountryFlag country={HOME} />}
+                    title={home?.label ?? 'Bangladesh'}
+                    data-test="kyc-country-home"
+                />
+                <ChoiceRow
+                    kind="radio"
+                    name="issuing-country-choice"
+                    value="elsewhere"
+                    checked={elsewhere}
+                    onPick={() => setElsewhere(true)}
+                    leading={
+                        <Globe
+                            className="text-muted-foreground size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                    }
+                    title={t('kyc.submission.issuing_elsewhere')}
+                    data-test="kyc-country-elsewhere"
+                />
+            </ChoiceList>
+
+            {elsewhere && (
+                <div className="max-w-sm pt-1">
+                    <CountryPicker
+                        name="issuing_country"
+                        label={label}
+                        value={value === HOME ? '' : value}
+                        options={options.filter(
+                            (option) => option.value !== HOME,
+                        )}
+                        onChange={onChange}
+                    />
+                </div>
+            )}
+
+            <p className="text-muted-foreground text-xs">
+                {t('kyc.submission.issuing_country_help')}
+            </p>
+        </fieldset>
     );
 }
