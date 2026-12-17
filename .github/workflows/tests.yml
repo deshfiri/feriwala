@@ -5,13 +5,54 @@ on:
     branches:
       - main
   pull_request:
+    # `closed` only stops a pull request's own run once it is merged or closed;
+    # main checks the merged code again (see `concurrency` below).
+    types: [opened, synchronize, reopened, closed]
 
 permissions:
   contents: read
 
+# One run per pull request: a newer push, or merging it, stops the run that was
+# testing code nobody will use. Every push to main gets its own full run. The
+# reason is the account's limit on jobs running at once, which deploys share: a
+# queue of out-of-date runs would keep a deploy waiting.
+concurrency:
+  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  ci:
+  # The whole suite in one job took 4½ to 6 hours and was often cut off by
+  # GitHub's 6-hour limit with no result. It now runs in eight parts side by
+  # side, beside one job for formatting, lint, types, PHPStan and the screen
+  # (Vitest) tests, and one for the race tests.
+  #
+  # The race tests (group `concurrency`, tests/Feature/Concurrency) run on their
+  # own. Their workers are separate processes, so what they write is committed,
+  # and not all of it is taken back out afterwards. In one process with other
+  # tests, what is left can fail a later test: three package tests did, the
+  # first time they followed the race tests in a part. Together, in a job of
+  # their own, nothing else runs after them.
+  #
+  # Pest's --shard splits the other tests by file. tests/.pest/shards.json holds
+  # each file's time from a full run, so the parts take about as long as each
+  # other; a file it does not list yet is shared out in turn. Refresh it with
+  # `vendor/bin/pest --update-shards` (a full run) when the parts drift apart.
+  #
+  # To change the number of parts, change the list and the "of 8" twice below.
+  check:
+    if: github.event.action != 'closed'
+    name: ${{ (matrix.part == 'code' || matrix.part == 'races') && matrix.part || format('tests {0} of 8', matrix.part) }}
     runs-on: ubuntu-latest
+    # A part takes 45 to 60 minutes, and GitHub's machines differ up to twice
+    # in speed (2026-12-17: one file took 11 minutes on one, 32 on another).
+    # Hung, a part stops here, not at six hours.
+    timeout-minutes: 180
+
+    strategy:
+      # Every part reports, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        part: [code, races, 1, 2, 3, 4, 5, 6, 7, 8]
 
     # Versions are pinned to match local development (decision D5, amended):
     # PostgreSQL 18, Redis 8. CI running a different version than development
@@ -97,6 +138,34 @@ jobs:
       - name: Build assets
         run: npm run build
 
-      # Pint, PHPStan, Pest, plus the frontend format, lint, and type checks.
-      - name: Run CI checks
-        run: composer ci:check
+      # Pint, PHPStan, plus the frontend format, lint and type checks and the
+      # screen (Vitest) tests.
+      - name: Check formatting, lint, types and screen tests
+        if: matrix.part == 'code'
+        env:
+          # Vitest starts Vite's development server, which laravel-vite-plugin
+          # refuses to start where CI is set. Nothing is served here; this is
+          # the plugin's own switch for that check.
+          LARAVEL_BYPASS_ENV_CHECK: '1'
+        run: composer ci:code
+
+      - name: Run the race tests
+        if: matrix.part == 'races'
+        run: php artisan test --group=concurrency
+
+      - name: Run tests, part ${{ matrix.part }} of 8
+        if: matrix.part != 'code' && matrix.part != 'races'
+        run: php artisan test --exclude-group=concurrency --shard=${{ matrix.part }}/8
+
+  # One result for the whole run, passed only when every part above passed.
+  ci:
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.check.result }}
+        run: |
+          echo "The parts ended: $RESULT"
+          test "$RESULT" = success
