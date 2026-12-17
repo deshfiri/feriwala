@@ -34,6 +34,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
 use App\Domain\Order\Models\OrderRevisionAdjustment;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Order\Queries\PriceWholesaleChange;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
@@ -512,6 +513,7 @@ class AmendWholesaleOrder
             }
 
             $held[$item->id] = $item->stock_reservation_id !== null || $item->activeAllocations()->exists();
+            $hold = OrderLineReservation::current($item);
 
             $this->stock->line($order, $item->load(['stockReservation', 'activeAllocations']), $actor, $why);
 
@@ -522,7 +524,7 @@ class AmendWholesaleOrder
                 }
             }
 
-            $this->adjust($revision, RevisionAdjustmentKind::StockReleased, null, null, $item->stockReservation, ['sku' => $entry['sku'], 'quantity' => $item->quantity]);
+            $this->adjust($revision, RevisionAdjustmentKind::StockReleased, null, null, $hold, ['sku' => $entry['sku'], 'quantity' => $item->quantity]);
         }
 
         $lineNumber = (int) $order->allItems()->max('line_number');

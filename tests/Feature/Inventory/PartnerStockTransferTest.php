@@ -417,19 +417,23 @@ describe('a cancelled purchase whose units were moved', function () {
             ->and(app(StockReservations::class)->canReserve($this->product, null, 46))->toBeFalse();
     });
 
-    it('goes back to where Banij\'s stock left when staff picked another source and nobody moved the units', function () {
+    it('goes back where its units are when staff picked its source first, and moved them after', function () {
         $mirpur = StockItem::create(['warehouse_id' => $this->mirpur->id, 'product_id' => $this->product->id]);
         app(StockLedger::class)->move($mirpur, null, StockBucket::Available, 10, StockMovementType::Adjustment);
         $purchase = partnerTransferBuy(5, beforePayment: fn (Order $order) => app(AllocateOrderLineSource::class)->handle(
             $order->items()->sole(), AllocationSourceType::Warehouse, test()->mirpur->public_id, testPlatformStaff(PlatformRole::SuperAdmin), 'Mirpur has more of these.',
         ));
-        expect(PartnerStockCostLot::query()->sole()->warehouse_id)->toBe($this->mirpur->id)
-            ->and(partnerTransferCentral($this->tejgaon)['sold'])->toBe(5);
 
+        // Banij's count and the Partner's units name one warehouse.
+        expect(PartnerStockCostLot::query()->sole()->warehouse_id)->toBe($this->mirpur->id)
+            ->and(partnerTransferCentral($this->tejgaon))->toBe(['available' => 50, 'allocated' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(partnerTransferCentral($this->mirpur))->toBe(['available' => 5, 'allocated' => 0, 'processing' => 0, 'sold' => 5]);
+
+        partnerTransferPost(['quantity' => 2, 'from' => $this->mirpur->public_id, 'to' => $this->tejgaon->public_id])->assertSessionHasNoErrors();
         partnerTransferCancel($purchase);
 
-        expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(50)
-            ->and(partnerTransferCentral($this->mirpur)['available'])->toBe(10);
+        expect(partnerTransferCentral($this->tejgaon)['available'])->toBe(52)
+            ->and(partnerTransferCentral($this->mirpur))->toBe(['available' => 8, 'allocated' => 0, 'processing' => 0, 'sold' => 0]);
     });
 
     it('stays at the first warehouse when the other one\'s record of the product was deleted', function () {

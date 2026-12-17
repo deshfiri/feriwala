@@ -3,13 +3,13 @@
 namespace App\Domain\Courier\Queries;
 
 use App\Domain\Courier\Data\ShipmentWarehouseResolution;
-use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Queries\OrderLineReservation;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -108,16 +108,15 @@ class ResolveShipmentWarehouse
      */
     protected function reservedWarehouses(OrderItem $item): ?array
     {
-        if ($item->stock_reservation_id === null) {
-            return null;
-        }
-
-        /** @var StockReservation|null $reservation */
-        $reservation = StockReservation::query()->with(['item', 'allocation.item'])->find($item->stock_reservation_id);
+        // The hold that stands for the line, not always the one it was placed with:
+        // it may have moved, or been taken again somewhere else.
+        $reservation = OrderLineReservation::current($item);
 
         if ($reservation === null) {
             return null;
         }
+
+        $reservation->loadMissing(['item', 'allocation.item']);
 
         // Central stock names its warehouse directly.
         $central = $reservation->item->warehouse_id ?? $reservation->allocation->item->warehouse_id ?? null;
