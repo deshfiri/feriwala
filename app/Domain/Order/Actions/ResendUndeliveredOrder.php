@@ -63,6 +63,7 @@ class ResendUndeliveredOrder
         protected RecordAuditLog $audit,
         protected StockLedger $ledger,
         protected SupplierStockLedger $vendorLedger,
+        protected DispatchGate $gate,
     ) {}
 
     /**
@@ -311,6 +312,11 @@ class ResendUndeliveredOrder
 
         if (! $failed || $this->settlement->wasDelivered($order)) {
             return __('undelivered.refused.not_failed');
+        }
+
+        // The order itself stopped for a look: it is let go on first.
+        if ($order->delivery_status === OrderDeliveryStatus::OnHold && ! $this->gate->isOpen($order) && ! $this->gate->mayBook($order)) {
+            return __('undelivered.refused.order_held');
         }
 
         if (OrderUndeliveredRefund::liveFor($order) !== null) {

@@ -104,7 +104,7 @@ class RecordDeliveryOutcome
             $steps = $before === OrderDeliveryStatus::Refunded && $plan['outcome']->isUndelivered() ? [] : $this->path($before, $plan['delivery_status']);
 
             foreach ($steps as $step) {
-                $this->advance->handle($locked->refresh(), $step, $actor, $reason);
+                $this->advance->handle($locked->refresh(), $step, $actor, $reason, endingAt: $plan['delivery_status']);
             }
 
             $previous = OrderDeliveryOutcome::query()->where('order_id', $locked->id)->orderByDesc('revision')->lockForUpdate()->first();

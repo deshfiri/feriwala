@@ -164,16 +164,32 @@ class DispatchGate
         return $parcel !== null && $parcel->currentLabel()->exists();
     }
 
-    public function blocksDelivery(Order $order, OrderDeliveryStatus $to): bool
+    /**
+     * @param  OrderDeliveryStatus|null  $endingAt  where a recorded delivery outcome takes the
+     *                                              order, when this move is a step on its way
+     */
+    public function blocksDelivery(Order $order, OrderDeliveryStatus $to, ?OrderDeliveryStatus $endingAt = null): bool
     {
         // A move the state machine does not allow is its refusal to make, not this one's.
         if (! in_array($to, $order->delivery_status->transitionsTo(), true)) {
             return false;
         }
 
-        // Back on the road with its units on the shelf: never, however it is asked.
-        if (in_array($to, self::BACK_ON_THE_ROAD, true) && self::parcelBackSinceLastSent($order)) {
-            return true;
+        // A failed delivery goes out again only by being sent again (D56, 2026-12-18),
+        // which records the attempt first and so is never held here. A recorded outcome
+        // only passes these steps on its way: to "delivered after all", unless the parcel
+        // was counted back in; to a failed or returned delivery, always.
+        if (in_array($to, [OrderDeliveryStatus::NotShipped, ...self::BACK_ON_THE_ROAD], true)) {
+            $toUndelivered = $endingAt !== null
+                && ! in_array($endingAt, [...self::BACK_ON_THE_ROAD, OrderDeliveryStatus::Delivered, OrderDeliveryStatus::PartiallyDelivered], true);
+
+            if (! $toUndelivered && self::parcelBackSinceLastSent($order)) {
+                return true;
+            }
+
+            if ($endingAt === null && self::failedSinceLastSent($order)) {
+                return true;
+            }
         }
 
         if ($this->isOpen($order) || in_array($to, [OrderDeliveryStatus::OnHold, OrderDeliveryStatus::Cancelled], true)) {
@@ -215,6 +231,10 @@ class DispatchGate
     {
         if (self::parcelBackSinceLastSent($order)) {
             return __('orders.admin.refused.parcel_back_send_again');
+        }
+
+        if (self::failedSinceLastSent($order)) {
+            return __('orders.admin.refused.failed_send_again');
         }
 
         if ($this->awaitsExchangePayment($order)) {
