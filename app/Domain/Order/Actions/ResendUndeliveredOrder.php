@@ -4,19 +4,31 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Inventory\Data\MovementContext;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockReservation;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\ChargeResponsibility;
+use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\DeliveryChargeKind;
 use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
+use App\Domain\Order\Models\CourierReturn;
+use App\Domain\Order\Models\CourierReturnItem;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
 use App\Domain\Order\Queries\DeliveryOutcomeSettlement;
+use App\Domain\Order\Queries\OrderLineReservation;
+use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -34,6 +46,9 @@ use InvalidArgumentException;
  * The order goes back to "Courier assigned", and the attempt that starts is
  * recorded, so the charges of the failed attempt stand whatever the new one's
  * outcome turns out to be.
+ *
+ * A parcel that came back and was counted into stock goes out from there again
+ * ({@see takeOutAgain()}).
  */
 class ResendUndeliveredOrder
 {
@@ -45,6 +60,8 @@ class ResendUndeliveredOrder
         protected AdvanceOrderCourierStatus $courier,
         protected PostDeliveryCharge $charges,
         protected RecordAuditLog $audit,
+        protected StockLedger $ledger,
+        protected SupplierStockLedger $vendorLedger,
     ) {}
 
     /**
@@ -86,6 +103,7 @@ class ResendUndeliveredOrder
 
             $attempt = OrderRedelivery::currentAttempt($locked) + 1;
             $before = $locked->delivery_status;
+            $lastSent = OrderRedelivery::query()->where('order_id', $locked->id)->max('created_at');
 
             /** @var OrderRedelivery $redelivery */
             $redelivery = OrderRedelivery::create([
@@ -114,6 +132,8 @@ class ResendUndeliveredOrder
                     subject: 'attempt-'.$attempt,
                 );
             }
+
+            $this->takeOutAgain($locked, $attempt, $lastSent, $actor);
 
             $history = __('undelivered.history.resent', ['attempt' => $attempt, 'reason' => $reason]);
             $this->advance->handle($locked, OrderDeliveryStatus::CourierAssigned, $actor, $history);
@@ -146,6 +166,140 @@ class ResendUndeliveredOrder
     }
 
     /**
+     * What came back from this attempt's parcel and was counted into stock: the
+     * return lines received since the order was last sent.
+     *
+     * @return Collection<int, CourierReturnItem>
+     */
+    protected function receivedBack(Order $order, mixed $lastSent): Collection
+    {
+        return CourierReturnItem::query()
+            ->with('orderItem.stockReservation')
+            ->whereIn('courier_return_id', CourierReturn::query()
+                ->where('order_id', $order->id)
+                ->where('status', CourierReturnStatus::Received->value)
+                ->when($lastSent !== null, fn ($query) => $query->where('opened_at', '>=', $lastSent))
+                ->select('id'))
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * A parcel of the Partner's own units, counted back into their stock: they are
+     * not sent again from here. What they cost follows each order through its own
+     * hold, and a resend would have them leave under the old one, losing it. The
+     * Partner orders them again.
+     */
+    protected function partnerUnitsBack(Order $order): ?string
+    {
+        $lastSent = OrderRedelivery::query()->where('order_id', $order->id)->max('created_at');
+
+        foreach ($this->receivedBack($order, $lastSent) as $line) {
+            if (! OrderLineReservation::wasGivenBack($line->orderItem) && OrderLineReservation::current($line->orderItem)?->isPartnerSourced() === true) {
+                return $line->orderItem->sku;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The parcel that came back and was counted into stock goes out again with this
+     * attempt (found 2026-12-17). Before, the order was sent again while the count
+     * still had its units on the shelf, and a second parcel received put them back
+     * a second time. All it held leaves the stock it came back to, Banij's or a
+     * Vendor's: what was counted back in, what replaces a damaged unit, and what
+     * replaces one lost on the way — a lost unit was never counted back, so it stays
+     * where it was. Once per attempt, under a key.
+     *
+     * @throws InvalidArgumentException when the stock no longer has them
+     */
+    protected function takeOutAgain(Order $order, int $attempt, mixed $lastSent, User $actor): void
+    {
+        foreach ($this->receivedBack($order, $lastSent) as $line) {
+            $units = $line->quantity_sent;
+            $item = $line->orderItem;
+
+            // Put back on sale by a cancellation already, not by this parcel: nothing goes out.
+            if ($units < 1 || OrderLineReservation::wasGivenBack($item)) {
+                continue;
+            }
+
+            $hold = OrderLineReservation::current($item);
+            $refused = new InvalidArgumentException(__('undelivered.refused.stock_gone', ['sku' => $item->sku]));
+            $key = 'redelivery:'.$order->public_id.':'.$attempt.':'.$line->public_id;
+            $reason = $order->reference.': sent again, attempt '.$attempt.'.';
+            $parts = OrderLineReservation::partPicks($item);
+
+            // Parts picked from warehouses: each sends again what it sent.
+            if ($parts->isNotEmpty()) {
+                $this->partsOutAgain($parts, $units, $key, $reason, $order, $actor, $refused);
+
+                continue;
+            }
+
+            if (! $hold instanceof StockReservation || $hold->isPartnerSourced()) {
+                throw $refused;
+            }
+
+            try {
+                if ($hold->isSupplierSourced()) {
+                    // Committed to the order again: the one source the Vendor's ledger names for it.
+                    $this->vendorLedger->move($hold->supplierStock ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, 'reservation_committed', reservationId: $hold->id, idempotencyKey: $key, reason: $reason);
+
+                    continue;
+                }
+
+                $this->ledger->move($hold->item ?? throw $refused, StockBucket::Available, StockBucket::Processing, $units, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'order_redelivery',
+                    sourceId: $order->id,
+                    idempotencyKey: $key,
+                ));
+            } catch (InventoryRefused) {
+                throw $refused;
+            }
+        }
+    }
+
+    /**
+     * @param  Collection<int, StockReservation>  $parts
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function partsOutAgain(Collection $parts, int $units, string $key, string $reason, Order $order, User $actor, InvalidArgumentException $refused): void
+    {
+        $left = $units;
+
+        foreach ($parts as $hold) {
+            $take = min($left, $hold->quantity);
+
+            if ($take < 1) {
+                continue;
+            }
+
+            try {
+                $this->ledger->move($hold->item ?? throw $refused, StockBucket::Available, StockBucket::Processing, $take, StockMovementType::Adjustment, new MovementContext(
+                    reason: $reason,
+                    actorId: $actor->id,
+                    sourceType: 'order_redelivery',
+                    sourceId: $order->id,
+                    idempotencyKey: $key.':'.$hold->id,
+                ));
+            } catch (InventoryRefused) {
+                throw $refused;
+            }
+
+            $left -= $take;
+        }
+
+        if ($left > 0) {
+            throw $refused;
+        }
+    }
+
+    /**
      * Why this order cannot be sent again right now, or null when it can.
      */
     public function refusal(Order $order): ?string
@@ -162,6 +316,10 @@ class ResendUndeliveredOrder
 
         if (OrderRedelivery::currentAttempt($order) >= $limit) {
             return __('undelivered.refused.attempts_used', ['limit' => $limit]);
+        }
+
+        if (($sku = $this->partnerUnitsBack($order)) !== null) {
+            return __('undelivered.refused.partner_units_back', ['sku' => $sku]);
         }
 
         return null;
