@@ -25,6 +25,7 @@ use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
 use App\Domain\Supplier\Actions\CancelSupplierPayable;
+use App\Domain\Supplier\Models\SupplierStockMovement;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -217,7 +218,10 @@ class GiveBackOrderStock
     /** Whether a committed reservation's units were already put back on sale by a cancellation. */
     public static function wasReturned(StockReservation $reservation): bool
     {
-        return StockMovement::query()->where('idempotency_key', self::key($reservation))->exists();
+        // Each ledger keeps its own movements: a Vendor's units went back in the Vendor's.
+        $movements = $reservation->isSupplierSourced() ? SupplierStockMovement::query() : StockMovement::query();
+
+        return $movements->where('idempotency_key', self::key($reservation))->exists();
     }
 
     /**

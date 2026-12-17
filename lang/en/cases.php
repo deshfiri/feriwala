@@ -364,6 +364,7 @@ return [
     'flash' => [
         'delivery_bearer_changed' => 'Who pays the replacement\'s delivery has been changed.',
         'courier_return_received' => 'Parcel received. Its units are back in stock or set aside as damaged.',
+        'courier_return_received_rest' => 'Parcel received. Some of its units were already back in stock, so they were not added again. If one of those is damaged or missing, correct the stock count.',
         'courier_return_closed' => 'This order was cancelled and its units were already back in stock, so nothing was added again. The parcel is closed. If a unit is damaged or missing, correct the stock count.',
         'opened_by_staff' => ':reference is open. Work it from here.',
         'approved' => 'Request approved.',

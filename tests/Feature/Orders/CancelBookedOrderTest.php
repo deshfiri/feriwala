@@ -57,6 +57,8 @@ use App\Domain\Order\Queries\OrderRevisionEligibility;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
+use App\Domain\Supplier\Enums\SupplierStatus;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
@@ -68,6 +70,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -540,6 +543,43 @@ describe('an order cancelled before its parcel was closed with it', function () 
             ->and($return->cancel_reason)->toBe(CourierReturn::CANCELLED_WITH_ORDER)
             ->and($return->received_at)->toBeNull();
     })->with(['a wholesale order paid online', 'a storefront order, cash on delivery', 'a storefront order paid online']);
+
+    it('counts a Vendor\'s units in once, too', function () {
+        websiteTestWallet($this->account, '0.00');
+        $offer = supplierTestOffer(Supplier::factory()->create(['status' => SupplierStatus::Approved]), $this->stock->product, preferred: true);
+        $shelf = fn () => array_filter($offer->stock()->sole()->buckets());
+        $hold = fn (int $units, string $reference) => app(StockReservations::class)->reserveFromSupplier($offer, $units, ReservationKind::OnlinePayment, $reference, $this->account);
+        // Held at the Vendor, as checkout holds a product a Vendor supplies.
+        $order = wholesaleOpsOrder($this->account, $this->stock, 2);
+        $line = $order->items()->sole();
+        app(StockReservations::class)->release($line->stockReservation, 'Held at the Vendor instead.');
+        $pdo = DB::connection()->getPdo();
+        $pdo->exec('ALTER TABLE order_items DISABLE TRIGGER USER');
+        DB::table('order_items')->where('id', $line->id)->update(['stock_reservation_id' => $hold(2, $order->reference.'-V1')->id]);
+        $pdo->exec('ALTER TABLE order_items ENABLE TRIGGER USER');
+        $order = wholesaleOpsPayOnline($order->refresh());
+        $vendorHold = $line->refresh()->stockReservation;
+        $vendorHold->status === StockReservationStatus::Active && app(StockReservations::class)->commit($vendorHold);
+        Shipment::create([
+            'order_id' => $order->id, 'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->value('id'),
+            'warehouse_id' => $this->stock->warehouse_id, 'status' => OrderCourierStatus::Assigned, 'tracking_number' => 'VENDOR-1',
+            'currency_code' => 'BDT', 'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
+        ]);
+        $order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        $order->moveCourierTo(OrderCourierStatus::Assigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        expect($shelf())->toBe(['available' => 8, 'processing' => 2]);
+
+        bookedCancel($order->refresh(), ['parcel_cancelled' => true])->assertSessionHasNoErrors();
+        expect($shelf())->toBe(['available' => 10]);
+        $return = CourierReturn::query()->sole();
+        $return->forceFill(['status' => CourierReturnStatus::WaitingForParcel, 'cancelled_at' => null, 'cancel_reason' => null])->save();
+        app(StockReservations::class)->commit($hold(3, 'ANOTHER-ORDER'));
+
+        app(ReceiveCourierReturn::class)->handle($this->staff, $return, [$return->items()->sole()->public_id => ['restock' => 2]]);
+
+        expect($shelf())->toBe(['available' => 7, 'processing' => 3])
+            ->and($return->refresh()->status)->toBe(CourierReturnStatus::Cancelled);
+    });
 
     it('waits for no parcel when the courier cancels it only after the units went back', function () {
         $order = bookedOrder('a storefront order, cash on delivery');
