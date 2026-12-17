@@ -169,6 +169,33 @@ class ManageKycBatches
         });
     }
 
+    /**
+     * Take a batch off the list (2026-12-17). One nothing was ever built on, published
+     * or asked with goes for good. Any other is archived: what applicants were asked
+     * stays on their record, and no new round is given it. Never the default while it
+     * is one, as new rounds would quietly open on the older flow.
+     *
+     * @return bool true when it was deleted, false when it was archived
+     *
+     * @throws InvalidArgumentException
+     */
+    public function remove(KycBatch $batch, User $by): bool
+    {
+        if ($batch->is_default && ! $batch->isArchived()) {
+            throw new InvalidArgumentException(__('kyc.batch_builder.refused.delete_default'));
+        }
+
+        if ($batch->isReferenced() || $batch->versions()->exists()) {
+            $this->archive($batch, $by);
+
+            return false;
+        }
+
+        $this->delete($batch, $by);
+
+        return true;
+    }
+
     public function delete(KycBatch $batch, User $by): void
     {
         if ($batch->isReferenced()) {

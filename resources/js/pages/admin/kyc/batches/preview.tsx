@@ -46,7 +46,8 @@ export default function BatchPreview({
         <>
             <Head title={t('kyc.builder.preview_title')} />
 
-            <PageContainer width="narrow">
+            {/* As wide as the applicant's own page, so it looks the same. */}
+            <PageContainer width="form">
                 <PageHeader
                     title={t('kyc.builder.preview_title')}
                     description={batch.name}

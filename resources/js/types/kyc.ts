@@ -226,6 +226,8 @@ export type KycBatchTemplateRow = {
     groups_count: number;
     published_version: number;
     has_unpublished_changes: boolean;
+    /** Deleting it removes it for good; otherwise it is archived and kept in history. */
+    deletes_for_good: boolean;
     outline: KycOutline;
 };
 

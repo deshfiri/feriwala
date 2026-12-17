@@ -192,6 +192,7 @@ export default function GroupCard({
                                         option={option}
                                         endpoints={endpoints}
                                         editable={editable}
+                                        optional={!option.required}
                                     />
                                 ))}
                             </div>
@@ -240,7 +241,9 @@ function GroupProgress({ group }: { group: KycBatchGroup }) {
                           count: group.needed,
                           total: group.offered,
                       })
-                    : t('kyc.batch_form.all_required')}
+                    : group.options.some((option) => !option.required)
+                      ? t('kyc.batch_form.all_required_some')
+                      : t('kyc.batch_form.all_required')}
             </p>
             <div className="flex items-center gap-3">
                 <div
@@ -572,6 +575,7 @@ function OptionPanel({
     editable,
     bare = false,
     showCount = true,
+    optional = false,
 }: {
     option: KycBatchOption;
     endpoints: KycBatchEndpoints;
@@ -580,6 +584,8 @@ function OptionPanel({
     bare?: boolean;
     /** Off where the line above already says how far through it is. */
     showCount?: boolean;
+    /** Not owed in an "every option" group: said beside its name. */
+    optional?: boolean;
 }) {
     const { t } = useTranslation();
 
@@ -587,7 +593,15 @@ function OptionPanel({
         <div className={bare ? '' : 'bg-muted/20 rounded-xl border p-4'}>
             {!bare && (
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold">{option.name}</h3>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-semibold">{option.name}</h3>
+                        {optional && (
+                            <StatusPill
+                                tone="neutral"
+                                label={t('kyc.batch_form.optional')}
+                            />
+                        )}
+                    </div>
                     {showCount && (
                         <StatusPill
                             tone={option.complete ? 'success' : 'neutral'}

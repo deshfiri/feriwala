@@ -65,9 +65,10 @@ export default function KycForm({
         <>
             <Head title={t('kyc.submission.page_title')} />
 
-            {/* The checklist form has a progress panel beside it: give it room. */}
+            {/* The checklist form has a progress panel beside it: a centred column
+                with room for both, never the whole width of a large screen. */}
             <PageContainer
-                width={submission.is_editable && batch ? undefined : 'narrow'}
+                width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
                 <header className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">

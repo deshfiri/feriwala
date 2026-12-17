@@ -24,8 +24,11 @@ export default function PageContainer({
     className,
 }: {
     children: ReactNode;
-    /** `full` for tables and dashboards, `narrow` for forms and detail panels. */
-    width?: 'full' | 'narrow';
+    /**
+     * `full` for tables and dashboards, `narrow` for forms and detail panels,
+     * `form` for a long form with a panel beside it (KYC verification).
+     */
+    width?: 'full' | 'narrow' | 'form';
     className?: string;
 }) {
     return (
@@ -34,7 +37,11 @@ export default function PageContainer({
             className={cn(
                 'mx-auto w-full flex-1 px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] sm:px-6 sm:pt-6 sm:pb-[calc(1.5rem+var(--safe-bottom))]',
                 'space-y-4 sm:space-y-6',
-                width === 'narrow' ? 'max-w-4xl' : 'max-w-[96rem]',
+                width === 'narrow'
+                    ? 'max-w-4xl'
+                    : width === 'form'
+                      ? 'max-w-5xl'
+                      : 'max-w-[96rem]',
                 className,
             )}
         >

@@ -82,6 +82,8 @@ class KycBatchTemplateController extends Controller
                 'groups_count' => $batch->groups_count,
                 'published_version' => $batch->published_version,
                 'has_unpublished_changes' => $this->publisher->hasUnpublishedChanges($batch),
+                // Deleting it removes it for good; otherwise it is archived, as rounds were asked with it.
+                'deletes_for_good' => ! $batch->isReferenced() && $batch->published_version === 0,
                 // The tree the batch is: groups, options, evidence slots.
                 'outline' => $this->outline($batch),
             ])->all(),
@@ -309,6 +311,23 @@ class KycBatchTemplateController extends Controller
         }
 
         return back()->with('success', __('kyc.batch_builder.status_saved'));
+    }
+
+    /**
+     * Delete, or archive one that was ever published or used: past rounds keep what
+     * they were asked ({@see ManageKycBatches::remove()}).
+     */
+    public function destroy(Request $request, KycBatch $batch, ManageKycBatches $manage): RedirectResponse
+    {
+        Gate::authorize('activate', $batch);
+
+        try {
+            $deleted = $manage->remove($batch, $this->actor($request));
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['batch' => $exception->getMessage()]);
+        }
+
+        return to_route('admin.kyc.batch-builder.index')->with('success', __($deleted ? 'kyc.batch_builder.deleted' : 'kyc.batch_builder.archived'));
     }
 
     public function default(Request $request, KycBatch $batch, ManageKycBatches $manage): RedirectResponse

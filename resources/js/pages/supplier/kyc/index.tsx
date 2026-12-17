@@ -89,9 +89,10 @@ export default function SupplierKyc({
         <>
             <Head title={t('supplier.kyc.title')} />
 
-            {/* The checklist form has a progress panel beside it: give it room. */}
+            {/* The checklist form has a progress panel beside it: a centred column
+                with room for both, never the whole width of a large screen. */}
             <PageContainer
-                width={round.is_editable && batch ? undefined : 'narrow'}
+                width={round.is_editable && batch ? 'form' : 'narrow'}
             >
                 <header className="space-y-2">
                     <div className="flex flex-wrap items-center gap-3">

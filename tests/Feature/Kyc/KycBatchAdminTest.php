@@ -927,6 +927,60 @@ describe('the example batch, and the hierarchy on screen', function () {
     });
 });
 
+/*
+ * Deleting a batch from the list (2026-12-17): for good when nothing was ever
+ * built on it or asked with it, archived otherwise, so past rounds keep what they
+ * were asked.
+ */
+describe('deleting a batch', function () {
+    it('removes one nothing was ever built on for good', function () {
+        $spare = KycBatch::create(['key' => 'spare', 'name' => 'Spare', 'audience' => KycAudience::Account, 'is_active' => false]);
+
+        $this->actingAs($this->admin, 'web')->get(route('admin.kyc.batch-builder.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('batches.0.deletes_for_good', true));
+
+        $this->actingAs($this->admin, 'web')->delete(route('admin.kyc.batch-builder.destroy', $spare))
+            ->assertRedirect(route('admin.kyc.batch-builder.index'))
+            ->assertSessionHas('success', __('kyc.batch_builder.deleted'));
+
+        expect(KycBatch::query()->find($spare->id))->toBeNull();
+    });
+
+    it('archives one that was published, and the Partner who had only looked moves to the default', function () {
+        $old = adminBatchLive($this->admin);
+        $account = testBusinessAccount(AccountStatus::KycPending);
+        $this->actingAs($account->owner)->get(route('kyc.create'));
+        $round = KycSubmission::query()->where('business_account_id', $account->id)->sole();
+        expect($round->kyc_batch_id)->toBe($old->id);
+
+        $newer = adminBatchBuilt($this->admin, 'account', 'Newer ID');
+        $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.active', $newer), ['is_active' => 1])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.default', $newer), ['is_default' => 1])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->admin, 'web')->delete(route('admin.kyc.batch-builder.destroy', $old))
+            ->assertSessionHas('success', __('kyc.batch_builder.archived'));
+
+        expect($old->refresh()->isArchived())->toBeTrue()
+            ->and($old->versions()->count())->toBe(1);
+        $this->actingAs($this->admin, 'web')->get(route('admin.kyc.batch-builder.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('batches', 1)->where('batches.0.id', $newer->public_id));
+
+        $this->actingAs($account->owner)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page->where('batch.name', 'Newer ID'));
+        expect($round->refresh()->kyc_batch_id)->toBe($newer->id);
+    });
+
+    it('refuses the default, and anyone who may not publish', function () {
+        $default = adminBatchLive($this->admin);
+
+        $this->actingAs($this->admin, 'web')->delete(route('admin.kyc.batch-builder.destroy', $default))
+            ->assertSessionHasErrors(['batch' => __('kyc.batch_builder.refused.delete_default')]);
+        $this->actingAs(User::factory()->staff()->create())->delete(route('admin.kyc.batch-builder.destroy', $default))->assertForbidden();
+
+        expect($default->refresh()->isArchived())->toBeFalse();
+    });
+});
+
 describe('a form opened before any batch was switched on', function () {
     it('moves a Partner who has given nothing onto the default batch the next time they open it', function () {
         $account = testBusinessAccount(AccountStatus::KycPending);
