@@ -3,7 +3,8 @@ name: websites-stranded-products
 # Actions → websites-stranded-products → Run workflow. Waits for approval in
 # the `production` environment, then logs in to the server and prints
 # `php artisan websites:stranded-products`: products left on sale on a closed
-# website, and the website that took its place. Reads only; changes nothing.
+# website, the website the partner runs in its place now, and how many it has
+# never had. Reads only; changes nothing.
 on:
   workflow_dispatch:
 

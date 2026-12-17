@@ -1,10 +1,9 @@
 <?php
 
-use App\Console\Commands\StrandedWebsiteProductsCommand;
 use App\Domain\Access\Enums\PlatformRole;
-use App\Domain\Audit\Actions\RecordAuditLog;
-use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Actions\CarryOverWebsiteProducts;
 use App\Domain\Website\Actions\SetWebsiteProductPublication;
@@ -15,252 +14,439 @@ use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Jobs\CarryOverReplacedWebsiteProducts;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Website\Models\WebsiteProductPriceRule;
+use App\Domain\Website\Queries\WebsiteSuccession;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * A partner's products outlive the website they were on (2026-12-18).
+ * A partner's products outlive the website they were on (D81).
  *
  * A partner closed a website and opened another: the new one started empty,
  * and the 195 products still published on the closed one went on counting
  * towards the limit, so nothing could be published on the new one either.
  */
 beforeEach(function () {
-    $this->account = websiteTestAccount(limit: 2, extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
-        PackageFeature::ProductPublishLimit->value => '2',
-    ]);
-    $this->closed = Website::factory()->forAccount($this->account)->active()->create();
+    $this->account = survivingTestAccount();
 });
 
 /**
- * A selection on the website, with the account owning units of it.
+ * An account that may publish `$limit` products, across two websites.
  */
-function survivingTestSelection(Website $website, string $price = '3100.00', WebsiteProductStatus $status = WebsiteProductStatus::Published, int $units = 10, ?WebsiteProduct $of = null): WebsiteProduct
+function survivingTestAccount(?string $limit = null): BusinessAccount
+{
+    return websiteTestAccount(limit: 2, extra: [
+        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::ProductPublishLimit->value => $limit,
+    ]);
+}
+
+/**
+ * A website of the account, opened and, where a date is given, closed.
+ */
+function survivingTestWebsite(BusinessAccount $account, string $opened, ?string $closed = null): Website
+{
+    return Website::factory()->forAccount($account)->active()->create([
+        'created_at' => CarbonImmutable::parse($opened),
+        ...($closed === null ? [] : ['status' => WebsiteStatus::Closed, 'closed_at' => CarbonImmutable::parse($closed)]),
+    ]);
+}
+
+/**
+ * A product on the website: on sale unless said otherwise, at the partner's
+ * price, with the account owning units of it.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function survivingTestProduct(Website $website, string $price = '3100.00', array $attributes = [], int $units = 10): WebsiteProduct
 {
     $selection = WebsiteProduct::create([
         'website_id' => $website->id,
         'business_account_id' => $website->business_account_id,
-        'product_id' => $of?->product_id ?? websiteTestProduct()->id,
-        'status' => $status,
+        'product_id' => $attributes['product_id'] ?? websiteTestProduct()->id,
+        'status' => WebsiteProductStatus::Published,
         'sync_status' => WebsiteSyncStatus::Synced,
         'currency_code' => 'BDT',
         'price' => Money::fromDecimal($price, Currency::BDT),
-        'published_at' => $status === WebsiteProductStatus::Published ? now() : null,
-        'marketing_description' => 'Hand-stitched.',
+        'published_at' => now(),
+        'created_by' => BusinessAccount::query()->findOrFail($website->business_account_id)->owner?->id,
+        ...$attributes,
     ]);
 
-    if ($units > 0 && $of === null) {
+    if ($units > 0 && ! isset($attributes['product_id'])) {
         websiteTestOwnsSelection($selection, $units);
     }
 
     return $selection;
 }
 
-function survivingTestClose(Website $website): void
+/**
+ * Everything on a website, as the database has it.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function survivingTestRows(Website $website): array
 {
-    $website->forceFill(['status' => WebsiteStatus::Closed, 'closed_at' => now()])->save();
+    return WebsiteProduct::withTrashed()->where('website_id', $website->id)->orderBy('id')->get()
+        ->map(fn (WebsiteProduct $row): array => $row->getAttributes())->all();
 }
 
 describe('the publishing limit', function () {
-    it('no longer counts what a closed website had published', function () {
-        survivingTestSelection($this->closed);
-        survivingTestSelection($this->closed);
-        survivingTestClose($this->closed);
+    it('no longer counts what a closed website had published, and every screen says the same', function () {
+        $account = survivingTestAccount(limit: '2');
+        $closed = survivingTestWebsite($account, '2026-01-01', '2026-06-01');
+        survivingTestProduct($closed);
+        survivingTestProduct($closed);
 
-        $replacement = Website::factory()->forAccount($this->account)->active()->create();
-        $selection = survivingTestSelection($replacement, status: WebsiteProductStatus::Selected);
+        $open = survivingTestWebsite($account, '2026-06-02');
+        $chosen = survivingTestProduct($open, attributes: ['status' => WebsiteProductStatus::Selected, 'published_at' => null]);
 
-        $published = app(SetWebsiteProductPublication::class)->publish($selection, $this->account->owner);
+        expect(app(SetWebsiteProductPublication::class)->publish($chosen, $account->owner)->status)->toBe(WebsiteProductStatus::Published);
 
-        expect($published->status)->toBe(WebsiteProductStatus::Published)
-            ->and(WebsiteProduct::query()->forAccount($this->account)->countingTowardPublishLimit()->count())->toBe(1);
-
-        // The screen says the same number the action counts.
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
-            ->get(route('admin.websites.products.index', $replacement->public_id))
+            ->get(route('admin.websites.products.index', $open->public_id))
             ->assertInertia(fn (Assert $page) => $page->where('publishing.used', 1)->where('publishing.remaining', 1));
     });
 
-    it('still counts an open website\'s products', function () {
-        survivingTestSelection($this->closed);
-        survivingTestSelection($this->closed);
-        $other = Website::factory()->forAccount($this->account)->active()->create();
-        $selection = survivingTestSelection($other, status: WebsiteProductStatus::Selected);
+    it('still counts what an open website has published', function () {
+        $account = survivingTestAccount(limit: '1');
+        survivingTestProduct(survivingTestWebsite($account, '2026-01-01'));
+        $chosen = survivingTestProduct(survivingTestWebsite($account, '2026-06-02'), attributes: ['status' => WebsiteProductStatus::Selected, 'published_at' => null]);
 
-        expect(fn () => app(SetWebsiteProductPublication::class)->publish($selection, $this->account->owner))
-            ->toThrow(WebsiteRefused::class);
+        expect(fn () => app(SetWebsiteProductPublication::class)->publish($chosen, $account->owner))->toThrow(WebsiteRefused::class);
     });
 });
 
-describe('the website that takes a closed one\'s place', function () {
-    it('gets what the closed one had on sale, at the partner\'s own prices, and the closed one is left as it was', function () {
-        $first = survivingTestSelection($this->closed, '3100.00');
-        $second = survivingTestSelection($this->closed, '2900.00');
-        survivingTestSelection($this->closed, '2800.00', WebsiteProductStatus::Selected);
-        survivingTestClose($this->closed);
-        $before = WebsiteProduct::query()->where('website_id', $this->closed->id)->get()->map->getAttributes()->all();
+describe('whose place a website takes', function () {
+    it('is the last one closed before it opened', function () {
+        $first = survivingTestWebsite($this->account, '2026-01-01', '2026-03-01');
+        $second = survivingTestWebsite($this->account, '2026-03-02', '2026-05-01');
+        $third = survivingTestWebsite($this->account, '2026-05-02');
+        $succession = app(WebsiteSuccession::class);
 
-        $replacement = Website::factory()->forAccount($this->account)->active()->create(['replaces_website_id' => $this->closed->id]);
-
-        CarryOverReplacedWebsiteProducts::dispatchSync($replacement->id);
-
-        $carried = WebsiteProduct::query()->where('website_id', $replacement->id)->orderBy('id')->get();
-
-        expect($carried)->toHaveCount(2)
-            ->and($carried->pluck('product_id')->all())->toBe([$first->product_id, $second->product_id])
-            ->and($carried->pluck('status')->unique()->all())->toBe([WebsiteProductStatus::Published])
-            ->and($carried->map(fn (WebsiteProduct $selection) => $selection->price->toDecimal())->all())->toBe(['3100.00', '2900.00'])
-            ->and($carried->first()->marketing_description)->toBe('Hand-stitched.')
-            ->and(WebsiteProduct::query()->where('website_id', $this->closed->id)->get()->map->getAttributes()->all())->toEqual($before)
-            ->and(AuditLog::query()->where('action', 'website.products_carried_over')->where('auditable_id', $replacement->id)->exists())->toBeTrue();
+        expect($succession->replacedBy($second)?->is($first))->toBeTrue()
+            ->and($succession->replacedBy($third)?->is($second))->toBeTrue()
+            ->and($succession->after($first)->pluck('id')->all())->toBe([$second->id, $third->id])
+            ->and($succession->now($first)?->is($third))->toBeTrue();
     });
 
-    it('leaves one it may not publish chosen with the reason, and one already there as it is', function () {
-        $sold = survivingTestSelection($this->closed, units: 0);
-        $kept = survivingTestSelection($this->closed);
-        survivingTestClose($this->closed);
+    it('is nobody\'s when another website was opened in between, or has that place already', function () {
+        $closed = survivingTestWebsite($this->account, '2026-01-01', '2026-03-01');
+        $inItsPlace = survivingTestWebsite($this->account, '2026-03-02');
+        $secondShop = survivingTestWebsite($this->account, '2026-04-01');
+        $succession = app(WebsiteSuccession::class);
 
-        $replacement = Website::factory()->forAccount($this->account)->active()->create(['replaces_website_id' => $this->closed->id]);
-        $own = survivingTestSelection($replacement, '3900.00', WebsiteProductStatus::Selected, of: $kept);
+        expect($succession->replacedBy($inItsPlace)?->is($closed))->toBeTrue()
+            ->and($succession->replacedBy($secondShop))->toBeNull();
 
-        $outcomes = app(CarryOverWebsiteProducts::class)->handle($this->closed, $replacement);
+        // Two closed, then two opened: the first opened takes the last closed;
+        // nobody can say whose place the second one takes.
+        $other = survivingTestAccount();
+        $one = survivingTestWebsite($other, '2026-01-01', '2026-03-01');
+        $two = survivingTestWebsite($other, '2026-01-02', '2026-03-05');
+        $next = survivingTestWebsite($other, '2026-03-10');
+        $after = survivingTestWebsite($other, '2026-03-11');
 
-        expect(array_column($outcomes, 'outcome'))->toBe([CarryOverWebsiteProducts::CHOSEN, CarryOverWebsiteProducts::ALREADY_THERE])
-            ->and($outcomes[0]['reason'])->not->toBeNull()
-            ->and(WebsiteProduct::query()->where('website_id', $replacement->id)->where('product_id', $sold->product_id)->sole()->status)->toBe(WebsiteProductStatus::Selected)
-            ->and($own->refresh()->price->toDecimal())->toBe('3900.00')
-            ->and($own->status)->toBe(WebsiteProductStatus::Selected);
-
-        // Again: nothing added twice.
-        app(CarryOverWebsiteProducts::class)->handle($this->closed, $replacement);
-        expect(WebsiteProduct::query()->where('website_id', $replacement->id)->count())->toBe(2);
+        expect($succession->replacedBy($next)?->is($two))->toBeTrue()
+            ->and($succession->replacedBy($after))->toBeNull()
+            ->and($succession->now($one))->toBeNull();
     });
 
-    it('never puts back a product the partner deleted from the new website', function () {
-        $old = survivingTestSelection($this->closed);
-        survivingTestClose($this->closed);
+    it('is never a shop that was open all along, and nobody\'s once the one in its place has closed', function () {
+        survivingTestWebsite($this->account, '2026-01-01');
+        $closed = survivingTestWebsite($this->account, '2026-01-02', '2026-03-01');
+        $succession = app(WebsiteSuccession::class);
 
-        $replacement = Website::factory()->forAccount($this->account)->active()->create(['replaces_website_id' => $this->closed->id]);
-        survivingTestSelection($replacement, status: WebsiteProductStatus::Selected, of: $old)->delete();
+        expect($succession->now($closed))->toBeNull();
 
-        $outcomes = app(CarryOverWebsiteProducts::class)->handle($this->closed, $replacement);
+        survivingTestWebsite($this->account, '2026-03-02', '2026-04-01');
 
-        expect(array_column($outcomes, 'outcome'))->toBe([CarryOverWebsiteProducts::ALREADY_THERE])
-            ->and(WebsiteProduct::query()->where('website_id', $replacement->id)->exists())->toBeFalse();
+        expect($succession->after($closed))->toHaveCount(1)
+            ->and($succession->now($closed))->toBeNull();
     });
 
-    it('carries a large shop over in parts, one job after another', function () {
-        survivingTestClose($this->closed);
-        $replacement = Website::factory()->forAccount($this->account)->active()->create(['replaces_website_id' => $this->closed->id]);
-        $rows = range(900001, 900120);
+    it('is told from its history where the closing date was never written down', function () {
+        $closed = survivingTestWebsite($this->account, '2026-01-01', '2026-03-01');
+        $closed->forceFill(['closed_at' => null])->save();
+        $open = survivingTestWebsite($this->account, '2026-03-02');
+        $succession = app(WebsiteSuccession::class);
+
+        expect($succession->now($closed))->toBeNull();
+
+        $closed->statusHistory()->create([
+            'previous_status' => WebsiteStatus::Active->value,
+            'new_status' => WebsiteStatus::Closed->value,
+            'changed_at' => CarbonImmutable::parse('2026-03-01'),
+            'source' => 'staff',
+        ]);
+
+        expect($succession->now($closed)?->is($open))->toBeTrue();
+    });
+});
+
+describe('what comes across', function () {
+    beforeEach(function () {
+        $this->closed = survivingTestWebsite($this->account, '2026-01-01', '2026-06-01');
+        $this->open = survivingTestWebsite($this->account, '2026-06-02');
+        $this->carry = app(CarryOverWebsiteProducts::class);
+        $this->on = fn (WebsiteProduct $old): ?WebsiteProduct => WebsiteProduct::query()->where('website_id', $this->open->id)->where('product_id', $old->product_id)->first();
+    });
+
+    it('is what was on sale, at the partner\'s own price and as they showed it, and the closed website is not changed', function () {
+        $first = survivingTestProduct($this->closed, '3100.00', [
+            'display_order' => 1, 'marketing_description' => 'Hand-stitched.', 'is_featured' => true,
+            'promotional_price' => Money::fromDecimal('2900.00', Currency::BDT), 'promotion_ends_at' => now()->addMonth(),
+        ]);
+        $second = survivingTestProduct($this->closed, '2900.00', [
+            'display_order' => 2,
+            'promotional_price' => Money::fromDecimal('2800.00', Currency::BDT), 'promotion_ends_at' => now()->subDay(),
+        ]);
+        survivingTestProduct($this->closed, '2800.00', ['status' => WebsiteProductStatus::Selected, 'published_at' => null]);
+        survivingTestProduct($this->closed, '2700.00', ['status' => WebsiteProductStatus::Unpublished]);
+        $before = survivingTestRows($this->closed);
+
+        $outcomes = $this->carry->handle($this->closed, $this->open);
+
+        expect(array_column($outcomes, 'outcome'))->toBe([CarryOverWebsiteProducts::PUBLISHED, CarryOverWebsiteProducts::PUBLISHED])
+            ->and(WebsiteProduct::query()->where('website_id', $this->open->id)->count())->toBe(2)
+            ->and(($this->on)($first)->status)->toBe(WebsiteProductStatus::Published)
+            ->and(($this->on)($first)->price?->toDecimal())->toBe('3100.00')
+            ->and(($this->on)($first)->promotional_price?->toDecimal())->toBe('2900.00')
+            ->and(($this->on)($first)->marketing_description)->toBe('Hand-stitched.')
+            ->and(($this->on)($first)->is_featured)->toBeTrue()
+            ->and(($this->on)($second)->price?->toDecimal())->toBe('2900.00')
+            // A promotion that is over stays over.
+            ->and(($this->on)($second)->promotional_price)->toBeNull()
+            ->and(survivingTestRows($this->closed))->toEqual($before);
+    });
+
+    it('never goes on sale at a price the partner did not set', function () {
+        $old = survivingTestProduct($this->closed, '2900.00');
+
+        // Banij's floor has moved above what the partner charged.
+        WebsiteProductPriceRule::create([
+            'product_id' => $old->product_id,
+            'allows_user_pricing' => true,
+            'currency_code' => 'BDT',
+            'min_price' => Money::fromDecimal('3000.00', Currency::BDT),
+            'locked_fields' => [],
+            'effective_from' => now()->subDay(),
+        ]);
+
+        $outcomes = $this->carry->handle($this->closed, $this->open);
+
+        expect($outcomes[0]['outcome'])->toBe(CarryOverWebsiteProducts::CHOSEN)
+            ->and($outcomes[0]['reason'])->toContain('3000.00')
+            ->and(($this->on)($old)->status)->toBe(WebsiteProductStatus::Selected)
+            ->and(($this->on)($old)->published_at)->toBeNull();
+
+        // Nor when the same part runs again.
+        $this->carry->handle($this->closed, $this->open, again: true);
+        expect(($this->on)($old)->status)->toBe(WebsiteProductStatus::Selected);
+
+        // What came across and what did not is kept, with the reason.
+        $kept = AuditLog::query()->where('action', 'website.products_carried_over')->where('auditable_id', $this->open->id)->oldest('id')->firstOrFail();
+        expect($kept->after['chosen'])->toBe(1)
+            ->and($kept->after['not_on_sale'][0]['reason'])->toContain('3000.00');
+    });
+
+    it('goes on sale at Banij\'s price where the partner may not set one', function () {
+        $old = survivingTestProduct($this->closed, '2900.00');
+
+        WebsiteProductPriceRule::create([
+            'product_id' => $old->product_id,
+            'allows_user_pricing' => false,
+            'currency_code' => 'BDT',
+            'suggested_price' => Money::fromDecimal('2750.00', Currency::BDT),
+            'locked_fields' => [],
+            'effective_from' => now()->subDay(),
+        ]);
+
+        $this->carry->handle($this->closed, $this->open);
+
+        expect(($this->on)($old)->status)->toBe(WebsiteProductStatus::Published)
+            ->and(($this->on)($old)->price?->toDecimal())->toBe('2750.00');
+    });
+
+    it('stays off sale, with the reason, once the limit is reached or nothing is left to sell', function () {
+        $account = survivingTestAccount(limit: '1');
+        $closed = survivingTestWebsite($account, '2026-01-01', '2026-06-01');
+        $open = survivingTestWebsite($account, '2026-06-02');
+        survivingTestProduct($closed, attributes: ['display_order' => 2]);
+        survivingTestProduct($closed, attributes: ['display_order' => 3]);
+        websiteTestSellOut(survivingTestProduct($closed, attributes: ['display_order' => 1]));
+
+        $outcomes = $this->carry->handle($closed, $open);
+
+        expect(array_column($outcomes, 'outcome'))->toBe([CarryOverWebsiteProducts::CHOSEN, CarryOverWebsiteProducts::PUBLISHED, CarryOverWebsiteProducts::CHOSEN])
+            ->and($outcomes[0]['reason'])->toBe(__('website.refused.nothing_to_sell'))
+            ->and($outcomes[2]['reason'])->toBe(__('website.refused.publish_limit', ['limit' => 1]))
+            // At the partner's price, ready for them to publish.
+            ->and(WebsiteProduct::query()->where('website_id', $open->id)->get()->map(fn (WebsiteProduct $row) => $row->price?->toDecimal())->unique()->all())->toBe(['3100.00']);
+    });
+
+    it('is not what Banij no longer offers', function () {
+        $old = survivingTestProduct($this->closed);
+        $old->product->forceFill(['dropshipping_status' => ProductStatus::DropshippingDisabled])->save();
+
+        $outcomes = $this->carry->handle($this->closed, $this->open);
+
+        expect($outcomes[0]['outcome'])->toBe(CarryOverWebsiteProducts::REFUSED)
+            ->and(($this->on)($old))->toBeNull();
+    });
+
+    it('is nothing any shop since has had, one the partner deleted there included', function () {
+        $between = survivingTestWebsite($this->account, '2026-06-02', '2026-07-01');
+        $this->open->forceFill(['created_at' => CarbonImmutable::parse('2026-07-02')])->save();
+
+        $never = survivingTestProduct($this->closed);
+        $dropped = survivingTestProduct($this->closed);
+        $deleted = survivingTestProduct($this->closed);
+        $there = survivingTestProduct($this->closed);
+        survivingTestProduct($between, attributes: ['product_id' => $dropped->product_id, 'status' => WebsiteProductStatus::Unpublished]);
+        survivingTestProduct($this->open, attributes: ['product_id' => $deleted->product_id])->delete();
+        $own = survivingTestProduct($this->open, '3900.00', ['product_id' => $there->product_id, 'status' => WebsiteProductStatus::Selected, 'published_at' => null]);
+
+        expect($this->carry->missing($this->closed)->pluck('product_id')->all())->toBe([$never->product_id]);
+
+        $this->carry->handle($this->closed, $this->open);
+        $this->carry->handle($this->closed, $this->open, again: true);
+
+        expect(($this->on)($never)->status)->toBe(WebsiteProductStatus::Published)
+            ->and(($this->on)($dropped))->toBeNull()
+            ->and(($this->on)($deleted))->toBeNull()
+            // What the partner chose for themselves is theirs to publish.
+            ->and($own->refresh()->status)->toBe(WebsiteProductStatus::Selected)
+            ->and($own->price?->toDecimal())->toBe('3900.00');
+    });
+
+    it('goes only to the website in the closed one\'s place', function () {
+        survivingTestProduct($this->closed);
+        $stranger = survivingTestWebsite(survivingTestAccount(), '2026-06-02');
+        $secondShop = survivingTestWebsite($this->account, '2026-08-01');
+
+        expect($this->carry->handle($this->closed, $stranger))->toBe([])
+            ->and($this->carry->handle($this->closed, $secondShop))->toBe([])
+            ->and($this->carry->handle($this->open, $this->closed))->toBe([])
+            ->and(WebsiteProduct::query()->where('website_id', '!=', $this->closed->id)->exists())->toBeFalse();
+    });
+
+    it('carries on where it was cut short, and one that breaks does not cost the rest', function () {
+        $broken = survivingTestProduct($this->closed, attributes: ['display_order' => 1]);
+        $fine = survivingTestProduct($this->closed, attributes: ['display_order' => 2]);
+
+        $real = app(SetWebsiteProductPublication::class);
+        $this->mock(SetWebsiteProductPublication::class, fn ($mock) => $mock->shouldReceive('publish')
+            ->andReturnUsing(fn (WebsiteProduct $row, $actor) => $row->product_id === $broken->product_id
+                ? throw new RuntimeException('The worker was stopped.')
+                : $real->publish($row, $actor)));
+
+        $outcomes = app(CarryOverWebsiteProducts::class)->handle($this->closed, $this->open);
+
+        expect(array_column($outcomes, 'outcome'))->toBe([CarryOverWebsiteProducts::FAILED, CarryOverWebsiteProducts::PUBLISHED])
+            // Chosen at the partner's own price, or not at all.
+            ->and(($this->on)($broken)->price?->toDecimal())->toBe('3100.00')
+            ->and(($this->on)($broken)->status)->toBe(WebsiteProductStatus::Selected)
+            ->and(($this->on)($fine)->status)->toBe(WebsiteProductStatus::Published);
+
+        $this->app->forgetInstance(SetWebsiteProductPublication::class);
+        $this->app->instance(SetWebsiteProductPublication::class, $real);
+
+        // The part run again finishes it.
+        app(CarryOverWebsiteProducts::class)->handle($this->closed, $this->open, again: true);
+
+        expect(($this->on)($broken)->status)->toBe(WebsiteProductStatus::Published);
+    });
+
+    it('comes across a large shop in parts, one job after another', function () {
+        $this->open->forceFill(['replaces_website_id' => $this->closed->id])->save();
+        $first = survivingTestProduct($this->closed);
+        $last = survivingTestProduct($this->closed);
+
+        // As many rows as one job takes, the two real ones either side of its end.
+        $gone = range(900001, 900000 + CarryOverReplacedWebsiteProducts::AT_A_TIME - 1);
+        $rows = [...$gone, $first->id, $last->id];
 
         Queue::fake();
-        (new CarryOverReplacedWebsiteProducts($replacement->id, $rows))->handle(app(CarryOverWebsiteProducts::class));
+        (new CarryOverReplacedWebsiteProducts($this->open->id, $rows))->handle(app(CarryOverWebsiteProducts::class));
+
+        expect(($this->on)($first)->status)->toBe(WebsiteProductStatus::Published)
+            ->and(($this->on)($last))->toBeNull();
 
         Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, 1);
-        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, fn (CarryOverReplacedWebsiteProducts $job) => $job->websiteId === $replacement->id
-            && $job->rows === array_slice($rows, CarryOverReplacedWebsiteProducts::AT_A_TIME));
-    });
+        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, fn (CarryOverReplacedWebsiteProducts $next) => $next->websiteId === $this->open->id && $next->rows === [$last->id]);
 
-    it('carries nothing from a website that is not closed, or another account\'s', function () {
-        survivingTestSelection($this->closed);
-        $other = Website::factory()->forAccount($this->account)->active()->create();
+        (new CarryOverReplacedWebsiteProducts($this->open->id, [$last->id]))->handle(app(CarryOverWebsiteProducts::class));
 
-        expect(app(CarryOverWebsiteProducts::class)->handle($this->closed, $other))->toBe([]);
-
-        survivingTestClose($this->closed);
-        $stranger = Website::factory()->forAccount(websiteTestAccount())->active()->create();
-
-        expect(app(CarryOverWebsiteProducts::class)->handle($this->closed, $stranger))->toBe([])
-            ->and(WebsiteProduct::query()->where('website_id', $stranger->id)->exists())->toBeFalse();
+        expect(($this->on)($last)->status)->toBe(WebsiteProductStatus::Published);
     });
 });
 
 describe('websites:stranded-products', function () {
     beforeEach(function () {
-        $this->selection = survivingTestSelection($this->closed);
-        survivingTestClose($this->closed);
-        $this->replacement = Website::factory()->forAccount($this->account)->active()->create();
+        // Started again: three on sale, one of them put on the new shop since.
+        $this->closed = survivingTestWebsite($this->account, '2026-01-01', '2026-06-01');
+        $this->open = survivingTestWebsite($this->account, '2026-06-02');
+        $this->products = collect([1, 2, 3])->map(fn (int $order) => survivingTestProduct($this->closed, attributes: ['display_order' => $order]));
+        survivingTestProduct($this->open, attributes: ['product_id' => $this->products[0]->product_id]);
 
-        app(RecordAuditLog::class)->handle(new AuditEntry(
-            action: 'website.allocation_reused',
-            actorType: 'system',
-            before: ['website_id' => $this->closed->id],
-            after: ['website_id' => $this->replacement->id, 'slot' => 1],
-            module: 'website',
-        ));
+        // Closed, while another shop went on: that one is not in its place.
+        $other = survivingTestAccount();
+        $this->openAllAlong = survivingTestWebsite($other, '2026-01-01');
+        $this->finishedWith = survivingTestWebsite($other, '2026-01-01', '2026-06-01');
+        survivingTestProduct($this->finishedWith);
 
         $this->repairs = fn () => glob(storage_path('app/repairs/stranded-products-*.json')) ?: [];
-        foreach (($this->repairs)() as $file) {
-            unlink($file);
-        }
+        array_map('unlink', ($this->repairs)());
     });
 
     afterEach(function () {
-        foreach (($this->repairs)() as $file) {
-            unlink($file);
-        }
+        array_map('unlink', ($this->repairs)());
     });
 
-    it('reports products left on a closed website and where they belong, and changes nothing', function () {
+    it('reports what was left where and what the shop in its place never had, and changes nothing', function () {
         $this->artisan('websites:stranded-products')
-            ->expectsOutputToContain('1 closed website(s) with products left on sale; 1 can be put back. Nothing was changed.')
-            ->expectsOutputToContain('--website='.$this->replacement->public_id)
+            ->expectsOutputToContain('2 closed website(s) with products left on sale; 1 can be put back. Nothing was changed.')
+            ->expectsOutputToContain('--closed='.$this->closed->public_id)
+            ->doesntExpectOutputToContain('--closed='.$this->finishedWith->public_id)
             ->assertSuccessful();
 
-        expect(WebsiteProduct::query()->where('website_id', $this->replacement->id)->exists())->toBeFalse();
+        expect(WebsiteProduct::query()->where('website_id', $this->open->id)->count())->toBe(1);
     });
 
-    it('never names a shop that was already open when the other one closed', function () {
-        // Two shops side by side, then one closed: the other is not its replacement.
-        $account = websiteTestAccount(limit: 2, extra: [PackageFeature::DropshippingEnabled->value => '1']);
-        $open = Website::factory()->forAccount($account)->active()->create(['created_at' => now()->subYear()]);
-        $closed = Website::factory()->forAccount($account)->active()->create(['created_at' => now()->subYear()]);
-        survivingTestSelection($closed);
-        survivingTestClose($closed);
-
-        expect(StrandedWebsiteProductsCommand::replacementFor($closed))->toBeNull();
-
-        $this->artisan('websites:stranded-products', ['--apply' => true, '--website' => [$open->public_id]])
-            ->expectsOutputToContain('no open website that took a closed one\'s place. Left as it was.')
-            ->assertSuccessful();
-
-        expect(WebsiteProduct::query()->where('website_id', $open->id)->exists())->toBeFalse();
-    });
-
-    it('brings together what several closed shops had, the last one closed first', function () {
-        // An earlier shop, replaced by the one closed since: the account's only
-        // open shop was opened after both.
-        $earlier = Website::factory()->forAccount($this->account)->active()->create();
-        $shared = survivingTestSelection($earlier, '2200.00', of: $this->selection);
-        $alone = survivingTestSelection($earlier, '2300.00');
-        $earlier->forceFill(['status' => WebsiteStatus::Closed, 'closed_at' => now()->subMonth()])->save();
-
-        $this->artisan('websites:stranded-products', ['--apply' => true, '--website' => [$this->replacement->public_id]])->assertSuccessful();
-
-        $prices = WebsiteProduct::query()->where('website_id', $this->replacement->id)->get()
-            ->mapWithKeys(fn (WebsiteProduct $selection) => [$selection->product_id => $selection->price?->toDecimal()]);
-
-        expect($prices->all())->toEqual([$shared->product_id => '3100.00', $alone->product_id => '2300.00']);
-    });
-
-    it('puts them back on the named website only, once', function () {
+    it('puts back what the closed websites named had, once, and fails when one named could not be done', function () {
         $this->artisan('websites:stranded-products', ['--apply' => true])->assertFailed();
 
-        $this->artisan('websites:stranded-products', ['--apply' => true, '--website' => [$this->replacement->public_id]])
-            ->expectsOutputToContain('1 published, 0 chosen but not published, 0 already there, 0 refused.')
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->closed->public_id]])
+            ->expectsOutputToContain('2 on sale, 0 for the partner to finish, 0 not theirs to sell any more, 0 failed.')
             ->assertSuccessful();
 
-        expect(WebsiteProduct::query()->where('website_id', $this->replacement->id)->sole()->product_id)->toBe($this->selection->product_id)
+        expect(WebsiteProduct::query()->where('website_id', $this->open->id)->published()->pluck('product_id')->sort()->values()->all())
+            ->toBe($this->products->pluck('product_id')->sort()->values()->all())
             ->and(($this->repairs)())->toHaveCount(1);
 
-        $this->artisan('websites:stranded-products', ['--apply' => true, '--website' => [$this->replacement->public_id]])
-            ->expectsOutputToContain('0 published, 0 chosen but not published, 1 already there, 0 refused.')
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->closed->public_id]])
+            ->expectsOutputToContain('0 on sale, 0 for the partner to finish')
             ->assertSuccessful();
+
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->finishedWith->public_id]])
+            ->expectsOutputToContain('the partner has no open website in its place. Left as it was.')
+            ->assertFailed();
+
+        expect(WebsiteProduct::query()->where('website_id', $this->open->id)->count())->toBe(3)
+            ->and(WebsiteProduct::query()->where('website_id', $this->openAllAlong->id)->exists())->toBeFalse();
+    });
+
+    it('fails the run when a product broke, so it is looked at', function () {
+        $this->mock(SetWebsiteProductPublication::class, fn ($mock) => $mock->shouldReceive('publish')->andThrow(new RuntimeException('Boom')));
+
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->closed->public_id]])
+            ->expectsOutputToContain('0 on sale, 0 for the partner to finish, 0 not theirs to sell any more, 2 failed.')
+            ->assertFailed();
     });
 });

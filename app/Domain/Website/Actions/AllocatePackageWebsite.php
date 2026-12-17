@@ -161,10 +161,6 @@ class AllocatePackageWebsite
             $closedWebsiteId = $freed->website_id;
             $freed->forceFill(['website_id' => $website->id])->save();
 
-            // The new website takes the closed one's place, and is given what
-            // it had on sale (2026-12-18).
-            $website->forceFill(['replaces_website_id' => $closedWebsiteId])->save();
-
             $this->audit->handle(new AuditEntry(
                 action: 'website.allocation_reused',
                 actorType: 'system',

@@ -12,11 +12,12 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * A new website taking the place of a closed one gets the products the closed
- * one had on sale (2026-12-18), off the partner's request.
+ * one had on sale (D81), off the request that opened it.
  *
  * In parts, one job after another: a shop may have had a thousand products, and
- * a queue worker gives a job a minute. A part that is run twice adds nothing
- * twice.
+ * a queue worker gives a job a minute. A part run again because its worker was
+ * stopped carries on where it was: nothing is added twice, and a product it
+ * had chosen but not come to publish is finished.
  */
 class CarryOverReplacedWebsiteProducts implements ShouldQueue
 {
@@ -40,25 +41,26 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
         /** @var Website|null $website */
         $website = Website::query()->find($this->websiteId);
 
-        if ($website === null || $website->replaces_website_id === null) {
-            return;
-        }
-
         /** @var Website|null $closed */
-        $closed = Website::query()->find($website->replaces_website_id);
+        $closed = $website?->replaces_website_id === null ? null : Website::query()->find($website->replaces_website_id);
 
-        if ($closed === null) {
+        if ($website === null || $closed === null) {
             return;
         }
 
         /** @var list<int> $rows */
-        $rows = $this->rows ?? CarryOverWebsiteProducts::onSaleAt($closed)->pluck('id')->values()->all();
+        $rows = $this->rows ?? $carry->onSaleAt($closed)->pluck('id')->values()->all();
 
         if ($rows === []) {
             return;
         }
 
-        $carry->handle($closed, $website, only: array_slice($rows, 0, self::AT_A_TIME));
+        $carry->handle(
+            $closed,
+            $website,
+            only: array_slice($rows, 0, self::AT_A_TIME),
+            again: $this->attempts() > 1,
+        );
 
         $left = array_slice($rows, self::AT_A_TIME);
 

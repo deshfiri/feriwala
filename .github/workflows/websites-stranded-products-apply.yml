@@ -1,18 +1,18 @@
 name: websites-stranded-products-apply
 
-# Actions → websites-stranded-products-apply → Run workflow, naming each open
-# website to put products back on. Waits for approval in the `production`
+# Actions → websites-stranded-products-apply → Run workflow, naming each closed
+# website whose products to put back. Waits for approval in the `production`
 # environment, then runs `php artisan websites:stranded-products --apply` on
-# the server for exactly those websites: each is given the products the closed
-# website it replaced had on sale, published where they may be. CHANGES DATA:
-# only adds products to the named websites; nothing is changed or removed.
-# Run `websites-stranded-products` first and read what it says. Running it
-# again adds nothing twice.
+# the server for exactly those: what each had on sale goes to the website the
+# partner runs in its place now, on sale where it may be. CHANGES DATA: only
+# adds products; nothing is changed or removed on either website. Run
+# `websites-stranded-products` first and read what it says. Running it again
+# adds nothing twice. The run fails if anything named was left undone.
 on:
   workflow_dispatch:
     inputs:
       websites:
-        description: Open website ids to put products back on, separated by spaces
+        description: Closed website ids whose products to put back, separated by spaces
         required: true
 
 permissions:
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - name: Put the products back on the named websites
+      - name: Put back what the named closed websites had on sale
         env:
           WEBSITES: ${{ inputs.websites }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -41,7 +41,7 @@ jobs:
             case "$website" in
               *[!A-Z0-9]*) echo "Not a website id: $website"; exit 1 ;;
             esac
-            options="$options --website=$website"
+            options="$options --closed=$website"
           done
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
