@@ -5,6 +5,7 @@ import {
     headerBadge,
     headerIcon,
     headerIconControl,
+    useBarMenuFocus,
 } from '@/components/header/header-bar';
 import { Button } from '@/components/ui/button';
 import {
@@ -57,6 +58,7 @@ export default function NotificationMenu() {
     const { t } = useTranslation();
     const { notifications, unreadNotificationCount } = usePage().props;
 
+    const focus = useBarMenuFocus<HTMLButtonElement>();
     const unreadCount = unreadNotificationCount ?? 0;
     const hasUnread = unreadCount > 0;
 
@@ -65,6 +67,7 @@ export default function NotificationMenu() {
             <HeaderHint label={t('nav.notifications.title')}>
                 <DropdownMenuTrigger asChild>
                     <Button
+                        ref={focus.trigger}
                         variant="ghost"
                         size="icon"
                         className={cn(headerIconControl, 'relative')}
@@ -91,6 +94,7 @@ export default function NotificationMenu() {
                 align="end"
                 sideOffset={8}
                 collisionPadding={8}
+                onCloseAutoFocus={focus.onCloseAutoFocus}
                 className="flex max-h-(--radix-dropdown-menu-content-available-height) w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 sm:w-96"
             >
                 <div className="border-border flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">

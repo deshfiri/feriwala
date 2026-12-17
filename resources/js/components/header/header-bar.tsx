@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react';
+import { useCallback, useRef, type ReactElement, ReactNode } from 'react';
 import {
     Tooltip,
     TooltipContent,
@@ -129,6 +129,38 @@ export function HeaderDivider() {
             className="bg-border mx-1.5 hidden h-6 w-px shrink-0 lg:block"
         />
     );
+}
+
+/**
+ * A bar menu's way back to its button when it closes: focus returns without
+ * scrolling the page. Left to the menu, it returns with a plain `focus()`, and
+ * the page's top scroll padding (so a jump lands below the bar) has the browser
+ * scroll up to "reveal" a button that is already in view: closing a menu sent
+ * the page back towards its top (found 2026-12-17). Where the person moved on
+ * to something else — tapped a field outside — focus stays there.
+ *
+ *     const { trigger, onCloseAutoFocus } = useBarMenuFocus<HTMLButtonElement>();
+ *     <DropdownMenuTrigger asChild><Button ref={trigger} …/></DropdownMenuTrigger>
+ *     <DropdownMenuContent onCloseAutoFocus={onCloseAutoFocus} …>
+ */
+export function useBarMenuFocus<T extends HTMLElement>() {
+    const trigger = useRef<T>(null);
+
+    const onCloseAutoFocus = useCallback((event: Event) => {
+        event.preventDefault();
+
+        const now = document.activeElement;
+
+        if (
+            now === null ||
+            now === document.body ||
+            now.closest('[role="menu"]') !== null
+        ) {
+            trigger.current?.focus({ preventScroll: true });
+        }
+    }, []);
+
+    return { trigger, onCloseAutoFocus };
 }
 
 /** The name of an icon control, shown on hover and focus. */
