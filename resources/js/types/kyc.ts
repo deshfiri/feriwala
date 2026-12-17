@@ -91,6 +91,10 @@ export type KycBatchOption = {
     has_draft: boolean;
     /** It cannot be walked away from: accepted, or sent and not sent back. */
     locked: boolean;
+    /** On a correction: the reviewer sent this document back, all of it. */
+    sent_back?: boolean;
+    /** What they said about it, if anything. */
+    sent_back_note?: string | null;
     slots: KycBatchSlot[];
 };
 
@@ -112,6 +116,10 @@ export type KycBatchGroup = {
     satisfied: boolean;
     /** What the group holds right now, worked out by the server. */
     status: 'not_started' | 'in_progress' | 'complete';
+    /** On a correction: something in it was sent back. */
+    sent_back?: boolean;
+    /** On a correction: nothing in it was sent back, and it carried over whole. */
+    kept?: boolean;
     options: KycBatchOption[];
 };
 
@@ -123,6 +131,11 @@ export type KycBatchSelfie = {
     allows_upload: boolean;
     requirement: string;
     slot: KycBatchSlot;
+    /** On a correction: the reviewer sent the selfie back. */
+    sent_back?: boolean;
+    sent_back_note?: string | null;
+    /** On a correction: it was not sent back, and carried over. */
+    kept?: boolean;
 };
 
 /** A round on a KYC batch, as the applicant's form receives it. */

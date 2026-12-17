@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Actions\RequestKycUpdate;
 use App\Domain\Kyc\Enums\KycConsequence;
 use App\Domain\Kyc\Exceptions\InvalidKycBatch;
+use App\Domain\Kyc\Exceptions\InvalidKycRequestItems;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Http\Controllers\Controller;
@@ -57,6 +58,14 @@ class KycUpdateRequestController extends Controller
             'document_type_ids.*' => ['string', 'max:26'],
 
             /*
+             * Which verifications to ask for again: identity as one, each
+             * business document on its own, as the batch offers them. Absent
+             * asks for the whole batch. Checked against the batch by the action.
+             */
+            'items' => ['sometimes', 'array', 'max:50'],
+            'items.*' => ['string', 'max:120'],
+
+            /*
              * What this costs the business while the round is open (§7.4).
              *
              * Absent means none, which is the safe default and the common
@@ -103,7 +112,11 @@ class KycUpdateRequestController extends Controller
                     )
                     : null,
                 batch: $batch,
+                items: isset($validated['items']) ? array_values($validated['items']) : null,
             );
+        } catch (InvalidKycRequestItems $exception) {
+            // Shown beside the list of verifications it was about.
+            throw ValidationException::withMessages(['items' => $exception->getMessage()]);
         } catch (InvalidKycBatch $exception) {
             // The chosen batch could never be completed as it stands.
             throw ValidationException::withMessages(['batch' => $exception->problems]);

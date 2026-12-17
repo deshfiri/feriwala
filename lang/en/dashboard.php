@@ -263,4 +263,8 @@ return [
         ],
     ],
 
+    'kyc_request' => [
+        'open' => 'Open verification',
+        'help' => 'Open your verification to see what is needed.',
+    ],
 ];

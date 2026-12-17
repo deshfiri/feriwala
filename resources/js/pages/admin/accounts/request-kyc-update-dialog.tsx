@@ -5,7 +5,7 @@ import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
+import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import {
     Dialog,
     DialogContent,
@@ -20,40 +20,25 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
-export type DocumentTypeOption = {
+/**
+ * One thing that can be asked for again (Project Owner, 2026-12-17): identity
+ * as one (whichever document they choose, with the selfie), and each business
+ * document on its own (trade licence, proof of address, TIN, BIN).
+ */
+export type VerificationItem = {
+    key: string;
+    name: string;
+    /** What it covers: "National ID, Passport or Driving Licence, and a selfie". */
+    detail: string | null;
+};
+
+/** A batch the request may be made on, with what it can ask for. */
+export type RequestBatch = {
     id: string;
     name: string;
-    /** The batch it sits in, or null for a criterion that has none. */
-    batch: { id: string; name: string } | null;
+    is_default: boolean;
+    items: VerificationItem[];
 };
-
-/** One batch's worth of criteria, as the dialog offers it. */
-type BatchGroup = {
-    key: string;
-    name: string | null;
-    types: DocumentTypeOption[];
-};
-
-/** Criteria grouped by batch, in the order they arrive; ungrouped ones last. */
-function groupByBatch(types: DocumentTypeOption[]): BatchGroup[] {
-    const groups = new Map<string, BatchGroup>();
-
-    for (const type of types) {
-        const key = type.batch?.id ?? '__none';
-        const group = groups.get(key) ?? {
-            key,
-            name: type.batch?.name ?? null,
-            types: [],
-        };
-
-        group.types.push(type);
-        groups.set(key, group);
-    }
-
-    return [...groups.values()].sort(
-        (a, b) => Number(a.key === '__none') - Number(b.key === '__none'),
-    );
-}
 
 export type ConsequenceOption = {
     value: string;
@@ -68,10 +53,11 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     accountId: string;
-    documentTypes: DocumentTypeOption[];
     consequenceOptions: ConsequenceOption[];
-    /** The batch templates this round may be opened against (D30). */
-    batches?: { id: string; name: string; is_default: boolean }[];
+    /** The batches this request may be made on, the default first (D30). */
+    batches: RequestBatch[];
+    /** May choose a batch other than the default (its own permission). */
+    canChooseBatch?: boolean;
 };
 
 /**
@@ -97,25 +83,36 @@ export default function RequestKycUpdateDialog({
     open,
     onOpenChange,
     accountId,
-    documentTypes,
     consequenceOptions,
-    batches = [],
+    batches,
+    canChooseBatch = false,
 }: Props) {
     const { t } = useTranslation();
     const [selected, setSelected] = useState<string[]>([]);
     const [consequences, setConsequences] = useState<string[]>([]);
-    // Empty means "no choice": the default batch, or the earlier flow without one.
+    // Empty means "no choice": the default batch.
     const [batch, setBatch] = useState('');
+    const current =
+        batches.find((one) => one.id === batch) ??
+        batches.find((one) => one.is_default) ??
+        null;
+    const items = current?.items ?? [];
 
-    // Re-seeded each time it opens, so a cancelled edit does not carry into the
-    // next request.
+    // Re-seeded each time it opens, or another batch is chosen, so a cancelled
+    // edit does not carry into the next request.
     useEffect(() => {
         if (open) {
-            setSelected(documentTypes.map((type) => type.id));
             setConsequences([]);
             setBatch('');
         }
-    }, [open, documentTypes]);
+    }, [open]);
+
+    useEffect(() => {
+        if (open) {
+            setSelected(items.map((item) => item.key));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, current?.id]);
 
     /*
      * "Notify only" is the absence of the others, not a peer of them. Ticking
@@ -138,30 +135,13 @@ export default function RequestKycUpdateDialog({
                 : [...withoutWarning, value];
         });
 
-    const toggle = (id: string) =>
-        setSelected((current) =>
-            current.includes(id)
-                ? current.filter((one) => one !== id)
-                : [...current, id],
+    const toggle = (key: string) =>
+        setSelected((now) =>
+            now.includes(key)
+                ? now.filter((one) => one !== key)
+                : [...now, key],
         );
-
-    const allSelected =
-        documentTypes.length > 0 && selected.length === documentTypes.length;
-
-    const groups = groupByBatch(documentTypes);
-
-    // A whole batch is switched on or off in one go: re-verification is asked
-    // for by batch, with the single criteria still adjustable underneath.
-    const toggleGroup = (group: BatchGroup) => {
-        const ids = group.types.map((type) => type.id);
-        const everyOneSelected = ids.every((id) => selected.includes(id));
-
-        setSelected((current) =>
-            everyOneSelected
-                ? current.filter((id) => !ids.includes(id))
-                : [...new Set([...current, ...ids])],
-        );
-    };
+    const allSelected = items.length > 0 && selected.length === items.length;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -237,7 +217,7 @@ export default function RequestKycUpdateDialog({
                                 <InputError message={errors.deadline} />
                             </div>
 
-                            {batches.length > 0 && (
+                            {canChooseBatch && batches.length > 1 && (
                                 <div className="space-y-1.5">
                                     <Label htmlFor="batch">
                                         {t('kyc.assign.label')}
@@ -276,18 +256,14 @@ export default function RequestKycUpdateDialog({
                                 </div>
                             )}
 
-                            {/* A chosen batch is the whole request; picking
-                                documents out of it is a different request. */}
-                            <fieldset
-                                className="space-y-2"
-                                hidden={batch !== ''}
-                            >
+                            {/* What to ask for again: identity as one, each
+                                business document on its own. */}
+                            <fieldset className="space-y-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <legend className="text-sm font-medium">
-                                        {t('account.kyc_update.documents')}
+                                        {t('account.kyc_update.verifications')}
                                     </legend>
-
-                                    {documentTypes.length > 0 && (
+                                    {items.length > 1 && (
                                         <Button
                                             type="button"
                                             variant="ghost"
@@ -296,8 +272,9 @@ export default function RequestKycUpdateDialog({
                                                 setSelected(
                                                     allSelected
                                                         ? []
-                                                        : documentTypes.map(
-                                                              (type) => type.id,
+                                                        : items.map(
+                                                              (item) =>
+                                                                  item.key,
                                                           ),
                                                 )
                                             }
@@ -312,126 +289,59 @@ export default function RequestKycUpdateDialog({
                                         </Button>
                                     )}
                                 </div>
-
-                                {documentTypes.length === 0 ? (
-                                    <p className="text-muted-foreground text-sm">
-                                        {t('account.kyc_update.documents_none')}
-                                    </p>
+                                {items.length === 0 ? (
+                                    <Notice tone="warning">
+                                        {t(
+                                            'account.kyc_update.verifications_none',
+                                        )}
+                                    </Notice>
                                 ) : (
                                     <>
-                                        <div className="space-y-3">
-                                            {groups.map((group) => {
-                                                const ids = group.types.map(
-                                                    (type) => type.id,
-                                                );
-                                                const chosen = ids.filter(
-                                                    (id) =>
-                                                        selected.includes(id),
-                                                ).length;
-
-                                                return (
-                                                    <div
-                                                        key={group.key}
-                                                        className="rounded-lg border"
-                                                    >
-                                                        {group.name !==
-                                                            null && (
-                                                            <div className="bg-surface-subtle flex items-center gap-3 border-b px-3 py-2">
-                                                                <Checkbox
-                                                                    id={`batch-${group.key}`}
-                                                                    checked={
-                                                                        chosen ===
-                                                                        ids.length
-                                                                            ? true
-                                                                            : chosen >
-                                                                                0
-                                                                              ? 'indeterminate'
-                                                                              : false
-                                                                    }
-                                                                    onCheckedChange={() =>
-                                                                        toggleGroup(
-                                                                            group,
-                                                                        )
-                                                                    }
-                                                                />
-                                                                <Label
-                                                                    htmlFor={`batch-${group.key}`}
-                                                                    className="flex-1 font-medium"
-                                                                >
-                                                                    {group.name}
-                                                                </Label>
-                                                                <span className="text-muted-foreground text-xs tabular-nums">
-                                                                    {chosen}/
-                                                                    {ids.length}
-                                                                </span>
-                                                            </div>
-                                                        )}
-                                                        <ul className="divide-border divide-y">
-                                                            {group.types.map(
-                                                                (type) => (
-                                                                    <li
-                                                                        key={
-                                                                            type.id
-                                                                        }
-                                                                        className="flex items-center gap-3 px-3 py-2"
-                                                                    >
-                                                                        <Checkbox
-                                                                            id={`document-${type.id}`}
-                                                                            checked={selected.includes(
-                                                                                type.id,
-                                                                            )}
-                                                                            onCheckedChange={() =>
-                                                                                toggle(
-                                                                                    type.id,
-                                                                                )
-                                                                            }
-                                                                        />
-                                                                        <Label
-                                                                            htmlFor={`document-${type.id}`}
-                                                                            className="flex-1 font-normal"
-                                                                        >
-                                                                            {
-                                                                                type.name
-                                                                            }
-                                                                        </Label>
-                                                                    </li>
-                                                                ),
-                                                            )}
-                                                        </ul>
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
-
-                                        {/* Posted as the real field; the
-                                            checkboxes above drive this. */}
-                                        {/*
-                                            Posted only when the list was narrowed.
-                                            Every document ticked means "everything
-                                            that applies", which the server reads
-                                            from an absent field — and an explicit
-                                            list would turn off the default batch,
-                                            sending the applicant to the older
-                                            document-by-document form.
-                                        */}
-                                        {(batch === '' &&
-                                        selected.length < documentTypes.length
+                                        <ChoiceList
+                                            kind="checkbox"
+                                            label={t(
+                                                'account.kyc_update.verifications',
+                                            )}
+                                            stacked
+                                            data-test="kyc-update-verifications"
+                                        >
+                                            {items.map((item) => (
+                                                <ChoiceRow
+                                                    key={item.key}
+                                                    kind="checkbox"
+                                                    value={item.key}
+                                                    checked={selected.includes(
+                                                        item.key,
+                                                    )}
+                                                    onPick={() =>
+                                                        toggle(item.key)
+                                                    }
+                                                    title={item.name}
+                                                    description={
+                                                        item.detail ?? undefined
+                                                    }
+                                                />
+                                            ))}
+                                        </ChoiceList>
+                                        {/* Posted only when narrowed: everything
+                                            ticked asks for the whole batch. */}
+                                        {(selected.length < items.length
                                             ? selected
                                             : []
-                                        ).map((id) => (
+                                        ).map((key) => (
                                             <input
-                                                key={id}
+                                                key={key}
                                                 type="hidden"
-                                                name="document_type_ids[]"
-                                                value={id}
+                                                name="items[]"
+                                                value={key}
                                             />
                                         ))}
-
                                         <p className="text-muted-foreground text-xs">
                                             {t(
-                                                'account.kyc_update.documents_help',
+                                                'account.kyc_update.verifications_help',
                                             )}
                                         </p>
+                                        <InputError message={errors.items} />
                                     </>
                                 )}
                             </fieldset>
@@ -445,44 +355,37 @@ export default function RequestKycUpdateDialog({
                                     {t('account.kyc_update.consequences_help')}
                                 </p>
 
-                                <ul className="divide-border divide-y rounded-lg border">
+                                <ChoiceList
+                                    kind="checkbox"
+                                    label={t('account.kyc_update.consequences')}
+                                    stacked
+                                    data-test="kyc-update-consequences"
+                                >
                                     {consequenceOptions.map((option) => (
-                                        <li
+                                        <ChoiceRow
                                             key={option.value}
-                                            className="flex items-start gap-3 px-3 py-2"
-                                        >
-                                            <Checkbox
-                                                id={`consequence-${option.value}`}
-                                                checked={consequences.includes(
-                                                    option.value,
-                                                )}
-                                                onCheckedChange={() =>
-                                                    toggleConsequence(
-                                                        option.value,
-                                                    )
-                                                }
-                                            />
-                                            <Label
-                                                htmlFor={`consequence-${option.value}`}
-                                                className="flex-1 font-normal"
-                                            >
-                                                {option.label}
-
-                                                {/* Never colour alone (§33.9):
-                                                    the timing is spelled out. */}
-                                                {!option.applies_before_deadline &&
-                                                    option.value !==
-                                                        WARNING_ONLY && (
-                                                        <span className="text-muted-foreground block text-xs">
-                                                            {t(
-                                                                'account.kyc_update.after_deadline_only',
-                                                            )}
-                                                        </span>
-                                                    )}
-                                            </Label>
-                                        </li>
+                                            kind="checkbox"
+                                            value={option.value}
+                                            checked={consequences.includes(
+                                                option.value,
+                                            )}
+                                            onPick={() =>
+                                                toggleConsequence(option.value)
+                                            }
+                                            title={option.label}
+                                            // Never colour alone (§33.9): the
+                                            // timing is spelled out.
+                                            description={
+                                                !option.applies_before_deadline &&
+                                                option.value !== WARNING_ONLY
+                                                    ? t(
+                                                          'account.kyc_update.after_deadline_only',
+                                                      )
+                                                    : undefined
+                                            }
+                                        />
                                     ))}
-                                </ul>
+                                </ChoiceList>
 
                                 {/* Posted as the real field; the checkboxes
                                     above drive it. "Notify only" is deliberately
@@ -523,9 +426,8 @@ export default function RequestKycUpdateDialog({
                                     type="submit"
                                     disabled={
                                         processing ||
-                                        (batch === '' &&
-                                            documentTypes.length > 0 &&
-                                            selected.length === 0)
+                                        items.length === 0 ||
+                                        selected.length === 0
                                     }
                                 >
                                     {processing && <Spinner />}

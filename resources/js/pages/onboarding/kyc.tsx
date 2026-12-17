@@ -37,6 +37,12 @@ type Submission = {
     issuing_country?: string | null;
 };
 
+/** Banij asked a trading partner to verify again: what for, and by when. */
+type VerifyAgain = {
+    instructions: string | null;
+    deadline_at: string | null;
+};
+
 /**
  * The applicant's KYC form (§7).
  *
@@ -50,7 +56,10 @@ export default function KycForm({
     feedback,
     batch = null,
     issuing_countries = [],
+    verify_again = null,
 }: {
+    /** Set when Banij asked this (already trading) partner to verify again. */
+    verify_again?: VerifyAgain | null;
     submission: Submission;
     requirements: Requirement[];
     feedback: string | null;
@@ -59,7 +68,7 @@ export default function KycForm({
     /** Every country, for the document's issuing country (D39). */
     issuing_countries?: { value: string; label: string }[];
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [country, setCountry] = useState(submission.issuing_country ?? 'BD');
 
     const outstanding = outstandingRequirements(requirements);
@@ -94,7 +103,11 @@ export default function KycForm({
             >
                 <KycHeader
                     title={t('kyc.submission.title')}
-                    description={t('kyc.submission.help')}
+                    description={
+                        verify_again
+                            ? t('kyc.submission.help_again')
+                            : t('kyc.submission.help')
+                    }
                     status={
                         <StatusPill
                             tone={submission.status_tone}
@@ -118,13 +131,44 @@ export default function KycForm({
                     }
                 />
 
+                {/* Asked again by Banij: why, and by when, before the form. */}
+                {verify_again && submission.is_editable && (
+                    <Notice
+                        tone="info"
+                        title={t('kyc.submission.verify_again_title')}
+                        data-test="kyc-verify-again"
+                    >
+                        {verify_again.instructions && (
+                            <p className="whitespace-pre-line">
+                                {verify_again.instructions}
+                            </p>
+                        )}
+                        {verify_again.deadline_at && (
+                            <p className="mt-1.5 font-medium">
+                                {t('kyc.submission.verify_again_due', {
+                                    date: new Date(
+                                        verify_again.deadline_at,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: 'medium',
+                                    }),
+                                })}
+                            </p>
+                        )}
+                    </Notice>
+                )}
+
                 {feedback && (
                     <Notice
                         tone="warning"
                         role="alert"
                         title={t('kyc.submission.feedback_title')}
                     >
-                        <p>{feedback}</p>
+                        <p className="whitespace-pre-line">{feedback}</p>
+                        {batch?.groups.some((group) => group.sent_back) && (
+                            <p className="mt-1.5 font-medium">
+                                {t('kyc.batch_form.only_sent_back')}
+                            </p>
+                        )}
                     </Notice>
                 )}
 

@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $kyc_batch_id
  * @property int|null $kyc_batch_version_id
  * @property array<string, array<int, string>>|null $selections
+ * @property array{requirements?: list<string>, selfie?: bool}|null $requested_items
  * @property int $round
  * @property CarbonImmutable|null $submitted_at
  * @property CarbonImmutable|null $reviewed_at
@@ -54,6 +55,8 @@ class KycSubmission extends Model
             'purpose' => KycRoundPurpose::class,
             'consequences' => 'array',
             'selections' => 'array',
+            // What a re-verification asked for, when not the whole batch.
+            'requested_items' => 'array',
             'round' => 'integer',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',
@@ -179,6 +182,24 @@ class KycSubmission extends Model
     public function isReverification(): bool
     {
         return $this->purpose === KycRoundPurpose::Reverification;
+    }
+
+    /**
+     * The round this one was opened to correct: the one before it, when a
+     * reviewer sent that back or refused it. What was sent back, and the
+     * reviewer's words, live there, not here.
+     */
+    public function sentBackRound(): ?self
+    {
+        if ($this->round <= 1) {
+            return null;
+        }
+
+        return self::query()
+            ->where('business_account_id', $this->business_account_id)
+            ->where('round', $this->round - 1)
+            ->whereIn('status', [KycStatus::ResubmissionRequired->value, KycStatus::Rejected->value])
+            ->first();
     }
 
     /**

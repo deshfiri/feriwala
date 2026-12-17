@@ -12,6 +12,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import DocumentViewer from '@/components/kyc/document-viewer';
+import Notice from '@/components/notice';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +77,8 @@ export default function GroupCard({
             description={group.description}
             position={position}
             status={group.status}
+            sentBack={group.sent_back}
+            kept={group.kept}
             required={group.required}
             open={open}
             onToggle={onToggle}
@@ -146,6 +149,8 @@ export function StepCard({
     description,
     position,
     status,
+    sentBack = false,
+    kept = false,
     required,
     open,
     onToggle,
@@ -158,6 +163,10 @@ export function StepCard({
     /** Its number on the form, shown until the step is done. */
     position?: number;
     status: KycBatchGroup['status'];
+    /** On a correction: the reviewer sent something in this step back. */
+    sentBack?: boolean;
+    /** On a correction: nothing here was sent back; it carried over. */
+    kept?: boolean;
     required: boolean;
     open: boolean;
     onToggle?: () => void;
@@ -166,7 +175,16 @@ export function StepCard({
 }) {
     const { t } = useTranslation();
     const bodyId = useId();
-    const done = status === 'complete';
+    const done = status === 'complete' || kept;
+    // Sent back and not yet given again: that is what this step is about now.
+    const redo = sentBack && !done;
+    const tone = done
+        ? 'success'
+        : redo
+          ? 'warning'
+          : status === 'in_progress'
+            ? 'info'
+            : 'neutral';
 
     return (
         <section
@@ -174,6 +192,7 @@ export function StepCard({
             className={cn(
                 'bg-card scroll-mt-[calc(var(--header-height)+1rem)] rounded-xl border shadow-sm transition-colors',
                 done && 'border-success/40',
+                redo && 'border-warning/50',
             )}
             data-test={dataTest}
         >
@@ -190,11 +209,13 @@ export function StepCard({
                     aria-hidden="true"
                     className={cn(
                         'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                        done
+                        tone === 'success'
                             ? 'bg-success-subtle text-success'
-                            : status === 'in_progress'
-                              ? 'bg-info-subtle text-info'
-                              : 'bg-muted text-muted-foreground',
+                            : tone === 'warning'
+                              ? 'bg-warning-subtle text-warning'
+                              : tone === 'info'
+                                ? 'bg-info-subtle text-info'
+                                : 'bg-muted text-muted-foreground',
                     )}
                 >
                     {done ? <Check className="size-4" /> : (position ?? '•')}
@@ -230,14 +251,14 @@ export function StepCard({
                             />
                         )}
                         <StatusPill
-                            tone={
-                                done
-                                    ? 'success'
-                                    : status === 'in_progress'
-                                      ? 'info'
-                                      : 'neutral'
+                            tone={tone}
+                            label={
+                                kept
+                                    ? t('kyc.batch_form.status_kept')
+                                    : redo
+                                      ? t('kyc.batch_form.status_sent_back')
+                                      : t(`kyc.batch_form.status_${status}`)
                             }
-                            label={t(`kyc.batch_form.status_${status}`)}
                         />
                     </div>
                     <ChevronDown
@@ -654,11 +675,18 @@ function OptionTile({
             title={option.name}
             description={asks || undefined}
             trailing={
-                option.locked && (
-                    <Lock
-                        className="text-muted-foreground size-3 shrink-0"
-                        aria-label={t('kyc.batch_form.locked_option')}
+                option.sent_back && !option.complete ? (
+                    <StatusPill
+                        tone="warning"
+                        label={t('kyc.batch_form.status_sent_back')}
                     />
+                ) : (
+                    option.locked && (
+                        <Lock
+                            className="text-muted-foreground size-3 shrink-0"
+                            aria-label={t('kyc.batch_form.locked_option')}
+                        />
+                    )
                 )
             }
             data-test={`kyc-option-${option.key}`}
@@ -721,6 +749,22 @@ function OptionPanel({
                 <p className="text-muted-foreground mb-3 text-xs">
                     {option.instructions}
                 </p>
+            )}
+
+            {/* Sent back last time: why, before the files to give again. */}
+            {option.sent_back && (
+                <Notice
+                    tone="warning"
+                    title={t('kyc.batch_form.sent_back_title', {
+                        document: option.name,
+                    })}
+                    inset
+                    className="mb-4"
+                    data-test="kyc-sent-back"
+                >
+                    {option.sent_back_note ??
+                        t('kyc.batch_form.sent_back_help')}
+                </Notice>
             )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

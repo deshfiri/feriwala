@@ -81,8 +81,10 @@ final class KycApprovalReadiness
     }
 
     /**
-     * Every slot currently rejected, as the instruction the applicant will read:
-     * "Identity — National ID: Back side: the photo is blurred".
+     * Every document currently sent back, as the instruction the applicant will
+     * read: "Identity — National ID: the photo is blurred". One line for the
+     * document, not one per side: it is asked for again as a whole (Project
+     * Owner, 2026-12-17). A side is named only when the others still stand.
      *
      * @return array<int, string>
      */
@@ -94,21 +96,46 @@ final class KycApprovalReadiness
             return [];
         }
 
-        $lines = [];
+        $byDocument = [];
 
         foreach ($round->evidence() as $item) {
-            if (! $item->isRejected()) {
+            $byDocument[$item->requirement][] = $item;
+        }
+
+        $lines = [];
+
+        foreach ($byDocument as $items) {
+            $rejected = array_values(array_filter($items, fn (KycEvidenceItem $item) => $item->isRejected()));
+
+            if ($rejected === []) {
                 continue;
             }
 
-            $where = $this->describe($definition, $item);
-            $lines[] = $item->note === null || $item->note === '' ? $where : $where.': '.$item->note;
+            $notes = array_values(array_unique(array_filter(array_map(
+                fn (KycEvidenceItem $item) => $item->note === null ? null : trim($item->note),
+                $rejected,
+            ))));
+
+            $wholeDocument = count($rejected) === count($items);
+            $where = $this->describe($definition, $rejected[0], withSlot: ! $wholeDocument);
+
+            if (! $wholeDocument && count($rejected) > 1) {
+                // Some sides, not all: each named, so the applicant knows which.
+                foreach ($rejected as $item) {
+                    $line = $this->describe($definition, $item);
+                    $lines[] = $item->note === null || trim($item->note) === '' ? $line : $line.': '.trim($item->note);
+                }
+
+                continue;
+            }
+
+            $lines[] = $notes === [] ? $where : $where.': '.implode(' · ', $notes);
         }
 
         return $lines;
     }
 
-    private function describe(KycRoundDefinition $definition, KycEvidenceItem $item): string
+    private function describe(KycRoundDefinition $definition, KycEvidenceItem $item, bool $withSlot = true): string
     {
         if ($item->requirement === KycRoundDefinition::SELFIE_REQUIREMENT) {
             return __('kyc.batch.selfie_label');
@@ -121,7 +148,7 @@ final class KycApprovalReadiness
         return implode(' — ', array_filter([
             $group === null ? null : KycRoundDefinition::localized($group, 'name'),
             $requirement === null ? null : KycRoundDefinition::localized($requirement, 'name'),
-            $slot === null ? null : KycRoundDefinition::localized($slot, 'label'),
+            $slot === null || ! $withSlot ? null : KycRoundDefinition::localized($slot, 'label'),
         ]));
     }
 }

@@ -14,12 +14,14 @@ use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Batch\RecordKycEvidence;
 use App\Domain\Kyc\Batch\SupplierKycRound;
+use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Exceptions\KycIncomplete;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocument;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
 use App\Domain\Kyc\Queries\IssuingCountries;
+use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
@@ -69,6 +71,9 @@ class KycManageController extends Controller
         $round = $this->openPartnerRound->handle($account);
         $viewer = $this->actor($request);
 
+        // A correction: what the reviewer sent back, and why, is on the round before.
+        $sentBack = $round->status->isEditable() ? $round->sentBackRound() : null;
+
         $staffUploaded = KycDocument::query()
             ->where('kyc_submission_id', $round->id)
             ->whereNotNull('uploaded_by_staff_id')
@@ -101,8 +106,19 @@ class KycManageController extends Controller
                 'issuing_country' => $round->issuing_country ?? $account->owner?->country,
             ],
             'issuing_countries' => app(IssuingCountries::class)->options(),
-            'feedback' => $round->reviews()->first()?->user_visible_feedback,
-            'batch' => $this->presenter->present(new PartnerKycRound($round, $this->partnerStore)),
+            // Approved, and allowed to: asking them to verify again (§7.2).
+            'verify_again' => $round->status === KycStatus::Approved
+                && Gate::forUser($viewer)->allows('requestUpdate', [KycSubmission::class, $account])
+                ? [
+                    'account_id' => $account->public_id,
+                    ...$this->requestOptions($account, $viewer),
+                ]
+                : null,
+            'feedback' => ($sentBack ?? $round)->reviews()->first()?->user_visible_feedback,
+            'batch' => $this->presenter->present(
+                new PartnerKycRound($round, $this->partnerStore),
+                $sentBack === null ? null : new PartnerKycRound($sentBack, $this->partnerStore),
+            ),
             'requirements' => array_map(
                 fn (array $requirement) => [
                     ...$requirement,
@@ -468,5 +484,19 @@ class KycManageController extends Controller
         abort_unless($actor instanceof User, 403);
 
         return $actor;
+    }
+
+    /**
+     * @return array{batches: list<array<string, mixed>>, can_choose_batch: bool, consequences: list<array<string, mixed>>}
+     */
+    private function requestOptions(BusinessAccount $account, User $viewer): array
+    {
+        $options = app(KycUpdateRequestOptions::class)->forAccount($account, $viewer);
+
+        return [
+            'batches' => $options['batches'],
+            'can_choose_batch' => $options['can_choose_batch'],
+            'consequences' => $options['consequences'],
+        ];
     }
 }
