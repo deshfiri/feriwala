@@ -22,7 +22,8 @@ use Throwable;
  * with the price they had set where it is still allowed, and published where
  * it may be. One that may not (no stock left, no longer offered, the limit
  * reached) is left chosen but not published, with the reason, for the partner
- * to finish. One already on the new website is left as it is.
+ * to finish. One already on the new website is left as it is, and one the
+ * partner has deleted from it stays deleted.
  *
  * Only ever adds to the new website. The closed website's rows are not changed:
  * they keep their orders and history.
@@ -62,9 +63,10 @@ class CarryOverWebsiteProducts
     }
 
     /**
+     * @param  list<int>|null  $only  the closed website's rows to carry, for a large shop done in parts; all of them when null
      * @return list<array{product: string, outcome: string, reason: string|null}>
      */
-    public function handle(Website $from, Website $to, ?User $actor = null): array
+    public function handle(Website $from, Website $to, ?User $actor = null, ?array $only = null): array
     {
         if ($from->status !== WebsiteStatus::Closed
             || $to->status->isTerminal()
@@ -73,13 +75,14 @@ class CarryOverWebsiteProducts
             return [];
         }
 
-        $onSale = self::onSaleAt($from);
+        $onSale = self::onSaleAt($from)
+            ->when($only !== null, fn (Collection $rows) => $rows->whereIn('id', $only ?? []));
 
         if ($onSale->isEmpty()) {
             return [];
         }
 
-        $there = WebsiteProduct::query()->where('website_id', $to->id)->pluck('product_id')->flip();
+        $there = self::knownTo($to);
         $outcomes = [];
 
         foreach ($onSale as $old) {
@@ -95,6 +98,12 @@ class CarryOverWebsiteProducts
                 $new = $this->select->handle($to, $old->product, $actor);
             } catch (WebsiteRefused $refused) {
                 $outcomes[] = ['product' => $name, 'outcome' => self::REFUSED, 'reason' => $refused->getMessage()];
+
+                continue;
+            } catch (Throwable $exception) {
+                // One product that fails does not cost the partner the rest.
+                report($exception);
+                $outcomes[] = ['product' => $name, 'outcome' => self::REFUSED, 'reason' => $exception->getMessage()];
 
                 continue;
             }
@@ -127,6 +136,17 @@ class CarryOverWebsiteProducts
         ));
 
         return $outcomes;
+    }
+
+    /**
+     * Every product the website has, or had and the partner deleted from it:
+     * neither is put on it again.
+     *
+     * @return Collection<int, int> keyed by product id
+     */
+    public static function knownTo(Website $website): Collection
+    {
+        return WebsiteProduct::withTrashed()->where('website_id', $website->id)->pluck('product_id')->flip();
     }
 
     /**

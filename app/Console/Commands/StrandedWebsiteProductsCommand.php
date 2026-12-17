@@ -12,6 +12,7 @@ use App\Domain\Website\Models\WebsiteProduct;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Support\Collection;
 use Throwable;
 
 /**
@@ -47,7 +48,9 @@ class StrandedWebsiteProductsCommand extends Command
 
     /**
      * The open website that took a closed one's place: recorded on it, else
-     * the slot it took (audit), else the account's only open website.
+     * the slot it took (audit), else the only open website the account has,
+     * when it was opened after the other closed. A website that was already
+     * open then is another shop, not a replacement, and is never named here.
      */
     public static function replacementFor(Website $closed): ?Website
     {
@@ -74,22 +77,33 @@ class StrandedWebsiteProductsCommand extends Command
             }
         }
 
-        $open = Website::query()->open()->where('business_account_id', $closed->business_account_id)->limit(2)->get();
+        if ($closed->closed_at === null) {
+            return null;
+        }
 
-        return $open->count() === 1 ? $open->first() : null;
+        $open = Website::query()->open()->where('business_account_id', $closed->business_account_id)->limit(2)->get();
+        $only = $open->count() === 1 ? $open->first() : null;
+
+        return $only !== null && $only->created_at->greaterThanOrEqualTo($closed->closed_at) ? $only : null;
     }
 
     /**
-     * The closed website an open one took the place of, when there is one to say.
+     * The closed websites an open one took the place of, the last one closed
+     * first: a partner may have started again more than once, and the newest
+     * shop's prices are the ones to keep.
+     *
+     * @return Collection<int, Website>
      */
-    public static function predecessorOf(Website $website): ?Website
+    public static function predecessorsOf(Website $website): Collection
     {
         return Website::query()
             ->where('status', WebsiteStatus::Closed->value)
             ->where('business_account_id', $website->business_account_id)
             ->orderByDesc('closed_at')
+            ->orderByDesc('id')
             ->get()
-            ->first(fn (Website $closed) => self::replacementFor($closed)?->is($website) ?? false);
+            ->filter(fn (Website $closed) => self::replacementFor($closed)?->is($website) ?? false)
+            ->values();
     }
 
     /**
@@ -118,9 +132,7 @@ class StrandedWebsiteProductsCommand extends Command
                     return;
                 }
 
-                $there = $target === null
-                    ? collect()
-                    : WebsiteProduct::query()->where('website_id', $target->id)->pluck('product_id')->flip();
+                $there = $target === null ? collect() : CarryOverWebsiteProducts::knownTo($target);
                 $missing = $onSale->reject(fn (WebsiteProduct $product) => $there->has($product->product_id))->count();
                 $account = $closed->businessAccount;
                 $used = WebsiteProduct::query()->forAccount($account)->countingTowardPublishLimit()->count();
@@ -186,24 +198,26 @@ class StrandedWebsiteProductsCommand extends Command
         foreach ($ids as $id) {
             /** @var Website|null $website */
             $website = Website::query()->open()->where('public_id', $id)->first();
-            $closed = $website === null ? null : self::predecessorOf($website);
+            $closed = $website === null ? collect() : self::predecessorsOf($website);
 
-            if ($website === null || $closed === null) {
+            if ($website === null || $closed->isEmpty()) {
                 $this->components->warn("{$id}: no open website that took a closed one's place. Left as it was.");
 
                 continue;
             }
 
+            $outcomes = [];
+
             try {
-                $outcomes = $carry->handle($closed, $website, $actor);
+                foreach ($closed as $one) {
+                    $outcomes = [...$outcomes, ...$carry->handle($one, $website, $actor)];
+                }
             } catch (Throwable $exception) {
                 report($exception);
                 $this->components->error("{$id}: stopped ({$exception->getMessage()}). What was already added stays.");
-
-                continue;
             }
 
-            $record[$id] = ['from' => $closed->public_id, 'products' => $outcomes];
+            $record[$id] = ['from' => $closed->pluck('public_id')->all(), 'products' => $outcomes];
             $counts = array_count_values(array_column($outcomes, 'outcome'));
 
             $this->components->info(sprintf(
