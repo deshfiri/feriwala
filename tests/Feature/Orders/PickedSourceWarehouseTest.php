@@ -423,9 +423,10 @@ describe('a line nothing is held for', function () {
         $pdo->exec('ALTER TABLE orders ENABLE TRIGGER USER');
 
         // The last unit is put down to a Vendor only after the order went out.
-        pickedSourceVendor($order->refresh(), override: $override);
+        $last = pickedSourceVendor($order->refresh(), override: $override);
 
-        expect(pickedSourceShelf($this->mirpur))->toBe($override ? ['available' => 10] : ['available' => 6, 'processing' => 4]);
+        expect(pickedSourceShelf($this->mirpur))->toBe($override ? ['available' => 10] : ['available' => 6, 'processing' => 4])
+            ->and($last->override_by)->toBe($override ? $this->staff->id : null);
     })->with(['without it' => false, 'with it' => true]);
 
     it('adds nothing for a line a Vendor took over while its parcel was on the way back', function () {
