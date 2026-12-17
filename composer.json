@@ -71,9 +71,16 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
+            "@ci:code",
+            "@php artisan config:clear --ansi",
+            "@php artisan test"
+        ],
+        "ci:code": [
+            "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
-            "@test"
+            "@lint:check",
+            "@types:check"
         ],
         "types:check": [
             "bash scripts/phpstan.sh"
