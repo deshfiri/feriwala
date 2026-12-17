@@ -592,7 +592,10 @@ describe('the other couriers', function () {
         $order = wholesaleOpsPayOnline(wholesaleOpsOrder($this->account, $this->stock, 2));
         shipmentLabelManual($order, cod: null);
 
-        bookedCancel($order)->assertSessionHasErrors('parcel_cancelled');
+        // No courier's panel to send anybody to.
+        $this->actingAs($this->staff)->get(route('admin.orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('can.cancel_parcel.live', true)->where('can.cancel_parcel.courier', null)->where('can.cancel_parcel.asks', false));
+        bookedCancel($order)->assertSessionHasErrors(['parcel_cancelled' => __('courier.parcel.cancel_first_by_hand')]);
         bookedCancel($order, ['parcel_cancelled' => true])->assertSessionHasNoErrors();
 
         bookedExpectCancelled($order, 'a wholesale order paid online');

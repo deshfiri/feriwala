@@ -614,10 +614,12 @@ return [
         'cancel_parcel' => [
             'title' => 'Cancel the parcel first',
             'live' => ':courier still has this order\'s parcel (:tracking). Cancel it in :courier\'s own panel, then cancel the order here.',
+            'live_by_hand' => 'This order has a parcel staff recorded by hand. Make sure it is not going out, then cancel the order here.',
             'live_no_tracking' => ':courier still has this order\'s parcel. Cancel it in :courier\'s own panel, then cancel the order here.',
             'asks' => 'Banij checks with :courier when you press Cancel order.',
             'unsure' => 'The courier never confirmed this order\'s booking. Check in its panel that there is no parcel for this order.',
             'confirm' => 'I have cancelled this parcel with :courier',
+            'confirm_by_hand' => 'This parcel is not going out',
             'confirm_asks' => 'Only needed when :courier has not told Banij yet.',
             'confirm_unsure' => 'There is no parcel with the courier',
             'goods' => 'The courier still has the goods',

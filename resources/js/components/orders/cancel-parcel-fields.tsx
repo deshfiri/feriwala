@@ -7,6 +7,7 @@ import { useTranslation } from '@/hooks/use-translation';
 export type CancelParcel = {
     live: boolean;
     unsure: boolean;
+    /** Null for a parcel staff recorded by hand. */
     courier: string | null;
     tracking: string | null;
     status: string | null;
@@ -58,17 +59,10 @@ export default function CancelParcelFields({
                         tone="warning"
                         title={t('orders.admin.cancel_parcel.title')}
                     >
-                        {parcel.unsure
-                            ? t('orders.admin.cancel_parcel.unsure')
-                            : t(
-                                  parcel.tracking
-                                      ? 'orders.admin.cancel_parcel.live'
-                                      : 'orders.admin.cancel_parcel.live_no_tracking',
-                                  {
-                                      courier,
-                                      tracking: parcel.tracking ?? '',
-                                  },
-                              )}
+                        {t(`orders.admin.cancel_parcel.${said(parcel)}`, {
+                            courier,
+                            tracking: parcel.tracking ?? '',
+                        })}
                         {parcel.asks &&
                             ` ${t('orders.admin.cancel_parcel.asks', { courier })}`}
                     </Notice>
@@ -78,13 +72,10 @@ export default function CancelParcelFields({
                         onChange={(parcel_cancelled) =>
                             onChange({ ...answers, parcel_cancelled })
                         }
-                        label={
-                            parcel.unsure
-                                ? t('orders.admin.cancel_parcel.confirm_unsure')
-                                : t('orders.admin.cancel_parcel.confirm', {
-                                      courier,
-                                  })
-                        }
+                        label={t(
+                            `orders.admin.cancel_parcel.${parcel.unsure ? 'confirm_unsure' : parcel.courier ? 'confirm' : 'confirm_by_hand'}`,
+                            { courier },
+                        )}
                         help={
                             parcel.asks
                                 ? t('orders.admin.cancel_parcel.confirm_asks', {
@@ -109,6 +100,18 @@ export default function CancelParcelFields({
             <InputError message={error} />
         </div>
     );
+}
+
+function said({ unsure, courier, tracking }: CancelParcel): string {
+    if (unsure) {
+        return 'unsure';
+    }
+
+    if (!courier) {
+        return 'live_by_hand';
+    }
+
+    return tracking ? 'live' : 'live_no_tracking';
 }
 
 function Answer({

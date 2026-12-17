@@ -105,14 +105,15 @@ class EndCourierBooking
         $left = OrderRevisionEligibility::everHandedOver($order);
 
         foreach ($this->parcels($order)->lockForUpdate()->get() as $shipment) {
-            $courier = $shipment->courierProvider->code->label();
+            $byHand = $shipment->courierProvider->code === CourierProviderCode::Manual;
+            $courier = $byHand ? __('courier.parcel.the_courier') : $shipment->courierProvider->code->label();
 
             if ($left || ! in_array($shipment->status, self::NOT_COLLECTED, true) || $this->courierSaysItLeft($shipment)) {
                 throw new CourierHoldsParcel(__('courier.parcel.already_left', ['courier' => $courier]));
             }
 
             if (! $confirmed) {
-                throw new CourierHoldsParcel(__('courier.parcel.cancel_first', ['courier' => $courier]));
+                throw new CourierHoldsParcel(__($byHand ? 'courier.parcel.cancel_first_by_hand' : 'courier.parcel.cancel_first', ['courier' => $courier]));
             }
 
             $this->record->handle($shipment, OrderCourierStatus::Cancelled, $actor, __('courier.parcel.cancelled_by_staff', ['reason' => $reason]), ShipmentStatusChangeSource::Staff);

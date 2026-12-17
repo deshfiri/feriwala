@@ -46,7 +46,8 @@ class ParcelBeforeCancelling
         return [
             'live' => $live,
             'unsure' => $unsure,
-            'courier' => $shipment?->courierProvider->code->label(),
+            // Null for a parcel staff recorded by hand: there is no courier's panel to cancel it in.
+            'courier' => $shipment === null || $shipment->courierProvider->code === CourierProviderCode::Manual ? null : $shipment->courierProvider->code->label(),
             'tracking' => $shipment?->tracking_number,
             'status' => $shipment?->status->label(),
             // Banij asks this courier itself when the order is cancelled.

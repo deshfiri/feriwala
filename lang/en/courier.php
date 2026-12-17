@@ -5,6 +5,8 @@ return [
     // Cancelling an order whose parcel is booked: first the parcel, then the order (2026-12-17).
     'parcel' => [
         'cancel_first' => ':courier still has this parcel on its books. Cancel it in :courier\'s own panel, then tick the box to say you have.',
+        'cancel_first_by_hand' => 'This order has a parcel staff recorded by hand. Make sure it is not going out, then tick the box to say so.',
+        'the_courier' => 'The courier',
         'check_first' => 'The courier never confirmed this booking. Check in its panel that there is no parcel for this order, then tick the box.',
         'already_left' => ':courier has already collected this parcel, so the order cannot be cancelled. Use the return process once the parcel is back.',
         'being_booked' => 'This order\'s parcel is being booked with the courier right now. Try again in a few minutes.',
