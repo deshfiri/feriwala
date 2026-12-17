@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,10 @@ export default function GroupCard({
     position,
     open = true,
     onToggle,
+    lead,
 }: {
+    /** At the top of the open group: the issuing country, for the identity group. */
+    lead?: ReactNode;
     group: KycBatchGroup;
     endpoints: KycBatchEndpoints;
     editable: boolean;
@@ -152,6 +156,8 @@ export default function GroupCard({
 
             {open && (
                 <div id={bodyId} className="space-y-4 border-t p-4 sm:p-5">
+                    {lead}
+
                     {group.rule === 'any' && (
                         <ChooseOne
                             group={group}
@@ -328,7 +334,7 @@ function ChooseOne({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_one')}
                 </legend>
-                <OptionList
+                <ChoiceList
                     kind="radio"
                     label={
                         group.selector_label ?? t('kyc.batch_form.select_one')
@@ -345,7 +351,7 @@ function ChooseOne({
                             onPick={() => onChange(option.key)}
                         />
                     ))}
-                </OptionList>
+                </ChoiceList>
 
                 {locked && editable && (
                     <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
@@ -482,7 +488,7 @@ function ChooseSome({
                 <legend className="mb-2 text-sm font-medium">
                     {group.selector_label ?? t('kyc.batch_form.select_some')}
                 </legend>
-                <OptionList
+                <ChoiceList
                     kind="checkbox"
                     label={
                         group.selector_label ?? t('kyc.batch_form.select_some')
@@ -500,7 +506,7 @@ function ChooseSome({
                             onPick={(on) => toggle(option, on)}
                         />
                     ))}
-                </OptionList>
+                </ChoiceList>
                 {request.error && (
                     <p role="alert" className="text-danger text-xs font-medium">
                         {request.error}
@@ -566,39 +572,7 @@ function ChooseSome({
 
 /** One option: its name, how far through it the applicant is, and its slots. */
 
-/**
- * A group's choices as a list of radio buttons (or tick boxes, where several
- * may be chosen): a round button with a dot in the chosen one, its name, and
- * what it asks for under it (Project Owner, 2026-12-17, after cards, a
- * segmented control and tabs). Stacked on a phone; side by side in one box
- * from a tablet's width up. The chosen document's upload fields follow.
- */
-function OptionList({
-    kind,
-    label,
-    children,
-}: {
-    kind: 'radio' | 'checkbox';
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <div
-            role={kind === 'radio' ? 'radiogroup' : 'group'}
-            aria-label={label}
-            className="bg-card divide-border grid divide-y overflow-hidden rounded-xl border sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0"
-            data-test="kyc-choices"
-        >
-            {children}
-        </div>
-    );
-}
-
-/**
- * One choice in a group: a round radio button for "any one", a tick box for
- * "at least N", its name, and what its document asks for. The real input is
- * inside, so the keyboard and a screen reader work as with any form.
- */
+/** One choice in a group: its name, and what its document asks for. */
 function OptionTile({
     option,
     kind,
@@ -624,64 +598,25 @@ function OptionTile({
         .join(' · ');
 
     return (
-        <label
-            className={cn(
-                'flex min-w-0 cursor-pointer items-start gap-3 px-4 py-3 transition-colors',
-                'has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset',
-                checked ? 'bg-brand-subtle/40' : 'hover:bg-accent/40',
-                disabled && 'cursor-not-allowed opacity-60',
-            )}
-            data-test={`kyc-option-${option.key}`}
-        >
-            <input
-                type={kind}
-                name={name}
-                value={option.key}
-                checked={checked}
-                disabled={disabled}
-                onChange={(event) => onPick(event.target.checked)}
-                className="sr-only"
-            />
-            <span
-                aria-hidden="true"
-                className={cn(
-                    'mt-0.5 grid size-[1.125rem] shrink-0 place-items-center border-2 transition-colors',
-                    kind === 'radio' ? 'rounded-full' : 'rounded-[5px]',
-                    checked
-                        ? kind === 'radio'
-                            ? 'border-brand'
-                            : 'border-brand bg-brand text-brand-foreground'
-                        : 'border-muted-foreground/50',
-                )}
-            >
-                {kind === 'radio' ? (
-                    <span
-                        className={cn(
-                            'bg-brand size-2 rounded-full transition-transform',
-                            checked ? 'scale-100' : 'scale-0',
-                        )}
+        <ChoiceRow
+            kind={kind}
+            name={name}
+            value={option.key}
+            checked={checked}
+            disabled={disabled}
+            onPick={onPick}
+            title={option.name}
+            description={asks || undefined}
+            trailing={
+                option.locked && (
+                    <Lock
+                        className="text-muted-foreground size-3 shrink-0"
+                        aria-label={t('kyc.batch_form.locked_option')}
                     />
-                ) : (
-                    checked && <Check className="size-3" strokeWidth={3} />
-                )}
-            </span>
-            <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                    {option.name}
-                    {option.locked && (
-                        <Lock
-                            className="text-muted-foreground size-3 shrink-0"
-                            aria-label={t('kyc.batch_form.locked_option')}
-                        />
-                    )}
-                </span>
-                {asks && (
-                    <span className="text-muted-foreground block text-xs">
-                        {asks}
-                    </span>
-                )}
-            </span>
-        </label>
+                )
+            }
+            data-test={`kyc-option-${option.key}`}
+        />
     );
 }
 

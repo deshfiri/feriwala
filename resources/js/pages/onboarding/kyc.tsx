@@ -1,10 +1,13 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { History } from 'lucide-react';
 import { useState } from 'react';
-import CountryPicker from '@/components/forms/country-picker';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
-import { KycPrivacy, KycWithTeam } from '@/components/kyc/kyc-page-parts';
+import {
+    IssuingCountryChoice,
+    KycPrivacy,
+    KycWithTeam,
+} from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
@@ -61,31 +64,23 @@ export default function KycForm({
 
     const outstanding = outstandingRequirements(requirements);
 
-    // Which country issued the document (D39): saved on its own, as soon as it
-    // is chosen. A searchable list with flags, not a dropdown of 250 names.
+    // Which country issued the document (D39): saved on its own, as soon as
+    // it is chosen, at the top of the identity group.
+    const saveCountry = (value: string) => {
+        setCountry(value);
+        router.put(
+            '/kyc/issuing-country',
+            { issuing_country: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
     const issuingCountry =
         submission.is_editable && issuing_countries.length > 0 ? (
-            <SectionCard
-                title={t('kyc.submission.issuing_country')}
-                description={t('kyc.submission.issuing_country_help')}
-            >
-                <div className="max-w-sm" data-test="kyc-issuing-country">
-                    <CountryPicker
-                        name="issuing_country"
-                        label={t('kyc.submission.issuing_country')}
-                        value={country}
-                        options={issuing_countries}
-                        onChange={(value) => {
-                            setCountry(value);
-                            router.put(
-                                '/kyc/issuing-country',
-                                { issuing_country: value },
-                                { preserveScroll: true, preserveState: true },
-                            );
-                        }}
-                    />
-                </div>
-            </SectionCard>
+            <IssuingCountryChoice
+                value={country}
+                options={issuing_countries}
+                onChange={saveCountry}
+            />
         ) : null;
 
     return (
@@ -145,7 +140,7 @@ export default function KycForm({
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
-                        before={issuingCountry}
+                        identityLead={issuingCountry}
                         endpoints={{
                             file: evidence.file.url(),
                             value: evidence.value.url(),
@@ -158,7 +153,9 @@ export default function KycForm({
                     />
                 ) : (
                     <>
-                        {issuingCountry}
+                        {issuingCountry && (
+                            <SectionCard>{issuingCountry}</SectionCard>
+                        )}
                         {/* Every batch that applies, on one form: the applicant
                             completes them all and submits once. */}
                         <KycRequirementList

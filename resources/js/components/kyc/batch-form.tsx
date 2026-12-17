@@ -29,15 +29,21 @@ export type { KycBatchEndpoints };
 export default function BatchKycForm({
     batch,
     endpoints,
-    before,
+    identityLead,
 }: {
     batch: KycBatch;
     endpoints: KycBatchEndpoints;
-    /** Shown above the groups: the document's issuing country. */
-    before?: ReactNode;
+    /**
+     * At the top of the group where the identity document is chosen (the
+     * first "any one" group, else the first): the country that issued it.
+     */
+    identityLead?: ReactNode;
 }) {
     const { t } = useTranslation();
     const { openGroups, toggle } = useOneGroupAtATime(batch);
+    const identityGroup = (
+        batch.groups.find((group) => group.rule === 'any') ?? batch.groups[0]
+    )?.key;
 
     // One column, the groups the whole width of the form; Submit appears under
     // the last one once everything required is in (Project Owner, 2026-12-17:
@@ -53,8 +59,6 @@ export default function BatchKycForm({
                 </Notice>
             )}
 
-            {before}
-
             {batch.groups.map((group, index) => (
                 <GroupCard
                     key={group.key}
@@ -64,6 +68,9 @@ export default function BatchKycForm({
                     position={index + 1}
                     open={!batch.editable || openGroups.has(group.key)}
                     onToggle={() => toggle(group.key)}
+                    lead={
+                        group.key === identityGroup ? identityLead : undefined
+                    }
                 />
             ))}
 
