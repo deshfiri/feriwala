@@ -48,8 +48,11 @@ export function ChoiceRow({
     description,
     leading,
     trailing,
+    onClick,
     'data-test': dataTest,
 }: {
+    /** Any click on the row, chosen already or not: to reopen what it holds. */
+    onClick?: () => void;
     kind: 'radio' | 'checkbox';
     name?: string;
     value: string;
@@ -72,6 +75,7 @@ export function ChoiceRow({
                 checked ? 'bg-brand-subtle/40' : 'hover:bg-accent/40',
                 disabled && 'cursor-not-allowed opacity-60',
             )}
+            onClick={onClick}
             data-test={dataTest}
         >
             <input
