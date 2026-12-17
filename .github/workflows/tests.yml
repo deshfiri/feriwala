@@ -133,6 +133,11 @@ jobs:
       # screen (Vitest) tests.
       - name: Check formatting, lint, types and screen tests
         if: matrix.part == 'code'
+        env:
+          # Vitest starts Vite's development server, which laravel-vite-plugin
+          # refuses to start where CI is set. Nothing is served here; this is
+          # the plugin's own switch for that check.
+          LARAVEL_BYPASS_ENV_CHECK: '1'
         run: composer ci:code
 
       - name: Run tests, part ${{ matrix.part }} of 8
