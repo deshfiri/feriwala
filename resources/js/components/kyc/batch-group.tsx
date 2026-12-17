@@ -65,23 +65,119 @@ export default function GroupCard({
     open?: boolean;
     onToggle?: () => void;
 }) {
-    const { t } = useTranslation();
-    const bodyId = useId();
     const chosen = group.options.filter((option) =>
         group.selected.includes(option.key),
     );
-    const done = group.status === 'complete';
+
+    return (
+        <StepCard
+            id={`kyc-group-${group.key}`}
+            title={group.name}
+            description={group.description}
+            position={position}
+            status={group.status}
+            required={group.required}
+            open={open}
+            onToggle={onToggle}
+            data-test="kyc-group"
+        >
+            {lead}
+
+            {group.rule === 'any' && (
+                <ChooseOne
+                    group={group}
+                    current={chosen[0] ?? null}
+                    endpoints={endpoints}
+                    editable={editable}
+                />
+            )}
+
+            {group.rule === 'min' && (
+                <ChooseSome
+                    group={group}
+                    chosen={chosen}
+                    endpoints={endpoints}
+                    editable={editable}
+                />
+            )}
+
+            {group.rule === 'all' &&
+                group.options.length === 1 && (
+                    // One required option: nothing to choose, so its files are
+                    // simply there under the group.
+                    <OptionPanel
+                        option={group.options[0]}
+                        endpoints={endpoints}
+                        editable={editable}
+                        bare
+                    />
+                )}
+
+            {group.rule === 'all' && group.options.length !== 1 && (
+                <>
+                    <GroupProgress group={group} />
+                    <div className="space-y-4">
+                        {group.options.map((option) => (
+                            <OptionPanel
+                                key={option.key}
+                                option={option}
+                                endpoints={endpoints}
+                                editable={editable}
+                                // Said where it differs from its group: an optional group's options all are.
+                                optional={group.required && !option.required}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
+        </StepCard>
+    );
+}
+
+/**
+ * One step of the KYC form, folded or open: its number (a tick once done),
+ * its name and what it is for, where it stands, and what it asks for under
+ * it. The document groups and the live selfie are steps alike, so the form
+ * reads as one list of things to do.
+ */
+export function StepCard({
+    id,
+    title,
+    description,
+    position,
+    status,
+    required,
+    open,
+    onToggle,
+    children,
+    'data-test': dataTest,
+}: {
+    id?: string;
+    title: string;
+    description?: string | null;
+    /** Its number on the form, shown until the step is done. */
+    position?: number;
+    status: KycBatchGroup['status'];
+    required: boolean;
+    open: boolean;
+    onToggle?: () => void;
+    children: ReactNode;
+    'data-test'?: string;
+}) {
+    const { t } = useTranslation();
+    const bodyId = useId();
+    const done = status === 'complete';
 
     return (
         <section
-            id={`kyc-group-${group.key}`}
+            id={id}
             className={cn(
                 'bg-card scroll-mt-[calc(var(--header-height)+1rem)] rounded-xl border shadow-sm transition-colors',
                 done && 'border-success/40',
             )}
-            data-test="kyc-group"
+            data-test={dataTest}
         >
-            {/* The whole row folds the group; the heading's button is what a
+            {/* The whole row folds the step; the heading's button is what a
                 keyboard or screen reader uses. On a phone the pills take a
                 line of their own under the title, so the title keeps the
                 width; the chevron stays at the end of the first line. From
@@ -96,7 +192,7 @@ export default function GroupCard({
                         'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
                         done
                             ? 'bg-success-subtle text-success'
-                            : group.status === 'in_progress'
+                            : status === 'in_progress'
                               ? 'bg-info-subtle text-info'
                               : 'bg-muted text-muted-foreground',
                     )}
@@ -115,19 +211,19 @@ export default function GroupCard({
                             }}
                             className="focus-visible:ring-ring rounded text-left focus-visible:ring-2 focus-visible:outline-none"
                         >
-                            {group.name}
+                            {title}
                         </button>
                     </h2>
-                    {group.description && (
+                    {description && (
                         <p className="text-muted-foreground text-sm">
-                            {group.description}
+                            {description}
                         </p>
                     )}
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5 max-sm:contents">
                     <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:order-last max-sm:basis-full max-sm:justify-start max-sm:pl-10">
                         {/* Nearly everything is required: only the exception is said. */}
-                        {!group.required && (
+                        {!required && (
                             <StatusPill
                                 tone="neutral"
                                 label={t('kyc.batch_form.optional')}
@@ -137,11 +233,11 @@ export default function GroupCard({
                             tone={
                                 done
                                     ? 'success'
-                                    : group.status === 'in_progress'
+                                    : status === 'in_progress'
                                       ? 'info'
                                       : 'neutral'
                             }
-                            label={t(`kyc.batch_form.status_${group.status}`)}
+                            label={t(`kyc.batch_form.status_${status}`)}
                         />
                     </div>
                     <ChevronDown
@@ -156,57 +252,7 @@ export default function GroupCard({
 
             {open && (
                 <div id={bodyId} className="space-y-4 border-t p-4 sm:p-5">
-                    {lead}
-
-                    {group.rule === 'any' && (
-                        <ChooseOne
-                            group={group}
-                            current={chosen[0] ?? null}
-                            endpoints={endpoints}
-                            editable={editable}
-                        />
-                    )}
-
-                    {group.rule === 'min' && (
-                        <ChooseSome
-                            group={group}
-                            chosen={chosen}
-                            endpoints={endpoints}
-                            editable={editable}
-                        />
-                    )}
-
-                    {group.rule === 'all' &&
-                        group.options.length === 1 && (
-                            // One required option: nothing to choose, so its files are
-                            // simply there under the group.
-                            <OptionPanel
-                                option={group.options[0]}
-                                endpoints={endpoints}
-                                editable={editable}
-                                bare
-                            />
-                        )}
-
-                    {group.rule === 'all' && group.options.length !== 1 && (
-                        <>
-                            <GroupProgress group={group} />
-                            <div className="space-y-4">
-                                {group.options.map((option) => (
-                                    <OptionPanel
-                                        key={option.key}
-                                        option={option}
-                                        endpoints={endpoints}
-                                        editable={editable}
-                                        // Said where it differs from its group: an optional group's options all are.
-                                        optional={
-                                            group.required && !option.required
-                                        }
-                                    />
-                                ))}
-                            </div>
-                        </>
-                    )}
+                    {children}
                 </div>
             )}
         </section>
