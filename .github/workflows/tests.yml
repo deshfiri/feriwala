@@ -12,12 +12,17 @@ on:
 permissions:
   contents: read
 
-# One run per pull request: a newer push, or merging it, stops the run that was
-# testing code nobody will use. Every push to main gets its own full run. The
-# reason is the account's limit on jobs running at once, which deploys share: a
-# queue of out-of-date runs would keep a deploy waiting.
+# The account has a limit on jobs running at once, and deploys share it: a
+# queue of runs keeps a deploy waiting (2026-12-17: 15 minutes). So:
+#
+#   - one run per pull request: a newer push, or merging it, stops the run that
+#     was testing code nobody will use;
+#   - one run of main at a time: the run already going finishes, and merges that
+#     arrive meanwhile wait as one run, of the newest main. GitHub drops an
+#     older waiting run when a newer one joins. Stopping the running one instead
+#     could leave main with no finished run on a day of many merges.
 concurrency:
-  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  group: tests-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -51,6 +56,10 @@ jobs:
     strategy:
       # Every part reports, so one failure does not hide another.
       fail-fast: false
+      # At most six of the ten at once, so a few runs side by side still leave
+      # room for a deploy. The rest start as the first finish: a run takes
+      # about an hour and a half rather than one.
+      max-parallel: 6
       matrix:
         part: [code, races, 1, 2, 3, 4, 5, 6, 7, 8]
 
