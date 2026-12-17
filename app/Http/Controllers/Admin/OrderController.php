@@ -11,7 +11,10 @@ use App\Domain\Cases\Queries\AdminOrderCases;
 use App\Domain\Cases\Queries\CaseLinks;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Courier\Actions\EndCourierBooking;
+use App\Domain\Courier\Exceptions\CourierHoldsParcel;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Courier\Queries\ParcelBeforeCancelling;
 use App\Domain\Courier\Queries\ShipmentLabelPanel;
 use App\Domain\Courier\Queries\StoreOrderCourierPanel;
 use App\Domain\Order\Actions\AdvanceOrderCourierStatus;
@@ -373,6 +376,7 @@ class OrderController extends Controller
             ],
             // Hold, release, cancel and take a cancellation back, each back to the step it was at (D50).
             'order_actions' => $this->orderActions($record, $actor),
+            'cancel_parcel' => app(ParcelBeforeCancelling::class)->for($record),
             'urls' => [
                 'show' => route('admin.orders.show', $record->public_id),
                 'notes' => route('admin.orders.notes.store', $record->public_id),
@@ -681,6 +685,10 @@ class OrderController extends Controller
                 'cancel_refund' => $refundOnCancel?->isPositive() === true ? $refundOnCancel->jsonSerialize() : null,
                 // Paid for, with nothing to give back: cancelling moves no money.
                 'cancel_without_refund' => $refundOnCancel !== null && ! $refundOnCancel->isPositive(),
+                // First the parcel, then the order: what the courier still has of it.
+                'cancel_parcel' => app(ParcelBeforeCancelling::class)->for($record),
+                // The courier cancelled the parcel and nobody has ended the order yet.
+                'parcel_ended' => $this->onlyItsParcelEnded($record),
                 'override_fulfilment_state' => $canOverrideFulfilmentState,
                 'manage_shipments' => $canManageShipments,
                 'record_cod_collection' => $canRecordCodCollection,
@@ -1084,6 +1092,8 @@ class OrderController extends Controller
                 ? ($storefront ? route('admin.store-orders.cancel', $order->public_id) : route('admin.orders.cancellation.store', $order->public_id))
                 : null,
             'reinstate' => $storefront && $order->status === OrderStatus::Cancelled
+                // Its parcel was cancelled with the courier: it could not go on.
+                && $order->delivery_status !== OrderDeliveryStatus::Cancelled
                 && in_array($order->payment?->status, [PaymentStatus::Cancelled, PaymentStatus::Pending], true)
                 ? route('admin.orders.reinstate', $order->public_id)
                 : null,
@@ -1099,20 +1109,31 @@ class OrderController extends Controller
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:'.CancelUnpaidOrderByStaff::MINIMUM_REASON, 'max:1000'],
+            // "I cancelled the parcel with the courier", and "the courier still has the goods".
+            'parcel_cancelled' => ['sometimes', 'boolean'],
+            'goods_with_courier' => ['sometimes', 'boolean'],
         ]);
 
-        // A paid wholesale order, on hold or not: cancelled and refunded to the
-        // business's wallet at once, the same action the business cancels it with.
-        $refunds = CancelPaidWholesaleOrder::cancellableByStaff($record) && $record->payment !== null
-            ? app(WholesaleOrderPayments::class)->money($record)->held()
-            : null;
-
         try {
-            if ($refunds !== null) {
-                app(CancelPaidWholesaleOrder::class)->handleByStaff($record, $actor, $validated['reason']);
-            } else {
-                $this->cancel->handle($actor, $record, $validated['reason']);
-            }
+            $refunds = app(EndCourierBooking::class)->before($record, $actor, $validated['reason'], $request->boolean('parcel_cancelled'), function () use ($request, $record, $actor, $validated): ?Money {
+                // Its parcel may have ended a moment ago.
+                $record->refresh();
+
+                // A paid wholesale order, on hold or not: cancelled and refunded to the
+                // business's wallet at once, the same action the business cancels it with.
+                if (CancelPaidWholesaleOrder::cancellableByStaff($record) && $record->payment !== null) {
+                    $refunds = app(WholesaleOrderPayments::class)->money($record)->held();
+                    app(CancelPaidWholesaleOrder::class)->handleByStaff($record, $actor, $validated['reason'], $request->boolean('goods_with_courier'));
+
+                    return $refunds;
+                }
+
+                $this->cancel->handle($actor, $record, $validated['reason'], $request->boolean('goods_with_courier'));
+
+                return null;
+            });
+        } catch (CourierHoldsParcel $held) {
+            throw ValidationException::withMessages(['parcel_cancelled' => $held->getMessage()]);
         } catch (OrderRefused $refused) {
             throw ValidationException::withMessages(['reason' => $refused->getMessage()]);
         } catch (LockTimeout) {
@@ -1124,6 +1145,17 @@ class OrderController extends Controller
             : __('orders.admin.cancelled', ['reference' => $record->reference])]);
 
         return back();
+    }
+
+    /**
+     * The courier cancelled its parcel, so the order reads Cancelled, yet nobody
+     * ended the order itself: its money and its stock are still where they were.
+     */
+    protected function onlyItsParcelEnded(Order $order): bool
+    {
+        return $order->delivery_status === OrderDeliveryStatus::Cancelled
+            && $order->cancelled_at === null
+            && ! in_array($order->status, [OrderStatus::Cancelled, OrderStatus::RefundPending, OrderStatus::PartiallyRefunded, OrderStatus::Refunded], true);
     }
 
     /**

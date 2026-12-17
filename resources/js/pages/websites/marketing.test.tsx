@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { openCards } from '@/test/open-cards';
 import type { PlatformCard } from './marketing';
 
+vi.mock('@/hooks/use-opening-path', () => ({ useOpeningPath: () => null }));
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 

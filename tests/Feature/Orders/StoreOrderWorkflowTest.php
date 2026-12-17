@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Courier\Actions\EndCourierBooking;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\StockReservation;
@@ -380,7 +381,9 @@ describe('hold and release', function () {
 
 describe('taking a cancellation back', function () {
     it('brings an unpaid cancelled order back to the step it was cancelled at, with its stock and payment open again', function () {
-        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+        // Before a courier is booked: after that no other parcel could be booked for it (D77).
+        $order = storeOrderPlace(codeNeeded: false);
+        expect($order->status)->toBe(OrderStatus::Confirmed);
         app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer changed their mind.');
 
         expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
@@ -392,8 +395,8 @@ describe('taking a cancellation back', function () {
 
         $order->refresh();
 
-        expect($order->status)->toBe(OrderStatus::Processing)
-            ->and($order->stage)->toBe(OrderStage::Processing)
+        expect($order->status)->toBe(OrderStatus::Confirmed)
+            ->and($order->stage)->toBe(OrderStage::Confirmed)
             ->and($order->cancelled_at)->toBeNull()
             ->and($order->payment->refresh()->status)->toBe(PaymentStatus::Pending)
             // Its stock is set aside again, under a new reference linked to the line.
@@ -405,8 +408,8 @@ describe('taking a cancellation back', function () {
         $held = StockReservation::query()->findOrFail(OrderHoldReservation::query()->where('purpose', OrderHoldReservation::REINSTATED)->value('stock_reservation_id'));
         expect($held->expires_at->greaterThan(now()->addYear()))->toBeTrue();
 
-        // And it goes on as before: packed and dispatched from the stock set aside again.
-        storeOrderAdvance($order, [StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch]);
+        // And it goes on as before: booked, packed and dispatched from the stock set aside again.
+        storeOrderAdvance($order, [StoreOrderAction::StartProcessing, StoreOrderAction::MarkPacked, StoreOrderAction::Dispatch]);
 
         expect($order->refresh()->status)->toBe(OrderStatus::Shipped)
             ->and(storeOrderBuckets())->toMatchArray(['available' => 18, 'reserved' => 0, 'processing' => 2]);
@@ -425,7 +428,7 @@ describe('taking a cancellation back', function () {
     });
 
     it('offers hold, cancel and undo in the sidebar only when each is possible', function () {
-        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), [StoreOrderAction::StartProcessing]);
+        $order = storeOrderPlace(codeNeeded: false);
 
         $actions = fn () => $this->actingAs($this->staff)->getJson(route('admin.orders.quick-view', $order->public_id))->json('order_actions');
 
@@ -471,7 +474,12 @@ describe('cancellation', function () {
     it('releases the reservation once, whichever step it is cancelled from', function (array $walk) {
         $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), $walk);
 
-        [, $first] = app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer asked.');
+        // First the parcel, then the order (D77): booked, it is refused until staff end the parcel with it.
+        if ($walk !== []) {
+            expect(fn () => app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer asked.'))->toThrow(StoreOrderRefused::class, __('orders.wholesale_cancel.courier_booked'));
+        }
+
+        [, $first] = app(EndCourierBooking::class)->before($order, $this->staff, 'Customer asked.', true, fn () => app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer asked.'));
         [, $again] = app(CancelStoreOrder::class)->handle($order, $this->staff, 'Customer asked.');
 
         expect($first)->toBeTrue()->and($again)->toBeFalse()
@@ -562,8 +570,8 @@ describe('the customer cancelling on the storefront', function () {
         ]);
     }
 
-    it('cancels until dispatch, giving the stock back', function (array $walk) {
-        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), $walk);
+    it('cancels until a courier is booked, giving the stock back', function () {
+        $order = storeOrderPlace(codeNeeded: false);
 
         storefrontCancel($order)->assertOk()->assertJsonPath('status', 'cancelled');
 
@@ -573,8 +581,22 @@ describe('the customer cancelling on the storefront', function () {
             ->and(storeOrderBuckets())->toMatchArray(['available' => 20, 'reserved' => 0, 'processing' => 0])
             ->and(DB::table('order_status_history')->where('order_id', $order->id)->where('new_status', 'cancelled')->value('source'))
             ->toBe(OrderStatusChangeSource::Storefront->value);
+    });
+
+    // First the parcel, then the order, and only staff can stop a parcel (D77).
+    it('refuses once its parcel is booked, saying whom to ask', function (array $walk) {
+        $order = storeOrderAdvance(storeOrderPlace(codeNeeded: false), $walk);
+        $at = $order->status;
+        $buckets = storeOrderBuckets();
+
+        storefrontCancel($order)->assertStatus(409)
+            ->assertJsonPath('error.code', 'order_not_cancellable')
+            ->assertJsonPath('error.message', 'This order can no longer be cancelled here: its parcel is already booked with the courier. Please contact us.');
+
+        expect($order->refresh()->status)->toBe($at)
+            ->and($order->cancelled_at)->toBeNull()
+            ->and(storeOrderBuckets())->toBe($buckets);
     })->with([
-        'confirmed' => [[]],
         'processing' => [[StoreOrderAction::StartProcessing]],
         'packed' => [[StoreOrderAction::StartProcessing, StoreOrderAction::StartPacking, StoreOrderAction::MarkPacked]],
     ]);

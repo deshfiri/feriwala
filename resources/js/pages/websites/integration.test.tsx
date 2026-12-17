@@ -13,6 +13,7 @@ import type {
 
 const listeners: ((event: Event) => void)[] = [];
 
+vi.mock('@/hooks/use-opening-path', () => ({ useOpeningPath: () => null }));
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 

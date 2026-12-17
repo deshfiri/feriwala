@@ -10,6 +10,7 @@ use App\Domain\Storage\R2StorageSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Throwable;
 
 /**
  * Orchestrates one run of `storage:migrate-to-r2` across every known
@@ -125,7 +126,14 @@ class RunStorageMigration
 
         $query->chunkById($chunk, function ($rows) use ($callback, &$tally) {
             foreach ($rows as $row) {
-                $status = $callback($row)->status;
+                // One file that cannot be read never keeps the others from moving.
+                try {
+                    $status = $callback($row)->status;
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $status = 'failed';
+                }
+
                 $tally[$status] = ($tally[$status] ?? 0) + 1;
             }
         });

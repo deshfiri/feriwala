@@ -57,7 +57,7 @@ A product's `description` is plain words (blocks separated by a blank line, list
 
 ## Cancelling an order
 
-`POST /orders/{order}/cancellation` (`orders:write`, idempotent) is the customer cancelling on the storefront, any time before dispatch. Stock held for the order is released. An unpaid order answers with `status: "cancelled"`; a paid one with `status: "refund_pending"`, where the refund process takes over. Once dispatched it answers `409 order_not_cancellable` and follows the return process instead.
+`POST /orders/{order}/cancellation` (`orders:write`, idempotent) is the customer cancelling on the storefront, until a courier is booked for the order (D77); after that it answers `409 order_not_cancellable`. Stock held for the order is released. An unpaid order answers with `status: "cancelled"`; a paid one with `status: "refund_pending"`, where the refund process takes over. Once dispatched it answers `409 order_not_cancellable` and follows the return process instead.
 
 ## Fraud protection (D47, additive)
 

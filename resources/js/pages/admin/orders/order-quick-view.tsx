@@ -35,6 +35,7 @@ import type { AllocationLine } from '@/pages/admin/orders/allocation-panel';
 import AmendOrderDialog from '@/pages/admin/orders/amend-order-dialog';
 import type { OrderRevisionPanel } from '@/pages/admin/orders/editable-order-details';
 import OrderFraudCheck from '@/pages/admin/orders/order-fraud-check';
+import type { CancelParcel } from '@/components/orders/cancel-parcel-fields';
 import OrderActions from '@/pages/admin/orders/order-actions';
 import type { OrderActionUrls } from '@/pages/admin/orders/order-actions';
 import { usePrintLabels } from '@/pages/admin/orders/print-labels';
@@ -133,6 +134,8 @@ export type OrderQuickViewData = {
     urls: { show: string; notes: string; customer_history: string | null };
     /** Hold, release, cancel, undo a cancellation: where each posts, or null (D50). */
     order_actions?: OrderActionUrls;
+    /** What a courier still has of it, asked about before it is cancelled. */
+    cancel_parcel?: CancelParcel | null;
     store_order: StoreOrderSteps | null;
     order_steps: StoreOrderSteps | null;
     revision: OrderRevisionPanel | null;
@@ -530,7 +533,12 @@ function Body({ data }: { data: OrderQuickViewData }) {
                 </Button>
             </div>
 
-            {data.order_actions && <OrderActions urls={data.order_actions} />}
+            {data.order_actions && (
+                <OrderActions
+                    urls={data.order_actions}
+                    parcel={data.cancel_parcel}
+                />
+            )}
 
             {order.hold_reason && (
                 <div>

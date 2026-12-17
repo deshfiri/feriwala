@@ -9,9 +9,11 @@ use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\Models\RefundRequest;
+use App\Domain\Courier\Actions\RecordManualCourierStatusUpdate;
 use App\Domain\Courier\Enums\CourierProviderCode;
 use App\Domain\Courier\Models\CourierProvider;
 use App\Domain\Courier\Models\Shipment;
+use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\StockReservations;
@@ -26,6 +28,7 @@ use App\Domain\Order\Enums\OrderCourierStatus;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesaleDestination;
@@ -411,4 +414,53 @@ describe('sending it', function () {
         expect(fn () => app(AllocateOrderLineSource::class)->handle($order->items()->sole(), AllocationSourceType::Warehouse, 'any', testPlatformStaff(PlatformRole::OrderManager), 'Trying a second source.'))
             ->toThrow(AllocationRefused::class, 'already has its stock set aside');
     });
+});
+
+/*
+ * First the parcel, then the order (2026-12-17). The units were never taken out
+ * of the Partner's stock, only held: they and the delivery charge go back.
+ */
+describe('cancelled while its parcel is booked', function () {
+    beforeEach(function () {
+        $this->staff = testPlatformStaff(PlatformRole::SuperAdmin);
+        $this->order = sendMyStockPlaced(3);
+        $this->parcel = Shipment::create([
+            'order_id' => $this->order->id,
+            'courier_provider_id' => CourierProvider::query()->where('code', CourierProviderCode::Manual->value)->firstOrFail()->id,
+            'warehouse_id' => PartnerStockCostLot::query()->firstOrFail()->warehouse_id,
+            'status' => OrderCourierStatus::Assigned, 'tracking_number' => 'SEND-1', 'currency_code' => 'BDT',
+            'delivery_charge' => Money::fromDecimal('80.00', Currency::BDT),
+        ]);
+        sendMyStockFulfil($this->order, OrderFulfillmentStatus::Processing);
+        $this->order->moveDeliveryTo(OrderDeliveryStatus::CourierAssigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        $this->order->moveCourierTo(OrderCourierStatus::Assigned, new StatusChange(reason: 'Booked by the test.'), OrderStatusChangeSource::Staff);
+        $this->cancel = fn (array $more = []) => $this->actingAs($this->staff)->post(route('admin.orders.cancellation.store', $this->order->public_id), ['reason' => 'The Partner asked us to keep the stock.', ...$more]);
+    });
+
+    it('is not the Partner\'s to cancel any more', function () {
+        $this->actingAs($this->account->owner)->post(route('wholesale.orders.cancellation.store', $this->order->public_id), ['reason' => 'Changed my mind.'])->assertSessionHasErrors();
+
+        expect($this->order->refresh()->cancelled_at)->toBeNull()
+            ->and(sendMyStockBuckets())->toBe(['available' => 7, 'reserved' => 3, 'processing' => 0, 'sold' => 0]);
+    });
+
+    it('is cancelled by staff with its parcel, the units and the charge back once', function (bool $byCourier) {
+        expect(sendMyStockWallet())->toBe('920.00');
+
+        if ($byCourier) {
+            app(RecordManualCourierStatusUpdate::class)->handle($this->parcel, OrderCourierStatus::Cancelled, $this->staff, 'Cancelled with the courier.');
+        } else {
+            ($this->cancel)()->assertSessionHasErrors('parcel_cancelled');
+        }
+
+        ($this->cancel)($byCourier ? [] : ['parcel_cancelled' => true])->assertSessionHasNoErrors();
+        ($this->cancel)();
+
+        expect($this->order->refresh()->stage)->toBe(OrderStage::Cancelled)
+            ->and($this->order->cancelled_at)->not->toBeNull()
+            ->and($this->parcel->refresh()->status)->toBe(OrderCourierStatus::Cancelled)
+            ->and(sendMyStockWallet())->toBe('1000.00')
+            ->and(sendMyStockBuckets())->toBe(['available' => 10, 'reserved' => 0, 'processing' => 0, 'sold' => 0])
+            ->and(CourierReturn::query()->where('status', 'waiting_for_parcel')->count())->toBe(0);
+    })->with(['the courier cancelled it' => true, 'staff cancelled it there' => false]);
 });

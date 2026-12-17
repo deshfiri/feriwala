@@ -183,6 +183,12 @@ else
     echo "Older files were not moved to R2 this time (R2 switched off, or the move stopped):"
     printf '%s\n' "$R2_REPORT" | tail -10
 fi
+# The originals of files moved to R2 do not stay behind (2026-12-17): each goes once
+# R2 is proved to hold the same bytes. Counts only; the scheduler does this hourly too.
+echo "Copies left on this server, after removing those R2 holds too:"
+timeout 900 php artisan storage:migrate-to-r2 --mode=clear 2>&1 | tail -15 || true
+echo "Where every recorded upload is:"
+timeout 120 php artisan storage:migrate-to-r2 --mode=inventory 2>&1 | tail -40 || true
 
 # Whether browsers can send files straight to the bucket (D73); adds the bucket's
 # rule for it when Banij's R2 key may, and says what to paste when it may not.

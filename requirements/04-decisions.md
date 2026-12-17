@@ -3221,3 +3221,19 @@ Reported as "sometimes a page is ignored and I land on the dashboard". It was fo
 - **"Try again" opens the page that was asked for**, not the one still showing. A page whose scripts did not arrive, until now a white screen, is asked for once more by itself, and then says so with a button.
 
 `NobodyIsMovedWithoutAWordTest` opens every page as every kind of person and fails when one of them is moved without being told why. A new page is in it by itself. `page-loads.test.ts` covers the connection.
+
+## D77 — First the parcel, then the order (2026-12-17) — **amends D34, D36 and D56**
+
+An order whose parcel is booked with a courier could not be cancelled by staff, even after the courier had cancelled the parcel: the booking was written down when it was made and never ended. Every order in Processing is booked, so no wholesale order could be cancelled from there. The other way round, a storefront order could be cancelled while the courier still had its parcel, which could then be delivered and its cash collected.
+
+- **Nothing is cancelled while a courier has the parcel.** Wholesale or storefront, paid online, from the wallet or cash on delivery, in Confirmed, Processing, Packed or On hold.
+- **Staff cancel it, the parcel first.** No courier Banij books with takes a cancellation through its API, so staff cancel the parcel in the courier's own panel. When they cancel the order, Banij asks the courier (Steadfast can be asked); otherwise they tick that they cancelled it there, and the parcel keeps who said so. Both end together or neither does.
+- **A parcel the courier has collected or delivered is never undone by anybody's word.** It goes through returns.
+- **The business, the Partner and the customer cannot cancel once the parcel is booked**, also while the order is still Confirmed. They are sent to support.
+- **Units go back once.** The courier's cancellation opens a return in Returns. Cancelling the order closes it and puts the units back on sale, unless staff say the courier still has the goods: then they go back when the parcel is received. A parcel already received puts nothing back again.
+- **"Undo cancellation" is not offered for such an order**: no other parcel can be booked for it.
+- When the courier cancels a parcel, the order's page says that the order itself is not cancelled yet.
+
+**Files (amends D73).** Uploads stay on Cloudflare R2 and nowhere else. The originals of files moved there used to stay on the server. Every hour, and at each deploy, Banij now moves what is still on the server and removes a copy once R2 is proved to hold the same bytes. Settings → Storage counts where every kind of file is.
+
+**Menus (amends D76).** A menu that is the same on the next page (Settings, a website's own menu, Invoices and Receipts, the vendor tabs) is never covered while it loads, and the entry that was pressed lights at once. Mark a new one `data-stays="…"` (`lib/skeleton/what-stays.ts`).

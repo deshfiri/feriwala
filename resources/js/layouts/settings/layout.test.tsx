@@ -3,7 +3,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const page = { props: { translations: {}, account: null as unknown } };
+const page = {
+    url: '/settings/profile',
+    props: { translations: {}, account: null as unknown },
+};
+const opening = { path: null as string | null };
+
+vi.mock('@/hooks/use-opening-path', () => ({
+    useOpeningPath: () => opening.path,
+}));
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -98,5 +106,34 @@ describe('the settings sidebar', () => {
         expect(
             screen.getByRole('link', { name: 'common.settings.nav.staff' }),
         ).toBeInTheDocument();
+    });
+
+    it('lights the entry that was pressed at once, and stays on screen meanwhile', () => {
+        page.props.account = null;
+        const lit = () =>
+            screen
+                .getAllByRole('link')
+                .filter((link) => link.getAttribute('aria-current') === 'page')
+                .map((link) => link.textContent);
+
+        const { rerender } = render(<SettingsLayout>content</SettingsLayout>);
+        expect(lit()).toEqual(['common.settings.nav.profile']);
+
+        // Pressed; its page has not arrived.
+        opening.path = '/settings/appearance';
+        rerender(<SettingsLayout>content</SettingsLayout>);
+        expect(lit()).toEqual(['common.settings.nav.appearance']);
+
+        // Going somewhere else altogether: nothing here is pressed.
+        opening.path = '/orders';
+        rerender(<SettingsLayout>content</SettingsLayout>);
+        expect(lit()).toEqual(['common.settings.nav.profile']);
+        opening.path = null;
+
+        // What the skeleton of the next page leaves as it is (what-stays.ts).
+        expect(screen.getByRole('navigation')).toHaveAttribute(
+            'data-stays',
+            'settings-menu',
+        );
     });
 });

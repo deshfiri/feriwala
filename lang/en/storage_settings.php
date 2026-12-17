@@ -53,4 +53,25 @@ return [
     'saved' => 'Storage settings saved.',
     'enabled' => 'Cloudflare R2 switched on.',
     'disabled' => 'Cloudflare R2 switched off.',
+
+    // Where every uploaded file is today (2026-12-17).
+    'files' => [
+        'title' => 'Where files are kept',
+        'description' => 'Counted from every uploaded file\'s own record. A private file, such as a photo on a support ticket, always opens at Banij\'s own address, wherever it is kept: Banij checks who is asking, then passes it on from Cloudflare R2.',
+        'all_on_r2' => 'All on Cloudflare R2',
+        'some_on_server' => ':count still on this server',
+        'on_r2' => ':count on Cloudflare R2',
+        'on_server' => ':count on this server',
+        'total' => 'All files',
+        'kinds' => [
+            'product_media' => 'Product pictures',
+            'supplier_listing_media' => 'Vendor product pictures',
+            'kyc_documents' => 'Partner verification documents',
+            'supplier_kyc_documents' => 'Vendor verification documents',
+            'support_files' => 'Support ticket files',
+            'other_files' => 'Logos, banners, cases and everything else',
+        ],
+        'moves_itself' => 'Every hour, Banij moves anything still on this server to Cloudflare R2, and removes its copy here once R2 is proved to hold the same file.',
+        'copies' => 'Copies left on this server: :count. Last checked :time.',
+    ],
 ];

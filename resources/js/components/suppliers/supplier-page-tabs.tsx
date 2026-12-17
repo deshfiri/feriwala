@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useRef } from 'react';
 import { useKeepInView } from '@/components/section-tabs';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as supplierListingLots } from '@/routes/admin/supplier-listing-lots';
@@ -84,7 +85,11 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
     const permissions = usePage().props.permissions ?? {};
     const tabs = supplierPagesFor(set, permissions);
     const rowRef = useRef<HTMLElement>(null);
-    const activeKey = tabs.find((tab) => isCurrentUrl(tab.href))?.key;
+    const opening = useOpeningPath();
+    const activeKey = (
+        tabs.find((tab) => tab.href === opening) ??
+        tabs.find((tab) => isCurrentUrl(tab.href))
+    )?.key;
 
     useKeepInView(rowRef, `[data-tab-key="${activeKey}"]`);
 
@@ -95,17 +100,20 @@ export default function SupplierPageTabs({ set }: { set: SupplierPageSet }) {
     return (
         <nav
             ref={rowRef}
+            data-stays={`vendor-tabs-${set}`}
             aria-label={t('nav.supplier_tabs.label')}
             className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
         >
             {tabs.map((tab) => {
-                const active = isCurrentUrl(tab.href);
+                const active = tab.key === activeKey;
 
                 return (
                     <Link
                         key={tab.key}
                         data-tab-key={tab.key}
                         href={tab.href}
+                        prefetch
+                        cacheFor="5s"
                         aria-current={active ? 'page' : undefined}
                         className={cn(
                             'relative flex shrink-0 snap-start items-center border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none',

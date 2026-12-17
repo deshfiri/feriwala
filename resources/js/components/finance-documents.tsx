@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { Input } from '@/components/ui/input';
+import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as invoices } from '@/routes/subscription/invoices';
@@ -30,19 +31,23 @@ export function FinanceDocumentsFrame({
     children: ReactNode;
 }) {
     const { t } = useTranslation();
+    const opening = useOpeningPath();
     const tabs = [
         { key: 'invoices', href: invoices.url(), icon: Receipt },
         { key: 'receipts', href: receipts.url(), icon: ReceiptText },
     ] as const;
+    const lit = tabs.find(({ href }) => href === opening)?.key ?? current;
 
     return (
         <PageContainer>
             <PageHeader
+                stays="documents-heading"
                 title={t('package.documents.title')}
                 description={t('package.documents.description')}
             />
 
             <nav
+                data-stays="documents-tabs"
                 aria-label={t('package.documents.title')}
                 className="bg-muted inline-flex w-fit flex-wrap gap-1 rounded-lg p-1"
             >
@@ -50,11 +55,13 @@ export function FinanceDocumentsFrame({
                     <Link
                         key={key}
                         href={href}
-                        aria-current={key === current ? 'page' : undefined}
+                        prefetch
+                        cacheFor="5s"
+                        aria-current={key === lit ? 'page' : undefined}
                         data-test={`documents-tab-${key}`}
                         className={cn(
                             'focus-visible:ring-ring flex items-center gap-2 rounded-md px-3 py-1.5 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                            key === current
+                            key === lit
                                 ? 'bg-background text-foreground font-medium shadow-sm'
                                 : 'text-muted-foreground hover:text-foreground',
                         )}
