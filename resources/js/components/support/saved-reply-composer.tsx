@@ -1,6 +1,13 @@
 import { Link } from '@inertiajs/react';
 import { BookmarkPlus, MessageSquareQuote, Settings2 } from 'lucide-react';
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+    useImperativeHandle,
+    useMemo,
+    useRef,
+    useState,
+    type KeyboardEvent,
+    type Ref,
+} from 'react';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -43,6 +50,10 @@ export default function SavedReplyComposer({
     name,
     placeholder,
     manageUrl,
+    compact = false,
+    controls,
+    textareaClassName,
+    onInput,
 }: {
     replies: SavedReply[];
     fill: SavedReplyFill;
@@ -50,6 +61,15 @@ export default function SavedReplyComposer({
     name: string;
     placeholder: string;
     manageUrl?: string;
+    /**
+     * Inside the reply box at the foot of a ticket: no button row of its own
+     * (the box's toolbar opens the list through `controls`) and the list opens
+     * upwards, where there is room.
+     */
+    compact?: boolean;
+    controls?: Ref<{ openList: () => void }>;
+    textareaClassName?: string;
+    onInput?: (element: HTMLTextAreaElement) => void;
 }) {
     const { t } = useTranslation();
     const field = useRef<HTMLTextAreaElement>(null);
@@ -123,6 +143,8 @@ export default function SavedReplyComposer({
         });
     };
 
+    useImperativeHandle(controls, () => ({ openList }));
+
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         if (!open) {
             return;
@@ -177,10 +199,13 @@ export default function SavedReplyComposer({
                     ref={field}
                     id={id}
                     name={name}
-                    rows={5}
+                    rows={compact ? 2 : 5}
                     maxLength={10000}
                     placeholder={placeholder}
-                    className="min-h-32 resize-y"
+                    className={cn(
+                        !compact && 'min-h-32 resize-y',
+                        textareaClassName,
+                    )}
                     value={value}
                     role="combobox"
                     aria-expanded={open}
@@ -188,6 +213,7 @@ export default function SavedReplyComposer({
                     aria-autocomplete="list"
                     onChange={(event) => {
                         setValue(event.target.value);
+                        onInput?.(event.target);
                         readTrigger(
                             event.target.value,
                             event.target.selectionStart,
@@ -202,7 +228,10 @@ export default function SavedReplyComposer({
                         id={`${id}-saved`}
                         role="listbox"
                         aria-label={t('support.saved_replies.title')}
-                        className="bg-popover absolute inset-x-0 top-full z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border p-1 shadow-lg"
+                        className={cn(
+                            'bg-popover absolute inset-x-0 z-20 max-h-80 overflow-y-auto rounded-lg border p-1 shadow-lg',
+                            compact ? 'bottom-full mb-2' : 'top-full mt-1',
+                        )}
                     >
                         {matches.length === 0 ? (
                             <p className="text-muted-foreground px-3 py-2 text-sm">
@@ -253,45 +282,59 @@ export default function SavedReplyComposer({
                                 </button>
                             ))
                         )}
-                        <p className="text-muted-foreground border-t px-3 pt-2 pb-1 text-[11px]">
-                            {t('support.saved_replies.keys_hint')}
-                        </p>
+                        <div className="text-muted-foreground flex items-center justify-between gap-3 border-t px-3 pt-2 pb-1 text-[11px]">
+                            <span>{t('support.saved_replies.keys_hint')}</span>
+                            {/* In the reply box the list is the way to its settings: no button row of its own. */}
+                            {compact && manageUrl && (
+                                <Link
+                                    href={manageUrl}
+                                    onMouseDown={(event) =>
+                                        event.preventDefault()
+                                    }
+                                    className="text-brand shrink-0 font-medium underline-offset-4 hover:underline"
+                                >
+                                    {t('support.saved_replies.manage')}
+                                </Link>
+                            )}
+                        </div>
                     </div>
                 )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={openList}
-                >
-                    <MessageSquareQuote aria-hidden="true" />
-                    {t('support.saved_replies.insert')}
-                </Button>
-                {/* On a phone the two buttons share a row and the hint goes under them. */}
-                <span className="text-muted-foreground text-xs max-sm:order-last max-sm:basis-full">
-                    {t('support.saved_replies.slash_hint')}
-                </span>
-                {manageUrl && (
+            {!compact && (
+                <div className="flex flex-wrap items-center gap-2">
                     <Button
-                        variant="ghost"
+                        type="button"
+                        variant="outline"
                         size="sm"
-                        className="ml-auto"
-                        asChild
+                        onClick={openList}
                     >
-                        <Link href={manageUrl}>
-                            {replies.length === 0 ? (
-                                <BookmarkPlus aria-hidden="true" />
-                            ) : (
-                                <Settings2 aria-hidden="true" />
-                            )}
-                            {t('support.saved_replies.manage')}
-                        </Link>
+                        <MessageSquareQuote aria-hidden="true" />
+                        {t('support.saved_replies.insert')}
                     </Button>
-                )}
-            </div>
+                    {/* On a phone the two buttons share a row and the hint goes under them. */}
+                    <span className="text-muted-foreground text-xs max-sm:order-last max-sm:basis-full">
+                        {t('support.saved_replies.slash_hint')}
+                    </span>
+                    {manageUrl && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="ml-auto"
+                            asChild
+                        >
+                            <Link href={manageUrl}>
+                                {replies.length === 0 ? (
+                                    <BookmarkPlus aria-hidden="true" />
+                                ) : (
+                                    <Settings2 aria-hidden="true" />
+                                )}
+                                {t('support.saved_replies.manage')}
+                            </Link>
+                        </Button>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

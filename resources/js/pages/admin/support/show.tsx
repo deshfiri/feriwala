@@ -15,7 +15,6 @@ import InputError from '@/components/input-error';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import Notice from '@/components/notice';
-import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -27,6 +26,7 @@ import ReplyForm from '@/components/support/reply-form';
 import { PersonAvatar, useAgo } from '@/components/support/support-ui';
 import type { SavedReply } from '@/components/support/saved-reply-composer';
 import TicketConversation from '@/components/support/ticket-conversation';
+import TicketWorkspace from '@/components/support/ticket-workspace';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -142,211 +142,218 @@ export default function AdminSupportShow({
         <>
             <Head title={`${ticket.reference} · ${ticket.subject}`} />
 
-            <PageContainer>
-                <PageHeader
-                    title={ticket.subject}
-                    back={{ href: index(), label: t('support.back_queue') }}
-                    meta={
-                        <>
-                            <span className="text-muted-foreground font-mono text-xs">
-                                {ticket.reference}
-                            </span>
-                            <StatusPill
-                                tone={ticket.status_tone}
-                                label={ticket.status_label}
-                            />
-                            <StatusPill
-                                tone={ticket.priority_tone}
-                                label={ticket.priority_label}
-                            />
-                            <span
-                                className="text-muted-foreground text-xs"
-                                title={when(ticket.created_at)}
-                            >
-                                {t('support.opened_ago', {
-                                    when: ago(ticket.created_at),
-                                })}
-                            </span>
-                        </>
-                    }
-                    actions={
-                        canTake && (
-                            <Form
-                                {...SupportTicketController.assign.form(
-                                    ticket.id,
-                                )}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing }) => (
-                                    <>
-                                        <input
-                                            type="hidden"
-                                            name="assigned_to"
-                                            value={me}
-                                        />
-                                        <Button
-                                            type="submit"
-                                            variant="outline"
-                                            disabled={processing}
-                                        >
-                                            {processing ? (
-                                                <Spinner />
-                                            ) : (
-                                                <UserCheck />
-                                            )}
-                                            {t('support.assignment.take')}
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
-                        )
-                    }
-                />
-
-                <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-                    <div className="grid min-w-0 content-start gap-4 sm:gap-6">
-                        {ticket.resolution_summary && ticket.resolved_at && (
-                            <Notice
-                                tone="success"
-                                title={t('support.resolution')}
-                            >
-                                <p className="whitespace-pre-wrap">
-                                    {ticket.resolution_summary}
-                                </p>
-                            </Notice>
-                        )}
-
-                        <SectionCard
-                            title={t('support.conversation')}
-                            description={t('support.message_count', {
-                                count: String(messages.length),
-                            })}
-                        >
-                            <TicketConversation
-                                messages={messages}
-                                history={history}
-                                olderMessages={older_messages}
-                                viewer="staff"
-                            />
-                        </SectionCard>
-
-                        {can.reply && (
-                            <SectionCard
-                                className={cn(
-                                    internal &&
-                                        'border-warning/40 bg-warning-subtle/30',
-                                )}
-                            >
-                                {/* On a phone the two tabs share the card's width. */}
-                                <div
-                                    role="tablist"
-                                    aria-label={t('support.reply')}
-                                    className="bg-muted mb-4 inline-flex rounded-lg p-1 max-sm:flex max-sm:w-full"
-                                >
-                                    <ComposerTab
-                                        active={!internal}
-                                        onSelect={() => setInternal(false)}
-                                        icon={<MessageSquare />}
-                                        label={t('support.reply_to_partner')}
-                                    />
-                                    <ComposerTab
-                                        active={internal}
-                                        onSelect={() => {
-                                            setInternal(true);
-                                            setNextStatus('');
-                                        }}
-                                        icon={<Lock />}
-                                        label={t('support.internal_note')}
-                                    />
-                                </div>
-                                <p className="text-muted-foreground mb-3 text-xs">
-                                    {internal
-                                        ? t('support.internal_help')
-                                        : t('support.public_help')}
-                                </p>
-                                <ReplyForm
-                                    form={SupportTicketController.reply.form(
-                                        ticket.id,
-                                    )}
-                                    limits={limits}
-                                    placeholder={
-                                        internal
-                                            ? t('support.note_placeholder')
-                                            : t('support.agent_placeholder')
-                                    }
-                                    submitLabel={
-                                        internal
-                                            ? t('support.add_note')
-                                            : t('support.send')
-                                    }
-                                    savedReplies={saved_replies}
-                                    manageSavedRepliesUrl={
-                                        savedRepliesIndex().url
-                                    }
-                                    fill={{
-                                        partner: partner.name,
-                                        owner: partner.owner?.name,
-                                        ticket: ticket.reference,
-                                        subject: ticket.subject,
-                                        agent: me_name,
-                                    }}
-                                    extra={
-                                        <>
-                                            <input
-                                                type="hidden"
-                                                name="internal"
-                                                value={internal ? '1' : '0'}
-                                            />
-                                            {!internal && can.edit && (
-                                                <label className="flex flex-wrap items-center gap-2 text-sm">
-                                                    <span className="text-muted-foreground">
-                                                        {t('support.then')}
-                                                    </span>
-                                                    <NativeSelect
-                                                        size="sm"
-                                                        name="then"
-                                                        value={nextStatus}
-                                                        onChange={(event) =>
-                                                            setNextStatus(
-                                                                event.target
-                                                                    .value,
-                                                            )
-                                                        }
-                                                        className="w-52 max-sm:flex-1"
-                                                    >
-                                                        <option value="">
-                                                            {t(
-                                                                'support.then_keep',
-                                                            )}
-                                                        </option>
-                                                        <option value="in_progress">
-                                                            {t(
-                                                                'support.then_in_progress',
-                                                            )}
-                                                        </option>
-                                                        <option value="awaiting_reply">
-                                                            {t(
-                                                                'support.then_awaiting',
-                                                            )}
-                                                        </option>
-                                                        <option value="resolved">
-                                                            {t(
-                                                                'support.then_resolved',
-                                                            )}
-                                                        </option>
-                                                    </NativeSelect>
-                                                </label>
-                                            )}
-                                        </>
-                                    }
+            <TicketWorkspace
+                ticketKey={ticket.id}
+                messageCount={messages.length}
+                detailsTitle={t('support.details')}
+                detailsDescription={partner.name}
+                header={(detailsButton) => (
+                    <PageHeader
+                        title={ticket.subject}
+                        back={{ href: index(), label: t('support.back_queue') }}
+                        meta={
+                            <>
+                                <span className="text-muted-foreground font-mono text-xs">
+                                    {ticket.reference}
+                                </span>
+                                <StatusPill
+                                    tone={ticket.status_tone}
+                                    label={ticket.status_label}
                                 />
-                            </SectionCard>
-                        )}
-
-                        <Deliveries deliveries={deliveries} when={when} />
-                    </div>
-
-                    <aside className="grid min-w-0 content-start gap-4 sm:gap-6">
+                                <StatusPill
+                                    tone={ticket.priority_tone}
+                                    label={ticket.priority_label}
+                                />
+                                <span
+                                    className="text-muted-foreground text-xs"
+                                    title={when(ticket.created_at)}
+                                >
+                                    {t('support.opened_ago', {
+                                        when: ago(ticket.created_at),
+                                    })}
+                                </span>
+                            </>
+                        }
+                        actions={
+                            (canTake || detailsButton) && (
+                                <>
+                                    {detailsButton}
+                                    {canTake && (
+                                        <Form
+                                            {...SupportTicketController.assign.form(
+                                                ticket.id,
+                                            )}
+                                            options={{ preserveScroll: true }}
+                                        >
+                                            {({ processing }) => (
+                                                <>
+                                                    <input
+                                                        type="hidden"
+                                                        name="assigned_to"
+                                                        value={me}
+                                                    />
+                                                    <Button
+                                                        type="submit"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        {processing ? (
+                                                            <Spinner />
+                                                        ) : (
+                                                            <UserCheck />
+                                                        )}
+                                                        {t(
+                                                            'support.assignment.take',
+                                                        )}
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Form>
+                                    )}
+                                </>
+                            )
+                        }
+                    />
+                )}
+                notices={
+                    ticket.resolution_summary && ticket.resolved_at ? (
+                        <Notice tone="success" title={t('support.resolution')}>
+                            <p className="whitespace-pre-wrap">
+                                {ticket.resolution_summary}
+                            </p>
+                        </Notice>
+                    ) : undefined
+                }
+                conversation={
+                    <TicketConversation
+                        messages={messages}
+                        history={history}
+                        olderMessages={older_messages}
+                        viewer="staff"
+                    />
+                }
+                composer={
+                    can.reply ? (
+                        <ReplyForm
+                            form={SupportTicketController.reply.form(ticket.id)}
+                            limits={limits}
+                            internal={internal}
+                            placeholder={
+                                internal
+                                    ? t('support.note_placeholder')
+                                    : t('support.agent_placeholder')
+                            }
+                            submitLabel={
+                                internal
+                                    ? t('support.add_note')
+                                    : t('support.send')
+                            }
+                            savedReplies={saved_replies}
+                            manageSavedRepliesUrl={savedRepliesIndex().url}
+                            fill={{
+                                partner: partner.name,
+                                owner: partner.owner?.name,
+                                ticket: ticket.reference,
+                                subject: ticket.subject,
+                                agent: me_name,
+                            }}
+                            header={
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5">
+                                    <div
+                                        role="tablist"
+                                        aria-label={t('support.reply')}
+                                        className="bg-muted inline-flex rounded-lg p-0.5"
+                                    >
+                                        <ComposerTab
+                                            active={!internal}
+                                            onSelect={() => setInternal(false)}
+                                            icon={<MessageSquare />}
+                                            label={t(
+                                                'support.reply_to_partner',
+                                            )}
+                                        />
+                                        <ComposerTab
+                                            active={internal}
+                                            onSelect={() => {
+                                                setInternal(true);
+                                                setNextStatus('');
+                                            }}
+                                            icon={<Lock />}
+                                            label={t('support.internal_note')}
+                                        />
+                                    </div>
+                                    <p
+                                        className={cn(
+                                            'min-w-0 flex-1 truncate text-xs max-sm:hidden',
+                                            internal
+                                                ? 'text-warning'
+                                                : 'text-muted-foreground',
+                                        )}
+                                        title={
+                                            internal
+                                                ? t('support.internal_help')
+                                                : t('support.public_help')
+                                        }
+                                    >
+                                        {internal
+                                            ? t('support.internal_help')
+                                            : t('support.public_help')}
+                                    </p>
+                                </div>
+                            }
+                            extra={
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="internal"
+                                        value={internal ? '1' : '0'}
+                                    />
+                                    {!internal && can.edit && (
+                                        <label className="flex items-center gap-1.5 text-sm">
+                                            <span className="text-muted-foreground max-sm:sr-only">
+                                                {t('support.then')}
+                                            </span>
+                                            <NativeSelect
+                                                size="sm"
+                                                name="then"
+                                                value={nextStatus}
+                                                onChange={(event) =>
+                                                    setNextStatus(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                aria-label={t('support.then')}
+                                                className="w-44 max-sm:w-36"
+                                                data-test="support-then"
+                                            >
+                                                <option value="">
+                                                    {t('support.then_keep')}
+                                                </option>
+                                                <option value="in_progress">
+                                                    {t(
+                                                        'support.then_in_progress',
+                                                    )}
+                                                </option>
+                                                <option value="awaiting_reply">
+                                                    {t('support.then_awaiting')}
+                                                </option>
+                                                <option value="resolved">
+                                                    {t('support.then_resolved')}
+                                                </option>
+                                            </NativeSelect>
+                                        </label>
+                                    )}
+                                </>
+                            }
+                        />
+                    ) : (
+                        <p className="text-muted-foreground px-1 py-1.5 text-sm">
+                            {t('support.staff_cannot_reply')}
+                        </p>
+                    )
+                }
+                details={
+                    <>
                         <PartnerCard partner={partner} />
 
                         {(can.edit || can.transfer) && (
@@ -472,9 +479,11 @@ export default function AdminSupportShow({
                                 </ul>
                             </SectionCard>
                         )}
-                    </aside>
-                </div>
-            </PageContainer>
+
+                        <Deliveries deliveries={deliveries} when={when} />
+                    </>
+                }
+            />
         </>
     );
 }
@@ -497,7 +506,7 @@ function ComposerTab({
             aria-selected={active}
             onClick={onSelect}
             className={cn(
-                'inline-flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:min-w-0 max-sm:flex-auto max-sm:justify-center max-sm:gap-1.5 max-sm:px-2 max-sm:py-2 [&_svg]:size-4',
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors [&_svg]:size-3.5',
                 active
                     ? 'bg-background text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground',

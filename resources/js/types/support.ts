@@ -25,6 +25,11 @@ export type SupportTicketRow = {
     created_at: string;
     last_activity_at: string;
     unread: boolean;
+    /** The newest message the reader may see, run together on one line; null before any. */
+    preview?: string | null;
+    preview_from?: 'partner' | 'staff' | null;
+    /** Staff only: the newest message is an internal note. */
+    preview_internal?: boolean;
     partner?: string;
     department?: string | null;
     priority?: string;

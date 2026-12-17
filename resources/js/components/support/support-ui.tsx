@@ -1,36 +1,10 @@
 import { Link } from '@inertiajs/react';
-import {
-    Archive,
-    CheckCircle2,
-    Hourglass,
-    Inbox,
-    LoaderCircle,
-    UserCheck,
-    UserX,
-    type LucideIcon,
-} from 'lucide-react';
-import { useCallback, type ReactNode } from 'react';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import { useCallback, useRef } from 'react';
+import { useKeepInView } from '@/components/section-tabs';
 import { useInitials } from '@/hooks/use-initials';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-
-/** One icon and colour per ticket status (and the agent's own queues), used on both panels. */
-export const TICKET_STATUS_LOOK: Record<
-    string,
-    { icon: LucideIcon; tone: StatCardTone }
-> = {
-    open: { icon: Inbox, tone: 'warning' },
-    in_progress: { icon: LoaderCircle, tone: 'info' },
-    awaiting_reply: { icon: Hourglass, tone: 'brand' },
-    resolved: { icon: CheckCircle2, tone: 'success' },
-    closed: { icon: Archive, tone: 'neutral' },
-    unassigned: { icon: UserX, tone: 'danger' },
-    mine: { icon: UserCheck, tone: 'brand' },
-};
+import type { SupportTicketRow } from '@/types/support';
 
 /** A person as their initials in a circle: staff in the brand colour, partners neutral. */
 export function PersonAvatar({
@@ -109,59 +83,121 @@ export type TicketStatItem = {
 };
 
 /**
- * The ticket counts at the top of both support lists: one card per status with
- * its icon. The one being shown is outlined, and choosing it again clears it.
+ * The ticket counts at the top of both support lists, as a row of tabs like the
+ * orders list's: one per status (and, for staff, their own queues), the count
+ * beside each name. They replaced a grid of count cards that pushed the tickets
+ * themselves below the fold on a phone (2026-12-17). On a phone the row
+ * scrolls sideways, keeping the chosen tab in view.
  */
-export function TicketStatCards({ items }: { items: TicketStatItem[] }) {
-    const card = (item: TicketStatItem): ReactNode => {
-        const look = TICKET_STATUS_LOOK[item.key];
+export function TicketTabs({
+    items,
+    label,
+}: {
+    items: TicketStatItem[];
+    label: string;
+}) {
+    const { locale } = useTranslation();
+    const list = useRef<HTMLDivElement>(null);
 
-        return (
-            <StatCard
-                size="compact"
-                label={item.label}
-                value={String(item.count)}
-                icon={look?.icon}
-                tone={look?.tone ?? 'neutral'}
-                className={cn(
-                    'hover:bg-accent/50 h-full transition-colors',
-                    item.active && 'border-brand ring-brand/30 ring-2',
-                )}
-            />
-        );
-    };
+    useKeepInView(list, '[aria-selected="true"]');
 
     return (
-        <StatCardGrid
-            className={
-                items.length > 5
-                    ? 'sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-7'
-                    : 'sm:grid-cols-3 lg:grid-cols-5'
-            }
+        <div
+            ref={list}
+            role="tablist"
+            aria-label={label}
+            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
+            data-test="ticket-tabs"
         >
-            {items.map((item) =>
-                item.href ? (
+            {items.map((item) => {
+                const className = cn(
+                    'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
+                    item.active
+                        ? 'border-primary text-foreground font-medium'
+                        : 'text-muted-foreground hover:text-foreground border-transparent',
+                );
+                const inner = (
+                    <>
+                        {item.label}
+                        <span className="bg-muted rounded-full px-1.5 text-xs tabular-nums">
+                            {item.count.toLocaleString(locale)}
+                        </span>
+                    </>
+                );
+
+                return item.href ? (
                     <Link
                         key={item.key}
                         href={item.href}
                         preserveScroll
-                        aria-current={item.active ? 'true' : undefined}
-                        className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+                        role="tab"
+                        aria-selected={item.active}
+                        className={className}
+                        data-test={`ticket-tab-${item.key}`}
                     >
-                        {card(item)}
+                        {inner}
                     </Link>
                 ) : (
                     <button
                         key={item.key}
                         type="button"
+                        role="tab"
+                        aria-selected={item.active}
                         onClick={item.onSelect}
-                        aria-pressed={item.active}
-                        className="focus-visible:ring-ring rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
+                        className={className}
+                        data-test={`ticket-tab-${item.key}`}
                     >
-                        {card(item)}
+                        {inner}
                     </button>
-                ),
-            )}
-        </StatCardGrid>
+                );
+            })}
+        </div>
+    );
+}
+
+/**
+ * The newest message of a ticket, on one line under its subject, as an inbox
+ * shows it: who wrote it, then the start of what they wrote. A partner's list
+ * never carries an internal note; staff see theirs marked as one.
+ */
+export function TicketPreview({
+    row,
+    viewer,
+}: {
+    row: SupportTicketRow;
+    viewer: 'partner' | 'staff';
+}) {
+    const { t } = useTranslation();
+
+    if (row.preview === null || row.preview === undefined) {
+        return null;
+    }
+
+    // "You" only for a partner's own words: a staff list holds the whole team's.
+    const who = row.preview_internal
+        ? t('support.preview.note')
+        : row.preview_from === 'partner'
+          ? viewer === 'partner'
+              ? t('support.preview.you')
+              : t('support.preview.partner')
+          : t('support.preview.banij');
+
+    return (
+        <p
+            className="text-muted-foreground line-clamp-1 text-sm break-all"
+            data-test="ticket-preview"
+        >
+            <span
+                className={cn(
+                    'font-medium',
+                    row.preview_internal
+                        ? 'text-warning'
+                        : 'text-foreground/80',
+                )}
+            >
+                {who}:
+            </span>{' '}
+            {row.preview === '' ? t('support.preview.files') : row.preview}
+        </p>
     );
 }
