@@ -518,6 +518,17 @@ describe('group status and a lone required option', () => {
     });
 });
 
+/** Opens the selfie step when it is folded (a selfie saved is a step done). */
+function unfoldSelfie(view: HTMLElement) {
+    act(() => {
+        (
+            view.querySelector(
+                '[data-test="kyc-selfie"] h2 button',
+            ) as HTMLButtonElement
+        ).click();
+    });
+}
+
 describe('the live selfie', () => {
     const slotOf = (current: unknown = null) => ({
         key: 'capture',
@@ -588,10 +599,11 @@ describe('the live selfie', () => {
         expect(view.textContent).not.toContain('kyc.batch_form.selfie_start');
     });
 
-    it('is labelled required, or optional, as the batch says', () => {
+    it('is labelled optional only when the batch makes it so, as the document steps are', () => {
         const required = mount(batch([], true, selfie(true))).textContent ?? '';
 
-        expect(required).toContain('kyc.batch_form.selfie_required');
+        // Nearly everything is required: only the exception is said.
+        expect(required).not.toContain('kyc.batch_form.optional');
 
         act(() => root.unmount());
         container.remove();
@@ -600,7 +612,6 @@ describe('the live selfie', () => {
             mount(batch([], true, selfie(false))).textContent ?? '';
 
         expect(optional).toContain('kyc.batch_form.optional');
-        expect(optional).not.toContain('kyc.batch_form.selfie_required');
     });
 
     it('offers the camera and no file picker unless the business allows one', () => {
@@ -699,7 +710,13 @@ describe('the live selfie', () => {
         };
         const open = mount(batch([], true, selfie(true, saved)));
 
-        expect(open.textContent).toContain('kyc.batch_form.selfie_saved');
+        // A saved selfie is a step done: folded, as a finished group is.
+        expect(open.textContent).toContain('kyc.batch_form.status_complete');
+        expect(open.textContent).not.toContain('kyc.batch_form.selfie_retake');
+        unfoldSelfie(open);
+
+        expect(open.textContent).toContain('kyc.batch_form.selfie_name');
+        expect(open.textContent).toContain('kyc.batch_form.live_badge');
         expect(open.textContent).toContain('kyc.batch_form.selfie_retake');
         expect(open.textContent).not.toContain('kyc.batch_form.selfie_start');
 
@@ -709,6 +726,9 @@ describe('the live selfie', () => {
         const accepted = mount(
             batch([], true, selfie(true, { ...saved, verdict: 'accepted' })),
         );
+        unfoldSelfie(accepted);
+
+        expect(accepted.textContent).toContain('kyc.batch_form.accepted');
 
         expect(accepted.textContent).not.toContain(
             'kyc.batch_form.selfie_retake',
