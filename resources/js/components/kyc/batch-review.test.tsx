@@ -151,11 +151,31 @@ describe('BatchReview', () => {
         expect(text).toContain('Identity — Passport — Slot back: Blurred.');
     });
 
-    it('links a file only to the authorised document route', () => {
+    it('fetches a file only when it is opened, and only from the authorised document route', () => {
         const view = mount(batch());
-        const link = view.querySelector('a[href^="/documents/"]');
 
-        expect(link?.getAttribute('href')).toBe('/documents/doc-front');
+        // Nothing on the page points at the file until a reviewer opens it:
+        // each opening is recorded (§7.5).
+        expect(
+            document.querySelector(
+                '[src^="/documents/"], [href^="/documents/"]',
+            ),
+        ).toBeNull();
+
+        act(() => {
+            button(view, 'kyc.detail.view')?.click();
+        });
+
+        const viewer = document.querySelector(
+            '[data-test="kyc-document-viewer"]',
+        );
+
+        expect(viewer?.querySelector('img, iframe')?.getAttribute('src')).toBe(
+            '/documents/doc-front',
+        );
+        expect(
+            viewer?.querySelector('a[target="_blank"]')?.getAttribute('href'),
+        ).toBe('/documents/doc-front');
     });
 
     it('accepts one slot with a single verdict', () => {
