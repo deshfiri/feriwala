@@ -1,14 +1,14 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowUpRight, CheckCircle2, ShieldCheck, UserCog } from 'lucide-react';
+import { ArrowUpRight, ChevronRight } from 'lucide-react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
+import { KycHeader, KycWithTeam } from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -68,13 +68,11 @@ export default function ManageKyc({
         <>
             <Head title={t('kyc.manage.title', { name: subject.name })} />
 
-            {/* The checklist form has a progress panel beside it: a centred column
-                with room for both, never the whole width of a large screen. */}
+            {/* One column, as the applicant's own page is. */}
             <PageContainer
                 width={submission.is_editable && batch ? 'form' : 'narrow'}
             >
-                <PageHeader
-                    title={t('kyc.manage.title', { name: subject.name })}
+                <KycHeader
                     back={{
                         href: subject.back_url,
                         label:
@@ -82,7 +80,8 @@ export default function ManageKyc({
                                 ? t('kyc.manage.back_partner')
                                 : t('kyc.manage.back_vendor'),
                     }}
-                    meta={
+                    title={t('kyc.manage.title', { name: subject.name })}
+                    status={
                         <>
                             {subject.number && (
                                 <span className="text-muted-foreground font-mono text-xs">
@@ -112,31 +111,27 @@ export default function ManageKyc({
                             )}
                         </>
                     }
-                    actions={
+                    // What acting for them means, said once under the title.
+                    description={t(
+                        subject.kind === 'partner'
+                            ? 'kyc.manage.help_partner'
+                            : 'kyc.manage.help_vendor',
+                    )}
+                    action={
                         submission.review_url && (
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={submission.review_url}>
-                                    {t('kyc.manage.open_review')}
-                                    <ArrowUpRight aria-hidden="true" />
-                                </Link>
-                            </Button>
+                            <Link
+                                href={submission.review_url}
+                                className="text-brand inline-flex items-center gap-0.5 font-medium whitespace-nowrap underline-offset-4 hover:underline"
+                            >
+                                {t('kyc.manage.open_review')}
+                                <ChevronRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </Link>
                         )
                     }
                 />
-
-                <p className="text-muted-foreground bg-muted flex items-start gap-2 rounded-lg p-3 text-xs">
-                    <UserCog
-                        className="mt-0.5 size-4 shrink-0"
-                        aria-hidden="true"
-                    />
-                    <span>
-                        {t(
-                            subject.kind === 'partner'
-                                ? 'kyc.manage.help_partner'
-                                : 'kyc.manage.help_vendor',
-                        )}
-                    </span>
-                </p>
 
                 {feedback && (
                     <Notice tone="warning" title={t('kyc.manage.feedback')}>
@@ -145,37 +140,29 @@ export default function ManageKyc({
                 )}
 
                 {!submission.is_editable ? (
-                    <section className="bg-card border-border space-y-3 rounded-xl border p-4 text-center shadow-sm sm:p-6">
-                        {submission.status === 'approved' ? (
-                            <ShieldCheck
-                                className="text-success mx-auto size-7"
-                                aria-hidden="true"
-                            />
-                        ) : (
-                            <CheckCircle2
-                                className="text-info mx-auto size-7"
-                                aria-hidden="true"
-                            />
-                        )}
-                        <p className="font-medium">
-                            {submission.status === 'approved'
+                    <KycWithTeam
+                        approved={submission.status === 'approved'}
+                        title={
+                            submission.status === 'approved'
                                 ? t('kyc.manage.approved_title')
-                                : t('kyc.manage.with_team_title')}
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                            {submission.status === 'approved'
+                                : t('kyc.manage.with_team_title')
+                        }
+                        description={
+                            submission.status === 'approved'
                                 ? t('kyc.manage.approved_help')
-                                : t('kyc.manage.with_team_help')}
-                        </p>
-                        {submission.review_url && (
-                            <Button asChild variant="outline" size="sm">
-                                <Link href={submission.review_url}>
-                                    {t('kyc.manage.open_review')}
-                                    <ArrowUpRight aria-hidden="true" />
-                                </Link>
-                            </Button>
-                        )}
-                    </section>
+                                : t('kyc.manage.with_team_help')
+                        }
+                        action={
+                            submission.review_url && (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={submission.review_url}>
+                                        {t('kyc.manage.open_review')}
+                                        <ArrowUpRight aria-hidden="true" />
+                                    </Link>
+                                </Button>
+                            )
+                        }
+                    />
                 ) : batch ? (
                     <BatchKycForm
                         batch={batch}
