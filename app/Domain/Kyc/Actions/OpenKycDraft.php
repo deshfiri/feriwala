@@ -82,11 +82,6 @@ class OpenKycDraft
     {
         $this->resolveSelfie($submission);
 
-        // Already pinned to a batch version: that version is the round.
-        if ($submission->kyc_batch_version_id !== null) {
-            return $submission;
-        }
-
         // A round the applicant has given nothing to is given the default batch, if
         // there is one that applies (D30). One that has begun under the older flow
         // keeps it.
@@ -103,9 +98,21 @@ class OpenKycDraft
         // or by staff choosing what to ask for), and a different form would answer
         // a different question.
         $untouched = ($submission->round === 1 || $submission->purpose === KycRoundPurpose::Onboarding)
+            && $submission->submitted_at === null
             && ! $submission->documents()->exists()
             && ! $submission->fields()->exists()
             && $submission->selections === null;
+
+        // Already on a batch version: that version is the round, unless nobody has
+        // begun it. Then it follows the batch as set now, so a change staff
+        // published, or another default, reaches the Partner (2026-12-17).
+        if ($submission->kyc_batch_version_id !== null) {
+            if ($untouched) {
+                $this->batches->followForPartner($submission);
+            }
+
+            return $submission;
+        }
 
         if ($untouched && $this->batches->forPartner($submission)) {
             return $submission;

@@ -257,6 +257,61 @@ describe('a round keeps the version it was opened against', function () {
     });
 });
 
+/*
+ * A round nobody has begun follows the batch as staff set it now (2026-12-17): a
+ * change they publish, or another batch made the default, reached only rounds
+ * opened afterwards, never a Partner or Vendor who had merely looked at the form.
+ */
+describe('a round nobody has begun follows the batch', function () {
+    it('takes the version and the default staff publish later, until the Partner gives something', function () {
+        $types = roundIdentityTypes();
+        $first = roundBatch('standard', [['identity', KycCompletionRule::All, null, true, [$types['nid'], $types['passport']]]]);
+        $account = partnerRound($first)->submission->businessAccount;
+        $open = fn () => app(OpenKycDraft::class)->handle($account);
+
+        // Staff make it "any one of them", and publish.
+        $first->groups()->sole()->update(['completion_rule' => KycCompletionRule::Any]);
+        $v2 = app(PublishKycBatchVersion::class)->handle($first);
+
+        expect($open()->kyc_batch_version_id)->toBe($v2->id)
+            ->and((new PartnerKycRound($open(), app(KycDocumentStore::class)))->definition()->groups()[0]['rule'])->toBe('any');
+
+        // Another batch is made the default.
+        $second = roundBatch('second', [['licence', KycCompletionRule::All, null, true, [$types['licence']]]]);
+        $later = app(PublishKycBatchVersion::class)->handle($second);
+        $first->forceFill(['is_default' => false])->save();
+        $second->forceFill(['is_default' => true])->save();
+
+        expect($open()->only(['kyc_batch_id', 'kyc_batch_version_id']))->toBe(['kyc_batch_id' => $second->id, 'kyc_batch_version_id' => $later->id]);
+
+        // Once something is given, the round keeps the version it has.
+        app(RecordKycEvidence::class)->file(new PartnerKycRound($open(), app(KycDocumentStore::class)), 'driving_licence', 'card', roundImage());
+        $second->groups()->sole()->update(['name' => 'Renamed after']);
+        app(PublishKycBatchVersion::class)->handle($second);
+
+        expect($open()->kyc_batch_version_id)->toBe($later->id);
+    });
+
+    it('keeps the batch it has when no default applies any more', function () {
+        $batch = roundBatch('standard', [['identity', KycCompletionRule::Any, null, true, [roundIdentityTypes()['nid']]]]);
+        $account = partnerRound($batch)->submission->businessAccount;
+        $batch->forceFill(['is_default' => false])->save();
+        $batch->groups()->sole()->update(['name' => 'Renamed after']);
+        $v2 = app(PublishKycBatchVersion::class)->handle($batch);
+
+        expect(app(OpenKycDraft::class)->handle($account)->only(['kyc_batch_id', 'kyc_batch_version_id']))->toBe(['kyc_batch_id' => $batch->id, 'kyc_batch_version_id' => $v2->id]);
+    });
+
+    it('does the same for a Vendor', function () {
+        $batch = roundBatch('vendors', [['identity', KycCompletionRule::Any, null, true, [roundIdentityTypes()['nid']]]]);
+        $supplier = supplierRound($batch)->submission->supplier;
+        $batch->groups()->sole()->update(['name' => 'Renamed after']);
+        $v2 = app(PublishKycBatchVersion::class)->handle($batch);
+
+        expect(app(OpenSupplierKycRound::class)->handle($supplier)->kyc_batch_version_id)->toBe($v2->id);
+    });
+});
+
 describe('group completion rules, decided on the server', function () {
     it('"any one": the NID needs front and back, the passport and the licence need one file each', function () {
         $round = partnerRound(roundBatch('standard', [['identity', KycCompletionRule::Any, null, true, array_values(roundIdentityTypes())]]));
