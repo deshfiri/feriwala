@@ -501,12 +501,41 @@ describe('a line nothing is held for', function () {
         expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
     });
 
-    it('leaves a part picked before payment to its window, never held for a year', function () {
+    it('holds a part picked before payment while the customer may pay, and commits it when they do', function () {
         $order = pickedSourceUnheld(4);
+        $payBy = $order->payment->expires_at;
         $part = pickedSource($order, $this->mirpur->warehouse, quantity: 3);
 
-        expect($part->reservation->status)->toBe(StockReservationStatus::Active)
-            ->and($part->reservation->expires_at->lessThan(now()->addDay()))->toBeTrue();
+        // As long as the payment may come, and never a year.
+        expect($part->reservation->expires_at->equalTo($payBy))->toBeTrue();
+        $this->travel(16)->minutes();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'reserved' => 3]);
+
+        wholesaleOpsPayOnline($order->refresh());
+
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+        $this->travel(3)->days();
+        app(ReleaseExpiredReservations::class)->handle();
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'processing' => 3]);
+    });
+
+    it('lets a part picked before payment go when the whole line is set aside again on letting the order go on', function () {
+        // Stock blocks orders here: the line's own hold ran out before payment, so payment holds the order.
+        $order = wholesaleOpsOrder($this->account, $this->tejgaon, 4);
+        app(StockReservations::class)->release($order->items()->sole()->stockReservation, 'Ran out.');
+        pickedSource($order->refresh(), $this->mirpur->warehouse, quantity: 3);
+        expect(pickedSourceShelf($this->mirpur))->toBe(['available' => 7, 'reserved' => 3]);
+
+        $order = wholesaleOpsPayOnline($order->refresh());
+        expect($order->status)->toBe(OrderStatus::OnHold);
+
+        $this->actingAs($this->staff)->post(route('admin.orders.hold.release', $order->public_id))->assertSessionHasNoErrors();
+
+        // Set aside once, for the whole line: the part's units are on sale again.
+        expect($order->refresh()->status)->toBe(OrderStatus::Paid)
+            ->and(pickedSourceShelf($this->tejgaon))->toBe(['available' => 46, 'processing' => 4])
+            ->and(pickedSourceShelf($this->mirpur))->toBe(['available' => 10]);
     });
 
     it('takes no second hold for a part of a line its own hold still covers', function () {

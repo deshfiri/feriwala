@@ -103,11 +103,14 @@ class ResumeHeldPaidOrder
     {
         $current = OrderLineReservation::current($item);
 
-        // With stock not blocking orders, a line nothing was set aside for goes on as it is.
+        // With stock not blocking orders, a line nothing was set aside for goes on as
+        // it is, with the parts staff picked for it from warehouses, if any (2026-12-17).
         if ($current === null) {
             if ($this->enforcement->enforced()) {
                 throw new StoreOrderRefused(__('orders.hold.stock_gone', ['sku' => $item->sku]));
             }
+
+            $this->commitParts($item);
 
             return;
         }
@@ -118,6 +121,8 @@ class ResumeHeldPaidOrder
             }
 
             if ($current->status !== StockReservationStatus::Active) {
+                // The whole line is set aside again: a part picked before would hold its units twice.
+                $this->letPartsGo($item);
                 $current = $this->setAsideAgain($order, $item, $current->isPartnerSourced(), $current->kind);
             }
 
@@ -127,6 +132,27 @@ class ResumeHeldPaidOrder
                 : $this->reservations->commit($current);
         } catch (InventoryRefused|LockTimeout) {
             throw new StoreOrderRefused(__('orders.hold.stock_gone', ['sku' => $item->sku]));
+        }
+    }
+
+    /** Parts picked before payment, for a line nothing else holds: worked on now it is paid. */
+    protected function commitParts(OrderItem $item): void
+    {
+        foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
+            try {
+                $this->reservations->commit($part);
+            } catch (InventoryRefused) {
+            }
+        }
+    }
+
+    protected function letPartsGo(OrderItem $item): void
+    {
+        foreach (OrderLineReservation::waitingPartPicks($item) as $part) {
+            try {
+                $this->reservations->release($part, 'The whole line was set aside again when its order was let go on.');
+            } catch (InventoryRefused) {
+            }
         }
     }
 
