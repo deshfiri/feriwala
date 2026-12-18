@@ -20,6 +20,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -411,6 +412,48 @@ describe('what comes across', function () {
             ->and(($this->on)($old)->price?->toDecimal())->toBe('3100.00');
     });
 
+    it('never comes back once the partner deleted it on a shop since, even one the platform chose', function () {
+        $between = survivingTestWebsite($this->account, '2026-06-02', '2026-07-01');
+        $this->open->forceFill(['created_at' => CarbonImmutable::parse('2026-07-02')])->save();
+        $old = survivingTestProduct($this->closed);
+        survivingTestProduct($between, attributes: ['product_id' => $old->product_id, 'status' => WebsiteProductStatus::Selected, 'published_at' => null, 'created_by' => null])->delete();
+
+        expect($this->carry->missing($this->closed))->toHaveCount(0);
+    });
+
+    it('reaches back only past shops nobody chose a product for', function () {
+        // B took A's place, and the partner stocked it themselves before closing it.
+        $between = survivingTestWebsite($this->account, '2026-06-02', '2026-07-01');
+        survivingTestProduct($between);
+        $this->open->forceFill(['created_at' => CarbonImmutable::parse('2026-07-02'), 'replaces_website_id' => $between->id])->save();
+        survivingTestProduct($this->closed);
+
+        Queue::fake();
+        (new CarryOverReplacedWebsiteProducts($this->open->id))->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class), app(CacheFactory::class));
+
+        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, 1);
+        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, fn (CarryOverReplacedWebsiteProducts $job) => $job->closedId === $between->id);
+    });
+
+    it('queues the rest before a part\'s work, once, so a part that dies loses nothing', function () {
+        $this->open->forceFill(['replaces_website_id' => $this->closed->id])->save();
+        $rows = range(900001, 900000 + CarryOverReplacedWebsiteProducts::AT_A_TIME + 2);
+        $broken = Mockery::mock(CarryOverWebsiteProducts::class);
+        $broken->shouldReceive('handle')->andThrow(new RuntimeException('The worker was stopped.'));
+
+        Queue::fake();
+
+        foreach ([1, 2] as $try) {
+            $job = (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id, $rows))->withFakeQueueInteractions();
+            $job->job->attempts = $try;
+
+            expect(fn () => $job->handle($broken, app(WebsiteSuccession::class), app(CacheFactory::class)))->toThrow(RuntimeException::class);
+        }
+
+        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, 1);
+        Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, fn (CarryOverReplacedWebsiteProducts $next) => $next->rows === array_slice($rows, CarryOverReplacedWebsiteProducts::AT_A_TIME));
+    });
+
     it('tries a part again when a product broke, and the try again finishes it', function () {
         $this->open->forceFill(['replaces_website_id' => $this->closed->id])->save();
         $old = survivingTestProduct($this->closed);
@@ -419,7 +462,7 @@ describe('what comes across', function () {
         $this->mock(SetWebsiteProductPublication::class, fn ($mock) => $mock->shouldReceive('publish')->andThrow(new RuntimeException('The worker was stopped.')));
 
         $first = (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id))->withFakeQueueInteractions();
-        $first->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class));
+        $first->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class), app(CacheFactory::class));
 
         $first->assertReleased(CarryOverReplacedWebsiteProducts::RETRY_AFTER_SECONDS);
         expect(($this->on)($old)->status)->toBe(WebsiteProductStatus::Selected);
@@ -429,7 +472,7 @@ describe('what comes across', function () {
 
         $again = (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id))->withFakeQueueInteractions();
         $again->job->attempts = 2;
-        $again->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class));
+        $again->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class), app(CacheFactory::class));
 
         $again->assertNotReleased();
         expect(($this->on)($old)->status)->toBe(WebsiteProductStatus::Published);
@@ -445,7 +488,7 @@ describe('what comes across', function () {
         $rows = [...$gone, $first->id, $last->id];
 
         Queue::fake();
-        (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id, $rows))->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class));
+        (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id, $rows))->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class), app(CacheFactory::class));
 
         expect(($this->on)($first)->status)->toBe(WebsiteProductStatus::Published)
             ->and(($this->on)($last))->toBeNull();
@@ -453,7 +496,7 @@ describe('what comes across', function () {
         Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, 1);
         Queue::assertPushed(CarryOverReplacedWebsiteProducts::class, fn (CarryOverReplacedWebsiteProducts $next) => $next->websiteId === $this->open->id && $next->closedId === $this->closed->id && $next->rows === [$last->id]);
 
-        (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id, [$last->id]))->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class));
+        (new CarryOverReplacedWebsiteProducts($this->open->id, $this->closed->id, [$last->id]))->handle(app(CarryOverWebsiteProducts::class), app(WebsiteSuccession::class), app(CacheFactory::class));
 
         expect(($this->on)($last)->status)->toBe(WebsiteProductStatus::Published);
     });
@@ -532,6 +575,28 @@ describe('websites:stranded-products', function () {
         expect(WebsiteProduct::query()->where('website_id', $this->open->id)->published()->count())->toBe(3);
     });
 
+    it('never puts on sale what an earlier carry left for the partner to finish', function () {
+        // The new shop was given one of the three, chosen but not on sale (say, the limit).
+        survivingTestProduct($this->open, attributes: ['product_id' => $this->products[1]->product_id, 'status' => WebsiteProductStatus::Selected, 'published_at' => null, 'created_by' => null]);
+
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->closed->public_id]])
+            ->expectsOutputToContain('1 on sale, 0 for the partner to finish')
+            ->assertSuccessful();
+
+        expect(WebsiteProduct::query()->where('website_id', $this->open->id)->where('product_id', $this->products[1]->product_id)->sole()->status)
+            ->toBe(WebsiteProductStatus::Selected);
+    });
+
+    it('takes --to only where time cannot tell, and records that staff chose it', function () {
+        $elsewhere = survivingTestWebsite($this->account, '2026-08-01');
+
+        $this->artisan('websites:stranded-products', ['--apply' => true, '--closed' => [$this->closed->public_id], '--to' => $elsewhere->public_id])
+            ->expectsOutputToContain('the website in its place is '.$this->open->public_id.'; --to is only for where that is not clear. Left as it was.')
+            ->assertFailed();
+
+        expect(WebsiteProduct::query()->where('website_id', $elsewhere->id)->exists())->toBeFalse();
+    });
+
     it('puts them on the website staff name, where time cannot tell', function () {
         $this->artisan('websites:stranded-products')
             ->expectsOutputToContain('not clear: '.$this->openAllAlong->public_id)
@@ -545,6 +610,7 @@ describe('websites:stranded-products', function () {
             ->expectsOutputToContain('1 on sale, 0 for the partner to finish')
             ->assertSuccessful();
 
-        expect(WebsiteProduct::query()->where('website_id', $this->openAllAlong->id)->published()->count())->toBe(1);
+        expect(WebsiteProduct::query()->where('website_id', $this->openAllAlong->id)->published()->count())->toBe(1)
+            ->and(AuditLog::query()->where('action', 'website.products_carried_over')->where('auditable_id', $this->openAllAlong->id)->sole()->after['named_by_staff'])->toBeTrue();
     });
 });

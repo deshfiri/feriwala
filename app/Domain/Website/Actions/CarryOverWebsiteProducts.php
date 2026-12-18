@@ -4,6 +4,7 @@ namespace App\Domain\Website\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -103,6 +104,8 @@ class CarryOverWebsiteProducts
             ->whereNot(fn ($query) => $query
                 ->whereNull('created_by')
                 ->whereNull('published_at')
+                // Deleted is the partner's decision, whoever chose it.
+                ->whereNull('deleted_at')
                 ->whereIn('website_id', $shops->where('status', WebsiteStatus::Closed)->pluck('id')))
             ->pluck('product_id')
             ->flip();
@@ -114,11 +117,12 @@ class CarryOverWebsiteProducts
 
     /**
      * @param  list<int>|null  $only  the closed website's rows to carry, for a large shop done in parts; all of them when null
-     * @param  bool  $again  an earlier run was cut short: what it chose and never came to publish is finished
+     * @param  bool  $again  this part's earlier try was cut short: what it chose and never came to publish is finished
+     * @param  list<int>|null  $finish  products an earlier run left failed, to finish now
      * @param  bool  $named  staff named the website it goes to, where time cannot tell
-     * @return list<array{product: string, outcome: string, reason: string|null}>
+     * @return list<array{product: string, product_id: int, outcome: string, reason: string|null}>
      */
-    public function handle(Website $closed, Website $to, ?User $actor = null, ?array $only = null, bool $again = false, bool $named = false): array
+    public function handle(Website $closed, Website $to, ?User $actor = null, ?array $only = null, bool $again = false, ?array $finish = null, bool $named = false): array
     {
         $allowed = $named
             ? $closed->status === WebsiteStatus::Closed
@@ -133,8 +137,8 @@ class CarryOverWebsiteProducts
 
         $outcomes = [];
 
-        if ($again) {
-            foreach ($this->cutShort($closed, $to, $only) as [$old, $new]) {
+        if ($again || $finish !== null) {
+            foreach ($this->cutShort($closed, $to, $only, $again ? null : $finish) as [$old, $new]) {
                 $outcomes[] = $this->attempt($old, fn (): array => $this->publish($old, $new, $actor));
             }
         }
@@ -158,17 +162,41 @@ class CarryOverWebsiteProducts
         }
 
         if ($outcomes !== []) {
-            $this->record($closed, $to, $actor, $outcomes);
+            $this->record($closed, $to, $actor, $outcomes, $named);
         }
 
         return $outcomes;
     }
 
     /**
+     * The products the last run from this closed website to this one left
+     * failed (something broke, not a refusal), as the activity log has them.
+     *
+     * @return list<int>
+     */
+    public function failedLastTime(Website $closed, Website $to): array
+    {
+        $last = AuditLog::query()
+            ->where('action', 'website.products_carried_over')
+            ->where('auditable_type', Website::class)
+            ->where('auditable_id', $to->id)
+            ->where('before->website_id', $closed->id)
+            ->latest('id')
+            ->first();
+
+        $left = is_array($last?->after) && is_array($last->after['not_on_sale'] ?? null) ? $last->after['not_on_sale'] : [];
+
+        return array_values(array_unique(array_map(
+            fn (array $one): int => (int) $one['product_id'],
+            array_filter($left, fn (mixed $one): bool => is_array($one) && ($one['outcome'] ?? null) === self::FAILED && isset($one['product_id'])),
+        )));
+    }
+
+    /**
      * One product, on its own: one that breaks does not cost the rest.
      *
      * @param  callable(): array{0: string, 1: string|null}  $step
-     * @return array{product: string, outcome: string, reason: string|null}
+     * @return array{product: string, product_id: int, outcome: string, reason: string|null}
      */
     protected function attempt(WebsiteProduct $old, callable $step): array
     {
@@ -181,7 +209,7 @@ class CarryOverWebsiteProducts
             [$outcome, $reason] = [self::FAILED, $exception->getMessage()];
         }
 
-        return ['product' => $old->product->name, 'outcome' => $outcome, 'reason' => $reason];
+        return ['product' => $old->product->name, 'product_id' => $old->product_id, 'outcome' => $outcome, 'reason' => $reason];
     }
 
     /**
@@ -260,15 +288,17 @@ class CarryOverWebsiteProducts
      * chosen by the platform, not by a person, and never on sale since.
      *
      * @param  list<int>|null  $only
+     * @param  list<int>|null  $products  only these products, where named
      * @return list<array{0: WebsiteProduct, 1: WebsiteProduct}>
      */
-    protected function cutShort(Website $closed, Website $to, ?array $only): array
+    protected function cutShort(Website $closed, Website $to, ?array $only, ?array $products = null): array
     {
         $chosen = WebsiteProduct::query()
             ->where('website_id', $to->id)
             ->where('status', WebsiteProductStatus::Selected->value)
             ->whereNull('created_by')
             ->whereNull('published_at')
+            ->when($products !== null, fn ($query) => $query->whereIn('product_id', $products ?? []))
             ->with(['website.businessAccount', 'product'])
             ->get()
             ->keyBy('product_id');
@@ -290,9 +320,9 @@ class CarryOverWebsiteProducts
      * What came across and what did not, each with its reason, so that anyone
      * asked about it later can answer.
      *
-     * @param  list<array{product: string, outcome: string, reason: string|null}>  $outcomes
+     * @param  list<array{product: string, product_id: int, outcome: string, reason: string|null}>  $outcomes
      */
-    protected function record(Website $closed, Website $to, ?User $actor, array $outcomes): void
+    protected function record(Website $closed, Website $to, ?User $actor, array $outcomes, bool $named): void
     {
         $this->audit->handle(new AuditEntry(
             action: 'website.products_carried_over',
@@ -303,6 +333,8 @@ class CarryOverWebsiteProducts
             before: ['website_id' => $closed->id],
             after: [
                 ...array_count_values(array_column($outcomes, 'outcome')),
+                // Staff named the website, where time could not tell.
+                'named_by_staff' => $named,
                 'not_on_sale' => array_values(array_filter($outcomes, fn (array $one): bool => $one['outcome'] !== self::PUBLISHED)),
             ],
             accountId: $to->business_account_id,

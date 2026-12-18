@@ -72,10 +72,11 @@ class StrandedWebsiteProductsCommand extends Command
 
                 $now = $succession->now($closed);
                 $missing = $carry->missing($closed)->count();
+                $failed = $now === null ? 0 : count($carry->failedLastTime($closed, $now));
                 $account = $closed->businessAccount;
                 $limit = $entitlements->limit($account, PackageFeature::ProductPublishLimit);
 
-                if ($now !== null && $missing > 0) {
+                if ($now !== null && ($missing > 0 || $failed > 0)) {
                     $ready[] = $closed->public_id;
                 }
 
@@ -92,7 +93,7 @@ class StrandedWebsiteProductsCommand extends Command
                     $now === null
                         ? ($open === [] ? 'no shop' : 'not clear: '.implode(', ', $open))
                         : sprintf('%s %s (%s, opened %s)', $now->public_id, mb_strimwidth($now->name, 0, 20, '…'), $now->status->value, $now->created_at->toDateString()),
-                    $now === null ? '—' : $missing,
+                    $now === null ? '—' : $missing.($failed > 0 ? " (+{$failed} failed last time)" : ''),
                     WebsiteProduct::query()->forAccount($account)->countingTowardPublishLimit()->count().' of '.($limit ?? 'unlimited'),
                 ];
             });
@@ -145,21 +146,26 @@ class StrandedWebsiteProductsCommand extends Command
         foreach ($ids as $id) {
             /** @var Website|null $closed */
             $closed = Website::query()->where('status', WebsiteStatus::Closed->value)->where('public_id', $id)->first();
-            $now = $closed === null ? null : ($named ?? $succession->now($closed));
+            $inItsPlace = $closed === null ? null : $succession->now($closed);
+            $now = $named ?? $inItsPlace;
 
-            if ($closed === null || $now === null || $now->business_account_id !== $closed->business_account_id) {
-                $this->components->warn("{$id}: ".match (true) {
-                    $closed === null => 'no closed website with that id',
-                    $now === null => 'the partner has no open website in its place; name one with --to',
-                    default => 'that website is another account\'s',
-                }.'. Left as it was.');
+            $problem = match (true) {
+                $closed === null => 'no closed website with that id',
+                $now === null => 'the partner has no open website in its place; name one with --to',
+                $now->business_account_id !== $closed->business_account_id => 'that website is another account\'s',
+                $named !== null && $inItsPlace !== null && ! $inItsPlace->is($named) => "the website in its place is {$inItsPlace->public_id}; --to is only for where that is not clear",
+                default => null,
+            };
+
+            if ($problem !== null) {
+                $this->components->warn("{$id}: {$problem}. Left as it was.");
                 $wrong = true;
 
                 continue;
             }
 
-            // Run as the platform, so a run cut short is known by what it chose.
-            $outcomes = $carry->handle($closed, $now, null, again: true, named: $named !== null);
+            // Run as the platform; what an earlier run left failed is finished.
+            $outcomes = $carry->handle($closed, $now, null, finish: $carry->failedLastTime($closed, $now), named: $named !== null);
             $counts = array_count_values(array_column($outcomes, 'outcome'));
             $record[$id] = ['to' => $now->public_id, 'products' => $outcomes];
 
