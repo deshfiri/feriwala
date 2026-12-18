@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
+import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';
 import FoldCard from '@/components/fold-card';
 import PageHeader from '@/components/page-header';
@@ -16,6 +17,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import WebsiteIntegrationController from '@/actions/App/Http/Controllers/Erp/WebsiteIntegrationController';
 import { websiteHealthTone } from '@/lib/website';
 import { go as manageWebsiteGo } from '@/routes/websites';
+import type { Paginator } from '@/types';
 import type { WebsiteDetail } from '@/types/website';
 
 export type { CredentialRow };
@@ -61,8 +63,37 @@ type Props = {
     api_base: string;
     webhook?: WebhookRow | null;
     deliveries?: DeliveryRow[];
-    failures?: FailureRow[];
+    /** Unresolved failures, ten at a time, newest first. */
+    failures?: Paginator<FailureRow>;
 };
+
+const NO_FAILURES: Paginator<FailureRow> = {
+    data: [],
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    from: null,
+    to: null,
+    total: 0,
+};
+
+/** Another page of failures, the rest of the screen left as it is. */
+function showFailuresPage(page: number) {
+    const query = new URLSearchParams(window.location.search);
+
+    if (page > 1) {
+        query.set('failures_page', String(page));
+    } else {
+        query.delete('failures_page');
+    }
+
+    router.get(window.location.pathname, Object.fromEntries(query), {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        only: ['failures'],
+    });
+}
 
 const deliveryTones: Record<string, 'success' | 'warning' | 'danger' | 'info'> =
     {
@@ -91,7 +122,7 @@ export default function WebsiteIntegration({
     api_base: apiBase,
     webhook = null,
     deliveries = [],
-    failures = [],
+    failures = NO_FAILURES,
 }: Props) {
     const { t, locale } = useTranslation();
     const when = (value: string | null) =>
@@ -173,79 +204,92 @@ export default function WebsiteIntegration({
                 </FoldCard>
 
                 <FoldCard
-                    open={failures.length > 0}
+                    open={failures.total > 0}
                     title={t('website.integration.failures_title')}
                     description={t('website.integration.failures_hint')}
                 >
-                    {failures.length === 0 ? (
+                    {failures.total === 0 ? (
                         <p className="text-muted-foreground text-sm">
                             {t('website.integration.no_failures')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {failures.map((failure) => (
-                                <li
-                                    key={failure.id}
-                                    className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0 space-y-1 text-xs">
-                                        <div className="font-mono text-sm">
-                                            {failure.event_type}
+                        <>
+                            <ul className="divide-border divide-y">
+                                {failures.data.map((failure) => (
+                                    <li
+                                        key={failure.id}
+                                        className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                    >
+                                        <div className="min-w-0 space-y-1 text-xs">
+                                            <div className="font-mono text-sm">
+                                                {failure.event_type}
+                                            </div>
+                                            <div className="text-muted-foreground break-all">
+                                                {failure.error}
+                                            </div>
+                                            <div className="text-muted-foreground">
+                                                {t(
+                                                    'website.integration.failed_after',
+                                                    {
+                                                        attempts: String(
+                                                            failure.attempts,
+                                                        ),
+                                                        date: when(
+                                                            failure.failed_at,
+                                                        ),
+                                                    },
+                                                )}
+                                            </div>
                                         </div>
-                                        <div className="text-muted-foreground break-all">
-                                            {failure.error}
-                                        </div>
-                                        <div className="text-muted-foreground">
-                                            {t(
-                                                'website.integration.failed_after',
-                                                {
-                                                    attempts: String(
-                                                        failure.attempts,
-                                                    ),
-                                                    date: when(
-                                                        failure.failed_at,
-                                                    ),
-                                                },
-                                            )}
-                                        </div>
-                                    </div>
 
-                                    {failure.event_id && (
-                                        <Form
-                                            {...WebsiteIntegrationController.retryDelivery.form(
-                                                {
-                                                    website: website.id,
-                                                    delivery: failure.event_id,
-                                                },
-                                            )}
-                                            options={{ preserveScroll: true }}
-                                        >
-                                            {({ processing, errors }) => (
-                                                <div className="space-y-1">
-                                                    <Button
-                                                        type="submit"
-                                                        size="sm"
-                                                        disabled={processing}
-                                                    >
-                                                        {processing && (
-                                                            <Spinner />
-                                                        )}
-                                                        {t(
-                                                            'website.integration.retry',
-                                                        )}
-                                                    </Button>
-                                                    <InputError
-                                                        message={
-                                                            errors.delivery
-                                                        }
-                                                    />
-                                                </div>
-                                            )}
-                                        </Form>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                                        {failure.event_id && (
+                                            <Form
+                                                {...WebsiteIntegrationController.retryDelivery.form(
+                                                    {
+                                                        website: website.id,
+                                                        delivery:
+                                                            failure.event_id,
+                                                    },
+                                                )}
+                                                options={{
+                                                    preserveScroll: true,
+                                                }}
+                                            >
+                                                {({ processing, errors }) => (
+                                                    <div className="space-y-1">
+                                                        <Button
+                                                            type="submit"
+                                                            size="sm"
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                        >
+                                                            {processing && (
+                                                                <Spinner />
+                                                            )}
+                                                            {t(
+                                                                'website.integration.retry',
+                                                            )}
+                                                        </Button>
+                                                        <InputError
+                                                            message={
+                                                                errors.delivery
+                                                            }
+                                                        />
+                                                    </div>
+                                                )}
+                                            </Form>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <TablePagination
+                                paginator={failures}
+                                onPageChange={showFailuresPage}
+                                className="-mx-4 mt-4 -mb-4 sm:-mx-5 sm:mt-5 sm:-mb-5"
+                            />
+                        </>
                     )}
                 </FoldCard>
 

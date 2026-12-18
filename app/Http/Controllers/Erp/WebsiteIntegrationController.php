@@ -42,6 +42,9 @@ class WebsiteIntegrationController extends Controller
 {
     use ResolvesBusinessAccount;
 
+    /** Unresolved failures shown at a time. */
+    private const FAILURES_PER_PAGE = 10;
+
     public function __construct(
         protected WebsiteOverview $overview,
     ) {}
@@ -115,14 +118,17 @@ class WebsiteIntegrationController extends Controller
                 ])
                 ->all(),
 
-            // The dead-letter queue (§17.3, P5-26): what a person has to retry.
+            // The dead-letter queue (§17.3, P5-26): what a person has to
+            // retry, ten at a time — a storefront down for a week leaves
+            // thousands (2026-12-18).
             'failures' => SyncQueueFailure::query()
                 ->where('website_id', $record->id)
                 ->unresolved()
                 ->with('delivery')
                 ->latest('id')
-                ->get()
-                ->map(fn (SyncQueueFailure $failure) => [
+                ->paginate(self::FAILURES_PER_PAGE, pageName: 'failures_page')
+                ->withQueryString()
+                ->through(fn (SyncQueueFailure $failure) => [
                     'id' => $failure->public_id,
                     'event_id' => $failure->delivery?->event_id,
                     'event_type' => $failure->delivery?->event_type->value,
@@ -130,8 +136,7 @@ class WebsiteIntegrationController extends Controller
                     'attempts' => $failure->attempts,
                     'retry_count' => $failure->retry_count,
                     'failed_at' => $failure->failed_at->toIso8601String(),
-                ])
-                ->all(),
+                ]),
         ]);
     }
 

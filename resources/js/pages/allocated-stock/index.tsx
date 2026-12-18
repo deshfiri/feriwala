@@ -1,16 +1,21 @@
 import { Head } from '@inertiajs/react';
 import { PackageCheck } from 'lucide-react';
+import TablePagination from '@/components/data-table/table-pagination';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/allocated-stock';
+import type { Paginator } from '@/types';
 import type { OwnAllocationRow } from '@/types/inventory';
 
 type Props = {
-    allocations: OwnAllocationRow[];
+    /** Ten SKUs at a time. */
+    allocations: Paginator<OwnAllocationRow>;
+    /** Units held across every SKU, not only this page's. */
     total: number;
     can_trade: boolean;
 };
@@ -28,6 +33,8 @@ export default function AllocatedStockIndex({
     can_trade,
 }: Props) {
     const { t, locale } = useTranslation();
+    const { goToPage } = useTableQuery({ only: ['allocations'] });
+    const held = allocations.total > 0;
 
     return (
         <>
@@ -39,7 +46,7 @@ export default function AllocatedStockIndex({
                     description={t('inventory.allocated_stock.description')}
                 />
 
-                {!can_trade && allocations.length > 0 && (
+                {!can_trade && held && (
                     <Notice tone="warning" role="status">
                         {t('inventory.allocated_stock.cannot_trade')}
                     </Notice>
@@ -48,17 +55,15 @@ export default function AllocatedStockIndex({
                 <SectionCard
                     title={t('inventory.allocated_stock.caption')}
                     description={
-                        allocations.length > 0
+                        held
                             ? t('inventory.allocated_stock.total', {
                                   count: total,
                               })
                             : undefined
                     }
-                    contentClassName={
-                        allocations.length > 0 ? 'p-0' : undefined
-                    }
+                    contentClassName={held ? 'p-0' : undefined}
                 >
-                    {allocations.length === 0 ? (
+                    {!held ? (
                         <EmptyState
                             icon={PackageCheck}
                             title={t('inventory.allocated_stock.empty')}
@@ -67,43 +72,50 @@ export default function AllocatedStockIndex({
                             )}
                         />
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {allocations.map((row) => (
-                                <li
-                                    key={row.sku}
-                                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
-                                >
-                                    <div className="min-w-0 space-y-0.5">
-                                        <div className="truncate font-mono text-sm font-medium">
-                                            {row.sku}
+                        <>
+                            <ul className="divide-border divide-y">
+                                {allocations.data.map((row) => (
+                                    <li
+                                        key={row.sku}
+                                        className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
+                                    >
+                                        <div className="min-w-0 space-y-0.5">
+                                            <div className="truncate font-mono text-sm font-medium">
+                                                {row.sku}
+                                            </div>
+                                            <div className="text-muted-foreground truncate text-xs">
+                                                {row.product}
+                                            </div>
                                         </div>
-                                        <div className="text-muted-foreground truncate text-xs">
-                                            {row.product}
-                                        </div>
-                                    </div>
-                                    <div className="space-y-0.5 text-right">
-                                        <div className="text-sm font-semibold tabular-nums">
-                                            {row.quantity}
-                                            <span className="sr-only">
-                                                {' '}
+                                        <div className="space-y-0.5 text-right">
+                                            <div className="text-sm font-semibold tabular-nums">
+                                                {row.quantity}
+                                                <span className="sr-only">
+                                                    {' '}
+                                                    {t(
+                                                        'inventory.allocated_stock.columns.quantity',
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="text-muted-foreground text-xs">
                                                 {t(
-                                                    'inventory.allocated_stock.columns.quantity',
+                                                    'inventory.allocated_stock.columns.updated',
                                                 )}
-                                            </span>
+                                                :{' '}
+                                                {new Date(
+                                                    row.updated_at,
+                                                ).toLocaleDateString(locale)}
+                                            </div>
                                         </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {t(
-                                                'inventory.allocated_stock.columns.updated',
-                                            )}
-                                            :{' '}
-                                            {new Date(
-                                                row.updated_at,
-                                            ).toLocaleDateString(locale)}
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            <TablePagination
+                                paginator={allocations}
+                                onPageChange={goToPage}
+                            />
+                        </>
                     )}
                 </SectionCard>
             </PageContainer>
