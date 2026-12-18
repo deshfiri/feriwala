@@ -292,11 +292,11 @@ describe('the history screen', function () {
             ->assertOk()
             ->assertDontSee('01712345678', escape: false)
             ->assertInertia(fn (Assert $page) => $page
-                ->has('messages', 1)
-                ->where('messages.0.event', 'account.activated')
-                ->where('messages.0.status', 'sent')
-                ->where('messages.0.status_label', 'Sent')
-                ->where('messages.0.recipient', '017****5678'),
+                ->has('messages.data', 1)
+                ->where('messages.data.0.event', 'account.activated')
+                ->where('messages.data.0.status', 'sent')
+                ->where('messages.data.0.status_label', 'Sent')
+                ->where('messages.data.0.recipient', '017****5678'),
             );
     });
 
@@ -311,8 +311,8 @@ describe('the history screen', function () {
         $this->actingAs($this->manager)
             ->get(route('admin.sms.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('messages.0.status', 'failed')
-                ->where('messages.0.error', 'No balance.'),
+                ->where('messages.data.0.status', 'failed')
+                ->where('messages.data.0.error', 'No balance.'),
             );
     });
 });
