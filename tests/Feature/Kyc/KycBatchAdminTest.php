@@ -682,6 +682,25 @@ describe('reviewing a Partner round group by group', function () {
         expect($this->round->refresh()->status)->toBe(KycStatus::Submitted);
     });
 
+    it('shows the applicant, once approved, each step and the document they gave, as verified', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), ['verdicts' => adminBatchVerdicts($this->batch)])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.decide', $this->round), ['outcome' => 'approve'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('onboarding/kyc-history')
+                ->where('rounds.0.status', 'approved')
+                ->where('rounds.0.requirements.0.name', 'Identity')
+                // Which document proved it: the one chosen, not the step's description.
+                ->where('rounds.0.requirements.0.detail', 'Passport')
+                ->where('rounds.0.requirements.0.status', 'verified')
+                ->where('rounds.0.requirements.1.name', 'Business')
+                ->where('rounds.0.requirements.1.detail', 'TIN')
+                ->where('rounds.0.requirements.1.status', 'verified'));
+    });
+
     it('will not approve while a required item stands rejected, even though it was reviewed', function () {
         $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
             'verdicts' => [

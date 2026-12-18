@@ -874,7 +874,10 @@ function SlotField({
                 )}
             </div>
 
-            {slot.instructions && (
+            {/* A file says what it is in its name and its upload box: no
+                paragraph under it (Project Owner, 2026-12-18). A typed
+                answer keeps its hint, which says what to type. */}
+            {slot.instructions && !FILE_EVIDENCE.includes(slot.evidence) && (
                 <p className="text-muted-foreground text-xs">
                     {slot.instructions}
                 </p>

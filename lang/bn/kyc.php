@@ -278,8 +278,12 @@ return [
         'due_with_days' => 'সময়সীমা :date — :count দিন বাকি',
         'overdue' => 'এটির সময়সীমা ছিল :date।',
         'requirements' => 'যা চাওয়া হয়েছিল',
+        'verified_items' => 'যা যাচাই হয়েছে',
+        'verified_by_team' => 'আমাদের টিম যাচাই করেছে।',
+        'selfie' => 'লাইভ সেলফি',
         'feedback' => 'আমরা যা জানিয়েছি',
         'status' => [
+            'verified' => 'যাচাই হয়েছে',
             'supplied' => 'দেওয়া হয়েছে',
             'outstanding' => 'এখনো প্রয়োজন',
             'not_supplied' => 'দেওয়া হয়নি',
