@@ -35,11 +35,18 @@ export function useTraceScreens(content: RefObject<HTMLElement | null>): void {
         let timer: ReturnType<typeof setTimeout> | undefined;
         /** The address already traced, until something else is shown. */
         let done: string | null = null;
+        /**
+         * False once the screen has gone. An idle callback or the fonts'
+         * promise can still fire after that, and must then do nothing: in a
+         * test the window itself is gone by then (2026-12-19).
+         */
+        let mounted = true;
 
         const look = () => {
             const root = content.current;
 
             if (
+                !mounted ||
                 !root ||
                 document.hidden ||
                 root.hasAttribute('inert') ||
@@ -77,6 +84,10 @@ export function useTraceScreens(content: RefObject<HTMLElement | null>): void {
 
         soon();
         whenIdle(() => {
+            if (!mounted) {
+                return;
+            }
+
             void fetchShipped(panelOf(window.location.pathname));
             void bringSectionsToHand();
         });
@@ -85,6 +96,7 @@ export function useTraceScreens(content: RefObject<HTMLElement | null>): void {
         const offs = [router.on('navigate', soon), router.on('finish', soon)];
 
         return () => {
+            mounted = false;
             clearTimeout(timer);
             offs.forEach((off) => off());
         };
