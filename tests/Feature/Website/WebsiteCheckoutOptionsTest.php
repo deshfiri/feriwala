@@ -290,14 +290,16 @@ describe('the platform policy', function () {
 });
 
 describe('the banner link', function () {
-    it('stores a page on the shop or an https address, and tells the storefront', function () {
+    it('stores a page on the shop or an https address, but the storefront is sent no banner now that slides replace it', function () {
         foreach (['/products', 'https://example.com/eid-sale'] as $link) {
             $this->actingAs($this->account->owner)
                 ->put(route('websites.settings.update', $this->website->public_id), checkoutOptionsSettings(['banner_link_url' => $link]))
                 ->assertSessionHasNoErrors();
 
             expect($this->website->refresh()->banner_link_url)->toBe($link);
-            checkoutOptionsSite()->assertOk()->assertJsonPath('data.branding.banner_link_url', $link);
+            checkoutOptionsSite()->assertOk()
+                ->assertJsonPath('data.branding.banner_link_url', null)
+                ->assertJsonPath('data.branding.banner_url', null);
         }
     });
 

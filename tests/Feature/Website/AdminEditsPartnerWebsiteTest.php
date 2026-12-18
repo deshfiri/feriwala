@@ -211,7 +211,7 @@ describe('orders', function () {
 
     it('offers the link only to staff who may see orders', function () {
         $this->actingAs($this->admin)
-            ->get(route('admin.websites.show', $this->website->public_id))
+            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'domain-and-hosting']))
             ->assertInertia(fn ($page) => $page
                 ->where('can.administer', true)
                 ->where('can.view_orders', true));
@@ -220,7 +220,7 @@ describe('orders', function () {
         $viewer->givePermissionTo('website.view');
 
         $this->actingAs($viewer)
-            ->get(route('admin.websites.show', $this->website->public_id))
+            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'domain-and-hosting']))
             ->assertInertia(fn ($page) => $page
                 ->where('can.administer', false)
                 ->where('can.view_orders', false));

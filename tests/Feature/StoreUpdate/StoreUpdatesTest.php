@@ -601,7 +601,7 @@ describe('releasing a version', function () {
             ->and(AuditLog::query()->where('action', 'store_update.released')->count())->toBe(1);
 
         // The partner who chose to update by hand sees it offered.
-        $this->actingAs($manual->businessAccount->owner)->get(route('websites.show', $manual->public_id))->assertOk()
+        $this->actingAs($manual->businessAccount->owner)->get(route('websites.section', ['website' => $manual->public_id, 'section' => 'storefront-update']))->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('store_version.version', '1.1.0')->where('store_version.newest.version', '1.2.0')
                 ->where('store_version.update_available', true)->where('store_version.can_update', true)

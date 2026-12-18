@@ -10,8 +10,6 @@ import StoreVersionCard, {
     type StoreVersion,
 } from '@/components/store-version-card';
 import WebsiteDaysLeft from '@/components/website-days-left';
-import WebsiteHome from '@/components/website-home';
-import type { WebsiteFigures } from '@/components/website-home';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -37,7 +35,6 @@ type Props = {
     wallet: WebsiteWallet;
     can: { pay: boolean; manage: boolean };
     /** How the shop is doing, in a few numbers. */
-    figures?: WebsiteFigures | null;
     /** How long the domain and hosting still run. */
     time_left?: WebsiteTimeLeft;
     /** The storefront version it runs, and the newest it may take (D51). */
@@ -60,7 +57,6 @@ export default function WebsiteShow({
     website,
     wallet,
     can,
-    figures,
     time_left: timeLeft,
     store_version: storeVersion,
 }: Props) {
@@ -90,11 +86,7 @@ export default function WebsiteShow({
             >
                 <PageHeader
                     title={t(`website.menu.${section}`)}
-                    description={
-                        section === 'overview'
-                            ? undefined
-                            : t(`website.pages.${section}`)
-                    }
+                    description={t(`website.pages.${section}`)}
                 />
 
                 {website.lifecycle.suspension_reason && (
@@ -112,7 +104,8 @@ export default function WebsiteShow({
                     </Notice>
                 )}
 
-                {section === 'overview' &&
+                {/* A newer storefront version, said on every page but its own. */}
+                {section !== 'status' &&
                     storeVersion?.update_available &&
                     storeVersion.newest &&
                     !storeVersion.update?.is_open && (
@@ -130,15 +123,6 @@ export default function WebsiteShow({
                             </Link>
                         </Notice>
                     )}
-
-                {section === 'overview' && (
-                    <WebsiteHome
-                        website={website}
-                        figures={figures ?? undefined}
-                        unpaid={outstanding.length}
-                        canManage={can.manage}
-                    />
-                )}
 
                 {section === 'billing' && (
                     <>

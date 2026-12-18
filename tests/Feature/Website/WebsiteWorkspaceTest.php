@@ -18,11 +18,10 @@ beforeEach(function () {
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
 });
 
-it('opens a website with how the shop is doing', function () {
+it('opens a website on its products: there is no overview any more (owner, 2026-12-19)', function () {
     $this->actingAs($this->account->owner)
         ->get(route('websites.show', $this->website->public_id))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('figures', ['products' => 0, 'orders' => 0, 'open_orders' => 0, 'coupons' => 0]));
+        ->assertRedirect(route('websites.products.index', $this->website->public_id));
 });
 
 it('frames every page with the shop, its state and its unread messages', function (string $route) {
@@ -36,7 +35,7 @@ it('frames every page with the shop, its state and its unread messages', functio
             ->where('website.unread_messages', 0)
             ->etc());
 })->with([
-    'websites.show', 'websites.products.index', 'websites.orders.index',
+    'websites.products.index', 'websites.orders.index',
     'websites.coupons.index', 'websites.settings.edit', 'websites.messages.index', 'websites.marketing.index',
     'websites.integration.show',
 ]);
