@@ -214,11 +214,15 @@ class ActivationReviewController extends Controller
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'max:1000'],
-            // Required here, not merely checked in the action: the applicant has
-            // to be told what to fix or they resubmit the same thing.
-            'feedback' => ['required', 'string', 'max:1000'],
+            // Left empty, the applicant still reads what to do: a default
+            // message, as the reason defaults (Project Owner, 2026-12-18).
+            'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        $validated['feedback'] = filled($validated['feedback'] ?? null)
+            ? $validated['feedback']
+            : __('reasons.sent_back.kyc_resubmit');
 
         $action->handle(
             account: $account,
@@ -252,9 +256,14 @@ class ActivationReviewController extends Controller
             'sections' => ['required', 'array', 'min:1'],
             'sections.*' => ['string', Rule::in(OnboardingApplication::SECTIONS)],
             'reason' => ['required', 'string', 'max:1000'],
-            'feedback' => ['required', 'string', 'max:1000'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
         ]);
+
+        // Left empty, the partner reads a default message (Project Owner, 2026-12-18).
+        $validated['feedback'] = filled($validated['feedback'] ?? null)
+            ? $validated['feedback']
+            : __('reasons.sent_back.application');
 
         try {
             $action->handle(

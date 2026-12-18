@@ -335,16 +335,22 @@ describe('requesting corrections', function () {
             ->and($account->fresh()->approval_pending_at)->toBeNull();
     });
 
-    it('refuses with nothing for the applicant to act on', function () {
+    it('tells the applicant a default message when nothing was written', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs($this->approver)
-            ->post(route('admin.activations.request-resubmission', $account), [
-                'reason' => 'Trade licence is expired.',
-            ])
-            ->assertSessionHasErrors('feedback');
+            ->post(route('admin.activations.request-resubmission', $account))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.activations.index'));
 
-        expect($account->fresh()->status)->toBe(AccountStatus::ApprovalPending);
+        expect($account->fresh()->status)->toBe(AccountStatus::KycResubmissionRequired);
+
+        Notification::assertSentTo(
+            $account->owner,
+            KycResubmissionRequested::class,
+            fn (KycResubmissionRequested $notification) => $notification->feedback
+                === __('reasons.sent_back.kyc_resubmit'),
+        );
     });
 
     it('tells the applicant what to fix', function () {

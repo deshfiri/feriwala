@@ -136,6 +136,17 @@ test('a supplier only ever sees its own KYC round and documents', function () {
         ->assertInertia(fn (Assert $page) => $page->where('round.documents', []));
 });
 
+test('a correction sent with nothing written tells the supplier a default message', function () {
+    $supplier = supplierKycTestSubmitted();
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager))
+        ->post(route('admin.suppliers.kyc.correction.store', $supplier), ['feedback' => ''])
+        ->assertSessionHasNoErrors();
+
+    expect($supplier->refresh()->status)->toBe(SupplierStatus::CorrectionRequired)
+        ->and($supplier->kycSubmissions()->firstOrFail()->decision_note)->toBe(__('reasons.sent_back.kyc_resubmit'));
+});
+
 test('staff can request a correction, the supplier resubmits, and staff approves', function () {
     $supplier = supplierKycTestSubmitted();
     $staff = testPlatformStaff(PlatformRole::SupplierManager);
