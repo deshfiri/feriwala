@@ -63,12 +63,7 @@ const PANELS = {
 const SIZES = { table: [1440, 900], cards: [390, 844] };
 
 /** Sections a script draws differently on a phone, not only the stylesheet. */
-const DRAWN_TWICE = new Set(
-    ['admin', 'partner', 'vendor'].flatMap((panel) => [
-        `${panel}-performance`,
-        `${panel}-performance-compared`,
-    ]),
-);
+const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts']);
 
 /**
  * What opens the windows and side panels that fetch something of their own, or
@@ -99,7 +94,7 @@ const OPENED = {
         ['/admin/suppliers/create', []],
         ['/admin/delivery-settings?tab=areas', []],
     ],
-    vendor: [['/vendor/dashboard', ['30 days', 'All time']]],
+    vendor: [],
 };
 
 const press = (what) => `(() => {

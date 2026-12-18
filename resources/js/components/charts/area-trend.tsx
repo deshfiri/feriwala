@@ -8,7 +8,7 @@ import {
     linePath,
     niceTicks,
     plottableRuns,
-    seriesColor,
+    toneColor,
 } from '@/lib/chart';
 import type { ChartAxisTick, ChartSeries } from '@/types';
 
@@ -85,9 +85,6 @@ function widestLabel(labels: string[]): number {
  * picks round numbers itself, which is right for counts. The axis is as wide as
  * its longest label needs, so none is cut off at the card's edge.
  *
- * A series marked `comparison` is the period before: a dashed line in the quiet
- * ink, with no fill, drawn behind the one being read.
- *
  * On a phone it is at most 220px tall, and a finger works it the way a pointer
  * does (mobile redesign, 2026-12-15): touch the plot to read the nearest point,
  * slide sideways along it to read the others, lift to let go. Scrolling the
@@ -156,12 +153,7 @@ export default function AreaTrend({
         bottom: 26,
     };
 
-    const scales = buildScales(
-        series,
-        frame,
-        length,
-        ticks?.map((tick) => tick.value),
-    );
+    const scales = buildScales(series, frame, length);
 
     // Every series shares the x axis, so the labels come from whichever one runs
     // the full width of it.
@@ -209,6 +201,7 @@ export default function AreaTrend({
                                 y1={scales.y(tick.value)}
                                 y2={scales.y(tick.value)}
                                 stroke="var(--color-border)"
+                                strokeDasharray="3 3"
                             />
                             <text
                                 x={frame.left - 8}
@@ -262,40 +255,25 @@ export default function AreaTrend({
                         );
                     })}
 
-                    {/* The comparison first, so it lies behind. */}
-                    {[...series]
-                        .sort(
-                            (one, other) =>
-                                Number(other.comparison ?? false) -
-                                Number(one.comparison ?? false),
-                        )
-                        .map((one) =>
-                            plottableRuns(one, length).map((run, position) => (
-                                <g key={`${one.key}-${position}`}>
-                                    {!one.comparison && (
-                                        <path
-                                            d={areaPath(run, scales)}
-                                            fill={seriesColor(one)}
-                                            fillOpacity={0.1}
-                                        />
-                                    )}
-                                    <path
-                                        d={linePath(run, scales)}
-                                        fill="none"
-                                        stroke={seriesColor(one)}
-                                        strokeWidth={one.comparison ? 1.5 : 2}
-                                        strokeDasharray={
-                                            one.comparison ? '4 4' : undefined
-                                        }
-                                        strokeOpacity={
-                                            one.comparison ? 0.55 : undefined
-                                        }
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    />
-                                </g>
-                            )),
-                        )}
+                    {series.map((one) =>
+                        plottableRuns(one, length).map((run, position) => (
+                            <g key={`${one.key}-${position}`}>
+                                <path
+                                    d={areaPath(run, scales)}
+                                    fill={toneColor(one.tone)}
+                                    fillOpacity={0.12}
+                                />
+                                <path
+                                    d={linePath(run, scales)}
+                                    fill="none"
+                                    stroke={toneColor(one.tone)}
+                                    strokeWidth={2}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                />
+                            </g>
+                        )),
+                    )}
 
                     {hovered !== null && (
                         <g>
@@ -320,7 +298,7 @@ export default function AreaTrend({
                                         cx={scales.x(hovered)}
                                         cy={scales.y(point.value)}
                                         r={4}
-                                        fill={seriesColor(one)}
+                                        fill={toneColor(one.tone)}
                                         // A ring in the surface colour keeps the
                                         // dot legible where it crosses its line.
                                         stroke="var(--color-card)"
@@ -355,12 +333,8 @@ export default function AreaTrend({
                                 : [
                                       {
                                           key: one.key,
-                                          // The period before names its own
-                                          // date, as the heading is this one's.
-                                          name: one.comparison
-                                              ? point.label
-                                              : one.label,
-                                          color: seriesColor(one),
+                                          name: one.label,
+                                          color: toneColor(one.tone),
                                           value: point.formatted,
                                       },
                                   ];

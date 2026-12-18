@@ -7,12 +7,12 @@ use App\Domain\Account\Actions\ActivateAccount;
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Queries\AccountSpendSummary;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Learning\Queries\LearningLibrary;
 use App\Domain\Reporting\Data\DashboardFilters;
-use App\Domain\Reporting\Insights;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
 use App\Http\Controllers\Erp\WalletController;
@@ -48,56 +48,45 @@ class DashboardController extends Controller
 {
     use ResolvesBusinessAccount;
 
-    public function __invoke(Request $request, PartnerOverview $overview, LearningLibrary $learning): Response
+    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview, LearningLibrary $learning): Response
     {
         $account = $this->businessAccountFor($request);
 
-        // Always this business only, whatever the address asks for.
+        // The business overview below the fold: always this business only.
         $filters = DashboardFilters::forAccount($request, $account);
         $role = $request->user('web')?->accountRole();
         $viewsOrders = $role?->hasPermission(AccountPermission::ViewOrders) ?? false;
-
-        // The sentences are read off the very figures beside them, so those are
-        // worked out once for both.
-        $loaded = [];
-        $performance = function () use (&$loaded, $overview, $filters, $viewsOrders): array {
-            return $loaded['performance'] ??= $overview->performance($filters, $viewsOrders);
-        };
-        $stages = function () use (&$loaded, $overview, $filters): array {
-            return $loaded['stages'] ??= $overview->stages($filters);
-        };
-        $profit = function () use (&$loaded, $overview, $filters, $viewsOrders): array {
-            return $loaded['profit'] ??= $overview->profit($filters, $viewsOrders);
-        };
 
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),
             'standing' => $this->standing($account),
             'walletUsable' => $this->walletUsable($account),
-            'kycRequest' => $this->kycRequest($account),
-            'filters' => $filters->toArray(),
-            'websiteOptions' => $viewsOrders ? $overview->websiteOptions($account) : [],
 
             /*
-             * Everything else comes after the page, in three requests side by
-             * side, so a slow part never holds up another; inside one, a part
-             * that fails says so and leaves the rest alone.
+             * Deferred: the spend chart is below the fold and costs a second
+             * query, while the standing above it is what the page is for. The
+             * skeleton resolves in its own round trip rather than holding up
+             * the whole screen.
              */
-            'today' => Inertia::defer(fn () => $this->safely(fn () => $overview->today($filters, $viewsOrders)), 'today'),
-            'performance' => Inertia::defer(fn () => $this->safely($performance), 'performance'),
-            'stages' => Inertia::defer(fn () => $this->safely(fn () => $viewsOrders ? $stages() : []), 'performance'),
-            'profit' => Inertia::defer(fn () => $this->safely($profit), 'performance'),
-            'insights' => Inertia::defer(fn () => $this->safely(function () use ($performance, $stages, $profit, $viewsOrders): array {
-                $insights = (new Insights)->sales($performance())->margin($profit());
+            'spend' => Inertia::defer(fn () => $spend->forAccount($account)),
 
-                return ['items' => ($viewsOrders ? $insights->deliveries($stages()) : $insights)->toArray()];
-            }), 'performance'),
+            /*
+             * The whole business at a glance, like the admin's dashboard but
+             * only ever this account: one set of filters, each block loaded on
+             * its own so a slow or failing one never holds up the rest.
+             */
+            'filters' => $filters->toArray(),
+            'websiteOptions' => $viewsOrders ? $overview->websiteOptions($account) : [],
+            'kpis' => Inertia::defer(fn () => $this->safely(fn () => $overview->kpis($filters, $viewsOrders)), 'overview'),
+            'charts' => Inertia::defer(fn () => $this->safely(fn () => $overview->charts($filters, $viewsOrders)), 'overview'),
             'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
             // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
             'learning' => Inertia::defer(fn () => $this->safely(fn () => [
                 'videos' => $request->user('web') === null ? [] : $learning->dashboard($request->user('web')),
                 'url' => route('learning.index'),
-            ]), 'lists'),
+            ]), 'learning'),
+            'generatedAt' => $overview->generatedAt(),
+            'kycRequest' => $this->kycRequest($account),
         ]);
     }
 

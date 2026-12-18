@@ -5,7 +5,6 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
-use App\Domain\Billing\Queries\AccountSpendSummary;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -55,17 +54,6 @@ function dashboardSettledPayment(
         'amount' => Money::fromDecimal($amount, Currency::BDT),
         'completed_at' => now()->subMonths($monthsAgo),
     ]);
-}
-
-/**
- * What an account has paid Banij. The mobile app shows it; the web dashboard never
- * drew it, so since 2026-12-18 it is not worked out there for nothing.
- *
- * @return array<string, mixed>
- */
-function dashboardSpend(User $user): array
-{
-    return app(AccountSpendSummary::class)->forAccount($user->businessAccount);
 }
 
 describe('who reaches the dashboard at all', function () {
@@ -187,27 +175,50 @@ describe('an account holder', function () {
             'currency_code' => 'BDT',
         ]);
 
-        expect(dashboardSpend($user)['total'])->toEqual(Money::fromDecimal('6000.00', Currency::BDT));
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                // Deferred: absent from the first response by design.
+                ->missing('spend')
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('spend.total.amount', '6000.00')
+                    ->where('spend.total.currency', 'BDT'),
+                ),
+            );
     });
 
     it('keeps a month with no payments on the axis', function () {
         $user = dashboardOwner();
         dashboardSettledPayment($user->businessAccount->id, '2500.00');
 
-        // Six buckets, five of them empty. Dropping the empty ones would compress
-        // the timeline and make a gap look like a continuous run.
-        expect(dashboardSpend($user)['series'][0]['points'])->toHaveCount(6)
-            ->and(dashboardSpend($user)['months'])->toBe(6);
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    // Six buckets, five of them empty. Dropping the empty ones
+                    // would compress the timeline and make a gap look like a
+                    // continuous run.
+                    ->has('spend.series.0.points', 6)
+                    ->where('spend.months', 6),
+                ),
+            );
     });
 
     it('sends the y-axis labels already formatted as money', function () {
         $user = dashboardOwner();
         dashboardSettledPayment($user->businessAccount->id, '4000.00');
 
-        // Nothing divides by a hundred in JavaScript (§36.1, D4): the axis arrives
-        // carrying its own words.
-        expect(dashboardSpend($user)['ticks'][0])->toBe(['value' => 0, 'label' => '৳0.00'])
-            ->and(dashboardSpend($user)['series'][0]['points'][5]['formatted'])->toBe('৳4,000.00');
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    // Nothing divides by a hundred in JavaScript (§36.1, D4):
+                    // the axis arrives carrying its own words.
+                    ->where('spend.ticks.0.value', 0)
+                    ->where('spend.ticks.0.label', '৳0.00')
+                    ->where('spend.series.0.points.5.formatted', '৳4,000.00'),
+                ),
+            );
     });
 
     it('splits spend by what it was for, largest first', function () {
@@ -217,9 +228,16 @@ describe('an account holder', function () {
         dashboardSettledPayment($accountId, '1000.00', 0, PaymentPurpose::Activation);
         dashboardSettledPayment($accountId, '4000.00', 1, PaymentPurpose::PackageRenewal);
 
-        // Biggest cost read first.
-        expect(array_column(dashboardSpend($user)['breakdown'], 'key'))->toBe(['package_renewal', 'activation'])
-            ->and(dashboardSpend($user)['breakdown'][0]['value'])->toBe(400000);
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    // Biggest cost read first.
+                    ->where('spend.breakdown.0.key', 'package_renewal')
+                    ->where('spend.breakdown.0.value', 400000)
+                    ->where('spend.breakdown.1.key', 'activation'),
+                ),
+            );
     });
 
     it('never sees another account\'s spend', function () {
@@ -231,16 +249,26 @@ describe('an account holder', function () {
         // Self-scoped by construction (§31.3): the account comes from the
         // signed-in person's membership, so there is no parameter to tamper
         // with — but the figure is worth pinning down anyway.
-        expect(dashboardSpend($mine)['total'])->toEqual(Money::zero(Currency::BDT));
+        $this->actingAs($mine)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('spend.total.amount', '0.00'),
+                ),
+            );
     });
 
     it('leaves an account with no payments an empty chart rather than a broken one', function () {
-        $spend = dashboardSpend(dashboardOwner());
-
-        expect($spend['total'])->toEqual(Money::zero(Currency::BDT))
-            ->and($spend['breakdown'])->toBe([])
-            // One tick at zero: an axis, not an empty array the chart would have
-            // to guess a scale from.
-            ->and($spend['ticks'])->toHaveCount(1);
+        $this->actingAs(dashboardOwner())
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('spend.total.amount', '0.00')
+                    ->where('spend.breakdown', [])
+                    // One tick at zero: an axis, not an empty array the chart
+                    // would have to guess a scale from.
+                    ->has('spend.ticks', 1),
+                ),
+            );
     });
 });

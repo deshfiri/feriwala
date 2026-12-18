@@ -24,7 +24,7 @@ it('redirects a guest to the login page', function () {
     $this->get(route('admin.dashboard'))->assertRedirect(route('admin.login'));
 });
 
-it('counts only the KYC submissions still awaiting a decision, and mirrors it in the attention total', function () {
+it('counts only the KYC submissions still awaiting a decision, and mirrors it in the attention total and breakdown', function () {
     $account = testBusinessAccount(AccountStatus::KycPending);
 
     KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Submitted, 'round' => 1]);
@@ -41,6 +41,8 @@ it('counts only the KYC submissions still awaiting a decision, and mirrors it in
             ->where('cards.0.key', 'kyc')
             ->where('cards.0.value', 2)
             ->where('attention', 2)
+            ->where('breakdown.0.key', 'kyc')
+            ->where('breakdown.0.value', 2)
             // A KYC manager holds no order.view, so there is no orders series --
             // but KYC is a queue they can open, so they do get the submissions
             // series, counting the three KYC rows that arrived today.
@@ -50,7 +52,7 @@ it('counts only the KYC submissions still awaiting a decision, and mirrors it in
         );
 });
 
-it('shows no card and no attention for a permission the staff member does not hold', function () {
+it('shows no card, no attention and no breakdown for a permission the staff member does not hold', function () {
     $staff = testPlatformStaff(PlatformRole::SmsManager);
 
     $this->actingAs($staff)
@@ -60,6 +62,7 @@ it('shows no card and no attention for a permission the staff member does not ho
             ->component('admin/dashboard')
             ->where('cards', [])
             ->where('attention', 0)
+            ->where('breakdown', [])
             ->where('trend', null),
         );
 });
@@ -91,6 +94,7 @@ it('shows every card and the trend to a super admin', function () {
             // operational ones (processing orders, stuck orders, low stock,
             // reconciliation, failed store updates, unassigned tickets, failed jobs).
             ->has('cards', 19)
+            ->has('breakdown', 19)
             ->has('trend', 2)
             ->where('trend.0.key', 'orders')
             ->where('trend.1.key', 'submissions')
