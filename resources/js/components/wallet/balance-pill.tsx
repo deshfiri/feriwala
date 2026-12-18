@@ -34,11 +34,9 @@ export const BALANCE_SKELETON_MS = 600;
  * page changes. It stays while a pointer or the focus is on it, so "Details" is
  * never taken away from under a finger.
  *
- * `compact` is for the top bar: below `xl`, where the bar has no room for the
- * words, it is the round mark alone, and pressed it grows inside the bar
- * itself, from its right edge over the icons beside it (owner, 2026-12-18: no
- * box floating under the bar). The panels leave it off phones altogether. A
- * press anywhere else closes it.
+ * It is shown only where the bar has room for its words: the panels leave it
+ * off below `xl` (owner, 2026-12-18: on a small device "no need"). A press
+ * anywhere else closes it.
  *
  * It is the first design (owner: "previous was good"): the pill opens on a
  * skeleton, then the amount, then "Details". Only its pace changed: each step
@@ -50,14 +48,12 @@ export const BALANCE_SKELETON_MS = 600;
 export default function BalancePill({
     url,
     details,
-    compact = false,
     className,
 }: {
     /** Where the balance is asked for; it answers `{ usable: Money }`. */
     url: string;
     /** The wallet page. */
     details: NonNullable<InertiaLinkProps['href']>;
-    compact?: boolean;
     className?: string;
 }) {
     const { t } = useTranslation();
@@ -203,8 +199,7 @@ export default function BalancePill({
     return (
         <div
             ref={box}
-            // Below `xl` the open pill is placed against the header bar itself.
-            className={cn('relative', compact && 'max-xl:static', className)}
+            className={cn('relative', className)}
             data-test="balance-pill"
         >
             <button
@@ -214,11 +209,8 @@ export default function BalancePill({
                 className={cn(
                     surface,
                     'hover:border-brand-border hover:bg-brand-subtle/40 focus-visible:ring-ring/50 group gap-2 p-1 pe-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                    compact && 'max-xl:pe-1',
-                    // Open, it gives way to the pill that grew from it: below
-                    // `xl` it keeps its room, so nothing in the bar moves.
-                    state !== 'hidden' &&
-                        (compact ? 'max-xl:invisible xl:hidden' : 'hidden'),
+                    // Open, the amount takes its place.
+                    state !== 'hidden' && 'hidden',
                     returned &&
                         'animate-in fade-in-0 ease-settle duration-[350ms] motion-reduce:animate-none',
                 )}
@@ -229,12 +221,7 @@ export default function BalancePill({
                 >
                     <Pointer className="size-4 transition-transform group-active:scale-90" />
                 </span>
-                <span
-                    className={cn(
-                        'text-sm font-semibold whitespace-nowrap',
-                        compact && 'max-xl:sr-only',
-                    )}
-                >
+                <span className="text-sm font-semibold whitespace-nowrap">
                     {t('header.wallet.check')}
                 </span>
             </button>
@@ -256,10 +243,6 @@ export default function BalancePill({
                         open
                             ? 'animate-in fade-in-0 ease-settle duration-[450ms]'
                             : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-[350ms]',
-                        // Inside the bar, at its right edge (its own padding),
-                        // centred on the bar below the phone's status area.
-                        compact &&
-                            'max-xl:absolute max-xl:end-3 max-xl:bottom-[calc((var(--header-height)-2.25rem)/2)] max-xl:z-50 max-xl:shadow-md sm:max-xl:end-5 lg:max-xl:end-4',
                     )}
                 >
                     <span className="sr-only">{t('header.wallet.label')}</span>
