@@ -208,6 +208,19 @@ it('shows a vendor their own sales over the period, never a stranger\'s or a can
                 ->where('sales.earnings.value.amount', $rate->multipliedBy(3)->toDecimal())));
 });
 
+it('greets a vendor by first name and the time of day, open for business or not', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 09:30:00'));
+
+    foreach ([Supplier::factory()->create(['contact_person_name' => 'Rahim Uddin']), Supplier::factory()->draft()->create(['contact_person_name' => 'Rahim Uddin'])] as $supplier) {
+        $this->actingAs($supplier, 'supplier')
+            ->get(route('supplier.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('greeting.name', 'Rahim')
+                ->where('greeting.period', 'morning'));
+    }
+});
+
 it('sends no sales or period to a vendor who is not open for business yet', function () {
     $this->actingAs(Supplier::factory()->draft()->create(), 'supplier')
         ->get(route('supplier.dashboard'))

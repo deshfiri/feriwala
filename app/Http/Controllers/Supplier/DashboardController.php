@@ -47,6 +47,7 @@ class DashboardController extends Controller
         $supplier = $request->user('supplier');
 
         $page = [
+            'greeting' => $this->greeting($supplier),
             'status' => $supplier->status,
             'statusLabel' => $supplier->status->label(),
             'isOperational' => $supplier->isOperational(),
@@ -63,6 +64,26 @@ class DashboardController extends Controller
         }
 
         return Inertia::render('supplier/dashboard', $page);
+    }
+
+    /**
+     * The greeting at the top, as the Partner and Admin dashboards greet: the
+     * contact person's first name and the time of day in Dhaka.
+     *
+     * @return array{name: string, period: string}
+     */
+    protected function greeting(Supplier $supplier): array
+    {
+        $hour = (int) now()->format('G');
+
+        return [
+            'name' => explode(' ', trim((string) $supplier->contact_person_name))[0],
+            'period' => match (true) {
+                $hour < 12 => 'morning',
+                $hour < 17 => 'afternoon',
+                default => 'evening',
+            },
+        ];
     }
 
     /**

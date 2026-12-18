@@ -129,6 +129,8 @@ return [
 
     'dashboard' => [
         'title' => 'Vendor dashboard',
+        'subtitle' => 'Here is how your business is doing.',
+        'subtitle_pending' => 'Here is where your application stands.',
         'sales' => [
             'title' => 'Your sales',
             'metrics' => [

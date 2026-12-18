@@ -163,7 +163,6 @@ return [
         ],
         'reasons' => [
             'net_profit' => 'Banij records no operating expenses or product cost for every sale, so net profit cannot be calculated reliably.',
-            'no_orders' => 'No orders in this period.',
             'ledger_check' => 'The nightly ledger check does not store its result yet.',
             'courier_settlements' => 'Courier COD remittances are not recorded in Banij yet.',
             'purchase_orders' => 'Banij has no purchase orders yet.',
@@ -258,9 +257,6 @@ return [
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',
         'basis' => 'All amounts in BDT. Sales exclude delivery fees and tax. "In this period" figures follow the date filter; the rest are as of now.',
-        'reasons' => [
-            'no_profit' => 'No profit was credited in this period.',
-        ],
         'metrics' => [
             'sales_placed' => 'Sales (orders placed)',
             'sales_delivered' => 'Sales (orders delivered)',

@@ -38,6 +38,7 @@ import {
 } from '@/components/admin-dashboard/overview-blocks';
 import AreaTrend from '@/components/charts/area-trend';
 import RadialBreakdown from '@/components/charts/radial-breakdown';
+import GreetingCard from '@/components/dashboard/greeting-card';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -180,20 +181,16 @@ export default function AdminDashboard({
             <Head title={t('dashboard.admin.title')} />
 
             <PageContainer>
-                <section className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-6">
-                    <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
-                        {t(`dashboard.greeting.${greeting.period}`, {
-                            name: greeting.name,
-                        })}
-                    </h1>
-                    <p className="text-muted-foreground mt-1.5 text-sm text-balance">
-                        {attention > 0
+                <GreetingCard
+                    greeting={greeting}
+                    subtitle={
+                        attention > 0
                             ? t('dashboard.admin.hero.attention', {
                                   count: attention,
                               })
-                            : t('dashboard.admin.hero.clear')}
-                    </p>
-                </section>
+                            : t('dashboard.admin.hero.clear')
+                    }
+                />
 
                 <DashboardSection title={t('dashboard.admin.action_required')}>
                     {cards.length === 0 ? (
