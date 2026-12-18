@@ -194,11 +194,32 @@ describe('the dashboard filters', () => {
         ).toBeTruthy();
     });
 
-    it('goes back to the overall view of its own dashboard', () => {
-        bar();
+    it('clears a chosen website with its ×, and has no Reset beside it', () => {
+        render(
+            <DashboardFilterBar
+                filters={{
+                    ...filters,
+                    partner: null,
+                    website: { value: 'W1', label: 'Karim Shop' },
+                }}
+                partners={[]}
+                websites={[{ value: 'W1', label: 'Karim Shop' }]}
+                url="/dashboard"
+            />,
+        );
 
-        press('dashboard.admin.filters.reset');
+        expect(
+            screen.queryByRole('button', {
+                name: 'dashboard.admin.filters.reset',
+            }),
+        ).toBeNull();
 
-        expect(get).toHaveBeenCalledWith('/dashboard', {}, expect.anything());
+        press('dashboard.admin.filters.clear_website');
+
+        expect(get).toHaveBeenCalledWith(
+            '/dashboard',
+            { period: 'last_7_days' },
+            expect.anything(),
+        );
     });
 });
