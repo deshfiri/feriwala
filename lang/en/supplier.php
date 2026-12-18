@@ -131,7 +131,6 @@ return [
         'title' => 'Vendor dashboard',
         'sales' => [
             'title' => 'Your sales',
-            'description' => 'Every card follows the period you choose.',
             'metrics' => [
                 'sales' => 'Sales (orders placed)',
                 'orders' => 'Orders',

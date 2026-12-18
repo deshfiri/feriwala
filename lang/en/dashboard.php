@@ -93,7 +93,6 @@ return [
         'unavailable' => 'Not available',
         'widget_error' => 'This part of the dashboard could not be loaded. The rest is unaffected; try again shortly.',
         'previous' => 'Previous period: :value',
-        'yesterday' => 'Yesterday by this time: :value',
         'change_yesterday' => [
             'up' => 'Up :percent% on yesterday',
             'down' => 'Down :percent% on yesterday',
@@ -101,16 +100,15 @@ return [
         ],
         'today' => [
             'title' => 'Today',
-            'description' => 'So far today, compared with yesterday by this time.',
         ],
         'rate_of' => ':numerator of :denominator',
         'system' => 'System',
         'generated' => 'Figures as of :at.',
         'basis' => 'All amounts in BDT. GMV excludes delivery fees and tax; Banij revenue is gross (fees plus margins, before costs). "Period" figures follow the date filter; the rest are current.',
         'change' => [
-            'up' => 'Up :percent% on the previous period',
-            'down' => 'Down :percent% on the previous period',
-            'flat' => 'No change on the previous period',
+            'up' => 'Up :percent%',
+            'down' => 'Down :percent%',
+            'flat' => 'No change',
         ],
         'filters' => [
             'title' => 'Dashboard filters',
@@ -266,11 +264,11 @@ return [
         'subtitle' => 'Here is how your business is doing.',
         'today' => [
             'title' => 'Today',
-            'description' => 'So far today, compared with yesterday by this time.',
         ],
         'overview' => 'Your business at a glance',
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',
+        'more_figures' => 'More figures',
         'basis' => 'All amounts in BDT. Sales exclude delivery fees and tax. "In this period" figures follow the date filter; the rest are as of now.',
         'metrics' => [
             'sales_placed' => 'Sales (orders placed)',
@@ -278,9 +276,9 @@ return [
             'orders' => 'Orders placed',
             'profit_released' => 'Profit credited to your wallet',
             'average_order' => 'Average order value',
-            'profit_holding' => 'Profit awaiting payment (now)',
-            'customers' => 'Registered customers (now)',
-            'live_websites' => 'Live websites (now)',
+            'profit_holding' => 'Profit awaiting payment',
+            'customers' => 'Registered customers',
+            'live_websites' => 'Live websites',
         ],
     ],
 

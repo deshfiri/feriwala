@@ -58,15 +58,12 @@ export default function MetricCard({
             tone={tone}
             size={size}
             className={className}
+            // Against yesterday the badge says it all; no second line of
+            // small print under it (2026-12-18).
             hint={
                 hint ??
-                (metric.previous
-                    ? t(
-                          against === 'yesterday'
-                              ? 'dashboard.admin.yesterday'
-                              : 'dashboard.admin.previous',
-                          { value: metric.previous },
-                      )
+                (metric.previous && against === 'previous'
+                    ? t('dashboard.admin.previous', { value: metric.previous })
                     : undefined)
             }
             change={
