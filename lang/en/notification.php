@@ -206,6 +206,11 @@ return [
             'description' => 'Open the website to see where it stands and what it is waiting for.',
         ],
 
+        'website.needs_attention' => [
+            'title' => 'A partner website needs attention',
+            'description' => 'Its storefront cannot be reached, is not receiving updates, or a domain or hosting term is ending. Open the website to see which.',
+        ],
+
         'website.renewal_due' => [
             'title' => 'A website renewal is due',
             'description' => 'A domain or hosting term is running out. Contact Banij to renew it and keep the shop reachable.',

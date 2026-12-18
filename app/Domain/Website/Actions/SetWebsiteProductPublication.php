@@ -63,7 +63,7 @@ class SetWebsiteProductPublication
      * @throws WebsiteRefused
      * @throws LockTimeout
      */
-    public function publish(WebsiteProduct $selection, User $actor): WebsiteProduct
+    public function publish(WebsiteProduct $selection, ?User $actor): WebsiteProduct
     {
         $selection->loadMissing(['website.businessAccount', 'product']);
         $website = $selection->website;
@@ -109,9 +109,8 @@ class SetWebsiteProductPublication
 
                 $current = WebsiteProduct::query()
                     ->forAccount($account)
-                    ->published()
-                    // A product in the trash does not use up the limit.
-                    ->withLiveProduct()
+                    // Neither a product in the trash nor a closed website uses up the limit.
+                    ->countingTowardPublishLimit()
                     ->whereKeyNot($selection->id)
                     ->count();
 
@@ -165,11 +164,12 @@ class SetWebsiteProductPublication
         return $selection;
     }
 
-    protected function record(WebsiteProduct $selection, User $actor, string $action): void
+    protected function record(WebsiteProduct $selection, ?User $actor, string $action): void
     {
         $this->audit->handle(new AuditEntry(
             action: $action,
-            actorId: $actor->id,
+            actorId: $actor?->id,
+            actorType: $actor === null ? 'system' : 'user',
             auditableType: WebsiteProduct::class,
             auditableId: $selection->id,
             after: ['status' => $selection->status->value],

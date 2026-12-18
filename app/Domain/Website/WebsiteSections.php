@@ -16,6 +16,16 @@ final class WebsiteSections
         'storefront-update' => 'status',
     ];
 
+    /**
+     * The parts of the website's page as staff see it, beside its overview
+     * (2026-12-18): address word => part.
+     */
+    public const ADMIN = [
+        'domain-and-hosting' => 'billing',
+        'store-connection' => 'setup',
+        'status-and-history' => 'history',
+    ];
+
     /** The settings page's parts, each its own address word. */
     public const SETTINGS = ['design', 'home', 'details', 'social', 'notifications', 'checkout'];
 

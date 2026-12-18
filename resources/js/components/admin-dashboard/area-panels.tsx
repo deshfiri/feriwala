@@ -59,6 +59,7 @@ export const LAYOUT: Record<string, Row[]> = {
         { field: 'profit_holding' },
         { field: 'outstanding_sms' },
         { field: 'outstanding_receivables' },
+        { field: 'owed_by_partners' },
         { field: 'withdrawals_open' },
         { field: 'profit_released', period: true },
         { field: 'deposits', period: true },

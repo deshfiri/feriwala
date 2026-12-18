@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Storefront\V1\ReturnController;
 use App\Http\Controllers\Api\Storefront\V1\SiteController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController;
 use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
+use App\Http\Controllers\Api\Storefront\V1\WebhookSecretController;
 use App\Http\Controllers\Api\StoreReleaseController;
 use Illuminate\Support\Facades\Route;
 
@@ -56,6 +57,12 @@ Route::prefix('storefront/v1')
             Route::get('connection', ConnectionController::class)
                 ->middleware('storefront.rate:other')
                 ->name('connection');
+            // The webhook's address and signing secret, so a store holding the
+            // wrong one, or none, heals itself (D85, additive).
+            // Only a store's full credential: one that may read orders.
+            Route::get('webhook', WebhookSecretController::class)
+                ->middleware(['storefront.rate:other', 'storefront.scope:orders:read'])
+                ->name('webhook');
 
             // The storefront's own updates (D49, additive). Every store may ask:
             // what it gets is only ever what Banij means it to have.

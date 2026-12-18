@@ -5,7 +5,10 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Integrations\Store\Exceptions\StorePlatformException;
@@ -83,6 +86,8 @@ class ManageWebhookEndpoint
             $endpoint->forceFill(['url' => $url, 'is_active' => true])->save();
         }
 
+        $this->clearProblem($website->id);
+
         $this->record($website, $actor, 'website.webhook_configured', ['url' => $url]);
 
         return ['endpoint' => $endpoint, 'secret' => $secret];
@@ -124,7 +129,12 @@ class ManageWebhookEndpoint
             'secret' => $secret,
             'secret_hint' => substr($secret, -4),
             'rotated_at' => CarbonImmutable::now(),
+            // A new pair: what was known about the store and the old one starts over.
+            'store_on_previous_secret_since' => null,
+            'current_secret_tried_at' => null,
         ])->save();
+
+        $this->clearProblem($endpoint->website_id);
 
         $endpoint->loadMissing('website');
 
@@ -135,9 +145,47 @@ class ManageWebhookEndpoint
         return $secret;
     }
 
+    /**
+     * Stop signing with the previous secret at once (D85): for a secret that
+     * leaked. A store still on it refuses updates until it has the new one.
+     */
+    public function retirePrevious(WebsiteWebhookEndpoint $endpoint, User $actor): void
+    {
+        $endpoint->forceFill([
+            'previous_secret' => null,
+            'previous_secret_expires_at' => null,
+            'store_on_previous_secret_since' => null,
+            'current_secret_tried_at' => null,
+        ])->save();
+
+        $endpoint->loadMissing('website');
+
+        $this->record($endpoint->website, $actor, 'website.webhook_previous_secret_retired', []);
+    }
+
+    /** What was known to be wrong with the webhook no longer holds. */
+    protected function clearProblem(int $websiteId): void
+    {
+        Website::query()->whereKey($websiteId)->update([
+            'connection_problem' => null, 'connection_problem_since' => null, 'connection_problem_detail' => null,
+        ]);
+    }
+
     public function disable(WebsiteWebhookEndpoint $endpoint, User $actor): void
     {
+        $this->clearProblem($endpoint->website_id);
+
+        // Nothing is sent now, so nothing is judged from sending (D85).
+        Website::query()->whereKey($endpoint->website_id)->update(['connection_health' => WebsiteConnectionHealth::Unknown->value]);
+
         $endpoint->forceFill(['is_active' => false])->save();
+
+        // What was waiting can no longer be sent: closed, not left retrying
+        // into a failure a person is asked about (D85).
+        WebhookDelivery::query()
+            ->where('website_id', $endpoint->website_id)
+            ->whereIn('state', [WebhookDeliveryState::Pending->value, WebhookDeliveryState::Retrying->value])
+            ->update(['state' => WebhookDeliveryState::Failed->value, 'next_retry_at' => null, 'last_error' => 'The webhook was switched off.']);
         $endpoint->loadMissing('website');
 
         $this->record($endpoint->website, $actor, 'website.webhook_disabled', []);

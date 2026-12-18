@@ -1,0 +1,55 @@
+name: failed-jobs-website-notice
+
+# Actions → failed-jobs-website-notice → Run workflow. Waits for approval in
+# the `production` environment, then lists the failed jobs left by the website
+# notice that was stored twice (WebsiteNeedsAttention failing on
+# notifications_pkey, fixed in #186). With "remove" set to yes it CHANGES DATA:
+# it deletes exactly those failed-job records, so System health stops counting
+# them. Nothing else is touched: other failed jobs, the bell rows and the
+# emails stay as they are. Retrying them would do nothing, each row exists.
+on:
+  workflow_dispatch:
+    inputs:
+      remove:
+        description: Remove them (yes), or only list them (no)
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: List, and remove when asked
+        env:
+          REMOVE: ${{ inputs.remove }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          case "$REMOVE" in
+            yes) remove=true ;;
+            no) remove=false ;;
+            *) echo "remove must be yes or no"; exit 1 ;;
+          esac
+          code='$jobs = fn () => DB::table("failed_jobs")->where("payload", "like", "%WebsiteNeedsAttention%")->where("exception", "like", "%notifications_pkey%"); foreach ($jobs()->orderBy("failed_at")->get(["uuid", "failed_at"]) as $job) { echo $job->failed_at, "  ", $job->uuid, PHP_EOL; } $found = $jobs()->count(); echo "Website notice failures: ", $found, PHP_EOL, "Other failed jobs, kept: ", DB::table("failed_jobs")->count() - $found, PHP_EOL; if ('"$remove"') { echo "Removed: ", $jobs()->delete(), PHP_EOL; } else { echo "Listed only; run again with remove = yes to remove them.", PHP_EOL; }'
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan tinker --no-ansi --execute=$(printf '%q' "$code")"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
