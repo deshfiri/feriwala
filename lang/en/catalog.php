@@ -456,7 +456,7 @@ return [
         'each' => ':amount each',
         'order_quantity' => 'Order quantity',
         'order_between' => 'Between :min and :max units in one order',
-        'order_at_least' => 'At least :min units in one order',
+        'order_at_least' => '{1} At least 1 unit in one order|[2,*] At least :min units in one order',
         'selling_guidance' => 'Selling price guidance',
         'suggested' => 'Suggested',
         'minimum' => 'Minimum',

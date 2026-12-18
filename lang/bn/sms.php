@@ -149,6 +149,11 @@ return [
         'status' => 'অবস্থা',
         'segments' => ':count সেগমেন্ট|:count সেগমেন্ট',
         'attempts' => ':count বার চেষ্টা|:count বার চেষ্টা',
+        'search' => 'নম্বর দিয়ে খুঁজুন',
+        'all_statuses' => 'সব অবস্থা',
+        'no_matches' => 'মিলে যাওয়া কোনো বার্তা নেই।',
+        'sent_at' => 'পাঠানো হয়েছে',
+        'details' => 'বিস্তারিত',
     ],
 
     'storefront_verification' => [
