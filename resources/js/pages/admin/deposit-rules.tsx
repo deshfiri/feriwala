@@ -8,6 +8,7 @@ import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -509,42 +510,49 @@ export default function AdminDepositRules({
                             {t('wallet.rules.history_empty')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {history.map((entry) => (
-                                <li
-                                    key={entry.id}
-                                    className="flex flex-wrap items-baseline justify-between gap-2 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="text-sm">
-                                            {t(
-                                                `wallet.rules.history_action.${entry.action}`,
-                                            )}
-                                            {entry.actor !== null &&
-                                                ` · ${entry.actor}`}
-                                        </div>
-                                        {entry.reason !== null && (
-                                            <div className="text-muted-foreground text-xs">
-                                                {entry.reason}
+                        <PagedList items={history} pageKey="history_page" bleed>
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((entry) => (
+                                        <li
+                                            key={entry.id}
+                                            className="flex flex-wrap items-baseline justify-between gap-2 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="text-sm">
+                                                    {t(
+                                                        `wallet.rules.history_action.${entry.action}`,
+                                                    )}
+                                                    {entry.actor !== null &&
+                                                        ` · ${entry.actor}`}
+                                                </div>
+                                                {entry.reason !== null && (
+                                                    <div className="text-muted-foreground text-xs">
+                                                        {entry.reason}
+                                                    </div>
+                                                )}
                                             </div>
-                                        )}
-                                    </div>
 
-                                    {/* Under the change on a phone,
+                                            {/* Under the change on a phone,
                                         where the two do not fit a line. */}
-                                    <div className="text-muted-foreground text-end text-xs max-sm:w-full max-sm:text-start">
-                                        <div>{date(entry.at)}</div>
-                                        <div>
-                                            {t('wallet.rules.effective', {
-                                                date: date(
-                                                    entry.effective_from,
-                                                ),
-                                            })}
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                                            <div className="text-muted-foreground text-end text-xs max-sm:w-full max-sm:text-start">
+                                                <div>{date(entry.at)}</div>
+                                                <div>
+                                                    {t(
+                                                        'wallet.rules.effective',
+                                                        {
+                                                            date: date(
+                                                                entry.effective_from,
+                                                            ),
+                                                        },
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
             </PageContainer>

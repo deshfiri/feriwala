@@ -9,6 +9,7 @@ use App\Domain\Website\Models\TrackedEvent;
 use App\Domain\Website\Models\WebsiteTrackingIntegration;
 use App\Domain\Website\Tracking\Actions\RetryTrackingEvents;
 use App\Http\Controllers\Controller;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,9 @@ use Inertia\Response;
  */
 class TrackingMonitorController extends Controller
 {
+    /** Integrations shown at a time. */
+    private const INTEGRATIONS_PER_PAGE = 10;
+
     public function index(Request $request): Response
     {
         Gate::authorize($this->ability());
@@ -36,15 +40,28 @@ class TrackingMonitorController extends Controller
             ->groupBy('platform', 'status')
             ->get();
 
+        $search = mb_substr(trim($request->string('search')->toString()), 0, 100);
+        $term = '%'.addcslashes($search, '%_\\').'%';
+
+        /*
+         * Ten at a time, narrowed by the shop's name or address (2026-12-18:
+         * it was one table of up to five hundred rows).
+         */
         $integrations = WebsiteTrackingIntegration::query()
             ->with('website:id,public_id,name,subdomain,domain')
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('website', fn (Builder $website) => $website->where(fn (Builder $match) => $match
+                ->where('name', 'ilike', $term)
+                ->orWhere('subdomain', 'ilike', $term)
+                ->orWhere('domain', 'ilike', $term))))
             ->orderByDesc('is_enabled')
             ->orderBy('website_id')
-            ->limit(500)
-            ->get();
+            ->orderBy('id')
+            ->paginate(self::INTEGRATIONS_PER_PAGE)
+            ->withQueryString();
 
         $failedByIntegration = TrackedEvent::query()
             ->where('status', TrackedEvent::FAILED)
+            ->whereIn('integration_id', $integrations->getCollection()->modelKeys())
             ->selectRaw('integration_id, count(*) as total')
             ->groupBy('integration_id')
             ->pluck('total', 'integration_id');
@@ -57,7 +74,7 @@ class TrackingMonitorController extends Controller
                 'duplicates' => (int) $row->getAttribute('duplicates'),
             ])->values()->all(),
             'pending_queue' => TrackedEvent::query()->where('status', TrackedEvent::PENDING)->count(),
-            'integrations' => $integrations->map(fn (WebsiteTrackingIntegration $integration) => [
+            'integrations' => $integrations->through(fn (WebsiteTrackingIntegration $integration) => [
                 'id' => $integration->public_id,
                 'platform' => $integration->platform->value,
                 'website' => ['id' => $integration->website->public_id, 'name' => $integration->website->name, 'host' => $integration->website->host()],
@@ -70,7 +87,8 @@ class TrackingMonitorController extends Controller
                 'failed' => (int) ($failedByIntegration[$integration->id] ?? 0),
                 'feed_last_fetched_at' => $integration->feed_last_fetched_at?->toIso8601String(),
                 'feed_item_count' => $integration->feed_item_count,
-            ])->all(),
+            ]),
+            'integration_search' => $search,
             'recent_errors' => TrackedEvent::query()
                 ->with('website:id,public_id,name')
                 ->where('status', TrackedEvent::FAILED)
