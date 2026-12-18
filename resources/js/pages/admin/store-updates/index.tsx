@@ -2,9 +2,15 @@ import { Head, router } from '@inertiajs/react';
 import {
     ArrowUpCircle,
     CheckCircle2,
+    Loader2,
     MonitorSmartphone,
+    Pause,
+    Play,
     PowerOff,
+    RotateCw,
+    Square,
     Store,
+    Undo2,
     Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -27,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import {
     autoUpdate,
     change,
@@ -251,6 +258,8 @@ export default function StoreUpdates(props: Props) {
 
                 <Stores {...props} />
 
+                <RecentSendings rollouts={rollouts} canManage={can.manage} />
+
                 {props.releases.length > 0 && (
                     <Versions
                         releases={props.releases}
@@ -389,6 +398,9 @@ function NewestVersion({
     );
 }
 
+/** How many recent updates and versions show before "Show all". */
+const FIRST = 5;
+
 function Sendings({
     rollouts,
     canManage,
@@ -397,151 +409,256 @@ function Sendings({
     canManage: boolean;
 }) {
     const { t } = useTranslation();
-
     return (
-        <SectionCard title={t('store_updates.sendings')}>
-            <div className="space-y-4">
-                {rollouts.open.length === 0 ? (
-                    <p className="text-muted-foreground text-sm">
-                        {t('store_updates.no_sendings')}
-                    </p>
-                ) : (
-                    <ul className="space-y-3">
-                        {rollouts.open.map((rollout) => (
-                            <li key={rollout.id}>
-                                <Sending
-                                    rollout={rollout}
-                                    canManage={canManage}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                )}
-
-                {rollouts.recent.length > 0 && (
-                    <div className="space-y-2">
-                        <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
-                            {t('store_updates.recent')}
-                        </h3>
-                        <ul className="divide-y rounded-lg border">
-                            {rollouts.recent.map((rollout) => (
-                                <li key={rollout.id} className="px-4 py-3">
-                                    <Sending
-                                        rollout={rollout}
-                                        canManage={canManage}
-                                        compact
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
-            </div>
+        <SectionCard
+            title={t('store_updates.sendings')}
+            badge={
+                rollouts.open.length > 0 && (
+                    <StatusPill
+                        tone="info"
+                        label={String(rollouts.open.length)}
+                    />
+                )
+            }
+        >
+            {rollouts.open.length === 0 ? (
+                <p className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <CheckCircle2
+                        aria-hidden="true"
+                        className="text-success size-4"
+                    />
+                    {t('store_updates.no_sendings')}
+                </p>
+            ) : (
+                <ul className="space-y-4">
+                    {rollouts.open.map((rollout) => (
+                        <li key={rollout.id}>
+                            <Sending rollout={rollout} canManage={canManage} />
+                        </li>
+                    ))}
+                </ul>
+            )}
         </SectionCard>
     );
+}
+
+/** Updates that have finished, newest first: the last few, and the rest on asking. */
+function RecentSendings({
+    rollouts,
+    canManage,
+}: {
+    rollouts: Props['rollouts'];
+    canManage: boolean;
+}) {
+    const { t } = useTranslation();
+    const [all, setAll] = useState(false);
+    const recent = all ? rollouts.recent : rollouts.recent.slice(0, FIRST);
+
+    if (rollouts.recent.length === 0) {
+        return null;
+    }
+
+    return (
+        <SectionCard
+            title={t('store_updates.recent')}
+            contentClassName="p-0"
+            actions={
+                rollouts.recent.length > FIRST && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={all}
+                        onClick={() => setAll((open) => !open)}
+                    >
+                        {t(
+                            all
+                                ? 'store_updates.show_fewer'
+                                : 'store_updates.show_all',
+                            { count: rollouts.recent.length },
+                        )}
+                    </Button>
+                )
+            }
+        >
+            <ul className="divide-y">
+                {recent.map((rollout) => (
+                    <li key={rollout.id}>
+                        <RecentSending
+                            rollout={rollout}
+                            canManage={canManage}
+                        />
+                    </li>
+                ))}
+            </ul>
+        </SectionCard>
+    );
+}
+
+/** The bar: updated, in trouble, otherwise finished, and at work now. */
+function TallyBar({
+    rollout,
+    thin = false,
+}: {
+    rollout: Rollout;
+    thin?: boolean;
+}) {
+    const { tally } = rollout;
+    const done = tally.total - tally.waiting - tally.at_work;
+
+    return (
+        <div
+            role="progressbar"
+            aria-label={`${rollout.kind_label} ${rollout.version}`}
+            aria-valuemin={0}
+            aria-valuemax={tally.total}
+            aria-valuenow={done}
+            className={cn(
+                'bg-muted flex overflow-hidden rounded-full',
+                thin ? 'h-1.5' : 'h-2.5',
+            )}
+        >
+            {(
+                [
+                    ['updated', 'bg-success'],
+                    ['trouble', 'bg-danger'],
+                    ['other', 'bg-warning'],
+                    ['at_work', 'bg-info animate-pulse'],
+                ] as const
+            ).map(([part, colour]) => (
+                <span
+                    key={part}
+                    className={`${colour} h-full`}
+                    style={{
+                        width: `${tally.total === 0 ? 0 : (tally[part] / tally.total) * 100}%`,
+                    }}
+                />
+            ))}
+        </div>
+    );
+}
+
+/** Who started it, and when. */
+function startedLine(
+    rollout: Rollout,
+    t: (key: string, args?: Record<string, string | number>) => string,
+    locale: string,
+) {
+    return [
+        rollout.started_by &&
+            t('store_updates.started_by', { name: rollout.started_by }),
+        t('store_updates.started_at', {
+            when: ago(rollout.started_at, locale),
+        }),
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 function Sending({
     rollout,
     canManage,
-    compact = false,
 }: {
     rollout: Rollout;
     canManage: boolean;
-    compact?: boolean;
 }) {
     const { t, locale } = useTranslation();
     const changeUrl = change.url(rollout.id);
     const { tally } = rollout;
-    const done = tally.total - tally.waiting - tally.at_work;
-    const parts = (['waiting', 'at_work', 'trouble', 'other'] as const)
-        .filter((part) => tally[part] > 0)
-        .map((part) => t(`store_updates.tally.${part}`, { n: tally[part] }));
+
+    // The four numbers that say where it is, as small figures.
+    const figures = [
+        {
+            key: 'updated',
+            label: t('store_updates.figures.updated'),
+            value: t('store_updates.figures.of', {
+                n: tally.updated,
+                total: tally.total,
+            }),
+            dot: 'bg-success',
+        },
+        {
+            key: 'waiting',
+            label: t('store_updates.figures.waiting'),
+            value: String(tally.waiting),
+            dot: 'bg-muted-foreground/40',
+        },
+        {
+            key: 'at_work',
+            label: t('store_updates.figures.at_work'),
+            value: String(tally.at_work),
+            dot: 'bg-info',
+        },
+        {
+            key: 'trouble',
+            label: t('store_updates.figures.trouble'),
+            value: String(tally.trouble + tally.other),
+            dot: 'bg-danger',
+        },
+    ];
 
     return (
-        <div
-            className={
-                compact ? 'space-y-2' : 'space-y-3 rounded-lg border p-4'
-            }
-        >
+        <div className="space-y-4 rounded-xl border p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
                     <StatusPill tone="neutral" label={rollout.kind_label} />
-                    <span className="font-medium tabular-nums">
+                    <span className="text-lg font-semibold tabular-nums">
                         {rollout.version}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums">
-                        {t('store_updates.tally_line', {
-                            updated: tally.updated,
-                            total: tally.total,
-                        })}
-                        {parts.length > 0 && ` · ${parts.join(' · ')}`}
                     </span>
                 </div>
                 <StatusPill tone={rollout.tone} label={rollout.status_label} />
             </div>
 
-            <div
-                role="progressbar"
-                aria-label={`${rollout.kind_label} ${rollout.version}`}
-                aria-valuemin={0}
-                aria-valuemax={tally.total}
-                aria-valuenow={done}
-                className="bg-muted flex h-2 overflow-hidden rounded-full"
-            >
-                {(
-                    [
-                        ['updated', 'bg-success'],
-                        ['trouble', 'bg-danger'],
-                        ['other', 'bg-warning'],
-                        ['at_work', 'bg-info animate-pulse'],
-                    ] as const
-                ).map(([part, colour]) => (
-                    <span
-                        key={part}
-                        className={`${colour} h-full`}
-                        style={{
-                            width: `${tally.total === 0 ? 0 : (tally[part] / tally.total) * 100}%`,
-                        }}
-                    />
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {figures.map((figure) => (
+                    <div
+                        key={figure.key}
+                        className="bg-muted/40 rounded-lg border px-3 py-2.5"
+                    >
+                        <dt className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+                            <span
+                                aria-hidden="true"
+                                className={`size-2 rounded-full ${figure.dot}`}
+                            />
+                            {figure.label}
+                        </dt>
+                        <dd className="mt-1 text-lg font-semibold tabular-nums">
+                            {figure.value}
+                        </dd>
+                    </div>
                 ))}
-            </div>
+            </dl>
 
-            {!compact && rollout.status === 'stopped' && (
+            <TallyBar rollout={rollout} />
+
+            {rollout.status === 'stopped' && (
                 <Notice tone="danger" inset>
                     {t('store_updates.stopped_hint')}
                 </Notice>
             )}
 
-            {!compact && rollout.working.length > 0 && (
-                <ul className="space-y-1 text-sm">
+            {rollout.working.length > 0 && (
+                <ul className="space-y-1.5">
                     {rollout.working.map((now) => (
-                        <li key={now.store} className="flex gap-2">
-                            <span className="text-muted-foreground">
-                                {t('store_updates.working_now')}:
-                            </span>
+                        <li
+                            key={now.store}
+                            className="bg-info-subtle/50 flex items-center gap-2 rounded-lg px-3 py-2 text-sm"
+                        >
+                            <Loader2
+                                aria-hidden="true"
+                                className="text-info size-4 shrink-0 animate-spin"
+                            />
                             <span className="font-medium">{now.store}</span>
-                            <span className="text-muted-foreground">
-                                — {now.what}
+                            <span className="text-muted-foreground min-w-0 truncate">
+                                {now.what}
                             </span>
                         </li>
                     ))}
                 </ul>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
                 <p className="text-muted-foreground text-xs">
-                    {[
-                        rollout.started_by &&
-                            t('store_updates.started_by', {
-                                name: rollout.started_by,
-                            }),
-                        t('store_updates.started_at', {
-                            when: ago(rollout.started_at, locale),
-                        }),
-                    ]
-                        .filter(Boolean)
-                        .join(' · ')}
+                    {startedLine(rollout, t, locale)}
                 </p>
 
                 {canManage &&
@@ -555,6 +672,7 @@ function Sending({
                                     body={{ action: 'resume' }}
                                     what={t('store_updates.confirm_resume')}
                                 >
+                                    <Play aria-hidden="true" />
                                     {t('store_updates.resume')}
                                 </CodeButton>
                             )}
@@ -575,6 +693,7 @@ function Sending({
                                         )
                                     }
                                 >
+                                    <Pause aria-hidden="true" />
                                     {t('store_updates.pause')}
                                 </Button>
                             )}
@@ -600,24 +719,76 @@ function Sending({
                                         )
                                     }
                                 >
+                                    <Square aria-hidden="true" />
                                     {t('store_updates.end')}
                                 </ConfirmButton>
                             )}
-                            {(rollout.is_open || rollout.status === 'done') &&
-                                tally.updated > 0 && (
-                                    <CodeButton
-                                        size="sm"
-                                        variant="outline"
-                                        url={changeUrl}
-                                        body={{ action: 'go_back' }}
-                                        what={t(
-                                            'store_updates.confirm_go_back',
-                                        )}
-                                    >
-                                        {t('store_updates.go_back_all')}
-                                    </CodeButton>
-                                )}
+                            {tally.updated > 0 && (
+                                <CodeButton
+                                    size="sm"
+                                    variant="outline"
+                                    url={changeUrl}
+                                    body={{ action: 'go_back' }}
+                                    what={t('store_updates.confirm_go_back')}
+                                >
+                                    <Undo2 aria-hidden="true" />
+                                    {t('store_updates.go_back_all')}
+                                </CodeButton>
+                            )}
                         </div>
+                    )}
+            </div>
+        </div>
+    );
+}
+
+/** A finished update, on one line: what, how it went, when, and putting back. */
+function RecentSending({
+    rollout,
+    canManage,
+}: {
+    rollout: Rollout;
+    canManage: boolean;
+}) {
+    const { t, locale } = useTranslation();
+    const { tally } = rollout;
+    const look = tally.trouble + tally.other;
+
+    return (
+        <div className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_8.5rem] sm:items-center sm:gap-4 sm:px-5">
+            <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-semibold tabular-nums">
+                        {rollout.version}
+                    </span>
+                    <StatusPill tone="neutral" label={rollout.kind_label} />
+                    <span className="text-muted-foreground tabular-nums">
+                        {t('store_updates.tally_line', {
+                            updated: tally.updated,
+                            total: tally.total,
+                        })}
+                        {look > 0 &&
+                            ` · ${t('store_updates.tally.trouble', { n: look })}`}
+                    </span>
+                </div>
+                <TallyBar rollout={rollout} thin />
+                <p className="text-muted-foreground text-xs">
+                    {startedLine(rollout, t, locale)}
+                </p>
+            </div>
+            <div className="flex items-center gap-2 sm:justify-end">
+                <StatusPill tone={rollout.tone} label={rollout.status_label} />
+                {canManage &&
+                    rollout.kind !== 'partner' &&
+                    rollout.status === 'done' &&
+                    tally.updated > 0 && (
+                        <CodeButton
+                            icon={Undo2}
+                            label={t('store_updates.go_back_all')}
+                            url={change.url(rollout.id)}
+                            body={{ action: 'go_back' }}
+                            what={t('store_updates.confirm_go_back')}
+                        />
                     )}
             </div>
         </div>
@@ -695,49 +866,44 @@ function Stores({ stores, filters, newest, can }: Props) {
         );
     const actions = (row: StoreRow) =>
         can.manage && (
-            <div className="flex justify-end gap-1">
+            <div className="flex justify-end gap-1.5">
                 {newest &&
                     row.behind &&
                     !row.update?.is_open &&
                     !row.update?.can_try_again && (
                         <CodeButton
-                            size="sm"
-                            variant="ghost"
+                            icon={ArrowUpCircle}
+                            label={t('store_updates.update_store')}
                             url={push.url(newest.id)}
                             body={{ scope: 'chosen', websites: [row.id] }}
                             what={t('store_updates.confirm_update_store', {
                                 store: row.name,
                                 version: newest.version,
                             })}
-                        >
-                            {t('store_updates.update_store')}
-                        </CodeButton>
+                        />
                     )}
                 {row.update?.can_try_again && (
                     <CodeButton
-                        size="sm"
-                        variant="ghost"
+                        icon={RotateCw}
+                        label={t('store_updates.try_again')}
                         url={store.url(row.update.id)}
                         body={{ action: 'try_again' }}
                         what={t('store_updates.confirm_store', {
                             store: row.name,
                         })}
-                    >
-                        {t('store_updates.try_again')}
-                    </CodeButton>
+                        data-test="store-try-again"
+                    />
                 )}
                 {row.update?.can_go_back && (
                     <CodeButton
-                        size="sm"
-                        variant="ghost"
+                        icon={Undo2}
+                        label={t('store_updates.go_back')}
                         url={store.url(row.update.id)}
                         body={{ action: 'go_back' }}
                         what={t('store_updates.confirm_store', {
                             store: row.name,
                         })}
-                    >
-                        {t('store_updates.go_back')}
-                    </CodeButton>
+                    />
                 )}
             </div>
         );
@@ -895,6 +1061,8 @@ function Versions({
     canManage: boolean;
 }) {
     const { t, locale } = useTranslation();
+    const [all, setAll] = useState(false);
+    const shown = all ? releases : releases.slice(0, FIRST);
     const tone = (status: Release['status']): StatusTone =>
         status === 'released'
             ? 'success'
@@ -903,25 +1071,52 @@ function Versions({
               : 'neutral';
 
     return (
-        <SectionCard title={t('store_updates.releases')} contentClassName="p-0">
+        <SectionCard
+            title={t('store_updates.releases')}
+            contentClassName="p-0"
+            actions={
+                releases.length > FIRST && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        aria-expanded={all}
+                        onClick={() => setAll((open) => !open)}
+                        data-test="versions-show-all"
+                    >
+                        {t(
+                            all
+                                ? 'store_updates.show_fewer'
+                                : 'store_updates.show_all',
+                            { count: releases.length },
+                        )}
+                    </Button>
+                )
+            }
+        >
             <ul className="divide-y">
-                {releases.map((release) => (
+                {shown.map((release) => (
                     <li
                         key={release.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                        className={cn(
+                            'grid gap-2 px-4 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:px-5',
+                            release.status === 'withdrawn' && 'opacity-70',
+                        )}
                     >
-                        <div className="min-w-0 text-sm">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-medium tabular-nums">
-                                    {release.version}
-                                </span>
-                                <StatusPill
-                                    tone={tone(release.status)}
-                                    label={release.status_label}
-                                />
-                            </div>
+                        <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-1.5">
+                            <span className="font-semibold tabular-nums">
+                                {release.version}
+                            </span>
+                            <StatusPill
+                                tone={tone(release.status)}
+                                label={release.status_label}
+                            />
+                        </div>
+                        <div className="min-w-0 space-y-1 text-sm">
                             {release.notes && (
-                                <p className="mt-0.5 break-words">
+                                <p
+                                    className="line-clamp-2 break-words"
+                                    title={release.notes}
+                                >
                                     {release.notes}
                                 </p>
                             )}
@@ -936,31 +1131,35 @@ function Versions({
                                     .join(' · ')}
                             </p>
                         </div>
-                        {canManage &&
-                            ['ready', 'released'].includes(release.status) &&
-                            !busy.includes(release.version) && (
-                                <ConfirmButton
-                                    size="sm"
-                                    variant="ghost"
-                                    confirm={{
-                                        description: t(
-                                            'store_updates.withdraw_confirm',
-                                        ),
-                                    }}
-                                    onClick={() =>
-                                        router.post(
-                                            withdraw.url(release.id),
-                                            {},
-                                            {
-                                                preserveScroll: true,
-                                                onError: sayRefusal,
-                                            },
-                                        )
-                                    }
-                                >
-                                    {t('store_updates.withdraw')}
-                                </ConfirmButton>
-                            )}
+                        <div className="sm:justify-self-end">
+                            {canManage &&
+                                ['ready', 'released'].includes(
+                                    release.status,
+                                ) &&
+                                !busy.includes(release.version) && (
+                                    <ConfirmButton
+                                        size="sm"
+                                        variant="outline"
+                                        confirm={{
+                                            description: t(
+                                                'store_updates.withdraw_confirm',
+                                            ),
+                                        }}
+                                        onClick={() =>
+                                            router.post(
+                                                withdraw.url(release.id),
+                                                {},
+                                                {
+                                                    preserveScroll: true,
+                                                    onError: sayRefusal,
+                                                },
+                                            )
+                                        }
+                                    >
+                                        {t('store_updates.withdraw')}
+                                    </ConfirmButton>
+                                )}
+                        </div>
                     </li>
                 ))}
             </ul>
