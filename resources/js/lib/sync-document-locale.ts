@@ -20,6 +20,14 @@ export function syncDocumentLocale(props: Record<string, unknown>): void {
         return;
     }
 
-    document.documentElement.lang = locale.current;
-    document.documentElement.dir = locale.direction;
+    const root = document.documentElement;
+
+    // Written again, even as it was, it has the whole page's styles looked up again.
+    if (root.lang !== locale.current) {
+        root.lang = locale.current;
+    }
+
+    if (root.dir !== locale.direction) {
+        root.dir = locale.direction;
+    }
 }

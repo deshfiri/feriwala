@@ -1,0 +1,92 @@
+/*
+ * How Banij moves (Project Owner, 2026-12-18: "make our full banij software
+ * everything animation transition smooth, never lag").
+ *
+ * One pace for everything that opens, shuts or arrives, on every screen of every
+ * panel: it starts at once and settles softly, and leaves quicker than it came.
+ * Only `opacity` and `transform` move here. The graphics chip draws those by
+ * itself, so they stay smooth while the page is busy; a colour, a height or a
+ * shadow has the whole page worked out again for every frame.
+ */
+
+@theme {
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+
+    /* Coming to rest. */
+    --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+    /* Going away. */
+    --ease-leave: cubic-bezier(0.4, 0, 1, 1);
+    /* A panel that slides, as a phone's own do. */
+    --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Menus, lists and hints. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'],
+[data-slot='select-content'],
+[data-slot='tooltip-content'] {
+    --tw-animation-duration: 0.16s;
+    --tw-ease: var(--ease-settle);
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.1s;
+        --tw-ease: var(--ease-leave);
+    }
+}
+
+/* Windows, and the shade behind them and behind side panels. */
+[data-slot='dialog-content'],
+[data-slot='dialog-overlay'],
+[data-slot='sheet-overlay'] {
+    --tw-animation-duration: 0.22s;
+    --tw-ease: var(--ease-settle);
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.14s;
+        --tw-ease: var(--ease-leave);
+    }
+}
+
+/* Side panels. The library's own half a second was the slowest thing here. */
+[data-slot='sheet-content'] {
+    --tw-animation-duration: 0.3s;
+    --tw-ease: var(--ease-slide);
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.2s;
+        --tw-ease: var(--ease-leave);
+    }
+}
+
+/*
+ * While a menu or window is open, nothing behind it can be pressed. The library
+ * does that with `pointer-events: none` on the body, which every element on the
+ * page inherits: all of them were worked out again each time a menu opened and
+ * again when it shut, a tenth of a second on a phone before anything moved.
+ *
+ * A sheet of glass over the page does the same for nothing. It lies above the top
+ * bar (40) and under whatever is open (50).
+ */
+body {
+    pointer-events: auto !important;
+}
+
+/* The library notes this on the body, for itself. It must not be inherited either. */
+@property --removed-body-scroll-bar-size {
+    syntax: '*';
+    inherits: false;
+}
+
+body[data-scroll-locked]::before {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    content: '';
+}
+
+@keyframes shade-in {
+    from {
+        opacity: 0;
+    }
+}

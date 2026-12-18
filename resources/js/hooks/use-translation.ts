@@ -1,9 +1,10 @@
 import { usePage } from '@inertiajs/react';
+import { linesOf } from '@/lib/interface-lines';
 import type { LocaleState, TranslationTree } from '@/types';
 
 type TranslationProps = {
     locale?: LocaleState;
-    translations?: TranslationTree;
+    translations?: TranslationTree | string;
 };
 
 /**
@@ -62,7 +63,7 @@ function interpolate(
 
 export function useTranslation() {
     const page = usePage<TranslationProps>();
-    const translations = page.props.translations ?? {};
+    const translations = linesOf(page.props);
     const locale = page.props.locale;
 
     const t = (

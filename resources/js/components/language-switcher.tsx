@@ -141,7 +141,11 @@ export default function LanguageSwitcher({
                             router.put(
                                 update().url,
                                 { locale: option.value },
-                                { preserveScroll: true },
+                                {
+                                    preserveScroll: true,
+                                    // Fetched on hover, in the language of before.
+                                    onSuccess: () => router.flushAll(),
+                                },
                             )
                         }
                         className={cn(
