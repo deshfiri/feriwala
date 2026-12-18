@@ -49,6 +49,8 @@ export default function PartnerHeaderTools() {
                     url={quickView.url()}
                     details={walletShow()}
                     compact
+                    // Not on a phone: there it only crowded the bar (owner, 2026-12-18).
+                    className="hidden md:block"
                 />
             )}
             {account.allowsWholesale && <CartShortcut />}

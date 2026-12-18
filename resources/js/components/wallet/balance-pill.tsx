@@ -36,8 +36,9 @@ export const BALANCE_SKELETON_MS = 600;
  *
  * `compact` is for the top bar: below `xl`, where the bar has no room for the
  * words, it is the round mark alone, and pressed it grows inside the bar
- * itself, from its right edge over the icons beside it, as bKash's does (owner,
- * 2026-12-18: no box floating under the bar). A press anywhere else closes it.
+ * itself, from its right edge over the icons beside it (owner, 2026-12-18: no
+ * box floating under the bar). The panels leave it off phones altogether. A
+ * press anywhere else closes it.
  *
  * It is the first design (owner: "previous was good"): the pill opens on a
  * skeleton, then the amount, then "Details". Only its pace changed: each step
