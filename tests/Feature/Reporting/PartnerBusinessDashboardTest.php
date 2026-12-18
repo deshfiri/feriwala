@@ -143,13 +143,17 @@ it('shows what was delivered, an order\'s average, what awaits payment, what an 
                 ->missing('kpis.live_websites')));
 });
 
-it('says the profit per order is not available, not zero, when nothing was credited', function () {
+it('shows ৳0.00, never "not available", for an average with nothing behind it', function () {
+    // Yesterday's order; today has none and no profit was credited.
     partnerDashboardOrder($this->account->id, '500.00');
 
     $this->actingAs($this->owner)
-        ->get(route('dashboard'))
+        ->get(route('dashboard', ['period' => 'today']))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $loaded) => $loaded
-            ->where('kpis.profit_per_order.available', false)));
+            ->where('kpis.average_order.available', true)
+            ->where('kpis.average_order.value.amount', '0.00')
+            ->where('kpis.profit_per_order.available', true)
+            ->where('kpis.profit_per_order.value.amount', '0.00')));
 });
 
 it('links recent orders to the partner\'s own screens, never the admin\'s', function () {

@@ -61,25 +61,21 @@ class PartnerOverview
 
     /**
      * Profit credited in the period, on average per order it was credited for,
-     * against the period before. Unavailable, rather than a zero, when no order
-     * was credited.
+     * against the period before. ৳0.00 when no order was credited (owner,
+     * 2026-12-18: no "not available").
      *
      * @return array<string, mixed>
      */
     protected function profitPerOrder(DashboardFilters $filters): array
     {
+        $average = fn (array $credited): string => $credited['orders'] === 0
+            ? '0.00'
+            : bcdiv($credited['amount'], (string) $credited['orders'], 2);
+
         $now = $this->credited($filters, $filters->start, $filters->end);
-
-        if ($now['orders'] === 0) {
-            return Metric::unavailable(__('dashboard.partner.reasons.no_profit'));
-        }
-
         $then = $filters->hasComparison() ? $this->credited($filters, $filters->previousStart, $filters->previousEnd) : null;
 
-        return Metric::money(
-            bcdiv($now['amount'], (string) $now['orders'], 2),
-            $then !== null && $then['orders'] > 0 ? bcdiv($then['amount'], (string) $then['orders'], 2) : null,
-        );
+        return Metric::money($average($now), $then === null ? null : $average($then));
     }
 
     /**

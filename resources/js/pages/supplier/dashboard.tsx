@@ -14,17 +14,18 @@ import {
     DashboardSection,
     withComparison,
 } from '@/components/admin-dashboard/overview-blocks';
+import GreetingCard from '@/components/dashboard/greeting-card';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import LateSection from '@/components/skeleton/late-section';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import type { DashboardGreeting } from '@/types';
 import type { StatusTone } from '@/lib/status';
 import { dashboard } from '@/routes/supplier';
 import { create as kyc } from '@/routes/supplier/kyc';
@@ -81,6 +82,7 @@ type Sales = {
 };
 
 export default function SupplierDashboard({
+    greeting,
     status,
     statusLabel,
     isOperational,
@@ -88,6 +90,7 @@ export default function SupplierDashboard({
     filters,
     sales,
 }: {
+    greeting: DashboardGreeting;
     status: string;
     statusLabel: string;
     isOperational: boolean;
@@ -104,7 +107,14 @@ export default function SupplierDashboard({
             <Head title={t('supplier.dashboard.title')} />
 
             <PageContainer>
-                <PageHeader title={t('supplier.dashboard.title')} />
+                <GreetingCard
+                    greeting={greeting}
+                    subtitle={t(
+                        isOperational
+                            ? 'supplier.dashboard.subtitle'
+                            : 'supplier.dashboard.subtitle_pending',
+                    )}
+                />
 
                 <SectionCard title={t('supplier.dashboard.status')}>
                     <div className="space-y-4">
