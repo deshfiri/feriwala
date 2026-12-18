@@ -286,7 +286,7 @@ export function useNavigation(): {
                               ...(buys
                                   ? [
                                         {
-                                            title: t('nav.products'),
+                                            title: t('nav.all_products'),
                                             href: productsIndex(),
                                             icon: ShoppingBag,
                                         },
@@ -1100,7 +1100,10 @@ export function useNavigation(): {
                                   ? {
                                         items: [
                                             {
-                                                title: t('nav.support_tickets'),
+                                                // Not "Support tickets" twice: the
+                                                // section and its first page never
+                                                // share one name (2026-12-18).
+                                                title: t('nav.all_tickets'),
                                                 href: adminSupport(),
                                                 icon: Inbox,
                                             },

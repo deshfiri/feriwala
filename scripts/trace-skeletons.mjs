@@ -12,6 +12,10 @@
  *   node scripts/trace-skeletons.mjs http://localhost:8006 \
  *       partner=<cookie file> admin=<cookie file> vendor=<cookie file>
  *
+ * To redo a few screens only, name their routes; every other trace is kept:
+ *
+ *   ONLY=/dashboard,/admin/dashboard node scripts/trace-skeletons.mjs …
+ *
  * A cookie file holds `name=value` of a signed-in session. Nothing on a screen
  * is written down but class names and sizes, so the files hold nobody's data.
  */
@@ -35,6 +39,9 @@ const CHROME =
 const OUT = fileURLToPath(
     new URL('../resources/js/skeletons/', import.meta.url),
 );
+/** The routes to redo, or nothing for all of them. */
+const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
+const wanted = (route) => ONLY.length === 0 || ONLY.includes(route);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Where each panel starts, and which addresses are its own. */
@@ -56,7 +63,12 @@ const PANELS = {
 const SIZES = { table: [1440, 900], cards: [390, 844] };
 
 /** Sections a script draws differently on a phone, not only the stylesheet. */
-const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts']);
+const DRAWN_TWICE = new Set(
+    ['admin', 'partner', 'vendor'].flatMap((panel) => [
+        `${panel}-performance`,
+        `${panel}-performance-compared`,
+    ]),
+);
 
 /**
  * What opens the windows and side panels that fetch something of their own, or
@@ -87,7 +99,7 @@ const OPENED = {
         ['/admin/suppliers/create', []],
         ['/admin/delivery-settings?tab=areas', []],
     ],
-    vendor: [],
+    vendor: [['/vendor/dashboard', ['30 days', 'All time']]],
 };
 
 const press = (what) => `(() => {
@@ -273,7 +285,7 @@ async function walk(panel, cookie, [width, height], known = []) {
         const path = queue.shift();
         const route = routeOf(path);
 
-        if (!route || seen.has(route) || !owns(path)) {
+        if (!route || seen.has(route) || !owns(path) || !wanted(route)) {
             continue;
         }
 
@@ -305,6 +317,10 @@ async function walk(panel, cookie, [width, height], known = []) {
     }
 
     for (const [route, presses] of OPENED[panel]) {
+        if (!wanted(route)) {
+            continue;
+        }
+
         let opened = presses.length === 0;
 
         for (const path of (alike.get(route) ?? [route]).slice(0, 8)) {
