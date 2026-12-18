@@ -89,6 +89,11 @@ class PublishWebsiteEvent
             if ($pending !== null) {
                 $pending->forceFill(['payload' => $payload])->save();
 
+                // Sent again: if the job queued for it was lost, the change
+                // merged in would otherwise wait for it (D82). Two jobs for one
+                // delivery send it once; the row is locked and re-read.
+                $this->database->afterCommit(fn () => DeliverWebhook::dispatch($pending->id));
+
                 return $pending;
             }
         }

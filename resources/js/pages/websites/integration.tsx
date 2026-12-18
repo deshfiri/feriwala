@@ -153,6 +153,28 @@ export default function WebsiteIntegration({
                     }
                 />
 
+                {admin && (
+                    <Form
+                        {...AdminWebsiteIntegrationController.testWebhook.form(
+                            website.id,
+                        )}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <Button
+                                type="submit"
+                                size="sm"
+                                variant="outline"
+                                disabled={processing}
+                                data-test="send-webhook-test"
+                            >
+                                {processing && <Spinner />}
+                                {t('website.connection.test.send')}
+                            </Button>
+                        )}
+                    </Form>
+                )}
+
                 {admin && connection && (
                     <WebsiteConnectionCard
                         connection={connection}

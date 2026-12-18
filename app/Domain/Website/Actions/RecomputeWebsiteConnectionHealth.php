@@ -3,7 +3,9 @@
 namespace App\Domain\Website\Actions;
 
 use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
+use App\Domain\Website\Enums\WebsiteConnectionProblem;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
@@ -55,17 +57,15 @@ class RecomputeWebsiteConnectionHealth
 
         $lastDelivered = $website->last_delivery_at;
 
-        $troubled = SyncQueueFailure::query()
-            ->where('website_id', $websiteId)
-            ->unresolved()
-            ->when($lastDelivered, fn ($query, CarbonImmutable $since) => $query->where('failed_at', '>', $since))
-            ->exists()
-            || WebhookDelivery::query()
-                ->where('website_id', $websiteId)
-                ->where('state', WebhookDeliveryState::Retrying->value)
-                ->where('created_at', '<=', $now->subMinutes(self::SUSTAINED_MINUTES))
-                ->when($lastDelivered, fn ($query, CarbonImmutable $since) => $query->where('created_at', '>', $since))
-                ->exists();
+        // News about orders and news about the catalogue are judged apart: a
+        // catalogue update landing says nothing about the order updates a
+        // store cannot read (D82).
+        $troubled = $this->troubledIn($websiteId, $this->orderEvents(true), $now)
+            || $this->troubledIn($websiteId, $this->orderEvents(false), $now)
+            // What only a person can put right counts at once, not after
+            // hours of retries (D82).
+            || ($website->connection_problem !== null
+                && WebsiteConnectionProblem::tryFrom($website->connection_problem)?->needsAPerson() === true);
 
         $lastContact = $website->lastHeardFrom();
         $everConnected = $lastContact !== null || $website->api_connected_at !== null || $website->webhook_connected_at !== null;
@@ -103,6 +103,49 @@ class RecomputeWebsiteConnectionHealth
         }
 
         return $health;
+    }
+
+    /**
+     * Something sent after the last update of this kind that landed has been
+     * given up on, or has been retried for more than half an hour.
+     *
+     * @param  list<string>  $events
+     */
+    protected function troubledIn(int $websiteId, array $events, CarbonImmutable $now): bool
+    {
+        $delivered = WebhookDelivery::query()
+            ->where('website_id', $websiteId)
+            ->where('state', WebhookDeliveryState::Delivered->value)
+            ->whereIn('event_type', $events)
+            ->max('delivered_at');
+        $since = $delivered === null ? null : CarbonImmutable::parse($delivered);
+
+        return SyncQueueFailure::query()
+            ->where('website_id', $websiteId)
+            ->unresolved()
+            ->whereIn('webhook_delivery_id', WebhookDelivery::query()->where('website_id', $websiteId)->whereIn('event_type', $events)->select('id'))
+            ->when($since, fn ($query, CarbonImmutable $after) => $query->where('failed_at', '>', $after))
+            ->exists()
+            || WebhookDelivery::query()
+                ->where('website_id', $websiteId)
+                ->where('state', WebhookDeliveryState::Retrying->value)
+                ->whereIn('event_type', $events)
+                ->where('created_at', '<=', $now->subMinutes(self::SUSTAINED_MINUTES))
+                ->when($since, fn ($query, CarbonImmutable $after) => $query->where('created_at', '>', $after))
+                ->exists();
+    }
+
+    /**
+     * The events about orders and their money, or the rest.
+     *
+     * @return list<string>
+     */
+    protected function orderEvents(bool $orders): array
+    {
+        return array_values(array_map(
+            fn (WebhookEvent $event): string => $event->value,
+            array_filter(WebhookEvent::cases(), fn (WebhookEvent $event): bool => $event->concernsAnOrder() === $orders),
+        ));
     }
 
     /**

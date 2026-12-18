@@ -33,6 +33,13 @@ class WebsiteConnectionStatus
 
     /** What is the matter => the word staff read for it. */
     public const STATES = [
+        'secret_mismatch' => 'action_required',
+        'moved' => 'action_required',
+        'not_found' => 'action_required',
+        'blocked' => 'action_required',
+        'store_read_back' => 'action_required',
+        'address_refused' => 'action_required',
+        'tls' => 'action_required',
         'failing' => 'action_required',
         'term_ended' => 'action_required',
         'no_credential' => 'action_required',
@@ -64,6 +71,8 @@ class WebsiteConnectionStatus
         ." WHEN websites.status IN ('setup_pending', 'deposit_pending', 'development') THEN 'being_built'"
         ." WHEN websites.status = 'api_connection_pending' AND websites.api_connected_at IS NULL THEN 'being_built'"
         ." WHEN websites.status NOT IN ('api_connection_pending', 'active', 'low_wallet_balance', 'grace_period', 'domain_renewal_pending', 'hosting_renewal_pending', 'maintenance') THEN 'not_serving'"
+        // What only a person can put right, by name (D82), before a general 'failing'.
+        ." WHEN websites.connection_problem IN ('secret_mismatch', 'moved', 'not_found', 'blocked', 'store_read_back', 'address_refused', 'tls') THEN websites.connection_problem"
         ." WHEN websites.connection_health = 'failing' THEN 'failing'"
         ." WHEN (websites.id IN (SELECT website_id FROM website_domains WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_domains WHERE status = 'active'))"
         ." OR (websites.id IN (SELECT website_id FROM website_hostings WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_hostings WHERE status = 'active'))"
@@ -128,7 +137,7 @@ class WebsiteConnectionStatus
     }
 
     /**
-     * @return array{state: string, status: string, label: string, reason: string}
+     * @return array{state: string, status: string, label: string, reason: string, detail: string|null, since: string|null}
      */
     public function of(Website $website): array
     {
@@ -142,6 +151,9 @@ class WebsiteConnectionStatus
             'status' => $status,
             'label' => (string) __('website.connection.statuses.'.$status),
             'reason' => (string) __('website.connection.reasons.'.$state),
+            // What the store answered, or where it moved to: for a named problem only.
+            'detail' => $website->connection_problem === $state ? $website->connection_problem_detail : null,
+            'since' => $website->connection_problem === $state ? $website->connection_problem_since?->toIso8601String() : null,
         ];
     }
 }

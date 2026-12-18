@@ -3,10 +3,13 @@
 use App\Domain\Website\Actions\ManageWebsiteCredentials;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\Enums\CredentialScope;
+use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\ApiLog;
 use App\Domain\Website\Models\SyncQueueFailure;
+use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
@@ -65,6 +68,14 @@ describe('a correctly signed request', function () {
         SyncQueueFailure::create([
             'website_id' => $this->website->id,
             'kind' => SyncQueueFailure::KIND_WEBHOOK,
+            'webhook_delivery_id' => WebhookDelivery::create([
+                'event_id' => (string) Str::ulid(),
+                'website_id' => $this->website->id,
+                'event_type' => WebhookEvent::ProductUpdated,
+                'payload' => ['event' => 'product.updated'],
+                'state' => WebhookDeliveryState::Failed,
+                'attempt' => 9,
+            ])->id,
             'error' => 'The storefront answered 500.',
             'attempts' => 9,
             'failed_at' => now()->subHour(),

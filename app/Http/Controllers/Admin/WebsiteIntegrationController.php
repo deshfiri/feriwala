@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Concerns\ResolvesWebsiteForStaff;
+use App\Domain\Website\Actions\AttemptWebhookDelivery;
+use App\Domain\Website\Actions\TestWebhookEndpoint;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Http\Controllers\Erp\WebsiteIntegrationController as PartnerWebsiteIntegrationController;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 /**
  * A partner storefront's connection, for platform staff (D80): every update it
@@ -20,6 +25,34 @@ use Illuminate\Http\Request;
 class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
 {
     use ResolvesWebsiteForStaff;
+
+    /**
+     * Send the store a signed test now, and say whether it took it (D82): what
+     * a person checks after giving a store its address or secret.
+     */
+    public function testWebhook(Request $request, string $website, TestWebhookEndpoint $test): RedirectResponse
+    {
+        $record = $this->websiteFor($request, $website);
+
+        /** @var WebsiteWebhookEndpoint|null $endpoint */
+        $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $record->id)->where('is_active', true)->first();
+
+        if ($endpoint === null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('website.connection.test.no_webhook')]);
+
+            return to_route('admin.websites.integration.show', $record->public_id);
+        }
+
+        $answer = $test->handle($endpoint);
+
+        Inertia::flash('toast', TestWebhookEndpoint::acknowledged($answer)
+            ? ['type' => 'success', 'message' => __('website.connection.test.passed')]
+            : ['type' => 'error', 'message' => __('website.connection.test.failed', [
+                'answer' => AttemptWebhookDelivery::describe($answer->status, $answer->error) ?? __('website.connection.test.not_a_store'),
+            ])]);
+
+        return to_route('admin.websites.integration.show', $record->public_id);
+    }
 
     /**
      * @return array<string, mixed>

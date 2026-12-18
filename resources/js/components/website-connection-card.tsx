@@ -10,6 +10,9 @@ export type WebsiteConnectionState = {
     status: string;
     label: string;
     reason: string;
+    /** What the store answered, or where it moved to, for a named problem. */
+    detail?: string | null;
+    since?: string | null;
 };
 
 export const websiteConnectionTones: Record<string, StatusTone> = {
@@ -65,6 +68,11 @@ export default function WebsiteConnectionCard({
                     />
                 </div>
                 <p className="text-sm">{connection.reason}</p>
+                {connection.detail && (
+                    <p className="text-muted-foreground font-mono text-xs break-all">
+                        {connection.detail}
+                    </p>
+                )}
                 <dl className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
                     <div className="flex gap-1">
                         <dt>{t('website.connection.last_heard')}:</dt>

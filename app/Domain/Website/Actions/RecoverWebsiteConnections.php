@@ -9,6 +9,7 @@ use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
+use App\Domain\Website\WebsiteAddresses;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -56,6 +57,8 @@ class RecoverWebsiteConnections
         protected RecomputeWebsiteConnectionHealth $health,
         protected AnnounceWebsiteUpdated $announce,
         protected RetryWebhookDelivery $retry,
+        protected RepointWebhookEndpoint $repoint,
+        protected WebsiteAddresses $addresses,
     ) {}
 
     /**
@@ -76,6 +79,7 @@ class RecoverWebsiteConnections
 
             $counts['retried'] += $this->retryGivenUp($website, $now);
             $counts['hurried'] += $this->hurry($website, $now);
+            $this->followTheWebsite($website);
 
             $this->health->handle($website->id, $now);
         });
@@ -197,6 +201,30 @@ class RecoverWebsiteConnections
         }
 
         return $sent;
+    }
+
+    /**
+     * A website whose address changed since its store was connected (its own
+     * domain went live, say) has its webhook moved there, once a signed test
+     * there is acknowledged (D82); at most hourly, by {@see RepointWebhookEndpoint}.
+     */
+    protected function followTheWebsite(Website $website): void
+    {
+        /** @var WebsiteWebhookEndpoint|null $endpoint */
+        $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $website->id)->where('is_active', true)->first();
+        $primary = $this->addresses->hosts($website)[0] ?? null;
+
+        if ($endpoint === null || $primary === null) {
+            return;
+        }
+
+        $host = strtolower((string) parse_url($endpoint->url, PHP_URL_HOST));
+
+        if (in_array($host, $this->addresses->hosts($website), true)) {
+            return;
+        }
+
+        $this->repoint->handle($endpoint, 'https://'.$primary.(parse_url($endpoint->url, PHP_URL_PATH) ?: ConnectStore::WEBHOOK_PATH));
     }
 
     /**

@@ -108,7 +108,30 @@ php artisan queue:restart
 # keeps one program for those queues, most urgent first, beside whatever
 # already serves `default`. Rewritten on every deploy; `update` restarts it
 # only when this file changed (`queue:restart` above restarts it either way).
-QUEUES="$(env_get PAYMENT_QUEUE payments),$(env_get SMS_QUEUE sms),$(env_get WEBSITE_WEBHOOK_QUEUE webhooks),$(env_get TRACKING_QUEUE tracking)"
+QUEUES="$(env_get PAYMENT_QUEUE payments),$(env_get SMS_QUEUE sms),$(env_get TRACKING_QUEUE tracking)"
+# Store webhooks get workers of their own (D82): a slow or unreachable store
+# holds a worker for up to ten seconds, and must never hold up a payment. As
+# many as WEBSITE_WEBHOOK_WORKERS says, 4 by default.
+WEBHOOK_QUEUE="$(env_get WEBSITE_WEBHOOK_QUEUE webhooks)"
+WEBHOOK_WORKERS="$(env_get WEBSITE_WEBHOOK_WORKERS 4)"
+case "$WEBHOOK_WORKERS" in ''|*[!0-9]*) WEBHOOK_WORKERS=4 ;; esac
+if as_root supervisorctl version >/dev/null 2>&1 && [ -d /etc/supervisor/conf.d ]; then
+    as_root tee /etc/supervisor/conf.d/banij-webhooks.conf >/dev/null <<CONF || echo "WARNING: could not write the Supervisor program for ${WEBHOOK_QUEUE}."
+[program:banij-webhooks]
+command=$(command -v php) $(pwd)/artisan queue:work redis --queue=${WEBHOOK_QUEUE} --sleep=1 --tries=3 --max-time=3600
+directory=$(pwd)
+user=www-data
+numprocs=${WEBHOOK_WORKERS}
+process_name=%(program_name)s_%(process_num)02d
+autostart=true
+autorestart=true
+stopwaitsecs=120
+redirect_stderr=true
+stdout_logfile=$(pwd)/storage/logs/webhooks-worker.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=3
+CONF
+fi
 if as_root supervisorctl version >/dev/null 2>&1 && [ -d /etc/supervisor/conf.d ]; then
     as_root tee /etc/supervisor/conf.d/banij-queues.conf >/dev/null <<CONF || echo "WARNING: could not write the Supervisor program for ${QUEUES}."
 [program:banij-queues]
@@ -127,8 +150,9 @@ stdout_logfile_backups=3
 CONF
     as_root supervisorctl reread || echo "WARNING: Supervisor could not read banij-queues.conf."
     as_root supervisorctl update banij-queues || echo "WARNING: Supervisor could not start banij-queues."
-    as_root supervisorctl start 'banij-queues:*' >/dev/null 2>&1 || true
-    as_root supervisorctl status 'banij-queues:*' || true
+    as_root supervisorctl update banij-webhooks || echo "WARNING: Supervisor could not start banij-webhooks."
+    as_root supervisorctl start 'banij-queues:*' 'banij-webhooks:*' >/dev/null 2>&1 || true
+    as_root supervisorctl status 'banij-queues:*' 'banij-webhooks:*' || true
 else
     echo "WARNING: Supervisor is not available, so no worker was started for ${QUEUES}."
 fi

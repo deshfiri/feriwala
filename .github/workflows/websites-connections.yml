@@ -7,6 +7,11 @@ name: websites-connections
 # only; changes nothing on the server.
 on:
   workflow_dispatch:
+    inputs:
+      why:
+        description: Also print, per website, what its store answered when updates did not land (last 7 days)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ jobs:
     steps:
       - name: Ask the server
         env:
+          WHY: ${{ inputs.why }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
@@ -33,7 +39,7 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan websites:connections --no-ansi"
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan websites:connections --no-ansi && if [ '$WHY' = 'true' ]; then php artisan websites:connections --why --no-ansi; fi"
 
       - name: Forget the key
         if: always()

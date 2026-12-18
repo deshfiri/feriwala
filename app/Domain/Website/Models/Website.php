@@ -75,6 +75,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $webhook_connected_at
  * @property CarbonImmutable|null $last_api_seen_at the store's last call the API answered
  * @property CarbonImmutable|null $last_delivery_at the last update the store took
+ * @property string|null $connection_problem what is wrong with its webhook, in one word (WebsiteConnectionProblem)
+ * @property CarbonImmutable|null $connection_problem_since
+ * @property string|null $connection_problem_detail what the store answered, or where it moved to
  * @property CarbonImmutable|null $last_synced_at
  * @property WebsiteConnectionHealth $connection_health
  * @property CarbonImmutable|null $activated_at
@@ -131,6 +134,7 @@ class Website extends Model
             'webhook_connected_at' => 'immutable_datetime',
             'last_api_seen_at' => 'immutable_datetime',
             'last_delivery_at' => 'immutable_datetime',
+            'connection_problem_since' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
             'activated_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',

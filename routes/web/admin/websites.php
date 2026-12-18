@@ -223,6 +223,10 @@ Route::post('websites/{website}/deliveries/{delivery}/retry', [AdminWebsiteInteg
     ->name('websites.deliveries.retry');
 Route::post('websites/{website}/sync', [AdminWebsiteIntegrationController::class, 'syncNow'])
     ->name('websites.sync.store');
+// A signed test to the store's webhook address, now (D82).
+Route::post('websites/{website}/webhook/test', [AdminWebsiteIntegrationController::class, 'testWebhook'])
+    ->middleware('throttle:20,1')
+    ->name('websites.webhook.test');
 
 // Marketing & Tracking Integrations: Google, Meta and TikTok for this storefront.
 Route::get('websites/{website}/marketing', [AdminWebsiteMarketingController::class, 'index'])

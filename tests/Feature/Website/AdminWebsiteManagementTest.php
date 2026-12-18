@@ -74,6 +74,10 @@ function adminWebsiteInState(string $state, Website $website): Website
         'degraded' => [$hook(), $website->forceFill(['connection_health' => WebsiteConnectionHealth::Degraded])->save()],
         'sending' => [$hook(), $delivery(WebhookDeliveryState::Pending)],
         'connected' => [$hook(), $delivery(WebhookDeliveryState::Delivered)],
+        // What only a person can put right, named by the last answer (D82).
+        'secret_mismatch', 'moved', 'not_found', 'blocked', 'store_read_back', 'address_refused', 'tls' => [
+            $hook(), $website->forceFill(['connection_problem' => $state, 'connection_problem_since' => now()])->save(),
+        ],
     };
 
     return $website->refresh();
