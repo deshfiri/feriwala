@@ -9,14 +9,15 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { linesOf } from '@/lib/interface-lines';
 import { openAgain, watchPageLoads, type FailedLoad } from '@/lib/page-loads';
 import { cn } from '@/lib/utils';
 import type { BanijError } from '@/types/errors';
 
 /*
  * The words for errors the server never saw (the connection dropped, or a
- * proxy answered instead of Banij), taken from the last page's translations
- * so they follow the person's language; English if there are none yet.
+ * proxy answered instead of Banij), in the person's language: the interface's
+ * own lines, kept in one place for every page; English if there are none yet.
  */
 type ErrorTranslations = {
     labels?: Record<string, string>;
@@ -24,37 +25,8 @@ type ErrorTranslations = {
     kinds?: Record<string, { title: string; reason: string; solution: string }>;
 };
 
-let lastTranslations: ErrorTranslations = {};
-
-function remember(props: Record<string, unknown> | undefined): void {
-    const tree = props?.translations as Record<string, unknown> | undefined;
-
-    if (tree?.errors) {
-        lastTranslations = tree.errors as ErrorTranslations;
-    }
-}
-
-function rememberInitialPage(): void {
-    if (typeof document === 'undefined') {
-        return;
-    }
-
-    try {
-        const script = document.querySelector('script[data-page]');
-        const raw =
-            script?.textContent ??
-            document.getElementById('app')?.dataset.page ??
-            null;
-
-        if (raw) {
-            remember(
-                (JSON.parse(raw) as { props?: Record<string, unknown> }).props,
-            );
-        }
-    } catch {
-        // The fallback words below are enough.
-    }
-}
+const errorLines = (): ErrorTranslations =>
+    (linesOf(undefined).errors as ErrorTranslations | undefined) ?? {};
 
 const FALLBACK = {
     labels: {
@@ -87,14 +59,14 @@ function kindWords(kind: string): {
     solution: string;
 } {
     return (
-        lastTranslations.kinds?.[kind] ??
+        errorLines().kinds?.[kind] ??
         FALLBACK.kinds[kind as keyof typeof FALLBACK.kinds] ??
         FALLBACK.kinds.server
     );
 }
 
 function labels(): Record<string, string> {
-    return { ...FALLBACK.labels, ...lastTranslations.labels };
+    return { ...FALLBACK.labels, ...errorLines().labels };
 }
 
 /** An error built on this side, when the answer was not one of ours. */
@@ -116,7 +88,7 @@ function localError(kind: 'server' | 'network', status: number): BanijError {
         ...words,
         action: {
             key: 'retry',
-            label: lastTranslations.actions?.retry ?? labels().retry,
+            label: errorLines().actions?.retry ?? labels().retry,
             href: null,
         },
         support: null,
@@ -161,17 +133,11 @@ export default function ErrorDialogHost() {
     const [failed, setFailed] = useState<FailedLoad | null>(null);
 
     useEffect(() => {
-        rememberInitialPage();
-
         const loads = watchPageLoads((failure) => {
             setCopied(false);
             setFailed(failure);
             setError(localError('network', 0));
         });
-
-        const offNavigate = router.on('navigate', (event) =>
-            remember(event.detail.page.props as Record<string, unknown>),
-        );
 
         const offHttp = router.on('httpException', (event) => {
             const response = event.detail.response as {
@@ -192,7 +158,6 @@ export default function ErrorDialogHost() {
         });
 
         return () => {
-            offNavigate();
             offHttp();
             loads.stop();
         };

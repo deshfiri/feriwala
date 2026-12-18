@@ -2,6 +2,7 @@
 
 @import 'tw-animate-css';
 @import './skeleton.css';
+@import './motion.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -1047,6 +1048,19 @@ html:not(.dark) {
         inset: auto 0 0 !important;
         min-width: 0 !important;
         transform: none !important;
+
+        /*
+         * The shade behind it. It was a shadow as large as the screen on the list
+         * itself, which a phone then had to slide along with it.
+         */
+        &::before {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background-color: var(--overlay);
+            content: '';
+            animation: shade-in 0.22s var(--ease-settle);
+        }
     }
 
     [data-slot='select-content'] {
@@ -1058,7 +1072,7 @@ html:not(.dark) {
         border-width: 1px 0 var(--safe-bottom);
         border-bottom-color: transparent;
         border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
-        box-shadow: 0 0 0 100vmax var(--overlay);
+        box-shadow: none;
         --tw-enter-opacity: 1;
         --tw-enter-scale: 1;
         --tw-enter-translate-x: 0;

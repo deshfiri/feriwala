@@ -4,20 +4,18 @@
  * The markup carries the page's own classes, so everything about size, place
  * and corners is already right. All that is decided here is how a piece looks
  * while it waits: one grey, one slow breath, the same on every screen.
+ *
+ * The breath is one veil over the whole skeleton that comes and goes, which the
+ * graphics chip does by itself. Each bar changing its own colour had every one of
+ * them worked out and painted again for every frame: on a page of a thousand
+ * pieces a phone managed nine frames a second, and the page behind it waited for
+ * them (2026-12-18).
  */
-
-/* A colour a browser can fade from one to the other, wherever it is painted. */
-@property --sk {
-    syntax: '<color>';
-    inherits: false;
-    initial-value: transparent;
-}
 
 [data-skeleton] {
     /* Solid, so the parts a bar is painted in meet without a seam; a step away
        from every ground it may lie on: the page, a card, a grey bar. */
-    --sk-full: color-mix(in oklab, var(--muted-foreground) 19%, var(--card));
-    --sk-low: color-mix(in oklab, var(--muted-foreground) 12%, var(--card));
+    --sk: color-mix(in oklab, var(--muted-foreground) 19%, var(--card));
     color: transparent !important;
     cursor: default;
     pointer-events: none;
@@ -35,13 +33,6 @@
         text-shadow: none !important;
         text-decoration-color: transparent !important;
         transition: none !important;
-    }
-
-    & .sk-t,
-    & .sk-b,
-    & .sk-i {
-        --sk: var(--sk-full);
-        animation: skeleton-breath 1.8s ease-in-out infinite;
     }
 
     /*
@@ -157,14 +148,53 @@
     }
 }
 
-@keyframes skeleton-breath {
+/*
+ * A skeleton that is a box of its own gets the veil. One that stands where only
+ * certain elements may (the body of a table, a list, a line of text) has no room
+ * for one, and nothing in it that stays, so it breathes itself.
+ */
+[data-skeleton]:not(div) {
+    animation: skeleton-words 1.8s ease-in-out infinite;
+}
+
+div[data-skeleton]::after {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background-color: var(--background);
+    content: '';
+    opacity: 0;
+    animation: skeleton-veil 1.8s ease-in-out infinite;
+}
+
+/* In a layer, so a skeleton or a menu that has a place of its own keeps it. */
+@layer base {
+    div[data-skeleton],
+    [data-skeleton] [data-kept] {
+        position: relative;
+    }
+
+    /* Over the veil: what stays is not waiting for anything. */
+    [data-skeleton] [data-kept] {
+        z-index: 2;
+    }
+}
+
+@keyframes skeleton-veil {
     50% {
-        --sk: var(--sk-low);
+        opacity: 0.4;
+    }
+}
+
+@keyframes skeleton-words {
+    50% {
+        opacity: 0.6;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    [data-skeleton] * {
+    [data-skeleton],
+    [data-skeleton]::after {
         animation: none !important;
     }
 }
