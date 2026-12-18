@@ -1,0 +1,41 @@
+name: failed-jobs
+
+# Actions → failed-jobs → Run workflow. Waits for approval in the `production`
+# environment, then prints the failed jobs on the server, grouped by job, queue
+# and error: how many, first and last time, and where it was thrown. Only the
+# first line of each error is printed, never a payload, so no customer detail
+# reaches this log. Reads only; changes nothing.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          code='$rows = DB::table("failed_jobs")->orderBy("failed_at")->get(["queue", "payload", "exception", "failed_at"]); $groups = $rows->groupBy(function ($row) { $job = json_decode($row->payload, true)["displayName"] ?? "?"; $first = Str::limit(strtok($row->exception, "\n"), 300); preg_match("/ in (\/\S+:\d+)\n/", $row->exception, $at); return $job." | queue ".$row->queue." | ".$first.(isset($at[1]) ? " | at ".$at[1] : ""); }); foreach ($groups->sortByDesc(fn ($group) => $group->count()) as $key => $group) { echo $group->count(), " x  ", $key, PHP_EOL, "      first ", $group->first()->failed_at, "   last ", $group->last()->failed_at, PHP_EOL, PHP_EOL; } echo "Failed jobs: ", $rows->count(), "   now on the server: ", now(), PHP_EOL;'
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan tinker --no-ansi --execute=$(printf '%q' "$code")"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
