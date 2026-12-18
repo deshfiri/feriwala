@@ -45,7 +45,8 @@ class PartnerPayableController extends Controller
             'totals' => $this->book->totals($account->id, $filters),
             'filters' => $filters,
             'statuses' => $this->book->statuses(),
-            'settle' => $this->settle($request, $account, null),
+            // One "Pay now" for everything owed: the wallet first, the rest online.
+            'pay_url' => $this->owed->forPayNow($account, $request->user('web'))['pay_url'],
         ]);
     }
 

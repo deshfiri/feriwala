@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Landmark, Scale, ShieldCheck, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import GatewayName from '@/components/gateway-name';
 import InputError from '@/components/input-error';
@@ -13,6 +13,7 @@ import PayerAddressFields, {
     type PayerAddress,
 } from '@/components/payer-address-fields';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -96,6 +97,36 @@ export default function WalletTopUp({
                     }
                 />
 
+                {/* Where the wallet stands, in the cards every Banij figure uses. */}
+                <StatCardGrid className="lg:grid-cols-2">
+                    {(
+                        [
+                            ['usable', balances.usable, Wallet, 'brand'],
+                            ['total', balances.total, Landmark, 'info'],
+                            [
+                                'required_deposit',
+                                balances.required_deposit,
+                                ShieldCheck,
+                                'neutral',
+                            ],
+                            [
+                                'minimum_balance',
+                                balances.minimum_balance,
+                                Scale,
+                                'neutral',
+                            ],
+                        ] as const
+                    ).map(([key, amount, icon, tone]) => (
+                        <StatCard
+                            key={key}
+                            label={t(`wallet.balances.${key}`)}
+                            icon={icon}
+                            tone={tone}
+                            value={<MoneyAmount amount={amount} size="large" />}
+                        />
+                    ))}
+                </StatCardGrid>
+
                 {change?.shortfall && (
                     <Notice
                         tone="info"
@@ -157,12 +188,9 @@ export default function WalletTopUp({
                     </Notice>
                 )}
 
-                <p
-                    className="bg-muted border-border text-muted-foreground rounded-md border px-3 py-2.5 text-sm"
-                    role="note"
-                >
+                <Notice tone="info" role="note">
                     {t('wallet.top_up.platform_credit_note')}
-                </p>
+                </Notice>
 
                 <SectionCard title={t('wallet.top_up.title')}>
                     <Form
@@ -260,51 +288,6 @@ export default function WalletTopUp({
                             </>
                         )}
                     </Form>
-                </SectionCard>
-
-                <SectionCard title={t('wallet.statement.title')}>
-                    {/* Four figures, two to a row at every width. */}
-                    <dl className="grid grid-cols-2 gap-3">
-                        <div className="space-y-1">
-                            <dt className="text-muted-foreground text-xs font-medium">
-                                {t('wallet.balances.total')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount amount={balances.total} />
-                            </dd>
-                        </div>
-
-                        <div className="space-y-1">
-                            <dt className="text-muted-foreground text-xs font-medium">
-                                {t('wallet.balances.usable')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount amount={balances.usable} />
-                            </dd>
-                        </div>
-
-                        <div className="space-y-1">
-                            <dt className="text-muted-foreground text-xs font-medium">
-                                {t('wallet.balances.required_deposit')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount
-                                    amount={balances.required_deposit}
-                                />
-                            </dd>
-                        </div>
-
-                        <div className="space-y-1">
-                            <dt className="text-muted-foreground text-xs font-medium">
-                                {t('wallet.balances.minimum_balance')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount
-                                    amount={balances.minimum_balance}
-                                />
-                            </dd>
-                        </div>
-                    </dl>
                 </SectionCard>
             </PageContainer>
         </>

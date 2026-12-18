@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Banknote, CreditCard } from 'lucide-react';
+import { Banknote, CircleCheck, Clock, CreditCard } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
@@ -8,6 +8,7 @@ import PageHeader from '@/components/page-header';
 import PayoutMethodsPanel from '@/components/payout/payout-methods-panel';
 import type { PayoutPanelProps } from '@/components/payout/payout-methods-panel';
 import SectionTabs from '@/components/section-tabs';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -48,11 +49,14 @@ export default function AccountWithdrawalsIndex({
     withdrawals,
     statuses,
     payout,
+    figures,
 }: {
     withdrawals: Paginator<Row>;
     statuses: { value: string; label: string }[];
     /** The payout methods panel: add a method here, then withdraw to it. */
     payout?: PayoutPanelProps;
+    /** What can be withdrawn now, what is on its way out, and what was paid out. */
+    figures: { withdrawable: Money; in_progress: Money; paid: Money };
 }) {
     const { t, locale } = useTranslation();
     const [tab, setTab] = useState<Tab>(() =>
@@ -145,6 +149,29 @@ export default function AccountWithdrawalsIndex({
                         </Button>
                     }
                 />
+
+                <StatCardGrid className="lg:grid-cols-3">
+                    {(
+                        [
+                            ['withdrawable', Banknote, 'success'],
+                            ['in_progress', Clock, 'warning'],
+                            ['paid', CircleCheck, 'info'],
+                        ] as const
+                    ).map(([key, icon, tone]) => (
+                        <StatCard
+                            key={key}
+                            label={t(`withdrawal.erp.figures.${key}`)}
+                            icon={icon}
+                            tone={tone}
+                            value={
+                                <MoneyAmount
+                                    amount={figures[key]}
+                                    size="large"
+                                />
+                            }
+                        />
+                    ))}
+                </StatCardGrid>
 
                 {payout && (
                     <SectionTabs

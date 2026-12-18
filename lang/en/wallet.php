@@ -12,6 +12,7 @@ return [
     'balances' => [
         'details_title' => 'Balance details',
         'details_description' => 'What sits behind the figures above.',
+        'profit_awaiting' => 'Profit awaiting payment',
         'total' => 'Total Balance',
         'total_help' => 'Your total wallet balance.',
         'usable' => 'Available Balance',
