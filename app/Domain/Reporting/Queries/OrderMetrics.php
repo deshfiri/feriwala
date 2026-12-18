@@ -61,9 +61,11 @@ class OrderMetrics
             'gmv_placed' => Metric::money($current['gmv'], $previous['gmv'] ?? null),
             'gmv_delivered' => Metric::money($delivered, $deliveredBefore),
             'orders' => Metric::count($current['orders'], $previous['orders'] ?? null),
-            'average_order' => $current['orders'] === 0
-                ? Metric::unavailable(__('dashboard.admin.reasons.no_orders'))
-                : Metric::money(bcdiv($current['gmv'], (string) $current['orders'], 2), $previous !== null && $previous['orders'] > 0 ? bcdiv($previous['gmv'], (string) $previous['orders'], 2) : null),
+            // Nothing sold reads as ৳0.00, never "not available" (owner, 2026-12-18).
+            'average_order' => Metric::money(
+                $current['orders'] === 0 ? '0.00' : bcdiv($current['gmv'], (string) $current['orders'], 2),
+                $previous !== null && $previous['orders'] > 0 ? bcdiv($previous['gmv'], (string) $previous['orders'], 2) : ($previous !== null ? '0.00' : null),
+            ),
         ];
     }
 

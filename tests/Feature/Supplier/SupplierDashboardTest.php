@@ -1,12 +1,16 @@
 <?php
 
+use App\Domain\Order\Models\Order;
 use App\Domain\Supplier\Actions\OpenSupplierWallet;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\SupplierWalletService;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -138,4 +142,90 @@ it('gives the header a vendor\'s own usable balance and nothing else', function 
         ->getJson(route('supplier.wallet.quick-view'))
         ->assertJsonPath('usable.amount', '0.00');
     expect($this->actingAs(Supplier::factory()->draft()->create(), 'supplier')->getJson(route('supplier.wallet.quick-view'))->status())->not->toBe(200);
+});
+
+/**
+ * One order line given to a Vendor at ৳100 a unit, as the books hold it.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function supplierDashboardClaim(Supplier $supplier, int $quantity, string $at, array $overrides = [], ?Order $order = null): SupplierPayable
+{
+    $offer = supplierTestOffer($supplier);
+    $price = supplierTestOfferPriceVersion($offer);
+    $order ??= Order::factory()->create(['placed_at' => CarbonImmutable::parse($at)]);
+    $rate = $offer->supplier_rate;
+
+    $line = DB::table('order_items')->insertGetId([
+        'public_id' => (string) str()->ulid(), 'order_id' => $order->id,
+        'line_number' => 1 + DB::table('order_items')->where('order_id', $order->id)->count(),
+        'product_id' => $offer->product_id, 'product_variant_id' => $offer->product_variant_id,
+        'sku' => 'SKU-'.str()->random(6), 'product_name' => 'Lamp', 'quantity' => $quantity, 'currency_code' => 'BDT',
+        'unit_price' => '150.00', 'line_subtotal' => bcmul('150.00', (string) $quantity, 2), 'line_total' => bcmul('150.00', (string) $quantity, 2),
+        'supplier_id' => $supplier->id, 'supplier_offer_id' => $offer->id, 'supplier_offer_price_change_id' => $price->id,
+        'supplier_rate' => $rate->toDecimal(), 'platform_rate' => $offer->platform_rate->toDecimal(),
+        'platform_margin' => $offer->platform_rate->minus($rate)->toDecimal(), 'supplier_currency_code' => 'BDT',
+        'supplier_allocated_quantity' => $quantity, 'supplier_allocated_at' => CarbonImmutable::parse($at), 'created_at' => CarbonImmutable::parse($at),
+    ]);
+
+    return SupplierPayable::create([
+        'supplier_id' => $supplier->id, 'order_id' => $order->id, 'order_item_id' => $line,
+        'supplier_offer_id' => $offer->id, 'supplier_offer_price_change_id' => $price->id,
+        'quantity' => $quantity, 'supplier_rate' => $rate, 'gross_amount' => $rate->multipliedBy($quantity), 'currency_code' => 'BDT',
+        'status' => 'pending', 'triggering_event' => 'order_placed', 'idempotency_key' => (string) str()->uuid(),
+        'created_at' => CarbonImmutable::parse($at),
+        ...$overrides,
+    ]);
+}
+
+it('shows a vendor their own sales over the period, never a stranger\'s or a cancelled line', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 12:00:00'));
+    $supplier = Supplier::factory()->create();
+
+    $moved = supplierDashboardClaim($supplier, 2, '2026-12-14 10:00');
+    $rate = $moved->supplier_rate;
+    // A second line of the same order is one order still.
+    supplierDashboardClaim($supplier, 1, '2026-12-14 10:00', order: $moved->order);
+    $delivered = CarbonImmutable::parse('2026-12-15 09:00');
+    supplierDashboardClaim($supplier, 3, '2026-12-15 08:00', ['status' => 'eligible', 'delivered_at' => $delivered, 'payment_settled_at' => $delivered, 'eligible_at' => $delivered]);
+    supplierDashboardClaim($supplier, 9, '2026-12-15 08:00', ['status' => 'cancelled', 'cancelled_at' => $delivered]);
+    supplierDashboardClaim(Supplier::factory()->create(), 7, '2026-12-15 08:00');
+    // Before the period: the comparison's, not the period's.
+    supplierDashboardClaim($supplier, 4, '2026-12-05 08:00');
+
+    $this->actingAs($supplier, 'supplier')
+        ->get(route('supplier.dashboard', ['period' => 'last_7_days', 'partner' => 'ignored']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.period', 'last_7_days')
+            ->where('filters.partner', null)
+            ->missing('sales')
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                ->where('sales.sales.value.amount', $rate->multipliedBy(6)->toDecimal())
+                ->where('sales.sales.previous', $rate->multipliedBy(4)->format())
+                ->where('sales.orders.value', 2)
+                ->where('sales.delivered.value.amount', $rate->multipliedBy(3)->toDecimal())
+                ->where('sales.earnings.value.amount', $rate->multipliedBy(3)->toDecimal())));
+});
+
+it('greets a vendor by first name and the time of day, open for business or not', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-15 09:30:00'));
+
+    foreach ([Supplier::factory()->create(['contact_person_name' => 'Rahim Uddin']), Supplier::factory()->draft()->create(['contact_person_name' => 'Rahim Uddin'])] as $supplier) {
+        $this->actingAs($supplier, 'supplier')
+            ->get(route('supplier.dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('greeting.name', 'Rahim')
+                ->where('greeting.period', 'morning'));
+    }
+});
+
+it('sends no sales or period to a vendor who is not open for business yet', function () {
+    $this->actingAs(Supplier::factory()->draft()->create(), 'supplier')
+        ->get(route('supplier.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('filters')
+            ->missing('sales'));
 });

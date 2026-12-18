@@ -1,0 +1,48 @@
+name: kyc-publish-set
+
+# Actions → kyc-publish-set → Run workflow. Waits for approval in the
+# `production` environment, then prints `php artisan kyc:publish-set <set>`:
+# every change waiting to be published in that requirement set, line by line,
+# against its newest version, and whether it could be published. Reads only;
+# changes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: The requirement set's name or key
+        required: true
+        default: Identity Verification (Vendors)
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask the server
+        env:
+          # Passed through the environment and quoted for the server's shell,
+          # never pasted into the script.
+          SET: ${{ inputs.set }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan kyc:publish-set $(printf '%q' "$SET") --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

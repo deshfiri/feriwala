@@ -11,6 +11,7 @@ import type {
     DashboardCharts,
     DashboardFilterState,
 } from '@/types/admin-dashboard';
+import { cn } from '@/lib/utils';
 
 /*
  * The building blocks both business dashboards are made of — Banij's and a
@@ -25,26 +26,41 @@ import type {
  * Its one column is exactly as wide as the page, so nothing inside — a row of
  * period chips, a long name in a list — can stretch it past a phone's screen.
  */
+/**
+ * A dashboard section: its title, and on the same line at the right whatever
+ * controls it has (its filters), as a page header carries its actions. On a
+ * phone the controls go under the title.
+ */
 export function DashboardSection({
     title,
     description,
+    actions,
     children,
 }: {
     title: string;
     description?: string;
+    actions?: ReactNode;
     children: ReactNode;
 }) {
     return (
         <section className="grid min-w-0 grid-cols-1 gap-4">
-            <header className="space-y-1">
-                <h2 className="text-lg leading-7 font-semibold tracking-tight">
-                    {title}
-                </h2>
-                {description && (
-                    <p className="text-muted-foreground text-sm text-pretty">
-                        {description}
-                    </p>
+            <header
+                className={cn(
+                    actions &&
+                        'flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between',
                 )}
+            >
+                <div className="min-w-0 space-y-1">
+                    <h2 className="text-lg leading-7 font-semibold tracking-tight">
+                        {title}
+                    </h2>
+                    {description && (
+                        <p className="text-muted-foreground text-sm text-pretty">
+                            {description}
+                        </p>
+                    )}
+                </div>
+                {actions}
             </header>
             {children}
         </section>

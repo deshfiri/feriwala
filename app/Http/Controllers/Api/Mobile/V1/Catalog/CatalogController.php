@@ -86,8 +86,11 @@ class CatalogController extends MobileController
     /**
      * My products
      *
-     * What this account has bought, with how many of each it owns and where each
-     * is on sale (`ownership`). Same filters and pagination as the catalogue.
+     * What this account has bought and still has units of at Banij Warehouse
+     * (free, held for an order, on the way, or back awaiting inspection), with
+     * how many of each it owns and where each is on sale (`ownership`). A product
+     * whose units are all sold, sent to the account or taken back is left out.
+     * Same filters and pagination as the catalogue.
      *
      * @response array{data: list<CatalogProductCardResource>, links: array<string, string|null>, meta: array<string, mixed>, facility_allowed: bool, filters: array<string, string|null>, can: array{wholesale: bool, filter_wholesale: bool}, options: array{categories: list<array{value: string, label: string}>, brands: list<array{value: string, label: string}>}}
      */
@@ -178,7 +181,7 @@ class CatalogController extends MobileController
         }
 
         if ($mine) {
-            $this->purchased->only($query, $account);
+            $this->purchased->onlyStillHeld($query, $account);
         }
 
         [$products, $filters] = $this->page($request, $account, $query, $wholesaleAllowed);

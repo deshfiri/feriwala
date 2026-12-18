@@ -84,6 +84,28 @@ it('turns a preset into Dhaka calendar days with an equal previous period', func
         ->and(dashboardFilters(['period' => 'custom', 'from' => '2026-12-10', 'to' => '2026-12-01'])->preset)->toBe('all_time');
 });
 
+it('offers 90 and 365 days, each compared with as many days before', function () {
+    $last90 = dashboardFilters(['period' => 'last_90_days']);
+    expect($last90->start->toDateString())->toBe('2026-09-17')
+        ->and($last90->previousStart->toDateString())->toBe('2026-06-19')
+        ->and($last90->previousEnd->toDateString())->toBe('2026-09-16');
+
+    $last365 = dashboardFilters(['period' => 'last_365_days']);
+    expect($last365->start->toDateString())->toBe('2025-12-16')
+        ->and($last365->previousEnd->toDateString())->toBe('2025-12-15');
+});
+
+it('gives the date picker today and every quick period\'s days, worked out on the server', function () {
+    $filters = dashboardFilters()->toArray();
+
+    expect($filters['today'])->toBe('2026-12-15')
+        ->and($filters['ranges']['yesterday'])->toBe(['from' => '2026-12-14', 'to' => '2026-12-14'])
+        ->and($filters['ranges']['last_30_days'])->toBe(['from' => '2026-11-16', 'to' => '2026-12-15'])
+        ->and($filters['ranges']['last_month'])->toBe(['from' => '2026-11-01', 'to' => '2026-11-30'])
+        ->and($filters['ranges']['all_time'])->toBe(['from' => null, 'to' => '2026-12-15'])
+        ->and($filters['ranges'])->not->toHaveKey('custom');
+});
+
 it('counts placed GMV without delivery or tax, and compares it with the previous period', function () {
     dashboardOrder('2026-12-14 10:00', '1000.00', ['discount' => Money::fromDecimal('100.00'), 'delivery' => Money::fromDecimal('60.00'), 'tax_included' => Money::fromDecimal('50.00')]);
     dashboardOrder('2026-12-13 10:00', '500.00');
