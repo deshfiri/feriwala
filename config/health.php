@@ -36,6 +36,10 @@ return [
     // This many jobs failing within the last hour is worth a look.
     'failed_alert' => (int) env('HEALTH_FAILED_ALERT', 20),
 
+    // Failed jobs older than this are deleted each night, so System health
+    // shows recent trouble only. Long enough to look into one.
+    'failed_keep_days' => (int) env('HEALTH_FAILED_KEEP_DAYS', 7),
+
     // A problem that lasts is said again this often.
     'remind_hours' => (int) env('HEALTH_REMIND_HOURS', 6),
 

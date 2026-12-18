@@ -73,6 +73,12 @@ Route::post('courier/steadfast/test', [SteadfastSettingsController::class, 'test
  */
 // Queues, workers, scheduler and failed jobs, live (Admin → System health).
 Route::get('system-health', [SystemHealthController::class, 'index'])->name('system-health.index');
+Route::post('system-health/failed-jobs/{failedJob}/retry', [SystemHealthController::class, 'retry'])
+    ->whereUuid('failedJob')->middleware('throttle:60,1')->name('system-health.failed-jobs.retry');
+Route::delete('system-health/failed-jobs/{failedJob}', [SystemHealthController::class, 'destroy'])
+    ->whereUuid('failedJob')->middleware('throttle:60,1')->name('system-health.failed-jobs.destroy');
+Route::delete('system-health/failed-jobs', [SystemHealthController::class, 'destroyAll'])
+    ->middleware('throttle:10,1')->name('system-health.failed-jobs.destroy-all');
 
 /*
  * Banij's legal company details, printed on every invoice and receipt:

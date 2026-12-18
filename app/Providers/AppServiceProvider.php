@@ -24,6 +24,7 @@ use App\Listeners\RecordEmailVerification;
 use App\Listeners\RecoverOutstandingChargesOnWalletCredit;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
+use App\Notifications\Queue\SendQueuedNotificationWithRetries;
 use App\Support\Errors\ErrorReference;
 use App\Support\Mail\PacedTransport;
 use App\Support\Security\PasswordPolicy;
@@ -33,6 +34,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Mail\MailManager;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +68,9 @@ class AppServiceProvider extends ServiceProvider
         // One error reference per request: the log, the error report and the pop-up quote the same one.
         $this->app->scoped(ErrorReference::class);
         $this->app->scoped(ContactVerificationLog::class);
+
+        // Every queued notification waits and tries again before it counts as failed.
+        $this->app->bind(SendQueuedNotifications::class, SendQueuedNotificationWithRetries::class);
     }
 
     /**
