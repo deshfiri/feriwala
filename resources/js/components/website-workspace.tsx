@@ -7,22 +7,19 @@ import {
     CreditCard,
     ExternalLink,
     GalleryHorizontalEnd,
-    History,
     Info,
-    KeyRound,
     LayoutDashboard,
     Mail,
     Megaphone,
     PackageSearch,
     Plus,
     Palette,
-    Plug,
-    CircleFadingArrowUp,
-    Receipt,
     Settings,
     Share2,
     ShoppingBag,
     TicketPercent,
+    Activity,
+    Link2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -410,27 +407,21 @@ function menu(
     // Staff: the shop, its dates, its store and its history in one group.
     // Those who may only look see only what they can open.
     if (admin && !canManage) {
-        return [
-            {
-                key: 'shop_admin',
-                items: [staff('billing', Receipt), staff('history', History)],
-            },
-        ];
+        return [{ key: 'shop_admin', items: [staff('history', Activity)] }];
     }
 
     if (admin) {
         return [
             {
                 key: 'shop_admin',
+                // Two parts (owner, 2026-12-19): the Banij Link, then the status.
                 items: [
-                    staff('setup', KeyRound),
-                    staff('billing', Receipt),
                     {
                         place: 'integration',
-                        icon: Plug,
+                        icon: Link2,
                         href: adminIntegration.url(id),
                     },
-                    staff('history', History),
+                    staff('history', Activity),
                 ],
             },
             {
@@ -477,10 +468,8 @@ function menu(
         ];
     }
 
-    const account: Item[] = [
-        part('billing', Receipt),
-        part('status', CircleFadingArrowUp),
-    ];
+    // Two parts (owner, 2026-12-19): the Banij Link, then the store's status.
+    const account: Item[] = [part('status', Activity)];
 
     if (!canManage) {
         return [{ key: 'account', items: account }];
@@ -528,8 +517,12 @@ function menu(
         {
             key: 'account',
             items: [
+                {
+                    place: 'integration',
+                    icon: Link2,
+                    href: integration.url(id),
+                },
                 ...account,
-                { place: 'integration', icon: Plug, href: integration.url(id) },
             ],
         },
     ];

@@ -419,42 +419,26 @@ describe('the website staying on', function () {
             ->and($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
     });
 
-    it('flags a term that ended while the website was held back, once it is back', function () {
+    it('never flags a website for a term that ended, now domain and hosting are the partner\'s own (D88)', function () {
         $this->account->currentPackage()->update(['status' => UserPackageStatus::Expired]);
         app(SweepWebsiteLifecycle::class)->handle();
 
-        // Ended, and marked so, while the website was not active.
         WebsiteDomain::factory()->expiringIn(-1)->create(['website_id' => $this->website->id, 'status' => WebsiteServiceStatus::Expired]);
 
         $this->account->currentPackage()->update(['status' => UserPackageStatus::Active]);
         app(SweepWebsiteLifecycle::class)->restoreReady();
 
-        expect($this->website->refresh()->status)->toBe(WebsiteStatus::DomainRenewalPending)
-            ->and($this->website->status->isLive())->toBeTrue();
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
     });
 
-    it('tells staff of a term falling due on its last day only', function () {
-        WebsiteDomain::factory()->expiringIn(30)->create(['website_id' => $this->website->id]);
+    it('tells nobody of a domain or hosting term falling due (D88)', function () {
+        WebsiteDomain::factory()->expiringIn(13)->create(['website_id' => $this->website->id]);
 
         app(SweepWebsiteLifecycle::class)->handle();
 
-        Notification::assertSentToTimes($this->account->owner, WebsiteRenewalDue::class, 1);
+        Notification::assertNotSentTo($this->account->owner, WebsiteRenewalDue::class);
         Notification::assertNotSentTo($this->staff, WebsiteNeedsAttention::class);
-
-        // 14 and 7 days out: the partner is reminded, staff are not.
-        foreach ([17, 7] as $days) {
-            $this->travel($days)->days();
-            app(SweepWebsiteLifecycle::class)->handle();
-        }
-
-        Notification::assertNotSentTo($this->staff, WebsiteNeedsAttention::class);
-
-        $this->travel(5)->days();
-        app(SweepWebsiteLifecycle::class)->handle();
-
-        Notification::assertSentTo($this->staff, WebsiteNeedsAttention::class, fn (WebsiteNeedsAttention $notification) => $notification->reason === 'term_due'
-            && $notification->details['service'] === 'domain'
-            && in_array($notification->details['days'], [0, 1], true));
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active);
     });
 });
 
@@ -496,7 +480,7 @@ describe('websites:connections', function () {
             ->and($this->held->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
     });
 
-    it('switches back on only the named websites an ended term took offline, flagged, and touches nothing else', function () {
+    it('switches back on only the named websites an ended term took offline, and touches nothing else', function () {
         $before = $this->selection->refresh()->only(['status', 'price', 'published_at', 'sync_status']);
 
         $this->artisan('websites:connections', ['--apply' => true])->assertFailed();
@@ -506,9 +490,9 @@ describe('websites:connections', function () {
             ->expectsOutputToContain('1 of 2 website(s) switched back on.')
             ->assertSuccessful();
 
-        expect($this->offline->refresh()->status)->toBe(WebsiteStatus::DomainRenewalPending)
-            ->and($this->offline->status->isLive())->toBeTrue()
-            ->and($this->offline->statusHistory()->pluck('reason')->all())->toContain('switched_back_on', 'domain_ended')
+        // Live again, and no longer flagged for the ended domain (D88).
+        expect($this->offline->refresh()->status)->toBe(WebsiteStatus::Active)
+            ->and($this->offline->statusHistory()->pluck('reason')->all())->toContain('switched_back_on')
             ->and($this->held->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled)
             ->and($this->selection->refresh()->only(['status', 'price', 'published_at', 'sync_status']))->toEqual($before)
             ->and(($this->backups)())->toHaveCount(1);

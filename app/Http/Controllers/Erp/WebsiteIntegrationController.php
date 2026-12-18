@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Concerns\ScopesWebsiteRoutes;
+use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\RetryWebhookDelivery;
 use App\Domain\Website\Actions\SyncWebsiteCatalogue;
@@ -139,6 +140,9 @@ class WebsiteIntegrationController extends Controller
                     'retry_count' => $failure->retry_count,
                     'failed_at' => $failure->failed_at->toIso8601String(),
                 ]),
+            // The storefront version it runs, and the newest it may take (D51):
+            // with the link, as one page (owner, 2026-12-19).
+            'store_version' => app(StoreUpdateView::class)->forWebsite($record),
             ...$this->extraShowProps($request, $record),
         ]);
     }

@@ -1,65 +1,39 @@
-import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, Link } from '@inertiajs/react';
 import { Plus, ShoppingBag } from 'lucide-react';
 import { useRef, type MouseEvent } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
-import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
-import MoneyAmount from '@/components/money-amount';
-import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteController from '@/actions/App/Http/Controllers/Admin/WebsiteController';
-import {
-    websiteChargeTone,
-    websiteServiceTone,
-    websiteStatusTone,
-} from '@/lib/website';
+import { websiteStatusTone } from '@/lib/website';
 import { index as adminOrders } from '@/routes/admin/orders';
 import { index } from '@/routes/admin/websites';
 import { useAdminSection } from '@/lib/website-sections';
-import type { StatusTone } from '@/lib/status';
-import type { WebsiteDetail, WebsiteDomainRow } from '@/types/website';
+import type { WebsiteDetail } from '@/types/website';
 import NativeSelect from '@/components/forms/native-select';
 import ReasonTextarea from '@/components/forms/reason-textarea';
-import type { CredentialRow } from '@/components/website-credential-list';
-import type { WebhookRow } from '@/components/website-webhook-summary';
-import ConnectStore from './connect-store';
-import DomainEditForm from './domain-edit-form';
-import HostingEditForm from './hosting-edit-form';
-import StorefrontWebhook from './storefront-webhook';
-import WebsiteDetailsForm from './website-details-form';
-import StorefrontCredentials, {
-    type CredentialPresetOption,
-    type CredentialScopeOption,
-    type StorefrontConnection,
-} from './storefront-credentials';
 
 type Props = {
     website: WebsiteDetail;
-    /** How its store's connection stands (D83). */
-    /** How the shop is doing, in a few numbers; on the overview only. */
     can: {
         administer: boolean;
         manage_integration?: boolean;
         /** Whether the viewer may open the platform's order list. */
         view_orders?: boolean;
     };
+    /** Active, Inactive, Suspended or Maintenance, as the map allows. */
     transitions: { value: string; label: string }[];
-    credentials?: CredentialRow[];
-    webhook?: WebhookRow | null;
-    credential_scopes?: CredentialScopeOption[];
-    credential_presets?: CredentialPresetOption[];
-    storefront_connection?: StorefrontConnection | null;
+    /** Whether it may be deleted from where it stands. */
+    can_delete: boolean;
 };
 
 /** Moves that take a storefront offline or end it: each is asked about first. */
@@ -88,21 +62,10 @@ export default function AdminWebsiteShow({
     website,
     can,
     transitions,
-    credentials = [],
-    webhook = null,
-    credential_scopes: credentialScopes = [],
-    credential_presets: credentialPresets = [],
-    storefront_connection: storefrontConnection = null,
+    can_delete: canDelete,
 }: Props) {
     const { t, locale } = useTranslation();
     const section = useAdminSection();
-    // A closed website is finished with: the server refuses edits to it, so the
-    // screen does not offer them.
-    const editable = can.administer && website.status !== 'closed';
-
-    const date = (value: string | null) =>
-        value ? new Date(value).toLocaleDateString(locale) : '—';
-
     const confirm = useConfirm();
     const statusMoveConfirmed = useRef(false);
 
@@ -161,11 +124,7 @@ export default function AdminWebsiteShow({
             >
                 <PageHeader
                     title={t(`website.menu.${section}`)}
-                    description={t(
-                        section === 'billing'
-                            ? 'website.pages.billing_admin'
-                            : `website.pages.${section}`,
-                    )}
+                    description={t(`website.pages.${section}`)}
                     // The website's orders are the platform's order list,
                     // filtered to it: kept here now the overview is gone.
                     actions={
@@ -186,365 +145,6 @@ export default function AdminWebsiteShow({
                         )
                     }
                 />
-
-                {section === 'billing' && (
-                    <>
-                        <SectionCard title={t('website.show.charges')}>
-                            {website.charges.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('website.show.charges_empty')}
-                                </p>
-                            ) : (
-                                <PagedList
-                                    items={website.charges}
-                                    pageKey="charges_page"
-                                    bleed
-                                >
-                                    {(rows) => (
-                                        <ul className="divide-border divide-y">
-                                            {rows.map((charge) => (
-                                                <li
-                                                    key={charge.id}
-                                                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                                >
-                                                    <div className="space-y-1">
-                                                        <div className="text-sm font-medium">
-                                                            {charge.type_label}
-                                                        </div>
-                                                        <StatusPill
-                                                            tone={websiteChargeTone(
-                                                                charge.status,
-                                                            )}
-                                                            label={
-                                                                charge.status_label
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <MoneyAmount
-                                                        amount={charge.amount}
-                                                        direction="debit"
-                                                    />
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
-                                </PagedList>
-                            )}
-                        </SectionCard>
-
-                        {editable && <WebsiteDetailsForm website={website} />}
-                        <EditCard
-                            adding
-                            canEdit={can.administer}
-                            title={t('website.show.domains')}
-                            description={t('website.admin.domain_hint')}
-                            after={
-                                <>
-                                    {website.requested_address && (
-                                        <p className="text-muted-foreground mb-3 text-sm">
-                                            {t(
-                                                'website.admin.requested_address',
-                                            )}
-                                            :{' '}
-                                            <span className="text-foreground font-mono">
-                                                {website.requested_address}
-                                            </span>
-                                        </p>
-                                    )}
-                                    <ul className="divide-border divide-y">
-                                        {website.domains.map((domain) => (
-                                            <li
-                                                key={domain.id}
-                                                className="space-y-1 py-3 first:pt-0"
-                                            >
-                                                <div className="font-mono text-sm">
-                                                    {domain.domain}
-                                                </div>
-                                                <StatusPill
-                                                    tone={websiteServiceTone(
-                                                        domain.status,
-                                                    )}
-                                                    label={domain.status_label}
-                                                />
-                                                <div className="text-muted-foreground text-xs">
-                                                    {t('website.show.expires', {
-                                                        date: date(
-                                                            domain.expires_at,
-                                                        ),
-                                                    })}
-                                                    {domain.registrar
-                                                        ? ` · ${domain.registrar}`
-                                                        : ''}
-                                                </div>
-                                                {domain.routing_status && (
-                                                    <DomainRouting
-                                                        websiteId={website.id}
-                                                        domain={domain}
-                                                        canAdminister={
-                                                            can.administer
-                                                        }
-                                                    />
-                                                )}
-                                                {editable && (
-                                                    <DomainEditForm
-                                                        websiteId={website.id}
-                                                        domain={domain}
-                                                        isPrimary={
-                                                            website.domain ===
-                                                            domain.domain
-                                                        }
-                                                    />
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </>
-                            }
-                        >
-                            <EditForm
-                                {...WebsiteController.storeDomain.form(
-                                    website.id,
-                                )}
-                                options={{ preserveScroll: true }}
-                                className="space-y-4"
-                            >
-                                {({ processing, errors }) => (
-                                    <>
-                                        <FormField
-                                            label={t(
-                                                'website.admin.domain_name',
-                                            )}
-                                            error={errors.domain}
-                                            required
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="domain"
-                                                    maxLength={253}
-                                                    required
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <FormField
-                                            label={t(
-                                                'website.admin.domain_registrar',
-                                            )}
-                                            error={errors.registrar}
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="registrar"
-                                                    maxLength={120}
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <FormField
-                                            label={t(
-                                                'website.admin.term_months',
-                                            )}
-                                            error={errors.term_months}
-                                            required
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="term_months"
-                                                    type="number"
-                                                    min={1}
-                                                    max={120}
-                                                    defaultValue={12}
-                                                    required
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <label className="flex items-center gap-2 text-sm">
-                                            <input
-                                                type="checkbox"
-                                                name="make_primary"
-                                                value="1"
-                                                defaultChecked
-                                            />
-                                            {t('website.admin.domain_primary')}
-                                        </label>
-
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                        >
-                                            {processing && <Spinner />}
-                                            {t('website.admin.domain_submit')}
-                                        </Button>
-                                    </>
-                                )}
-                            </EditForm>
-                        </EditCard>
-
-                        <EditCard
-                            adding
-                            canEdit={can.administer}
-                            title={t('website.show.hostings')}
-                            after={
-                                <>
-                                    <ul className="divide-border divide-y">
-                                        {website.hostings.map((hosting) => (
-                                            <li
-                                                key={hosting.id}
-                                                className="space-y-1 py-3 first:pt-0"
-                                            >
-                                                <div className="text-sm">
-                                                    {hosting.plan}
-                                                </div>
-                                                <StatusPill
-                                                    tone={websiteServiceTone(
-                                                        hosting.status,
-                                                    )}
-                                                    label={hosting.status_label}
-                                                />
-                                                <div className="text-muted-foreground text-xs">
-                                                    {t('website.show.expires', {
-                                                        date: date(
-                                                            hosting.expires_at,
-                                                        ),
-                                                    })}
-                                                    {hosting.provider
-                                                        ? ` · ${hosting.provider}`
-                                                        : ''}
-                                                </div>
-                                                {editable && (
-                                                    <HostingEditForm
-                                                        websiteId={website.id}
-                                                        hosting={hosting}
-                                                    />
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </>
-                            }
-                        >
-                            <EditForm
-                                {...WebsiteController.storeHosting.form(
-                                    website.id,
-                                )}
-                                options={{ preserveScroll: true }}
-                                className="space-y-4"
-                            >
-                                {({ processing, errors }) => (
-                                    <>
-                                        <FormField
-                                            label={t(
-                                                'website.admin.hosting_plan',
-                                            )}
-                                            error={errors.plan}
-                                            required
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="plan"
-                                                    maxLength={120}
-                                                    required
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <FormField
-                                            label={t(
-                                                'website.admin.hosting_provider',
-                                            )}
-                                            error={errors.provider}
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="provider"
-                                                    maxLength={120}
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <FormField
-                                            label={t(
-                                                'website.admin.term_months',
-                                            )}
-                                            error={errors.term_months}
-                                            required
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="term_months"
-                                                    type="number"
-                                                    min={1}
-                                                    max={120}
-                                                    defaultValue={12}
-                                                    required
-                                                />
-                                            )}
-                                        </FormField>
-
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                        >
-                                            {processing && <Spinner />}
-                                            {t('website.admin.hosting_submit')}
-                                        </Button>
-                                    </>
-                                )}
-                            </EditForm>
-                        </EditCard>
-                    </>
-                )}
-
-                {section === 'setup' && (
-                    <>
-                        {!can.manage_integration && (
-                            <Notice tone="info">
-                                {t('website.connection.setup_denied')}
-                            </Notice>
-                        )}
-
-                        {can.manage_integration && storefrontConnection && (
-                            <ConnectStore
-                                websiteId={website.id}
-                                address={website.host}
-                                credentials={credentials}
-                                webhook={webhook}
-                            />
-                        )}
-
-                        {can.manage_integration && storefrontConnection && (
-                            <details className="group rounded-xl border">
-                                <summary className="cursor-pointer px-5 py-3 text-sm font-medium">
-                                    {t('website.connect.advanced')}
-                                    <span className="text-muted-foreground ml-2 font-normal">
-                                        {t('website.connect.advanced_hint')}
-                                    </span>
-                                </summary>
-                                <div className="space-y-6 p-5 pt-2">
-                                    <StorefrontCredentials
-                                        websiteId={website.id}
-                                        credentials={credentials}
-                                        scopes={credentialScopes}
-                                        presets={credentialPresets}
-                                        connection={storefrontConnection}
-                                    />
-
-                                    <StorefrontWebhook
-                                        websiteId={website.id}
-                                        webhook={webhook}
-                                    />
-                                </div>
-                            </details>
-                        )}
-                    </>
-                )}
 
                 {section === 'history' && (
                     <>
@@ -799,258 +399,68 @@ export default function AdminWebsiteShow({
                             )}
                         </SectionCard>
 
-                        {can.administer &&
-                            transitions.some(
-                                (option) => option.value === 'closed',
-                            ) && (
-                                <SectionCard
-                                    tone="destructive"
-                                    title={t('website.admin.delete_title')}
-                                    description={t('website.admin.delete_hint')}
+                        {can.administer && canDelete && (
+                            <SectionCard
+                                tone="destructive"
+                                title={t('website.admin.delete_title')}
+                                description={t('website.admin.delete_hint')}
+                            >
+                                <Form
+                                    {...WebsiteController.destroy.form(
+                                        website.id,
+                                    )}
+                                    className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
                                 >
-                                    <Form
-                                        {...WebsiteController.destroy.form(
-                                            website.id,
-                                        )}
-                                        className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
-                                    >
-                                        {({ processing, errors }) => (
-                                            <>
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="website-delete-reason">
-                                                        {t(
-                                                            'website.admin.delete_reason',
-                                                        )}
-                                                    </Label>
-                                                    <ReasonTextarea
-                                                        context="website_delete"
-                                                        id="website-delete-reason"
-                                                        name="reason"
-                                                        rows={2}
-                                                        required
-                                                        minLength={10}
-                                                        maxLength={500}
-                                                    />
-                                                    <InputError
-                                                        message={errors.reason}
-                                                    />
-                                                </div>
-
-                                                {/* Asked before the visit starts: the confirmation is the click. */}
-                                                <ConfirmButton
-                                                    type="submit"
-                                                    variant="destructive"
-                                                    disabled={processing}
-                                                    confirm={{
-                                                        description: t(
-                                                            'website.admin.delete_confirm',
-                                                        ),
-                                                        confirmLabel: t(
-                                                            'website.admin.delete_submit',
-                                                        ),
-                                                    }}
-                                                >
-                                                    {processing && <Spinner />}
+                                    {({ processing, errors }) => (
+                                        <>
+                                            <div className="grid gap-2">
+                                                <Label htmlFor="website-delete-reason">
                                                     {t(
-                                                        'website.admin.delete_submit',
+                                                        'website.admin.delete_reason',
                                                     )}
-                                                </ConfirmButton>
-                                            </>
-                                        )}
-                                    </Form>
-                                </SectionCard>
-                            )}
+                                                </Label>
+                                                <ReasonTextarea
+                                                    context="website_delete"
+                                                    id="website-delete-reason"
+                                                    name="reason"
+                                                    rows={2}
+                                                    required
+                                                    minLength={10}
+                                                    maxLength={500}
+                                                />
+                                                <InputError
+                                                    message={errors.reason}
+                                                />
+                                            </div>
+
+                                            {/* Asked before the visit starts: the confirmation is the click. */}
+                                            <ConfirmButton
+                                                type="submit"
+                                                variant="destructive"
+                                                disabled={processing}
+                                                confirm={{
+                                                    description: t(
+                                                        'website.admin.delete_confirm',
+                                                    ),
+                                                    confirmLabel: t(
+                                                        'website.admin.delete_submit',
+                                                    ),
+                                                }}
+                                            >
+                                                {processing && <Spinner />}
+                                                {t(
+                                                    'website.admin.delete_submit',
+                                                )}
+                                            </ConfirmButton>
+                                        </>
+                                    )}
+                                </Form>
+                            </SectionCard>
+                        )}
                     </>
                 )}
             </WebsiteWorkspace>
         </>
-    );
-}
-
-const routingTones: Record<string, StatusTone> = {
-    unverified: 'neutral',
-    verified: 'info',
-    active: 'success',
-    suspended: 'warning',
-};
-
-/**
- * Whether the shared storefront may answer on a domain, and the controls that
- * move it (D30 §3): the DNS record to publish, a check that looks for it, and
- * activation or suspension. Only the moves legal from where it stands are
- * offered; the server refuses the rest regardless.
- */
-function DomainRouting({
-    websiteId,
-    domain,
-    canAdminister,
-}: {
-    websiteId: string;
-    domain: WebsiteDomainRow;
-    canAdminister: boolean;
-}) {
-    const { t, locale } = useTranslation();
-    const status = domain.routing_status ?? 'unverified';
-    const params = { website: websiteId, domain: domain.id };
-    const when = (value: string | null | undefined) =>
-        value ? new Date(value).toLocaleString(locale) : '—';
-
-    return (
-        <div
-            className="bg-surface-subtle mt-2 space-y-2 rounded-lg border p-3 text-xs"
-            data-test={`domain-routing-${domain.id}`}
-        >
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">
-                    {t('website.admin.routing_title')}
-                </span>
-                <StatusPill
-                    tone={routingTones[status] ?? 'neutral'}
-                    label={domain.routing_status_label ?? status}
-                />
-            </div>
-
-            {domain.verification && status === 'unverified' && (
-                <div className="space-y-1">
-                    <p className="text-muted-foreground">
-                        {t('website.admin.routing_record_hint')}
-                    </p>
-                    <div className="font-mono break-all">
-                        TXT {domain.verification.record_name}
-                    </div>
-                    <div className="font-mono break-all">
-                        {domain.verification.record_value}
-                    </div>
-                    {domain.verification.checked_at && (
-                        <p className="text-muted-foreground">
-                            {t('website.admin.routing_checked', {
-                                date: when(domain.verification.checked_at),
-                            })}
-                            {domain.verification.error
-                                ? ` · ${domain.verification.error}`
-                                : ''}
-                        </p>
-                    )}
-                </div>
-            )}
-
-            {domain.verified_at && (
-                <p className="text-muted-foreground">
-                    {t('website.admin.routing_verified', {
-                        date: when(domain.verified_at),
-                    })}
-                </p>
-            )}
-
-            {canAdminister && (
-                <div className="flex flex-wrap items-start gap-2">
-                    <Form
-                        {...WebsiteController.issueDomainVerification.form(
-                            params,
-                        )}
-                        options={{ preserveScroll: true }}
-                    >
-                        {({ processing }) => (
-                            <Button
-                                type="submit"
-                                size="sm"
-                                variant="outline"
-                                disabled={processing}
-                            >
-                                {domain.verification
-                                    ? t('website.admin.routing_reissue')
-                                    : t('website.admin.routing_issue')}
-                            </Button>
-                        )}
-                    </Form>
-
-                    {status === 'unverified' && domain.verification && (
-                        <Form
-                            {...WebsiteController.checkDomainVerification.form(
-                                params,
-                            )}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing }) => (
-                                <Button
-                                    type="submit"
-                                    size="sm"
-                                    disabled={processing}
-                                >
-                                    {t('website.admin.routing_check')}
-                                </Button>
-                            )}
-                        </Form>
-                    )}
-
-                    {(status === 'verified' || status === 'suspended') && (
-                        <Form
-                            {...WebsiteController.activateDomain.form(params)}
-                            options={{ preserveScroll: true }}
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <Button
-                                        type="submit"
-                                        size="sm"
-                                        disabled={processing}
-                                    >
-                                        {t('website.admin.routing_activate')}
-                                    </Button>
-                                    <InputError message={errors.domain} />
-                                </>
-                            )}
-                        </Form>
-                    )}
-
-                    {status === 'active' && (
-                        <Form
-                            {...WebsiteController.suspendDomain.form(params)}
-                            options={{ preserveScroll: true }}
-                            className="flex w-full flex-col gap-2"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <ReasonTextarea
-                                        context="website_domain_suspend"
-                                        name="reason"
-                                        required
-                                        minLength={10}
-                                        maxLength={500}
-                                        rows={2}
-                                        aria-label={t(
-                                            'website.admin.routing_suspend_reason',
-                                        )}
-                                    />
-                                    <InputError message={errors.reason} />
-                                    <ConfirmButton
-                                        type="submit"
-                                        size="sm"
-                                        variant="destructive"
-                                        disabled={processing}
-                                        className="self-start"
-                                        confirm={{
-                                            description: (
-                                                <>
-                                                    {t(
-                                                        'common.confirm.description',
-                                                    )}{' '}
-                                                    <span className="text-foreground font-medium break-all">
-                                                        {domain.domain}
-                                                    </span>
-                                                </>
-                                            ),
-                                        }}
-                                    >
-                                        {t('website.admin.routing_suspend')}
-                                    </ConfirmButton>
-                                </>
-                            )}
-                        </Form>
-                    )}
-                </div>
-            )}
-        </div>
     );
 }
 
