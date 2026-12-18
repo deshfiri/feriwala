@@ -62,8 +62,8 @@ return [
             'description' => 'Your payment went through. Open it to see where it went.',
         ],
         'payment.received.wallet' => [
-            'title' => 'Wallet topped up',
-            'description' => 'Your top-up payment went through and the money is in your wallet.',
+            'title' => 'Money added to your wallet',
+            'description' => 'Your payment went through and the money is in your wallet.',
         ],
         'kyc.deadline_approaching' => [
             'title' => 'Your verification is due soon',

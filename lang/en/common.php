@@ -124,7 +124,7 @@ return [
 
         'billing_address' => [
             'title' => 'Billing address',
-            'description' => 'Every online payment — package, renewal, wallet top-up, wholesale order — is made with this address, on any payment method.',
+            'description' => 'Every online payment — package, renewal, money added to the wallet, wholesale order — is made with this address, on any payment method.',
             'incomplete' => 'Your billing address is not complete yet. Online payments will ask for it until it is.',
             'not_set' => 'Not added yet',
             'save' => 'Save billing address',
