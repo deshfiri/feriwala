@@ -130,17 +130,7 @@ describe('an account holder', function () {
             );
     });
 
-    it('shows no wallet figure for an account with none opened yet', function () {
-        // The factory sets `status => Active` directly rather than running
-        // ActivateAccount, so this account has no wallet row at all --
-        // exactly the gap that must resolve to "nothing to show", not a 500.
-        $this->actingAs(dashboardOwner())
-            ->get(route('dashboard'))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('walletUsable', null));
-    });
-
-    it('shows the wallet\'s usable balance, not the full balance breakdown', function () {
+    it('keeps the wallet balance off the dashboard: only "Check balance" shows it', function () {
         $user = dashboardOwner();
         $wallet = app(OpenWallet::class)->handle($user->businessAccount);
         app(WalletService::class)->credit(
@@ -150,12 +140,14 @@ describe('an account holder', function () {
             new PostingContext(source: 'manual', description: 'Test top-up'),
         );
 
+        // Asked for when pressed, from the header's own address (2026-12-18).
         $this->actingAs($user)
             ->get(route('dashboard'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('walletUsable.amount', '3000.00')
-                ->where('walletUsable.currency', 'BDT'),
-            );
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->missing('walletUsable'));
+        $this->actingAs($user)
+            ->getJson(route('wallet.quick-view'))
+            ->assertJsonPath('usable.amount', '3000.00');
     });
 
     it('counts only settled payments towards what they have spent', function () {

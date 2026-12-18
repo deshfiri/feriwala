@@ -22,7 +22,7 @@ final class DashboardFilters
     /** Overall figures unless a shorter period is chosen. */
     public const DEFAULT_PRESET = 'all_time';
 
-    public const PRESETS = ['today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month', 'this_year', 'all_time', 'custom'];
+    public const PRESETS = ['today', 'yesterday', 'last_7_days', 'last_30_days', 'last_90_days', 'last_365_days', 'this_month', 'last_month', 'this_year', 'all_time', 'custom'];
 
     private function __construct(
         public readonly string $preset,
@@ -45,17 +45,7 @@ final class DashboardFilters
             ? $request->string('period')->toString()
             : self::DEFAULT_PRESET;
 
-        [$start, $end] = match ($preset) {
-            'today' => [$now->startOfDay(), $now->endOfDay()],
-            'yesterday' => [$now->subDay()->startOfDay(), $now->subDay()->endOfDay()],
-            'last_7_days' => [$now->subDays(6)->startOfDay(), $now->endOfDay()],
-            'last_30_days' => [$now->subDays(29)->startOfDay(), $now->endOfDay()],
-            'this_month' => [$now->startOfMonth(), $now->endOfDay()],
-            'last_month' => [$now->subMonthNoOverflow()->startOfMonth(), $now->subMonthNoOverflow()->endOfMonth()],
-            'this_year' => [$now->startOfYear(), $now->endOfDay()],
-            'all_time' => [null, $now->endOfDay()],
-            'custom' => self::custom($request, $now),
-        };
+        [$start, $end] = $preset === 'custom' ? self::custom($request, $now) : self::range($preset, $now);
 
         if ($preset === 'custom' && $start === null) {
             $preset = self::DEFAULT_PRESET;
@@ -106,6 +96,47 @@ final class DashboardFilters
             $request->duplicate([...$request->query(), 'partner' => $account->public_id]),
             $now,
         );
+    }
+
+    /**
+     * The days a preset covers, as of now.
+     *
+     * @return array{0: CarbonImmutable|null, 1: CarbonImmutable}
+     */
+    private static function range(string $preset, CarbonImmutable $now): array
+    {
+        return match ($preset) {
+            'today' => [$now->startOfDay(), $now->endOfDay()],
+            'yesterday' => [$now->subDay()->startOfDay(), $now->subDay()->endOfDay()],
+            'last_7_days' => [$now->subDays(6)->startOfDay(), $now->endOfDay()],
+            'last_30_days' => [$now->subDays(29)->startOfDay(), $now->endOfDay()],
+            'last_90_days' => [$now->subDays(89)->startOfDay(), $now->endOfDay()],
+            'last_365_days' => [$now->subDays(364)->startOfDay(), $now->endOfDay()],
+            'this_month' => [$now->startOfMonth(), $now->endOfDay()],
+            'last_month' => [$now->subMonthNoOverflow()->startOfMonth(), $now->subMonthNoOverflow()->endOfMonth()],
+            'this_year' => [$now->startOfYear(), $now->endOfDay()],
+            default => [null, $now->endOfDay()],
+        };
+    }
+
+    /**
+     * Each preset's first and last day as of now, for the date picker to draw:
+     * the browser shows the server's days, it never works them out. "All time"
+     * has no first day.
+     *
+     * @return array<string, array{from: string|null, to: string}>
+     */
+    public static function ranges(?CarbonImmutable $now = null): array
+    {
+        $now ??= CarbonImmutable::now();
+        $ranges = [];
+
+        foreach (array_diff(self::PRESETS, ['custom']) as $preset) {
+            [$start, $end] = self::range($preset, $now);
+            $ranges[$preset] = ['from' => $start?->toDateString(), 'to' => $end->toDateString()];
+        }
+
+        return $ranges;
     }
 
     /**
@@ -204,6 +235,9 @@ final class DashboardFilters
             'partner' => $this->accountPublicId === null ? null : ['value' => $this->accountPublicId, 'label' => $this->accountName],
             'website' => $this->websitePublicId === null ? null : ['value' => $this->websitePublicId, 'label' => $this->websiteName],
             'granularity' => $this->granularity(),
+            // For the date picker: today (it picks no day after it) and every preset's days.
+            'today' => CarbonImmutable::now()->toDateString(),
+            'ranges' => self::ranges(),
         ];
     }
 }

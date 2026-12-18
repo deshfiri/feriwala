@@ -5,6 +5,7 @@ namespace App\Domain\Reporting\Queries;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Metric;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -47,7 +48,53 @@ class PartnerOverview
             'sales_placed' => $sales['gmv_placed'] ?? null,
             'orders' => $sales['orders'] ?? null,
             'profit_released' => $wallet['profit_released'],
+            'sales_delivered' => $sales['gmv_delivered'] ?? null,
+            'average_order' => $sales['average_order'] ?? null,
+            // Waiting out its 24-hour hold: "Awaiting Payment" on the wallet (D40).
+            'profit_holding' => $wallet['profit_holding'],
+            // What one sale earned: profit credited over the orders it was credited for.
+            'profit_per_order' => $this->profitPerOrder($filters),
+            // Paid out to the business in the period: the wallet page's withdrawals.
+            'withdrawals_paid' => $wallet['withdrawals_paid'],
         ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * Profit credited in the period, on average per order it was credited for,
+     * against the period before. ৳0.00 when no order was credited (owner,
+     * 2026-12-18: no "not available").
+     *
+     * @return array<string, mixed>
+     */
+    protected function profitPerOrder(DashboardFilters $filters): array
+    {
+        $average = fn (array $credited): string => $credited['orders'] === 0
+            ? '0.00'
+            : bcdiv($credited['amount'], (string) $credited['orders'], 2);
+
+        $now = $this->credited($filters, $filters->start, $filters->end);
+        $then = $filters->hasComparison() ? $this->credited($filters, $filters->previousStart, $filters->previousEnd) : null;
+
+        return Metric::money($average($now), $then === null ? null : $average($then));
+    }
+
+    /**
+     * Profit credited inside a window, and the orders it was credited for (one
+     * profit per order).
+     *
+     * @return array{amount: numeric-string, orders: int}
+     */
+    protected function credited(DashboardFilters $filters, ?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        $row = DB::table('partner_storefront_profits')
+            ->where('business_account_id', $filters->accountId)
+            ->whereNotNull('released_at')
+            ->when($from !== null, fn ($q) => $q->where('released_at', '>=', $from))
+            ->when($to !== null, fn ($q) => $q->where('released_at', '<=', $to))
+            ->selectRaw('coalesce(sum(released_amount), 0)::text as amount, count(*) as orders')
+            ->first();
+
+        return ['amount' => Metric::decimal($row->amount ?? null), 'orders' => (int) ($row->orders ?? 0)];
     }
 
     /**

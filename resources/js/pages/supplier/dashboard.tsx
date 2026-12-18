@@ -1,14 +1,31 @@
 import { Head, Link } from '@inertiajs/react';
-import { Banknote, Boxes, ClipboardList, PackageCheck } from 'lucide-react';
+import {
+    Banknote,
+    Boxes,
+    ClipboardList,
+    Package,
+    PackageCheck,
+    ShoppingCart,
+    Wallet,
+} from 'lucide-react';
+import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
+import MetricCard from '@/components/admin-dashboard/metric-card';
+import {
+    DashboardSection,
+    withComparison,
+} from '@/components/admin-dashboard/overview-blocks';
+import GreetingCard from '@/components/dashboard/greeting-card';
 import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
+import LateSection from '@/components/skeleton/late-section';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import type { DashboardGreeting } from '@/types';
 import type { StatusTone } from '@/lib/status';
 import { dashboard } from '@/routes/supplier';
 import { create as kyc } from '@/routes/supplier/kyc';
@@ -19,6 +36,12 @@ import { index as stock } from '@/routes/supplier/stock';
 import { mobile } from '@/routes/supplier/verification';
 import { show as wallet } from '@/routes/supplier/wallet';
 import { index as withdrawals } from '@/routes/supplier/withdrawals';
+import type {
+    DashboardFilterState,
+    MetricValue,
+} from '@/types/admin-dashboard';
+import vendorSalesShape from '@/skeletons/vendor-sales.json';
+import vendorSalesComparedShape from '@/skeletons/vendor-sales-compared.json';
 
 const TONES: Record<string, StatusTone> = {
     approved: 'success',
@@ -49,16 +72,33 @@ type Snapshot = {
     } | null;
 };
 
+/** A Vendor's own sales over the chosen period, each against the one before. */
+type Sales = {
+    error?: boolean;
+    sales?: MetricValue;
+    orders?: MetricValue;
+    delivered?: MetricValue;
+    earnings?: MetricValue;
+};
+
 export default function SupplierDashboard({
+    greeting,
     status,
     statusLabel,
     isOperational,
     snapshot,
+    filters,
+    sales,
 }: {
+    greeting: DashboardGreeting;
     status: string;
     statusLabel: string;
     isOperational: boolean;
     snapshot: Snapshot | null;
+    /** Only for a Vendor open for business. */
+    filters?: DashboardFilterState;
+    /** Deferred: undefined until it lands. */
+    sales?: Sales;
 }) {
     const { t } = useTranslation();
 
@@ -67,7 +107,14 @@ export default function SupplierDashboard({
             <Head title={t('supplier.dashboard.title')} />
 
             <PageContainer>
-                <PageHeader title={t('supplier.dashboard.title')} />
+                <GreetingCard
+                    greeting={greeting}
+                    subtitle={t(
+                        isOperational
+                            ? 'supplier.dashboard.subtitle'
+                            : 'supplier.dashboard.subtitle_pending',
+                    )}
+                />
 
                 <SectionCard title={t('supplier.dashboard.status')}>
                     <div className="space-y-4">
@@ -293,6 +340,34 @@ export default function SupplierDashboard({
                         </div>
                     </>
                 )}
+
+                {filters && (
+                    <DashboardSection
+                        title={t('supplier.dashboard.sales.title')}
+                        actions={
+                            <DashboardFilterBar
+                                filters={filters}
+                                partners={[]}
+                                websites={[]}
+                                url={dashboard().url}
+                            />
+                        }
+                    >
+                        <LateSection
+                            {...withComparison(
+                                'vendor-sales',
+                                {
+                                    plain: vendorSalesShape,
+                                    compared: vendorSalesComparedShape,
+                                },
+                                filters,
+                            )}
+                            data="sales"
+                        >
+                            <SalesCards sales={sales} />
+                        </LateSection>
+                    </DashboardSection>
+                )}
             </PageContainer>
         </>
     );
@@ -301,3 +376,45 @@ export default function SupplierDashboard({
 SupplierDashboard.layout = {
     breadcrumbs: [{ title: 'supplier.nav.dashboard', href: dashboard() }],
 };
+
+/** Sales, orders, what was delivered, and what is left after COD fees. */
+function SalesCards({ sales }: { sales?: Sales }) {
+    const { t } = useTranslation();
+
+    if (!sales) {
+        return null;
+    }
+
+    if (sales.error) {
+        return (
+            <Notice tone="danger">{t('dashboard.admin.widget_error')}</Notice>
+        );
+    }
+
+    const cards = [
+        { key: 'sales', icon: ShoppingCart, tone: 'brand' },
+        { key: 'orders', icon: Package, tone: 'info' },
+        { key: 'delivered', icon: PackageCheck, tone: 'success' },
+        { key: 'earnings', icon: Wallet, tone: 'success' },
+    ] as const;
+
+    return (
+        <StatCardGrid>
+            {cards.map((card) => {
+                const metric = sales[card.key];
+
+                return metric ? (
+                    <MetricCard
+                        key={card.key}
+                        label={t(
+                            `supplier.dashboard.sales.metrics.${card.key}`,
+                        )}
+                        metric={metric}
+                        icon={card.icon}
+                        tone={card.tone}
+                    />
+                ) : null;
+            })}
+        </StatCardGrid>
+    );
+}

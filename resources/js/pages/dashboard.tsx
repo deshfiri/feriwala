@@ -4,13 +4,13 @@ import PartnerOverview, {
     type PartnerKpis,
     type PartnerLists,
 } from '@/components/admin-dashboard/partner-overview';
+import GreetingCard from '@/components/dashboard/greeting-card';
 import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
 import { create as kycCreate } from '@/routes/kyc';
 import type {
@@ -28,8 +28,6 @@ import type { LearningDashboard } from '@/types/learning';
 type Props = {
     greeting: DashboardGreeting;
     standing: DashboardStanding;
-    /** What this account could spend right now — the wallet page's own "usable" figure. Null when no wallet exists yet. */
-    walletUsable: Money | null;
     /** Deferred — undefined until the follow-up request lands. */
     spend?: DashboardSpend;
     filters: DashboardFilterState;
@@ -62,7 +60,6 @@ type Props = {
 export default function Dashboard({
     greeting,
     standing,
-    walletUsable,
     filters,
     websiteOptions,
     kpis,
@@ -113,7 +110,6 @@ export default function Dashboard({
                 )}
 
                 <PartnerOverview
-                    walletUsable={walletUsable}
                     filters={filters}
                     websiteOptions={websiteOptions}
                     kpis={kpis}
@@ -142,34 +138,30 @@ function DashboardHeader({
     const { t } = useTranslation();
 
     return (
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0 space-y-1">
-                <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
-                    {greeting.name === ''
-                        ? t('dashboard.greeting.fallback')
-                        : t(`dashboard.greeting.${greeting.period}`, {
-                              name: greeting.name,
-                          })}
-                </h1>
-                <p className="text-muted-foreground text-sm text-balance">
-                    {standing.needsAttention
-                        ? t('dashboard.hero.needs_attention')
-                        : t('dashboard.partner.subtitle')}
-                </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-                <StatusPill tone={standing.tone} label={standing.label} />
-                {standing.action && (
-                    <Button asChild size="sm">
-                        <Link href={standing.action.href} prefetch>
-                            {standing.action.label}
-                            <ArrowRight aria-hidden="true" className="size-4" />
-                        </Link>
-                    </Button>
-                )}
-            </div>
-        </header>
+        <GreetingCard
+            greeting={greeting}
+            subtitle={
+                standing.needsAttention
+                    ? t('dashboard.hero.needs_attention')
+                    : t('dashboard.partner.subtitle')
+            }
+            aside={
+                <>
+                    <StatusPill tone={standing.tone} label={standing.label} />
+                    {standing.action && (
+                        <Button asChild size="sm">
+                            <Link href={standing.action.href} prefetch>
+                                {standing.action.label}
+                                <ArrowRight
+                                    aria-hidden="true"
+                                    className="size-4"
+                                />
+                            </Link>
+                        </Button>
+                    )}
+                </>
+            }
+        />
     );
 }
 
