@@ -6,6 +6,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Http\Controllers\Admin\SteadfastBookingController;
+use App\Http\Controllers\Admin\WebsiteIntegrationController as AdminWebsiteIntegrationController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\WebsiteIntegrationController as MobileWebsiteIntegrationController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController;
 use App\Http\Controllers\Erp\WebsiteIntegrationController;
@@ -94,6 +95,8 @@ describe('nothing outside a signed-in form writes the catalogue', function () {
          */
         $outbound = [
             'websites.sync.store' => WebsiteIntegrationController::class,
+            // The same outbound sync, pressed by staff for the partner (D80): the partner's controller, subclassed.
+            'admin.websites.sync.store' => AdminWebsiteIntegrationController::class,
             // The same outbound sync, pressed from the partner's mobile app.
             'mobile.v1.websites.sync.store' => MobileWebsiteIntegrationController::class,
             // Staff fetching one shipment's status from the courier: delivery facts, never the catalogue.
