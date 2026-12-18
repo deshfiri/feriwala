@@ -5,6 +5,7 @@ namespace App\Notifications\Website;
 use App\Domain\Website\Actions\NotifyStaffAboutWebsite;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -33,6 +34,18 @@ class WebsiteNeedsAttention extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['database', 'mail'];
+    }
+
+    /**
+     * Its id is made from the website, reason, day and recipient, so a second
+     * send keeps the one bell row instead of failing on the duplicate id. Only
+     * the bell is checked: the email goes in a job of its own and would find
+     * the row its own bell job had just written. {@see NotifyStaffAboutWebsite}
+     * keeps the email to once a day.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $channel !== 'database' || $this->id === null || ! DatabaseNotification::query()->whereKey($this->id)->exists();
     }
 
     public function toMail(object $notifiable): MailMessage
