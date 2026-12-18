@@ -2,7 +2,10 @@ import {
     CircleDollarSign,
     HandCoins,
     Package,
+    ReceiptText,
     ShoppingCart,
+    TrendingUp,
+    Users,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
@@ -15,7 +18,6 @@ import {
 } from '@/components/admin-dashboard/overview-blocks';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
-import SectionCard from '@/components/section-card';
 import LateSection from '@/components/skeleton/late-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
 import { StatCardGrid, type StatCardTone } from '@/components/stat-card';
@@ -250,57 +252,47 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
         },
     ]);
 
-    // The rest, quietly: one panel of figures laid out as the Vendor's payables
-    // are, not more cards (2026-12-18: "looks messy").
-    const figures = (
-        [
-            ['sales_delivered', kpis.sales_delivered],
-            ['average_order', kpis.average_order],
-            ['customers', kpis.customers],
-        ] as const
-    ).filter(
-        (entry): entry is [(typeof entry)[0], MetricValue] =>
-            entry[1] !== undefined,
-    );
+    // Under them, three more in the same cards, as the Admin overview lays out
+    // its second row (owner: "these will always in that design").
+    const more = pick([
+        kpis.sales_delivered && {
+            key: 'sales_delivered',
+            metric: kpis.sales_delivered,
+            icon: TrendingUp,
+            tone: 'success',
+        },
+        kpis.average_order && {
+            key: 'average_order',
+            metric: kpis.average_order,
+            icon: ReceiptText,
+        },
+        kpis.customers && {
+            key: 'customers',
+            metric: kpis.customers,
+            icon: Users,
+            tone: 'info',
+        },
+    ]);
 
     return (
         <div className="grid gap-4">
-            {cards.length > 0 && (
-                <StatCardGrid>
-                    {cards.map((card) => (
-                        <MetricCard
-                            key={card.key}
-                            label={t(`dashboard.partner.metrics.${card.key}`)}
-                            metric={card.metric}
-                            icon={card.icon}
-                            tone={card.tone}
-                        />
-                    ))}
-                </StatCardGrid>
-            )}
-
-            {figures.length > 0 && (
-                <SectionCard title={t('dashboard.partner.more_figures')}>
-                    {/* On a phone each figure is a line, its label at the
-                        start and its value at the end. */}
-                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                        {figures.map(([key, metric]) => (
-                            <div
-                                key={key}
-                                className="flex items-baseline justify-between gap-3 sm:block"
-                            >
-                                <dt className="text-muted-foreground text-xs">
-                                    {t(`dashboard.partner.metrics.${key}`)}
-                                </dt>
-                                <dd className="tabular font-semibold sm:mt-1">
-                                    {metric.available
-                                        ? metric.formatted
-                                        : t('dashboard.admin.unavailable')}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
-                </SectionCard>
+            {[cards, more].map(
+                (row, index) =>
+                    row.length > 0 && (
+                        <StatCardGrid key={index}>
+                            {row.map((card) => (
+                                <MetricCard
+                                    key={card.key}
+                                    label={t(
+                                        `dashboard.partner.metrics.${card.key}`,
+                                    )}
+                                    metric={card.metric}
+                                    icon={card.icon}
+                                    tone={card.tone}
+                                />
+                            ))}
+                        </StatCardGrid>
+                    ),
             )}
         </div>
     );
