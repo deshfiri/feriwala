@@ -3,7 +3,9 @@
 namespace App\Notifications\Announcements;
 
 use App\Domain\Notification\Channels\SmsChannel;
-use App\Domain\Notification\Enums\SmsEvent;
+use App\Domain\Notification\Enums\AnnouncementKind;
+use App\Domain\Notification\Enums\AnnouncementPanel;
+use App\Domain\Supplier\Models\Supplier;
 use App\Integrations\Sms\Data\SmsMessage;
 use App\Models\User;
 use App\Support\Localization\Locale;
@@ -12,20 +14,17 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * An update Banij sends a partner (Admin → Partner updates), on one channel.
- *
- * Sent one channel at a time by DeliverPartnerAnnouncement, so each channel's
- * outcome is recorded on its own. The email is in Banij's own design (logo,
- * colours, company details) with the update's text in the middle; the SMS is
- * its own shorter wording; the bell shows the email's subject.
+ * A notification from Admin → Notifications on one channel: the email, the SMS
+ * or the bell, to a partner's owner or to a vendor. Its kind is its label: the
+ * bell titles it by kind (`notification.events`), and the email says it above
+ * the message.
  */
-class PartnerUpdate extends Notification
+class AnnouncementMessage extends Notification
 {
-    /**
-     * @param  'mail'|'sms'|'database'  $channel
-     */
     public function __construct(
         public readonly string $announcementId,
+        public readonly AnnouncementPanel $panel,
+        public readonly AnnouncementKind $kind,
         public readonly string $channel,
         public readonly ?string $subject,
         public readonly ?string $body,
@@ -33,7 +32,7 @@ class PartnerUpdate extends Notification
     ) {}
 
     /**
-     * @return array<int, string>
+     * @return list<string>
      */
     public function via(object $notifiable): array
     {
@@ -44,10 +43,15 @@ class PartnerUpdate extends Notification
     {
         return (new MailMessage)
             ->subject((string) $this->subject)
-            ->markdown('mail.partner-update', [
-                // An update written before the editor arrived is plain text.
+            ->markdown('mail.announcement', [
+                // A message written before the editor arrived is plain text.
                 'body' => SafeHtml::looksLikeHtml($this->body) ? (string) $this->body : SafeHtml::fromPlainText($this->body),
-                'name' => $notifiable instanceof User ? $notifiable->name : null,
+                'name' => match (true) {
+                    $notifiable instanceof User => $notifiable->name,
+                    $notifiable instanceof Supplier => $notifiable->contact_person_name,
+                    default => null,
+                },
+                'kind' => $this->kind->label(),
             ]);
     }
 
@@ -57,25 +61,22 @@ class PartnerUpdate extends Notification
             to: '',
             body: (string) $this->smsBody,
             locale: Locale::default(),
-            event: SmsEvent::PartnerAnnouncement->value,
+            event: $this->panel->smsEvent()->value,
         );
     }
 
-    /** One SMS per update per person, however often the send is retried. */
     public function smsDedupeKey(): string
     {
-        return 'partner-update:'.$this->announcementId;
+        return 'announcement:'.$this->announcementId;
     }
 
     /**
-     * The bell: "Update from Banij", with the subject beneath.
-     *
      * @return array<string, mixed>
      */
     public function toArray(object $notifiable): array
     {
         return [
-            'event' => 'announcement.published',
+            'event' => $this->kind->event(),
             'announcement' => $this->announcementId,
             'note' => $this->subject,
         ];
