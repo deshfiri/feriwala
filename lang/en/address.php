@@ -62,6 +62,8 @@ return [
     ],
 
     'select' => [
+        'district' => 'Choose a district',
+        'area' => 'Choose an area',
         'search' => 'Type to search…',
         'nothing' => 'Nothing found',
         'loading' => 'Loading…',

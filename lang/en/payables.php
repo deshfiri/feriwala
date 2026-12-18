@@ -110,7 +110,6 @@ return [
     ],
 
     'pay_now' => 'Pay now',
-    'pay_address_help' => 'Online payments are made with your billing address. Add it once: it is kept for every payment after.',
     'owed_label' => 'Amount due',
 
     'errors' => [

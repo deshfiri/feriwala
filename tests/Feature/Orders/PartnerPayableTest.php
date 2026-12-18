@@ -773,6 +773,8 @@ describe('the Partner screens', function () {
             ->where('settle.url', route('wallet.payables.pay', $payable->public_id)));
 
         $this->get(route('wallet.show'))->assertInertia(fn (Assert $page) => $page->where('owed.payables.amount', '50.00'));
+        // Add money opens once a billing address is on file (else Settings first).
+        testBillingAddress($this->account);
         $this->get(route('wallet.top-up.create'))->assertInertia(fn (Assert $page) => $page->where('owed.top_up.amount', '50.00'));
     });
 

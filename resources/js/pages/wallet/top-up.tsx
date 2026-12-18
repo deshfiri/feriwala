@@ -9,9 +9,6 @@ import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import type { WalletOwed } from '@/components/partner-payables/types';
-import PayerAddressFields, {
-    type PayerAddress,
-} from '@/components/payer-address-fields';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -28,8 +25,8 @@ type Props = {
     minimum: Money;
     suggested: Money;
     gateways: { value: string; label: string; fx?: GatewayFx | null }[];
-    /** Null unless a method needs a postal address the account lacks (EPS). */
-    payer_address?: PayerAddress | null;
+    /** The amounts one press puts in (owner, 2026-12-18). */
+    presets: Money[];
     /** A wholesale change waiting for this money (D71). */
     change?: {
         reference: string;
@@ -62,12 +59,12 @@ export default function WalletTopUp({
     minimum,
     suggested,
     gateways,
-    payer_address: payerAddress = null,
+    presets,
     change = null,
-    // Only to fill in the amount: what is owed is taken from this money first.
-    owed = null,
 }: Props) {
     const { t } = useTranslation();
+    // Starts empty (owner, 2026-12-18); a preset fills it, typing changes it.
+    const [amount, setAmount] = useState('');
     const [gatewayValue, setGatewayValue] = useState(gateways[0]?.value ?? '');
     const selectedGateway = gateways.find(
         (gateway) => gateway.value === gatewayValue,
@@ -145,19 +142,39 @@ export default function WalletTopUp({
                                     name="amount"
                                     label={t('wallet.top_up.amount')}
                                     required
-                                    defaultValue={
-                                        change?.top_up?.amount ??
-                                        change?.shortfall?.amount ??
-                                        owed?.top_up.amount ??
-                                        (isPositive(suggested)
-                                            ? suggested.amount
-                                            : undefined)
-                                    }
+                                    value={amount}
+                                    onChange={setAmount}
                                     helpText={t('wallet.top_up.amount_help', {
                                         amount: minimum.formatted,
                                     })}
                                     error={errors.amount}
                                 />
+
+                                <div
+                                    className="flex flex-wrap gap-2"
+                                    data-test="top-up-presets"
+                                >
+                                    {presets.map((preset) => (
+                                        <Button
+                                            key={preset.amount}
+                                            type="button"
+                                            size="sm"
+                                            variant={
+                                                amount === preset.amount
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                            aria-pressed={
+                                                amount === preset.amount
+                                            }
+                                            onClick={() =>
+                                                setAmount(preset.amount)
+                                            }
+                                        >
+                                            {preset.formatted}
+                                        </Button>
+                                    ))}
+                                </div>
 
                                 <div className="grid gap-2">
                                     <Label htmlFor="top-up-gateway">
@@ -243,12 +260,6 @@ export default function WalletTopUp({
 
                                     <InputError message={errors.gateway} />
                                 </div>
-
-                                <PayerAddressFields
-                                    payerAddress={payerAddress}
-                                    gateway={gatewayValue}
-                                    errors={errors}
-                                />
 
                                 <Button
                                     type="submit"

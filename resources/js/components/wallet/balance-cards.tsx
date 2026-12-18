@@ -8,7 +8,6 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
-import type { PayerAddress } from '@/components/payer-address-fields';
 import SectionCard from '@/components/section-card';
 import StatCard, {
     StatCardGrid,
@@ -51,11 +50,7 @@ export default function WalletBalanceCards({
     /** The Partner's own wallet: the profit on its way to the withdrawable balance. */
     profitAwaiting?: Money;
     /** The Partner's own wallet: what is owed to Banij, and where Pay now goes. */
-    owed?: {
-        amount: Money;
-        pay_url: string | null;
-        payer_address?: PayerAddress | null;
-    };
+    owed?: { amount: Money; pay_url: string | null };
 }) {
     const { t } = useTranslation();
     const partner = profitAwaiting !== undefined && owed !== undefined;
@@ -94,10 +89,7 @@ export default function WalletBalanceCards({
                       icon: CircleAlert,
                       tone: 'danger',
                       action: owed.pay_url ? (
-                          <PayOwedButton
-                              url={owed.pay_url}
-                              payerAddress={owed.payer_address}
-                          />
+                          <PayOwedButton url={owed.pay_url} />
                       ) : undefined,
                   },
               ]

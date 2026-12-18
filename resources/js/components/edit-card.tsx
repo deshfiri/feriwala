@@ -40,6 +40,7 @@ export default function EditCard({
     after,
     className,
     headingLevel,
+    defaultOpen = false,
     children,
 }: {
     title: string;
@@ -55,10 +56,12 @@ export default function EditCard({
     after?: ReactNode;
     className?: string;
     headingLevel?: 'h2' | 'h3';
+    /** Opens on the form: a page somebody was sent to only to fill it in. */
+    defaultOpen?: boolean;
     children: ReactNode;
 }) {
     const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState(defaultOpen);
     const items = summary.filter((item): item is SummaryItem => Boolean(item));
     const label =
         editLabel ?? t(adding ? 'common.actions.add' : 'common.actions.edit');
