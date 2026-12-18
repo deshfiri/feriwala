@@ -18,10 +18,15 @@ beforeEach(function () {
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
 });
 
-it('opens a website on its products: there is no overview any more (owner, 2026-12-19)', function () {
+it('opens Manage website on the website\'s own first page, never on Website products', function () {
     $this->actingAs($this->account->owner)
         ->get(route('websites.show', $this->website->public_id))
-        ->assertRedirect(route('websites.products.index', $this->website->public_id));
+        ->assertRedirect(route('websites.settings.section', ['website' => $this->website->public_id, 'section' => 'design']));
+
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.settings.section', ['website' => $this->website->public_id, 'section' => 'design']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('website.id', $this->website->public_id)->etc());
 });
 
 it('frames every page with the shop, its state and its unread messages', function (string $route) {

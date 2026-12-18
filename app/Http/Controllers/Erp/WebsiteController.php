@@ -188,11 +188,13 @@ class WebsiteController extends Controller
         $record = $this->websiteFor($request, $website);
         $person = $this->person($request);
 
-        // No overview or plan any more (owner, 2026-12-19): the website opens
-        // on its products, or for somebody who may only look, on its status.
+        // No overview or plan any more (owner, 2026-12-19): Manage website
+        // opens on the first of the website's own pages, Logo and Colours, or
+        // for somebody who may only look, on its status. Products, coupons and
+        // messages have their own menu items, so Manage website never lands there.
         if ($request->route('section') === null) {
             return $person->can('manage', $record)
-                ? to_route('websites.products.index', $website)
+                ? to_route('websites.settings.section', ['website' => $website, 'section' => 'design'])
                 : to_route('websites.section', ['website' => $website, 'section' => 'storefront-update']);
         }
 
