@@ -257,7 +257,6 @@ return [
         'overview' => 'Your business at a glance',
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',
-        'more_figures' => 'More figures',
         'basis' => 'All amounts in BDT. Sales exclude delivery fees and tax. "In this period" figures follow the date filter; the rest are as of now.',
         'metrics' => [
             'sales_placed' => 'Sales (orders placed)',
