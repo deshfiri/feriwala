@@ -280,10 +280,19 @@ class ManageWebsiteRecords
         $website = Website::query()->findOrFail($service->website_id);
 
         // Still inside the reminder window: it is still falling due.
-        $days = $service->daysRemaining(CarbonImmutable::now());
-        $due = $days !== null && $days <= max([0, ...(array) config('website.renewal_reminder_days', [30, 14, 7, 1])]);
+        $now = CarbonImmutable::now();
+        $window = max([0, ...(array) config('website.renewal_reminder_days', [30, 14, 7, 1])]);
+        $days = $service->daysRemaining($now);
+        $due = $days !== null && $days <= $window;
 
-        $waiting = $website->status === ($kind === 'domain' ? WebsiteStatus::DomainRenewalPending : WebsiteStatus::HostingRenewalPending) && ! $due;
+        // Waiting on either renewal: a website both of whose terms ended is
+        // flagged for the first one only (2026-12-18), and opens again once
+        // neither is ended or falling due.
+        $waiting = in_array($website->status, [WebsiteStatus::DomainRenewalPending, WebsiteStatus::HostingRenewalPending], true) && ! $due;
+        $otherDue = ($kind === 'domain' ? $website->hostings() : $website->domains())
+            ->where('status', WebsiteServiceStatus::Active->value)
+            ->get()
+            ->contains(fn (WebsiteDomain|WebsiteHosting $other) => ($left = $other->daysRemaining($now)) !== null && $left <= $window);
         $closedByTerm = $website->status === WebsiteStatus::TemporarilyDisabled
             && in_array(
                 $website->statusHistory()->reorder()->latest('id')->value('reason'),
@@ -295,7 +304,7 @@ class ManageWebsiteRecords
             ? $website->hostings()->where('status', WebsiteServiceStatus::Expired->value)->exists() && ! $website->hostings()->where('status', WebsiteServiceStatus::Active->value)->exists()
             : $website->domains()->where('status', WebsiteServiceStatus::Expired->value)->exists() && ! $website->domains()->where('status', WebsiteServiceStatus::Active->value)->exists();
 
-        if ((! $waiting && ! $closedByTerm) || $otherRunOut) {
+        if ((! $waiting && ! $closedByTerm) || $otherRunOut || ($waiting && $otherDue)) {
             return;
         }
 

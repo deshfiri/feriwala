@@ -7,7 +7,9 @@ import {
     CreditCard,
     ExternalLink,
     GalleryHorizontalEnd,
+    History,
     Info,
+    KeyRound,
     LayoutDashboard,
     Mail,
     Megaphone,
@@ -40,7 +42,8 @@ import { useTranslation } from '@/hooks/use-translation';
 import { websiteStatusTone } from '@/lib/website';
 import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
-import { show as adminShow } from '@/routes/admin/websites';
+import { index as adminCoupons } from '@/routes/admin/websites/coupons';
+import { show as adminIntegration } from '@/routes/admin/websites/integration';
 import { index as adminMarketing } from '@/routes/admin/websites/marketing';
 import { index as adminMessages } from '@/routes/admin/websites/messages';
 import { index as adminProducts } from '@/routes/admin/websites/products';
@@ -52,8 +55,10 @@ import { index as messages } from '@/routes/websites/messages';
 import { index as orders } from '@/routes/websites/orders';
 import { index as products } from '@/routes/websites/products';
 import {
+    adminUrl,
     overviewUrl,
     settingsUrl,
+    type AdminSection,
     type OverviewSection,
     type SettingsSection,
 } from '@/lib/website-sections';
@@ -61,6 +66,7 @@ import {
 /** Every place the menu leads to. */
 export type WebsitePlace =
     | OverviewSection
+    | AdminSection
     | SettingsSection
     | 'products'
     | 'orders'
@@ -254,7 +260,11 @@ export default function WebsiteWorkspace({
                                 aria-hidden="true"
                                 className="size-4"
                             />
-                            {t('website.menu.visit')}
+                            {t(
+                                scope === 'admin'
+                                    ? 'website.menu.visit_admin'
+                                    : 'website.menu.visit',
+                            )}
                         </a>
                     )}
                 </div>
@@ -389,12 +399,93 @@ function menu(
     const part = (place: OverviewSection, icon: LucideIcon): Item => ({
         place,
         icon,
-        href: admin ? adminShow.url(id) : overviewUrl(id, place),
+        href: overviewUrl(id, place),
+    });
+    const staff = (place: AdminSection, icon: LucideIcon): Item => ({
+        place,
+        icon,
+        href: adminUrl(id, place),
     });
 
-    const account: Item[] = admin
-        ? []
-        : [part('billing', Receipt), part('status', CircleFadingArrowUp)];
+    // Staff: the shop, its dates, its store and its history in one group.
+    // Those who may only look see only what they can open.
+    if (admin && !canManage) {
+        return [
+            {
+                key: 'shop_admin',
+                items: [
+                    staff('overview', LayoutDashboard),
+                    staff('billing', Receipt),
+                    staff('history', History),
+                ],
+            },
+        ];
+    }
+
+    if (admin) {
+        return [
+            {
+                key: 'shop_admin',
+                items: [
+                    staff('overview', LayoutDashboard),
+                    staff('billing', Receipt),
+                    staff('setup', KeyRound),
+                    {
+                        place: 'integration',
+                        icon: Plug,
+                        href: adminIntegration.url(id),
+                    },
+                    staff('history', History),
+                ],
+            },
+            {
+                key: 'sell',
+                items: [
+                    {
+                        place: 'products',
+                        icon: PackageSearch,
+                        href: adminProducts.url(id),
+                    },
+                    {
+                        place: 'coupons',
+                        icon: TicketPercent,
+                        href: adminCoupons.url(id),
+                    },
+                ],
+            },
+            {
+                key: 'look',
+                items: [
+                    section('design', Palette),
+                    section('home', GalleryHorizontalEnd),
+                    section('details', Info),
+                    section('social', Share2),
+                ],
+            },
+            {
+                key: 'customers',
+                items: [
+                    {
+                        place: 'messages',
+                        icon: Mail,
+                        href: adminMessages.url(id),
+                    },
+                    section('notifications', Bell),
+                    section('checkout', CreditCard),
+                    {
+                        place: 'marketing',
+                        icon: Megaphone,
+                        href: adminMarketing.url(id),
+                    },
+                ],
+            },
+        ];
+    }
+
+    const account: Item[] = [
+        part('billing', Receipt),
+        part('status', CircleFadingArrowUp),
+    ];
 
     if (!canManage) {
         return [
@@ -411,22 +502,14 @@ function menu(
                 {
                     place: 'products',
                     icon: PackageSearch,
-                    href: (admin ? adminProducts : products).url(id),
+                    href: products.url(id),
                 },
-                ...(admin
-                    ? []
-                    : ([
-                          {
-                              place: 'orders',
-                              icon: ShoppingBag,
-                              href: orders.url(id),
-                          },
-                          {
-                              place: 'coupons',
-                              icon: TicketPercent,
-                              href: coupons.url(id),
-                          },
-                      ] as Item[])),
+                { place: 'orders', icon: ShoppingBag, href: orders.url(id) },
+                {
+                    place: 'coupons',
+                    icon: TicketPercent,
+                    href: coupons.url(id),
+                },
             ],
         },
         {
@@ -441,17 +524,13 @@ function menu(
         {
             key: 'customers',
             items: [
-                {
-                    place: 'messages',
-                    icon: Mail,
-                    href: (admin ? adminMessages : messages).url(id),
-                },
+                { place: 'messages', icon: Mail, href: messages.url(id) },
                 section('notifications', Bell),
                 section('checkout', CreditCard),
                 {
                     place: 'marketing',
                     icon: Megaphone,
-                    href: (admin ? adminMarketing : marketing).url(id),
+                    href: marketing.url(id),
                 },
             ],
         },
@@ -459,15 +538,7 @@ function menu(
             key: 'account',
             items: [
                 ...account,
-                ...(admin
-                    ? []
-                    : ([
-                          {
-                              place: 'integration',
-                              icon: Plug,
-                              href: integration.url(id),
-                          },
-                      ] as Item[])),
+                { place: 'integration', icon: Plug, href: integration.url(id) },
             ],
         },
     ];
@@ -476,11 +547,9 @@ function menu(
         .map((group) => ({
             ...group,
             // A Partner's Manage website is the website's settings only.
-            items: admin
-                ? group.items
-                : group.items.filter(
-                      (item) => !DAY_TO_DAY.includes(item.place),
-                  ),
+            items: group.items.filter(
+                (item) => !DAY_TO_DAY.includes(item.place),
+            ),
         }))
         .filter((group) => group.items.length > 0);
 }
