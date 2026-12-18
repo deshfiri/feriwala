@@ -18,6 +18,7 @@ import { index } from '@/routes/admin/payments';
 import { confirm as confirmPassword } from '@/routes/password';
 import type { PaymentRow } from './index';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 
 type LogEntry = {
     id: string;
@@ -350,92 +351,102 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                             {t('payments.log.empty')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y text-sm">
-                            {logs.map((entry) => (
-                                <li
-                                    key={entry.id}
-                                    className="px-4 py-3 sm:px-5"
-                                >
-                                    <div className="flex flex-wrap items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                            <p className="font-medium">
-                                                {t(
-                                                    entry.direction ===
-                                                        'inbound'
-                                                        ? 'payments.log.inbound'
-                                                        : 'payments.log.outbound',
-                                                )}
-                                                {' · '}
-                                                {entry.event}
-                                                {entry.outcome !== null && (
-                                                    <span className="text-muted-foreground">
+                        <PagedList items={logs} pageKey="log_page">
+                            {(rows) => (
+                                <ul className="divide-border divide-y text-sm">
+                                    {rows.map((entry) => (
+                                        <li
+                                            key={entry.id}
+                                            className="px-4 py-3 sm:px-5"
+                                        >
+                                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <p className="font-medium">
+                                                        {t(
+                                                            entry.direction ===
+                                                                'inbound'
+                                                                ? 'payments.log.inbound'
+                                                                : 'payments.log.outbound',
+                                                        )}
                                                         {' · '}
-                                                        {entry.outcome}
-                                                    </span>
-                                                )}
-                                            </p>
-                                            <p className="text-muted-foreground text-xs">
-                                                {new Date(
-                                                    entry.at,
-                                                ).toLocaleString(locale)}
-                                                {entry.http_status !== null &&
-                                                    ` · HTTP ${entry.http_status}`}
-                                                {entry.ip_address !== null &&
-                                                    ` · ${t('payments.log.from', { ip: entry.ip_address })}`}
-                                            </p>
-                                        </div>
+                                                        {entry.event}
+                                                        {entry.outcome !==
+                                                            null && (
+                                                            <span className="text-muted-foreground">
+                                                                {' · '}
+                                                                {entry.outcome}
+                                                            </span>
+                                                        )}
+                                                    </p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        {new Date(
+                                                            entry.at,
+                                                        ).toLocaleString(
+                                                            locale,
+                                                        )}
+                                                        {entry.http_status !==
+                                                            null &&
+                                                            ` · HTTP ${entry.http_status}`}
+                                                        {entry.ip_address !==
+                                                            null &&
+                                                            ` · ${t('payments.log.from', { ip: entry.ip_address })}`}
+                                                    </p>
+                                                </div>
 
-                                        {(Object.keys(entry.context).length >
-                                            0 ||
-                                            entry.withheld > 0) && (
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() =>
-                                                    setOpen(
-                                                        open === entry.id
-                                                            ? null
-                                                            : entry.id,
-                                                    )
-                                                }
-                                            >
-                                                {t(
-                                                    open === entry.id
-                                                        ? 'payments.log.hide_payload'
-                                                        : 'payments.log.show_payload',
+                                                {(Object.keys(entry.context)
+                                                    .length > 0 ||
+                                                    entry.withheld > 0) && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setOpen(
+                                                                open ===
+                                                                    entry.id
+                                                                    ? null
+                                                                    : entry.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        {t(
+                                                            open === entry.id
+                                                                ? 'payments.log.hide_payload'
+                                                                : 'payments.log.show_payload',
+                                                        )}
+                                                    </Button>
                                                 )}
-                                            </Button>
-                                        )}
-                                    </div>
+                                            </div>
 
-                                    {open === entry.id && (
-                                        <>
-                                            <pre className="bg-muted mt-3 overflow-x-auto rounded-lg p-3 text-xs">
-                                                {JSON.stringify(
-                                                    entry.context,
-                                                    null,
-                                                    2,
-                                                )}
-                                            </pre>
+                                            {open === entry.id && (
+                                                <>
+                                                    <pre className="bg-muted mt-3 overflow-x-auto rounded-lg p-3 text-xs">
+                                                        {JSON.stringify(
+                                                            entry.context,
+                                                            null,
+                                                            2,
+                                                        )}
+                                                    </pre>
 
-                                            {entry.withheld > 0 && (
-                                                // Said out loud: a field that is
-                                                // simply missing reads as one
-                                                // the gateway never sent.
-                                                <p className="text-muted-foreground mt-2 text-xs">
-                                                    {t(
-                                                        'payments.log.withheld',
-                                                        {
-                                                            count: entry.withheld,
-                                                        },
+                                                    {entry.withheld > 0 && (
+                                                        // Said out loud: a field that is
+                                                        // simply missing reads as one
+                                                        // the gateway never sent.
+                                                        <p className="text-muted-foreground mt-2 text-xs">
+                                                            {t(
+                                                                'payments.log.withheld',
+                                                                {
+                                                                    count: entry.withheld,
+                                                                },
+                                                            )}
+                                                        </p>
                                                     )}
-                                                </p>
+                                                </>
                                             )}
-                                        </>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
             </PageContainer>
