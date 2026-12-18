@@ -31,12 +31,14 @@ describe('the dashboard filters', () => {
         website: null,
         granularity: 'day',
     };
-    const period = (key: string) =>
-        screen.getByRole('radio', {
-            name: `dashboard.admin.filters.presets.${key}`,
-        });
+    // The period is chosen from a dropdown, as on Learning analytics.
+    const choose = (key: string) =>
+        fireEvent.change(
+            screen.getByLabelText('dashboard.admin.filters.period'),
+            { target: { value: key } },
+        );
 
-    it('changes the period in one press and keeps the partner chosen', () => {
+    it('changes the period in one choice and keeps the partner chosen', () => {
         render(
             <DashboardFilterBar
                 filters={filters}
@@ -46,7 +48,7 @@ describe('the dashboard filters', () => {
             />,
         );
 
-        fireEvent.click(period('this_month'));
+        choose('this_month');
 
         expect(get).toHaveBeenCalledWith(
             '/admin/dashboard',
@@ -65,13 +67,28 @@ describe('the dashboard filters', () => {
             />,
         );
 
-        fireEvent.click(period('today'));
+        choose('today');
 
         expect(get).toHaveBeenCalledWith(
             '/dashboard',
             { period: 'today' },
             expect.anything(),
         );
+    });
+
+    it('offers a partner all their websites, not "this partner\u2019s"', () => {
+        render(
+            <DashboardFilterBar
+                filters={filters}
+                partners={[]}
+                websites={[{ value: 'W1', label: 'Karim Shop' }]}
+                url="/dashboard"
+            />,
+        );
+
+        expect(
+            screen.getByPlaceholderText('dashboard.admin.filters.all_websites'),
+        ).toBeTruthy();
     });
 
     it('asks for both dates before a custom period, and sends them', () => {
@@ -84,7 +101,7 @@ describe('the dashboard filters', () => {
             />,
         );
 
-        fireEvent.click(period('custom'));
+        choose('custom');
         expect(get).not.toHaveBeenCalled();
 
         fireEvent.change(
