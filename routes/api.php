@@ -58,7 +58,7 @@ Route::prefix('storefront/v1')
                 ->middleware('storefront.rate:other')
                 ->name('connection');
             // The webhook's address and signing secret, so a store holding the
-            // wrong one, or none, heals itself (D82, additive).
+            // wrong one, or none, heals itself (D84, additive).
             Route::get('webhook', WebhookSecretController::class)
                 ->middleware('storefront.rate:other')
                 ->name('webhook');

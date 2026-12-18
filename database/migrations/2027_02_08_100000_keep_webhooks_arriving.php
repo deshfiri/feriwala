@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * What it takes for a partner's store to keep receiving updates (D82).
+ * What it takes for a partner's store to keep receiving updates (D84).
  *
  * - The endpoint remembers when its store took an update signed with the
  *   previous secret, because it never changed to the new one, and when the new

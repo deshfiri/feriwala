@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * The products a partner had on sale on a closed website, put on the website
- * that took its place (D81).
+ * that took its place (D83).
  *
  * A partner who closed a website and opened another lost every product they had
  * chosen, priced and published: the new website started empty. Now each one is

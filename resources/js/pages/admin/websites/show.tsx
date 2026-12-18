@@ -51,7 +51,7 @@ import StorefrontCredentials, {
 
 type Props = {
     website: WebsiteDetail;
-    /** How its store's connection stands (D80). */
+    /** How its store's connection stands (D82). */
     connection: WebsiteConnectionState;
     /** How the shop is doing, in a few numbers; on the overview only. */
     figures: WebsiteFigures | null;

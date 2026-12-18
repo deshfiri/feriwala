@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
- * A signed test sent to a store's webhook address (D82): does the store at
+ * A signed test sent to a store's webhook address (D84): does the store at
  * this address take Banij's updates?
  *
  * An event no storefront acts on (`connection.test`), with a fresh event id,

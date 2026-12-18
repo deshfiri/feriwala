@@ -18,7 +18,7 @@ class DnsHostResolver implements HostResolver
     ) {}
 
     /**
-     * A and AAAA are asked for apart (D82): a domain whose DNS fails one kind
+     * A and AAAA are asked for apart (D84): a domain whose DNS fails one kind
      * used to fail the whole lookup. When both fail for a moment, the last
      * answer of the last ten minutes is used; every address is still checked
      * by the caller, so nothing private gets through.

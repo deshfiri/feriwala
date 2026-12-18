@@ -109,7 +109,7 @@ php artisan queue:restart
 # already serves `default`. Rewritten on every deploy; `update` restarts it
 # only when this file changed (`queue:restart` above restarts it either way).
 QUEUES="$(env_get PAYMENT_QUEUE payments),$(env_get SMS_QUEUE sms),$(env_get TRACKING_QUEUE tracking)"
-# Store webhooks get workers of their own (D82): a slow or unreachable store
+# Store webhooks get workers of their own (D84): a slow or unreachable store
 # holds a worker for up to ten seconds, and must never hold up a payment. As
 # many as WEBSITE_WEBHOOK_WORKERS says, 4 by default.
 WEBHOOK_QUEUE="$(env_get WEBSITE_WEBHOOK_QUEUE webhooks)"

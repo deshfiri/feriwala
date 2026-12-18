@@ -15,7 +15,7 @@ use Illuminate\Queue\SerializesModels;
 
 /**
  * A new website taking the place of a closed one gets what the closed one had
- * on sale (D81), off the request that opened it: from every closed website it
+ * on sale (D83), off the request that opened it: from every closed website it
  * follows on from, the last one closed first, so one opened and closed again
  * before it sold anything costs the partner nothing.
  *
