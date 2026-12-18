@@ -5,6 +5,7 @@ namespace App\Domain\Reporting\Queries;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Metric;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -47,6 +48,34 @@ class PartnerOverview
             'sales_placed' => $sales['gmv_placed'] ?? null,
             'orders' => $sales['orders'] ?? null,
             'profit_released' => $wallet['profit_released'],
+            'sales_delivered' => $sales['gmv_delivered'] ?? null,
+            'average_order' => $sales['average_order'] ?? null,
+            // Waiting out its 24-hour hold: "Awaiting Payment" on the wallet (D40).
+            'profit_holding' => $wallet['profit_holding'],
+            'customers' => $viewsOrders ? Metric::count($this->panels->customers($filters)['registered']) : null,
+            'live_websites' => Metric::count($this->panels->websites($filters)['live']),
+        ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * Today so far against yesterday by this time, whatever period the
+     * overview shows: the same figures and the same permission as there.
+     *
+     * @return array<string, mixed>
+     */
+    public function today(BusinessAccount $account, bool $viewsOrders): array
+    {
+        $today = DashboardFilters::today($account);
+        $sales = $viewsOrders ? $this->sales->kpis($today) : [];
+
+        return array_filter([
+            'sales_placed' => $sales['gmv_placed'] ?? null,
+            'orders' => $sales['orders'] ?? null,
+            'profit_released' => Metric::money(
+                $this->panels->profitReleased($today, $today->start, $today->end),
+                $this->panels->profitReleased($today, $today->previousStart, $today->previousEnd),
+            ),
+            'sales_delivered' => $sales['gmv_delivered'] ?? null,
         ], fn ($value) => $value !== null);
     }
 

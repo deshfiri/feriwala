@@ -24,13 +24,13 @@ beforeEach(function () {
 });
 
 /** An order a customer placed on one of the business's websites. */
-function partnerDashboardOrder(int $accountId, string $subtotal): Order
+function partnerDashboardOrder(int $accountId, string $subtotal, string $placedAt = '2026-12-14 10:00'): Order
 {
     $order = Order::factory()->fromStorefront()->create([
         'business_account_id' => $accountId,
         'subtotal' => Money::fromDecimal($subtotal),
         'total' => Money::fromDecimal($subtotal),
-        'placed_at' => CarbonImmutable::parse('2026-12-14 10:00'),
+        'placed_at' => CarbonImmutable::parse($placedAt),
     ]);
     DB::table('orders')->where('id', $order->id)->update(['stage' => 'pending']);
 
@@ -77,6 +77,40 @@ it('counts what customers bought as sales, never the partner\'s own wholesale pu
             ->has('lists.recent_orders', 2)));
 });
 
+it('shows the partner today so far against yesterday by this time, and what was delivered and an average order', function () {
+    // It is 12:00 on 15 December; the helper's own order is yesterday at 10:00.
+    partnerDashboardOrder($this->account->id, '500.00');
+    partnerDashboardOrder($this->account->id, '800.00', '2026-12-15 09:00');
+    // Their own purchase today is not a sale (D79), nor is another business's order.
+    Order::factory()->create([
+        'business_account_id' => $this->account->id,
+        'subtotal' => Money::fromDecimal('50000.00'),
+        'total' => Money::fromDecimal('50000.00'),
+        'placed_at' => CarbonImmutable::parse('2026-12-15 10:00'),
+    ]);
+    partnerDashboardOrder(testBusinessAccount()->id, '9000.00', '2026-12-15 09:00');
+
+    $this->actingAs($this->owner)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('today')
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                ->where('today.sales_placed.value.amount', '800.00')
+                ->where('today.sales_placed.previous', '৳500.00')
+                ->where('today.orders.value', 1)
+                ->where('today.orders.previous', '1')
+                ->where('today.profit_released.value.amount', '0.00')
+                ->has('today.sales_delivered')
+                // The period below, all time: two orders, ৳650 on average.
+                ->where('kpis.average_order.value.amount', '650.00')
+                ->has('kpis.sales_delivered')
+                // What is still waiting to be paid, and the business behind it.
+                ->where('kpis.profit_holding.value.amount', '0.00')
+                ->where('kpis.customers.value', 0)
+                ->where('kpis.live_websites.value', 0)));
+});
+
 it('links recent orders to the partner\'s own screens, never the admin\'s', function () {
     partnerDashboardOrder($this->account->id, '500.00');
 
@@ -109,7 +143,12 @@ it('keeps sales away from a member who may not see orders, and shows them the wa
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
                 ->missing('kpis.sales_placed')
                 ->missing('kpis.orders')
+                ->missing('kpis.average_order')
+                ->missing('kpis.customers')
                 ->has('kpis.profit_released')
+                ->has('kpis.profit_holding')
+                ->missing('today.sales_placed')
+                ->has('today.profit_released')
                 ->where('charts', [])
                 ->missing('panels')
                 ->where('lists', [])));

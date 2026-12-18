@@ -1,12 +1,17 @@
 import {
     CircleDollarSign,
-    Wallet,
+    Globe,
+    HandCoins,
     Package,
+    ReceiptText,
     ShoppingCart,
+    TrendingUp,
+    Users,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
+import TodayRow, { present } from '@/components/admin-dashboard/today-row';
 import {
     DashboardSection,
     withComparison,
@@ -17,12 +22,8 @@ import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import LateSection from '@/components/skeleton/late-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import { StatCardGrid, type StatCardTone } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type {
     DashboardCharts,
@@ -34,12 +35,27 @@ import partnerChartsShape from '@/skeletons/partner-charts.json';
 import partnerKpisShape from '@/skeletons/partner-kpis.json';
 import partnerKpisComparedShape from '@/skeletons/partner-kpis-compared.json';
 import partnerListsShape from '@/skeletons/partner-lists.json';
+import partnerTodayShape from '@/skeletons/partner-today.json';
 
 export type PartnerKpis = {
     error?: boolean;
     sales_placed?: MetricValue;
     orders?: MetricValue;
     profit_released?: MetricValue;
+    sales_delivered?: MetricValue;
+    average_order?: MetricValue;
+    profit_holding?: MetricValue;
+    customers?: MetricValue;
+    live_websites?: MetricValue;
+};
+
+/** Today so far, each figure against yesterday by this time. */
+export type PartnerToday = {
+    error?: boolean;
+    sales_placed?: MetricValue;
+    orders?: MetricValue;
+    profit_released?: MetricValue;
+    sales_delivered?: MetricValue;
 };
 
 export type PartnerLists = {
@@ -75,17 +91,16 @@ type Card = {
  * area-by-area panels were taken off, decided 2026-12-15.)
  */
 export default function PartnerOverview({
-    walletUsable,
     filters,
     websiteOptions,
+    today,
     kpis,
     charts,
     lists,
 }: {
-    /** What the business could spend right now: the wallet page's own figure. */
-    walletUsable: Money | null;
     filters: DashboardFilterState;
     websiteOptions: DashboardOption[];
+    today?: PartnerToday;
     kpis?: PartnerKpis;
     charts?: DashboardCharts;
     lists?: PartnerLists;
@@ -94,9 +109,22 @@ export default function PartnerOverview({
 
     return (
         <>
-            <section
-                className="grid min-w-0 grid-cols-1 gap-4"
-                aria-label={t('dashboard.partner.overview')}
+            <DashboardSection
+                title={t('dashboard.partner.today.title')}
+                description={t('dashboard.partner.today.description')}
+            >
+                <LateSection
+                    name="partner-today"
+                    shape={partnerTodayShape as Shape}
+                    data="today"
+                >
+                    <Today today={today} />
+                </LateSection>
+            </DashboardSection>
+
+            <DashboardSection
+                title={t('dashboard.partner.overview')}
+                description={t('dashboard.partner.overview_description')}
             >
                 <DashboardFilterBar
                     filters={filters}
@@ -116,7 +144,7 @@ export default function PartnerOverview({
                     )}
                     data="kpis"
                 >
-                    <Headline kpis={kpis} walletUsable={walletUsable} />
+                    <Headline kpis={kpis} />
                 </LateSection>
 
                 <LateSection
@@ -126,7 +154,7 @@ export default function PartnerOverview({
                 >
                     <SalesCharts charts={charts} />
                 </LateSection>
-            </section>
+            </DashboardSection>
 
             <LateSection
                 name="partner-lists"
@@ -206,13 +234,54 @@ export default function PartnerOverview({
     );
 }
 
-function Headline({
-    kpis,
-    walletUsable,
-}: {
-    kpis?: PartnerKpis;
-    walletUsable: Money | null;
-}) {
+/** The four figures a partner checks first, for today so far. */
+function Today({ today }: { today?: PartnerToday }) {
+    const { t } = useTranslation();
+
+    if (!today) {
+        return null;
+    }
+
+    const label = (key: string) => t(`dashboard.partner.metrics.${key}`);
+
+    return (
+        <TodayRow
+            error={today.error}
+            cards={present([
+                today.sales_placed && {
+                    key: 'sales_placed',
+                    label: label('sales_placed'),
+                    metric: today.sales_placed,
+                    icon: ShoppingCart,
+                    tone: 'brand',
+                },
+                today.orders && {
+                    key: 'orders',
+                    label: label('orders'),
+                    metric: today.orders,
+                    icon: Package,
+                    tone: 'info',
+                },
+                today.profit_released && {
+                    key: 'profit_released',
+                    label: label('profit_released'),
+                    metric: today.profit_released,
+                    icon: CircleDollarSign,
+                    tone: 'success',
+                },
+                today.sales_delivered && {
+                    key: 'sales_delivered',
+                    label: label('sales_delivered'),
+                    metric: today.sales_delivered,
+                    icon: TrendingUp,
+                    tone: 'success',
+                },
+            ])}
+        />
+    );
+}
+
+function Headline({ kpis }: { kpis?: PartnerKpis }) {
     const { t } = useTranslation();
 
     if (!kpis) {
@@ -228,8 +297,8 @@ function Headline({
     const pick = (items: (Card | undefined | false)[]) =>
         items.filter(Boolean) as Card[];
 
-    // The four figures a partner checks first; everything else is a click away.
-    const primary = pick([
+    // What sold in the period: placed, how many, delivered, and an order's size.
+    const sales = pick([
         kpis.sales_placed && {
             key: 'sales_placed',
             metric: kpis.sales_placed,
@@ -242,35 +311,69 @@ function Headline({
             icon: Package,
             tone: 'info',
         },
+        kpis.sales_delivered && {
+            key: 'sales_delivered',
+            metric: kpis.sales_delivered,
+            icon: TrendingUp,
+            tone: 'success',
+        },
+        kpis.average_order && {
+            key: 'average_order',
+            metric: kpis.average_order,
+            icon: ReceiptText,
+        },
+    ]);
+
+    // What it earned, what is still waiting to be paid, and the business
+    // behind it. The wallet balance itself is behind "Check balance" at the
+    // top, not here (2026-12-18).
+    const business = pick([
         kpis.profit_released && {
             key: 'profit_released',
             metric: kpis.profit_released,
             icon: CircleDollarSign,
             tone: 'success',
         },
+        kpis.profit_holding && {
+            key: 'profit_holding',
+            metric: kpis.profit_holding,
+            icon: HandCoins,
+            tone: 'warning',
+        },
+        kpis.customers && {
+            key: 'customers',
+            metric: kpis.customers,
+            icon: Users,
+            tone: 'info',
+        },
+        kpis.live_websites && {
+            key: 'live_websites',
+            metric: kpis.live_websites,
+            icon: Globe,
+            tone: 'success',
+        },
     ]);
 
     return (
-        <StatCardGrid>
-            {primary.map((card) => (
-                <MetricCard
-                    key={card.key}
-                    label={t(`dashboard.partner.metrics.${card.key}`)}
-                    metric={card.metric}
-                    icon={card.icon}
-                    tone={card.tone}
-                />
-            ))}
-            {walletUsable && (
-                <StatCard
-                    label={t('dashboard.wallet.usable')}
-                    // The server's formatted figure, as the cards beside it
-                    // show theirs, so all four read at the same size.
-                    value={walletUsable.formatted}
-                    icon={Wallet}
-                    tone="warning"
-                />
+        <div className="grid gap-4">
+            {[sales, business].map(
+                (row, index) =>
+                    row.length > 0 && (
+                        <StatCardGrid key={index}>
+                            {row.map((card) => (
+                                <MetricCard
+                                    key={card.key}
+                                    label={t(
+                                        `dashboard.partner.metrics.${card.key}`,
+                                    )}
+                                    metric={card.metric}
+                                    icon={card.icon}
+                                    tone={card.tone}
+                                />
+                            ))}
+                        </StatCardGrid>
+                    ),
             )}
-        </StatCardGrid>
+        </div>
     );
 }

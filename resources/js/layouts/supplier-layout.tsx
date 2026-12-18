@@ -226,7 +226,6 @@ export default function SupplierLayout({
                         url={quickView.url()}
                         details={wallet()}
                         compact
-                        className="hidden md:block"
                     />
                 ) : null
             }

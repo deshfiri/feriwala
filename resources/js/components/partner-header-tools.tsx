@@ -49,7 +49,6 @@ export default function PartnerHeaderTools() {
                     url={quickView.url()}
                     details={walletShow()}
                     compact
-                    className="hidden md:block"
                 />
             )}
             {account.allowsWholesale && <CartShortcut />}
