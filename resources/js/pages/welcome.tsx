@@ -64,7 +64,7 @@ export default function Welcome() {
                                 {auth.user ? (
                                     <Link
                                         href={dashboardUrl}
-                                        className="group inline-flex h-[52px] items-center justify-center rounded-xl bg-slate-950 px-7 text-sm font-semibold text-white shadow-sm transition-all hover:bg-slate-800"
+                                        className="group inline-flex h-[52px] items-center justify-center rounded-xl bg-slate-950 px-7 text-sm font-semibold text-white shadow-sm transition-[background-color,border-color,color,box-shadow] hover:bg-slate-800"
                                     >
                                         Go to Dashboard
                                         <svg
@@ -86,7 +86,7 @@ export default function Welcome() {
                                         {/* LOGIN */}
                                         <Link
                                             href={login()}
-                                            className="group inline-flex h-[52px] items-center justify-center rounded-xl bg-slate-950 px-8 text-sm font-semibold text-white shadow-sm transition-all hover:bg-slate-800"
+                                            className="group inline-flex h-[52px] items-center justify-center rounded-xl bg-slate-950 px-8 text-sm font-semibold text-white shadow-sm transition-[background-color,border-color,color,box-shadow] hover:bg-slate-800"
                                         >
                                             Login
                                             <svg
@@ -107,7 +107,7 @@ export default function Welcome() {
                                         {/* SUPPLIER */}
                                         <a
                                             href="/vendor/register"
-                                            className="inline-flex h-[52px] items-center justify-center rounded-xl border border-slate-200 bg-white px-8 text-sm font-semibold text-slate-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all hover:border-slate-300 hover:bg-slate-50"
+                                            className="inline-flex h-[52px] items-center justify-center rounded-xl border border-slate-200 bg-white px-8 text-sm font-semibold text-slate-700 shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[background-color,border-color,color,box-shadow] hover:border-slate-300 hover:bg-slate-50"
                                         >
                                             Become a Supplier
                                         </a>
