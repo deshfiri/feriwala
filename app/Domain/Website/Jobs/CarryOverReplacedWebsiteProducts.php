@@ -4,8 +4,10 @@ namespace App\Domain\Website\Jobs;
 
 use App\Domain\Website\Actions\CarryOverWebsiteProducts;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Queries\WebsiteSuccession;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
@@ -33,6 +35,8 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
 
     public int $tries = 3;
 
+    protected CacheFactory $cache;
+
     /**
      * @param  int|null  $closedId  the closed website this part carries from; worked out by the first job
      * @param  list<int>|null  $rows  its rows still to carry; worked out by its first part
@@ -43,8 +47,10 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
         public readonly ?array $rows = null,
     ) {}
 
-    public function handle(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession): void
+    public function handle(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession, CacheFactory $cache): void
     {
+        $this->cache = $cache;
+
         /** @var Website|null $website */
         $website = Website::query()->find($this->websiteId);
 
@@ -52,9 +58,16 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
             return;
         }
 
+        // From the shop it replaced, and on back past any shop nobody chose a
+        // product for (one closed before it could be stocked): a shop the
+        // partner stocked themselves says what they wanted, and is the last.
         if ($this->closedId === null) {
             foreach ($succession->before($website) as $closed) {
                 self::dispatch($website->id, $closed->id);
+
+                if (WebsiteProduct::withTrashed()->where('website_id', $closed->id)->whereNotNull('created_by')->exists()) {
+                    break;
+                }
             }
 
             return;
@@ -74,19 +87,20 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
             return;
         }
 
+        // The rest is queued before this part's work, once whatever happens to
+        // it: a part that dies and is tried again must not lose the others.
+        $left = array_slice($rows, self::AT_A_TIME);
+
+        if ($left !== [] && $this->cache->store()->add('website-carry-over:'.$website->id.':'.$closed->id.':'.$left[0], true, now()->addDay())) {
+            self::dispatch($website->id, $closed->id, $left);
+        }
+
         $outcomes = $carry->handle(
             $closed,
             $website,
             only: array_slice($rows, 0, self::AT_A_TIME),
             again: $this->attempts() > 1,
         );
-
-        $left = array_slice($rows, self::AT_A_TIME);
-
-        // The next part is queued once, by the first try of this one.
-        if ($left !== [] && $this->attempts() === 1) {
-            self::dispatch($website->id, $closed->id, $left);
-        }
 
         // A product that broke is tried again a minute later, finishing what
         // was chosen and not yet published; after the last try the activity
