@@ -120,14 +120,14 @@ describe('catalogue navigation', () => {
             },
         });
 
-        expect(titles.filter((title) => title === 'nav.products')).toHaveLength(
-            1,
-        );
+        // "All Products" under "Products", as "All Orders" is under "Orders":
+        // the menu and its first page never share one name (2026-12-18).
+        expect(
+            titles.filter((title) => title === 'nav.all_products'),
+        ).toHaveLength(1);
         expect(titles).not.toContain('nav.wholesale_catalogue');
         expect(titles).not.toContain('nav.dropshipping_catalogue');
-        ADMIN_CATALOGUE.filter((title) => title !== 'nav.products').forEach(
-            (title) => expect(titles).not.toContain(title),
-        );
+        ADMIN_CATALOGUE.forEach((title) => expect(titles).not.toContain(title));
     });
 
     it('drops the Products door when the package includes neither way of using them', () => {
@@ -141,7 +141,7 @@ describe('catalogue navigation', () => {
             },
         });
 
-        expect(titles).not.toContain('nav.products');
+        expect(titles).not.toContain('nav.all_products');
     });
 
     it('gives staff who may view the catalogue its administration, and no partner doors', () => {
@@ -1064,6 +1064,24 @@ describe('admin sidebar organisation', () => {
         // Still found by name.
         expect(
             titles.filter((title) => title === 'nav.kyc_batches'),
+        ).toHaveLength(1);
+    });
+
+    it('names the first page under Support Tickets All Tickets, never the section twice', () => {
+        renderFor({
+            permissions: { 'support.view': true, 'support.create': true },
+            account: null,
+        });
+
+        expect(
+            section('nav.support_tickets')?.items?.map((item) => item.title),
+        ).toEqual([
+            'nav.all_tickets',
+            'nav.support_saved_replies',
+            'nav.support_signature',
+        ]);
+        expect(
+            sidebarTitles.filter((title) => title === 'nav.support_tickets'),
         ).toHaveLength(1);
     });
 

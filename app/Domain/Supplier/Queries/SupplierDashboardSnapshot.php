@@ -33,7 +33,7 @@ class SupplierDashboardSnapshot
      *     stock_available: int,
      *     withdrawals_pending: int,
      *     payables: array{pending: Money, eligible: Money, settled: Money},
-     *     wallet: array{total: Money, available: Money, available_for_withdrawal: Money, reserved: Money}|null,
+     *     wallet: array{total: Money, available: Money, available_for_withdrawal: Money, reserved: Money, recovery: Money}|null,
      * }
      */
     public function for(Supplier $supplier): array
@@ -80,6 +80,7 @@ class SupplierDashboardSnapshot
                 'available' => $wallet->availableBalance(),
                 'available_for_withdrawal' => $wallet->availableForWithdrawal(),
                 'reserved' => $wallet->reserved,
+                'recovery' => $wallet->recovery,
             ],
         ];
     }

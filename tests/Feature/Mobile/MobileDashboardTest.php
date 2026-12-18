@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function mobileDashboardOrder(int $accountId, string $subtotal, string $stage, string $placedAt = '2026-12-14 10:00'): Order
 {
-    $order = Order::factory()->create([
+    $order = Order::factory()->fromStorefront()->create([
         'business_account_id' => $accountId,
         'subtotal' => Money::fromDecimal($subtotal),
         'total' => Money::fromDecimal($subtotal),
@@ -40,6 +40,9 @@ test('the owner sees their own sales, orders and stages, and nobody else\'s', fu
     mobileDashboardOrder($this->account->id, '800.50', 'cancelled');
     mobileDashboardOrder($this->account->id, '300.00', 'returned');
     mobileDashboardOrder(testBusinessAccount()->id, '9000.00', 'delivered');
+
+    // Bought from Banij, not sold: no part of their sales (2026-12-18).
+    Order::factory()->create(['business_account_id' => $this->account->id, 'subtotal' => Money::fromDecimal('50000.00'), 'total' => Money::fromDecimal('50000.00'), 'placed_at' => CarbonImmutable::parse('2026-12-14 10:00')]);
 
     Sanctum::actingAs($this->owner);
 

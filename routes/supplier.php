@@ -230,6 +230,8 @@ Route::prefix('vendor')
 
                 // Wallet, payout methods and withdrawals (D25, P13-23, P13-24).
                 Route::get('wallet', [WalletController::class, 'show'])->name('wallet.show');
+                // The balance alone, for "Check balance" in the header.
+                Route::get('wallet/quick-view', [WalletController::class, 'quickView'])->name('wallet.quick-view');
                 Route::get('wallet/transactions', [WalletController::class, 'transactions'])->name('wallet.transactions');
 
                 Route::get('payout-methods', [PayoutMethodController::class, 'index'])->name('payout-methods.index');

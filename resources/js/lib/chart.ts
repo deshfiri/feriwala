@@ -11,6 +11,13 @@ export function toneColor(tone: ChartSeries['tone'] = 1): string {
     return `var(--chart-${tone})`;
 }
 
+/** What a series is painted in: its tone, or the quiet ink of a comparison. */
+export function seriesColor(series: ChartSeries): string {
+    return series.comparison
+        ? 'var(--color-muted-foreground)'
+        : toneColor(series.tone);
+}
+
 /**
  * Whether there is anything worth drawing.
  *
@@ -55,15 +62,20 @@ export type ChartScales = {
  *
  * A flat series gets a padded domain rather than a zero-height one, so it draws
  * as a line across the middle instead of collapsing onto the axis.
+ *
+ * `within` widens it to the axis's own lines, so the topmost one is never drawn
+ * above the plot.
  */
 export function buildScales(
     series: ChartSeries[],
     frame: ChartFrame,
     length: number,
+    within: number[] = [],
 ): ChartScales {
-    const values = series.flatMap((one) =>
-        one.points.map((point) => point.value),
-    );
+    const values = [
+        ...within,
+        ...series.flatMap((one) => one.points.map((point) => point.value)),
+    ];
 
     const min = Math.min(0, ...values);
     const rawMax = Math.max(0, ...values);

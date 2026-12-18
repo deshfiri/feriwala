@@ -7,12 +7,11 @@ return [
     ],
 
     'wallet' => [
-        'chip' => 'Balance',
-        'show' => 'Show wallet balance',
-        'hide' => 'Hide wallet balance',
+        'check' => 'Check balance',
+        'hide' => 'Hide balance',
+        'details' => 'Details',
         'label' => 'Available balance',
         'loading' => 'Loading…',
-        'failed' => 'Could not load the balance.',
-        'open' => 'Open wallet',
+        'failed' => 'Could not load',
     ],
 ];

@@ -3247,3 +3247,14 @@ The Project Owner found the verification page did not follow the KYC batches as 
 - **Optional options are named.** In a group where every option is asked for, an option marked optional says so, and the group asks for the required ones only.
 - **Deleting a batch.** A batch nothing was ever built on, published or asked with is deleted for good. Any other is archived: it leaves the list and is given to no one again, and the rounds asked with it keep it in their history. The default batch is not deleted; another is made the default first.
 - **Width.** The verification form sits in a centred column (at most 64rem) with its progress panel beside it, for Partners, Vendors, staff filling it in for someone, and the preview.
+
+## D79 — A Partner's sales are what their customers bought (2026-12-18)
+
+The Project Owner had the Partner, Admin and Vendor dashboards redesigned. On the way it was found that a Partner's "Sales" counted the stock the Partner bought from Banij: on one account ৳346,810 was shown where its customers had bought ৳61,880, the other ৳284,930 being six wholesale purchases. The Project Owner confirmed they are not sales.
+
+- **A Partner's sales, orders and average order leave out their own wholesale purchases**, on the web dashboard and in the mobile app alike. Every other order counts: from their websites and connected stores, entered by hand or by staff, sent through the API, and exchanges. A wholesale purchase is money the Partner spends; the dashboard shows it apart, as **Purchases**, beside the profit, and the latest orders list still shows it.
+- **A Partner's profit is what reaches their wallet.** An order already credited counts what was credited to it, net of any reversal; one in its 24-hour hold counts its calculated profit, shown as on its way. An order not delivered, cancelled, waiting for review, or delivered in part with what was kept not yet recorded (D74) earns nothing yet.
+- **A Vendor's figures come from their claims**, cancelled ones left out. Sales count when an order is placed; delivered value when it is delivered, net of reversals; earnings are the delivered value less the delivery fees.
+- **Periods are Bangladesh time.** A period is compared with the one just before it, cut at the same moment: today with yesterday up to this time, this month with last month up to the same day.
+- **A menu and its first page never share a name.** Partner: Products → All Products, as Orders → All Orders. Staff: Support Tickets → All Tickets.
+- **The balance is shown when asked.** Partner and Vendor headers carry a "Check balance" pill. Pressed, it fetches the usable balance (never cached) and shows it for 8 seconds, with a Details link to the wallet.
