@@ -11,7 +11,7 @@ use Illuminate\Http\Client\Factory as HttpFactory;
 use Throwable;
 
 /**
- * One signed POST to a store's webhook address (contract §7, D84): the one way
+ * One signed POST to a store's webhook address (contract §7, D85): the one way
  * Banij sends to a store, for an update and for a connection test alike.
  *
  * The host is resolved and checked on every send, and the connection is

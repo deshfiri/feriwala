@@ -1020,7 +1020,7 @@ pointing at a private, loopback, link-local, metadata or carrier-grade NAT addre
 attempt connects to exactly the address checked, so a DNS answer that changes in between cannot
 redirect it, and a `3xx` is recorded as a non-`2xx` answer — a redirect is never followed.
 
-### 7.2a The storefront fetches its own webhook secret (additive, D84)
+### 7.2a The storefront fetches its own webhook secret (additive, D85)
 
 `GET /api/storefront/v1/webhook`, signed like every call (§3), rate class `other`, scope `orders:read` (a storefront's full credential; a catalogue-only key cannot learn the secret).
 

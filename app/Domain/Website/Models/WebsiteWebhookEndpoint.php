@@ -68,7 +68,7 @@ class WebsiteWebhookEndpoint extends Model
 
     /**
      * The previous secret, while updates may still be signed with it: before
-     * it expires, or while its store takes no other (D84). Null once staff
+     * it expires, or while its store takes no other (D85). Null once staff
      * retire it.
      */
     public function usablePreviousSecret(): ?string

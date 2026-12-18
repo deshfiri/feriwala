@@ -95,7 +95,7 @@ describe('nothing outside a signed-in form writes the catalogue', function () {
          */
         $outbound = [
             'websites.sync.store' => WebsiteIntegrationController::class,
-            // The same outbound sync, pressed by staff for the partner (D82): the partner's controller, subclassed.
+            // The same outbound sync, pressed by staff for the partner (D83): the partner's controller, subclassed.
             'admin.websites.sync.store' => AdminWebsiteIntegrationController::class,
             // The same outbound sync, pressed from the partner's mobile app.
             'mobile.v1.websites.sync.store' => MobileWebsiteIntegrationController::class,

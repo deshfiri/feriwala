@@ -73,7 +73,7 @@ class WebsiteWebhookController extends Controller
     }
 
     /**
-     * Stop signing with the previous secret at once, for a secret that leaked (D84).
+     * Stop signing with the previous secret at once, for a secret that leaked (D85).
      */
     public function retirePrevious(Request $request, Website $website): RedirectResponse
     {

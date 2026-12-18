@@ -766,7 +766,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
             ->and(AuditLog::query()->where('action', 'website.allocation_reused')->count())->toBe(1);
     });
 
-    it('gives the next website what the closed one had on sale, whichever slot it takes (D83)', function () {
+    it('gives the next website what the closed one had on sale, whichever slot it takes (D84)', function () {
         $account = websiteAllocationConfirm(websiteAllocationPurchase(websiteAllocationWebsitePackage([
             PackageFeature::WebsiteLimit->value => '3',
             PackageFeature::DropshippingEnabled->value => '1',

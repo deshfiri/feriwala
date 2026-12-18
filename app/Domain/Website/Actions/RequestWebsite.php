@@ -139,7 +139,7 @@ class RequestWebsite
                 }
 
                 // Whose place it takes, if a website was closed before it: it
-                // is given what that one had on sale (D83).
+                // is given what that one had on sale (D84).
                 $website->forceFill(['replaces_website_id' => $this->succession->replacedBy($website)?->id])->save();
 
                 foreach ($charges as $type => $amount) {
@@ -183,7 +183,7 @@ class RequestWebsite
 
         StaffQueue::WebsiteRequest->announce($website);
 
-        // What the closed website had on sale comes across (D83), once the
+        // What the closed website had on sale comes across (D84), once the
         // request is kept.
         if ($website->replaces_website_id !== null) {
             $this->database->afterCommit(fn () => CarryOverReplacedWebsiteProducts::dispatch($website->id));
