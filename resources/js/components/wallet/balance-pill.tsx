@@ -11,10 +11,16 @@ export const BALANCE_REVEAL_MS = 8000;
 
 /**
  * How long it takes to fade away. Each change is a little slow on purpose
- * (owner, 2026-12-18: "a little bit slow in the switching, because it gives a
- * solid vibe"): 350ms in, 300ms out.
+ * (owner, 2026-12-18: "smooth and a little bit slow for a steady view"): 450ms
+ * to open, 400ms for the amount to come, 350ms out.
  */
-export const BALANCE_LEAVE_MS = 300;
+export const BALANCE_LEAVE_MS = 350;
+
+/**
+ * The least time the skeleton shows. The balance usually answers at once, and a
+ * skeleton gone in a blink reads as a flicker, not as loading.
+ */
+export const BALANCE_SKELETON_MS = 600;
 
 /**
  * The wallet balance behind a press, as Bangladesh's mobile wallets show it: a
@@ -37,7 +43,8 @@ export const BALANCE_LEAVE_MS = 300;
  * skeleton, then the amount, then "Details". Only its pace changed: each step
  * fades in unhurried and settles, and it fades out again, as `motion.css`
  * eases; the skeleton is gone before the amount comes, so nothing shows
- * through. Nothing moves for someone whose device asks for less motion.
+ * through. The skeleton stays long enough to be read as loading. Nothing moves
+ * for someone whose device asks for less motion.
  */
 export default function BalancePill({
     url,
@@ -137,6 +144,17 @@ export default function BalancePill({
 
     const reveal = async () => {
         const question = (asked.current += 1);
+        const started = Date.now();
+        // Whatever the answer, the skeleton has had its moment before it goes.
+        const settle = async () => {
+            const left = BALANCE_SKELETON_MS - (Date.now() - started);
+
+            if (left > 0) {
+                await new Promise((resolve) =>
+                    window.setTimeout(resolve, left),
+                );
+            }
+        };
 
         stopLeaving();
         setLeaving(false);
@@ -157,6 +175,7 @@ export default function BalancePill({
             }
 
             const { usable } = (await response.json()) as { usable: Money };
+            await settle();
 
             if (question !== asked.current) {
                 return;
@@ -165,6 +184,8 @@ export default function BalancePill({
             setBalance(usable);
             setState('shown');
         } catch {
+            await settle();
+
             if (question !== asked.current) {
                 return;
             }
@@ -198,7 +219,7 @@ export default function BalancePill({
                     state !== 'hidden' &&
                         (compact ? 'max-xl:invisible xl:hidden' : 'hidden'),
                     returned &&
-                        'animate-in fade-in-0 ease-settle duration-300 motion-reduce:animate-none',
+                        'animate-in fade-in-0 ease-settle duration-[350ms] motion-reduce:animate-none',
                 )}
             >
                 <span
@@ -232,8 +253,8 @@ export default function BalancePill({
                         surface,
                         'gap-3 p-1 ps-4 motion-reduce:animate-none',
                         open
-                            ? 'animate-in fade-in-0 ease-settle duration-[350ms]'
-                            : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-300',
+                            ? 'animate-in fade-in-0 ease-settle duration-[450ms]'
+                            : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-[350ms]',
                         // Inside the bar, at its right edge (its own padding),
                         // centred on the bar below the phone's status area.
                         compact &&
@@ -249,7 +270,7 @@ export default function BalancePill({
                         />
                     )}
                     {state === 'failed' && (
-                        <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[350ms] motion-reduce:animate-none">
+                        <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[400ms] motion-reduce:animate-none">
                             {t('header.wallet.failed')}
                         </span>
                     )}
@@ -258,7 +279,7 @@ export default function BalancePill({
                             type="button"
                             onClick={hide}
                             title={t('header.wallet.hide')}
-                            className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-[350ms] motion-reduce:animate-none"
+                            className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-[400ms] motion-reduce:animate-none"
                         >
                             {balance.formatted}
                             <span className="sr-only">
