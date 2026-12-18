@@ -103,6 +103,7 @@ export default function DataTable<T>({
     renderTile,
     tileGridClassName = 'grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4',
     viewStorageKey,
+    tilesOnly = false,
     emptyState,
     onRetry,
     onlyReload,
@@ -158,6 +159,13 @@ export default function DataTable<T>({
     tileGridClassName?: string;
     /** Remembers the chosen view in this browser, per screen. */
     viewStorageKey?: string;
+    /**
+     * Only the tiles, at every width, with no List / Tile switch: for a list
+     * whose rows are full cards of their own, with buttons and figures that a
+     * table row cannot hold (My Products). The toolbar, the empty state and
+     * the pages stay the list's own.
+     */
+    tilesOnly?: boolean;
     emptyState?: ReactNode;
     onRetry?: () => void;
     /** Inertia partial-reload keys, so a filter change re-fetches only the table. */
@@ -188,6 +196,7 @@ export default function DataTable<T>({
     );
 
     const [view, setView] = useState<'list' | 'tile'>(() => {
+        if (tilesOnly && renderTile) return 'tile';
         if (!renderTile || !viewStorageKey) return 'list';
 
         try {
@@ -613,7 +622,7 @@ export default function DataTable<T>({
         searchable ||
         Boolean(filters) ||
         Boolean(actions) ||
-        Boolean(renderTile);
+        (Boolean(renderTile) && !tilesOnly);
     const columnsToggleable = columns.some((column) => !column.alwaysVisible);
 
     return (
@@ -728,7 +737,7 @@ export default function DataTable<T>({
                                 />
                             )}
                             {actions}
-                            {renderTile && (
+                            {renderTile && !tilesOnly && (
                                 <div
                                     role="group"
                                     aria-label={t('common.table.view')}

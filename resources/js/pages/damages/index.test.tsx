@@ -1,15 +1,29 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * A phone: the list draws a card per item. The table reads
+ * `window.matchMedia` once, so the stand-in is set before it is imported.
+ */
+window.matchMedia = vi.fn().mockImplementation(() => ({
+    matches: true,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+}));
+
+const { router } = vi.hoisted(() => ({
+    router: { get: vi.fn(), on: vi.fn(() => () => {}) },
+}));
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 
     return {
         Head: () => null,
-        router: { get: vi.fn(), on: vi.fn(() => () => {}) },
+        router,
         Link: ({
             href,
             children,
@@ -72,13 +86,31 @@ const page = (data: Damage[]): Props['damages'] => ({
     total: data.length,
 });
 
-describe('My Damages', () => {
-    it('shows each item as a card: what it is, its order, what it cost, where it is, where delivery stands', () => {
-        render(<MyDamages damages={page([damage()])} />);
+function renderMyDamages(
+    data: Damage[],
+    filters: Partial<Props['filters']> = {},
+) {
+    return render(
+        <MyDamages
+            damages={page(data)}
+            filters={{ search: '', status: null, cause: null, ...filters }}
+            statuses={[{ value: 'finalized', label: 'Finalized' }]}
+            causes={[
+                { value: 'partner_handling', label: 'Handling by the Partner' },
+            ]}
+        />,
+    );
+}
 
-        const card = within(
-            screen.getByRole('list', { name: 'damages.title' }),
-        ).getByRole('listitem');
+describe('My Damages', () => {
+    beforeEach(() => router.get.mockClear());
+
+    it('shows each item as a card: what it is, its order, what it cost, where it is, where delivery stands', () => {
+        renderMyDamages([damage()]);
+
+        const card = screen.getByRole('article', {
+            name: 'DMG-261021-BBBB2222',
+        });
 
         expect(card).toHaveTextContent('DMG-261021-BBBB2222');
         expect(card).toHaveTextContent('Cotton panjabi');
@@ -94,27 +126,24 @@ describe('My Damages', () => {
     });
 
     it('describes an item that has been sent as sent, never as back on sale', () => {
-        render(
-            <MyDamages
-                damages={page([
-                    damage({
-                        storage_state: 'in_transit',
-                        delivery_state: 'dispatched',
-                        status: 'dispatched',
-                    }),
-                    damage({
-                        id: '01DMG2',
-                        reference: 'DMG-2',
-                        storage_state: 'delivered',
-                        delivery_state: 'received',
-                    }),
-                ])}
-            />,
-        );
+        renderMyDamages([
+            damage({
+                storage_state: 'in_transit',
+                delivery_state: 'dispatched',
+                status: 'dispatched',
+            }),
+            damage({
+                id: '01DMG2',
+                reference: 'DMG-2',
+                storage_state: 'delivered',
+                delivery_state: 'received',
+            }),
+        ]);
 
-        const text =
-            screen.getByRole('list', { name: 'damages.title' }).textContent ??
-            '';
+        const text = screen
+            .getAllByRole('article')
+            .map((card) => card.textContent)
+            .join(' ');
 
         expect(text).toContain('damages.storage_states.in_transit');
         expect(text).toContain('damages.storage_states.delivered');
@@ -122,17 +151,38 @@ describe('My Damages', () => {
     });
 
     it('says plainly when there is nothing, and does not claim a loss it has not decided', () => {
-        const { rerender } = render(<MyDamages damages={page([])} />);
+        const { unmount } = renderMyDamages([]);
 
         expect(screen.getByText('damages.empty')).toBeVisible();
-        expect(
-            screen.queryByRole('list', { name: 'damages.title' }),
-        ).toBeNull();
+        expect(screen.queryByRole('article')).toBeNull();
 
-        rerender(
-            <MyDamages damages={page([damage({ approved_loss: null })])} />,
-        );
+        unmount();
+        renderMyDamages([damage({ approved_loss: null })]);
 
         expect(screen.getByText('—', { selector: 'dd' })).toBeDefined();
+    });
+
+    it('narrows the list by status and cause, and says so when nothing matches', () => {
+        const { unmount } = renderMyDamages([damage()]);
+
+        // On a phone the filters wait behind the list's Filter button.
+        fireEvent.click(
+            screen.getByRole('button', { name: /common\.actions\.filter/ }),
+        );
+        fireEvent.change(screen.getByLabelText('damages.status'), {
+            target: { value: 'finalized' },
+        });
+
+        expect(router.get).toHaveBeenCalledWith(
+            expect.any(String),
+            expect.objectContaining({ status: 'finalized' }),
+            expect.objectContaining({ only: ['damages', 'filters'] }),
+        );
+
+        unmount();
+        renderMyDamages([], { cause: 'partner_handling' });
+
+        expect(screen.getByText('damages.no_matches')).toBeVisible();
+        expect(screen.queryByText('damages.empty')).toBeNull();
     });
 });

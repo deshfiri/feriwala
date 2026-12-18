@@ -1,28 +1,134 @@
-import { Head, Link, router } from '@inertiajs/react';
-import { PackageX } from 'lucide-react';
-import MoneyAmount from '@/components/money-amount';
+import { Head, Link } from '@inertiajs/react';
+import { PackageX, SearchX } from 'lucide-react';
+import type { ReactNode } from 'react';
+import DataTable from '@/components/data-table/data-table';
+import NativeSelect from '@/components/forms/native-select';
 import LineThumb from '@/components/line-thumb';
+import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
-import TablePagination from '@/components/data-table/table-pagination';
+import StatusPill from '@/components/status-pill';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import type { StatusTone } from '@/lib/status';
 import { index, show } from '@/routes/damages';
-import type { Paginator } from '@/types';
+import type { Column, Paginator } from '@/types';
 import type { PartnerDamageRow } from '@/types/cases';
 
-type Props = { damages: Paginator<PartnerDamageRow> };
+type Option = { value: string; label: string };
+
+type Props = {
+    damages: Paginator<PartnerDamageRow>;
+    filters: { search: string; status: string | null; cause: string | null };
+    /** Only the statuses the Partner's own items are in. */
+    statuses: Option[];
+    causes: Option[];
+};
+
+/** Where a damage stands, as a tone: closed, on its way, refused, or still open. */
+const statusTone = (status: string): StatusTone => {
+    switch (status) {
+        case 'finalized':
+        case 'received_by_partner':
+            return 'success';
+        case 'dispatch_requested':
+        case 'dispatched':
+            return 'info';
+        case 'rejected':
+            return 'danger';
+        default:
+            return 'warning';
+    }
+};
 
 /**
  * `My Products > My Damages` (D35): the damaged items the Partner bears the loss
- * for, as cards that read well on a phone.
+ * for, in Banij's own list — search, filters, a table on a computer and a card
+ * per item on a phone.
  *
  * Each says what it is, which order it came from, what it cost them, where the
  * item is now and where its delivery request stands. Only the Partner's own, and
  * only the ones they bear — a damage that was Banij's fault is not here at all.
  */
-export default function MyDamages({ damages }: Props) {
+export default function MyDamages({
+    damages,
+    filters,
+    statuses,
+    causes,
+}: Props) {
     const { t, locale } = useTranslation();
+    const { setFilter } = useTableQuery({ only: ['damages', 'filters'] });
+    const filtered =
+        filters.search !== '' ||
+        filters.status !== null ||
+        filters.cause !== null;
+
+    const loss = (damage: PartnerDamageRow) =>
+        damage.approved_loss ? (
+            <MoneyAmount amount={damage.approved_loss} direction="debit" />
+        ) : (
+            '—'
+        );
+
+    const columns: Column<PartnerDamageRow>[] = [
+        {
+            key: 'item',
+            header: t('damages.summary'),
+            alwaysVisible: true,
+            cell: (damage) => <Item damage={damage} />,
+        },
+        {
+            key: 'order',
+            header: t('damages.order'),
+            priority: 'secondary',
+            cell: (damage) => (
+                <span className="font-mono text-sm whitespace-nowrap">
+                    {damage.order_number}
+                </span>
+            ),
+        },
+        {
+            key: 'cause',
+            header: t('damages.cause'),
+            priority: 'secondary',
+            cell: (damage) => damage.cause_label ?? '—',
+        },
+        {
+            key: 'storage',
+            header: t('damages.storage'),
+            priority: 'secondary',
+            cell: (damage) =>
+                t(`damages.storage_states.${damage.storage_state}`),
+        },
+        {
+            key: 'delivery',
+            header: t('damages.delivery'),
+            priority: 'secondary',
+            cell: (damage) =>
+                t(`damages.delivery_states.${damage.delivery_state}`),
+        },
+        {
+            key: 'loss',
+            header: t('damages.loss'),
+            align: 'end',
+            cell: (damage) => (
+                <span className="whitespace-nowrap">{loss(damage)}</span>
+            ),
+        },
+        {
+            key: 'status',
+            header: t('damages.status'),
+            align: 'end',
+            alwaysVisible: true,
+            cell: (damage) => (
+                <StatusPill
+                    tone={statusTone(damage.status)}
+                    label={damage.status_label}
+                />
+            ),
+        },
+    ];
 
     return (
         <>
@@ -34,135 +140,133 @@ export default function MyDamages({ damages }: Props) {
                     description={t('damages.description')}
                 />
 
-                {damages.data.length === 0 ? (
-                    <EmptyState
-                        icon={PackageX}
-                        title={t('damages.empty')}
-                        description={t('damages.empty_help')}
-                    />
-                ) : (
-                    <ul
-                        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
-                        aria-label={t('damages.title')}
-                    >
-                        {damages.data.map((damage) => (
-                            <li
-                                key={damage.id}
-                                className="border-border bg-card flex min-w-0 flex-col gap-3 rounded-xl border p-4"
-                            >
-                                <div className="flex items-start gap-3">
-                                    {damage.image ? (
-                                        <img
-                                            src={damage.image.url}
-                                            alt={
-                                                damage.image.alt ??
-                                                damage.product.name
-                                            }
-                                            loading="lazy"
-                                            className="size-14 shrink-0 rounded-lg border object-cover"
-                                        />
-                                    ) : (
-                                        <LineThumb name={damage.product.name} />
-                                    )}
-                                    <div className="min-w-0 flex-1">
-                                        <Link
-                                            href={show(damage.id)}
-                                            className="block truncate font-mono text-sm font-medium underline-offset-4 hover:underline"
-                                        >
-                                            {damage.reference}
-                                        </Link>
-                                        <div className="truncate text-sm">
-                                            {damage.product.name}
-                                        </div>
-                                        <div className="text-muted-foreground truncate text-xs">
-                                            {damage.product.variation
-                                                ? `${damage.product.variation} · `
-                                                : ''}
-                                            {t('cases.quantity_short', {
-                                                count: String(damage.quantity),
-                                            })}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                                    <Fact
-                                        label={t('damages.order')}
-                                        value={
-                                            <span className="font-mono">
-                                                {damage.order_number}
-                                            </span>
-                                        }
-                                    />
-                                    <Fact
-                                        label={t('damages.cause')}
-                                        value={damage.cause_label ?? '—'}
-                                    />
-                                    <Fact
-                                        label={t('damages.loss')}
-                                        value={
-                                            damage.approved_loss ? (
-                                                <MoneyAmount
-                                                    amount={
-                                                        damage.approved_loss
-                                                    }
-                                                    direction="debit"
-                                                />
-                                            ) : (
-                                                '—'
-                                            )
-                                        }
-                                    />
-                                    <Fact
-                                        label={t('damages.responsibility')}
-                                        value={
-                                            damage.responsibility_label ?? '—'
-                                        }
-                                    />
-                                    <Fact
-                                        label={t('damages.storage')}
-                                        value={t(
-                                            `damages.storage_states.${damage.storage_state}`,
-                                        )}
-                                    />
-                                    <Fact
-                                        label={t('damages.delivery')}
-                                        value={t(
-                                            `damages.delivery_states.${damage.delivery_state}`,
-                                        )}
-                                    />
-                                </dl>
-
-                                <div className="text-muted-foreground mt-auto flex items-center justify-between text-xs">
-                                    <span>
-                                        {new Date(
-                                            damage.updated_at,
-                                        ).toLocaleDateString(locale)}
-                                    </span>
-                                    <Link
-                                        href={show(damage.id)}
-                                        className="text-foreground underline-offset-4 hover:underline max-sm:-my-3 max-sm:py-3"
-                                    >
-                                        {t('damages.open')}
-                                    </Link>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-
-                <TablePagination
+                <DataTable
+                    columns={columns}
                     paginator={damages}
-                    onPageChange={(page) =>
-                        router.get(
-                            index(),
-                            { page },
-                            {
-                                preserveScroll: true,
-                                preserveState: true,
-                                only: ['damages'],
-                            },
-                        )
+                    rowKey={(damage) => damage.id}
+                    caption={t('damages.title')}
+                    searchPlaceholder={t('damages.search')}
+                    onlyReload={['damages', 'filters']}
+                    activeFilters={
+                        (filters.status !== null ? 1 : 0) +
+                        (filters.cause !== null ? 1 : 0)
+                    }
+                    filters={
+                        <>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('damages.status')}
+                                value={filters.status ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="sm:w-44"
+                            >
+                                <option value="">
+                                    {t('damages.all_statuses')}
+                                </option>
+                                {statuses.map((status) => (
+                                    <option
+                                        key={status.value}
+                                        value={status.value}
+                                    >
+                                        {status.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('damages.cause')}
+                                value={filters.cause ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'cause',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="sm:w-48"
+                            >
+                                <option value="">
+                                    {t('damages.all_causes')}
+                                </option>
+                                {causes.map((cause) => (
+                                    <option
+                                        key={cause.value}
+                                        value={cause.value}
+                                    >
+                                        {cause.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </>
+                    }
+                    renderCard={(damage) => (
+                        <article
+                            aria-label={damage.reference}
+                            className="space-y-3"
+                        >
+                            <div className="flex items-start justify-between gap-3">
+                                <Item damage={damage} />
+                                <StatusPill
+                                    tone={statusTone(damage.status)}
+                                    label={damage.status_label}
+                                />
+                            </div>
+                            <dl className="space-y-1.5">
+                                <Fact
+                                    label={t('damages.order')}
+                                    value={
+                                        <span className="font-mono">
+                                            {damage.order_number}
+                                        </span>
+                                    }
+                                />
+                                <Fact
+                                    label={t('damages.cause')}
+                                    value={damage.cause_label ?? '—'}
+                                />
+                                <Fact
+                                    label={t('damages.loss')}
+                                    value={loss(damage)}
+                                />
+                                <Fact
+                                    label={t('damages.storage')}
+                                    value={t(
+                                        `damages.storage_states.${damage.storage_state}`,
+                                    )}
+                                />
+                                <Fact
+                                    label={t('damages.delivery')}
+                                    value={t(
+                                        `damages.delivery_states.${damage.delivery_state}`,
+                                    )}
+                                />
+                                <Fact
+                                    label={t('damages.updated')}
+                                    value={new Date(
+                                        damage.updated_at,
+                                    ).toLocaleDateString(locale)}
+                                />
+                            </dl>
+                        </article>
+                    )}
+                    emptyState={
+                        <EmptyState
+                            icon={filtered ? SearchX : PackageX}
+                            title={t(
+                                filtered
+                                    ? 'damages.no_matches'
+                                    : 'damages.empty',
+                            )}
+                            description={t(
+                                filtered
+                                    ? 'damages.no_matches_help'
+                                    : 'damages.empty_help',
+                            )}
+                        />
                     }
                 />
             </PageContainer>
@@ -174,11 +278,49 @@ MyDamages.layout = {
     breadcrumbs: [{ title: 'nav.my_damages', href: index() }],
 };
 
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+/** The damaged item: its photo, its reference (the way in) and what it is. */
+function Item({ damage }: { damage: PartnerDamageRow }) {
+    const { t } = useTranslation();
+
     return (
-        <div className="min-w-0">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="break-words">{value}</dd>
+        <div className="flex min-w-0 items-start gap-3">
+            {damage.image ? (
+                <img
+                    src={damage.image.url}
+                    alt={damage.image.alt ?? damage.product.name}
+                    loading="lazy"
+                    className="size-12 shrink-0 rounded-lg border object-cover"
+                />
+            ) : (
+                <LineThumb name={damage.product.name} />
+            )}
+            <div className="min-w-0">
+                <Link
+                    href={show(damage.id)}
+                    className="block truncate font-mono text-sm font-medium underline-offset-4 hover:underline"
+                >
+                    {damage.reference}
+                </Link>
+                <div className="truncate text-sm">{damage.product.name}</div>
+                <div className="text-muted-foreground truncate text-sm">
+                    {damage.product.variation
+                        ? `${damage.product.variation} · `
+                        : ''}
+                    {t('cases.quantity_short', {
+                        count: String(damage.quantity),
+                    })}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/** One labelled line of a phone card, as the table's own cards set them. */
+function Fact({ label, value }: { label: string; value: ReactNode }) {
+    return (
+        <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted-foreground text-sm">{label}</dt>
+            <dd className="text-right text-sm break-words">{value}</dd>
         </div>
     );
 }
