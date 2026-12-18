@@ -23,7 +23,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { KycBatchGroup, KycBatchOption, KycBatchSlot } from '@/types';
@@ -1134,14 +1136,13 @@ function SlotField({
             )}
 
             {slot.evidence === 'declaration' && (
-                <label className="flex items-start gap-2 text-sm">
-                    <input
+                <div className="flex items-start gap-2.5">
+                    <Checkbox
                         id={id}
-                        type="checkbox"
                         checked={current !== null}
                         disabled={locked || request.busy}
-                        onChange={(event) =>
-                            event.target.checked
+                        onCheckedChange={(on) =>
+                            on === true
                                 ? request.send(endpoints.value, {
                                       requirement,
                                       slot: slot.key,
@@ -1149,10 +1150,15 @@ function SlotField({
                                   })
                                 : clear()
                         }
-                        className="accent-brand mt-0.5 size-4"
+                        className="mt-0.5"
                     />
-                    {slot.value_label ?? slot.label}
-                </label>
+                    <Label
+                        htmlFor={id}
+                        className="text-sm leading-5 font-normal"
+                    >
+                        {slot.value_label ?? slot.label}
+                    </Label>
+                </div>
             )}
 
             {storedUrl && current && (

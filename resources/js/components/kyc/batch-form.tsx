@@ -3,17 +3,19 @@ import {
     Camera,
     CheckCircle2,
     Eye,
+    ImageUp,
     Lock,
     RefreshCw,
-    Upload,
     UserRound,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import GroupCard, { StepCard } from './batch-group';
 import DocumentViewer from './document-viewer';
@@ -234,6 +236,21 @@ function SelfieCard({
             true,
         );
 
+    // A photo from the gallery, only where the batch allows one in place of
+    // the camera.
+    const gallery = selfie.allows_upload ? (
+        <Button
+            type="button"
+            variant="outline"
+            disabled={request.busy}
+            onClick={() => input.current?.click()}
+            data-test="kyc-selfie-gallery"
+        >
+            <ImageUp aria-hidden="true" />
+            {t('kyc.batch_form.selfie_gallery')}
+        </Button>
+    ) : null;
+
     return (
         <StepCard
             id="kyc-group-selfie"
@@ -355,75 +372,66 @@ function SelfieCard({
                             : undefined
                     }
                     onCapture={(file, meta) => sendFile(file, true, meta)}
+                    alternative={gallery}
                     idle={(start) => (
-                        <div className="space-y-2">
-                            {/* As an upload box looks, opening the camera. */}
-                            <button
-                                type="button"
-                                disabled={request.busy}
-                                onClick={start}
-                                className="hover:border-brand/60 hover:bg-accent/40 flex w-full items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 text-start transition-colors disabled:opacity-60 sm:flex-col sm:gap-2 sm:py-5 sm:text-center"
-                                data-test="kyc-selfie-open"
-                            >
-                                <span className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-full">
-                                    <Camera
-                                        className="size-5"
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                <span className="grid min-w-0 gap-0.5">
-                                    <span className="text-sm font-medium">
-                                        {t('kyc.batch_form.selfie_start')}
-                                    </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {t('kyc.batch_form.selfie_start_hint')}
-                                    </span>
-                                </span>
-                            </button>
-                            {current && !rejected && (
+                        // As a document's upload box looks: the camera, and
+                        // the gallery where the batch allows a photo, as two
+                        // buttons in the middle (Project Owner, 2026-12-18).
+                        <div
+                            className="grid justify-items-center gap-3 rounded-xl border-2 border-dashed px-4 py-5 text-center sm:py-6"
+                            data-test="kyc-selfie-start"
+                        >
+                            <span className="bg-brand-subtle text-brand flex size-10 items-center justify-center rounded-full">
+                                <Camera className="size-5" aria-hidden="true" />
+                            </span>
+                            <p className="text-muted-foreground max-w-sm text-xs">
+                                {t('kyc.batch_form.selfie_start_hint')}
+                            </p>
+                            <div className="flex flex-wrap justify-center gap-2">
                                 <Button
                                     type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setRetaking(false)}
+                                    disabled={request.busy}
+                                    onClick={start}
+                                    data-test="kyc-selfie-open"
                                 >
-                                    {t('kyc.batch_form.selfie_cancel')}
+                                    <Camera aria-hidden="true" />
+                                    {t('kyc.batch_form.selfie_start')}
                                 </Button>
-                            )}
+                                {gallery}
+                                {current && !rejected && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => setRetaking(false)}
+                                    >
+                                        {t('kyc.batch_form.selfie_cancel')}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     )}
                 />
             )}
 
+            {/* The gallery's file picker, opened by "Upload from gallery". */}
             {!locked && !showSaved && selfie.allows_upload && (
-                <p className="text-muted-foreground text-xs">
-                    {t('kyc.batch_form.selfie_fallback')}{' '}
-                    <button
-                        type="button"
-                        disabled={request.busy}
-                        onClick={() => input.current?.click()}
-                        className="text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
-                    >
-                        <Upload className="size-3.5" aria-hidden="true" />
-                        {t('kyc.batch_form.selfie_upload')}
-                    </button>
-                    <input
-                        ref={input}
-                        type="file"
-                        accept={selfie.slot.mimes.join(',')}
-                        className="sr-only"
-                        aria-label={t('kyc.batch_form.selfie_upload')}
-                        onChange={(event) => {
-                            const file = event.target.files?.[0];
+                <input
+                    ref={input}
+                    type="file"
+                    accept={selfie.slot.mimes.join(',')}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-label={t('kyc.batch_form.selfie_gallery')}
+                    onChange={(event) => {
+                        const file = event.target.files?.[0];
 
-                            if (file) {
-                                sendFile(file);
-                            }
+                        if (file) {
+                            sendFile(file);
+                        }
 
-                            event.target.value = '';
-                        }}
-                    />
-                </p>
+                        event.target.value = '';
+                    }}
+                />
             )}
 
             {request.error && (
@@ -454,6 +462,7 @@ function SubmitPanel({
 }) {
     const { t } = useTranslation();
     const [confirmed, setConfirmed] = useState(false);
+    const confirmId = useId();
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -494,16 +503,22 @@ function SubmitPanel({
                     </div>
                 )}
 
-                <label className="flex items-start gap-2 text-sm">
-                    <input
-                        type="checkbox"
+                {/* Banij's own tick box, as on every other form. */}
+                <div className="flex items-start gap-2.5">
+                    <Checkbox
+                        id={confirmId}
                         checked={confirmed}
-                        onChange={(event) => setConfirmed(event.target.checked)}
+                        onCheckedChange={(on) => setConfirmed(on === true)}
                         disabled={!batch.complete}
-                        className="accent-brand mt-0.5 size-4"
+                        className="mt-0.5"
                     />
-                    {t('kyc.batch_form.confirm')}
-                </label>
+                    <Label
+                        htmlFor={confirmId}
+                        className="text-sm leading-5 font-normal"
+                    >
+                        {t('kyc.batch_form.confirm')}
+                    </Label>
+                </div>
 
                 {(errors.submission || errors.confirm) && (
                     <p role="alert" className="text-danger text-sm font-medium">

@@ -88,15 +88,17 @@ export function KycPrivacy() {
     const { t } = useTranslation();
 
     return (
+        // The lock runs with the words, so on a phone it stays at the start
+        // of the first line rather than apart at the edge.
         <p
-            className="text-muted-foreground flex items-start justify-center gap-1.5 text-center text-xs"
+            className="text-muted-foreground text-center text-xs text-pretty"
             data-test="kyc-privacy"
         >
             <Lock
-                className="text-success mt-px size-3.5 shrink-0"
+                className="text-success me-1.5 inline size-3.5 align-[-2px]"
                 aria-hidden="true"
             />
-            <span>{t('kyc.submission.privacy')}</span>
+            {t('kyc.submission.privacy')}
         </p>
     );
 }
