@@ -100,16 +100,27 @@ it('takes what the wallet has, then sends the rest straight to the online paymen
         ->and($payment->gateway)->toBe('sslcommerz');
 });
 
-it('opens the top-up page instead while there is no billing address to pay with', function () {
+it('asks for the billing address the first time, then goes straight to the payment and keeps it', function () {
     $account = testBusinessAccount(AccountStatus::Active);
     app(OpenWallet::class)->handle($account);
     app(PartnerPayables::class)->raise(Order::factory()->create(['business_account_id' => $account->id]), Money::fromDecimal('50.00', Currency::BDT), ['lines' => []]);
 
+    // The wallet says the Pay now box must ask for it.
+    $this->actingAs($account->owner)->get(route('wallet.show'))
+        ->assertInertia(fn (Assert $page) => $page->whereNot('owed_now.payer_address', null));
+
     $this->actingAs($account->owner)
         ->post(route('wallet.owed.pay'))
-        ->assertRedirect(route('wallet.top-up.create'));
-
+        ->assertSessionHasErrors(['address.line_1', 'address.area_id']);
     expect(payOwedTopUps()->count())->toBe(0);
+
+    $this->actingAs($account->owner)
+        ->post(route('wallet.owed.pay'), ['address' => ['line_1' => 'House 4, Road 7', 'area_id' => testBillingArea()->area_key]])
+        ->assertRedirect('https://sandbox.example/redirect');
+
+    expect(payOwedTopUps()->count())->toBe(1);
+    $this->actingAs($account->owner)->get(route('wallet.show'))
+        ->assertInertia(fn (Assert $page) => $page->where('owed_now.payer_address', null));
 });
 
 it('says so when nothing is owed', function () {
