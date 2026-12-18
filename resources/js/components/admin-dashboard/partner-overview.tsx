@@ -1,12 +1,12 @@
 import {
     Banknote,
     CircleDollarSign,
+    Coins,
     HandCoins,
     Package,
     ReceiptText,
     ShoppingCart,
     TrendingUp,
-    Users,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
@@ -43,7 +43,7 @@ export type PartnerKpis = {
     sales_delivered?: MetricValue;
     average_order?: MetricValue;
     profit_holding?: MetricValue;
-    customers?: MetricValue;
+    profit_per_order?: MetricValue;
     withdrawals_paid?: MetricValue;
 };
 
@@ -254,9 +254,9 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
         },
     ]);
 
-    // Under them, four more in the same cards: what was delivered, an order's
-    // size, the customers, and what was paid out (owner: "these will always
-    // in that design").
+    // Under them, four more in the same cards: what was delivered, what an
+    // order is worth and what it earns, and what was paid out (owner: "these
+    // will always in that design").
     const more = pick([
         kpis.sales_delivered && {
             key: 'sales_delivered',
@@ -269,11 +269,11 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
             metric: kpis.average_order,
             icon: ReceiptText,
         },
-        kpis.customers && {
-            key: 'customers',
-            metric: kpis.customers,
-            icon: Users,
-            tone: 'info',
+        kpis.profit_per_order && {
+            key: 'profit_per_order',
+            metric: kpis.profit_per_order,
+            icon: Coins,
+            tone: 'success',
         },
         kpis.withdrawals_paid && {
             key: 'withdrawals_paid',

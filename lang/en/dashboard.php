@@ -258,6 +258,9 @@ return [
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',
         'basis' => 'All amounts in BDT. Sales exclude delivery fees and tax. "In this period" figures follow the date filter; the rest are as of now.',
+        'reasons' => [
+            'no_profit' => 'No profit was credited in this period.',
+        ],
         'metrics' => [
             'sales_placed' => 'Sales (orders placed)',
             'sales_delivered' => 'Sales (orders delivered)',
@@ -267,6 +270,7 @@ return [
             'profit_holding' => 'Profit awaiting payment',
             'customers' => 'Registered customers',
             'withdrawals_paid' => 'Withdrawals paid',
+            'profit_per_order' => 'Average profit per order',
             'live_websites' => 'Live websites',
         ],
     ],

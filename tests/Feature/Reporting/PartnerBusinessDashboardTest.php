@@ -1,9 +1,15 @@
 <?php
 
 use App\Domain\Account\Enums\AccountRole;
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Models\Order;
+use App\Domain\Wallet\Actions\OpenWallet;
+use App\Domain\Wallet\Data\PostingContext;
+use App\Domain\Wallet\Enums\LedgerTransactionType;
+use App\Domain\Wallet\WalletService;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
+use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -77,7 +83,7 @@ it('counts what customers bought as sales, never the partner\'s own wholesale pu
             ->has('lists.recent_orders', 2)));
 });
 
-it('shows what was delivered, an order\'s average, what awaits payment, the customers and what was paid out', function () {
+it('shows what was delivered, an order\'s average, what awaits payment, what an order earns and what was paid out', function () {
     // It is 12:00 on 15 December; the helper's own order is yesterday at 10:00.
     partnerDashboardOrder($this->account->id, '500.00');
     partnerDashboardOrder($this->account->id, '800.00', '2026-12-15 09:00');
@@ -88,7 +94,34 @@ it('shows what was delivered, an order\'s average, what awaits payment, the cust
         'total' => Money::fromDecimal('50000.00'),
         'placed_at' => CarbonImmutable::parse('2026-12-15 10:00'),
     ]);
-    partnerDashboardOrder(testBusinessAccount()->id, '9000.00', '2026-12-15 09:00');
+    $stranger = partnerDashboardOrder(testBusinessAccount()->id, '9000.00', '2026-12-15 09:00');
+
+    // Profit credited on two of their orders, ৳300 and ৳100; a stranger's is not theirs.
+    $credit = function (Order $order, string $amount): void {
+        // A released profit is always the wallet credit that paid it.
+        $credited = app(WalletService::class)->credit(
+            app(OpenWallet::class)->handle(BusinessAccount::query()->findOrFail($order->business_account_id)),
+            LedgerTransactionType::SalesCredit,
+            Money::fromDecimal($amount, Currency::BDT),
+            new PostingContext(source: 'storefront_profit', description: 'Fixture'),
+        );
+
+        DB::table('partner_storefront_profits')->insert([
+            'public_id' => (string) str()->ulid(),
+            'order_id' => $order->id,
+            'business_account_id' => $order->business_account_id,
+            'currency_code' => 'BDT',
+            'status' => 'released',
+            'released_amount' => $amount,
+            'released_at' => CarbonImmutable::parse('2026-12-15 08:00'),
+            'wallet_transaction_id' => $credited->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    };
+    $credit(partnerDashboardOrder($this->account->id, '1000.00', '2026-12-10 09:00'), '300.00');
+    $credit(partnerDashboardOrder($this->account->id, '1000.00', '2026-12-11 09:00'), '100.00');
+    $credit($stranger, '5000.00');
 
     $this->actingAs($this->owner)
         ->get(route('dashboard'))
@@ -98,14 +131,25 @@ it('shows what was delivered, an order\'s average, what awaits payment, the cust
             ->missing('today')
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
                 ->missing('today')
-                // All time: two orders, ৳650 on average.
-                ->where('kpis.orders.value', 2)
-                ->where('kpis.average_order.value.amount', '650.00')
+                // All time: four orders, ৳825 on average.
+                ->where('kpis.orders.value', 4)
+                ->where('kpis.average_order.value.amount', '825.00')
                 ->has('kpis.sales_delivered')
                 ->where('kpis.profit_holding.value.amount', '0.00')
-                ->where('kpis.customers.value', 0)
+                ->where('kpis.profit_released.value.amount', '400.00')
+                ->where('kpis.profit_per_order.value.amount', '200.00')
+                ->missing('kpis.customers')
                 ->where('kpis.withdrawals_paid.value.amount', '0.00')
                 ->missing('kpis.live_websites')));
+});
+
+it('says the profit per order is not available, not zero, when nothing was credited', function () {
+    partnerDashboardOrder($this->account->id, '500.00');
+
+    $this->actingAs($this->owner)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $loaded) => $loaded
+            ->where('kpis.profit_per_order.available', false)));
 });
 
 it('links recent orders to the partner\'s own screens, never the admin\'s', function () {

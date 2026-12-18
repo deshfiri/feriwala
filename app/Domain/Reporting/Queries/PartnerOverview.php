@@ -52,10 +52,53 @@ class PartnerOverview
             'average_order' => $sales['average_order'] ?? null,
             // Waiting out its 24-hour hold: "Awaiting Payment" on the wallet (D40).
             'profit_holding' => $wallet['profit_holding'],
-            'customers' => $viewsOrders ? Metric::count($this->panels->customers($filters)['registered']) : null,
+            // What one sale earned: profit credited over the orders it was credited for.
+            'profit_per_order' => $this->profitPerOrder($filters),
             // Paid out to the business in the period: the wallet page's withdrawals.
             'withdrawals_paid' => $wallet['withdrawals_paid'],
         ], fn ($value) => $value !== null);
+    }
+
+    /**
+     * Profit credited in the period, on average per order it was credited for,
+     * against the period before. Unavailable, rather than a zero, when no order
+     * was credited.
+     *
+     * @return array<string, mixed>
+     */
+    protected function profitPerOrder(DashboardFilters $filters): array
+    {
+        $now = $this->credited($filters, $filters->start, $filters->end);
+
+        if ($now['orders'] === 0) {
+            return Metric::unavailable(__('dashboard.partner.reasons.no_profit'));
+        }
+
+        $then = $filters->hasComparison() ? $this->credited($filters, $filters->previousStart, $filters->previousEnd) : null;
+
+        return Metric::money(
+            bcdiv($now['amount'], (string) $now['orders'], 2),
+            $then !== null && $then['orders'] > 0 ? bcdiv($then['amount'], (string) $then['orders'], 2) : null,
+        );
+    }
+
+    /**
+     * Profit credited inside a window, and the orders it was credited for (one
+     * profit per order).
+     *
+     * @return array{amount: numeric-string, orders: int}
+     */
+    protected function credited(DashboardFilters $filters, ?CarbonImmutable $from, ?CarbonImmutable $to): array
+    {
+        $row = DB::table('partner_storefront_profits')
+            ->where('business_account_id', $filters->accountId)
+            ->whereNotNull('released_at')
+            ->when($from !== null, fn ($q) => $q->where('released_at', '>=', $from))
+            ->when($to !== null, fn ($q) => $q->where('released_at', '<=', $to))
+            ->selectRaw('coalesce(sum(released_amount), 0)::text as amount, count(*) as orders')
+            ->first();
+
+        return ['amount' => Metric::decimal($row->amount ?? null), 'orders' => (int) ($row->orders ?? 0)];
     }
 
     /**
