@@ -225,8 +225,8 @@ export default function SupplierLayout({
                     <BalancePill
                         url={quickView.url()}
                         details={wallet()}
-                        compact
-                        className="hidden md:block"
+                        // Only where the bar has room for its words (owner, 2026-12-18).
+                        className="hidden xl:block"
                     />
                 ) : null
             }

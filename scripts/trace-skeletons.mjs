@@ -73,15 +73,26 @@ const DRAWN_TWICE = new Set(['admin-charts', 'partner-charts']);
  * a line to allocate. A page shown in another look is put back last, as it is
  * the last look that ships.
  */
+/** A period compared, through the dashboards' picker, and back to all time. */
+const PERIOD_PRESSES = [
+    '[data-test=period-trigger]',
+    '[data-period=last_30_days]',
+    'Apply',
+    '[data-test=period-trigger]',
+    '[data-period=all_time]',
+    'Apply',
+];
+
 const OPENED = {
     partner: [
-        ['/dashboard', ['30 days', 'All time']],
+        // The dashboards' cards are a line taller with a period compared.
+        ['/dashboard', PERIOD_PRESSES],
         ['/orders', ['[aria-label^="Quick view of"]']],
         ['/orders/storefront/:order', ['[data-test=customer-history]']],
         ['/my-products', ['History']],
     ],
     admin: [
-        ['/admin/dashboard', ['30 days', 'All time']],
+        ['/admin/dashboard', PERIOD_PRESSES],
         ['/admin/orders', ['[aria-label^="Quick view of"]']],
         ['/admin/orders/:order', ['[data-test=customer-history]']],
         ['/admin/orders/:order', ['Assign source']],
@@ -94,7 +105,7 @@ const OPENED = {
         ['/admin/suppliers/create', []],
         ['/admin/delivery-settings?tab=areas', []],
     ],
-    vendor: [],
+    vendor: [['/vendor/dashboard', PERIOD_PRESSES]],
 };
 
 const press = (what) => `(() => {
