@@ -864,6 +864,7 @@ return [
             'api' => 'API',
             'admin' => 'Admin',
             'external' => 'External',
+            'exchange' => 'Exchange',
         ],
         'change_sources' => [
             'checkout' => 'Checkout',
