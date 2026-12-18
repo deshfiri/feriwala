@@ -151,6 +151,7 @@ return [
             'customer_accounts' => 'নিবন্ধিত গ্রাহক অ্যাকাউন্ট (এখন)',
             'profit_holding' => '২৪ ঘণ্টার অপেক্ষায় পার্টনারের মুনাফা (এখন)',
             'outstanding_deductions' => 'বাকি কর্তন (এখন)',
+            'owed_by_partners' => 'পার্টনারদের বকেয়া (এখন)',
         ],
         'revenue' => [
             'title' => 'বণিজের আয়, অংশ অনুযায়ী',
@@ -237,7 +238,7 @@ return [
             'websites' => ['title' => 'ওয়েবসাইট', 'total' => 'সব ওয়েবসাইট', 'live' => 'চালু', 'being_built' => 'তৈরি হচ্ছে', 'suspended' => 'স্থগিত, নিষ্ক্রিয় বা মেয়াদোত্তীর্ণ', 'maintenance' => 'রক্ষণাবেক্ষণে', 'connection_problems' => 'সংযোগে সমস্যা', 'failed_updates' => 'শেষ স্টোর আপডেট ব্যর্থ', 'domains_expiring' => '৩০ দিনের মধ্যে মেয়াদ শেষ হওয়া ডোমেইন'],
             'customers' => ['title' => 'গ্রাহক', 'registered' => 'নিবন্ধিত অ্যাকাউন্ট', 'guests' => 'অতিথি ক্রেতা', 'verified_mobiles' => 'যাচাই করা মোবাইল নম্বর', 'new_registered' => 'নতুন নিবন্ধন', 'flagged' => 'প্রতারণা তালিকার এন্ট্রি'],
             'payments' => ['title' => 'পেমেন্ট', 'collected' => 'অনলাইনে আদায়', 'succeeded' => 'সফল', 'pending' => 'অপেক্ষমাণ', 'failed' => 'ব্যর্থ বা বাতিল', 'refunded' => 'রিফান্ড (পুরো বা আংশিক)', 'gateway_fees' => 'রেকর্ড করা গেটওয়ে ফি', 'refunds_processed' => 'প্রক্রিয়া হওয়া রিফান্ড', 'needs_reconciliation' => 'এখন মিলিয়ে দেখা দরকার', 'no_gateway' => 'গেটওয়ে নেই'],
-            'wallets' => ['title' => 'ওয়ালেট ও সেটেলমেন্ট', 'balance' => 'পার্টনার ওয়ালেট ব্যালেন্স', 'platform_credit' => 'প্ল্যাটফর্ম ক্রেডিট', 'reserved' => 'সংরক্ষিত বা আটকে থাকা', 'profit_holding' => '২৪ ঘণ্টার অপেক্ষায় মুনাফা', 'outstanding_sms' => 'বাকি এসএমএস চার্জ', 'outstanding_receivables' => 'বাকি পার্টনার পাওনা', 'withdrawals_open' => 'চলমান উত্তোলন', 'profit_released' => 'ছাড় হওয়া মুনাফা', 'deposits' => 'জমা ও টপ-আপ', 'withdrawals_paid' => 'পরিশোধিত উত্তোলন', 'ledger_check' => 'লেজারের অমিল'],
+            'wallets' => ['title' => 'ওয়ালেট ও সেটেলমেন্ট', 'balance' => 'পার্টনার ওয়ালেট ব্যালেন্স', 'platform_credit' => 'প্ল্যাটফর্ম ক্রেডিট', 'reserved' => 'সংরক্ষিত বা আটকে থাকা', 'profit_holding' => '২৪ ঘণ্টার অপেক্ষায় মুনাফা', 'outstanding_sms' => 'বাকি এসএমএস চার্জ', 'outstanding_receivables' => 'বাকি পার্টনার পাওনা', 'owed_by_partners' => 'পার্টনারদের বকেয়া', 'withdrawals_open' => 'চলমান উত্তোলন', 'profit_released' => 'ছাড় হওয়া মুনাফা', 'deposits' => 'জমা ও টপ-আপ', 'withdrawals_paid' => 'পরিশোধিত উত্তোলন', 'ledger_check' => 'লেজারের অমিল'],
             'couriers' => ['title' => 'কুরিয়ার', 'booked' => 'বুক হওয়া পার্সেল', 'in_transit' => 'পথে আছে', 'delivered' => 'ডেলিভারি হয়েছে', 'failed' => 'ডেলিভারি ব্যর্থ', 'returned' => 'ফেরত এসেছে', 'success' => 'ডেলিভারি সাফল্য', 'delivery_charges' => 'ডেলিভারি চার্জ', 'cod_expected' => 'আদায়যোগ্য সিওডি', 'courier_settlements' => 'কুরিয়ার সেটেলমেন্ট'],
             'inventory' => ['title' => 'সেন্ট্রাল ইনভেন্টরি', 'products' => 'পণ্য', 'active_products' => 'সক্রিয় পণ্য', 'variants' => 'সক্রিয় ভ্যারিয়েন্ট', 'categories' => 'ক্যাটাগরি', 'available' => 'পাওয়া যাওয়া ইউনিট', 'reserved' => 'সংরক্ষিত ইউনিট', 'low_stock' => 'কম স্টক', 'out_of_stock' => 'স্টক শেষ', 'damaged' => 'ক্ষতিগ্রস্ত ইউনিট', 'returned' => 'ফেরত ইউনিট', 'cost_value' => 'আজকের খরচে স্টকের মূল্য', 'retail_value' => 'প্রস্তাবিত দামে স্টকের মূল্য'],
             'suppliers' => ['title' => 'ভেন্ডর', 'total' => 'সব ভেন্ডর', 'approved' => 'অনুমোদিত', 'in_review' => 'পর্যালোচনায়', 'suspended' => 'স্থগিত', 'payables_open' => 'বাকি দেনা', 'payables_settled' => 'নিষ্পত্তি হওয়া দেনা', 'purchase_orders' => 'পারচেজ অর্ডার'],
@@ -274,5 +275,10 @@ return [
     'kyc_request' => [
         'open' => 'যাচাই খুলুন',
         'help' => 'কী লাগবে দেখতে আপনার যাচাই খুলুন।',
+    ],
+    'owed' => [
+        'title' => 'বণিজের কাছে আপনার বকেয়া :amount',
+        'help' => 'আপনার ওয়ালেটে টাকা এলেই তা থেকে কেটে নেওয়া হয়।',
+        'pay' => 'এখনই পরিশোধ করুন',
     ],
 ];
