@@ -9,59 +9,30 @@ use App\Domain\Location\Models\BdLocation;
 use Illuminate\Database\QueryException;
 
 /**
- * A minimal, valid bank/branch fixture — one bank, one branch — small enough
- * to assert exact counts against, unlike the real bundled files (~8,649
- * branches).
+ * A minimal, valid `bdbanks.json`-shaped fixture — one bank, one branch —
+ * small enough to assert exact counts against, unlike the real bundled file
+ * (11,426 branches).
  *
- * @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: array<string, mixed>}
+ * @return array<string, mixed>
  */
-function bdBankTestFixture(string $bankCode = '001', string $routingNumber = '001120100', string $district = 'DHAKA'): array
+function bdBankTestFixture(string $bankCode = '001', string $routingNumber = '001120100', ?string $district = 'DHAKA'): array
 {
-    $meta = ['generated_utc' => '2026-01-01T00:00:00+00:00', 'coverage' => 'test'];
-
-    $website = [
-        'meta' => $meta,
+    return [
+        'generated' => '2026-01-01',
+        'counts' => ['banks' => 1, 'payable_banks' => 1, 'branches' => 1, 'districts' => 1],
+        'districts' => [$district ?? 'DHAKA'],
         'banks' => [
             [
-                'bank_code' => $bankCode,
-                'name' => "Test Bank {$bankCode}",
-                'slug' => "TEST_BANK_{$bankCode}",
-                'aliases' => [],
+                'code' => $bankCode,
+                'name' => "Test  Bank {$bankCode}",
                 'payable' => true,
-                'available_in_selector' => true,
-                'reference' => null,
-                'branch_count' => 1,
+                'branches' => [
+                    ['routing' => $routingNumber, 'name' => 'HEAD OFFICE', 'district' => $district],
+                ],
+                'source' => ['url' => 'https://bank.example/branches', 'checked' => '2026-01-01', 'kind' => 'first_party'],
             ],
         ],
     ];
-
-    $flat = [
-        'meta' => $meta,
-        'branches' => [
-            [
-                'bank_code' => $bankCode,
-                'bank_name' => "Test Bank {$bankCode}",
-                'bank_selectable' => true,
-                'routing_number' => $routingNumber,
-                'name' => 'Head Office',
-                'slug' => 'HEAD_OFFICE',
-                'district' => $district,
-                'branch_code' => '001',
-                'original_branch_code' => '001',
-                'swift_code' => 'TESTBDDH',
-                'address' => '123 Test Road',
-                'telephone' => '01700000000',
-                'email' => 'branch@test.example',
-                'fax' => null,
-                'source' => 'uploaded_file',
-                'status' => 'legacy_unverified',
-            ],
-        ],
-    ];
-
-    $audit = ['meta' => $meta, 'issue_counts' => [], 'issues' => []];
-
-    return [$website, $flat, $audit];
 }
 
 function bdBankTestDistrict(string $nameEn = 'Dhaka'): BdLocation
@@ -102,16 +73,27 @@ it('imports the bundled bank data, resolving every district including the three 
     $report = app(ImportBdBanks::class)->handle('import');
 
     expect($report->isValid())->toBeTrue()
-        ->and($report->counts['banks'])->toBe(59)
-        ->and($report->counts['branches'])->toBe(8649)
+        ->and($report->counts['banks'])->toBe(63)
+        ->and($report->counts['branches'])->toBe(11426)
         ->and($report->unmatchedDistricts)->toBe([]);
 
     expect(BdBankImport::query()->count())->toBe(1);
-    expect(BdBankBranch::query()->whereNull('district_location_id')->count())->toBe(0);
+    // Only the Controller General of Accounts' ministry units have no district.
+    expect(BdBankBranch::query()->whereNull('district_location_id')->count())->toBe(10)
+        ->and(BdBankBranch::query()->whereNull('district_location_id')->whereHas('bank', fn ($query) => $query->where('bank_code', '405'))->count())->toBe(10);
 
     $abBank = BdBank::query()->where('bank_code', '020')->first();
     expect($abBank)->not->toBeNull()
-        ->and($abBank->name)->toBe('AB BANK LIMITED');
+        ->and($abBank->name)->toBe('AB BANK PLC')
+        ->and($abBank->isSelectable())->toBeTrue()
+        ->and($abBank->source_url)->toBe('https://abbl.com/find-branch-and-atm/');
+
+    $cga = BdBank::query()->where('bank_code', '405')->sole();
+    expect($cga->name)->toBe('OFFICE OF THE CONTROLLER GENERAL OF ACCOUNTS')
+        ->and($cga->isSelectable())->toBeFalse()
+        ->and($cga->payable_reason)->not->toBeNull();
+
+    expect(BdBank::query()->where('payable', true)->where('available_in_selector', true)->count())->toBe(61);
 
     foreach (['BARISHAL' => 'Barisal', 'CUMILLA' => 'Comilla', 'JHALOKATI' => 'Jhalakathi'] as $sourceDistrict => $bdLocationDistrict) {
         $branch = BdBankBranch::query()->where('district_source_name', $sourceDistrict)->first();
@@ -124,9 +106,9 @@ it('imports the bundled bank data, resolving every district including the three 
 
 it('does not write anything in dry-run mode', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
+    $source = bdBankTestFixture();
 
-    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $source);
 
     expect($report->isValid())->toBeTrue()
         ->and($report->counts)->toBe([
@@ -143,9 +125,9 @@ it('does not write anything in dry-run mode', function () {
 
 it('resolves a district through the reviewed alias map, never by guessing', function () {
     $barisal = bdBankTestDistrict('Barisal');
-    [$website, $flat, $audit] = bdBankTestFixture(district: 'BARISHAL');
+    $source = bdBankTestFixture(district: 'BARISHAL');
 
-    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $source);
 
     expect($report->isValid())->toBeTrue()
         ->and($report->unmatchedDistricts)->toBe([]);
@@ -153,9 +135,9 @@ it('resolves a district through the reviewed alias map, never by guessing', func
 
 it('reports, but does not reject, a district with no match in either a direct name or the reviewed alias map', function () {
     bdBankTestDistrict('Dhaka');
-    [$website, $flat, $audit] = bdBankTestFixture(district: 'NOT_A_REAL_DISTRICT');
+    $source = bdBankTestFixture(district: 'NOT_A_REAL_DISTRICT');
 
-    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('dry-run', $source);
 
     expect($report->isValid())->toBeTrue()
         ->and($report->unmatchedDistricts)->toBe(['NOT_A_REAL_DISTRICT'])
@@ -164,57 +146,101 @@ it('reports, but does not reject, a district with no match in either a direct na
 
 it('rejects a duplicate routing number rather than importing either copy', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
-    $flat['branches'][] = $flat['branches'][0];
+    $source = bdBankTestFixture();
+    $source['banks'][0]['branches'][] = $source['banks'][0]['branches'][0];
 
-    $report = app(ImportBdBanks::class)->handleDecoded('validate', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('validate', $source);
 
     expect($report->isValid())->toBeFalse()
-        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'duplicate routing_number')))->toBeTrue();
+        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'duplicate routing number')))->toBeTrue();
 });
 
 it('rejects a routing number that is not nine digits', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture(routingNumber: '12345');
+    $source = bdBankTestFixture(routingNumber: '12345');
 
-    $report = app(ImportBdBanks::class)->handleDecoded('validate', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('validate', $source);
 
     expect($report->isValid())->toBeFalse()
-        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'invalid routing_number')))->toBeTrue();
+        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'invalid routing number')))->toBeTrue();
 });
 
-it('rejects a branch whose routing number references a bank code absent from the bank list', function () {
+it('rejects a branch whose routing number belongs to another bank', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture(bankCode: '001', routingNumber: '001120100');
-    $website['banks'] = [];
+    $source = bdBankTestFixture(bankCode: '001', routingNumber: '002120100');
 
-    $report = app(ImportBdBanks::class)->handleDecoded('validate', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('validate', $source);
 
     expect($report->isValid())->toBeFalse()
-        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'not in the bank list')))->toBeTrue();
+        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'does not start with its own bank code')))->toBeTrue();
 });
 
-it('refuses a batch whose three files disagree on when they were generated', function () {
+it('refuses a file that does not hold what its own counts say', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
-    $audit['meta']['generated_utc'] = '2020-01-01T00:00:00+00:00';
+    $source = bdBankTestFixture();
+    $source['counts']['branches'] = 2;
 
-    $report = app(ImportBdBanks::class)->handleDecoded('validate', $website, $flat, $audit);
+    $report = app(ImportBdBanks::class)->handleDecoded('import', $source);
 
     expect($report->isValid())->toBeFalse()
-        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'generated_utc disagrees')))->toBeTrue();
+        ->and(collect($report->problems)->contains(fn (string $p) => str_contains($p, 'counts.branches')))->toBeTrue();
+
+    expect(BdBank::query()->count())->toBe(0)
+        ->and(BdBankImport::query()->count())->toBe(0);
+});
+
+it('replaces everything an earlier source said about a branch, keeping only what the file says', function () {
+    bdBankTestDistrict();
+    $bank = BdBank::query()->create([
+        'bank_code' => '001', 'name' => 'OLD NAME LIMITED', 'slug' => 'OLD', 'aliases' => ['OLD ALIAS'],
+        'payable' => true, 'available_in_selector' => true, 'branch_count' => 1,
+    ]);
+    $branch = BdBankBranch::query()->create([
+        'bank_id' => $bank->id, 'routing_number' => '001120100', 'name' => 'OLD BRANCH', 'slug' => 'OLD_BRANCH',
+        'district_source_name' => 'DHAKA', 'branch_code' => '0099', 'swift_code' => 'OLDBDDH',
+        'address' => '1 Old Road', 'telephone' => '0200000', 'email' => 'old@bank.example', 'fax' => '0211111',
+        'source' => 'uploaded_file', 'source_status' => 'legacy_unverified',
+    ]);
+
+    app(ImportBdBanks::class)->handleDecoded('import', bdBankTestFixture());
+
+    expect($bank->refresh()->name)->toBe('Test Bank 001')
+        ->and($bank->aliases)->toBe([])
+        ->and($bank->source_kind)->toBe('first_party')
+        ->and($bank->source_checked_on?->toDateString())->toBe('2026-01-01');
+
+    $branch->refresh();
+    expect($branch->name)->toBe('HEAD OFFICE')
+        ->and($branch->is_active)->toBeTrue()
+        ->and($branch->district_location_id)->not->toBeNull()
+        ->and([$branch->branch_code, $branch->swift_code, $branch->address, $branch->telephone, $branch->email, $branch->fax])
+        ->each->toBeNull();
+});
+
+it('keeps a bank that takes no payments out of the bank list', function () {
+    bdBankTestDistrict();
+    $source = bdBankTestFixture();
+    $source['counts']['payable_banks'] = 0;
+    $source['banks'][0]['payable'] = false;
+    $source['banks'][0]['payable_reason'] = 'A central bank; nobody holds an account there.';
+
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
+
+    $bank = BdBank::query()->sole();
+    expect($bank->isSelectable())->toBeFalse()
+        ->and($bank->payable_reason)->toBe('A central bank; nobody holds an account there.');
 });
 
 it('deactivates a bank and branch missing from a later import instead of deleting them', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture(bankCode: '001', routingNumber: '001120100');
-    app(ImportBdBanks::class)->handleDecoded('import', $website, $flat, $audit);
+    $source = bdBankTestFixture(bankCode: '001', routingNumber: '001120100');
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
 
     $firstBank = BdBank::query()->where('bank_code', '001')->sole();
     $firstBranch = BdBankBranch::query()->where('routing_number', '001120100')->sole();
 
-    [$website2, $flat2, $audit2] = bdBankTestFixture(bankCode: '002', routingNumber: '002120100');
-    $report = app(ImportBdBanks::class)->handleDecoded('import', $website2, $flat2, $audit2);
+    $source2 = bdBankTestFixture(bankCode: '002', routingNumber: '002120100');
+    $report = app(ImportBdBanks::class)->handleDecoded('import', $source2);
 
     expect($report->counts['deactivated_banks'])->toBe(1)
         ->and($report->counts['deactivated_branches'])->toBe(1);
@@ -229,10 +255,10 @@ it('deactivates a bank and branch missing from a later import instead of deletin
 
 it('is idempotent: importing the same batch twice writes the same rows, not duplicates', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
+    $source = bdBankTestFixture();
 
-    app(ImportBdBanks::class)->handleDecoded('import', $website, $flat, $audit);
-    $report = app(ImportBdBanks::class)->handleDecoded('import', $website, $flat, $audit);
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
+    $report = app(ImportBdBanks::class)->handleDecoded('import', $source);
 
     expect($report->counts['deactivated_banks'])->toBe(0)
         ->and($report->counts['deactivated_branches'])->toBe(0);
@@ -243,8 +269,8 @@ it('is idempotent: importing the same batch twice writes the same rows, not dupl
 
 it('never deletes a branch row at the database level either', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
-    app(ImportBdBanks::class)->handleDecoded('import', $website, $flat, $audit);
+    $source = bdBankTestFixture();
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
 
     $branch = BdBankBranch::query()->sole();
 
@@ -253,8 +279,8 @@ it('never deletes a branch row at the database level either', function () {
 
 it('never deletes a bank row at the database level either', function () {
     bdBankTestDistrict();
-    [$website, $flat, $audit] = bdBankTestFixture();
-    app(ImportBdBanks::class)->handleDecoded('import', $website, $flat, $audit);
+    $source = bdBankTestFixture();
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
 
     $bank = BdBank::query()->sole();
 
