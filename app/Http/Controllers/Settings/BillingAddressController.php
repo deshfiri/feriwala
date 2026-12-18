@@ -22,6 +22,14 @@ class BillingAddressController extends Controller
 {
     use ResolvesBusinessAccount;
 
+    /**
+     * Where a payment sent the person to add the address, and goes back to
+     * once it is saved (owner, 2026-12-18). Named, never a free URL.
+     *
+     * @var array<string, string>
+     */
+    public const RETURNS = ['wallet' => 'wallet.show', 'add_money' => 'wallet.top-up.create'];
+
     public function edit(Request $request, CollectPayerAddress $payerAddress): Response
     {
         $account = $this->businessAccountFor($request);
@@ -31,6 +39,8 @@ class BillingAddressController extends Controller
             'place' => $payerAddress->place($account),
             'complete' => ! $payerAddress->isNeeded($account),
             'can_edit' => $account->owner?->is($request->user()) === true,
+            // Sent here by Pay now or Add money: the form opens, and saving goes back.
+            'then' => $this->then($request),
         ]);
     }
 
@@ -44,6 +54,16 @@ class BillingAddressController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('common.settings.billing_address.saved')]);
 
-        return to_route('subscription.billing-address.edit');
+        $then = $this->then($request);
+
+        return $then === null ? to_route('subscription.billing-address.edit') : to_route(self::RETURNS[$then]);
+    }
+
+    /** The page to go back to, when it is one Banij knows. */
+    protected function then(Request $request): ?string
+    {
+        $then = $request->string('then')->toString();
+
+        return array_key_exists($then, self::RETURNS) ? $then : null;
     }
 }

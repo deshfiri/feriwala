@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@inertiajs/react', async () => {
@@ -52,7 +52,7 @@ const page = (gateways: { value: string; label: string }[]) =>
                 minimum: money('1.00'),
                 suggested: money('0.00'),
                 gateways,
-                payer_address: null,
+                presets: [money('1000.00'), money('5000.00')],
                 change: null,
                 owed: null,
             } as unknown as Parameters<typeof WalletTopUp>[0])}
@@ -84,6 +84,24 @@ describe('Add money', () => {
         expect(
             document.querySelector('[data-test="top-up-gateway-logo"]'),
         ).toBeNull();
+    });
+
+    it('starts empty, and a preset puts its amount in', () => {
+        page([{ value: 'eps', label: 'eps' }]);
+        const field = document.querySelector<HTMLInputElement>(
+            'input[name="amount"]',
+        );
+
+        expect(field?.value).toBe('');
+
+        fireEvent.click(screen.getByRole('button', { name: '৳5000.00' }));
+
+        expect(field?.value).toBe('5000.00');
+        expect(
+            screen
+                .getByRole('button', { name: '৳5000.00' })
+                .getAttribute('aria-pressed'),
+        ).toBe('true');
     });
 
     it('shows no balance figures', () => {

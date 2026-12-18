@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import BillingAddressController from '@/actions/App/Http/Controllers/Settings/BillingAddressController';
 import EditCard, { EditForm } from '@/components/edit-card';
+import Notice from '@/components/notice';
 import type { AddressPlace } from '@/components/address-book/area-picker';
 import {
     PayerAddressInputs,
@@ -20,11 +21,14 @@ export default function BillingAddress({
     place,
     complete,
     can_edit: canEdit,
+    then = null,
 }: {
     address: PayerAddressCurrent;
     place: AddressPlace | null;
     complete: boolean;
     can_edit: boolean;
+    /** Sent here by Pay now or Add money: saving goes back there. */
+    then?: 'wallet' | 'add_money' | null;
 }) {
     const { t } = useTranslation();
 
@@ -46,10 +50,24 @@ export default function BillingAddress({
                 {t('common.settings.billing_address.title')}
             </h1>
 
+            {then && !complete && (
+                <Notice
+                    tone="info"
+                    title={t('common.settings.billing_address.then_title')}
+                    data-test="billing-address-then"
+                >
+                    {t('common.settings.billing_address.then_body')}
+                </Notice>
+            )}
+
             <EditCard
                 title={t('common.settings.billing_address.title')}
                 description={t('common.settings.billing_address.description')}
                 canEdit={canEdit}
+                defaultOpen={then !== null && canEdit}
+                // The district and area lists open below their field: the card
+                // must not cut them off.
+                className="overflow-visible"
                 summary={
                     summary.length > 0
                         ? summary
@@ -91,6 +109,9 @@ export default function BillingAddress({
                 >
                     {({ processing, errors }) => (
                         <>
+                            {then && (
+                                <input type="hidden" name="then" value={then} />
+                            )}
                             <PayerAddressInputs
                                 current={address}
                                 place={place}

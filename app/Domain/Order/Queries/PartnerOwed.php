@@ -4,7 +4,6 @@ namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\ReturnChargeStatus;
@@ -13,7 +12,6 @@ use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Models\Wallet;
-use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -62,22 +60,16 @@ class PartnerOwed
      * figure, with where "Pay now" goes: null when nothing is owed or this
      * person may not pay (they need to manage the account, as for payables).
      *
-     * @return array{amount: array<string, mixed>, pay_url: string|null, payer_address: array<string, mixed>|null}
+     * @return array{amount: array<string, mixed>, pay_url: string|null}
      */
     public function forPayNow(BusinessAccount $account, ?User $user): array
     {
         $total = $this->total($account->id, Currency::base());
         $mayPay = $user?->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false;
 
-        $payable = $total->isPositive() && $mayPay;
-
         return [
             'amount' => $total->jsonSerialize(),
-            'pay_url' => $payable ? route('wallet.owed.pay') : null,
-            // Asked in the Pay now box the first time only; null once it is on file.
-            'payer_address' => $payable
-                ? app(CollectPayerAddress::class)->forCheckout($account, array_values(app(PaymentGatewayManager::class)->availableFor(Currency::base())))
-                : null,
+            'pay_url' => $total->isPositive() && $mayPay ? route('wallet.owed.pay') : null,
         ];
     }
 

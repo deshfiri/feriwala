@@ -49,13 +49,10 @@ function epsTopUpAddress(array $overrides = []): array
 }
 
 describe('on the web', function () {
-    it('asks for the address on the screen when EPS is offered and none is on file', function () {
+    it('sends somebody with no address to Settings to add it first, then back to Add money', function () {
         $this->actingAs($this->owner)
             ->get(route('wallet.top-up.create'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('wallet/top-up')
-                ->where('payer_address.gateways', ['eps'])
-                ->where('payer_address.current.line_1', null));
+            ->assertRedirect(route('subscription.billing-address.edit', ['then' => 'add_money']));
     });
 
     it('stops before contacting EPS without a complete address', function () {
@@ -87,7 +84,8 @@ describe('on the web', function () {
 
         $this->actingAs($this->owner)
             ->get(route('wallet.top-up.create'))
-            ->assertInertia(fn (Assert $page) => $page->where('payer_address', null));
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('wallet/top-up'));
     });
 });
 
