@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import AccountWithdrawalController from '@/actions/App/Http/Controllers/Admin/AccountWithdrawalController';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -113,13 +114,13 @@ export default function AdminAccountWithdrawalShow({
                                 label={withdrawal.status_label}
                             />
                             <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('withdrawal.admin.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         </>
                     }

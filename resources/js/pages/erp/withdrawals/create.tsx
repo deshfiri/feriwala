@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import AccountWithdrawalController from '@/actions/App/Http/Controllers/Erp/AccountWithdrawalController';
+import BackLink from '@/components/back-link';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -67,13 +68,13 @@ export default function AccountWithdrawalCreate({
                     description={t('withdrawal.erp.description')}
                     actions={
                         <Button variant="outline" size="sm" asChild>
-                            <Link href={index()}>
+                            <BackLink href={index()}>
                                 <ArrowLeft
                                     className="size-4"
                                     aria-hidden="true"
                                 />
                                 {t('withdrawal.erp.back')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

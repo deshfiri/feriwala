@@ -16,6 +16,7 @@ import SettingsLayout from '@/layouts/settings/layout';
 import SupplierLayout from '@/layouts/supplier-layout';
 import { authHeading } from '@/lib/auth-heading';
 import type { AuthPageProps } from '@/lib/auth-heading';
+import { startBackNavigation } from '@/lib/back-navigation';
 import {
     forgetSentFiles,
     sendFilesStraight,
@@ -37,6 +38,9 @@ const firstPage = getInitialPageFromDOM<Page>('app');
 
 // Every refused form, even when it is refused in the same words as before.
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
+
+// Back, the browser's or a screen's own, returns to a list as it was left.
+startBackNavigation();
 
 // A form was taken, so the files it sent to R2 are finished with; or R2 no
 // longer had one of them, so the next try sends them again.
