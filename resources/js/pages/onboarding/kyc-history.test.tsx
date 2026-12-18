@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+
+import { render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { KycHistoryRound } from '@/types';
+
+vi.mock('@inertiajs/react', async () => {
+    const { createElement } = await import('react');
+
+    return {
+        Head: () => null,
+        Link: ({ href, children }: { href: string; children?: unknown }) =>
+            createElement('a', { href }, children as never),
+    };
+});
+
+vi.mock('@/hooks/use-translation', () => ({
+    useTranslation: () => ({
+        t: (key: string, values?: Record<string, unknown>) =>
+            values ? `${key} ${JSON.stringify(values)}` : key,
+        locale: 'en',
+    }),
+}));
+
+const { default: KycHistory } = await import('./kyc-history');
+
+const CARD = '[data-test="kyc-history-verification"]';
+
+const round = (overrides: Partial<KycHistoryRound> = {}): KycHistoryRound => ({
+    id: 'round-1',
+    status: 'approved',
+    status_label: 'Approved',
+    status_tone: 'success',
+    is_editable: false,
+    opened_at: '2026-12-05T10:00:00+06:00',
+    submitted_at: '2026-12-05T11:00:00+06:00',
+    reviewed_at: '2026-12-05T12:00:00+06:00',
+    deadline_at: null,
+    days_remaining: null,
+    is_overdue: false,
+    was_requested: false,
+    instructions: null,
+    verifications: [
+        {
+            key: 'identity',
+            name: 'Identity Verification',
+            detail: 'National ID',
+            is_required: true,
+            status: 'verified',
+        },
+        {
+            key: 'business',
+            name: 'Business Verification',
+            detail: 'Trade Licence · TIN',
+            is_required: true,
+            status: 'verified',
+        },
+    ],
+    feedback: [],
+    ...overrides,
+});
+
+describe('the verification history', () => {
+    it('shows each verification on its own, with the document given, never one "Verification"', () => {
+        const { container } = render(<KycHistory rounds={[round()]} />);
+
+        const cards = container.querySelectorAll(CARD);
+        expect(cards).toHaveLength(2);
+        expect(cards[0].textContent).toContain('Identity Verification');
+        expect(cards[0].textContent).toContain('National ID');
+        expect(cards[0].textContent).toContain('kyc.history.status.verified');
+        expect(cards[1].textContent).toContain('Business Verification');
+        expect(cards[1].textContent).toContain('Trade Licence · TIN');
+    });
+
+    it('says a verification is with the team while the round is under review', () => {
+        const { container } = render(
+            <KycHistory
+                rounds={[
+                    round({
+                        status: 'under_review',
+                        status_label: 'Under review',
+                        status_tone: 'info',
+                        reviewed_at: null,
+                        verifications: [
+                            {
+                                key: 'identity',
+                                name: 'Identity Verification',
+                                detail: 'Passport',
+                                is_required: true,
+                                status: 'supplied',
+                            },
+                        ],
+                    }),
+                ]}
+            />,
+        );
+
+        expect(container.querySelector(CARD)?.textContent).toContain(
+            'Under review',
+        );
+    });
+});

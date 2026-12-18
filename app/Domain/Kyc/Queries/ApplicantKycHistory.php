@@ -4,10 +4,13 @@ namespace App\Domain\Kyc\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\KycCompletion;
+use App\Domain\Kyc\Batch\KycEvidenceItem;
 use App\Domain\Kyc\Batch\KycRoundDefinition;
 use App\Domain\Kyc\Batch\PartnerKycRound;
+use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocument;
+use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycReview;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Models\KycSubmissionRequirement;
@@ -49,7 +52,7 @@ class ApplicantKycHistory
     {
         $submissions = KycSubmission::query()
             ->where('business_account_id', $account->id)
-            ->with(['requirements', 'documents', 'fields', 'reviews'])
+            ->with(['requirements', 'documents.documentType', 'fields.documentType', 'reviews'])
             ->orderByDesc('round')
             ->get();
 
@@ -88,6 +91,7 @@ class ApplicantKycHistory
             'was_requested' => $submission->wasRequested(),
             'instructions' => $submission->request_instructions,
 
+            // As the mobile app reads it (API v1): unchanged.
             'requirements' => $submission->kyc_batch_version_id !== null
                 ? $this->batchSteps($submission)
                 : $submission->requirements
@@ -98,6 +102,12 @@ class ApplicantKycHistory
                         'is_required' => $requirement->is_required,
                         'status' => $this->requirementStatus($requirement, $documents, $fields),
                     ])->values()->all(),
+
+            // One entry per verification — identity, business — with the
+            // document given and where it stands (Project Owner, 2026-12-18:
+            // "identity verification, business verification, not the single
+            // verification").
+            'verifications' => $this->verifications($submission, $documents, $fields),
 
             // Only what was written to them, newest first.
             'feedback' => $submission->reviews
@@ -110,6 +120,80 @@ class ApplicantKycHistory
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * The verifications a round asked for.
+     *
+     * A round on a batch has one per group: the identity group as "Identity
+     * Verification", each other under its own name ("Business Verification").
+     * An older round had no groups: it was the identity verification, with
+     * whatever documents it asked for.
+     *
+     * Status, per verification: `verified` once the round is approved;
+     * `sent_back` when something in it was rejected; `accepted` when all of it
+     * was accepted and the round is not decided yet; `supplied` when given and
+     * not yet judged; `outstanding` or `not_supplied` when not given.
+     *
+     * @param  Collection<int, KycDocument>  $documents
+     * @param  Collection<int, mixed>  $fields
+     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     */
+    protected function verifications(KycSubmission $submission, Collection $documents, Collection $fields): array
+    {
+        $approved = $submission->status === KycStatus::Approved;
+
+        if ($submission->kyc_batch_version_id !== null) {
+            return $this->batchVerifications($submission, $approved);
+        }
+
+        // An older round: one identity verification, naming what it holds.
+        $names = [];
+        $complete = true;
+
+        if ($submission->requirements->isNotEmpty()) {
+            foreach ($submission->requirements as $requirement) {
+                $status = $this->requirementStatus($requirement, $documents, $fields);
+
+                if ($status === 'supplied') {
+                    $names[] = $requirement->name;
+                } elseif ($status === 'outstanding') {
+                    $complete = false;
+                }
+            }
+        } else {
+            $names = $this->givenDocumentNames($submission);
+        }
+
+        return [[
+            'key' => 'identity',
+            'name' => (string) __('kyc.batch_form.identity_step'),
+            // Approved with nothing on file: staff confirmed it themselves.
+            'detail' => $names !== [] ? implode(' · ', $names) : ($approved ? (string) __('kyc.history.verified_by_team') : null),
+            'is_required' => true,
+            'status' => match (true) {
+                $approved => 'verified',
+                $complete && $names !== [] => 'supplied',
+                default => 'outstanding',
+            },
+        ]];
+    }
+
+    /**
+     * An older round that kept no list of what it asked: the kinds of document
+     * and detail it holds.
+     *
+     * @return list<string>
+     */
+    protected function givenDocumentNames(KycSubmission $submission): array
+    {
+        return array_values($submission->documents->whereNull('superseded_at')->pluck('documentType')
+            ->merge($submission->fields->filter(fn ($field) => filled($field->value))->pluck('documentType'))
+            ->filter()
+            ->unique('id')
+            ->sortBy('sort_order')
+            ->map(fn (KycDocumentType $type) => $type->name)
+            ->all());
     }
 
     /**
@@ -140,6 +224,55 @@ class ApplicantKycHistory
         }
 
         return 'supplied';
+    }
+
+    /**
+     * A round on a batch: one verification per group, naming the document
+     * given for it — the National ID, say, where the group offered a choice —
+     * never the group's long description.
+     *
+     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     */
+    protected function batchVerifications(KycSubmission $submission, bool $approved): array
+    {
+        $round = new PartnerKycRound($submission, $this->store);
+        $definition = $round->definition();
+
+        if ($definition === null) {
+            return [];
+        }
+
+        $result = $this->completion->evaluate($round);
+        $evidence = $round->evidence();
+        $verifications = [];
+
+        foreach ($definition->groups() as $index => $group) {
+            $options = $result->groups[$index]['options'];
+            $chosen = array_values(array_filter($options, fn (array $option) => $option['chosen']));
+            $given = array_values(array_filter($chosen, fn (array $option) => $option['complete']));
+            $sentBack = array_filter($chosen, fn (array $option) => $option['rejected'] !== []) !== [];
+
+            $givenKeys = array_column($given, 'key');
+            $held = array_filter($evidence, fn (KycEvidenceItem $item) => in_array($item->requirement, $givenKeys, true));
+            $allAccepted = $held !== [] && array_filter($held, fn (KycEvidenceItem $item) => ! $item->isAccepted()) === [];
+
+            $verifications[] = [
+                'key' => (string) $group['key'],
+                'name' => $definition->applicantGroupName($group),
+                'detail' => implode(' · ', array_column($sentBack ? $chosen : $given, 'name')) ?: null,
+                'is_required' => (bool) $group['required'],
+                'status' => match (true) {
+                    $approved && $given !== [] => 'verified',
+                    $sentBack => 'sent_back',
+                    $result->groups[$index]['satisfied'] && $given !== [] && $allAccepted => 'accepted',
+                    $result->groups[$index]['satisfied'] && $given !== [] => 'supplied',
+                    (bool) $group['required'] => 'outstanding',
+                    default => 'not_supplied',
+                },
+            ];
+        }
+
+        return $verifications;
     }
 
     /**

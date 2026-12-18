@@ -53,9 +53,13 @@ class KycController extends MobileController
      * KYC history
      *
      * Every round the account has had, newest first, with each requirement's state
-     * and only the feedback that was written to the applicant.
+     * and only the feedback that was written to the applicant. `verifications`
+     * (added 2026-12-18) is what the web history shows: one entry per
+     * verification — "Identity Verification", "Business Verification" — naming
+     * the document given, with `status` one of verified, accepted, sent_back,
+     * supplied, outstanding, not_supplied.
      *
-     * @response array{data: list<array{id: string, status: string, status_label: string, status_tone: string, is_editable: bool, opened_at: string|null, submitted_at: string|null, reviewed_at: string|null, deadline_at: string|null, days_remaining: int|null, is_overdue: bool, was_requested: bool, instructions: string|null, requirements: list<array{key: string, name: string, instructions: string|null, is_required: bool, status: string}>, feedback: list<array{outcome: string, feedback: string, at: string}>}>}
+     * @response array{data: list<array{id: string, status: string, status_label: string, status_tone: string, is_editable: bool, opened_at: string|null, submitted_at: string|null, reviewed_at: string|null, deadline_at: string|null, days_remaining: int|null, is_overdue: bool, was_requested: bool, instructions: string|null, requirements: list<array{key: string, name: string, instructions: string|null, is_required: bool, status: string}>, verifications: list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>, feedback: list<array{outcome: string, feedback: string, at: string}>}>}
      */
     public function history(Request $request, ApplicantKycHistory $history): JsonResponse
     {

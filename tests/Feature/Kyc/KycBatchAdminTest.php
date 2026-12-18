@@ -233,7 +233,9 @@ describe('building a template', function () {
         $this->actingAs($this->admin, 'web')->get(route('admin.kyc.batch-builder.preview', $batch))
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/kyc/batches/preview')
-                ->where('form.groups.0.name', 'Identity')
+                // The step a document is chosen in is "Identity Verification"
+                // to the applicant, whatever the builder named it (D81).
+                ->where('form.groups.0.name', __('kyc.batch_form.identity_step'))
                 ->where('form.groups.0.options.0.slots.0.label', 'Front side')
                 ->where('form.editable', true)
                 ->where('form.complete', false));
@@ -539,12 +541,13 @@ describe('asking a trading partner to verify part of it again', function () {
         $this->actingAs($owner)->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('kycRequest.kind', 'verify_again'));
 
-        // And in their history: the step asked for, still to give.
+        // And in their history: the verification asked for, still to give.
         $this->actingAs($owner)->get(route('kyc.history'))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('rounds.0.requirements', 1)
-                ->where('rounds.0.requirements.0.key', 'identity')
-                ->where('rounds.0.requirements.0.status', 'outstanding'));
+                ->has('rounds.0.verifications', 1)
+                ->where('rounds.0.verifications.0.key', 'identity')
+                ->where('rounds.0.verifications.0.name', __('kyc.batch_form.identity_step'))
+                ->where('rounds.0.verifications.0.status', 'outstanding'));
     });
 
     it('asks for one business document only, without the selfie', function () {
@@ -680,6 +683,42 @@ describe('reviewing a Partner round group by group', function () {
             ->assertSessionHasErrors('outcome');
 
         expect($this->round->refresh()->status)->toBe(KycStatus::Submitted);
+    });
+
+    it('shows the applicant, once approved, each verification and the document they gave', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), ['verdicts' => adminBatchVerdicts($this->batch)])
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.decide', $this->round), ['outcome' => 'approve'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('onboarding/kyc-history')
+                ->where('rounds.0.status', 'approved')
+                // One entry per verification, the identity one by its fixed name.
+                ->has('rounds.0.verifications', 2)
+                ->where('rounds.0.verifications.0.name', __('kyc.batch_form.identity_step'))
+                // Which document proved it: the one chosen, not the step's description.
+                ->where('rounds.0.verifications.0.detail', 'Passport')
+                ->where('rounds.0.verifications.0.status', 'verified')
+                ->where('rounds.0.verifications.1.name', 'Business')
+                ->where('rounds.0.verifications.1.detail', 'TIN')
+                ->where('rounds.0.verifications.1.status', 'verified'));
+    });
+
+    it('shows a verification sent back, and the other accepted, before the round is decided', function () {
+        $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
+            'verdicts' => [
+                [...adminBatchVerdicts($this->batch)[0], 'status' => 'rejected', 'note' => 'Blurred.'],
+                adminBatchVerdicts($this->batch)[1],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('rounds.0.verifications.0.status', 'sent_back')
+                ->where('rounds.0.verifications.0.detail', 'Passport')
+                ->where('rounds.0.verifications.1.status', 'accepted'));
     });
 
     it('will not approve while a required item stands rejected, even though it was reviewed', function () {

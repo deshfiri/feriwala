@@ -190,7 +190,7 @@ it('shows the default KYC batch and records each document on the batch\'s own sl
         ->assertInertia(fn (Assert $page) => $page
             ->where('batch.name', $batch->name)
             ->has('batch.groups', 2)
-            ->where('batch.groups.0.name', 'Identity')
+            ->where('batch.groups.0.name', __('kyc.batch_form.identity_step'))
             ->where('batch.groups.1.name', 'Business')
             ->where('requirements', []))
         ->viewData('page')['props'];
