@@ -6,6 +6,7 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Website\Actions\DispatchDueWebhookRetries;
 use App\Domain\Website\Actions\ManageWebhookEndpoint;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
+use App\Domain\Website\Actions\NotifyStaffAboutWebsite;
 use App\Domain\Website\Actions\PublishWebsiteEvent;
 use App\Domain\Website\Actions\RecomputeWebsiteConnectionHealth;
 use App\Domain\Website\Actions\RecoverWebsiteConnections;
@@ -33,7 +34,9 @@ use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
@@ -327,7 +330,7 @@ describe('recovering what did not arrive', function () {
 });
 
 describe('connection health', function () {
-    it('reads degraded only when trouble lasts, failing only when the store is silent too, and tells staff once', function () {
+    it('reads degraded only when trouble lasts, failing only when the store is silent too, and tells staff only after a whole day of it', function () {
         $this->answer = 500;
         $delivery = app(SyncWebsiteProduct::class)->handle(connectionTestSelection($this->website), WebhookEvent::ProductUpdated);
         $health = app(RecomputeWebsiteConnectionHealth::class);
@@ -341,6 +344,12 @@ describe('connection health', function () {
         Notification::assertNotSentTo($this->staff, WebsiteNeedsAttention::class);
 
         $this->travel(RecomputeWebsiteConnectionHealth::SILENT_HOURS + 1)->hours();
+
+        expect($health->handle($this->website->id))->toBe(WebsiteConnectionHealth::Failing);
+        // Failing for hours is not yet a major problem: repairs are still being tried.
+        Notification::assertNotSentTo($this->staff, WebsiteNeedsAttention::class);
+
+        $this->travel(RecomputeWebsiteConnectionHealth::NOT_RECEIVING_HOURS)->hours();
 
         expect($health->handle($this->website->id))->toBe(WebsiteConnectionHealth::Failing)
             ->and($health->handle($this->website->id))->toBe(WebsiteConnectionHealth::Failing);
@@ -356,29 +365,40 @@ describe('connection health', function () {
         expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Healthy);
     });
 
-    it('tells staff when a running store has taken no update for a day', function () {
+    it('never tells staff of a running store that is only slow to take updates, and tells of a failing one once a week', function () {
         // The store keeps calling the API; only its updates fail.
         $this->website->forceFill(['last_api_seen_at' => now()])->save();
         $this->answer = 500;
         connectionTestGiveUp(app(SyncWebsiteProduct::class)->handle(connectionTestSelection($this->website), WebhookEvent::ProductUpdated));
         $health = app(RecomputeWebsiteConnectionHealth::class);
 
-        expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Degraded);
-        Notification::assertNothingSentTo($this->staff);
-
         $this->travel(RecomputeWebsiteConnectionHealth::NOT_RECEIVING_HOURS + 1)->hours();
         $this->website->forceFill(['last_api_seen_at' => now()])->save();
-
-        // Worked out every few minutes and after every delivery: one email a day, not one each time.
-        $health->handle($this->website->id);
         $health->handle($this->website->id);
         app(RecoverWebsiteConnections::class)->handle();
 
-        Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 1);
-        Notification::assertSentTo($this->staff, WebsiteNeedsAttention::class, fn (WebsiteNeedsAttention $notification) => $notification->reason === 'not_receiving');
+        expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Degraded);
+        Notification::assertNothingSentTo($this->staff);
 
+        // The store goes silent too, for good: told once, and not again for a week.
+        $this->travel(RecomputeWebsiteConnectionHealth::SILENT_HOURS + 1)->hours();
+        $health->handle($this->website->id);
         $this->travel(1)->days();
-        $this->website->forceFill(['last_api_seen_at' => now()])->save();
+        $health->handle($this->website->id);
+
+        Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 1);
+
+        // A deploy clears the cache: what was told is still not told again.
+        DatabaseNotification::query()->create([
+            'id' => Notification::sent($this->staff, WebsiteNeedsAttention::class)->first()->id,
+            'type' => WebsiteNeedsAttention::class, 'notifiable_type' => $this->staff->getMorphClass(), 'notifiable_id' => $this->staff->getKey(), 'data' => [],
+        ]);
+        Cache::flush();
+        $health->handle($this->website->id);
+
+        Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 1);
+
+        $this->travel(NotifyStaffAboutWebsite::QUIET_DAYS)->days();
         $health->handle($this->website->id);
 
         Notification::assertSentToTimes($this->staff, WebsiteNeedsAttention::class, 2);

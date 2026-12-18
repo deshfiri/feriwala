@@ -56,8 +56,9 @@
     <h2>Actions &amp; workflows</h2>
     <h3><code>ImportBdBanks::handle($mode)</code></h3>
     <ol>
-        <li>Reads three bundled files: <code>bangladesh_bank_branches_website.json</code> (bank-level fields: <code>payable</code>, <code>aliases</code>, <code>available_in_selector</code>, <code>branch_count</code>, and banks with zero branches), <code>bangladesh_bank_branches_flat.json</code> (canonical branch rows) and <code>bangladesh_bank_branches_audit.json</code> (only its issue count is reported).</li>
-        <li>Refuses to import if <code>meta.generated_utc</code> disagrees across the three files.</li>
+        <li>Reads one bundled file, <code>bdbanks.json</code>: every bank (<code>code</code>, <code>name</code>, <code>payable</code>, <code>payable_reason</code>, <code>source</code>) with its branches (<code>routing</code>, <code>name</code>, <code>district</code>) nested under it.</li>
+        <li>Refuses to import if the file's own <code>counts</code> (banks, payable banks, branches, districts) disagree with what it holds, or if any routing number is malformed, duplicated or does not start with its bank's code.</li>
+        <li>Writes each bank and branch exactly as the file says; fields the file does not carry (branch code, SWIFT, address, contacts, aliases) are cleared. A payable bank with branches is <code>available_in_selector</code>.</li>
         <li>Parses banks and branches; resolves each branch's district to <code>bd_locations</code> by normalized name (uppercase letters only) with the reviewed <code>DistrictAliases</code> (<code>BARISHAL&rarr;BARISAL</code>, <code>CUMILLA&rarr;COMILLA</code>, <code>JHALOKATI&rarr;JHALAKATHI</code>). A name in neither is reported as unmatched, never assigned to the closest-looking district.</li>
         <li><code>validate</code> stops there; <code>dry-run</code> runs the same upsert in a transaction that is always rolled back; <code>import</code> commits the upsert and appends a <code>bd_bank_imports</code> row.</li>
     </ol>
