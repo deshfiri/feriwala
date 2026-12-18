@@ -178,12 +178,13 @@ export default function SelfieCapture({
                             : 'kyc.batch_form.camera_unsupported',
                     )}
                 </p>
-                <div className="flex flex-wrap justify-center gap-2">
+                <div className="grid w-full max-w-xs gap-2 sm:flex sm:max-w-none sm:justify-center">
                     <Button
                         type="button"
                         variant="outline"
                         onClick={start}
                         disabled={disabled}
+                        className="w-full sm:w-auto"
                     >
                         <RefreshCw className="size-4" aria-hidden="true" />
                         {t('kyc.batch_form.camera_retry')}
