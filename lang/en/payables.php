@@ -110,7 +110,8 @@ return [
     ],
 
     'pay_now' => 'Pay now',
-    'owed_label' => 'Owed to Banij',
+    'pay_address_help' => 'Online payments are made with your billing address. Add it once: it is kept for every payment after.',
+    'owed_label' => 'Amount due',
 
     'errors' => [
         'nothing_owed' => 'Nothing is owed any more.',

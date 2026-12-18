@@ -763,7 +763,7 @@ describe('the Partner screens', function () {
             ->where('payables.data.0.order.reference', $order->reference)
             ->where('payables.data.0.partner', null)
             // One "Pay now" for all of it: the wallet first, the rest online.
-            ->where('pay_url', route('wallet.owed.pay')));
+            ->where('pay.pay_url', route('wallet.owed.pay')));
 
         $this->get(route('wallet.payables.show', $payable->public_id))->assertInertia(fn (Assert $page) => $page
             ->component('wallet/payable')

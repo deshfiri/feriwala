@@ -123,9 +123,10 @@ class WalletTopUpController extends Controller
     /**
      * "Pay now" on what is owed (owner, 2026-12-18): the wallet pays first, as
      * far as it can, and what is left goes straight to the online payment as a
-     * top-up, which is taken for what is owed the moment it arrives. Where there
-     * is more than one way to pay, or no billing address yet, the top-up page
-     * opens with the amount filled in instead, to choose or to give it.
+     * top-up, which is taken for what is owed the moment it arrives. The billing
+     * address comes with it the first time (asked in the Pay now box). Only
+     * where there is more than one way to pay does the Add money page open,
+     * with the amount filled in, to choose.
      */
     public function payOwed(Request $request, RecoverOutstandingCharges $recover, PartnerOwed $owed, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): SymfonyResponse
     {
@@ -156,9 +157,14 @@ class WalletTopUpController extends Controller
 
         $choices = $gateways->availableFor(Currency::base());
 
-        if (count($choices) !== 1 || $payerAddress->isNeeded($account)) {
+        // More than one way to pay is a choice for the payer: the page to make it.
+        if (count($choices) !== 1) {
             return to_route('wallet.top-up.create');
         }
+
+        // Every payment is made with a complete billing address: given once, in
+        // the Pay now box the first time, and kept (EPS opens no session without).
+        $payerAddress->requireFrom($account, $request);
 
         return $this->begin($account, $wallet->refresh(), $owed->topUpFor($wallet, $left), $choices[0], $gateways);
     }
