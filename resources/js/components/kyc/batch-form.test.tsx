@@ -638,14 +638,37 @@ describe('the live selfie', () => {
         const view = mount(batch([], true, selfie(true)));
 
         expect(view.textContent).toContain('kyc.batch_form.selfie_start');
+        expect(view.textContent).not.toContain('kyc.batch_form.selfie_gallery');
         expect(fileInputs(view)).toBe(0);
 
         act(() => root.unmount());
         container.remove();
 
+        // Allowed: "Upload from gallery" is a button beside "Open camera".
         const fallback = mount(batch([], true, selfie(true, null, true)));
+        const buttons = fallback.querySelector(
+            '[data-test="kyc-selfie-start"]',
+        )?.textContent;
 
+        expect(buttons).toContain('kyc.batch_form.selfie_start');
+        expect(buttons).toContain('kyc.batch_form.selfie_gallery');
         expect(fileInputs(fallback)).toBe(1);
+    });
+
+    it('still offers the gallery, where allowed, when the camera is refused', async () => {
+        getUserMedia.mockRejectedValueOnce(
+            new DOMException('no', 'NotAllowedError'),
+        );
+
+        const view = mount(batch([], true, selfie(true, null, true)));
+
+        await act(async () => {
+            button('kyc.batch_form.selfie_start')?.click();
+        });
+        await flush();
+
+        expect(view.textContent).toContain('kyc.batch_form.camera_retry');
+        expect(button('kyc.batch_form.selfie_gallery')).toBeDefined();
     });
 
     it('opens the camera facing the user, previews the frame, retakes and saves it', async () => {

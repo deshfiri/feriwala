@@ -64,7 +64,7 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
     return (
         <section className="space-y-3" data-test="kyc-history-round">
             {round.was_requested && (
-                <div className="bg-card space-y-1 rounded-xl border p-4">
+                <div className="bg-card space-y-1 rounded-xl border p-4 shadow-sm sm:p-5">
                     <p className="text-sm font-medium">
                         {t('kyc.submission.verify_again_title')}
                     </p>
@@ -157,11 +157,12 @@ function VerificationCard({
 
     return (
         <article
-            className="bg-card flex items-start justify-between gap-3 rounded-xl border p-4"
+            // The surface, padding and heading of every other card (SectionCard).
+            className="bg-card flex items-start justify-between gap-3 rounded-xl border p-4 shadow-sm sm:p-5"
             data-test="kyc-history-verification"
         >
-            <div className="min-w-0 space-y-0.5">
-                <h2 className="font-medium">
+            <div className="min-w-0 space-y-1">
+                <h2 className="text-base leading-6 font-semibold tracking-tight">
                     {verification.name}
                     {!verification.is_required && (
                         <span className="text-muted-foreground font-normal">
