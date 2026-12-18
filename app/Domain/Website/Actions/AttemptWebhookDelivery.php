@@ -141,7 +141,7 @@ class AttemptWebhookDelivery
     protected function sendSigned(WebhookDelivery $delivery, WebsiteWebhookEndpoint $endpoint, string $body, array $headers, string $timestamp): WebhookAnswer
     {
         $now = CarbonImmutable::now();
-        $previous = $endpoint->previous_secret;
+        $previous = $endpoint->usablePreviousSecret();
         $onPrevious = $previous !== null && $endpoint->store_on_previous_secret_since !== null;
         $tryCurrent = ! $onPrevious
             || $endpoint->current_secret_tried_at === null
@@ -170,7 +170,10 @@ class AttemptWebhookDelivery
                 break;
             }
 
-            if (! $answer->refusedSignature()) {
+            // The other secret only for a refused signature, or when the
+            // hourly try of the current one fails some other way for a store
+            // that takes the previous one.
+            if (! $answer->refusedSignature() && ! ($which === 'current' && $onPrevious)) {
                 break;
             }
         }
@@ -221,6 +224,14 @@ class AttemptWebhookDelivery
         $problem = WebsiteConnectionProblem::of($answer, $delivery->event_type);
 
         if ($problem === null) {
+            return;
+        }
+
+        // A moment's timeout does not hide, or restart the clock of, what only
+        // a person can put right.
+        $known = WebsiteConnectionProblem::tryFrom((string) Website::query()->whereKey($delivery->website_id)->value('connection_problem'));
+
+        if (! $problem->needsAPerson() && $known?->needsAPerson() === true) {
             return;
         }
 

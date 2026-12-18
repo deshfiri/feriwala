@@ -72,6 +72,20 @@ class WebsiteWebhookController extends Controller
         return $this->answer($result['endpoint'], $result['secret']);
     }
 
+    /**
+     * Stop signing with the previous secret at once, for a secret that leaked (D84).
+     */
+    public function retirePrevious(Request $request, Website $website): RedirectResponse
+    {
+        Gate::authorize('manageIntegration', $website);
+
+        $this->webhooks->retirePrevious($this->endpointOf($website), $this->actor($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('website.connection.previous_retired')]);
+
+        return $this->toPart($request, $website);
+    }
+
     public function disable(Request $request, Website $website): RedirectResponse
     {
         Gate::authorize('manageIntegration', $website);

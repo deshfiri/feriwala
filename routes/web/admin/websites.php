@@ -123,6 +123,9 @@ Route::put('websites/{website}/webhook', [AdminWebsiteWebhookController::class, 
     ->name('websites.webhook.store');
 Route::post('websites/{website}/webhook/rotation', [AdminWebsiteWebhookController::class, 'rotate'])
     ->name('websites.webhook.rotate');
+// The previous secret retired at once, for one that leaked (D84).
+Route::delete('websites/{website}/webhook/previous-secret', [AdminWebsiteWebhookController::class, 'retirePrevious'])
+    ->name('websites.webhook.retire-previous');
 Route::delete('websites/{website}/webhook', [AdminWebsiteWebhookController::class, 'disable'])
     ->name('websites.webhook.disable');
 

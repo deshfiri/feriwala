@@ -22,7 +22,7 @@ use Throwable;
  * can act on it.
  *
  * Says who is calling (`User-Agent`), so a partner's hosting can allow Banij by
- * name, and asks for JSON. Waits at most three seconds to connect and the
+ * name, and asks for JSON. Waits at most five seconds to connect and the
  * contract's ten in all.
  */
 class WebhookSender
@@ -49,7 +49,7 @@ class WebhookSender
 
         try {
             $response = $this->http
-                ->connectTimeout(3)
+                ->connectTimeout(5)
                 ->timeout((int) config('website.webhooks.timeout_seconds', 10))
                 ->withHeaders(WebhookSignature::withLegacyNames($headers + [
                     WebhookSignature::HEADER_SIGNATURE => WebhookSignature::sign($secret, $timestamp, $body),

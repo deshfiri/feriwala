@@ -7,12 +7,16 @@ use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\ManageWebhookEndpoint;
 use App\Domain\Website\Actions\PublishWebsiteEvent;
 use App\Domain\Website\Actions\RecomputeWebsiteConnectionHealth;
+use App\Domain\Website\Actions\RecoverWebsiteConnections;
 use App\Domain\Website\Api\WebhookSender;
 use App\Domain\Website\Api\WebhookSignature;
+use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
+use App\Domain\Website\Enums\WebsiteConnectionProblem;
 use App\Domain\Website\Jobs\DeliverWebhook;
+use App\Domain\Website\Jobs\FollowWebsiteAddress;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\WebhookLog;
@@ -110,7 +114,7 @@ describe('a store holding the previous secret', function () {
     });
 
     it('can fetch its secret over its own signed connection, and is told when none is set', function () {
-        [$credential, $secret] = storefrontCredential($this->website);
+        [$credential, $secret] = storefrontCredential($this->website, [CredentialScope::CatalogRead, CredentialScope::OrdersRead]);
 
         storefrontCall($credential, $secret, 'webhook')
             ->assertOk()
@@ -120,8 +124,12 @@ describe('a store holding the previous secret', function () {
             ->assertJsonPath('webhook.previous_secret', null)
             ->assertJsonPath('webhook.active', true);
 
+        // A catalogue-only key cannot learn it.
+        [$catalogue, $catalogueSecret] = storefrontCredential($this->website);
+        storefrontCall($catalogue, $catalogueSecret, 'webhook')->assertForbidden();
+
         $other = Website::factory()->forAccount(websiteTestAccount())->active()->create();
-        [$otherCredential, $otherSecret] = storefrontCredential($other);
+        [$otherCredential, $otherSecret] = storefrontCredential($other, [CredentialScope::OrdersRead]);
 
         storefrontCall($otherCredential, $otherSecret, 'webhook')
             ->assertNotFound()
@@ -129,7 +137,60 @@ describe('a store holding the previous secret', function () {
     });
 });
 
+describe('the old secret, once it should no longer work', function () {
+    it('is not used after it expires, unless the store still takes only it, and staff can retire it at once', function () {
+        $new = app(ManageWebhookEndpoint::class)->rotate($this->endpoint, $this->account->owner);
+
+        // Past the grace, for a store never seen on the old one: not used.
+        $this->travel(2)->days();
+        $this->sent = [];
+        expect(keepArrivingSend($this->website)->state)->toBe(WebhookDeliveryState::Retrying)
+            ->and($this->sent)->toHaveCount(1);
+
+        // A new rotation starts over; within its grace the old one is tried.
+        $this->storeSecret = $new;
+        app(ManageWebhookEndpoint::class)->rotate($this->endpoint->refresh(), $this->account->owner);
+        expect(keepArrivingSend($this->website, subject: 2)->state)->toBe(WebhookDeliveryState::Delivered)
+            ->and($this->endpoint->refresh()->store_on_previous_secret_since)->not->toBeNull();
+
+        // A leak: retired at once, and the store no longer gets updates signed with it.
+        app(ManageWebhookEndpoint::class)->retirePrevious($this->endpoint, $this->account->owner);
+        $this->sent = [];
+        expect(keepArrivingSend($this->website, subject: 3)->state)->toBe(WebhookDeliveryState::Retrying)
+            ->and($this->sent)->toHaveCount(1)
+            ->and($this->endpoint->refresh()->previous_secret)->toBeNull();
+    });
+});
+
 describe('what is wrong, named at once', function () {
+    it('treats a host\'s own limits and a store briefly down behind a proxy as passing', function () {
+        foreach ([429 => 'Too Many Requests', 508 => 'Resource Limit Is Reached', 522 => 'cloudflare: Connection timed out'] as $status => $page) {
+            $this->answer = fn () => Http::response($page, $status);
+            keepArrivingSend($this->website, subject: $status);
+
+            expect(WebsiteConnectionProblem::from($this->website->refresh()->connection_problem)->needsAPerson())->toBeFalse();
+        }
+    });
+
+    it('lets a passing problem not hide one only a person can put right, and clears both when the webhook is switched off', function () {
+        $this->storeSecret = 'other';
+        keepArrivingSend($this->website);
+        $since = $this->website->refresh()->connection_problem_since;
+
+        $this->travel(5)->minutes();
+        $this->answer = fn () => Http::response('', 500);
+        keepArrivingSend($this->website, subject: 2);
+
+        expect($this->website->refresh()->connection_problem)->toBe('secret_mismatch')
+            ->and($this->website->connection_problem_since->equalTo($since))->toBeTrue();
+
+        storefrontCredential($this->website);
+        app(ManageWebhookEndpoint::class)->disable($this->endpoint, $this->account->owner);
+
+        expect($this->website->refresh()->connection_problem)->toBeNull()
+            ->and(app(WebsiteConnectionStatus::class)->of($this->website)['state'])->toBe('no_webhook');
+    });
+
     it('names a secret the store does not hold, and clears it when an update lands', function () {
         $this->storeSecret = 'not-what-banij-signs-with';
         $this->website->forceFill(['last_api_seen_at' => now()])->save();
@@ -200,10 +261,14 @@ describe('a store that moved', function () {
     });
 
     it('is never followed to another website\'s address, or where no storefront acknowledges', function () {
-        $this->answer = fn (HttpRequest $request) => Http::response('', 301, ['Location' => 'https://elsewhere.example.net/webhooks/banij-api']);
+        // Elsewhere would acknowledge: it must not even be asked.
+        $this->answer = fn (HttpRequest $request) => str_contains($request->url(), 'elsewhere.example.net')
+            ? Http::response(['status' => 'ok'], 200)
+            : Http::response('', 301, ['Location' => 'https://elsewhere.example.net/webhooks/banij-api']);
         keepArrivingSend($this->website);
 
-        expect($this->endpoint->refresh()->url)->toBe('https://shop.example.com/webhooks/banij-api')
+        expect(collect($this->sent)->contains(fn (HttpRequest $request) => str_contains($request->url(), 'elsewhere.example.net')))->toBeFalse()
+            ->and($this->endpoint->refresh()->url)->toBe('https://shop.example.com/webhooks/banij-api')
             ->and($this->website->refresh()->connection_problem)->toBe('moved')
             ->and($this->website->connection_problem_detail)->toBe('https://elsewhere.example.net/webhooks/banij-api');
 
@@ -214,6 +279,24 @@ describe('a store that moved', function () {
         keepArrivingSend($this->website, subject: 2);
 
         expect($this->endpoint->refresh()->url)->toBe('https://shop.example.com/webhooks/banij-api');
+    });
+});
+
+describe('a website whose own address changed', function () {
+    it('is followed only when its store answered that it moved, off the scheduler', function () {
+        Queue::fake();
+        // Its own domain is verified and serving now; the store was connected at the old one.
+        App\Domain\Website\Models\WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'newshop.example.com']);
+        $this->website->forceFill(['domain' => 'newshop.example.com'])->save();
+
+        // Working where it is: left alone.
+        app(RecoverWebsiteConnections::class)->handle();
+        Queue::assertNotPushed(FollowWebsiteAddress::class);
+
+        $this->website->forceFill(['connection_problem' => 'moved'])->save();
+        app(RecoverWebsiteConnections::class)->handle();
+
+        Queue::assertPushed(FollowWebsiteAddress::class, fn ($job) => $job->url === 'https://newshop.example.com/webhooks/banij-api');
     });
 });
 

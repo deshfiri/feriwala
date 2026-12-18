@@ -45,6 +45,12 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
 
         $answer = $test->handle($endpoint);
 
+        if (TestWebhookEndpoint::acknowledged($answer)) {
+            Website::query()->whereKey($record->id)->update([
+                'connection_problem' => null, 'connection_problem_since' => null, 'connection_problem_detail' => null,
+            ]);
+        }
+
         Inertia::flash('toast', TestWebhookEndpoint::acknowledged($answer)
             ? ['type' => 'success', 'message' => __('website.connection.test.passed')]
             : ['type' => 'error', 'message' => __('website.connection.test.failed', [

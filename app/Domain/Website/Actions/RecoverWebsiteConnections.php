@@ -4,7 +4,9 @@ namespace App\Domain\Website\Actions;
 
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
+use App\Domain\Website\Enums\WebsiteConnectionProblem;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Jobs\FollowWebsiteAddress;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
@@ -210,6 +212,12 @@ class RecoverWebsiteConnections
      */
     protected function followTheWebsite(Website $website): void
     {
+        // Only a store that answered that it moved or is gone: a working
+        // webhook is left where it is.
+        if (! in_array($website->connection_problem, [WebsiteConnectionProblem::Moved->value, WebsiteConnectionProblem::NotFound->value], true)) {
+            return;
+        }
+
         /** @var WebsiteWebhookEndpoint|null $endpoint */
         $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $website->id)->where('is_active', true)->first();
         $primary = $this->addresses->hosts($website)[0] ?? null;
@@ -220,11 +228,11 @@ class RecoverWebsiteConnections
 
         $host = strtolower((string) parse_url($endpoint->url, PHP_URL_HOST));
 
-        if (in_array($host, $this->addresses->hosts($website), true)) {
+        if ($host === $primary) {
             return;
         }
 
-        $this->repoint->handle($endpoint, 'https://'.$primary.(parse_url($endpoint->url, PHP_URL_PATH) ?: ConnectStore::WEBHOOK_PATH));
+        FollowWebsiteAddress::dispatch($endpoint->id, 'https://'.$primary.(parse_url($endpoint->url, PHP_URL_PATH) ?: ConnectStore::WEBHOOK_PATH));
     }
 
     /**

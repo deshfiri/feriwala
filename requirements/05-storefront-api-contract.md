@@ -1022,7 +1022,7 @@ redirect it, and a `3xx` is recorded as a non-`2xx` answer — a redirect is nev
 
 ### 7.2a The storefront fetches its own webhook secret (additive, D84)
 
-`GET /api/storefront/v1/webhook`, signed like every call (§3), rate class `other`, no scope.
+`GET /api/storefront/v1/webhook`, signed like every call (§3), rate class `other`, scope `orders:read` (a storefront's full credential; a catalogue-only key cannot learn the secret).
 
 ```json
 200 {"webhook": {"url": "https://shop.example/webhooks/banij-api", "secret": "…", "previous_secret": "…" | null, "previous_secret_expires_at": "2026-12-19T10:00:00+06:00" | null, "active": true}}
