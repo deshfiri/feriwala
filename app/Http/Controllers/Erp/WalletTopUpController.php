@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentLog;
@@ -10,6 +11,7 @@ use App\Domain\Billing\Actions\SettlePayment;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Order\Queries\WholesaleChangePanel;
 use App\Domain\Wallet\Actions\CreditSettledPayment;
@@ -25,6 +27,7 @@ use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -114,18 +117,67 @@ class WalletTopUpController extends Controller
         // Every payment is made with a complete billing address, asked for once and kept.
         $payerAddress->requireFrom($account, $request);
 
-        $amount = DecimalAmount::parse($validated['amount']);
+        return $this->begin($account, $wallet, DecimalAmount::parse($validated['amount']), $validated['gateway'], $gateways);
+    }
 
+    /**
+     * "Pay now" on what is owed (owner, 2026-12-18): the wallet pays first, as
+     * far as it can, and what is left goes straight to the online payment as a
+     * top-up, which is taken for what is owed the moment it arrives. Where there
+     * is more than one way to pay, or no billing address yet, the top-up page
+     * opens with the amount filled in instead, to choose or to give it.
+     */
+    public function payOwed(Request $request, RecoverOutstandingCharges $recover, PartnerOwed $owed, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): SymfonyResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $user = $request->user();
+
+        abort_unless($user instanceof User && ($user->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false), 403);
+
+        $wallet = $this->walletFor($account);
+        $currency = Currency::from($wallet->currency_code);
+        $before = $owed->total($account->id, $currency);
+
+        if (! $before->isPositive()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('payables.flash.nothing_owed')]);
+
+            return back();
+        }
+
+        // The wallet first: whatever it can pay is taken now, not at the next sweep.
+        $recover->handle($account->id);
+        $left = $owed->total($account->id, $currency);
+
+        if (! $left->isPositive()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('payables.flash.paid', ['amount' => $before->format()])]);
+
+            return back();
+        }
+
+        $choices = $gateways->availableFor(Currency::base());
+
+        if (count($choices) !== 1 || $payerAddress->isNeeded($account)) {
+            return to_route('wallet.top-up.create');
+        }
+
+        return $this->begin($account, $wallet->refresh(), $owed->topUpFor($wallet, $left), $choices[0], $gateways);
+    }
+
+    /**
+     * Decide what the money does, record the payment and hand off to the gateway.
+     */
+    protected function begin(BusinessAccount $account, Wallet $wallet, Money $amount, string $gateway, PaymentGatewayManager $gateways): SymfonyResponse
+    {
         // The planner already reports against its own `amount` field, which
         // is this form's field too (D26), so no remapping is needed here.
         $plan = $this->planner->handle($wallet, $amount);
 
         $payment = $this->payments->handle($account, $plan);
 
-        $driver = $gateways->driver($validated['gateway']);
+        $driver = $gateways->driver($gateway);
 
         $payment->forceFill([
-            'gateway' => $validated['gateway'],
+            'gateway' => $gateway,
             // Stamped now and never recalculated, so switching the gateway to
             // live later cannot reinterpret this top-up as real money (§26.4).
             'gateway_mode' => $driver->isSandbox()
@@ -143,15 +195,15 @@ class WalletTopUpController extends Controller
                     successUrl: route('checkout.return'),
                     failUrl: route('checkout.failed'),
                     cancelUrl: route('checkout.cancelled'),
-                    ipnUrl: route('webhooks.payment', $validated['gateway']),
+                    ipnUrl: route('webhooks.payment', $gateway),
                 ),
             );
 
             // An address nobody can be sent to is a session that did not open.
-            GatewayNavigation::ensureOpenable($redirect->url, $validated['gateway']);
+            GatewayNavigation::ensureOpenable($redirect->url, $gateway);
         } catch (GatewayUnavailable $exception) {
             $this->paymentLogs->handle(
-                gateway: $validated['gateway'],
+                gateway: $gateway,
                 direction: PaymentLog::OUTBOUND,
                 event: 'initiate',
                 payment: $payment,
@@ -165,7 +217,7 @@ class WalletTopUpController extends Controller
         }
 
         // Another origin: the browser goes there itself (§26.4).
-        return GatewayNavigation::to($redirect->url, $validated['gateway']);
+        return GatewayNavigation::to($redirect->url, $gateway);
     }
 
     /** What the gateway's redirect may claim; display only, never a decision. */

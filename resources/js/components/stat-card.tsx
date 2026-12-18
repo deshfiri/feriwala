@@ -106,6 +106,7 @@ export default function StatCard({
     icon: Icon,
     tone = 'neutral',
     size = 'default',
+    action,
     className,
 }: {
     label: string;
@@ -116,11 +117,13 @@ export default function StatCard({
     icon?: LucideIcon;
     tone?: StatCardTone;
     size?: 'default' | 'compact';
+    /** One thing to do about the figure, under it: "Pay now" on what is owed. */
+    action?: ReactNode;
     className?: string;
 }) {
     const isCompact = size === 'compact';
     const ChangeIcon = change ? changeIcons[change.direction] : null;
-    const bareFigure = !change && !hint;
+    const bareFigure = !change && !hint && !action;
 
     return (
         <Card
@@ -194,6 +197,8 @@ export default function StatCard({
                         {hint}
                     </p>
                 )}
+
+                {action && <div className="pt-1">{action}</div>}
             </dd>
         </Card>
     );

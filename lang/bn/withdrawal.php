@@ -5,6 +5,11 @@ return [
      * A Client/Partner `BusinessAccount`'s own withdrawal requests (§27).
      */
     'erp' => [
+            'figures' => [
+                'withdrawable' => 'উত্তোলনযোগ্য ব্যালেন্স',
+                'in_progress' => 'চলমান উত্তোলন',
+                'paid' => 'পরিশোধিত',
+            ],
         'title' => 'উত্তোলন',
         'description' => 'আপনার উত্তোলনযোগ্য ব্যালেন্স থেকে উত্তোলনের অনুরোধ।',
         'empty_title' => 'এখনও কোনো উত্তোলন নেই',

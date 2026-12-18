@@ -276,9 +276,4 @@ return [
         'open' => 'Open verification',
         'help' => 'Open your verification to see what is needed.',
     ],
-    'owed' => [
-        'title' => 'You owe Banij :amount',
-        'help' => 'It is taken from your wallet as money arrives.',
-        'pay' => 'Pay now',
-    ],
 ];

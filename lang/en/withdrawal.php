@@ -5,6 +5,11 @@ return [
      * A Partner `BusinessAccount`'s own withdrawal requests (§27).
      */
     'erp' => [
+            'figures' => [
+                'withdrawable' => 'Withdrawable balance',
+                'in_progress' => 'Withdrawals in progress',
+                'paid' => 'Paid out',
+            ],
         'title' => 'Withdrawals',
         'description' => 'Requests to withdraw from your available balance.',
         'empty_title' => 'No withdrawals yet',
