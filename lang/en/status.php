@@ -34,7 +34,7 @@ return [
         'package_renewal_due' => 'Package renewal due',
         'package_expired' => 'Package expired',
         'low_wallet_balance' => 'Low wallet balance',
-        'wallet_topup_required' => 'Wallet top-up required',
+        'wallet_topup_required' => 'Add money to your wallet',
         'temporarily_restricted' => 'Temporarily restricted',
         'temporarily_disabled' => 'Temporarily disabled',
         'suspended' => 'Suspended',

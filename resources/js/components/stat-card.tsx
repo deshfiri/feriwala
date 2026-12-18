@@ -125,6 +125,20 @@ export default function StatCard({
     const ChangeIcon = change ? changeIcons[change.direction] : null;
     const bareFigure = !change && !hint && !action;
 
+    const figure = (
+        <div
+            className={cn(
+                'tabular leading-none font-semibold tracking-tight wrap-break-word',
+                // Between 1024 and 1280 four cards share a row beside
+                // the rail; the figure steps down there too.
+                isCompact ? 'text-lg' : 'text-xl sm:text-2xl lg:max-xl:text-xl',
+                narrowFigureSize(value, isCompact),
+            )}
+        >
+            {value}
+        </div>
+    );
+
     return (
         <Card
             className={cn(
@@ -166,19 +180,16 @@ export default function StatCard({
             </dt>
 
             <dd className={cn('space-y-2', bareFigure && 'mt-auto')}>
-                <div
-                    className={cn(
-                        'tabular leading-none font-semibold tracking-tight wrap-break-word',
-                        // Between 1024 and 1280 four cards share a row beside
-                        // the rail; the figure steps down there too.
-                        isCompact
-                            ? 'text-lg'
-                            : 'text-xl sm:text-2xl lg:max-xl:text-xl',
-                        narrowFigureSize(value, isCompact),
-                    )}
-                >
-                    {value}
-                </div>
+                {/* With an action, the figure and its button share one line, so
+                    the card stays as short as its neighbours (2026-12-18). */}
+                {action ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                        {figure}
+                        {action}
+                    </div>
+                ) : (
+                    figure
+                )}
 
                 {change && ChangeIcon && (
                     <p
@@ -197,8 +208,6 @@ export default function StatCard({
                         {hint}
                     </p>
                 )}
-
-                {action && <div className="pt-1">{action}</div>}
             </dd>
         </Card>
     );

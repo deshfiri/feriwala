@@ -398,7 +398,7 @@ return [
         'courier_return_note_required' => 'Some units did not come back. Add a note saying what happened to them.',
         'courier_return_stock_missing' => 'The units of BPC :sku are not recorded as sent out, so they cannot be taken back into stock.',
         'wallet_cannot_cover' => 'The wallet cannot cover that yet.',
-        'damage_delivery_balance_too_low' => 'Your wallet balance does not cover the delivery charge. Top up your wallet and try again.',
+        'damage_delivery_balance_too_low' => 'Your wallet balance does not cover the delivery charge. Add money to your wallet and try again.',
         'exchange_must_be_whole' => 'An exchange is approved for every item asked for, or refused. Refuse it and ask again for fewer.',
         'exchange_delivery_not_configured' => 'The delivery charge for this order\'s area has not been set up, so the exchange cannot be priced yet.',
         'damage_delivery_not_configured' => 'The delivery charge for that address has not been set up yet. Choose another address or ask Banij.',

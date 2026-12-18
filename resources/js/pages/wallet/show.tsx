@@ -3,6 +3,7 @@ import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import type { WalletOwed } from '@/components/partner-payables/types';
+import type { PayerAddress } from '@/components/payer-address-fields';
 import type { Money } from '@/lib/money';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -39,7 +40,11 @@ type Props = {
     /** What is owed for sales below their wholesale price (D72); null when nothing is. */
     owed?: WalletOwed | null;
     /** Everything owed now, and where Pay now goes (null when this person may not pay). */
-    owed_now: { amount: Money; pay_url: string | null };
+    owed_now: {
+        amount: Money;
+        pay_url: string | null;
+        payer_address: PayerAddress | null;
+    };
 };
 
 /**
@@ -84,11 +89,6 @@ export default function WalletShow({
                     description={t('wallet.description')}
                     actions={
                         <>
-                            <StatusPill
-                                tone={balances.state_tone}
-                                label={balances.state_label}
-                            />
-
                             <Button size="sm" asChild>
                                 <Link href={topUp()}>
                                     {t('wallet.top_up.title')}

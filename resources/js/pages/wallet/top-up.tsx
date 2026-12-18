@@ -1,9 +1,8 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft, Landmark, Scale, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import GatewayName from '@/components/gateway-name';
 import InputError from '@/components/input-error';
-import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -13,7 +12,6 @@ import PayerAddressFields, {
     type PayerAddress,
 } from '@/components/payer-address-fields';
 import SectionCard from '@/components/section-card';
-import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -60,12 +58,12 @@ const controlClass =
  * stay" is a different sentence from "top up ৳5,000".
  */
 export default function WalletTopUp({
-    balances,
     minimum,
     suggested,
     gateways,
     payer_address: payerAddress = null,
     change = null,
+    // Only to fill in the amount: what is owed is taken from this money first.
     owed = null,
 }: Props) {
     const { t } = useTranslation();
@@ -81,7 +79,6 @@ export default function WalletTopUp({
             <PageContainer width="narrow">
                 <PageHeader
                     title={t('wallet.top_up.title')}
-                    description={t('wallet.top_up.description')}
                     actions={
                         <Button
                             variant="ghost"
@@ -96,36 +93,6 @@ export default function WalletTopUp({
                         </Button>
                     }
                 />
-
-                {/* Where the wallet stands, in the cards every Banij figure uses. */}
-                <StatCardGrid className="lg:grid-cols-2">
-                    {(
-                        [
-                            ['usable', balances.usable, Wallet, 'brand'],
-                            ['total', balances.total, Landmark, 'info'],
-                            [
-                                'required_deposit',
-                                balances.required_deposit,
-                                ShieldCheck,
-                                'neutral',
-                            ],
-                            [
-                                'minimum_balance',
-                                balances.minimum_balance,
-                                Scale,
-                                'neutral',
-                            ],
-                        ] as const
-                    ).map(([key, amount, icon, tone]) => (
-                        <StatCard
-                            key={key}
-                            label={t(`wallet.balances.${key}`)}
-                            icon={icon}
-                            tone={tone}
-                            value={<MoneyAmount amount={amount} size="large" />}
-                        />
-                    ))}
-                </StatCardGrid>
 
                 {change?.shortfall && (
                     <Notice
@@ -153,29 +120,6 @@ export default function WalletTopUp({
                     </Notice>
                 )}
 
-                {owed && (
-                    <Notice
-                        tone="warning"
-                        role="status"
-                        title={t('payables.wallet_notice.title', {
-                            amount: owed.total.formatted,
-                        })}
-                    >
-                        {t(
-                            owed.has_other_charges
-                                ? 'payables.wallet_notice.top_up_body_with_charges'
-                                : 'payables.wallet_notice.top_up_body',
-                            { amount: owed.top_up.formatted },
-                        )}{' '}
-                        <Link
-                            href={owed.url}
-                            className="text-primary font-medium underline-offset-4 hover:underline"
-                        >
-                            {t('payables.wallet_notice.view')}
-                        </Link>
-                    </Notice>
-                )}
-
                 {isPositive(suggested) && (
                     <Notice
                         tone="warning"
@@ -188,11 +132,7 @@ export default function WalletTopUp({
                     </Notice>
                 )}
 
-                <Notice tone="info" role="note">
-                    {t('wallet.top_up.platform_credit_note')}
-                </Notice>
-
-                <SectionCard title={t('wallet.top_up.title')}>
+                <SectionCard>
                     <Form
                         {...WalletTopUpController.store.form()}
                         className="space-y-4"
@@ -212,7 +152,7 @@ export default function WalletTopUp({
                                             ? suggested.amount
                                             : undefined)
                                     }
-                                    helpText={t('wallet.top_up.minimum', {
+                                    helpText={t('wallet.top_up.amount_help', {
                                         amount: minimum.formatted,
                                     })}
                                     error={errors.amount}
@@ -223,31 +163,63 @@ export default function WalletTopUp({
                                         {t('wallet.top_up.gateway')}
                                     </Label>
 
-                                    <select
-                                        id="top-up-gateway"
-                                        name="gateway"
-                                        required
-                                        value={gatewayValue}
-                                        onChange={(event) =>
-                                            setGatewayValue(event.target.value)
-                                        }
-                                        className={controlClass}
-                                    >
-                                        {gateways.map((gateway) => (
-                                            <option
-                                                key={gateway.value}
-                                                value={gateway.value}
+                                    {/* The default way to pay, shown by its
+                                        logo; a choice only when there is one
+                                        (owner, 2026-12-18). */}
+                                    {gateways.length === 1 &&
+                                    selectedGateway ? (
+                                        <>
+                                            <input
+                                                type="hidden"
+                                                name="gateway"
+                                                value={selectedGateway.value}
+                                            />
+                                            <div
+                                                id="top-up-gateway"
+                                                className="border-input bg-background flex h-12 items-center rounded-lg border px-3"
+                                                data-test="top-up-gateway-logo"
                                             >
-                                                {gateway.label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                                <GatewayName
+                                                    name={selectedGateway.value}
+                                                    label={
+                                                        selectedGateway.label
+                                                    }
+                                                />
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <select
+                                                id="top-up-gateway"
+                                                name="gateway"
+                                                required
+                                                value={gatewayValue}
+                                                onChange={(event) =>
+                                                    setGatewayValue(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                className={controlClass}
+                                            >
+                                                {gateways.map((gateway) => (
+                                                    <option
+                                                        key={gateway.value}
+                                                        value={gateway.value}
+                                                    >
+                                                        {gateway.label}
+                                                    </option>
+                                                ))}
+                                            </select>
 
-                                    {selectedGateway && (
-                                        <GatewayName
-                                            name={selectedGateway.value}
-                                            label={selectedGateway.label}
-                                        />
+                                            {selectedGateway && (
+                                                <GatewayName
+                                                    name={selectedGateway.value}
+                                                    label={
+                                                        selectedGateway.label
+                                                    }
+                                                />
+                                            )}
+                                        </>
                                     )}
 
                                     {gateways
