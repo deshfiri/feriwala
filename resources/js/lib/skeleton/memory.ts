@@ -14,8 +14,13 @@ import type { Trace } from '@/lib/skeleton/trace';
 
 const DATABASE = 'banij-skeletons';
 const STORE = 'traces';
-/** Changed when the way a trace is written changes: the old ones are dropped. */
-const VERSION = 1;
+/**
+ * Changed when the way a trace is written changes, or when screens change so
+ * much that a remembered trace would draw the wrong page until it is visited
+ * again: the old ones are dropped. 2: the dashboards were laid out anew
+ * (2026-12-18).
+ */
+const VERSION = 2;
 const KEPT_AT_HAND = 80;
 
 const WIDTHS = [640, 768, 1024, 1280, 1536];

@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { RefreshCw, RotateCcw, X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { useState } from 'react';
 import PeriodPicker from '@/components/admin-dashboard/period-picker';
 import SearchSelect from '@/components/forms/search-select';
@@ -22,7 +22,8 @@ const DEFAULT_PERIOD = 'all_time';
  * One row: what the figures cover on the left; on the right the period picker
  * (the owner's reference, 2026-12-18: quick periods beside a two-month
  * calendar), Refresh, and the searchable partner and website pickers of the
- * forms. On a phone they stack, each the full width.
+ * forms, each cleared by its own ×; no Reset beside them (owner: "cross is
+ * enough"). On a phone they stack, each the full width.
  */
 export default function DashboardFilterBar({
     filters,
@@ -86,12 +87,6 @@ export default function DashboardFilterBar({
         start === end || end === null
             ? date(start)
             : `${date(start)} – ${date(end)}`;
-
-    // A partner's own dashboard always carries its own business: not a choice.
-    const changed =
-        filters.period !== DEFAULT_PERIOD ||
-        (partners.length > 0 && filters.partner !== null) ||
-        filters.website !== null;
 
     // What the figures are compared with: said when the period button is
     // pointed at, not as another line of small print (2026-12-18).
@@ -177,20 +172,6 @@ export default function DashboardFilterBar({
                     onSelect={(value) => visit({ website: value })}
                     onClear={() => visit({ website: undefined })}
                 />
-            )}
-
-            {changed && (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    className="text-muted-foreground col-span-2 justify-self-start"
-                    onClick={() => {
-                        router.get(url, {}, { preserveScroll: true });
-                    }}
-                >
-                    <RotateCcw className="size-4" aria-hidden />
-                    {t('dashboard.admin.filters.reset')}
-                </Button>
             )}
         </div>
     );
