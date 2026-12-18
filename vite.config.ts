@@ -152,6 +152,8 @@ export default defineConfig(({ isSsrBuild }) => ({
             'docs/assets/**',
             // Generated export of the bd_locations table.
             'bd-locations.json',
+            // The bank directory, bundled byte-identical to what was received (see its NOTICE.md).
+            'database/data/bangladesh-bank/bdbanks.json',
             // Written by scripts/build-phone-rules.php.
             'resources/data/phone-rules.json',
             // Written by scripts/trace-skeletons.mjs.
