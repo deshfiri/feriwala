@@ -50,15 +50,13 @@ function adminRecordsDetails(array $overrides = []): array
 {
     return [
         'domain' => 'old.example',
-        'expires_at' => now()->addYear()->toIso8601String(),
-        'grace_ends_at' => now()->addYear()->addDays(14)->toIso8601String(),
         'maintenance_message' => null,
         ...$overrides,
     ];
 }
 
 describe('the website’s own details', function () {
-    it('corrects the domain and the term, audits it and tells the storefront', function () {
+    it('corrects the domain and the maintenance note, audits it and tells the storefront', function () {
         $this->actingAs($this->admin)
             ->put(route('admin.websites.details.update', $this->website->public_id), adminRecordsDetails([
                 'domain' => 'https://www.Nasrin.example/shop',
@@ -71,7 +69,6 @@ describe('the website’s own details', function () {
 
         expect($this->website->domain)->toBe('www.nasrin.example')
             ->and($this->website->maintenance_message)->toBe('Back at noon.')
-            ->and($this->website->expires_at?->isFuture())->toBeTrue()
             ->and(adminRecordsAnnouncements($this->website))->toBe(1);
 
         $audit = AuditLog::query()->where('action', 'website.details_updated')->latest('id')->firstOrFail();
@@ -107,17 +104,28 @@ describe('the website’s own details', function () {
             ->and($this->website->requested_address)->toBe('asked-for.example');
     });
 
-    it('leaves no audit row and sends nothing when nothing changed', function () {
-        $this->website->forceFill([
-            'expires_at' => now()->addYear(),
-            'grace_ends_at' => now()->addYear()->addDays(14),
-        ])->save();
+    it('never changes the term or grace dates, whatever is sent (D88)', function () {
+        $expires = now()->addYear()->startOfSecond();
+        $this->website->forceFill(['expires_at' => $expires, 'grace_ends_at' => null])->save();
 
         $this->actingAs($this->admin)
             ->put(route('admin.websites.details.update', $this->website->public_id), adminRecordsDetails([
-                'expires_at' => $this->website->expires_at->toIso8601String(),
-                'grace_ends_at' => $this->website->grace_ends_at->toIso8601String(),
+                'expires_at' => '',
+                'grace_ends_at' => now()->addYears(5)->toIso8601String(),
+                'maintenance_message' => 'Back at noon.',
             ]))
+            ->assertSessionHasNoErrors();
+
+        $this->website->refresh();
+
+        expect($this->website->maintenance_message)->toBe('Back at noon.')
+            ->and($this->website->expires_at?->equalTo($expires))->toBeTrue()
+            ->and($this->website->grace_ends_at)->toBeNull();
+    });
+
+    it('leaves no audit row and sends nothing when nothing changed', function () {
+        $this->actingAs($this->admin)
+            ->put(route('admin.websites.details.update', $this->website->public_id), adminRecordsDetails())
             ->assertSessionHasNoErrors();
 
         expect(AuditLog::query()->where('action', 'website.details_updated')->count())->toBe(0)
@@ -140,15 +148,6 @@ describe('the website’s own details', function () {
             ->assertSessionHasErrors(['domain' => __('website.refused.domain_taken')]);
 
         expect($this->website->refresh()->domain)->toBe('old.example');
-    });
-
-    it('refuses a grace period that ends before the website does', function () {
-        $this->actingAs($this->admin)->from(route('admin.websites.show', $this->website->public_id))
-            ->put(route('admin.websites.details.update', $this->website->public_id), adminRecordsDetails([
-                'expires_at' => now()->addYear()->toIso8601String(),
-                'grace_ends_at' => now()->addMonths(6)->toIso8601String(),
-            ]))
-            ->assertSessionHasErrors(['grace_ends_at' => __('website.refused.grace_before_expiry')]);
     });
 
     it('does not edit a closed website', function () {
