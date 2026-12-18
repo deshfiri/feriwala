@@ -73,6 +73,25 @@ describe('the verification history', () => {
         expect(cards[1].textContent).toContain('Trade Licence · TIN');
     });
 
+    it('marks identity and business each with their own icon tile', () => {
+        const { container } = render(<KycHistory rounds={[round()]} />);
+        const tiles = [
+            ...container.querySelectorAll(
+                '[data-test="kyc-verification-icon"]',
+            ),
+        ];
+
+        expect(tiles).toHaveLength(2);
+        expect(tiles[0].className).toContain('bg-brand-subtle');
+        expect(tiles[0].querySelector('svg')?.getAttribute('class')).toContain(
+            'id-card',
+        );
+        expect(tiles[1].className).toContain('bg-info-subtle');
+        expect(tiles[1].querySelector('svg')?.getAttribute('class')).toContain(
+            'building',
+        );
+    });
+
     it('says a verification is with the team while the round is under review', () => {
         const { container } = render(
             <KycHistory

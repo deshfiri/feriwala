@@ -61,7 +61,7 @@ it('issues a credential with the chosen scopes and answers with the secret once'
     expect(json_encode(session()->all()))->not->toContain($credential->secret);
 
     $admin = $this->actingAs($this->superAdmin)
-        ->get(route('admin.websites.show', $this->website->public_id));
+        ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']));
 
     $admin->assertOk();
 
@@ -196,7 +196,7 @@ it('withholds the credential panel from staff who may administer the website but
     storefrontCredential($this->website);
 
     $page = $this->actingAs(testPlatformStaff(PlatformRole::Admin))
-        ->get(route('admin.websites.show', $this->website->public_id));
+        ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']));
 
     $page->assertOk();
 

@@ -162,7 +162,10 @@ describe('website settings', () => {
             const forms = [...document.querySelectorAll('form')].filter(
                 (form) => form.querySelector('[name="name"]'),
             );
-            expect(forms).toHaveLength(part === 'details' ? 3 : 1);
+            // Home has no form of its own now the banner is gone (2026-12-19).
+            expect(forms).toHaveLength(
+                part === 'details' ? 3 : part === 'home' ? 0 : 1,
+            );
 
             for (const form of forms) {
                 const inForm = (name: string) =>

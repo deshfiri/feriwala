@@ -32,7 +32,8 @@ export default function ProductLabelPill({
     return (
         <span
             className={cn(
-                'inline-flex max-w-40 items-center truncate rounded-full px-2 py-0.5 text-xs font-semibold',
+                // Banij's badge shape (owner, 2026-12-19): the status pills' corners and border.
+                'inline-flex max-w-40 items-center truncate rounded-md border border-black/10 px-2 py-0.5 text-xs font-medium',
                 className,
             )}
             style={{ backgroundColor: background, color }}

@@ -413,11 +413,7 @@ function menu(
         return [
             {
                 key: 'shop_admin',
-                items: [
-                    staff('overview', LayoutDashboard),
-                    staff('billing', Receipt),
-                    staff('history', History),
-                ],
+                items: [staff('billing', Receipt), staff('history', History)],
             },
         ];
     }
@@ -427,9 +423,8 @@ function menu(
             {
                 key: 'shop_admin',
                 items: [
-                    staff('overview', LayoutDashboard),
-                    staff('billing', Receipt),
                     staff('setup', KeyRound),
+                    staff('billing', Receipt),
                     {
                         place: 'integration',
                         icon: Plug,
@@ -488,14 +483,10 @@ function menu(
     ];
 
     if (!canManage) {
-        return [
-            { key: 'shop', items: [part('overview', LayoutDashboard)] },
-            { key: 'account', items: account },
-        ];
+        return [{ key: 'account', items: account }];
     }
 
     const groups: { key: string; items: Item[] }[] = [
-        { key: 'shop', items: [part('overview', LayoutDashboard)] },
         {
             key: 'sell',
             items: [

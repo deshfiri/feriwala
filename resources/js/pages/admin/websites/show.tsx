@@ -1,5 +1,6 @@
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, Link } from '@inertiajs/react';
+import { Plus, ShoppingBag } from 'lucide-react';
 import { useRef, type MouseEvent } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
@@ -10,12 +11,7 @@ import PageHeader from '@/components/page-header';
 import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import WebsiteImageCard from '@/components/website-image-card';
 import WebsiteWorkspace from '@/components/website-workspace';
-import WebsiteConnectionCard, {
-    type WebsiteConnectionState,
-} from '@/components/website-connection-card';
-import type { WebsiteFigures } from '@/components/website-home';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,12 +26,10 @@ import {
 } from '@/lib/website';
 import { index as adminOrders } from '@/routes/admin/orders';
 import { index } from '@/routes/admin/websites';
-import { show as integration } from '@/routes/admin/websites/integration';
 import { useAdminSection } from '@/lib/website-sections';
-import { index as websiteProducts } from '@/routes/admin/websites/products';
-import { edit as websiteSettings } from '@/routes/admin/websites/settings';
 import type { StatusTone } from '@/lib/status';
 import type { WebsiteDetail, WebsiteDomainRow } from '@/types/website';
+import NativeSelect from '@/components/forms/native-select';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { CredentialRow } from '@/components/website-credential-list';
 import type { WebhookRow } from '@/components/website-webhook-summary';
@@ -53,9 +47,7 @@ import StorefrontCredentials, {
 type Props = {
     website: WebsiteDetail;
     /** How its store's connection stands (D83). */
-    connection: WebsiteConnectionState;
     /** How the shop is doing, in a few numbers; on the overview only. */
-    figures: WebsiteFigures | null;
     can: {
         administer: boolean;
         manage_integration?: boolean;
@@ -68,7 +60,6 @@ type Props = {
     credential_scopes?: CredentialScopeOption[];
     credential_presets?: CredentialPresetOption[];
     storefront_connection?: StorefrontConnection | null;
-    image_limits: { max_bytes: number; accepted: string[] };
 };
 
 /** Moves that take a storefront offline or end it: each is asked about first. */
@@ -95,8 +86,6 @@ const controlClass =
  */
 export default function AdminWebsiteShow({
     website,
-    connection,
-    figures,
     can,
     transitions,
     credentials = [],
@@ -104,7 +93,6 @@ export default function AdminWebsiteShow({
     credential_scopes: credentialScopes = [],
     credential_presets: credentialPresets = [],
     storefront_connection: storefrontConnection = null,
-    image_limits: imageLimits,
 }: Props) {
     const { t, locale } = useTranslation();
     const section = useAdminSection();
@@ -174,144 +162,30 @@ export default function AdminWebsiteShow({
                 <PageHeader
                     title={t(`website.menu.${section}`)}
                     description={t(
-                        section === 'overview'
-                            ? 'website.pages.overview_admin'
-                            : section === 'billing'
-                              ? 'website.pages.billing_admin'
-                              : `website.pages.${section}`,
+                        section === 'billing'
+                            ? 'website.pages.billing_admin'
+                            : `website.pages.${section}`,
                     )}
-                />
-
-                {section === 'overview' && (
-                    <>
-                        <div className="flex flex-wrap items-center gap-2">
-                            {website.account && (
-                                <span className="text-muted-foreground text-sm">
-                                    {t('website.admin.account')}:{' '}
-                                    {website.account.name}
-                                </span>
-                            )}
-                        </div>
-
-                        <WebsiteConnectionCard
-                            connection={connection}
-                            lastHeardAt={
-                                website.connection.last_heard_at ?? null
-                            }
-                            lastDeliveryAt={
-                                website.connection.last_delivery_at ?? null
-                            }
-                            href={
-                                can.administer
-                                    ? integration.url(website.id)
-                                    : undefined
-                            }
-                        />
-
-                        {figures && (
-                            <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                                {(
-                                    [
-                                        'products',
-                                        'orders',
-                                        'open_orders',
-                                        'coupons',
-                                    ] as const
-                                ).map((key) => (
-                                    <div
-                                        key={key}
-                                        className="bg-card rounded-xl border p-4"
-                                    >
-                                        <dt className="text-muted-foreground text-xs">
-                                            {t(`website.home.figures.${key}`)}
-                                        </dt>
-                                        <dd className="tabular mt-1 text-2xl font-semibold">
-                                            {figures[key].toLocaleString(
-                                                locale,
-                                            )}
-                                        </dd>
-                                    </div>
-                                ))}
-                            </dl>
-                        )}
-                        {/* Everything the partner can change about their own shop,
-                    changeable here on their behalf. Paying a charge is not
-                    among them: that is the partner's wallet. */}
-                        {can.administer && (
-                            <SectionCard
-                                title={t('website.admin.manage_title')}
-                                description={t('website.admin.manage_hint')}
-                            >
-                                <div
-                                    className="flex flex-wrap gap-2"
-                                    data-test="manage-storefront"
+                    // The website's orders are the platform's order list,
+                    // filtered to it: kept here now the overview is gone.
+                    actions={
+                        can.view_orders && (
+                            <Button size="sm" variant="outline" asChild>
+                                <Link
+                                    href={adminOrders({
+                                        query: {
+                                            website: website.id,
+                                            source: 'website',
+                                        },
+                                    })}
                                 >
-                                    <Button size="sm" variant="outline" asChild>
-                                        <Link
-                                            href={websiteSettings(website.id)}
-                                        >
-                                            {t('website.admin.manage_settings')}
-                                        </Link>
-                                    </Button>
-                                    <Button size="sm" variant="outline" asChild>
-                                        <Link
-                                            href={websiteProducts(website.id)}
-                                        >
-                                            {t('website.admin.manage_products')}
-                                        </Link>
-                                    </Button>
-                                    {can.view_orders && (
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            asChild
-                                        >
-                                            <Link
-                                                href={adminOrders({
-                                                    query: {
-                                                        website: website.id,
-                                                        source: 'website',
-                                                    },
-                                                })}
-                                            >
-                                                {t(
-                                                    'website.admin.manage_orders',
-                                                )}
-                                            </Link>
-                                        </Button>
-                                    )}
-                                </div>
-                            </SectionCard>
-                        )}
-
-                        {can.administer &&
-                            (['logo', 'banner'] as const).map((asset) => (
-                                <WebsiteImageCard
-                                    key={asset}
-                                    asset={asset}
-                                    websiteName={website.name}
-                                    url={
-                                        asset === 'logo'
-                                            ? website.logo_url
-                                            : website.banner_url
-                                    }
-                                    limits={imageLimits}
-                                    uploadForm={WebsiteController.updateImage.form(
-                                        {
-                                            website: website.id,
-                                            asset,
-                                        },
-                                    )}
-                                    removeForm={WebsiteController.destroyImage.form(
-                                        {
-                                            website: website.id,
-                                            asset,
-                                        },
-                                    )}
-                                />
-                            ))}
-                    </>
-                )}
+                                    <ShoppingBag aria-hidden="true" />
+                                    {t('website.admin.manage_orders')}
+                                </Link>
+                            </Button>
+                        )
+                    }
+                />
 
                 {section === 'billing' && (
                     <>
@@ -677,7 +551,17 @@ export default function AdminWebsiteShow({
                         {can.administer && (
                             <SectionCard
                                 title={t('website.admin.move_title')}
-                                description={t('website.admin.move_hint')}
+                                actions={
+                                    <span className="text-muted-foreground flex items-center gap-2 text-xs">
+                                        {t('website.admin.now')}
+                                        <StatusPill
+                                            tone={websiteStatusTone(
+                                                website.status,
+                                            )}
+                                            label={website.status_label}
+                                        />
+                                    </span>
+                                }
                             >
                                 {transitions.length === 0 ? (
                                     <p className="text-muted-foreground text-sm">
@@ -693,117 +577,227 @@ export default function AdminWebsiteShow({
                                     >
                                         {({ processing, errors }) => (
                                             <>
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="website-status">
-                                                        {t(
-                                                            'website.admin.move_status',
-                                                        )}
-                                                    </Label>
-                                                    <select
-                                                        id="website-status"
-                                                        name="status"
-                                                        required
-                                                        className={controlClass}
-                                                    >
-                                                        {transitions.map(
-                                                            (option) => (
-                                                                <option
-                                                                    key={
-                                                                        option.value
-                                                                    }
-                                                                    value={
-                                                                        option.value
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        option.label
-                                                                    }
-                                                                </option>
-                                                            ),
-                                                        )}
-                                                    </select>
-                                                    <InputError
-                                                        message={errors.status}
-                                                    />
+                                                {/* The move and why, side by side. */}
+                                                <div className="grid gap-4 md:grid-cols-2">
+                                                    <div className="grid content-start gap-2">
+                                                        <Label htmlFor="website-status">
+                                                            {t(
+                                                                'website.admin.move_status',
+                                                            )}
+                                                        </Label>
+                                                        <NativeSelect
+                                                            id="website-status"
+                                                            name="status"
+                                                            required
+                                                        >
+                                                            {transitions.map(
+                                                                (option) => (
+                                                                    <option
+                                                                        key={
+                                                                            option.value
+                                                                        }
+                                                                        value={
+                                                                            option.value
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            option.label
+                                                                        }
+                                                                    </option>
+                                                                ),
+                                                            )}
+                                                        </NativeSelect>
+                                                        <InputError
+                                                            message={
+                                                                errors.status
+                                                            }
+                                                        />
+                                                    </div>
+
+                                                    <div className="grid content-start gap-2">
+                                                        <Label htmlFor="website-reason">
+                                                            {t(
+                                                                'website.admin.move_reason',
+                                                            )}
+                                                        </Label>
+                                                        <ReasonTextarea
+                                                            context="website_status"
+                                                            id="website-reason"
+                                                            name="reason"
+                                                            rows={2}
+                                                            required
+                                                            minLength={10}
+                                                            maxLength={500}
+                                                            className={
+                                                                controlClass
+                                                            }
+                                                        />
+                                                        <InputError
+                                                            message={
+                                                                errors.reason
+                                                            }
+                                                        />
+                                                    </div>
                                                 </div>
 
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="website-reason">
-                                                        {t(
-                                                            'website.admin.move_reason',
-                                                        )}
-                                                    </Label>
-                                                    <ReasonTextarea
-                                                        context="website_status"
-                                                        id="website-reason"
-                                                        name="reason"
-                                                        rows={2}
-                                                        required
-                                                        minLength={10}
-                                                        maxLength={500}
-                                                        className={controlClass}
-                                                    />
-                                                    <InputError
-                                                        message={errors.reason}
-                                                    />
-                                                </div>
-
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="website-internal-note">
-                                                        {t(
-                                                            'website.admin.move_internal_note',
-                                                        )}
-                                                    </Label>
-                                                    <textarea
-                                                        id="website-internal-note"
-                                                        name="internal_note"
-                                                        rows={2}
-                                                        maxLength={1000}
-                                                        className={controlClass}
-                                                    />
-                                                    <InputError
-                                                        message={
-                                                            errors.internal_note
-                                                        }
-                                                    />
-                                                </div>
-
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="website-public-note">
-                                                        {t(
-                                                            'website.admin.move_public_note',
-                                                        )}
-                                                    </Label>
-                                                    <textarea
-                                                        id="website-public-note"
-                                                        name="public_note"
-                                                        rows={2}
-                                                        maxLength={1000}
-                                                        className={controlClass}
-                                                    />
-                                                    <InputError
-                                                        message={
-                                                            errors.public_note
-                                                        }
-                                                    />
-                                                </div>
-
-                                                <Button
-                                                    type="submit"
-                                                    disabled={processing}
-                                                    onClick={confirmStatusMove}
-                                                >
-                                                    {processing && <Spinner />}
-                                                    {t(
-                                                        'website.admin.move_submit',
+                                                {/* Notes are optional: out of the way until wanted. */}
+                                                <details
+                                                    className="group"
+                                                    open={Boolean(
+                                                        errors.internal_note ||
+                                                        errors.public_note,
                                                     )}
-                                                </Button>
+                                                >
+                                                    <summary className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium">
+                                                        <Plus
+                                                            aria-hidden="true"
+                                                            className="size-4 transition-transform duration-300 group-open:rotate-45"
+                                                        />
+                                                        {t(
+                                                            'website.admin.add_notes',
+                                                        )}
+                                                    </summary>
+                                                    <div className="mt-3 grid gap-4 md:grid-cols-2">
+                                                        <div className="grid gap-2">
+                                                            <Label htmlFor="website-internal-note">
+                                                                {t(
+                                                                    'website.admin.move_internal_note',
+                                                                )}
+                                                            </Label>
+                                                            <textarea
+                                                                id="website-internal-note"
+                                                                name="internal_note"
+                                                                rows={2}
+                                                                maxLength={1000}
+                                                                className={
+                                                                    controlClass
+                                                                }
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    errors.internal_note
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <div className="grid gap-2">
+                                                            <Label htmlFor="website-public-note">
+                                                                {t(
+                                                                    'website.admin.move_public_note',
+                                                                )}
+                                                            </Label>
+                                                            <textarea
+                                                                id="website-public-note"
+                                                                name="public_note"
+                                                                rows={2}
+                                                                maxLength={1000}
+                                                                className={
+                                                                    controlClass
+                                                                }
+                                                            />
+                                                            <InputError
+                                                                message={
+                                                                    errors.public_note
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </details>
+
+                                                <div className="flex justify-end border-t pt-4">
+                                                    <Button
+                                                        type="submit"
+                                                        disabled={processing}
+                                                        onClick={
+                                                            confirmStatusMove
+                                                        }
+                                                    >
+                                                        {processing && (
+                                                            <Spinner />
+                                                        )}
+                                                        {t(
+                                                            'website.admin.move_submit',
+                                                        )}
+                                                    </Button>
+                                                </div>
                                             </>
                                         )}
                                     </Form>
                                 )}
                             </SectionCard>
                         )}
+
+                        <SectionCard title={t('website.show.history')}>
+                            {website.history.length === 0 ? (
+                                <p className="text-muted-foreground text-sm">
+                                    {t('website.show.no_history')}
+                                </p>
+                            ) : (
+                                <PagedList
+                                    items={[...website.history].reverse()}
+                                    pageKey="history_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <ol className="before:bg-border relative space-y-4 ps-5 before:absolute before:start-[5px] before:top-1.5 before:bottom-1.5 before:w-px">
+                                            {rows.map((entry) => (
+                                                <li
+                                                    key={entry.id}
+                                                    className="relative space-y-1"
+                                                >
+                                                    <span
+                                                        aria-hidden="true"
+                                                        className="bg-background border-border absolute -start-5 top-1 size-[11px] rounded-full border-2"
+                                                    />
+                                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                                        <StatusPill
+                                                            tone={websiteStatusTone(
+                                                                entry.new_status,
+                                                            )}
+                                                            label={
+                                                                entry.new_status_label
+                                                            }
+                                                        />
+                                                        <span className="text-muted-foreground text-xs tabular-nums">
+                                                            {new Date(
+                                                                entry.changed_at,
+                                                            ).toLocaleString(
+                                                                locale,
+                                                                {
+                                                                    dateStyle:
+                                                                        'medium',
+                                                                    timeStyle:
+                                                                        'short',
+                                                                },
+                                                            )}
+                                                            {entry.changed_by
+                                                                ? ` · ${entry.changed_by}`
+                                                                : ''}
+                                                        </span>
+                                                    </div>
+                                                    {/* The default "No reason given." says nothing: left out. */}
+                                                    {entry.reason &&
+                                                        entry.reason !==
+                                                            t(
+                                                                'reasons.not_given',
+                                                            ) && (
+                                                            <p className="text-sm">
+                                                                {entry.reason}
+                                                            </p>
+                                                        )}
+                                                    {entry.internal_note && (
+                                                        <p className="text-muted-foreground text-xs">
+                                                            {
+                                                                entry.internal_note
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                </PagedList>
+                            )}
+                        </SectionCard>
 
                         {can.administer &&
                             transitions.some(
@@ -818,7 +812,7 @@ export default function AdminWebsiteShow({
                                         {...WebsiteController.destroy.form(
                                             website.id,
                                         )}
-                                        className="space-y-4"
+                                        className="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-end"
                                     >
                                         {({ processing, errors }) => (
                                             <>
@@ -866,64 +860,6 @@ export default function AdminWebsiteShow({
                                     </Form>
                                 </SectionCard>
                             )}
-
-                        <SectionCard title={t('website.show.history')}>
-                            {website.history.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('website.show.no_history')}
-                                </p>
-                            ) : (
-                                <PagedList
-                                    items={[...website.history].reverse()}
-                                    pageKey="history_page"
-                                    bleed
-                                >
-                                    {(rows) => (
-                                        <ol className="space-y-3">
-                                            {rows.map((entry) => (
-                                                <li
-                                                    key={entry.id}
-                                                    className="space-y-1"
-                                                >
-                                                    <div className="flex flex-wrap items-center gap-2">
-                                                        <StatusPill
-                                                            tone={websiteStatusTone(
-                                                                entry.new_status,
-                                                            )}
-                                                            label={
-                                                                entry.new_status_label
-                                                            }
-                                                        />
-                                                        <span className="text-muted-foreground text-xs">
-                                                            {new Date(
-                                                                entry.changed_at,
-                                                            ).toLocaleString(
-                                                                locale,
-                                                            )}
-                                                            {entry.changed_by
-                                                                ? ` · ${entry.changed_by}`
-                                                                : ''}
-                                                        </span>
-                                                    </div>
-                                                    {entry.reason && (
-                                                        <p className="text-sm">
-                                                            {entry.reason}
-                                                        </p>
-                                                    )}
-                                                    {entry.internal_note && (
-                                                        <p className="text-muted-foreground text-xs">
-                                                            {
-                                                                entry.internal_note
-                                                            }
-                                                        </p>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    )}
-                                </PagedList>
-                            )}
-                        </SectionCard>
                     </>
                 )}
             </WebsiteWorkspace>

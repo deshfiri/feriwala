@@ -76,12 +76,11 @@ class SiteController extends StorefrontController
                     'primary_color' => $website->primary_color,
                     'secondary_color' => $website->secondary_color,
                     'logo_url' => $this->images->url($website->logo_path),
-                    'banner_url' => $this->images->url($website->banner_path),
-                    // Where the banner image goes when clicked; null when it is a
-                    // plain picture. Only an address the ERP has already vetted.
-                    'banner_link_url' => $website->banner_link_url !== null && BannerLink::isAcceptable($website->banner_link_url)
-                        ? $website->banner_link_url
-                        : null,
+                    // The single banner is retired: the home page slider replaces it
+                    // (owner, 2026-12-19). Kept in v1, always null, so a storefront
+                    // that reads it simply shows no banner.
+                    'banner_url' => null,
+                    'banner_link_url' => null,
                     'tagline' => $website->tagline,
                     'about' => WebsiteAbout::text($website->about),
                     // Additive (v1): the same text with its formatting, as safe HTML.

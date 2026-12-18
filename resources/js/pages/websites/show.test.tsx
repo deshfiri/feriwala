@@ -144,28 +144,20 @@ beforeEach(() => {
 });
 
 describe('a partner’s own website', () => {
-    it('leads with what needs attention and what can be done', () => {
+    it('has no overview: the page itself is its plan, with no figures or to-do list', () => {
         render(
             <WebsiteShow
                 website={website({ unread_messages: 2 })}
                 wallet={wallet}
                 can={{ pay: true, manage: true }}
-                figures={{ products: 0, orders: 7, open_orders: 3, coupons: 1 }}
             />,
         );
 
-        expect(screen.getByText('Setup pending')).toBeInTheDocument();
-        expect(screen.getByText('nasrin.feriwala.shop')).toBeInTheDocument();
-        expect(screen.getByText('website.home.bill_due')).toBeInTheDocument();
-        expect(screen.getByText('website.home.unread')).toBeInTheDocument();
-        expect(screen.getByText('7')).toBeInTheDocument();
-
-        // Nothing is set up yet, so each step has its button.
         expect(
-            screen.getAllByRole('link', { name: 'website.home.todo_go' }),
-        ).toHaveLength(5);
-        // No grid of shortcuts: the menu beside the page leads everywhere.
-        expect(screen.queryByText('website.home.tasks')).toBeNull();
+            screen.getAllByText('website.menu.billing').length,
+        ).toBeGreaterThan(0);
+        expect(screen.queryByText('website.home.todo_go')).toBeNull();
+        expect(screen.queryByText('website.home.unread')).toBeNull();
     });
 
     it('lists its bills, and its history, each on their own part', () => {

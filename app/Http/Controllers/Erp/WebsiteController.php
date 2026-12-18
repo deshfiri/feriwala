@@ -189,9 +189,16 @@ class WebsiteController extends Controller
         $record = $this->websiteFor($request, $website);
         $person = $this->person($request);
 
+        // No overview any more (owner, 2026-12-19): the website opens on its
+        // products, or for somebody who may only look, on its plan.
+        if ($request->route('section') === null) {
+            return $person->can('manage', $record)
+                ? to_route('websites.products.index', $website)
+                : to_route('websites.section', ['website' => $website, 'section' => 'domain-and-hosting']);
+        }
+
         return Inertia::render('websites/show', [
             'website' => $this->overview->detail($record),
-            'figures' => $person->can('manage', $record) ? $this->overview->figures($record) : null,
             'time_left' => $this->overview->timeLeft($record, $this->overview->allocationOf($record)),
             'wallet' => $this->walletFigures($record->businessAccount),
             // The storefront version it runs, and the newest it may take (D51).
