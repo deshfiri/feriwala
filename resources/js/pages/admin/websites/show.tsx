@@ -34,6 +34,7 @@ import type { WebsiteDetail, WebsiteDomainRow } from '@/types/website';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { CredentialRow } from '@/components/website-credential-list';
 import type { WebhookRow } from '@/components/website-webhook-summary';
+import PagedList from '@/components/paged-list';
 import ConnectStore from './connect-store';
 import DomainEditForm from './domain-edit-form';
 import HostingEditForm from './hosting-edit-form';
@@ -260,30 +261,38 @@ export default function AdminWebsiteShow({
                             {t('website.show.charges_empty')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {website.charges.map((charge) => (
-                                <li
-                                    key={charge.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="space-y-1">
-                                        <div className="text-sm font-medium">
-                                            {charge.type_label}
-                                        </div>
-                                        <StatusPill
-                                            tone={websiteChargeTone(
-                                                charge.status,
-                                            )}
-                                            label={charge.status_label}
-                                        />
-                                    </div>
-                                    <MoneyAmount
-                                        amount={charge.amount}
-                                        direction="debit"
-                                    />
-                                </li>
-                            ))}
-                        </ul>
+                        <PagedList
+                            items={website.charges}
+                            pageKey="charges_page"
+                            bleed
+                        >
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((charge) => (
+                                        <li
+                                            key={charge.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="space-y-1">
+                                                <div className="text-sm font-medium">
+                                                    {charge.type_label}
+                                                </div>
+                                                <StatusPill
+                                                    tone={websiteChargeTone(
+                                                        charge.status,
+                                                    )}
+                                                    label={charge.status_label}
+                                                />
+                                            </div>
+                                            <MoneyAmount
+                                                amount={charge.amount}
+                                                direction="debit"
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
 
@@ -734,38 +743,51 @@ export default function AdminWebsiteShow({
                             {t('website.show.no_history')}
                         </p>
                     ) : (
-                        <ol className="space-y-3">
-                            {[...website.history].reverse().map((entry) => (
-                                <li key={entry.id} className="space-y-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <StatusPill
-                                            tone={websiteStatusTone(
-                                                entry.new_status,
+                        <PagedList
+                            items={[...website.history].reverse()}
+                            pageKey="history_page"
+                            bleed
+                        >
+                            {(rows) => (
+                                <ol className="space-y-3">
+                                    {rows.map((entry) => (
+                                        <li
+                                            key={entry.id}
+                                            className="space-y-1"
+                                        >
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <StatusPill
+                                                    tone={websiteStatusTone(
+                                                        entry.new_status,
+                                                    )}
+                                                    label={
+                                                        entry.new_status_label
+                                                    }
+                                                />
+                                                <span className="text-muted-foreground text-xs">
+                                                    {new Date(
+                                                        entry.changed_at,
+                                                    ).toLocaleString(locale)}
+                                                    {entry.changed_by
+                                                        ? ` · ${entry.changed_by}`
+                                                        : ''}
+                                                </span>
+                                            </div>
+                                            {entry.reason && (
+                                                <p className="text-sm">
+                                                    {entry.reason}
+                                                </p>
                                             )}
-                                            label={entry.new_status_label}
-                                        />
-                                        <span className="text-muted-foreground text-xs">
-                                            {new Date(
-                                                entry.changed_at,
-                                            ).toLocaleString(locale)}
-                                            {entry.changed_by
-                                                ? ` · ${entry.changed_by}`
-                                                : ''}
-                                        </span>
-                                    </div>
-                                    {entry.reason && (
-                                        <p className="text-sm">
-                                            {entry.reason}
-                                        </p>
-                                    )}
-                                    {entry.internal_note && (
-                                        <p className="text-muted-foreground text-xs">
-                                            {entry.internal_note}
-                                        </p>
-                                    )}
-                                </li>
-                            ))}
-                        </ol>
+                                            {entry.internal_note && (
+                                                <p className="text-muted-foreground text-xs">
+                                                    {entry.internal_note}
+                                                </p>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
             </PageContainer>

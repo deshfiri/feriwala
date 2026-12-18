@@ -19,6 +19,7 @@ import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import PagedList from '@/components/paged-list';
 import {
     Select,
     SelectContent,
@@ -513,50 +514,68 @@ function DraftList({ drafts }: { drafts: Draft[] }) {
     }
 
     return (
-        <ul className="divide-border bg-card divide-y rounded-xl border">
-            {drafts.map((draft) => (
-                <li
-                    key={draft.id}
-                    className="flex flex-wrap items-center gap-3 px-4 py-3"
-                >
-                    <div className="min-w-0 flex-1">
-                        <div className="truncate font-medium">
-                            {draft.business_name ??
-                                t('supplier.dashboard_admin.untitled_draft')}
-                        </div>
-                        <div className="text-muted-foreground truncate text-xs">
-                            {draft.contact_person_name ?? '—'} ·{' '}
-                            {new Date(draft.updated_at).toLocaleString(locale)}
-                            {draft.updated_by ? ` · ${draft.updated_by}` : ''}
-                        </div>
-                    </div>
-                    <Button asChild size="sm">
-                        <Link href={create({ query: { draft: draft.id } })}>
-                            {t('supplier.dashboard_admin.continue_draft')}
-                        </Link>
-                    </Button>
-                    <ConfirmButton
-                        variant="ghost"
-                        size="sm"
-                        confirm={{
-                            confirmLabel: t(
-                                'supplier.dashboard_admin.delete_draft',
-                            ),
-                        }}
-                        onClick={() =>
-                            router.delete(
-                                ManagedSupplierController.destroyDraft.url(
-                                    draft.id,
-                                ),
-                                { preserveScroll: true },
-                            )
-                        }
-                    >
-                        {t('supplier.dashboard_admin.delete_draft')}
-                    </ConfirmButton>
-                </li>
-            ))}
-        </ul>
+        <div className="bg-card overflow-hidden rounded-xl border">
+            <PagedList items={drafts} pageKey="drafts_page">
+                {(rows) => (
+                    <ul className="divide-border divide-y">
+                        {rows.map((draft) => (
+                            <li
+                                key={draft.id}
+                                className="flex flex-wrap items-center gap-3 px-4 py-3"
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <div className="truncate font-medium">
+                                        {draft.business_name ??
+                                            t(
+                                                'supplier.dashboard_admin.untitled_draft',
+                                            )}
+                                    </div>
+                                    <div className="text-muted-foreground truncate text-xs">
+                                        {draft.contact_person_name ?? '—'} ·{' '}
+                                        {new Date(
+                                            draft.updated_at,
+                                        ).toLocaleString(locale)}
+                                        {draft.updated_by
+                                            ? ` · ${draft.updated_by}`
+                                            : ''}
+                                    </div>
+                                </div>
+                                <Button asChild size="sm">
+                                    <Link
+                                        href={create({
+                                            query: { draft: draft.id },
+                                        })}
+                                    >
+                                        {t(
+                                            'supplier.dashboard_admin.continue_draft',
+                                        )}
+                                    </Link>
+                                </Button>
+                                <ConfirmButton
+                                    variant="ghost"
+                                    size="sm"
+                                    confirm={{
+                                        confirmLabel: t(
+                                            'supplier.dashboard_admin.delete_draft',
+                                        ),
+                                    }}
+                                    onClick={() =>
+                                        router.delete(
+                                            ManagedSupplierController.destroyDraft.url(
+                                                draft.id,
+                                            ),
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    {t('supplier.dashboard_admin.delete_draft')}
+                                </ConfirmButton>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </PagedList>
+        </div>
     );
 }
 

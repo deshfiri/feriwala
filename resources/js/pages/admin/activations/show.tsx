@@ -27,6 +27,7 @@ import type {
     ActivationOutcome,
 } from '@/types';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 import ApplicationReview, {
     type SubmittedApplication,
 } from '@/pages/admin/activations/application-review';
@@ -300,56 +301,68 @@ export default function AdminActivationsShow({
                                     {t('activation.detail.no_history')}
                                 </p>
                             ) : (
-                                <ol className="divide-border divide-y">
-                                    {history.map((entry, position) => (
-                                        <li
-                                            key={`${entry.created_at}-${position}`}
-                                            className="space-y-1 py-3 first:pt-0 last:pb-0"
-                                        >
-                                            <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                                <span className="text-sm font-medium">
-                                                    {entry.to_status}
-                                                </span>
-                                                <span className="text-muted-foreground text-xs">
-                                                    {/* An automatic change has
+                                <PagedList
+                                    items={history}
+                                    pageKey="history_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <ol className="divide-border divide-y">
+                                            {rows.map((entry, position) => (
+                                                <li
+                                                    key={`${entry.created_at}-${position}`}
+                                                    className="space-y-1 py-3 first:pt-0 last:pb-0"
+                                                >
+                                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                                        <span className="text-sm font-medium">
+                                                            {entry.to_status}
+                                                        </span>
+                                                        <span className="text-muted-foreground text-xs">
+                                                            {/* An automatic change has
                                                         no person behind it, and
                                                         saying so is clearer
                                                         than an em dash. */}
-                                                    {entry.changed_by ??
-                                                        'System'}{' '}
-                                                    ·{' '}
-                                                    {formatDateTime(
-                                                        entry.created_at,
+                                                            {entry.changed_by ??
+                                                                'System'}{' '}
+                                                            ·{' '}
+                                                            {formatDateTime(
+                                                                entry.created_at,
+                                                            )}
+                                                        </span>
+                                                    </div>
+
+                                                    {entry.reason && (
+                                                        <p className="text-sm">
+                                                            {entry.reason}
+                                                        </p>
                                                     )}
-                                                </span>
-                                            </div>
 
-                                            {entry.reason && (
-                                                <p className="text-sm">
-                                                    {entry.reason}
-                                                </p>
-                                            )}
+                                                    {entry.user_visible_note && (
+                                                        <p className="text-muted-foreground text-sm">
+                                                            {
+                                                                entry.user_visible_note
+                                                            }
+                                                        </p>
+                                                    )}
 
-                                            {entry.user_visible_note && (
-                                                <p className="text-muted-foreground text-sm">
-                                                    {entry.user_visible_note}
-                                                </p>
-                                            )}
-
-                                            {entry.internal_note && (
-                                                <p className="text-muted-foreground text-xs">
-                                                    <span className="font-medium">
-                                                        {t(
-                                                            'activation.detail.internal_note_label',
-                                                        )}
-                                                        :
-                                                    </span>{' '}
-                                                    {entry.internal_note}
-                                                </p>
-                                            )}
-                                        </li>
-                                    ))}
-                                </ol>
+                                                    {entry.internal_note && (
+                                                        <p className="text-muted-foreground text-xs">
+                                                            <span className="font-medium">
+                                                                {t(
+                                                                    'activation.detail.internal_note_label',
+                                                                )}
+                                                                :
+                                                            </span>{' '}
+                                                            {
+                                                                entry.internal_note
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                </PagedList>
                             )}
                         </SectionCard>
                     </div>

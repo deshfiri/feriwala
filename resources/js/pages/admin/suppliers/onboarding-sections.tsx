@@ -24,6 +24,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 
@@ -551,19 +552,25 @@ export function NotesSection({
                     {t('supplier.onboarding.no_notes')}
                 </p>
             ) : (
-                <ul className="space-y-3 text-sm">
-                    {notes.map((note) => (
-                        <li key={note.id} className="border-l-2 pl-3">
-                            <p className="whitespace-pre-line">{note.body}</p>
-                            <p className="text-muted-foreground text-xs">
-                                {note.author ?? '—'} ·{' '}
-                                {new Date(note.created_at).toLocaleString(
-                                    locale,
-                                )}
-                            </p>
-                        </li>
-                    ))}
-                </ul>
+                <PagedList items={notes} pageKey="notes_page" bleed>
+                    {(rows) => (
+                        <ul className="space-y-3 text-sm">
+                            {rows.map((note) => (
+                                <li key={note.id} className="border-l-2 pl-3">
+                                    <p className="whitespace-pre-line">
+                                        {note.body}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs">
+                                        {note.author ?? '—'} ·{' '}
+                                        {new Date(
+                                            note.created_at,
+                                        ).toLocaleString(locale)}
+                                    </p>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedList>
             )}
         </SectionCard>
     );
@@ -581,47 +588,55 @@ export function AuditSection({ entries }: { entries: AuditRow[] }) {
                     {t('supplier.onboarding.no_audit')}
                 </p>
             ) : (
-                <ul className="divide-border divide-y text-sm">
-                    {entries.map((entry) => (
-                        <li key={entry.id} className="py-2">
-                            <button
-                                type="button"
-                                className="flex w-full flex-wrap items-baseline gap-x-2 text-left"
-                                onClick={() =>
-                                    setOpen(open === entry.id ? null : entry.id)
-                                }
-                                aria-expanded={open === entry.id}
-                            >
-                                <span className="font-mono text-xs">
-                                    {entry.action}
-                                </span>
-                                <span className="text-muted-foreground text-xs">
-                                    {entry.actor ?? '—'} ·{' '}
-                                    {new Date(entry.created_at).toLocaleString(
-                                        locale,
+                <PagedList items={entries} pageKey="audit_page" bleed>
+                    {(rows) => (
+                        <ul className="divide-border divide-y text-sm">
+                            {rows.map((entry) => (
+                                <li key={entry.id} className="py-2">
+                                    <button
+                                        type="button"
+                                        className="flex w-full flex-wrap items-baseline gap-x-2 text-left"
+                                        onClick={() =>
+                                            setOpen(
+                                                open === entry.id
+                                                    ? null
+                                                    : entry.id,
+                                            )
+                                        }
+                                        aria-expanded={open === entry.id}
+                                    >
+                                        <span className="font-mono text-xs">
+                                            {entry.action}
+                                        </span>
+                                        <span className="text-muted-foreground text-xs">
+                                            {entry.actor ?? '—'} ·{' '}
+                                            {new Date(
+                                                entry.created_at,
+                                            ).toLocaleString(locale)}
+                                        </span>
+                                    </button>
+                                    {entry.reason && (
+                                        <p className="text-muted-foreground text-xs">
+                                            {entry.reason}
+                                        </p>
                                     )}
-                                </span>
-                            </button>
-                            {entry.reason && (
-                                <p className="text-muted-foreground text-xs">
-                                    {entry.reason}
-                                </p>
-                            )}
-                            {open === entry.id && (
-                                <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-2 text-xs">
-                                    {JSON.stringify(
-                                        {
-                                            before: entry.before,
-                                            after: entry.after,
-                                        },
-                                        null,
-                                        2,
+                                    {open === entry.id && (
+                                        <pre className="bg-muted mt-2 overflow-x-auto rounded-md p-2 text-xs">
+                                            {JSON.stringify(
+                                                {
+                                                    before: entry.before,
+                                                    after: entry.after,
+                                                },
+                                                null,
+                                                2,
+                                            )}
+                                        </pre>
                                     )}
-                                </pre>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedList>
             )}
         </SectionCard>
     );

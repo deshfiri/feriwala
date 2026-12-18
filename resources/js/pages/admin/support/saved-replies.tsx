@@ -13,6 +13,7 @@ import EmptyState from '@/components/states/empty-state';
 import type { SavedReply } from '@/components/support/saved-reply-composer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import SupportSavedReplyController from '@/actions/App/Http/Controllers/Admin/SupportSavedReplyController';
 import { index as supportIndex } from '@/routes/admin/support';
@@ -84,6 +85,7 @@ export default function SavedReplies({ team, mine, can }: Props) {
                     icon={Users}
                     replies={team}
                     editable={can.manage_team}
+                    pageKey="team_page"
                 />
 
                 <ReplyList
@@ -92,6 +94,7 @@ export default function SavedReplies({ team, mine, can }: Props) {
                     icon={User}
                     replies={mine}
                     editable
+                    pageKey="mine_page"
                 />
             </PageContainer>
         </>
@@ -104,12 +107,15 @@ function ReplyList({
     icon: Icon,
     replies,
     editable,
+    pageKey,
 }: {
     title: string;
     description: string;
     icon: typeof Users;
     replies: SavedReply[];
     editable: boolean;
+    /** The address's name for this list's page. */
+    pageKey: string;
 }) {
     const { t } = useTranslation();
     const [editing, setEditing] = useState<string | null>(null);
@@ -132,75 +138,85 @@ function ReplyList({
                     title={t('support.saved_replies.empty')}
                 />
             ) : (
-                <ul className="divide-y">
-                    {replies.map((reply) => (
-                        <li key={reply.id} className="px-4 py-4 sm:px-5">
-                            {editing === reply.id ? (
-                                <ReplyEditor
-                                    reply={reply}
-                                    canManageTeam={false}
-                                    onDone={() => setEditing(null)}
-                                />
-                            ) : (
-                                <div className="flex items-start gap-3">
-                                    <div className="grid min-w-0 flex-1 gap-1">
-                                        <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-                                            {reply.title}
-                                            <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs">
-                                                /{reply.shortcut}
-                                            </code>
-                                        </p>
-                                        <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">
-                                            {reply.body}
-                                        </p>
-                                    </div>
-                                    {editable && (
-                                        <div className="flex shrink-0 gap-1">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                className="size-8"
-                                                aria-label={`${t('support.saved_replies.edit')}: ${reply.title}`}
-                                                onClick={() =>
-                                                    setEditing(reply.id)
-                                                }
-                                            >
-                                                <Pencil className="size-4" />
-                                            </Button>
-                                            <Form
-                                                {...SupportSavedReplyController.destroy.form(
-                                                    reply.id,
-                                                )}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                            >
-                                                {({ processing }) => (
-                                                    <ConfirmButton
-                                                        type="submit"
+                <PagedList items={replies} pageKey={pageKey}>
+                    {(rows) => (
+                        <ul className="divide-y">
+                            {rows.map((reply) => (
+                                <li
+                                    key={reply.id}
+                                    className="px-4 py-4 sm:px-5"
+                                >
+                                    {editing === reply.id ? (
+                                        <ReplyEditor
+                                            reply={reply}
+                                            canManageTeam={false}
+                                            onDone={() => setEditing(null)}
+                                        />
+                                    ) : (
+                                        <div className="flex items-start gap-3">
+                                            <div className="grid min-w-0 flex-1 gap-1">
+                                                <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                                                    {reply.title}
+                                                    <code className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 font-mono text-xs">
+                                                        /{reply.shortcut}
+                                                    </code>
+                                                </p>
+                                                <p className="text-muted-foreground line-clamp-3 text-sm whitespace-pre-wrap">
+                                                    {reply.body}
+                                                </p>
+                                            </div>
+                                            {editable && (
+                                                <div className="flex shrink-0 gap-1">
+                                                    <Button
+                                                        type="button"
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="text-muted-foreground hover:text-danger size-8"
-                                                        disabled={processing}
-                                                        aria-label={`${t('support.saved_replies.delete')}: ${reply.title}`}
-                                                        confirm={{
-                                                            confirmLabel: t(
-                                                                'support.saved_replies.delete',
-                                                            ),
+                                                        className="size-8"
+                                                        aria-label={`${t('support.saved_replies.edit')}: ${reply.title}`}
+                                                        onClick={() =>
+                                                            setEditing(reply.id)
+                                                        }
+                                                    >
+                                                        <Pencil className="size-4" />
+                                                    </Button>
+                                                    <Form
+                                                        {...SupportSavedReplyController.destroy.form(
+                                                            reply.id,
+                                                        )}
+                                                        options={{
+                                                            preserveScroll: true,
                                                         }}
                                                     >
-                                                        <Trash2 className="size-4" />
-                                                    </ConfirmButton>
-                                                )}
-                                            </Form>
+                                                        {({ processing }) => (
+                                                            <ConfirmButton
+                                                                type="submit"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                className="text-muted-foreground hover:text-danger size-8"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                aria-label={`${t('support.saved_replies.delete')}: ${reply.title}`}
+                                                                confirm={{
+                                                                    confirmLabel:
+                                                                        t(
+                                                                            'support.saved_replies.delete',
+                                                                        ),
+                                                                }}
+                                                            >
+                                                                <Trash2 className="size-4" />
+                                                            </ConfirmButton>
+                                                        )}
+                                                    </Form>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
-                                </div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedList>
             )}
         </SectionCard>
     );

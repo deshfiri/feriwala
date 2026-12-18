@@ -1,4 +1,5 @@
 import SectionCard from '@/components/section-card';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     AXES,
@@ -84,56 +85,71 @@ export default function OrderActivity({
                     {t('orders.admin.activity.empty')}
                 </p>
             ) : (
-                <ol className="border-border space-y-4 border-s ps-4">
-                    {entries.map((entry) => (
-                        <li key={entry.key}>
-                            {/* A phone runs the words on after the chip, so a long change never leaves it alone on a line. */}
-                            <p className="flex flex-wrap items-center gap-2 text-sm font-medium max-sm:block">
-                                <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium max-sm:me-1.5 max-sm:inline-block">
-                                    {entry.track === 'order'
-                                        ? t('orders.admin.activity.order')
-                                        : t(AXIS_LABEL_KEY[entry.track])}
-                                </span>
-                                {entry.from
-                                    ? t('orders.admin.activity.moved', {
-                                          from: entry.from,
-                                          to: entry.to,
-                                      })
-                                    : entry.to}
-                            </p>
-                            <p className="text-muted-foreground text-xs">
-                                <time dateTime={entry.at}>
-                                    {new Date(entry.at).toLocaleString(locale)}
-                                </time>
-                                {entry.source && (
-                                    <>
-                                        {' · '}
-                                        {t(
-                                            `orders.admin.change_sources.${entry.source}`,
+                <PagedList items={entries} pageKey="activity_page" bleed>
+                    {(rows) => (
+                        <ol className="border-border space-y-4 border-s ps-4">
+                            {rows.map((entry) => (
+                                <li key={entry.key}>
+                                    {/* A phone runs the words on after the chip, so a long change never leaves it alone on a line. */}
+                                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium max-sm:block">
+                                        <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium max-sm:me-1.5 max-sm:inline-block">
+                                            {entry.track === 'order'
+                                                ? t(
+                                                      'orders.admin.activity.order',
+                                                  )
+                                                : t(
+                                                      AXIS_LABEL_KEY[
+                                                          entry.track
+                                                      ],
+                                                  )}
+                                        </span>
+                                        {entry.from
+                                            ? t('orders.admin.activity.moved', {
+                                                  from: entry.from,
+                                                  to: entry.to,
+                                              })
+                                            : entry.to}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs">
+                                        <time dateTime={entry.at}>
+                                            {new Date(entry.at).toLocaleString(
+                                                locale,
+                                            )}
+                                        </time>
+                                        {entry.source && (
+                                            <>
+                                                {' · '}
+                                                {t(
+                                                    `orders.admin.change_sources.${entry.source}`,
+                                                )}
+                                            </>
                                         )}
-                                    </>
-                                )}
-                                {' · '}
-                                {entry.actor ??
-                                    t('orders.admin.history.system')}
-                            </p>
-                            {entry.reason && (
-                                <p className="mt-1 text-sm">
-                                    {t('orders.admin.history.reason', {
-                                        reason: entry.reason,
-                                    })}
-                                </p>
-                            )}
-                            {entry.note && (
-                                <p className="mt-1 text-sm">
-                                    {t('orders.admin.history.internal', {
-                                        note: entry.note,
-                                    })}
-                                </p>
-                            )}
-                        </li>
-                    ))}
-                </ol>
+                                        {' · '}
+                                        {entry.actor ??
+                                            t('orders.admin.history.system')}
+                                    </p>
+                                    {entry.reason && (
+                                        <p className="mt-1 text-sm">
+                                            {t('orders.admin.history.reason', {
+                                                reason: entry.reason,
+                                            })}
+                                        </p>
+                                    )}
+                                    {entry.note && (
+                                        <p className="mt-1 text-sm">
+                                            {t(
+                                                'orders.admin.history.internal',
+                                                {
+                                                    note: entry.note,
+                                                },
+                                            )}
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </PagedList>
             )}
         </SectionCard>
     );

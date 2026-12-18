@@ -8,6 +8,7 @@ import {
     Users,
 } from 'lucide-react';
 import { SimpleList } from '@/components/admin-dashboard/overview-blocks';
+import PagedList from '@/components/paged-list';
 import NativeSelect from '@/components/forms/native-select';
 import { formatDuration, timeAgo } from '@/components/learning/format';
 import PageContainer from '@/components/page-container';
@@ -204,9 +205,8 @@ export default function LearningAnalytics({ report, period, periods }: Props) {
                             <SectionCard
                                 title={t('learning.admin.analytics.partners')}
                             >
-                                <SimpleList
-                                    empty={t('learning.admin.analytics.empty')}
-                                    rows={report.partners.map(
+                                <PagedList
+                                    items={report.partners.map(
                                         (row, position) => ({
                                             key: `${row.number ?? row.name}-${position}`,
                                             primary: row.number
@@ -217,7 +217,18 @@ export default function LearningAnalytics({ report, period, periods }: Props) {
                                             extra: `${t('learning.admin.analytics.columns.last_active')}: ${timeAgo(row.last_active, locale)}`,
                                         }),
                                     )}
-                                />
+                                    pageKey="partners_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <SimpleList
+                                            empty={t(
+                                                'learning.admin.analytics.empty',
+                                            )}
+                                            rows={rows}
+                                        />
+                                    )}
+                                </PagedList>
                             </SectionCard>
                         </>
                     ) : null}
