@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
 
 /**
  * `php artisan websites:stranded-products` — products left on sale on a closed
- * website, and the website the partner runs in its place now (D81).
+ * website, and the website the partner runs in its place now (D83).
  *
  * A partner who closed a website and opened another started again with nothing,
  * and the closed website's products went on counting towards their publishing

@@ -142,7 +142,7 @@ class ManageWebhookEndpoint
         $endpoint->forceFill(['is_active' => false])->save();
 
         // What was waiting can no longer be sent: closed, not left retrying
-        // into a failure a person is asked about (D82).
+        // into a failure a person is asked about (D84).
         WebhookDelivery::query()
             ->where('website_id', $endpoint->website_id)
             ->whereIn('state', [WebhookDeliveryState::Pending->value, WebhookDeliveryState::Retrying->value])

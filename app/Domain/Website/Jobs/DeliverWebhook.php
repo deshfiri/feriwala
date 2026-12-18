@@ -44,7 +44,7 @@ class DeliverWebhook implements ShouldQueue
      * An attempt takes at most the ten-second timeout, twice when the previous
      * secret is tried too.
      *
-     * The key has a new name (D82): the old ones, left without an expiry by
+     * The key has a new name (D84): the old ones, left without an expiry by
      * killed workers before, are never looked at again.
      *
      * @return array<int, object>

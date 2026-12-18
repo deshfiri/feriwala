@@ -3276,7 +3276,7 @@ The Project Owner asked that the verification history show which verification wa
 - **The identity step is always "Identity Verification" to the applicant.** The group a document is chosen in (the first "any one" group) is called that on the form, in the review screens and in the history, whatever the builder named it ("Personal Information Verification" on live). The builder still shows the name typed there.
 - **No instructions under a file.** A file's label and its upload box say what it is, so the instructions written for a file are not shown on the form, for every requirement set and for rounds already begun. A typed answer keeps its hint, which says what to type, and an option keeps its own line. The builder offers instruction boxes for typed answers only; what was written for files stays stored, unshown.
 
-## D80 — A partner website stays connected, and puts itself right (2026-12-18) — **amends §16.4, §41 and P5-28**
+## D82 — A partner website stays connected, and puts itself right (2026-12-18) — **amends §16.4, §41 and P5-28**
 
 The Project Owner found partner websites' connections failing over time and staying failed. Six causes: health was judged from webhooks alone, so one slow answer read as degraded and a quiet store as failing for good; a delivery whose queued job was lost waited forever, and every later change to the same product was merged into it; a worker killed mid-delivery held its lock for good; a delivery given up on waited for a person; nothing ever sent a store everything again; and the daily pass took a website offline when the domain or hosting date on record ran out (12 months from connecting unless staff changed it), whether or not the shop was really unreachable.
 
@@ -3286,7 +3286,7 @@ The Project Owner found partner websites' connections failing over time and stay
 - **What did not arrive is put right without a person.** Every five minutes: a lost first delivery is queued again; a store missing catalogue updates is sent one refresh (it re-reads its catalogue, stock and site), at most hourly, and that refresh resolves those failures when it lands; a given-up order, payment or delivery update is sent again once the store is heard from, at most three times; a delivery waiting hours for its next attempt is tried at once when the store calls. Every day every store is sent a refresh, so nothing a lost delivery left behind lasts more than a day.
 - `websites:connections` (workflow `websites-connections`) reads how every website's connection stands and changes nothing.
 
-## D81 — A partner's products outlive the website they were on (2026-12-18) — **amends §8.1**
+## D83 — A partner's products outlive the website they were on (2026-12-18) — **amends §8.1**
 
 A partner closed a website and opened another. The new one started empty, and the 195 products still published on the closed one went on counting towards the publishing limit, so nothing could be published on the new one either.
 
@@ -3296,7 +3296,7 @@ A partner closed a website and opened another. The new one started empty, and th
 - **A product any shop since has had is left alone**, one the partner deleted there included: they have decided about it since. Nothing is changed or removed on either website.
 - For partners this already happened to, `websites:stranded-products` (workflow `websites-stranded-products`) lists each closed website with products left on sale, the website the partner runs in its place now, and how many of them it has never had. It changes nothing. `--apply --closed=…` (workflow `websites-stranded-products-apply`) puts back those of the closed websites named, after the list is read and approved; where time cannot tell which website is in its place, staff name it with `--to`.
 
-## D82 — A store keeps receiving updates, whatever changes around it (2026-12-18) — **amends D80, contract §7**
+## D84 — A store keeps receiving updates, whatever changes around it (2026-12-18) — **amends D82, contract §7**
 
 The owner's websites worked at first, then after one or two weeks their webhooks started failing. An investigation of Banij and of the storefront (version 1.4.8) found why. A store holds its webhook secret only as a value pasted into its settings, and a website receives no updates until it goes live, while one API call already showed it healthy: a missing or wrong secret stayed hidden for the first week or two, then every update was refused. Changing the secret broke a working store at once, because Banij never signed with the previous one. And since 1.3.1 a store reads an order back from Banij inside the order's update, within Banij's ten seconds; when that read is slow or refused the update is answered "try again" until it is given up.
 

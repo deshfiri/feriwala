@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * A store keeps receiving updates, whatever changes around it (D82).
+ * A store keeps receiving updates, whatever changes around it (D84).
  *
  * The causes found for webhooks failing one or two weeks after a store was
  * connected: a secret the store does not hold, a store that moved, a store

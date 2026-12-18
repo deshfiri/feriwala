@@ -206,7 +206,7 @@ class RecoverWebsiteConnections
     /**
      * A website whose address changed since its store was connected (its own
      * domain went live, say) has its webhook moved there, once a signed test
-     * there is acknowledged (D82); at most hourly, by {@see RepointWebhookEndpoint}.
+     * there is acknowledged (D84); at most hourly, by {@see RepointWebhookEndpoint}.
      */
     protected function followTheWebsite(Website $website): void
     {

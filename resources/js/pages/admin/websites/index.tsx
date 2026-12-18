@@ -28,7 +28,7 @@ import { create, index, show } from '@/routes/admin/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSummary } from '@/types/website';
 
-/** A website as this list shows it: with how its store is connected (D80). */
+/** A website as this list shows it: with how its store is connected (D82). */
 type WebsiteRow = WebsiteSummary & {
     connection: WebsiteConnectionState;
     last_heard_at: string | null;

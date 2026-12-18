@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Where a storefront is sent updates, and the secret they are signed with
- * (contract §7.2a, owner decision D82). Additive to v1.
+ * (contract §7.2a, owner decision D84). Additive to v1.
  *
  * A store that holds the wrong secret, or none, refuses every update. Asked
  * over its own signed connection, which only that store's credential can make,

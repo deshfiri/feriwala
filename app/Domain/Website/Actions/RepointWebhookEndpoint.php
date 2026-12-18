@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 
 /**
- * A store that moved keeps receiving updates (owner decision, D82).
+ * A store that moved keeps receiving updates (owner decision, D84).
  *
  * A store's address changes after it is connected: its own domain goes live,
  * the hosting sends every request to `www.`, a temporary address is retired.

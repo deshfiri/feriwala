@@ -71,7 +71,7 @@ class WebsiteConnectionStatus
         ." WHEN websites.status IN ('setup_pending', 'deposit_pending', 'development') THEN 'being_built'"
         ." WHEN websites.status = 'api_connection_pending' AND websites.api_connected_at IS NULL THEN 'being_built'"
         ." WHEN websites.status NOT IN ('api_connection_pending', 'active', 'low_wallet_balance', 'grace_period', 'domain_renewal_pending', 'hosting_renewal_pending', 'maintenance') THEN 'not_serving'"
-        // What only a person can put right, by name (D82), before a general 'failing'.
+        // What only a person can put right, by name (D84), before a general 'failing'.
         ." WHEN websites.connection_problem IN ('secret_mismatch', 'moved', 'not_found', 'blocked', 'store_read_back', 'address_refused', 'tls') THEN websites.connection_problem"
         ." WHEN websites.connection_health = 'failing' THEN 'failing'"
         ." WHEN (websites.id IN (SELECT website_id FROM website_domains WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_domains WHERE status = 'active'))"
