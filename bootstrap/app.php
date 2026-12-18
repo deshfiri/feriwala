@@ -64,7 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'catalog_per_page']);
 
         // Global, for web, storefront and mobile alike: every uploaded photo
         // is under 2 MB before any rule or store sees it (D66).

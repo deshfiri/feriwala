@@ -62,6 +62,15 @@ class CatalogController extends Controller
 
     public const PER_PAGE = 24;
 
+    /**
+     * Full rows at every width (owner, 2026-12-19): five to a row on a large
+     * screen take 25, and two, three or four to a row take 24. The browser
+     * says which in a cookie (or the address), so the first page fits too.
+     */
+    public const WIDE_PER_PAGE = 25;
+
+    public const PER_PAGE_COOKIE = 'catalog_per_page';
+
     /** @var array<int, string> */
     public const STOCK_FILTERS = ['in_stock', 'out_of_stock'];
 
@@ -170,7 +179,7 @@ class CatalogController extends Controller
             // Newest first: a product added today is the first one a Partner sees.
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate($this->perPage($request))
             ->withQueryString();
 
         $stockStates = $wholesaleAllowed ? $this->stockStates($products->getCollection(), $account) : [];
@@ -341,7 +350,7 @@ class CatalogController extends Controller
             // Newest first: a product added today is the first one a Partner sees.
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate(self::PER_PAGE)
+            ->paginate($this->perPage($request))
             ->withQueryString();
 
         $stockStates = $wholesale ? $this->stockStates($products->getCollection(), $account) : [];
@@ -782,5 +791,13 @@ class CatalogController extends Controller
             'minimum_selling_price' => $product->minimum_selling_price?->jsonSerialize(),
             'maximum_selling_price' => $product->maximum_selling_price?->jsonSerialize(),
         ];
+    }
+
+    /** The page size the browser asked for, when it is one of the two. */
+    protected function perPage(Request $request): int
+    {
+        $asked = (int) ($request->query('per_page') ?? $request->cookie(self::PER_PAGE_COOKIE) ?? self::PER_PAGE);
+
+        return in_array($asked, [self::PER_PAGE, self::WIDE_PER_PAGE], true) ? $asked : self::PER_PAGE;
     }
 }

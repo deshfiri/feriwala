@@ -275,11 +275,11 @@ describe('reading a website', function () {
         $others = Website::factory()->forAccount($theirs)->create();
 
         $this->actingAs($mine->owner)
-            ->get(route('websites.section', ['website' => $ours->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('websites.section', ['website' => $ours->public_id, 'section' => 'storefront-update']))
             ->assertOk();
 
         $this->actingAs($mine->owner)
-            ->get(route('websites.section', ['website' => $others->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('websites.section', ['website' => $others->public_id, 'section' => 'storefront-update']))
             ->assertNotFound();
     });
 
@@ -308,7 +308,7 @@ describe('reading a website', function () {
         ]);
 
         $response = $this->actingAs($account->owner)
-            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'domain-and-hosting']));
+            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'storefront-update']));
 
         $response->assertOk();
         $response->assertDontSee('Internal registrar');
@@ -347,7 +347,7 @@ describe('reading a website', function () {
             ->assertForbidden();
 
         $this->actingAs($account->owner)
-            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'store-connection']))
+            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
             ->assertForbidden();
     });
 });

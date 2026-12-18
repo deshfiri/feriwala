@@ -157,7 +157,7 @@ return [
         'active' => 'সক্রিয়',
         'low_wallet_balance' => 'ওয়ালেটে কম ব্যালেন্স',
         'grace_period' => 'অতিরিক্ত সময়সীমা',
-        'temporarily_disabled' => 'সাময়িকভাবে নিষ্ক্রিয়',
+        'temporarily_disabled' => 'নিষ্ক্রিয়',
         'package_expired' => 'প্যাকেজের মেয়াদ শেষ',
         'domain_renewal_pending' => 'ডোমেইন নবায়নের অপেক্ষায়',
         'hosting_renewal_pending' => 'হোস্টিং নবায়নের অপেক্ষায়',

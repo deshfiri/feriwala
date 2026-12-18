@@ -1,15 +1,10 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
-import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import StoreVersionCard, {
-    type StoreVersion,
-} from '@/components/store-version-card';
-import WebsiteDaysLeft from '@/components/website-days-left';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -17,49 +12,26 @@ import { Spinner } from '@/components/ui/spinner';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteController from '@/actions/App/Http/Controllers/Erp/WebsiteController';
-import { websiteChargeTone, websiteStatusTone } from '@/lib/website';
-import {
-    OVERVIEW_SECTIONS,
-    overviewUrl,
-    useSection,
-} from '@/lib/website-sections';
+import { websiteStatusTone } from '@/lib/website';
+import { OVERVIEW_SECTIONS, useSection } from '@/lib/website-sections';
 import { go as manageWebsiteGo } from '@/routes/websites';
-import type {
-    WebsiteDetail,
-    WebsiteTimeLeft,
-    WebsiteWallet,
-} from '@/types/website';
+import type { WebsiteDetail } from '@/types/website';
 
 type Props = {
     website: WebsiteDetail;
-    wallet: WebsiteWallet;
     can: { pay: boolean; manage: boolean };
-    /** How the shop is doing, in a few numbers. */
-    /** How long the domain and hosting still run. */
-    time_left?: WebsiteTimeLeft;
-    /** The storefront version it runs, and the newest it may take (D51). */
-    store_version?: StoreVersion;
 };
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
- * One of the account's storefronts (§16.2, §16.4, P5-8–P5-11, P5-15).
- *
- * Three parts, one shown at a time: how the shop is doing and what to do next,
- * how long its domain
- * and hosting run (and any bill), and opening or closing it. What Banij wrote about it
- * internally, who decided, and which registrar or host it sits on are not here
- * and never arrive in the props.
+ * One of the account's storefronts: its status (owner, 2026-12-19). Putting
+ * it into maintenance and back, and every move it has made. Its link to Banij,
+ * with the storefront version, is the Banij Link page. What Banij wrote about
+ * it internally, and who decided, never arrive in the props.
  */
-export default function WebsiteShow({
-    website,
-    wallet,
-    can,
-    time_left: timeLeft,
-    store_version: storeVersion,
-}: Props) {
+export default function WebsiteShow({ website, can }: Props) {
     const { t, locale } = useTranslation();
     const section = useSection(OVERVIEW_SECTIONS);
     const [maintenanceMessage, setMaintenanceMessage] = useState(
@@ -68,10 +40,6 @@ export default function WebsiteShow({
 
     const date = (value: string | null) =>
         value ? new Date(value).toLocaleDateString(locale) : '—';
-
-    const outstanding = website.charges.filter(
-        (charge) => charge.status === 'due',
-    );
 
     const inMaintenance = website.status === 'maintenance';
 
@@ -104,143 +72,8 @@ export default function WebsiteShow({
                     </Notice>
                 )}
 
-                {/* A newer storefront version, said on every page but its own. */}
-                {section !== 'status' &&
-                    storeVersion?.update_available &&
-                    storeVersion.newest &&
-                    !storeVersion.update?.is_open && (
-                        <Notice
-                            tone="info"
-                            title={t('store_updates.partner.available', {
-                                version: storeVersion.newest.version,
-                            })}
-                        >
-                            <Link
-                                href={overviewUrl(website.id, 'status')}
-                                className="font-medium underline underline-offset-4"
-                            >
-                                {t('store_updates.partner.title')}
-                            </Link>
-                        </Notice>
-                    )}
-
-                {section === 'billing' && (
-                    <>
-                        {timeLeft && (
-                            <SectionCard
-                                title={t('website.menu.billing')}
-                                description={t('website.allocation.renew_hint')}
-                            >
-                                <WebsiteDaysLeft left={timeLeft} />
-                            </SectionCard>
-                        )}
-
-                        {website.charges.length > 0 && (
-                            <SectionCard
-                                title={t('website.show.charges')}
-                                description={
-                                    wallet.available
-                                        ? t('website.show.wallet_available', {
-                                              amount: wallet.available
-                                                  .formatted,
-                                          })
-                                        : undefined
-                                }
-                            >
-                                <ul className="divide-border divide-y">
-                                    {website.charges.map((charge) => (
-                                        <li
-                                            key={charge.id}
-                                            className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                        >
-                                            <div className="min-w-0 space-y-1">
-                                                <div className="text-sm font-medium">
-                                                    {charge.type_label}
-                                                </div>
-                                                <StatusPill
-                                                    tone={websiteChargeTone(
-                                                        charge.status,
-                                                    )}
-                                                    label={charge.status_label}
-                                                />
-                                            </div>
-
-                                            <div className="flex items-center gap-3">
-                                                <MoneyAmount
-                                                    amount={charge.amount}
-                                                    direction="debit"
-                                                />
-
-                                                {can.pay &&
-                                                    charge.status === 'due' && (
-                                                        <Form
-                                                            {...WebsiteController.payCharge.form(
-                                                                {
-                                                                    website:
-                                                                        website.id,
-                                                                    charge: charge.id,
-                                                                },
-                                                            )}
-                                                            options={{
-                                                                preserveScroll: true,
-                                                            }}
-                                                        >
-                                                            {({
-                                                                processing,
-                                                                errors,
-                                                            }) => (
-                                                                <div className="space-y-1">
-                                                                    <Button
-                                                                        type="submit"
-                                                                        size="sm"
-                                                                        disabled={
-                                                                            processing
-                                                                        }
-                                                                    >
-                                                                        {processing && (
-                                                                            <Spinner />
-                                                                        )}
-                                                                        {t(
-                                                                            'website.show.pay',
-                                                                        )}
-                                                                    </Button>
-                                                                    <InputError
-                                                                        message={
-                                                                            errors.wallet ??
-                                                                            errors.charge
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                        </Form>
-                                                    )}
-                                            </div>
-                                        </li>
-                                    ))}
-                                </ul>
-
-                                {outstanding.length > 0 && (
-                                    <p className="text-muted-foreground mt-4 text-xs">
-                                        {t('website.index.outstanding', {
-                                            count: String(outstanding.length),
-                                        })}
-                                    </p>
-                                )}
-                            </SectionCard>
-                        )}
-                    </>
-                )}
-
                 {section === 'status' && (
                     <>
-                        {storeVersion && (
-                            <StoreVersionCard
-                                website={website.id}
-                                store={storeVersion}
-                                canManage={can.manage}
-                            />
-                        )}
-
                         {can.manage && (
                             <SectionCard
                                 title={t('website.show.maintenance_title')}

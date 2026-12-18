@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
@@ -189,20 +188,20 @@ class WebsiteController extends Controller
         $record = $this->websiteFor($request, $website);
         $person = $this->person($request);
 
-        // No overview any more (owner, 2026-12-19): the website opens on its
-        // products, or for somebody who may only look, on its plan.
+        // No overview or plan any more (owner, 2026-12-19): the website opens
+        // on its products, or for somebody who may only look, on its status.
         if ($request->route('section') === null) {
             return $person->can('manage', $record)
                 ? to_route('websites.products.index', $website)
-                : to_route('websites.section', ['website' => $website, 'section' => 'domain-and-hosting']);
+                : to_route('websites.section', ['website' => $website, 'section' => 'storefront-update']);
+        }
+
+        if ($request->route('section') === 'domain-and-hosting') {
+            return to_route('websites.section', ['website' => $website, 'section' => 'storefront-update']);
         }
 
         return Inertia::render('websites/show', [
             'website' => $this->overview->detail($record),
-            'time_left' => $this->overview->timeLeft($record, $this->overview->allocationOf($record)),
-            'wallet' => $this->walletFigures($record->businessAccount),
-            // The storefront version it runs, and the newest it may take (D51).
-            'store_version' => app(StoreUpdateView::class)->forWebsite($record),
             'can' => [
                 'pay' => $person->can('pay', $record),
                 'manage' => $person->can('manage', $record),

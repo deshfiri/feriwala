@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Concerns\ResolvesWebsiteForStaff;
 use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\TestWebhookEndpoint;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
@@ -62,11 +63,23 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
     {
         $managesIntegration = $request->user()?->can('manageIntegration', $website) ?? false;
 
+        $administers = $request->user()?->can('administer', $website) ?? false;
+
         return [
+            // Staff see the record as staff (D83): the domain's verification token.
+            'website' => $this->overview->detail($website, forStaff: true),
             'connection' => app(WebsiteConnectionStatus::class)->of($website),
-            'can' => ['manage_integration' => $managesIntegration],
+            'can' => [
+                'manage_integration' => $managesIntegration,
+                // The store's address and domain verification, on this one page.
+                'administer' => $administers,
+                'edit_details' => $administers && $website->status !== WebsiteStatus::Closed,
+            ],
+            // Keys, webhook and setup, once on this page (owner, 2026-12-19).
+            'store_keys' => app(WebsiteController::class)->storeKeys($request, $website),
             // As on the website's own page: its keys, for those who may manage them.
-            ...($managesIntegration ? [] : ['credentials' => null]),
+            // Nor the webhook, to staff who may not manage it.
+            ...($managesIntegration ? [] : ['credentials' => null, 'webhook' => null]),
         ];
     }
 }

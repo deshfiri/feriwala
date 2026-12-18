@@ -115,6 +115,14 @@ describe('the unified Products page', function () {
                 ->where('products.data.1.partner_selling', null));
     });
 
+    it('fills whole rows: 25 a page where five share a row, 24 otherwise, and nothing else', function () {
+        $page = fn ($request) => $request->get(route('catalog.index'))->viewData('page')['props']['products']['per_page'];
+
+        expect($page($this->actingAs($this->account->owner)))->toBe(24)
+            ->and($page($this->actingAs($this->account->owner)->withUnencryptedCookie('catalog_per_page', '25')))->toBe(25)
+            ->and($page($this->actingAs($this->account->owner)->withUnencryptedCookie('catalog_per_page', '500')))->toBe(24);
+    });
+
     it('marks a bought product so Products does not offer it again, and My Products lists only bought ones', function () {
         websiteTestPurchase($this->account, $this->both);
 

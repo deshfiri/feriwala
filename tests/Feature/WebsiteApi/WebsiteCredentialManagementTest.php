@@ -61,12 +61,12 @@ it('issues a credential with the chosen scopes and answers with the secret once'
     expect(json_encode(session()->all()))->not->toContain($credential->secret);
 
     $admin = $this->actingAs($this->superAdmin)
-        ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']));
+        ->get(route('admin.websites.integration.show', $this->website->public_id));
 
     $admin->assertOk();
 
     expect(json_encode($admin->viewData('page')))->not->toContain($credential->secret)
-        ->and($admin->viewData('page')['props']['credentials'][0]['key_id'])->toBe($credential->key_id);
+        ->and($admin->viewData('page')['props']['store_keys']['credentials'][0]['key_id'])->toBe($credential->key_id);
 
     $owner = $this->actingAs($this->account->owner)
         ->get(route('websites.integration.show', $this->website->public_id));
@@ -196,13 +196,12 @@ it('withholds the credential panel from staff who may administer the website but
     storefrontCredential($this->website);
 
     $page = $this->actingAs(testPlatformStaff(PlatformRole::Admin))
-        ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']));
+        ->get(route('admin.websites.integration.show', $this->website->public_id));
 
     $page->assertOk();
 
     expect($page->viewData('page')['props']['can']['manage_integration'])->toBeFalse()
-        ->and($page->viewData('page')['props']['credentials'])->toBe([])
-        ->and($page->viewData('page')['props']['storefront_connection'])->toBeNull();
+        ->and($page->viewData('page')['props']['store_keys'])->toBeNull();
 });
 
 it('will not reach another website\'s credential through this website\'s address', function () {
