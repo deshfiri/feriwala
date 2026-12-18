@@ -5,14 +5,10 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Wallet\DepositGuard;
-use App\Domain\Website\Enums\WebsiteServiceStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Enums\WebsiteStatusReason;
 use App\Domain\Website\Models\Website;
-use App\Domain\Website\Models\WebsiteDomain;
-use App\Domain\Website\Models\WebsiteHosting;
-use App\Notifications\Website\WebsiteRenewalDue;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,21 +21,18 @@ use Illuminate\Database\Eloquent\Collection;
  * of them are dates passing while nobody is looking, so something has to come
  * round and ask.
  *
- * Four questions per website, in this order, because each depends on the last:
+ * Two questions per website, in this order, because the second depends on
+ * the first:
  *
  *   1. **Is the package still entitling one?** If not the website enters its
  *      grace period, and when that runs out, package expired. §24.3 is explicit
  *      that a lapse is a grace period rather than a severed shop.
  *   2. **Does the wallet still hold what was agreed?** A shortfall flags the
  *      website; meeting it again clears the flag.
- *   3. **Has a domain or hosting term run out?** The website stays online and
- *      is flagged as waiting on its renewal until staff enter the new date, and
- *      staff are told (owner decision, 2026-12-18). The dates are Banij's own
- *      record, and a record not kept up to date used to take working shops
- *      offline.
- *   4. **Is one falling due?** The website says so, and the partner is told —
- *      once per reminder stage, not once per day for a month. Staff are told
- *      at 14, 7 and 1 days.
+ *
+ * Domain and hosting dates are no longer asked about (owner, 2026-12-19, D88):
+ * they are the partner's own third-party services. A website still waiting on
+ * a renewal from before is let go live again.
  *
  * What brings a website back runs every few minutes as well
  * ({@see restoreReady()}), so a shop held back because its account could not
@@ -55,14 +48,10 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class SweepWebsiteLifecycle
 {
-    /** Staff are told of a term falling due from this many days out (14, 7, 1). */
-    public const STAFF_REMINDER_DAYS = 14;
-
     public function __construct(
         protected Entitlements $entitlements,
         protected DepositGuard $guard,
         protected MoveWebsiteStatus $move,
-        protected NotifyStaffAboutWebsite $staff,
     ) {}
 
     /**
@@ -143,7 +132,33 @@ class SweepWebsiteLifecycle
         }
 
         $this->comeBack($website, $counts);
-        $this->checkTheTerms($website, $counts, $now);
+        $this->releaseRenewalHolds($website, $counts);
+    }
+
+    /**
+     * Domains and hosting are the partner's own third-party services, not
+     * Banij's (owner, 2026-12-19): their dates no longer move a website. One
+     * still waiting on a renewal from before is simply live again.
+     *
+     * @param  array{grace: int, expired: int, restored: int, low_balance: int, renewals: int, disabled: int, reminders: int}  $counts
+     */
+    protected function releaseRenewalHolds(Website $website, array &$counts): void
+    {
+        if (! in_array($website->status, [WebsiteStatus::DomainRenewalPending, WebsiteStatus::HostingRenewalPending], true)) {
+            return;
+        }
+
+        $this->move->handle(
+            $website,
+            WebsiteStatus::Active,
+            WebsiteStatusChangeSource::Scheduler,
+            new StatusChange(
+                reason: WebsiteStatusReason::SwitchedBackOn->value,
+                publicNote: WebsiteStatusReason::SwitchedBackOn->note(),
+            ),
+        );
+
+        $counts['restored']++;
     }
 
     /**
@@ -155,14 +170,8 @@ class SweepWebsiteLifecycle
      */
     protected function comeBack(Website $website, array &$counts): void
     {
-        $was = $website->status;
-
         $this->restore($website, $counts);
         $this->checkTheWallet($website, $counts);
-
-        if ($was !== WebsiteStatus::Active && $website->status === WebsiteStatus::Active) {
-            $this->flagEndedTerms($website);
-        }
     }
 
     /**
@@ -266,167 +275,5 @@ class SweepWebsiteLifecycle
 
             $counts['restored']++;
         }
-    }
-
-    /**
-     * Domains and hosting terms: expired, or falling due (§41, P5-11).
-     *
-     * @param  array{grace: int, expired: int, restored: int, low_balance: int, renewals: int, disabled: int, reminders: int}  $counts
-     */
-    protected function checkTheTerms(Website $website, array &$counts, CarbonImmutable $now): void
-    {
-        /** @var Collection<int, WebsiteDomain> $domains */
-        $domains = $website->domains()->where('status', WebsiteServiceStatus::Active->value)->get();
-
-        /** @var Collection<int, WebsiteHosting> $hostings */
-        $hostings = $website->hostings()->where('status', WebsiteServiceStatus::Active->value)->get();
-
-        foreach ($domains as $domain) {
-            $this->checkOneTerm(
-                $website, $domain, 'domain', WebsiteStatus::DomainRenewalPending, $counts, $now,
-            );
-        }
-
-        foreach ($hostings as $hosting) {
-            $this->checkOneTerm(
-                $website, $hosting, 'hosting', WebsiteStatus::HostingRenewalPending, $counts, $now,
-            );
-        }
-    }
-
-    /**
-     * Flag a website whose domain or hosting term has ended; for a website an
-     * ended term took offline before 2026-12-18, just switched back on.
-     */
-    public function flagEndedTerms(Website $website): void
-    {
-        $counts = [
-            'grace' => 0, 'expired' => 0, 'restored' => 0,
-            'low_balance' => 0, 'renewals' => 0, 'disabled' => 0, 'reminders' => 0,
-        ];
-
-        $this->flagEnded($website, 'domain', WebsiteStatus::DomainRenewalPending, $counts);
-        $this->flagEnded($website, 'hosting', WebsiteStatus::HostingRenewalPending, $counts);
-    }
-
-    /**
-     * A website with a term that has ended and nothing in its place is flagged
-     * until the new date is entered. Only an active website: one already
-     * flagged, or held back for another reason, keeps what it has.
-     *
-     * @param  array{grace: int, expired: int, restored: int, low_balance: int, renewals: int, disabled: int, reminders: int}  $counts
-     */
-    protected function flagEnded(Website $website, string $kind, WebsiteStatus $pending, array &$counts): void
-    {
-        if ($website->status !== WebsiteStatus::Active) {
-            return;
-        }
-
-        $services = $kind === 'domain' ? $website->domains() : $website->hostings();
-        $ended = (clone $services)->where('status', WebsiteServiceStatus::Expired->value)->exists()
-            && ! (clone $services)->where('status', WebsiteServiceStatus::Active->value)->exists();
-
-        if (! $ended) {
-            return;
-        }
-
-        $reason = WebsiteStatusReason::from($kind.'_ended');
-
-        $this->move->handle(
-            $website,
-            $pending,
-            WebsiteStatusChangeSource::Scheduler,
-            new StatusChange(reason: $reason->value, publicNote: $reason->note()),
-        );
-
-        $counts['renewals']++;
-    }
-
-    /**
-     * @param  array{grace: int, expired: int, restored: int, low_balance: int, renewals: int, disabled: int, reminders: int}  $counts
-     */
-    protected function checkOneTerm(
-        Website $website,
-        WebsiteDomain|WebsiteHosting $service,
-        string $kind,
-        WebsiteStatus $pending,
-        array &$counts,
-        CarbonImmutable $now,
-    ): void {
-        $days = $service->daysRemaining($now);
-
-        if ($days === null) {
-            return;
-        }
-
-        if ($days < 0) {
-            // Ended, and the website keeps serving, flagged until staff enter
-            // the new date, which puts the term back to active.
-            $service->forceFill(['status' => WebsiteServiceStatus::Expired])->save();
-
-            $this->flagEnded($website, $kind, $pending, $counts);
-            $this->staff->handle($website, NotifyStaffAboutWebsite::TERM_ENDED, ['service' => $kind]);
-
-            return;
-        }
-
-        $stage = $this->reminderStage($days);
-
-        if ($stage === null) {
-            return;
-        }
-
-        if ($website->status === WebsiteStatus::Active) {
-            $this->move->handle(
-                $website,
-                $pending,
-                WebsiteStatusChangeSource::Scheduler,
-                new StatusChange(
-                    reason: WebsiteStatusReason::from($kind.'_renewal_due')->value,
-                    publicNote: WebsiteStatusReason::from($kind.'_renewal_due')->note(),
-                ),
-            );
-
-            $counts['renewals']++;
-        }
-
-        // Once per stage. The sweep runs daily; a partner should hear about a
-        // renewal four times, not thirty.
-        if ($service->reminder_stage !== null && $service->reminder_stage <= $stage) {
-            return;
-        }
-
-        $service->forceFill(['reminder_stage' => $stage, 'reminded_at' => $now])->save();
-
-        if ($stage <= self::STAFF_REMINDER_DAYS) {
-            $this->staff->handle($website, NotifyStaffAboutWebsite::TERM_DUE, ['service' => $kind, 'days' => $days]);
-        }
-
-        $website->businessAccount->owner?->notify(new WebsiteRenewalDue(
-            website: $website->name,
-            websiteId: $website->public_id,
-            service: $kind,
-            expiresAt: $service->expires_at?->toDateString(),
-            daysRemaining: $days,
-        ));
-
-        $counts['reminders']++;
-    }
-
-    /**
-     * Which warning this many days out belongs to, if any.
-     *
-     * The smallest configured threshold the remaining days still fit inside, so
-     * a website swept for the first time a week before expiry gets the seven-day
-     * warning rather than the thirty-day one it has already missed.
-     */
-    protected function reminderStage(int $days): ?int
-    {
-        /** @var array<int, int> $stages */
-        $stages = config('website.renewal_reminder_days', [30, 14, 7, 1]);
-
-        $applicable = array_values(array_filter($stages, fn (int $stage) => $days <= $stage));
-
-        return $applicable === [] ? null : min($applicable);
     }
 }

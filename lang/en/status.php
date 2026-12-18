@@ -167,7 +167,7 @@ return [
         'active' => 'Active',
         'low_wallet_balance' => 'Low wallet balance',
         'grace_period' => 'Grace period',
-        'temporarily_disabled' => 'Temporarily disabled',
+        'temporarily_disabled' => 'Inactive',
         'package_expired' => 'Package expired',
         'domain_renewal_pending' => 'Domain renewal pending',
         'hosting_renewal_pending' => 'Hosting renewal pending',

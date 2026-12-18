@@ -3344,3 +3344,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Archive.** A sent notification can be archived: it leaves every bell it reached. Emails and SMS already sent stay sent. Only a draft or a scheduled one can be deleted.
 - **What it reports.** The details page shows each channel's sent, skipped and failed counts, and lists who was not reached and why, ten a page.
 - Partner updates sent before this keep their history as partner announcements. Reading needs `notification.view`; writing, publishing and archiving need `notification.create`.
+
+## D88 — A website is its Banij Link and its status; domain and hosting are the partner's own (2026-12-19) — **amends §16.4 and §41**
+
+**Decided by the Project Owner on 2026-12-19:** "we are not related to the domain hosting thing", "only the store keys, connections and website status", "blend everything into one", with these choices: staff move a website to Active, Inactive, Suspended or Maintenance only; Banij stops moving websites because of domain or hosting dates; the menu is two parts on both sides, named for the link to the Banij hub.
+
+- **Two parts, both sides.** *Banij Link*: how the storefront is linked to the Banij hub. For staff this is one page with the connection's health, setting the store up, its keys and webhook, the store's address and domain verification, and what was sent. For a partner it is the link and the storefront version. *Store status*: the status, its history and (staff) deleting. The overview, *Website plan* (domain, hosting, days left, charges) and the separate store-keys page are gone; their old addresses lead to the Banij Link (or, for those who may not manage it, the status).
+- **Staff choose from four statuses:** Active, Inactive (the former *Temporarily disabled*), Suspended and Maintenance, as far as the status map allows from where the website stands. The server refuses any other move. Setup steps still happen by themselves (charges settled → In development); deleting keeps its own card.
+- **No domain or hosting clock.** The daily sweep no longer looks at domain or hosting dates, sends no renewal reminders and never moves a website to *Domain renewal pending* or *Hosting renewal pending*; a website still in either is let go live again on its next sweep. Package expiry and the wallet balance keep working as before. The records themselves are kept.
+- **No banner** (owner, 2026-12-19): the slider replaces it; the storefront API sends `branding.banner_url` and `banner_link_url` as `null` (keys kept in v1).

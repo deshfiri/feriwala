@@ -16,7 +16,7 @@ export const SETTINGS_SECTIONS = [
 
 /** The parts of a website's own page, one shown at a time. */
 /** No overview any more (owner, 2026-12-19): the page itself sends on. */
-export const OVERVIEW_SECTIONS = ['billing', 'status'] as const;
+export const OVERVIEW_SECTIONS = ['status'] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
@@ -26,7 +26,6 @@ export type OverviewSection = (typeof OVERVIEW_SECTIONS)[number];
  * (`/websites/{website}/domain-and-hosting`); the overview is the page itself.
  */
 export const OVERVIEW_SLUGS: Record<OverviewSection, string> = {
-    billing: 'domain-and-hosting',
     status: 'storefront-update',
 };
 
@@ -68,14 +67,12 @@ export function settingsUrl(
  * (`/admin/websites/{website}/{part}`), beside the partner's own pages they
  * share. The overview is the page itself.
  */
-export const ADMIN_SECTIONS = ['billing', 'setup', 'history'] as const;
+export const ADMIN_SECTIONS = ['history'] as const;
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
 /** The word each part of the staff page has in its address. */
 export const ADMIN_SLUGS: Record<AdminSection, string> = {
-    billing: 'domain-and-hosting',
-    setup: 'store-connection',
     history: 'status-and-history',
 };
 
@@ -88,7 +85,7 @@ export function useAdminSection(): AdminSection {
     return (
         (Object.entries(ADMIN_SLUGS).find(([, slug]) => slug === last)?.[0] as
             | AdminSection
-            | undefined) ?? 'setup'
+            | undefined) ?? 'history'
     );
 }
 

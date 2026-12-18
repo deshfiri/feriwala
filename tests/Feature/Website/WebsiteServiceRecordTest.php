@@ -91,7 +91,7 @@ it('shows the domain and hosting staff recorded on the partner\'s request, with 
     expect($response->getContent())->not->toContain('Namecheap')->not->toContain('Hostinger');
 
     $this->actingAs($this->account->owner)
-        ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'domain-and-hosting']))
+        ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'storefront-update']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('website.domains.0.registered_at', '2026-10-12T10:00:00+06:00')
             ->where('website.hostings.0.started_at', '2026-10-12T10:00:00+06:00')

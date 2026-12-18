@@ -181,7 +181,7 @@ describe('deleting a website', function () {
         $website = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Gone From Panel']);
 
         $this->actingAs($this->account->owner)
-            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'storefront-update']))
             ->assertOk();
 
         $this->actingAs($this->staff)->delete(route('admin.websites.destroy', $website->public_id), [
@@ -197,7 +197,7 @@ describe('deleting a website', function () {
             ->and(collect($props['allocations'])->pluck('website')->filter()->all())->toBe([]);
 
         $this->actingAs($this->account->owner)
-            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('websites.section', ['website' => $website->public_id, 'section' => 'storefront-update']))
             ->assertNotFound();
     });
 

@@ -137,62 +137,29 @@ function website(overrides: Partial<WebsiteDetail> = {}): WebsiteDetail {
     };
 }
 
-const wallet = { available: money('10000.00'), currency: 'BDT' };
-
 beforeEach(() => {
     section = '';
 });
 
 describe('a partner’s own website', () => {
-    it('has no overview: the page itself is its plan, with no figures or to-do list', () => {
-        render(
-            <WebsiteShow
-                website={website({ unread_messages: 2 })}
-                wallet={wallet}
-                can={{ pay: true, manage: true }}
-            />,
-        );
-
-        expect(
-            screen.getAllByText('website.menu.billing').length,
-        ).toBeGreaterThan(0);
-        expect(screen.queryByText('website.home.todo_go')).toBeNull();
-        expect(screen.queryByText('website.home.unread')).toBeNull();
-    });
-
-    it('lists its bills, and its history, each on their own part', () => {
-        section = 'billing';
-        const { unmount } = render(
-            <WebsiteShow
-                website={website()}
-                wallet={wallet}
-                can={{ pay: true, manage: true }}
-            />,
-        );
-
-        expect(screen.getByText('Website setup')).toBeInTheDocument();
-        expect(screen.getByText('৳5000.00')).toBeInTheDocument();
-        expect(screen.queryByText('website.home.tasks')).toBeNull();
-        unmount();
-
-        section = 'status';
+    it("is the store's status only: no overview and no plan (owner, 2026-12-19)", () => {
         render(
             <WebsiteShow
                 website={website()}
-                wallet={wallet}
                 can={{ pay: true, manage: true }}
             />,
         );
 
-        // Once as the status, once in the history.
+        // Once as the status, once in the history; no bills, no days left.
         expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+        expect(screen.queryByText('Website setup')).toBeNull();
+        expect(screen.queryByText('website.home.todo_go')).toBeNull();
     });
 
     it('shows somebody who may not change the shop no way to change it', () => {
         render(
             <WebsiteShow
                 website={website()}
-                wallet={wallet}
                 can={{ pay: false, manage: false }}
             />,
         );
@@ -202,36 +169,6 @@ describe('a partner’s own website', () => {
         expect(
             screen.queryByRole('link', { name: 'website.menu.products' }),
         ).toBeNull();
-    });
-
-    it('offers to pay an outstanding charge, and nothing to somebody who may not', () => {
-        section = 'billing';
-
-        const { unmount } = render(
-            <WebsiteShow
-                website={website()}
-                wallet={wallet}
-                can={{ pay: true, manage: false }}
-            />,
-        );
-
-        expect(
-            screen.getByRole('button', { name: 'website.show.pay' }),
-        ).toBeInTheDocument();
-
-        unmount();
-
-        render(
-            <WebsiteShow
-                website={website()}
-                wallet={wallet}
-                can={{ pay: false, manage: false }}
-            />,
-        );
-
-        expect(
-            screen.queryByRole('button', { name: 'website.show.pay' }),
-        ).not.toBeInTheDocument();
     });
 
     it('shows a suspended shop the reason it is down', () => {
@@ -249,7 +186,6 @@ describe('a partner’s own website', () => {
                         maintenance_message: null,
                     },
                 })}
-                wallet={wallet}
                 can={{ pay: true, manage: true }}
             />,
         );
@@ -265,7 +201,6 @@ describe('a partner’s own website', () => {
         const { unmount } = render(
             <WebsiteShow
                 website={website({ status: 'active', status_label: 'Active' })}
-                wallet={wallet}
                 can={{ pay: true, manage: true }}
             />,
         );
@@ -282,7 +217,6 @@ describe('a partner’s own website', () => {
                     status: 'maintenance',
                     status_label: 'Maintenance',
                 })}
-                wallet={wallet}
                 can={{ pay: true, manage: true }}
             />,
         );
@@ -292,37 +226,5 @@ describe('a partner’s own website', () => {
                 name: 'website.show.maintenance_off',
             }),
         ).toBeInTheDocument();
-    });
-
-    it('shows only how long the domain and hosting have left, and no way to renew them', () => {
-        section = 'billing';
-
-        render(
-            <WebsiteShow
-                website={website({ charges: [] })}
-                wallet={wallet}
-                can={{ pay: true, manage: true }}
-                time_left={{
-                    domain: {
-                        expires_at: '2027-09-01T00:00:00+06:00',
-                        days_remaining: 350,
-                    },
-                    hosting: null,
-                }}
-            />,
-        );
-
-        expect(
-            screen.getByText('website.allocation.days_left'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText('website.allocation.renew_by'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText('website.allocation.no_date'),
-        ).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: /renew/ })).toBeNull();
-        // Nothing owed: no bills either.
-        expect(screen.queryByText('website.show.charges')).toBeNull();
     });
 });
