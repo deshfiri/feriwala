@@ -1,5 +1,11 @@
-import { Head, usePoll } from '@inertiajs/react';
+import { Head, router, usePoll } from '@inertiajs/react';
 import { Activity, AlarmClock, Inbox, XCircle } from 'lucide-react';
+import {
+    destroy,
+    destroyAll,
+    retry,
+} from '@/actions/App/Http/Controllers/Admin/SystemHealthController';
+import ConfirmButton from '@/components/confirm/confirm-button';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -23,7 +29,9 @@ type Props = {
         waiting: number;
         failed_last_hour: number;
         failed_last_day: number;
+        failed_total: number;
         failed_recent: {
+            id: string;
             failed_at: string;
             job: string;
             queue: string;
@@ -36,6 +44,7 @@ type Props = {
         failed_alert: number;
         worker_quiet_minutes: number;
         fallback: boolean;
+        failed_keep_days: number;
     };
 };
 
@@ -204,7 +213,39 @@ export default function SystemHealth({ health, limits }: Props) {
                     </table>
                 </SectionCard>
 
-                <SectionCard title={t('health.failed.title')}>
+                <SectionCard
+                    title={t('health.failed.title')}
+                    actions={
+                        health.failed_total > 0 ? (
+                            <ConfirmButton
+                                variant="outline"
+                                size="sm"
+                                confirm={{
+                                    title: t(
+                                        'health.failed.remove_all_confirm',
+                                        {
+                                            count: health.failed_total,
+                                        },
+                                    ),
+                                    description: `${t('health.failed.remove_all_hint')} ${t('health.failed.kept', { days: limits.failed_keep_days })}`,
+                                    confirmLabel: t('health.failed.remove'),
+                                }}
+                                onClick={() =>
+                                    router.delete(destroyAll().url, {
+                                        data: { shown_at: health.checked_at },
+                                        preserveScroll: true,
+                                    })
+                                }
+                            >
+                                {t('health.failed.remove_all', {
+                                    count: health.failed_total.toLocaleString(
+                                        locale,
+                                    ),
+                                })}
+                            </ConfirmButton>
+                        ) : undefined
+                    }
+                >
                     {health.failed_recent.length === 0 ? (
                         <EmptyState title={t('health.failed.empty')} />
                     ) : (
@@ -221,15 +262,20 @@ export default function SystemHealth({ health, limits }: Props) {
                                         <th className="py-2 pr-4 font-medium">
                                             {t('health.failed.queue')}
                                         </th>
-                                        <th className="py-2 font-medium">
+                                        <th className="py-2 pr-4 font-medium">
                                             {t('health.failed.error')}
+                                        </th>
+                                        <th className="py-2 text-right font-medium">
+                                            <span className="sr-only">
+                                                {t('health.failed.actions')}
+                                            </span>
                                         </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {health.failed_recent.map((job, row) => (
+                                    {health.failed_recent.map((job) => (
                                         <tr
-                                            key={`${job.failed_at}-${row}`}
+                                            key={job.id}
                                             className="border-t align-top"
                                         >
                                             <td className="py-2 pr-4 whitespace-nowrap">
@@ -241,8 +287,70 @@ export default function SystemHealth({ health, limits }: Props) {
                                             <td className="py-2 pr-4 font-mono">
                                                 {job.queue}
                                             </td>
-                                            <td className="text-muted-foreground py-2 break-all">
+                                            <td className="text-muted-foreground py-2 pr-4 break-all">
                                                 {job.error}
+                                            </td>
+                                            <td className="py-1.5 text-right whitespace-nowrap">
+                                                <div className="flex justify-end gap-2">
+                                                    <ConfirmButton
+                                                        variant="outline"
+                                                        size="sm"
+                                                        confirm={{
+                                                            title: t(
+                                                                'health.failed.retry_confirm',
+                                                            ),
+                                                            description: t(
+                                                                'health.failed.retry_hint',
+                                                            ),
+                                                            confirmLabel: t(
+                                                                'health.failed.retry',
+                                                            ),
+                                                            destructive: false,
+                                                        }}
+                                                        onClick={() =>
+                                                            router.post(
+                                                                retry(job.id)
+                                                                    .url,
+                                                                {},
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {t(
+                                                            'health.failed.retry',
+                                                        )}
+                                                    </ConfirmButton>
+                                                    <ConfirmButton
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        confirm={{
+                                                            title: t(
+                                                                'health.failed.remove_confirm',
+                                                            ),
+                                                            description: t(
+                                                                'health.failed.remove_hint',
+                                                            ),
+                                                            confirmLabel: t(
+                                                                'health.failed.remove',
+                                                            ),
+                                                        }}
+                                                        onClick={() =>
+                                                            router.delete(
+                                                                destroy(job.id)
+                                                                    .url,
+                                                                {
+                                                                    preserveScroll: true,
+                                                                },
+                                                            )
+                                                        }
+                                                    >
+                                                        {t(
+                                                            'health.failed.remove',
+                                                        )}
+                                                    </ConfirmButton>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
