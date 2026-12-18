@@ -12,6 +12,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
+use App\Notifications\Website\WebsiteNeedsAttention;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
@@ -190,9 +191,10 @@ class RecentNotifications
 
             'account.suspended' => route('onboarding.status'),
 
-            // A partner website that needs a person: its admin page, for those who may see it.
+            // A partner website that needs a person: the part of its admin page
+            // where it is put right, for those who may see it.
             'website.needs_attention' => is_string($data['website_id'] ?? null) && ($user?->can('website.view') ?? false)
-                ? route('admin.websites.show', $data['website_id'])
+                ? WebsiteNeedsAttention::whereToGo($data['website_id'], (string) ($data['reason'] ?? ''))
                 : null,
 
             /*

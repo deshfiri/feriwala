@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\StoreUpdateController;
 use App\Http\Controllers\Admin\WebsiteConnectionController as AdminWebsiteConnectionController;
 use App\Http\Controllers\Admin\WebsiteContactMessageController as AdminWebsiteContactMessageController;
 use App\Http\Controllers\Admin\WebsiteController as AdminWebsiteController;
+use App\Http\Controllers\Admin\WebsiteCouponController as AdminWebsiteCouponController;
 use App\Http\Controllers\Admin\WebsiteCredentialController as AdminWebsiteCredentialController;
 use App\Http\Controllers\Admin\WebsiteHomeController as AdminWebsiteHomeController;
+use App\Http\Controllers\Admin\WebsiteIntegrationController as AdminWebsiteIntegrationController;
 use App\Http\Controllers\Admin\WebsiteMarketingController as AdminWebsiteMarketingController;
 use App\Http\Controllers\Admin\WebsiteProductController as AdminWebsiteProductController;
 use App\Http\Controllers\Admin\WebsiteSettingsController as AdminWebsiteSettingsController;
@@ -46,6 +48,10 @@ Route::post('websites', [AdminWebsiteController::class, 'store'])
     ->name('websites.store');
 Route::get('websites/{website}', [AdminWebsiteController::class, 'show'])
     ->name('websites.show');
+// Each part of the website's page at its own address, as on the partner's side (D68).
+Route::get('websites/{website}/{section}', [AdminWebsiteController::class, 'show'])
+    ->whereIn('section', array_keys(WebsiteSections::ADMIN))
+    ->name('websites.section');
 Route::delete('websites/{website}', [AdminWebsiteController::class, 'destroy'])
     ->name('websites.destroy');
 Route::post('websites/{website}/status', [AdminWebsiteController::class, 'updateStatus'])
@@ -193,6 +199,30 @@ Route::patch('websites/{website}/messages/{message}', [AdminWebsiteContactMessag
     ->name('websites.messages.update');
 Route::delete('websites/{website}/messages/{message}', [AdminWebsiteContactMessageController::class, 'destroy'])
     ->name('websites.messages.destroy');
+
+/*
+ * The partner's own coupons and connection screens, for staff (2026-12-18):
+ * every delivery and why one failed, "Send again" and "Sync now". The
+ * partner's controllers, subclassed (see ResolvesWebsiteForStaff).
+ */
+Route::get('websites/{website}/coupons', [AdminWebsiteCouponController::class, 'index'])
+    ->name('websites.coupons.index');
+Route::get('websites/{website}/coupons/products', [AdminWebsiteCouponController::class, 'products'])
+    ->name('websites.coupons.products');
+Route::post('websites/{website}/coupons', [AdminWebsiteCouponController::class, 'store'])
+    ->name('websites.coupons.store');
+Route::put('websites/{website}/coupons/{coupon}', [AdminWebsiteCouponController::class, 'update'])
+    ->name('websites.coupons.update');
+Route::patch('websites/{website}/coupons/{coupon}', [AdminWebsiteCouponController::class, 'toggle'])
+    ->name('websites.coupons.toggle');
+Route::delete('websites/{website}/coupons/{coupon}', [AdminWebsiteCouponController::class, 'destroy'])
+    ->name('websites.coupons.destroy');
+Route::get('websites/{website}/integration', [AdminWebsiteIntegrationController::class, 'show'])
+    ->name('websites.integration.show');
+Route::post('websites/{website}/deliveries/{delivery}/retry', [AdminWebsiteIntegrationController::class, 'retryDelivery'])
+    ->name('websites.deliveries.retry');
+Route::post('websites/{website}/sync', [AdminWebsiteIntegrationController::class, 'syncNow'])
+    ->name('websites.sync.store');
 
 // Marketing & Tracking Integrations: Google, Meta and TikTok for this storefront.
 Route::get('websites/{website}/marketing', [AdminWebsiteMarketingController::class, 'index'])

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Website\Actions\ManageWebsiteCoupons;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
@@ -26,7 +27,7 @@ use Inertia\Response;
  */
 class WebsiteCouponController extends Controller
 {
-    use ResolvesBusinessAccount;
+    use ResolvesBusinessAccount, ScopesWebsiteRoutes;
 
     public function __construct(
         protected WebsiteOverview $overview,
@@ -45,6 +46,7 @@ class WebsiteCouponController extends Controller
         ];
 
         return Inertia::render('websites/coupons', [
+            'scope' => $this->scope(),
             // The account's other websites, to switch between on this page (D68).
             'website_switcher' => WebsiteShortcutController::switcherFor((int) $record->business_account_id),
             'website' => $this->overview->frame($record),

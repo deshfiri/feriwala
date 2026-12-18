@@ -19,6 +19,7 @@ vi.mock('@inertiajs/react', async () => {
 
     return {
         Head: () => null,
+        setLayoutProps: vi.fn(),
         Link: ({
             href,
             children,
@@ -323,5 +324,72 @@ describe('telling a storefront what changed', () => {
         expect(
             screen.getByText('website.integration.no_deliveries'),
         ).toBeInTheDocument();
+    });
+});
+
+describe('the same page for staff (D80)', () => {
+    const connection = {
+        state: 'degraded',
+        status: 'degraded',
+        label: 'Degraded',
+        reason: 'Updates did not arrive.',
+    };
+
+    it('says how the connection stands, and retries and synchronises through the admin routes', () => {
+        const { container } = render(
+            <WebsiteIntegration
+                scope="admin"
+                connection={connection}
+                can={{ manage_integration: false }}
+                website={website}
+                credentials={[]}
+                recent_calls={[]}
+                api_base="https://erp.test/api/storefront/v1"
+                webhook={webhook}
+                deliveries={[delivery]}
+                failures={[failure]}
+            />,
+        );
+
+        expect(screen.getByText('Degraded')).toBeInTheDocument();
+        expect(screen.getByText('Updates did not arrive.')).toBeInTheDocument();
+        expect(
+            screen.getByText('website.connection.webhook_hint'),
+        ).toBeInTheDocument();
+
+        const actions = [...container.querySelectorAll('form')].map((form) =>
+            form.getAttribute('action'),
+        );
+
+        expect(actions).toContain('/admin/websites/01WEBSITE/sync');
+        expect(actions).toContain(
+            '/admin/websites/01WEBSITE/deliveries/01EVENTFAILED/retry',
+        );
+        expect(
+            actions.every((action) => action?.startsWith('/admin/websites/')),
+        ).toBe(true);
+        // Only those who may change the keys are led to them.
+        expect(screen.queryByText('website.connection.setup')).toBeNull();
+    });
+
+    it('leads those who may change the keys to them', () => {
+        render(
+            <WebsiteIntegration
+                scope="admin"
+                connection={connection}
+                can={{ manage_integration: true }}
+                website={website}
+                credentials={[]}
+                recent_calls={[]}
+                api_base="https://erp.test/api/storefront/v1"
+            />,
+        );
+
+        expect(
+            screen
+                .getByText('website.connection.setup')
+                .closest('a')
+                ?.getAttribute('href'),
+        ).toBe('/admin/websites/01WEBSITE/store-connection');
     });
 });

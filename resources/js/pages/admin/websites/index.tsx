@@ -1,23 +1,63 @@
 import { Head, Link } from '@inertiajs/react';
-import { MonitorSmartphone } from 'lucide-react';
+import {
+    CircleAlert,
+    CircleCheck,
+    CircleDashed,
+    CircleOff,
+    MonitorSmartphone,
+    RefreshCw,
+    TriangleAlert,
+    type LucideIcon,
+} from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
+import type { StatCardTone } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
+import {
+    websiteConnectionTone,
+    type WebsiteConnectionState,
+} from '@/components/website-connection-card';
+import { websiteStatusTone } from '@/lib/website';
 import { Button } from '@/components/ui/button';
 import { create, index, show } from '@/routes/admin/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSummary } from '@/types/website';
 
+/** A website as this list shows it: with how its store is connected (D80). */
+type WebsiteRow = WebsiteSummary & {
+    connection: WebsiteConnectionState;
+    last_heard_at: string | null;
+};
+
 type Props = {
-    websites: Paginator<WebsiteSummary>;
+    websites: Paginator<WebsiteRow>;
     can: { provision: boolean };
-    filters: { search: string | null; status: string | null };
+    filters: {
+        search: string | null;
+        status: string | null;
+        connection: string | null;
+    };
     statuses: { value: string; label: string }[];
+    /** How many open websites stand at each connection word. */
+    connections: { value: string; label: string; count: number }[];
+};
+
+const CONNECTION_TILES: Record<
+    string,
+    { icon: LucideIcon; tone: StatCardTone }
+> = {
+    action_required: { icon: CircleAlert, tone: 'danger' },
+    disconnected: { icon: CircleOff, tone: 'neutral' },
+    reconnecting: { icon: RefreshCw, tone: 'warning' },
+    degraded: { icon: TriangleAlert, tone: 'warning' },
+    synchronizing: { icon: RefreshCw, tone: 'info' },
+    connected: { icon: CircleCheck, tone: 'success' },
+    not_connected: { icon: CircleDashed, tone: 'neutral' },
 };
 
 const selectClass =
@@ -35,11 +75,14 @@ export default function AdminWebsites({
     can,
     filters,
     statuses,
+    connections,
 }: Props) {
     const { t, locale } = useTranslation();
-    const { setFilter } = useTableQuery({ only: ['websites', 'filters'] });
+    const { setFilter } = useTableQuery({
+        only: ['websites', 'filters', 'connections'],
+    });
 
-    const columns: Column<WebsiteSummary>[] = [
+    const columns: Column<WebsiteRow>[] = [
         {
             key: 'name',
             card: 'title',
@@ -94,15 +137,17 @@ export default function AdminWebsites({
             cell: (row) => (
                 <div className="space-y-1">
                     <StatusPill
-                        tone={websiteHealthTone(row.connection_health)}
-                        label={t(`website.health.${row.connection_health}`)}
+                        tone={websiteConnectionTone(row.connection.status)}
+                        label={row.connection.label}
                     />
-                    <div className="text-muted-foreground text-xs">
-                        {row.last_synced_at
-                            ? new Date(row.last_synced_at).toLocaleString(
-                                  locale,
-                              )
-                            : t('website.show.never_synced')}
+                    <div
+                        className="text-muted-foreground max-w-64 text-xs"
+                        title={row.connection.reason}
+                    >
+                        {t('website.connection.last_heard')}:{' '}
+                        {row.last_heard_at
+                            ? new Date(row.last_heard_at).toLocaleString(locale)
+                            : t('website.integration.never')}
                     </div>
                 </div>
             ),
@@ -128,35 +173,104 @@ export default function AdminWebsites({
                     }
                 />
 
+                {/* How every open website's store is connected; a tile
+                    narrows the list to it. */}
+                <StatCardGrid className="gap-3 sm:grid-cols-4 xl:grid-cols-7">
+                    {connections.map((tile) => {
+                        const look = CONNECTION_TILES[tile.value];
+                        const chosen = filters.connection === tile.value;
+
+                        return (
+                            <button
+                                key={tile.value}
+                                type="button"
+                                aria-pressed={chosen}
+                                onClick={() =>
+                                    setFilter(
+                                        'connection',
+                                        chosen ? undefined : tile.value,
+                                    )
+                                }
+                                className="focus-visible:ring-ring h-full rounded-xl text-left focus-visible:ring-2 focus-visible:outline-none"
+                                data-test={`connection-tile-${tile.value}`}
+                            >
+                                <StatCard
+                                    className={
+                                        chosen
+                                            ? 'ring-ring h-full ring-2'
+                                            : 'hover:bg-accent/40 h-full transition'
+                                    }
+                                    label={tile.label}
+                                    value={tile.count.toLocaleString(locale)}
+                                    icon={look?.icon}
+                                    tone={look?.tone ?? 'neutral'}
+                                    size="compact"
+                                />
+                            </button>
+                        );
+                    })}
+                </StatCardGrid>
+
                 <DataTable
                     columns={columns}
                     paginator={websites}
                     rowKey={(row) => row.id}
                     caption={t('website.admin_title')}
                     searchPlaceholder={t('website.admin.search')}
-                    onlyReload={['websites', 'filters']}
-                    activeFilters={filters.status ? 1 : 0}
+                    onlyReload={['websites', 'filters', 'connections']}
+                    activeFilters={
+                        (filters.status ? 1 : 0) + (filters.connection ? 1 : 0)
+                    }
                     filters={
-                        <select
-                            aria-label={t('website.admin.status_filter')}
-                            value={filters.status ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'status',
-                                    event.target.value || undefined,
-                                )
-                            }
-                            className={selectClass}
-                        >
-                            <option value="">
-                                {t('website.admin.all_statuses')}
-                            </option>
-                            {statuses.map((status) => (
-                                <option key={status.value} value={status.value}>
-                                    {status.label}
+                        <div className="flex flex-wrap items-center gap-2">
+                            <select
+                                aria-label={t('website.connection.filter')}
+                                value={filters.connection ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'connection',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className={selectClass}
+                                data-test="connection-filter"
+                            >
+                                <option value="">
+                                    {t('website.connection.all')}
                                 </option>
-                            ))}
-                        </select>
+                                {connections.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                            <select
+                                aria-label={t('website.admin.status_filter')}
+                                value={filters.status ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className={selectClass}
+                            >
+                                <option value="">
+                                    {t('website.admin.all_statuses')}
+                                </option>
+                                {statuses.map((status) => (
+                                    <option
+                                        key={status.value}
+                                        value={status.value}
+                                    >
+                                        {status.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     }
                     emptyState={
                         <EmptyState

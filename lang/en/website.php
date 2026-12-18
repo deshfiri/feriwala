@@ -446,6 +446,47 @@ return [
         'minimal' => 'Minimal',
     ],
 
+    /*
+     * How a website's connection stands, for the staff who watch them all
+     * (2026-12-18): one word, and one sentence saying what is the matter.
+     */
+    'connection' => [
+        'title' => 'Connection',
+        'filter' => 'Connection',
+        'all' => 'Every connection',
+        'last_heard' => 'Last heard from',
+        'last_delivery' => 'Last update it took',
+        'setup' => 'Change address, token or webhook',
+        'setup_title' => 'Store address and token',
+        'setup_hint' => 'Join this website’s store to Banij, or give it a new token.',
+        'setup_denied' => 'Connecting a store needs the permission to manage website integrations.',
+        'open' => 'Open the connection',
+        'credentials_hint' => 'The keys this store signs its calls with. They are issued and withdrawn under “Change address, token or webhook”.',
+        'webhook_hint' => 'Where this store is told of changes. It is set and switched off under “Change address, token or webhook”.',
+        'page' => 'What this store was sent, what did not arrive, and its last calls. Banij puts most trouble right by itself.',
+        'statuses' => [
+            'action_required' => 'Action required',
+            'disconnected' => 'Disconnected',
+            'reconnecting' => 'Reconnecting',
+            'degraded' => 'Degraded',
+            'synchronizing' => 'Synchronizing',
+            'connected' => 'Connected',
+            'not_connected' => 'Not connected yet',
+        ],
+        'reasons' => [
+            'failing' => 'Nothing has been heard from its store for hours, and updates to it are failing. Check that its server is running and can reach Banij.',
+            'term_ended' => 'A domain or hosting date on record has ended. The website stays online; enter the new date.',
+            'no_webhook' => 'It has no webhook address, so changes reach it late. Connect its store again.',
+            'not_serving' => 'This website is not open, so nothing is sent to it.',
+            'never_called' => 'Its store has never called Banij. Connect it with a store id and a token.',
+            'retrying' => 'Updates are not arriving. Banij is trying again by itself.',
+            'degraded' => 'Updates did not arrive. Banij sends everything again by itself; the connection page shows what failed.',
+            'sending' => 'Updates are on their way to it.',
+            'connected' => 'Everything sent to it has arrived.',
+            'being_built' => 'Still being set up.',
+        ],
+    ],
+
     'menu' => [
         'switch' => 'Choose a website',
         'manage' => 'Manage website',
@@ -453,7 +494,8 @@ return [
         'label' => 'Website menu',
         'open' => 'Menu',
         'visit' => 'View my shop',
-        'group' => ['shop' => 'My shop', 'sell' => 'Sell', 'look' => 'Look and info', 'customers' => 'Customers', 'account' => 'Website account'],
+        'visit_admin' => 'Open the shop',
+        'group' => ['shop' => 'My shop', 'shop_admin' => 'The shop', 'sell' => 'Sell', 'look' => 'Look and info', 'customers' => 'Customers', 'account' => 'Website account'],
         'overview' => 'Overview',
         'products' => 'Products',
         'orders' => 'Orders',
@@ -468,6 +510,8 @@ return [
         'marketing' => 'Marketing',
         'billing' => 'Domain and hosting',
         'status' => 'Storefront update',
+        'setup' => 'Store address and token',
+        'history' => 'Status and history',
         'integration' => 'Connection',
         'help' => [
             'products' => 'Choose what you sell and set your prices',
@@ -524,6 +568,10 @@ return [
         'checkout' => 'How customers pay and confirm their orders.',
         'billing' => 'How many days your domain and hosting have left before you need to renew them.',
         'status' => 'Close your shop for a while, or open it again.',
+        'billing_admin' => 'What the partner was charged, the website’s address and dates, and the domains and hosting recorded for it.',
+        'setup' => 'Join this website’s store to Banij, give it a new token, or change where it is told of changes.',
+        'history' => 'Move this website to its next status, and see every move it has made.',
+        'overview_admin' => 'How the shop is doing and how its store is connected.',
         'about_shop' => 'Name and tagline',
         'contact' => 'Contact details',
         'banner_link' => 'Banner link',
