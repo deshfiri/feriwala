@@ -65,7 +65,7 @@ return [
     'website_coupons' => 'কুপন',
     'website_messages' => 'গ্রাহকের বার্তা',
     'stores' => 'সংযুক্ত স্টোর',
-    'all_products' => 'সব পণ্য',
+    'browse_products' => 'পণ্য খুঁজুন',
     'all_orders' => 'সব অর্ডার',
     'all_tickets' => 'সব টিকিট',
     'customers' => 'গ্রাহক',

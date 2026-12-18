@@ -312,17 +312,16 @@ export default function ApplicationReview({
 
                                 <FormField
                                     label={t('activation.application.feedback')}
-                                    description={t(
-                                        'activation.application.feedback_help',
-                                    )}
+                                    description={t('reasons.left_empty')}
                                     error={errors.feedback}
-                                    required
                                 >
                                     {(props) => (
                                         <TextArea
                                             {...props}
                                             name="feedback"
-                                            required
+                                            placeholder={t(
+                                                'reasons.sent_back.application',
+                                            )}
                                             maxLength={1000}
                                         />
                                     )}
@@ -330,7 +329,6 @@ export default function ApplicationReview({
                                 <FormField
                                     label={t('activation.application.reason')}
                                     error={errors.reason}
-                                    required
                                 >
                                     {(props) => (
                                         <ReasonTextarea
@@ -338,7 +336,6 @@ export default function ApplicationReview({
                                             context="activation_review"
                                             name="reason"
                                             rows={2}
-                                            required
                                             maxLength={1000}
                                         />
                                     )}

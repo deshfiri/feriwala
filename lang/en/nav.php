@@ -76,7 +76,9 @@ return [
     'website_coupons' => 'Coupons',
     'website_messages' => 'Customer messages',
     'stores' => 'Connected stores',
-    'all_products' => 'All Products',
+    // The partner's way into Banij's products, beside My Products: not a
+    // second "Products" under the Products menu (Project Owner, 2026-12-18).
+    'browse_products' => 'Browse Products',
     'all_orders' => 'All Orders',
     'all_tickets' => 'All Tickets',
     'customers' => 'Customers',

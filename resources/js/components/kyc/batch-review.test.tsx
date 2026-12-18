@@ -205,7 +205,7 @@ describe('BatchReview', () => {
         });
     });
 
-    it('sends both sides back together, with one note', () => {
+    it('sends both sides back together, with one ready-made note', () => {
         const fresh = batch();
         fresh.groups[0].options[0].slots = [
             slot('front', evidence('front', null)),
@@ -217,14 +217,13 @@ describe('BatchReview', () => {
             button(view, 'kyc.review_ui.reject')?.click();
         });
 
-        const note = view.querySelector('textarea') as HTMLTextAreaElement;
+        const reasons = view.querySelector(
+            '[data-test="kyc-review-reject"] select',
+        ) as HTMLSelectElement;
 
         act(() => {
-            Object.getOwnPropertyDescriptor(
-                HTMLTextAreaElement.prototype,
-                'value',
-            )?.set?.call(note, 'The photo is blurred.');
-            note.dispatchEvent(new Event('input', { bubbles: true }));
+            reasons.value = 'photo_blurred';
+            reasons.dispatchEvent(new Event('change', { bubbles: true }));
         });
 
         act(() => {
@@ -237,29 +236,47 @@ describe('BatchReview', () => {
                     requirement: 'passport',
                     slot: 'front',
                     status: 'rejected',
-                    note: 'The photo is blurred.',
+                    note: 'reasons.items.photo_blurred',
                 },
                 {
                     requirement: 'passport',
                     slot: 'back',
                     status: 'rejected',
-                    note: 'The photo is blurred.',
+                    note: 'reasons.items.photo_blurred',
                 },
             ],
         });
     });
 
-    it('will not send a rejection without a note', () => {
-        const view = mount(batch());
+    it('sends an item back with the default note when nothing is chosen', () => {
+        const fresh = batch();
+        fresh.groups[0].options[0].slots = [
+            slot('front', evidence('front', null)),
+        ];
+        const view = mount(fresh);
 
         act(() => {
             button(view, 'kyc.review_ui.reject')?.click();
         });
 
+        // The default is what the empty choice says, and the server fills it in.
+        expect(
+            view.querySelector('[data-test="kyc-review-reject"] option')
+                ?.textContent,
+        ).toBe('reasons.sent_back.kyc_item');
         expect(button(view, 'kyc.review_ui.confirm_reject')?.disabled).toBe(
-            true,
+            false,
         );
-        expect(post).not.toHaveBeenCalled();
+
+        act(() => {
+            button(view, 'kyc.review_ui.confirm_reject')?.click();
+        });
+
+        expect(post.mock.calls[0][1]).toEqual({
+            verdicts: [
+                { requirement: 'passport', slot: 'front', status: 'rejected' },
+            ],
+        });
     });
 
     it('offers no controls to someone who may not review', () => {

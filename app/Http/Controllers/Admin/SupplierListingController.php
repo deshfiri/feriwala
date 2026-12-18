@@ -161,9 +161,14 @@ class SupplierListingController extends Controller
         $reviewer = $request->user();
 
         $validated = $request->validate([
-            'feedback' => ['required', 'string', 'max:1000'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_reason' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        // Left empty, the Vendor reads a default message (Project Owner, 2026-12-18).
+        $validated['feedback'] = filled($validated['feedback'] ?? null)
+            ? $validated['feedback']
+            : __('reasons.sent_back.listing');
 
         try {
             $action->handle($listing, $reviewer->id, $validated['feedback'], $validated['internal_reason'] ?? null);

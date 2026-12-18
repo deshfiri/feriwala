@@ -120,10 +120,10 @@ describe('catalogue navigation', () => {
             },
         });
 
-        // "All Products" under "Products", as "All Orders" is under "Orders":
-        // the menu and its first page never share one name (2026-12-18).
+        // "Browse Products" under "Products", beside "My Products": the menu
+        // and its first page never share one name (2026-12-18).
         expect(
-            titles.filter((title) => title === 'nav.all_products'),
+            titles.filter((title) => title === 'nav.browse_products'),
         ).toHaveLength(1);
         expect(titles).not.toContain('nav.wholesale_catalogue');
         expect(titles).not.toContain('nav.dropshipping_catalogue');
@@ -141,7 +141,7 @@ describe('catalogue navigation', () => {
             },
         });
 
-        expect(titles).not.toContain('nav.all_products');
+        expect(titles).not.toContain('nav.browse_products');
     });
 
     it('gives staff who may view the catalogue its administration, and no partner doors', () => {

@@ -18,7 +18,8 @@ use Illuminate\Database\DatabaseManager;
  * verdict only ever applies to the evidence that was there when it was given, so
  * a replacement waits for its own.
  *
- * The note is the instruction the applicant will read, so a rejection needs one.
+ * The note is the instruction the applicant will read, so a rejection needs one;
+ * staff who send an item back without writing one get {@see noteOrDefault()}.
  * The audit entry records the shape of the verdict (which slot, accepted or
  * rejected) and never the evidence or the note.
  */
@@ -32,6 +33,20 @@ final class RecordKycVerdict
         private readonly RecordAuditLog $audit,
         private readonly DatabaseManager $database,
     ) {}
+
+    /**
+     * The note to record for an item: what staff wrote or, when they sent it back
+     * without writing anything, a default instruction (Project Owner, 2026-12-18).
+     * An accepted item keeps whatever was given.
+     */
+    public static function noteOrDefault(string $status, ?string $note): ?string
+    {
+        if ($status === self::REJECTED && blank($note)) {
+            return __('reasons.sent_back.kyc_item');
+        }
+
+        return $note;
+    }
 
     /**
      * @param  'accepted'|'rejected'  $status

@@ -364,8 +364,8 @@ export default function AdminSupplierListingShow({
                                         label={t(
                                             'supplier.admin.listings.feedback',
                                         )}
+                                        description={t('reasons.left_empty')}
                                         error={correctionForm.errors.feedback}
-                                        required
                                     >
                                         {(field) => (
                                             <TextArea
@@ -379,7 +379,9 @@ export default function AdminSupplierListingShow({
                                                         e.target.value,
                                                     )
                                                 }
-                                                required
+                                                placeholder={t(
+                                                    'reasons.sent_back.listing',
+                                                )}
                                             />
                                         )}
                                     </FormField>

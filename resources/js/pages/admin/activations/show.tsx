@@ -507,7 +507,13 @@ export default function AdminActivationsShow({
                                                             'activation.decision.reason_help',
                                                         )}
                                                         error={errors.reason}
-                                                        required
+                                                        // Suspending is a security
+                                                        // matter; a correction
+                                                        // request is filled in.
+                                                        required={
+                                                            outcome ===
+                                                            'suspend'
+                                                        }
                                                     >
                                                         {(field) => (
                                                             <ReasonTextarea
@@ -531,17 +537,19 @@ export default function AdminActivationsShow({
                                                                 'activation.decision.feedback',
                                                             )}
                                                             description={t(
-                                                                'activation.decision.feedback_help',
+                                                                'reasons.left_empty',
                                                             )}
                                                             error={
                                                                 errors.feedback
                                                             }
-                                                            required
                                                         >
                                                             {(field) => (
                                                                 <textarea
                                                                     {...field}
                                                                     name="feedback"
+                                                                    placeholder={t(
+                                                                        'reasons.sent_back.kyc_resubmit',
+                                                                    )}
                                                                     rows={3}
                                                                     maxLength={
                                                                         1000

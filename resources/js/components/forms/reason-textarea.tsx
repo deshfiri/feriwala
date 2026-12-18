@@ -10,6 +10,12 @@ import {
 type Props = ComponentProps<'textarea'> & {
     /** Which ready-made reasons to offer; defaults to the general set. */
     context?: ReasonContext;
+    /**
+     * What is sent when nothing is chosen, shown as the first choice in place
+     * of "Choose a reason…". Choosing it posts nothing: the server fills in
+     * the same text.
+     */
+    fallback?: string;
 };
 
 const OTHER = '__other';
@@ -36,6 +42,7 @@ const SECURITY_CONTEXTS: ReasonContext[] = SECURITY_REASON_CONTEXTS;
  */
 export default function ReasonTextarea({
     context = 'generic',
+    fallback,
     name,
     required: requiredProp,
     id,
@@ -82,7 +89,7 @@ export default function ReasonTextarea({
                 aria-describedby={rest['aria-describedby']}
                 onChange={(event) => choose(event.target.value)}
             >
-                <option value="">{t('reasons.choose')}</option>
+                <option value="">{fallback ?? t('reasons.choose')}</option>
                 {keys.map((key) => (
                     <option key={key} value={key}>
                         {textOf(key)}

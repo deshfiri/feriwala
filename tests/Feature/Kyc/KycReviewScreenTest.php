@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocumentType;
+use App\Domain\Kyc\Models\KycReview;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -246,17 +247,31 @@ describe('deciding', function () {
         expect($submission->fresh()->status)->toBe(KycStatus::Approved);
     });
 
-    it('refuses a rejection with no feedback for the applicant', function () {
+    it('fills in the reason and the applicant\'s message when a rejection leaves them empty', function () {
         $submission = queuedKycSubmission();
 
         $this->actingAs($this->reviewer)
-            ->post(route('admin.kyc.decide', $submission), [
-                'outcome' => 'reject',
-                'reason' => 'Document did not match the name on file.',
-            ])
-            ->assertSessionHasErrors('feedback');
+            ->post(route('admin.kyc.decide', $submission), ['outcome' => 'reject'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.kyc.index'));
 
-        expect($submission->fresh()->status)->toBe(KycStatus::Submitted);
+        $review = KycReview::query()->where('kyc_submission_id', $submission->id)->sole();
+
+        expect($submission->fresh()->status)->toBe(KycStatus::Rejected)
+            ->and($review->reason)->toBe(__('reasons.not_given'))
+            ->and($review->user_visible_feedback)->toBe(__('reasons.sent_back.kyc_rejected'));
+    });
+
+    it('sends a default message when asking for resubmission without one', function () {
+        $submission = queuedKycSubmission();
+
+        $this->actingAs($this->reviewer)
+            ->post(route('admin.kyc.decide', $submission), ['outcome' => 'resubmit'])
+            ->assertSessionHasNoErrors();
+
+        expect($submission->fresh()->status)->toBe(KycStatus::ResubmissionRequired)
+            ->and(KycReview::query()->where('kyc_submission_id', $submission->id)->sole()->user_visible_feedback)
+            ->toBe(__('reasons.sent_back.kyc_resubmit'));
     });
 
     it('refuses a decision from someone who may only view', function () {
