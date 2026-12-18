@@ -226,6 +226,8 @@ export default function SupplierLayout({
                         url={quickView.url()}
                         details={wallet()}
                         compact
+                        // Not on a phone: there it only crowded the bar (owner, 2026-12-18).
+                        className="hidden md:block"
                     />
                 ) : null
             }
