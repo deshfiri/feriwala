@@ -57,12 +57,12 @@ it('shows an account its own allocated stock per SKU, summed across warehouses, 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('allocated-stock/index')
-            ->has('allocations', 1)
-            ->has('allocations.0', 4)
-            ->missing('allocations.0.warehouse')
-            ->where('allocations.0.sku', 'FW-PL-M')
-            ->where('allocations.0.product', 'Polo Shirt')
-            ->where('allocations.0.quantity', 3)
+            ->has('allocations.data', 1)
+            ->has('allocations.data.0', 4)
+            ->missing('allocations.data.0.warehouse')
+            ->where('allocations.data.0.sku', 'FW-PL-M')
+            ->where('allocations.data.0.product', 'Polo Shirt')
+            ->where('allocations.data.0.quantity', 3)
             ->where('total', 3)
             ->where('can_trade', true)
             ->where('account.holdsAllocatedStock', true));
@@ -73,7 +73,7 @@ it('shows another account nothing of it, whatever the address says', function ()
         ->get(route('allocated-stock.index', ['account' => $this->karim->public_id, 'business_account_id' => $this->karim->id]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('allocations', 0)
+            ->has('allocations.data', 0)
             ->where('total', 0)
             ->where('account.holdsAllocatedStock', false));
 });
@@ -84,7 +84,7 @@ it('lets a member of the account\'s staff read it too', function () {
     $this->actingAs($member)
         ->get(route('allocated-stock.index'))
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('allocations.0.quantity', 3));
+        ->assertInertia(fn (Assert $page) => $page->where('allocations.data.0.quantity', 3));
 });
 
 it('is not a screen for platform staff, who have no business', function () {
@@ -104,6 +104,41 @@ it('leaves out stock in a switched-off warehouse and allocations already emptied
     $this->actingAs($this->karim->owner)
         ->get(route('allocated-stock.index'))
         ->assertInertia(fn (Assert $page) => $page
-            ->has('allocations', 0)
+            ->has('allocations.data', 0)
             ->where('account.holdsAllocatedStock', false));
+});
+
+it('shows the SKUs ten at a time, the total still counting every one', function () {
+    $category = Category::query()->firstOrFail();
+
+    foreach (range(1, 11) as $n) {
+        $product = Product::create(['name' => sprintf('Tee %02d', $n), 'sku' => sprintf('FW-T%02d', $n), 'category_id' => $category->id]);
+        $item = StockItem::create(['warehouse_id' => $this->dhaka->id, 'product_id' => $product->id]);
+        app(StockLedger::class)->move($item, null, StockBucket::Available, 5, StockMovementType::Adjustment);
+        app(StockAllocations::class)->allocate($item, $this->karim, 1);
+    }
+
+    $this->actingAs($this->karim->owner)
+        ->get(route('allocated-stock.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('allocations.data', 10)
+            ->where('allocations.total', 12)
+            ->where('allocations.last_page', 2)
+            ->where('allocations.data.0.sku', 'FW-PL-M')
+            ->where('total', 14));
+
+    $this->actingAs($this->karim->owner)
+        ->get(route('allocated-stock.index', ['page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('allocations.data', 2)
+            ->where('allocations.data.1.sku', 'FW-T11')
+            ->where('total', 14));
+
+    // Another account's second page is as empty as its first.
+    $this->actingAs($this->rahim->owner)
+        ->get(route('allocated-stock.index', ['page' => 2, 'account' => $this->karim->public_id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('allocations.data', 0)
+            ->where('allocations.total', 0)
+            ->where('total', 0));
 });
