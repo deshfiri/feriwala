@@ -1,0 +1,53 @@
+name: mail-per-second
+
+# Actions → mail-per-second → Run workflow, giving the emails per second the
+# mail provider's plan allows. Waits for approval in the `production`
+# environment, then runs scripts/set-mail-per-second.sh on the server: CHANGES
+# the MAIL_PER_SECOND line of the live .env (backed up first, nothing else in
+# it touched or printed), rebuilds the saved settings and restarts the workers
+# so the next email goes at the new pace. 0 turns pacing off.
+on:
+  workflow_dispatch:
+    inputs:
+      rate:
+        description: Emails per second to one mail server (0 to 999; 0 = no pacing)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  set:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set it on the server
+        env:
+          RATE: ${{ inputs.rate }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # A number only: nothing else reaches the server's shell.
+          case "$RATE" in
+            ''|*[!0-9]*) echo "rate must be a whole number"; exit 1 ;;
+          esac
+          [ "${#RATE}" -le 3 ] || { echo "rate must be 0 to 999"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") $RATE" < scripts/set-mail-per-second.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
