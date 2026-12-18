@@ -1,0 +1,157 @@
+<?php
+
+use App\Support\Mail\PacedTransport;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Sleep;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\Exception\UnexpectedResponseException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\Email;
+use Symfony\Component\Mime\RawMessage;
+
+/*
+ * Email no faster than the mail server takes it (2026-12-18).
+ *
+ * The provider refused everything past two emails a second ("452 Messages per
+ * second limit exceeded"), and those emails were lost. These hold that every
+ * SMTP mailer is paced, that sends past the limit wait for the next second
+ * instead of failing, that a "too many" answer is waited out and tried again,
+ * and that a daily limit is not.
+ *
+ * The clock is fake and moves with each wait, so nothing here really sleeps.
+ */
+
+beforeEach(function () {
+    $this->freezeTime();
+    Sleep::fake(syncWithCarbon: true);
+});
+
+/**
+ * A mail server that records when each email reached it, refusing the first
+ * ones with the given errors.
+ *
+ * @param  list<Throwable>  $refusals
+ */
+function mailPacingServer(array $refusals = []): TransportInterface
+{
+    return new class($refusals) implements TransportInterface
+    {
+        /** @var list<string> */
+        public array $received = [];
+
+        public int $tries = 0;
+
+        /** @param  list<Throwable>  $refusals */
+        public function __construct(private array $refusals) {}
+
+        public function send(RawMessage $message, ?Envelope $envelope = null): ?SentMessage
+        {
+            $this->tries++;
+
+            if ($this->refusals !== []) {
+                throw array_shift($this->refusals);
+            }
+
+            $this->received[] = now()->format('Y-m-d H:i:s.v');
+
+            return null;
+        }
+
+        public function __toString(): string
+        {
+            return 'smtp://mail.test';
+        }
+    };
+}
+
+function mailPacingEmail(): Email
+{
+    return (new Email)->from('banij@example.com')->to('staff@example.com')->subject('Test')->text('Test');
+}
+
+it('paces every SMTP mailer, the platform and storefront servers alike', function () {
+    config([
+        'mail.mailers.smtp' => ['transport' => 'smtp', 'host' => 'mail.example.com', 'port' => 587],
+        'mail.mailers.storefront' => ['transport' => 'smtp', 'host' => 'shop-mail.example.com', 'port' => 587],
+    ]);
+    Mail::forgetMailers();
+
+    expect(Mail::mailer('smtp')->getSymfonyTransport())->toBeInstanceOf(PacedTransport::class)
+        ->and((string) Mail::mailer('smtp')->getSymfonyTransport())->toContain('mail.example.com')
+        ->and(Mail::mailer('storefront')->getSymfonyTransport())->toBeInstanceOf(PacedTransport::class);
+});
+
+it('sends two a second and holds the rest for the next second, without failing any', function () {
+    $server = mailPacingServer();
+    $paced = new PacedTransport($server, app(RateLimiter::class), 'platform', 2);
+    $start = now();
+
+    foreach (range(1, 5) as $email) {
+        $paced->send(mailPacingEmail());
+    }
+
+    expect($server->received)->toHaveCount(5)
+        ->and(array_slice($server->received, 0, 2))->each->toBe($start->format('Y-m-d H:i:s.v'))
+        ->and($server->received[2])->toBeGreaterThanOrEqual($start->addSecond()->format('Y-m-d H:i:s.v'))
+        ->and($server->received[4])->toBeGreaterThanOrEqual($start->addSeconds(2)->format('Y-m-d H:i:s.v'));
+});
+
+it('counts each mail server on its own', function () {
+    $platform = mailPacingServer();
+    $storefront = mailPacingServer();
+    $limiter = app(RateLimiter::class);
+
+    foreach (range(1, 2) as $email) {
+        (new PacedTransport($platform, $limiter, 'platform', 2))->send(mailPacingEmail());
+        (new PacedTransport($storefront, $limiter, 'storefront', 2))->send(mailPacingEmail());
+    }
+
+    Sleep::assertNeverSlept();
+    expect($platform->received)->toHaveCount(2)->and($storefront->received)->toHaveCount(2);
+});
+
+it('waits and tries again when the server still says too many a second', function () {
+    $server = mailPacingServer([
+        new UnexpectedResponseException('Expected response code "250" but got code "452", with message "452 4.4.5 Messages per second limit exceeded (2/2)".', 452),
+    ]);
+
+    (new PacedTransport($server, app(RateLimiter::class), 'platform', 2))->send(mailPacingEmail());
+
+    expect($server->tries)->toBe(2)->and($server->received)->toHaveCount(1);
+    Sleep::assertSlept(fn ($duration) => $duration->totalSeconds === 1.0, 1);
+});
+
+it('gives up after the last try, so the job still fails where it can be seen', function () {
+    $tooFast = fn () => new UnexpectedResponseException('452 4.4.5 Messages per second limit exceeded (2/2)', 452);
+    $server = mailPacingServer([$tooFast(), $tooFast(), $tooFast(), $tooFast()]);
+
+    expect(fn () => (new PacedTransport($server, app(RateLimiter::class), 'platform', 2))->send(mailPacingEmail()))
+        ->toThrow(UnexpectedResponseException::class);
+    expect($server->tries)->toBe(count(PacedTransport::RETRY_WAITS) + 1);
+});
+
+it('does not wait out a daily limit or any other refusal', function (Throwable $refusal) {
+    $server = mailPacingServer([$refusal]);
+
+    expect(fn () => (new PacedTransport($server, app(RateLimiter::class), 'platform', 2))->send(mailPacingEmail()))
+        ->toThrow($refusal::class);
+    expect($server->tries)->toBe(1);
+    Sleep::assertNeverSlept();
+})->with([
+    'daily limit' => fn () => new UnexpectedResponseException('452 4.5.3 Daily message limit exceeded (101/100)', 452),
+    'wrong password' => fn () => new TransportException('535 Authentication failed', 535),
+]);
+
+it('does not pace at all when set to 0', function () {
+    $server = mailPacingServer();
+
+    foreach (range(1, 5) as $email) {
+        (new PacedTransport($server, app(RateLimiter::class), 'platform', 0))->send(mailPacingEmail());
+    }
+
+    Sleep::assertNeverSlept();
+    expect($server->received)->toHaveCount(5);
+});
