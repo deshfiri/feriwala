@@ -74,7 +74,8 @@ class StorefrontHomeSections
             $sections[] = [
                 'key' => $key,
                 'kind' => $kind,
-                'title' => $row?->title,
+                // A title left blank, or only spaces, is no title: the default shows.
+                'title' => filled($row?->title) ? trim((string) $row->title) : null,
                 'enabled' => $row === null ? true : $row->is_enabled,
                 'limit' => $row === null ? HomeSections::ALL[$key]['limit'] : $row->item_limit,
                 'picked' => $row === null ? [] : $this->picked($row, $kind),

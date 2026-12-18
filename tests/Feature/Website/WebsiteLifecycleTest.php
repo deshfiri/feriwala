@@ -257,7 +257,7 @@ describe('a term renewed outside Banij', function () {
         WebsiteDomain::factory()->expiringIn(40)->create(['website_id' => $this->website->id]);
 
         $this->actingAs($this->account->owner)
-            ->get(route('websites.show', $this->website->public_id))
+            ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'domain-and-hosting']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('time_left.domain.days_remaining', fn (int $days) => in_array($days, [39, 40], true))
                 ->where('time_left.hosting', null));

@@ -44,11 +44,7 @@ const menuLinks = () =>
 describe('the menu around a website’s pages', () => {
     it('gives staff every part of the website, each on the admin side', () => {
         render(
-            <WebsiteWorkspace
-                website={website}
-                scope="admin"
-                current="overview"
-            >
+            <WebsiteWorkspace website={website} scope="admin" current="billing">
                 <p>page</p>
             </WebsiteWorkspace>,
         );
@@ -57,7 +53,6 @@ describe('the menu around a website’s pages', () => {
 
         expect(links).toEqual(
             expect.arrayContaining([
-                '/admin/websites/01WEBSITE',
                 '/admin/websites/01WEBSITE/domain-and-hosting',
                 '/admin/websites/01WEBSITE/store-connection',
                 '/admin/websites/01WEBSITE/integration',
@@ -80,7 +75,7 @@ describe('the menu around a website’s pages', () => {
             <WebsiteWorkspace
                 website={website}
                 scope="admin"
-                current="overview"
+                current="billing"
                 canManage={false}
             >
                 <p>page</p>
@@ -88,7 +83,6 @@ describe('the menu around a website’s pages', () => {
         );
 
         expect(menuLinks()).toEqual([
-            '/admin/websites/01WEBSITE',
             '/admin/websites/01WEBSITE/domain-and-hosting',
             '/admin/websites/01WEBSITE/status-and-history',
         ]);
@@ -96,13 +90,12 @@ describe('the menu around a website’s pages', () => {
 
     it('keeps a partner on their own pages, exactly as before', () => {
         render(
-            <WebsiteWorkspace website={website} current="overview">
+            <WebsiteWorkspace website={website} current="billing">
                 <p>page</p>
             </WebsiteWorkspace>,
         );
 
         expect(menuLinks()).toEqual([
-            '/websites/01WEBSITE',
             '/websites/01WEBSITE/settings/design',
             '/websites/01WEBSITE/settings/home',
             '/websites/01WEBSITE/settings/details',

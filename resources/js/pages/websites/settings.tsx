@@ -297,65 +297,6 @@ export default function WebsiteSettings({
                                 })
                             }
                         />
-
-                        {imageCard(
-                            'banner',
-                            <EditForm
-                                {...settings.update.form(website.id)}
-                                options={{ preserveScroll: true }}
-                                className="space-y-4"
-                            >
-                                {({ processing, errors }) => (
-                                    <>
-                                        <KeepTheRest
-                                            website={website}
-                                            shown={['banner_link_url']}
-                                            errors={errors}
-                                        />
-                                        <div className="grid gap-2">
-                                            <Label htmlFor="website-banner-link">
-                                                {t(
-                                                    'website.settings.banner_link',
-                                                )}
-                                            </Label>
-                                            <Input
-                                                id="website-banner-link"
-                                                name="banner_link_url"
-                                                maxLength={2048}
-                                                placeholder="/products  ·  https://"
-                                                defaultValue={
-                                                    website.banner_link_url ??
-                                                    ''
-                                                }
-                                            />
-                                            <p className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'website.settings.banner_link_hint',
-                                                )}
-                                            </p>
-                                            <InputError
-                                                message={errors.banner_link_url}
-                                            />
-                                        </div>
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                            className="w-full sm:w-auto"
-                                        >
-                                            {processing && <Spinner />}
-                                            {t('website.settings.save')}
-                                        </Button>
-                                    </>
-                                )}
-                            </EditForm>,
-                            [
-                                {
-                                    label: t('website.settings.banner_link'),
-                                    value: website.banner_link_url,
-                                    wide: true,
-                                },
-                            ],
-                        )}
                     </>
                 )}
 

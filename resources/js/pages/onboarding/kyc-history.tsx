@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { Building2, FileCheck2, IdCard, type LucideIcon } from 'lucide-react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -145,6 +146,23 @@ function useStanding(
     }
 }
 
+/**
+ * The tile beside a verification, in the tinted squares Banij's figure cards
+ * carry (owner, 2026-12-19): identity, business, or any other step.
+ */
+function verificationIcon(key: string): { icon: LucideIcon; tile: string } {
+    if (key === 'identity') {
+        return { icon: IdCard, tile: 'bg-brand-subtle text-brand' };
+    }
+
+    return /business|trade|company|tin|bin/.test(key)
+        ? { icon: Building2, tile: 'bg-info-subtle text-info' }
+        : {
+              icon: FileCheck2,
+              tile: 'bg-neutral-status-subtle text-neutral-status',
+          };
+}
+
 function VerificationCard({
     round,
     verification,
@@ -154,6 +172,7 @@ function VerificationCard({
 }) {
     const { t } = useTranslation();
     const standing = useStanding(round, verification);
+    const { icon: Icon, tile } = verificationIcon(verification.key);
 
     return (
         <article
@@ -161,7 +180,14 @@ function VerificationCard({
             className="bg-card flex items-start justify-between gap-3 rounded-xl border p-4 shadow-sm sm:p-5"
             data-test="kyc-history-verification"
         >
-            <div className="min-w-0 space-y-1">
+            <span
+                aria-hidden="true"
+                className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tile}`}
+                data-test="kyc-verification-icon"
+            >
+                <Icon className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
                 <h2 className="text-base leading-6 font-semibold tracking-tight">
                     {verification.name}
                     {!verification.is_required && (
