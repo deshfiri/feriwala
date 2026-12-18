@@ -14,6 +14,7 @@ import { show } from '@/routes/admin/referral-chains';
 import { index as commissions } from '@/routes/admin/referral-commissions';
 import type { ChainAccount } from '@/types/referral';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 
 export type ChainView = {
     account: ChainAccount;
@@ -239,20 +240,28 @@ export default function ReferralChains({
                                     {t('referral.chains.no_direct')}
                                 </p>
                             ) : (
-                                <ul className="divide-border divide-y text-sm">
-                                    {chain.direct.map((referred) => (
-                                        <li
-                                            key={referred.id}
-                                            className="flex flex-wrap items-center justify-between gap-2 py-2"
-                                        >
-                                            {accountLink(referred)}
-                                            <span className="text-muted-foreground text-xs">
-                                                {referred.status_label} ·{' '}
-                                                {when(referred.since)}
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
+                                <PagedList
+                                    items={chain.direct}
+                                    pageKey="direct_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <ul className="divide-border divide-y text-sm">
+                                            {rows.map((referred) => (
+                                                <li
+                                                    key={referred.id}
+                                                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                                                >
+                                                    {accountLink(referred)}
+                                                    <span className="text-muted-foreground text-xs">
+                                                        {referred.status_label}{' '}
+                                                        · {when(referred.since)}
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </PagedList>
                             )}
                         </SectionCard>
 

@@ -51,6 +51,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import type { StatusTone } from '@/lib/status';
@@ -487,32 +488,42 @@ export default function AdminSupplierShow({
 
                 <SectionTabPanel tab="activity" active={tab}>
                     <SectionCard title={t('supplier.admin.suppliers.history')}>
-                        <ol className="divide-border divide-y text-sm">
-                            {status_history.map((change, position) => (
-                                <li
-                                    key={position}
-                                    className="space-y-0.5 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="flex flex-wrap justify-between gap-2">
-                                        <span className="font-medium">
-                                            {change.new_status}
-                                        </span>
-                                        <span className="text-muted-foreground text-xs">
-                                            {change.changed_by ?? '—'} ·{' '}
-                                            {new Date(
-                                                change.changed_at,
-                                            ).toLocaleString(locale)}
-                                        </span>
-                                    </div>
-                                    {change.reason && <p>{change.reason}</p>}
-                                    {change.public_note && (
-                                        <p className="text-muted-foreground">
-                                            {change.public_note}
-                                        </p>
-                                    )}
-                                </li>
-                            ))}
-                        </ol>
+                        <PagedList
+                            items={status_history}
+                            pageKey="status_page"
+                            bleed
+                        >
+                            {(rows) => (
+                                <ol className="divide-border divide-y text-sm">
+                                    {rows.map((change, position) => (
+                                        <li
+                                            key={position}
+                                            className="space-y-0.5 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="flex flex-wrap justify-between gap-2">
+                                                <span className="font-medium">
+                                                    {change.new_status}
+                                                </span>
+                                                <span className="text-muted-foreground text-xs">
+                                                    {change.changed_by ?? '—'} ·{' '}
+                                                    {new Date(
+                                                        change.changed_at,
+                                                    ).toLocaleString(locale)}
+                                                </span>
+                                            </div>
+                                            {change.reason && (
+                                                <p>{change.reason}</p>
+                                            )}
+                                            {change.public_note && (
+                                                <p className="text-muted-foreground">
+                                                    {change.public_note}
+                                                </p>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ol>
+                            )}
+                        </PagedList>
                     </SectionCard>
 
                     <NotesSection
