@@ -154,6 +154,11 @@ return [
         'status' => 'Status',
         'segments' => ':count segment|:count segments',
         'attempts' => ':count attempt|:count attempts',
+        'search' => 'Search by number',
+        'all_statuses' => 'All statuses',
+        'no_matches' => 'No message matches.',
+        'sent_at' => 'Sent',
+        'details' => 'Details',
     ],
 
     'storefront_verification' => [

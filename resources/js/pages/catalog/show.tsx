@@ -104,27 +104,19 @@ export default function CatalogueProduct({
                  * `min-w-0` columns matter: an implicit `auto` column grows to
                  * a photo's own pixel width, which pushed the gallery past the
                  * page's edge.
+                 *
+                 * On a phone the photos come first, then what the product costs
+                 * and how to order it, and the description last: it used to sit
+                 * between the photos and "Add to cart", a long scroll away
+                 * (owner, 2026-12-18). From `lg` the description is back under
+                 * the photos, beside the rest.
                  */}
-                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:gap-8">
-                    {/* The photos, and the product's description right under them. */}
-                    <div className="min-w-0 space-y-4 lg:max-w-[44rem]">
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:grid-rows-[auto_1fr] xl:gap-8">
+                    <div className="min-w-0 lg:col-start-1 lg:row-start-1 lg:max-w-[44rem]">
                         <Gallery product={product} />
-
-                        {product.description_html && (
-                            <SectionCard title={t('catalog.browse.details')}>
-                                {/* Cleaned to the description allowlist on the server. */}
-                                <div
-                                    className={cn(RICH_TEXT, 'max-w-prose')}
-                                    data-test="product-description"
-                                    dangerouslySetInnerHTML={{
-                                        __html: product.description_html,
-                                    }}
-                                />
-                            </SectionCard>
-                        )}
                     </div>
 
-                    <div className="min-w-0 space-y-4">
+                    <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
                         <Summary product={product} modes={modes} />
 
                         {modes.wholesale && (
@@ -227,6 +219,22 @@ export default function CatalogueProduct({
                             </DetailList>
                         </SectionCard>
                     </div>
+
+                    {/* The description: last on a phone, under the photos from `lg`. */}
+                    {product.description_html && (
+                        <div className="min-w-0 lg:col-start-1 lg:row-start-2 lg:max-w-[44rem]">
+                            <SectionCard title={t('catalog.browse.details')}>
+                                {/* Cleaned to the description allowlist on the server. */}
+                                <div
+                                    className={cn(RICH_TEXT, 'max-w-prose')}
+                                    data-test="product-description"
+                                    dangerouslySetInnerHTML={{
+                                        __html: product.description_html,
+                                    }}
+                                />
+                            </SectionCard>
+                        </div>
+                    )}
                 </div>
 
                 {content.length > 0 && (
