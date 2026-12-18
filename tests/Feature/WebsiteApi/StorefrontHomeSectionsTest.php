@@ -117,6 +117,13 @@ it('shows the shop\'s sections with sensible defaults before the partner touches
         ->and($sections['featured_categories']['categories'][0]['id'])->toBe($newer->product->category->public_id);
 });
 
+it('shows the default name for a section whose title was left blank or only spaces', function () {
+    homeSectionSelection($this->website, 'Fresh one');
+    $this->website->homeSections()->create(['key' => 'new_arrivals', 'title' => '   ', 'is_enabled' => true, 'item_limit' => 12, 'position' => 0]);
+
+    expect(homeSectionsFromApi($this)['new_arrivals']['title'])->toBe('New arrivals');
+});
+
 it('fills a section with picked products first, then labelled ones, then automatically, without repeats', function () {
     $picked = homeSectionSelection($this->website, 'Picked', ['published_at' => now()->subDays(5)]);
     $labelled = homeSectionSelection($this->website, 'Labelled', ['published_at' => now()->subDays(3)]);

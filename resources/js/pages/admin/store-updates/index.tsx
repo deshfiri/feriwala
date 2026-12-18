@@ -21,6 +21,7 @@ import NativeSelect from '@/components/forms/native-select';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
@@ -398,7 +399,7 @@ function NewestVersion({
     );
 }
 
-/** How many recent updates and versions show before "Show all". */
+/** Recent updates and versions, a page at a time (owner, 2026-12-19). */
 const FIRST = 5;
 
 function Sendings({
@@ -451,45 +452,31 @@ function RecentSendings({
     canManage: boolean;
 }) {
     const { t } = useTranslation();
-    const [all, setAll] = useState(false);
-    const recent = all ? rollouts.recent : rollouts.recent.slice(0, FIRST);
 
     if (rollouts.recent.length === 0) {
         return null;
     }
 
     return (
-        <SectionCard
-            title={t('store_updates.recent')}
-            contentClassName="p-0"
-            actions={
-                rollouts.recent.length > FIRST && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        aria-expanded={all}
-                        onClick={() => setAll((open) => !open)}
-                    >
-                        {t(
-                            all
-                                ? 'store_updates.show_fewer'
-                                : 'store_updates.show_all',
-                            { count: rollouts.recent.length },
-                        )}
-                    </Button>
-                )
-            }
-        >
-            <ul className="divide-y">
-                {recent.map((rollout) => (
-                    <li key={rollout.id}>
-                        <RecentSending
-                            rollout={rollout}
-                            canManage={canManage}
-                        />
-                    </li>
-                ))}
-            </ul>
+        <SectionCard title={t('store_updates.recent')} contentClassName="p-0">
+            <PagedList
+                items={rollouts.recent}
+                perPage={FIRST}
+                pageKey="recent_page"
+            >
+                {(rows) => (
+                    <ul className="divide-y">
+                        {rows.map((rollout) => (
+                            <li key={rollout.id}>
+                                <RecentSending
+                                    rollout={rollout}
+                                    canManage={canManage}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </PagedList>
         </SectionCard>
     );
 }
@@ -1061,8 +1048,6 @@ function Versions({
     canManage: boolean;
 }) {
     const { t, locale } = useTranslation();
-    const [all, setAll] = useState(false);
-    const shown = all ? releases : releases.slice(0, FIRST);
     const tone = (status: Release['status']): StatusTone =>
         status === 'released'
             ? 'success'
@@ -1071,98 +1056,84 @@ function Versions({
               : 'neutral';
 
     return (
-        <SectionCard
-            title={t('store_updates.releases')}
-            contentClassName="p-0"
-            actions={
-                releases.length > FIRST && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        aria-expanded={all}
-                        onClick={() => setAll((open) => !open)}
-                        data-test="versions-show-all"
-                    >
-                        {t(
-                            all
-                                ? 'store_updates.show_fewer'
-                                : 'store_updates.show_all',
-                            { count: releases.length },
-                        )}
-                    </Button>
-                )
-            }
-        >
-            <ul className="divide-y">
-                {shown.map((release) => (
-                    <li
-                        key={release.id}
-                        className={cn(
-                            'grid gap-2 px-4 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:px-5',
-                            release.status === 'withdrawn' && 'opacity-70',
-                        )}
-                    >
-                        <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-1.5">
-                            <span className="font-semibold tabular-nums">
-                                {release.version}
-                            </span>
-                            <StatusPill
-                                tone={tone(release.status)}
-                                label={release.status_label}
-                            />
-                        </div>
-                        <div className="min-w-0 space-y-1 text-sm">
-                            {release.notes && (
-                                <p
-                                    className="line-clamp-2 break-words"
-                                    title={release.notes}
-                                >
-                                    {release.notes}
-                                </p>
-                            )}
-                            <p className="text-muted-foreground text-xs">
-                                {[
-                                    release.ready_at &&
-                                        `${t('store_updates.arrived')} ${ago(release.ready_at, locale)}`,
-                                    `${release.size_mb} MB`,
-                                    `${t('store_updates.on_stores')}: ${release.stores}`,
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </p>
-                        </div>
-                        <div className="sm:justify-self-end">
-                            {canManage &&
-                                ['ready', 'released'].includes(
-                                    release.status,
-                                ) &&
-                                !busy.includes(release.version) && (
-                                    <ConfirmButton
-                                        size="sm"
-                                        variant="outline"
-                                        confirm={{
-                                            description: t(
-                                                'store_updates.withdraw_confirm',
-                                            ),
-                                        }}
-                                        onClick={() =>
-                                            router.post(
-                                                withdraw.url(release.id),
-                                                {},
-                                                {
-                                                    preserveScroll: true,
-                                                    onError: sayRefusal,
-                                                },
-                                            )
-                                        }
-                                    >
-                                        {t('store_updates.withdraw')}
-                                    </ConfirmButton>
+        <SectionCard title={t('store_updates.releases')} contentClassName="p-0">
+            <PagedList items={releases} perPage={FIRST} pageKey="versions_page">
+                {(rows) => (
+                    <ul className="divide-y">
+                        {rows.map((release) => (
+                            <li
+                                key={release.id}
+                                className={cn(
+                                    'grid gap-2 px-4 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:px-5',
+                                    release.status === 'withdrawn' &&
+                                        'opacity-70',
                                 )}
-                        </div>
-                    </li>
-                ))}
-            </ul>
+                            >
+                                <div className="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-1.5">
+                                    <span className="font-semibold tabular-nums">
+                                        {release.version}
+                                    </span>
+                                    <StatusPill
+                                        tone={tone(release.status)}
+                                        label={release.status_label}
+                                    />
+                                </div>
+                                <div className="min-w-0 space-y-1 text-sm">
+                                    {release.notes && (
+                                        <p
+                                            className="line-clamp-2 break-words"
+                                            title={release.notes}
+                                        >
+                                            {release.notes}
+                                        </p>
+                                    )}
+                                    <p className="text-muted-foreground text-xs">
+                                        {[
+                                            release.ready_at &&
+                                                `${t('store_updates.arrived')} ${ago(release.ready_at, locale)}`,
+                                            `${release.size_mb} MB`,
+                                            `${t('store_updates.on_stores')}: ${release.stores}`,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </p>
+                                </div>
+                                <div className="sm:justify-self-end">
+                                    {canManage &&
+                                        ['ready', 'released'].includes(
+                                            release.status,
+                                        ) &&
+                                        !busy.includes(release.version) && (
+                                            <ConfirmButton
+                                                size="sm"
+                                                variant="outline"
+                                                confirm={{
+                                                    description: t(
+                                                        'store_updates.withdraw_confirm',
+                                                    ),
+                                                }}
+                                                onClick={() =>
+                                                    router.post(
+                                                        withdraw.url(
+                                                            release.id,
+                                                        ),
+                                                        {},
+                                                        {
+                                                            preserveScroll: true,
+                                                            onError: sayRefusal,
+                                                        },
+                                                    )
+                                                }
+                                            >
+                                                {t('store_updates.withdraw')}
+                                            </ConfirmButton>
+                                        )}
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </PagedList>
         </SectionCard>
     );
 }

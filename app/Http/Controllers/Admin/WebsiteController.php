@@ -203,7 +203,7 @@ class WebsiteController extends Controller
         return to_route('admin.websites.index');
     }
 
-    public function show(Request $request, Website $website, WebsiteConnectionStatus $connections): Response
+    public function show(Request $request, Website $website): Response|RedirectResponse
     {
         /*
          * `viewAny`, not `view`. The website policy's `view` is true for the
@@ -215,23 +215,25 @@ class WebsiteController extends Controller
          */
         Gate::authorize('viewAny', Website::class);
 
+        // No overview any more (owner, 2026-12-19): staff open on the store's
+        // keys, or where they may only look, on its plan.
+        if ($request->route('section') === null) {
+            return to_route('admin.websites.section', [
+                'website' => $website->public_id,
+                'section' => ($request->user()?->can('administer', $website) ?? false) ? 'store-connection' : 'domain-and-hosting',
+            ]);
+        }
+
         $managesIntegration = $request->user()?->can('manageIntegration', $website) ?? false;
 
         return Inertia::render('admin/websites/show', [
             'website' => $this->overview->detail($website, forStaff: true),
-            // How its connection stands, and how the shop is doing (2026-12-18).
-            'connection' => $connections->of($website),
-            'figures' => $request->route('section') === null ? $this->overview->figures($website) : null,
             'can' => [
                 'administer' => $request->user()?->can('administer', $website) ?? false,
                 'manage_integration' => $managesIntegration,
                 // The website's orders are the platform's order list, filtered to
                 // it, so they need the order permission and not only this one.
                 'view_orders' => $request->user()?->can('viewAny', Order::class) ?? false,
-            ],
-            'image_limits' => [
-                'max_bytes' => WebsiteImageStore::MAX_BYTES,
-                'accepted' => WebsiteImageStore::ACCEPTED_MIME_TYPES,
             ],
 
             // The storefront's API credentials (D32 §2), for those who may

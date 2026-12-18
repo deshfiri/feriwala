@@ -145,18 +145,16 @@ describe('how a website\'s store is connected', function () {
 });
 
 describe('the website\'s own page, in parts', function () {
-    it('opens each part, with how its store is connected; how the shop is doing on the overview only', function (string $part) {
+    it('opens each part, and sends the old overview address on to the store keys', function (string $part) {
         $this->actingAs($this->admin)
             ->get(route('admin.websites.section', [$this->website->public_id, $part]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/websites/show')
-                ->has('connection.status')
-                ->where('figures', null));
+                ->component('admin/websites/show'));
 
         $this->actingAs($this->admin)
             ->get(route('admin.websites.show', $this->website->public_id))
-            ->assertInertia(fn (Assert $page) => $page->has('connection.status')->has('figures.products'));
+            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'store-connection']));
     })->with(['domain-and-hosting', 'store-connection', 'status-and-history']);
 
     it('answers 404 for a part that does not exist', function () {
