@@ -8,6 +8,7 @@ use App\Domain\Website\Actions\ManageWebhookEndpoint;
 use App\Domain\Website\Actions\PublishWebsiteEvent;
 use App\Domain\Website\Actions\RecomputeWebsiteConnectionHealth;
 use App\Domain\Website\Actions\RecoverWebsiteConnections;
+use App\Domain\Website\Actions\RepointWebhookEndpoint;
 use App\Domain\Website\Api\WebhookSender;
 use App\Domain\Website\Api\WebhookSignature;
 use App\Domain\Website\Enums\CredentialScope;
@@ -25,6 +26,7 @@ use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Integrations\Store\Support\DnsHostResolver;
+use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -299,6 +301,40 @@ describe('a website whose own address changed', function () {
 
         Queue::assertPushed(FollowWebsiteAddress::class, fn ($job) => $job->url === 'https://newshop.example.com/webhooks/banij-api');
     });
+});
+
+describe('a webhook address typed by hand', function () {
+    it('is moved off a bare domain or a misspelt path, to where every store answers, once the store says it is not there', function (string $typed) {
+        Queue::fake();
+        WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'shop.example.com']);
+        $this->endpoint->forceFill(['url' => $typed])->save();
+
+        app(RecoverWebsiteConnections::class)->handle();
+        Queue::assertNotPushed(FollowWebsiteAddress::class);
+
+        $this->website->forceFill(['connection_problem' => 'not_found'])->save();
+        app(RecoverWebsiteConnections::class)->handle();
+
+        Queue::assertPushed(FollowWebsiteAddress::class, fn ($job) => $job->url === 'https://shop.example.com/webhooks/banij-api');
+    })->with(['the bare domain' => 'https://shop.example.com', 'the home page' => 'https://shop.example.com/', 'a misspelt path' => 'https://shop.example.com/weebhooks/feriwala']);
+
+    it('switches only after a signed test at the new path is acknowledged', function () {
+        WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'shop.example.com']);
+        $this->endpoint->forceFill(['url' => 'https://shop.example.com'])->save();
+        $this->answer = fn (HttpRequest $request) => str_ends_with($request->url(), '/webhooks/banij-api')
+            ? Http::response(['status' => 'ok'], 200)
+            : Http::response(['message' => 'The POST method is not supported for route /.'], 405);
+
+        (new FollowWebsiteAddress($this->endpoint->id, 'https://shop.example.com/webhooks/banij-api'))->handle(app(RepointWebhookEndpoint::class));
+
+        expect($this->endpoint->refresh()->url)->toBe('https://shop.example.com/webhooks/banij-api');
+    });
+
+    it('is completed when staff give a domain on its own', function (string $typed) {
+        $result = app(ManageWebhookEndpoint::class)->configure($this->website, User::factory()->create(), $typed, asGiven: true);
+
+        expect($result['endpoint']->url)->toBe('https://shop.example.com/webhooks/banij-api');
+    })->with(['https://shop.example.com', 'https://shop.example.com/']);
 });
 
 describe('deliveries that used to get stuck', function () {

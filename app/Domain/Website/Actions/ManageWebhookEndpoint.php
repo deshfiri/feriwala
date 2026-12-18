@@ -67,6 +67,8 @@ class ManageWebhookEndpoint
             ? $this->assertHttps($url)
             : $this->assertDeliverable($url, $acceptUnresolved);
 
+        $url = self::completeAddress($url);
+
         /** @var WebsiteWebhookEndpoint|null $endpoint */
         $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $website->id)->first();
         $secret = null;
@@ -196,6 +198,19 @@ class ManageWebhookEndpoint
      *
      * @throws WebsiteRefused
      */
+    /**
+     * The address a store is told of changes at. A bare domain (or the shop's
+     * home page) is completed with the path every store answers at; any other
+     * path is kept as given, and a store that answers "not here" there is
+     * tried at that path by the recovery pass (D85).
+     */
+    public static function completeAddress(string $url): string
+    {
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        return $path === '' || $path === '/' ? rtrim($url, '/').ConnectStore::WEBHOOK_PATH : $url;
+    }
+
     protected function assertHttps(string $url): void
     {
         $parts = parse_url($url);

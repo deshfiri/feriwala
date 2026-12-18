@@ -10,16 +10,20 @@ use App\Domain\Website\Models\Website;
 use App\Notifications\Website\WebsiteNeedsAttention;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 
 /**
- * Tell the staff who look after partner websites that one needs a person
- * (2026-12-18): what recovers by itself is never sent here.
+ * Tell the staff who look after partner websites of a major problem only
+ * (2026-12-18, Project Owner: "only if a major issue"): a store that has
+ * received nothing for a day after every repair was tried, and a domain or
+ * hosting date on its last day or ended. Everything that puts itself right,
+ * or only slows updates down, is shown on the Websites page and never sent.
  *
- * **Once a day for each website and reason**, however often it is asked: the
- * day's slot is claimed before anything is sent, and a second ask finds it
+ * **Once a week for each website and reason**, however often it is asked: the
+ * week's slot is claimed before anything is sent, and a second ask finds it
  * taken. Health is worked out every few minutes and after every delivery, so
  * without the claim a website in trouble would email every few minutes. The
  * notification id is made from the same parts, so a bell row is never written
@@ -30,8 +34,14 @@ class NotifyStaffAboutWebsite
     /** Nothing has been heard from its store for hours, and deliveries fail. */
     public const FAILING = 'failing';
 
-    /** Its store is running, but no update has reached it for a day. */
+    /**
+     * Its store is running, but no update has reached it for a day. No longer
+     * sent (updates lag, nothing stops); kept so earlier bell rows still read.
+     */
     public const NOT_RECEIVING = 'not_receiving';
+
+    /** The same website and reason is told of at most once in this many days. */
+    public const QUIET_DAYS = 7;
 
     /** A domain or hosting term falls due soon. */
     public const TERM_DUE = 'term_due';
@@ -50,21 +60,33 @@ class NotifyStaffAboutWebsite
     public function handle(Website $website, string $reason, array $details = []): void
     {
         try {
-            $day = CarbonImmutable::now()->toDateString();
-            $slot = "website-attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":{$day}";
+            // The week this falls in, counted the same everywhere, so the id below
+            // is the same for every ask within it.
+            $week = intdiv(CarbonImmutable::now()->getTimestamp(), self::QUIET_DAYS * 86400);
+            $slot = "website-attention-weekly:{$website->public_id}:{$reason}:".($details['service'] ?? '');
 
-            if (! $this->cache->store()->add($slot, true, CarbonImmutable::now()->addDays(2))) {
+            if (! $this->cache->store()->add($slot, true, CarbonImmutable::now()->addDays(self::QUIET_DAYS))) {
                 return;
             }
 
             $permission = PermissionCatalogue::name(PermissionModule::Website, PermissionAction::Edit);
 
             foreach ($this->recipients->holdersOf($permission) as $recipient) {
-                $notification = new WebsiteNeedsAttention($website->name, $website->public_id, $reason, $details);
-                $notification->id = Uuid::uuid5(
+                $id = Uuid::uuid5(
                     Uuid::NAMESPACE_URL,
-                    "feriwala:website.needs_attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":{$day}:{$recipient->public_id}",
+                    "feriwala:website.needs_attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":week-{$week}:{$recipient->public_id}",
                 )->toString();
+
+                // A deploy clears the cache, and with it the claim above: the
+                // bell row is the record that survives, so one already written
+                // means this was told this week, by email too (2026-12-18: two
+                // deploys sent every alert twice).
+                if (DatabaseNotification::query()->whereKey($id)->exists()) {
+                    continue;
+                }
+
+                $notification = new WebsiteNeedsAttention($website->name, $website->public_id, $reason, $details);
+                $notification->id = $id;
 
                 Notification::send($recipient, $notification);
             }
