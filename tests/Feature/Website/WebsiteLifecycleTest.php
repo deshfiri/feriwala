@@ -13,6 +13,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
 use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteHosting;
+use App\Notifications\Website\WebsiteNeedsAttention;
 use App\Notifications\Website\WebsiteRenewalDue;
 use App\Notifications\Website\WebsiteStatusChanged;
 use App\Support\Money\Currency;
@@ -137,7 +138,9 @@ describe('the lifecycle sweep', function () {
         expect($domain->refresh()->reminder_stage)->toBe(14);
     });
 
-    it('takes a website down when its hosting term runs out', function () {
+    it('keeps a website online, flagged, when its hosting term runs out, and tells staff (2026-12-18)', function () {
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
         $account = websiteTestAccount();
         $website = Website::factory()->forAccount($account)->active()->create();
 
@@ -149,7 +152,19 @@ describe('the lifecycle sweep', function () {
         app(SweepWebsiteLifecycle::class)->handle();
 
         expect($hosting->refresh()->status)->toBe(WebsiteServiceStatus::Expired)
-            ->and($website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
+            ->and($website->refresh()->status)->toBe(WebsiteStatus::HostingRenewalPending)
+            ->and($website->status->isLive())->toBeTrue()
+            ->and($website->statusHistory()->reorder()->latest('id')->value('reason'))->toBe('hosting_ended');
+
+        Notification::assertSentTo($staff, WebsiteNeedsAttention::class, fn (WebsiteNeedsAttention $notification) => $notification->reason === 'term_ended'
+            && $notification->details === ['service' => 'hosting']);
+
+        // The next day's pass changes nothing and tells nobody again.
+        $this->travel(1)->days();
+        app(SweepWebsiteLifecycle::class)->handle();
+
+        expect($website->refresh()->status)->toBe(WebsiteStatus::HostingRenewalPending);
+        Notification::assertSentToTimes($staff, WebsiteNeedsAttention::class, 1);
     });
 
     it('leaves a closed website alone', function () {
@@ -193,7 +208,8 @@ describe('a term renewed outside Banij', function () {
 
         app(SweepWebsiteLifecycle::class)->handle();
 
-        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled)
+        // Ended: still online, flagged until the new date is entered (2026-12-18).
+        expect($this->website->refresh()->status)->toBe($pending)
             ->and($service->refresh()->status)->toBe(WebsiteServiceStatus::Expired);
 
         ($this->record)($service, now()->addYear()->toIso8601String());
@@ -223,11 +239,11 @@ describe('a term renewed outside Banij', function () {
         $hosting = WebsiteHosting::factory()->expiringIn(-1)->create(['website_id' => $this->website->id]);
 
         app(SweepWebsiteLifecycle::class)->handle();
-        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::DomainRenewalPending);
 
-        // One of the two renewed: still nothing to serve the shop from.
+        // One of the two renewed: still waiting on the other.
         ($this->record)($domain, now()->addYear()->toIso8601String());
-        expect($this->website->refresh()->status)->toBe(WebsiteStatus::TemporarilyDisabled);
+        expect($this->website->refresh()->status)->toBe(WebsiteStatus::DomainRenewalPending);
 
         ($this->record)($hosting, now()->addYear()->toIso8601String());
         expect($this->website->refresh()->status)->toBe(WebsiteStatus::Active);

@@ -300,18 +300,22 @@ class WebsiteOverview
     /**
      * The platform's list, filtered and paged.
      *
-     * @param  array{search?: string|null, status?: string|null}  $filters
+     * @param  array{search?: string|null, status?: string|null, connection?: string|null}  $filters
      * @return LengthAwarePaginator<int, Website>
      */
     public function paginate(array $filters = [], int $perPage = 20): LengthAwarePaginator
     {
         $search = trim((string) ($filters['search'] ?? ''));
         $status = $filters['status'] ?? null;
+        $connection = $filters['connection'] ?? null;
+        $connections = app(WebsiteConnectionStatus::class);
 
         return Website::query()
             ->with('businessAccount:id,public_id,name')
             ->withCount(['charges as outstanding_charges_count' => fn (Builder $query) => $query
                 ->where('status', WebsiteChargeStatus::Due->value)])
+            // How each one's connection stands, asked once for the whole page.
+            ->tap(fn (Builder $query) => $connections->withState($query))
             // Closed websites are the "deleted" ones: out of the list unless
             // somebody asks for them by status.
             ->when(
@@ -319,6 +323,7 @@ class WebsiteOverview
                 fn (Builder $query) => $query->where('status', $status),
                 fn (Builder $query) => $query->open(),
             )
+            ->when($connection !== null && $connection !== '', fn (Builder $query) => $connections->narrow($query, (string) $connection))
             ->when($search !== '', fn (Builder $query) => $query
                 ->where(fn (Builder $inner) => $inner
                     ->where('name', 'ilike', '%'.$search.'%')
@@ -465,6 +470,8 @@ class WebsiteOverview
                 'api_connected_at' => $website->api_connected_at?->toIso8601String(),
                 'webhook_connected_at' => $website->webhook_connected_at?->toIso8601String(),
                 'last_synced_at' => $website->last_synced_at?->toIso8601String(),
+                'last_heard_at' => $website->lastHeardFrom()?->toIso8601String(),
+                'last_delivery_at' => $website->last_delivery_at?->toIso8601String(),
             ],
 
             'charges' => $website->charges

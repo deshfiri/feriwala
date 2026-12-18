@@ -229,6 +229,9 @@ export type WebsiteDetail = WebsiteSummary & {
         api_connected_at: string | null;
         webhook_connected_at: string | null;
         last_synced_at: string | null;
+        /** When its store last called or took an update (D83). */
+        last_heard_at?: string | null;
+        last_delivery_at?: string | null;
     };
     charges: WebsiteCharge[];
     domains: WebsiteDomainRow[];

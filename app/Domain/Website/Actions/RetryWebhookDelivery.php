@@ -25,6 +25,10 @@ use Illuminate\Database\DatabaseManager;
  * continues, and if this one fails the delivery goes straight back to the
  * failed queue for a person to look at again. Recorded on the failure, on the
  * delivery and in the audit trail.
+ *
+ * Without a person, it is the platform's own retry once the store can be
+ * reached again ({@see RecoverWebsiteConnections}, 2026-12-18), recorded the
+ * same way with the system as the actor.
  */
 class RetryWebhookDelivery
 {
@@ -36,7 +40,7 @@ class RetryWebhookDelivery
     /**
      * @throws WebsiteRefused
      */
-    public function handle(WebhookDelivery $delivery, User $actor): WebhookDelivery
+    public function handle(WebhookDelivery $delivery, ?User $actor): WebhookDelivery
     {
         $now = CarbonImmutable::now();
 
@@ -55,7 +59,7 @@ class RetryWebhookDelivery
                 'state' => WebhookDeliveryState::Retrying,
                 'next_retry_at' => $now,
                 'attempt' => min($locked->attempt, 8),
-                'retried_by' => $actor->id,
+                'retried_by' => $actor?->id,
                 'retried_at' => $now,
             ])->save();
 
@@ -64,7 +68,7 @@ class RetryWebhookDelivery
                 ->unresolved()
                 ->increment('retry_count', 1, [
                     'last_retried_at' => $now,
-                    'last_retried_by' => $actor->id,
+                    'last_retried_by' => $actor?->id,
                 ]);
 
             $delivery->setRawAttributes($locked->getAttributes(), sync: true);
@@ -72,7 +76,8 @@ class RetryWebhookDelivery
 
         $this->audit->handle(new AuditEntry(
             action: 'website.webhook_retried',
-            actorId: $actor->id,
+            actorId: $actor?->id,
+            actorType: $actor === null ? 'system' : 'user',
             auditableType: WebhookDelivery::class,
             auditableId: $delivery->id,
             after: ['event_id' => $delivery->event_id, 'event_type' => $delivery->event_type->value],

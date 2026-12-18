@@ -5,6 +5,7 @@ namespace App\Domain\Reporting\Queries;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Health\Queries\BackgroundWorkHealth;
+use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
@@ -191,6 +192,22 @@ class PlatformPanels
         $receivables = Metric::decimal(DB::table('order_receivable_collections')->whereIn('status', self::RECEIVABLE_OUTSTANDING)->tap(fn ($q) => $account($q))
             ->selectRaw('coalesce(sum(amount), 0)::text as total')->value('total'));
 
+        // What partners owe Banij and have not paid, the same three their
+        // wallets are recovered for ({@see PartnerOwed}): losses on storefront
+        // sales (D72, D86), and delivery and return charges a wallet could not carry.
+        $owed = bcadd(
+            Metric::decimal(DB::table('partner_payables')->whereIn('status', ['pending', 'partially_paid'])->where('currency_code', 'BDT')->tap(fn ($q) => $account($q))
+                ->selectRaw('coalesce(sum(original_amount - recovered_amount - reversed_amount), 0)::text as total')->value('total')),
+            bcadd(
+                Metric::decimal(DB::table('order_delivery_charges')->where('entry_type', 'charge')->where('party', 'partner')->where('status', 'outstanding')->where('currency_code', 'BDT')->tap(fn ($q) => $account($q))
+                    ->selectRaw('coalesce(sum(amount), 0)::text as total')->value('total')),
+                Metric::decimal(DB::table('order_return_charges')->where('entry_type', 'charge')->where('status', 'outstanding')->where('currency_code', 'BDT')->tap(fn ($q) => $account($q))
+                    ->selectRaw('coalesce(sum(amount), 0)::text as total')->value('total')),
+                2,
+            ),
+            2,
+        );
+
         $withdrawals = DB::table('account_withdrawals')->whereIn('status', self::WITHDRAWAL_OPEN)->tap(fn ($q) => $account($q))
             ->selectRaw('count(*) as total, coalesce(sum(amount), 0)::text as amount')->first();
 
@@ -213,6 +230,7 @@ class PlatformPanels
             'outstanding_deductions' => Metric::money(bcadd($smsPending, $receivables, 2)),
             'outstanding_sms' => Metric::money($smsPending),
             'outstanding_receivables' => Metric::money($receivables),
+            'owed_by_partners' => Metric::money($owed),
             'ledger_check' => Metric::unavailable(__('dashboard.admin.reasons.ledger_check')),
             'href' => route('admin.wallets.index'),
         ];
