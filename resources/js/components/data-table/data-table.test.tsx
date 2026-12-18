@@ -347,6 +347,26 @@ describe('DataTable on a phone', () => {
     });
 });
 
+describe('DataTable with tiles only', () => {
+    it('shows each row as its own tile at every width, with no table and no view switch', () => {
+        phone = false;
+
+        render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                tilesOnly
+                renderTile={(row) => <p>Tile {row.reference}</p>}
+            />,
+        );
+
+        expect(screen.getByText('Tile PAY-001')).toBeInTheDocument();
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        expect(screen.queryByRole('group')).not.toBeInTheDocument();
+    });
+});
+
 describe('DataTable from md up', () => {
     it('is the table, with its filters inline, as before', () => {
         phone = false;

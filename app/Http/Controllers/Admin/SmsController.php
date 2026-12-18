@@ -46,6 +46,9 @@ use InvalidArgumentException;
  */
 class SmsController extends Controller
 {
+    /** Recent messages shown at a time. */
+    private const MESSAGES_PER_PAGE = 10;
+
     public function __construct(
         protected ConfigureSms $configure,
         protected ConfigureSmsCredentials $configureCredentials,
@@ -61,6 +64,10 @@ class SmsController extends Controller
 
         abort_unless(SmsSettingsPolicy::canView($actor), 403);
 
+        $status = SmsStatus::tryFrom($request->string('status')->toString())?->value;
+        // Searched by the digits of the number, however it is typed.
+        $number = (string) preg_replace('/\D+/', '', $request->string('search')->toString());
+
         return Inertia::render('admin/sms', [
             'settings' => [
                 'enabled' => $this->providers->isEnabled(),
@@ -73,16 +80,17 @@ class SmsController extends Controller
             'providers' => $this->providers->catalogue(),
 
             /*
-             * §30.2's delivery status, failed-SMS log and history, in one list.
-             * Recent rather than paginated: the question this answers is "did
-             * the last hour of messages go out", and anything older belongs in
-             * the reporting module.
+             * §30.2's delivery status, failed-SMS log and history, in one list:
+             * ten at a time, newest first, narrowed by status or by the number
+             * it went to (2026-12-18: it was one endless column of fifty).
              */
             'messages' => SmsMessageRecord::query()
+                ->when($status !== null, fn ($query) => $query->where('status', $status))
+                ->when($number !== '', fn ($query) => $query->where('recipient', 'like', '%'.$number.'%'))
                 ->orderByDesc('id')
-                ->limit(50)
-                ->get()
-                ->map(fn (SmsMessageRecord $message) => [
+                ->paginate(self::MESSAGES_PER_PAGE)
+                ->withQueryString()
+                ->through(fn (SmsMessageRecord $message) => [
                     'id' => $message->public_id,
                     'event' => $message->event,
 
@@ -99,8 +107,12 @@ class SmsController extends Controller
                     'provider' => $message->provider,
                     'error' => $message->error,
                     'at' => $message->created_at?->toIso8601String(),
-                ])
-                ->all(),
+                ]),
+            'message_filters' => ['status' => $status],
+            'message_statuses' => array_map(
+                fn (SmsStatus $one) => ['value' => $one->value, 'label' => $one->label()],
+                SmsStatus::cases(),
+            ),
 
             /*
              * §30's per-event switch: every event that sends a text, whether

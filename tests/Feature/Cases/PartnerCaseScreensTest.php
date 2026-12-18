@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Cases\Models\CaseEvidence;
 use App\Domain\Damage\Actions\DispatchDamage;
+use App\Domain\Damage\Enums\DamageCause;
 use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\ReturnCaseType;
@@ -350,6 +351,40 @@ describe('My Damages', function () {
                 ->where('damages.data.0.product.name', $mine->product_name));
 
         $this->actingAs($this->strangerOwner)->get(route('damages.index'))->assertInertia(fn (Assert $page) => $page->has('damages.data', 0));
+    });
+
+    it('finds an item by its reference or its order, and narrows by status and cause', function () {
+        websiteTestWallet($this->account, '10000.00');
+        $first = caseTestDamagePosted(caseTestDeliveredOrder());
+        $second = caseTestDamagePosted(caseTestDeliveredOrder());
+        $second->forceFill(['cause' => DamageCause::CourierTransit->value])->save();
+        caseTestDamagePosted(caseTestDeliveredOrder(), ReturnParty::Banij);
+
+        $list = fn (array $query) => $this->actingAs($this->partner)->get(route('damages.index', $query));
+
+        $list(['search' => $first->reference])->assertInertia(fn (Assert $page) => $page
+            ->has('damages.data', 1)
+            ->where('damages.data.0.reference', $first->reference)
+            ->where('filters.search', $first->reference));
+        $list(['search' => $second->order->reference])->assertInertia(fn (Assert $page) => $page
+            ->has('damages.data', 1)
+            ->where('damages.data.0.reference', $second->reference));
+        $list(['cause' => 'courier_transit'])->assertInertia(fn (Assert $page) => $page
+            ->has('damages.data', 1)
+            ->where('damages.data.0.reference', $second->reference)
+            ->where('filters.cause', 'courier_transit'));
+        $list(['status' => 'finalized'])->assertInertia(fn (Assert $page) => $page->has('damages.data', 2));
+        $list(['status' => 'rejected'])->assertInertia(fn (Assert $page) => $page->has('damages.data', 0));
+
+        // Only the statuses the Partner's own items are in; a made-up one is ignored.
+        $list(['status' => 'nonsense'])->assertInertia(fn (Assert $page) => $page
+            ->has('damages.data', 2)
+            ->where('filters.status', null)
+            ->where('statuses', [['value' => 'finalized', 'label' => DamageStatus::Finalized->label()]]));
+
+        // Another Partner's search finds nothing of these.
+        $this->actingAs($this->strangerOwner)->get(route('damages.index', ['search' => $first->reference]))
+            ->assertInertia(fn (Assert $page) => $page->has('damages.data', 0));
     });
 
     it('is a 404 for another Partner, for the page and for every action', function () {

@@ -4,12 +4,14 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Order\Actions\PartnerPayables;
 use App\Domain\Order\Models\Order;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
 use App\Domain\Reporting\Queries\OrderMetrics;
 use App\Models\User;
+use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -261,4 +263,24 @@ it('shows staff without the permissions no figures and no partner list', functio
                 ->where('kpis', [])
                 ->where('panels', [])
                 ->where('lists', [])));
+});
+
+it('shows staff who may see wallets what partners owe Banij, and keeps it from the rest', function () {
+    // One partner owes for a sale at a loss, and has paid part of another.
+    $loss = app(PartnerPayables::class)->raise(Order::factory()->create(), Money::fromDecimal('120.70', Currency::BDT), ['lines' => []]);
+    $partPaid = app(PartnerPayables::class)->raise(Order::factory()->create(), Money::fromDecimal('50.00', Currency::BDT), ['lines' => []]);
+    DB::table('partner_payables')->where('id', $partPaid->id)->update(['recovered_amount' => '20.00', 'status' => 'partially_paid']);
+    expect($loss->remaining()->toDecimal())->toBe('120.70');
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                ->where('kpis.wallet.owed_by_partners.value.amount', '150.70')
+                ->where('panels.wallets.owed_by_partners.value.amount', '150.70')));
+
+    $this->actingAs(testPlatformStaff(PlatformRole::OrderManager))
+        ->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->loadDeferredProps(fn (Assert $loaded) => $loaded->missing('kpis.wallet')));
 });

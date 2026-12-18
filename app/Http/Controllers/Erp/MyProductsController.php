@@ -41,10 +41,14 @@ class MyProductsController extends Controller
     {
         $account = $this->businessAccountFor($request);
         $search = trim($request->string('search')->toString());
+        $stock = $request->string('stock')->toString();
+        $stock = array_key_exists($stock, MyProductsOverview::STOCK) ? $stock : null;
+        $sort = $request->string('sort')->toString();
+        $sort = in_array($sort, MyProductsOverview::SORTS, true) ? $sort : 'recent';
 
         return Inertia::render('catalog/my-products', [
-            'products' => $this->overview->page($account, $search),
-            'filters' => ['search' => $search],
+            'products' => $this->overview->page($account, $search, MyProductsOverview::PER_PAGE, $stock, $sort),
+            'filters' => ['search' => $search, 'stock' => $stock, 'sort' => $sort],
             // Send my stock to me (2026-12-15): where it can go and how it can be paid.
             'send' => [
                 'addresses' => SharedAddress::query()

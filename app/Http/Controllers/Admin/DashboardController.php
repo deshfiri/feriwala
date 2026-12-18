@@ -158,7 +158,7 @@ class DashboardController extends Controller
                 ? Metric::count($panels->customers($filters)['registered'])
                 : null,
             'wallet' => $this->may($user, PermissionModule::Wallet)
-                ? array_intersect_key($panels->wallets($filters), array_flip(['profit_holding', 'outstanding_deductions']))
+                ? array_intersect_key($panels->wallets($filters), array_flip(['profit_holding', 'outstanding_deductions', 'owed_by_partners']))
                 : null,
         ], fn ($value) => $value !== null);
     }

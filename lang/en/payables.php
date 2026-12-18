@@ -109,12 +109,17 @@ return [
         'returned' => 'Wholesale price shortfall :reference given back, order :order',
     ],
 
+    'pay_now' => 'Pay now',
+    'owed_label' => 'Owed to Banij',
+
     'errors' => [
         'nothing_owed' => 'Nothing is owed any more.',
         'wallet_empty' => 'Your wallet has no money to spend right now. Add money to pay this.',
+        'pay_failed' => 'The payment could not start. Please try again.',
     ],
 
     'flash' => [
         'paid' => ':amount paid from your wallet.',
+        'nothing_owed' => 'You owe Banij nothing.',
     ],
 ];

@@ -54,6 +54,8 @@ class WalletController extends Controller
 
             // What sales below their wholesale price left owing (D72); null when nothing is.
             'owed' => app(PartnerOwed::class)->forWallet($account, $wallet),
+            // Everything owed now, for the "Owed to Banij" figure and its Pay now.
+            'owed_now' => app(PartnerOwed::class)->forPayNow($account, $request->user('web')),
 
             // Storefront profit on its way to the withdrawable balance: not
             // money in the wallet yet, so shown beside it, never added to it.

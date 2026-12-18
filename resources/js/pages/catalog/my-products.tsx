@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import FetchedSection from '@/components/skeleton/fetched-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
-import TablePagination from '@/components/data-table/table-pagination';
+import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import SendToMeDialog, {
@@ -15,7 +15,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -24,14 +23,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index as catalogIndex, show as productShow } from '@/routes/catalog';
 import { history as historyRoute } from '@/routes/catalog/mine';
-import type { Paginator, PartnerOwnership } from '@/types';
+import type { Column, Paginator, PartnerOwnership } from '@/types';
 import productMovementsShape from '@/skeletons/product-movements.json';
 
 type Figures = {
@@ -77,9 +75,20 @@ type HistoryRow = {
 
 type Props = {
     products: Paginator<MyProductCard>;
-    filters: { search: string };
+    filters: { search: string; stock: StockFilter | null; sort: Sort };
     send: SendOptions;
 };
+
+type StockFilter = 'available' | 'reserved' | 'on_the_way' | 'back';
+type Sort = 'recent' | 'name' | 'available';
+
+const STOCK_FILTERS: StockFilter[] = [
+    'available',
+    'reserved',
+    'on_the_way',
+    'back',
+];
+const SORTS: Sort[] = ['recent', 'name', 'available'];
 
 const FIGURES: (keyof Figures)[] = [
     'bought',
@@ -95,9 +104,20 @@ const FIGURES: (keyof Figures)[] = [
  */
 export default function MyProducts({ products, filters, send }: Props) {
     const { t } = useTranslation();
-    const { search, setSearch, goToPage } = useTableQuery({
+    const { setFilter, clearAll } = useTableQuery({
         only: ['products', 'filters'],
     });
+    const filtered = filters.search !== '' || filters.stock !== null;
+
+    // The table is never shown: every product is a card of its own.
+    const columns: Column<MyProductCard>[] = [
+        {
+            key: 'name',
+            header: t('partner_products.my_products.title'),
+            alwaysVisible: true,
+            cell: (product) => product.name,
+        },
+    ];
 
     return (
         <>
@@ -109,78 +129,130 @@ export default function MyProducts({ products, filters, send }: Props) {
                     description={t('partner_products.my_products.description')}
                 />
 
-                <div className="relative max-w-sm">
-                    <Search
-                        className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-                        aria-hidden="true"
-                    />
-                    <Input
-                        type="search"
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder={t('partner_products.my_products.search')}
-                        aria-label={t('partner_products.my_products.search')}
-                        className="pl-8"
-                    />
-                </div>
-
-                {products.data.length === 0 ? (
-                    filters.search !== '' ? (
-                        <EmptyState
-                            icon={Search}
-                            title={t(
-                                'partner_products.my_products.no_matches',
-                                { search: filters.search },
-                            )}
-                            description={t(
-                                'partner_products.my_products.no_matches_help',
-                            )}
-                            action={
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setSearch('')}
-                                >
+                <DataTable
+                    columns={columns}
+                    paginator={products}
+                    rowKey={(product) => product.id}
+                    caption={t('partner_products.my_products.title')}
+                    searchPlaceholder={t('partner_products.my_products.search')}
+                    onlyReload={['products', 'filters']}
+                    tilesOnly
+                    tileGridClassName="grid-cols-1 gap-4"
+                    renderTile={(product) => (
+                        <ProductCard product={product} send={send} />
+                    )}
+                    activeFilters={
+                        (filters.stock !== null ? 1 : 0) +
+                        (filters.sort !== 'recent' ? 1 : 0)
+                    }
+                    filters={
+                        <>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t(
+                                    'partner_products.my_products.stock',
+                                )}
+                                value={filters.stock ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'stock',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="sm:w-44"
+                            >
+                                <option value="">
                                     {t(
-                                        'partner_products.my_products.clear_search',
+                                        'partner_products.my_products.all_stock',
                                     )}
-                                </Button>
-                            }
-                        />
-                    ) : (
-                        <EmptyState
-                            title={t(
-                                'partner_products.my_products.empty_title',
-                            )}
-                            description={t(
-                                'partner_products.my_products.empty_help',
-                            )}
-                            action={
-                                <Button asChild variant="outline">
-                                    <Link href={catalogIndex()}>
+                                </option>
+                                {STOCK_FILTERS.map((stock) => (
+                                    <option key={stock} value={stock}>
                                         {t(
-                                            'partner_products.my_products.browse',
+                                            `partner_products.my_products.figures.${stock}`,
                                         )}
-                                    </Link>
-                                </Button>
-                            }
-                        />
-                    )
-                ) : (
-                    <div className="space-y-4" data-test="my-products">
-                        {products.data.map((product) => (
-                            <ProductCard
-                                key={product.id}
-                                product={product}
-                                send={send}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t(
+                                    'partner_products.my_products.sort',
+                                )}
+                                value={filters.sort}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'sort',
+                                        event.target.value === 'recent'
+                                            ? undefined
+                                            : event.target.value,
+                                    )
+                                }
+                                className="sm:w-44"
+                            >
+                                {SORTS.map((sort) => (
+                                    <option key={sort} value={sort}>
+                                        {t(
+                                            `partner_products.my_products.sorts.${sort}`,
+                                        )}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        </>
+                    }
+                    emptyState={
+                        filtered ? (
+                            <EmptyState
+                                icon={Search}
+                                title={
+                                    filters.search !== ''
+                                        ? t(
+                                              'partner_products.my_products.no_matches',
+                                              { search: filters.search },
+                                          )
+                                        : t(
+                                              'partner_products.my_products.no_matches_filters',
+                                          )
+                                }
+                                description={t(
+                                    filters.search !== ''
+                                        ? 'partner_products.my_products.no_matches_help'
+                                        : 'partner_products.my_products.no_matches_filters_help',
+                                )}
+                                action={
+                                    <Button
+                                        variant="outline"
+                                        onClick={clearAll}
+                                    >
+                                        {t(
+                                            filters.search !== ''
+                                                ? 'partner_products.my_products.clear_search'
+                                                : 'partner_products.my_products.clear_filters',
+                                        )}
+                                    </Button>
+                                }
                             />
-                        ))}
-
-                        <TablePagination
-                            paginator={products}
-                            onPageChange={goToPage}
-                        />
-                    </div>
-                )}
+                        ) : (
+                            <EmptyState
+                                title={t(
+                                    'partner_products.my_products.empty_title',
+                                )}
+                                description={t(
+                                    'partner_products.my_products.empty_help',
+                                )}
+                                action={
+                                    <Button asChild variant="outline">
+                                        <Link href={catalogIndex()}>
+                                            {t(
+                                                'partner_products.my_products.browse',
+                                            )}
+                                        </Link>
+                                    </Button>
+                                }
+                            />
+                        )
+                    }
+                />
             </PageContainer>
         </>
     );
@@ -200,7 +272,8 @@ function ProductCard({
     const variations = product.units.filter((unit) => unit.variant !== null);
 
     return (
-        <Card className="gap-0 p-0" data-test="my-product">
+        // The list's tile is the card's frame.
+        <div className="flex flex-col" data-test="my-product">
             {/* On a phone the photo sits beside the name and the buttons
                 share a row under both; from `sm`, one row as before. */}
             <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-4 p-4 sm:flex sm:flex-row sm:items-start sm:gap-4 sm:p-5">
@@ -337,7 +410,7 @@ function ProductCard({
                     onClose={() => setViewing(false)}
                 />
             )}
-        </Card>
+        </div>
     );
 }
 

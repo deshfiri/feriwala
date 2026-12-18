@@ -231,6 +231,11 @@ return [
     ],
 
     'documents' => [
+        'figures' => [
+            'awaiting' => 'Awaiting payment',
+            'paid' => 'Paid',
+            'invoices' => 'Invoices',
+        ],
         'title' => 'Invoices and receipts',
         'description' => 'What you were billed, and proof of what you paid, in one place.',
         'tabs' => [

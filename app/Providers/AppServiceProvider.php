@@ -25,10 +25,13 @@ use App\Listeners\RecoverOutstandingChargesOnWalletCredit;
 use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
 use App\Support\Errors\ErrorReference;
+use App\Support\Mail\PacedTransport;
 use App\Support\Security\PasswordPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Cache\RateLimiter;
+use Illuminate\Mail\MailManager;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Date;
@@ -37,6 +40,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Throwable;
 
 class AppServiceProvider extends ServiceProvider
@@ -112,6 +116,20 @@ class AppServiceProvider extends ServiceProvider
         // Storefront mail sends as the default mailer does until told otherwise —
         // set before the database is read, so a database that is down cannot
         // leave the storefront mailer half-configured.
+        /*
+         * Every SMTP server is sent to no faster than it accepts (2026-12-18):
+         * MAIL_PER_SECOND each second, counted per server account across all
+         * workers, waiting and trying again when it still says "too many".
+         */
+        $this->callAfterResolving('mail.manager', function (MailManager $manager): void {
+            $manager->extend('smtp', fn (array $config): TransportInterface => new PacedTransport(
+                (fn (array $config) => $this->createSmtpTransport($config))->call($manager, $config),
+                app(RateLimiter::class),
+                sha1(($config['url'] ?? '').'|'.($config['host'] ?? '').'|'.($config['username'] ?? '')),
+                (int) config('mail.per_second', 2),
+            ));
+        });
+
         MailSettings::mirrorDefaultForStorefront();
 
         try {

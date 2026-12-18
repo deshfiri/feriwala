@@ -5,6 +5,8 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Order\Actions\PartnerPayables;
+use App\Domain\Order\Models\Order;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -128,6 +130,26 @@ describe('an account holder', function () {
                 ->where('standing.needsAttention', true)
                 ->where('standing.action', null),
             );
+    });
+
+    it('keeps what the business owes Banij off the dashboard: only the wallet shows it', function () {
+        $user = dashboardOwner();
+        $account = $user->businessAccount;
+        app(OpenWallet::class)->handle($account);
+        // A sale at a loss its empty wallet could not pay (D86).
+        app(PartnerPayables::class)->raise(
+            Order::factory()->create(['business_account_id' => $account->id]),
+            Money::fromDecimal('120.70', Currency::BDT),
+            ['lines' => []],
+        );
+
+        // Owner, 2026-12-18: a payment ask on the dashboard is out of place.
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->missing('owed'));
+        $this->actingAs($user)->get(route('wallet.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('owed_now.amount.amount', '120.70')
+                ->where('owed_now.pay_url', route('wallet.owed.pay')));
     });
 
     it('keeps the wallet balance off the dashboard: only "Check balance" shows it', function () {

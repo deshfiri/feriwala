@@ -3,12 +3,12 @@ import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import type { WalletOwed } from '@/components/partner-payables/types';
+import type { Money } from '@/lib/money';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import {
-    PendingStorefrontProfitCard,
-    type PendingStorefrontProfit,
-    type StorefrontProfitSummary,
+import type {
+    PendingStorefrontProfit,
+    StorefrontProfitSummary,
 } from '@/components/storefront-profit-card';
 import { StorefrontProfitSettlements } from '@/components/storefront-profit-settlements';
 import { Button } from '@/components/ui/button';
@@ -34,10 +34,12 @@ type Props = {
     options: WalletFilterOptions;
     restrictions: WalletRestrictionRow[];
     /** Storefront profit on its way to the withdrawable balance — not in the wallet yet. */
-    pending_storefront_profit?: PendingStorefrontProfit;
+    pending_storefront_profit: PendingStorefrontProfit;
     storefront_profits?: Paginator<StorefrontProfitSummary>;
     /** What is owed for sales below their wholesale price (D72); null when nothing is. */
     owed?: WalletOwed | null;
+    /** Everything owed now, and where Pay now goes (null when this person may not pay). */
+    owed_now: { amount: Money; pay_url: string | null };
 };
 
 /**
@@ -59,7 +61,7 @@ export default function WalletShow({
     restrictions,
     pending_storefront_profit,
     storefront_profits,
-    owed = null,
+    owed_now,
 }: Props) {
     const { t, locale } = useTranslation();
 
@@ -133,25 +135,6 @@ export default function WalletShow({
                     </Notice>
                 )}
 
-                {owed && (
-                    <Notice
-                        tone="warning"
-                        role="status"
-                        title={t('payables.wallet_notice.title', {
-                            amount: owed.payables.formatted,
-                        })}
-                        action={
-                            <Button variant="secondary" size="sm" asChild>
-                                <Link href={owed.url}>
-                                    {t('payables.wallet_notice.view')}
-                                </Link>
-                            </Button>
-                        }
-                    >
-                        {t('payables.wallet_notice.body')}
-                    </Notice>
-                )}
-
                 {restrictions.length > 0 && (
                     <SectionCard
                         title={t('wallet.restrictions.title')}
@@ -179,10 +162,10 @@ export default function WalletShow({
                     </SectionCard>
                 )}
 
-                <WalletBalanceCards balances={balances} />
-
-                <PendingStorefrontProfitCard
-                    pending={pending_storefront_profit}
+                <WalletBalanceCards
+                    balances={balances}
+                    profitAwaiting={pending_storefront_profit.amount}
+                    owed={owed_now}
                 />
 
                 <StorefrontProfitSettlements settlements={storefront_profits} />

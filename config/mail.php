@@ -18,6 +18,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Emails Per Second
+    |--------------------------------------------------------------------------
+    |
+    | The most emails sent to one SMTP server each second, shared by every
+    | queue worker. Set it to what the mail provider's plan allows; 0 turns
+    | pacing off. A "too many" answer is still waited out and tried again.
+    |
+    */
+
+    'per_second' => (int) env('MAIL_PER_SECOND', 2),
+
+    /*
+    |--------------------------------------------------------------------------
     | Mailer Configurations
     |--------------------------------------------------------------------------
     |
