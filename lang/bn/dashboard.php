@@ -266,6 +266,7 @@ return [
             'average_order' => 'গড় অর্ডার মূল্য',
             'profit_holding' => 'পেমেন্টের অপেক্ষায় মুনাফা',
             'customers' => 'নিবন্ধিত গ্রাহক',
+            'withdrawals_paid' => 'পরিশোধিত উত্তোলন',
             'live_websites' => 'চালু ওয়েবসাইট',
         ],
     ],

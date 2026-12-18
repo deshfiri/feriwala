@@ -77,7 +77,7 @@ it('counts what customers bought as sales, never the partner\'s own wholesale pu
             ->has('lists.recent_orders', 2)));
 });
 
-it('shows what was delivered, an order\'s average, what awaits payment and the customers', function () {
+it('shows what was delivered, an order\'s average, what awaits payment, the customers and what was paid out', function () {
     // It is 12:00 on 15 December; the helper's own order is yesterday at 10:00.
     partnerDashboardOrder($this->account->id, '500.00');
     partnerDashboardOrder($this->account->id, '800.00', '2026-12-15 09:00');
@@ -104,6 +104,7 @@ it('shows what was delivered, an order\'s average, what awaits payment and the c
                 ->has('kpis.sales_delivered')
                 ->where('kpis.profit_holding.value.amount', '0.00')
                 ->where('kpis.customers.value', 0)
+                ->where('kpis.withdrawals_paid.value.amount', '0.00')
                 ->missing('kpis.live_websites')));
 });
 
