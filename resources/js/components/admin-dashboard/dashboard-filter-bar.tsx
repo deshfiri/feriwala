@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
-import { CalendarRange, RotateCcw, X } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
-import Segmented from '@/components/dashboard/segmented';
+import NativeSelect from '@/components/forms/native-select';
 import SearchSelect from '@/components/forms/search-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,8 +13,8 @@ import type {
     DashboardOption,
 } from '@/types/admin-dashboard';
 
-/** The periods offered as one-click buttons, most used first. */
-const QUICK = [
+/** The periods offered, most used first; a custom range comes last. */
+const PERIODS = [
     'today',
     'last_7_days',
     'last_30_days',
@@ -22,6 +22,7 @@ const QUICK = [
     'last_month',
     'this_year',
     'all_time',
+    'custom',
 ] as const;
 
 const DEFAULT_PERIOD = 'all_time';
@@ -30,15 +31,12 @@ const DEFAULT_PERIOD = 'all_time';
  * The one set of filters every widget on the dashboard obeys: a period (in
  * Dhaka time), and optionally one partner and one of their websites.
  *
- * Part of the page, not a box of its own (2026-12-18: "blend it with the UI"):
- * one line of controls and one quiet line saying what they cover. The periods
- * are the same segmented strip the orders list uses; a custom range opens
- * beneath it, a chosen partner or website clears with its own ×, and Reset
- * goes back to the overall view.
- *
- * What does not fit beside the periods goes under them; on a phone the periods
- * scroll sideways with the chosen one in view, and the bar never pushes the page
- * wider than the screen (mobile redesign, 2026-12-15).
+ * Made of the controls the rest of Banij filters with (2026-12-18: "banij
+ * consistent UI"): the period is the dropdown Learning analytics chooses its
+ * period with, the partner and website are the searchable pickers of the
+ * forms, and a custom range asks for its two dates as the order lists do. One
+ * row: what the figures cover on the left, the controls on the right; on a
+ * phone they stack, each the full width.
  */
 export default function DashboardFilterBar({
     filters,
@@ -88,6 +86,17 @@ export default function DashboardFilterBar({
         });
     };
 
+    const pick = (period: string) => {
+        if (period === 'custom') {
+            setCustom(true);
+
+            return;
+        }
+
+        setCustom(false);
+        visit({ period, from: undefined, to: undefined });
+    };
+
     const date = (value: string | null) =>
         value
             ? new Date(`${value}T00:00:00`).toLocaleDateString(locale, {
@@ -108,17 +117,6 @@ export default function DashboardFilterBar({
         (partners.length > 0 && filters.partner !== null) ||
         filters.website !== null;
 
-    const pick = (preset: string) => {
-        if (preset === 'custom') {
-            setCustom(true);
-
-            return;
-        }
-
-        setCustom(false);
-        visit({ period: preset, from: undefined, to: undefined });
-    };
-
     const period = filters.from
         ? [
               filters.period !== 'custom' &&
@@ -130,136 +128,113 @@ export default function DashboardFilterBar({
         : t('dashboard.admin.filters.all_time_until', {
               to: date(filters.to),
           });
-    const before =
-        filters.previous_from &&
-        span(filters.previous_from, filters.previous_to);
-
-    const scoped = partners.length > 0 || websites.length > 0;
-
-    /** What the figures cover, in plain words. */
-    const covers = (
-        <p
-            className="text-muted-foreground text-xs"
-            data-test="dashboard-period"
-        >
-            <span className="text-foreground font-medium">{period}</span>
-            {before && (
-                <>
-                    {' · '}
-                    {t('dashboard.admin.filters.compared', {
-                        range: before,
-                    })}
-                </>
-            )}
-        </p>
-    );
 
     return (
         <section
             aria-label={t('dashboard.admin.filters.title')}
-            className="grid min-w-0 grid-cols-1 gap-2.5"
+            className="grid min-w-0 grid-cols-1 gap-3"
             data-test="dashboard-toolbar"
         >
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-                <div className="flex max-w-full min-w-0 items-center gap-1">
-                    <Segmented
-                        label={t('dashboard.admin.filters.period')}
+            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                {/* What the figures cover, in plain words; what they are
+                    compared with on a quiet line of its own. */}
+                <div
+                    className="min-w-0 space-y-0.5 text-sm"
+                    data-test="dashboard-period"
+                >
+                    <p className="font-medium">{period}</p>
+                    {filters.previous_from && (
+                        <p className="text-muted-foreground">
+                            {t('dashboard.admin.filters.compared', {
+                                range: span(
+                                    filters.previous_from,
+                                    filters.previous_to,
+                                ),
+                            })}
+                        </p>
+                    )}
+                </div>
+
+                <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:justify-end">
+                    <NativeSelect
+                        aria-label={t('dashboard.admin.filters.period')}
                         value={chosen}
-                        onChange={pick}
-                        items={[...QUICK, 'custom'].map((preset) => ({
-                            key: preset,
-                            label: (
-                                <>
-                                    {preset === 'custom' && (
-                                        <CalendarRange
-                                            className="size-3.5"
-                                            aria-hidden
-                                        />
-                                    )}
-                                    {t(
-                                        `dashboard.admin.filters.presets.${preset}`,
-                                    )}
-                                </>
-                            ),
-                        }))}
-                    />
+                        onChange={(event) => pick(event.target.value)}
+                        className="sm:w-44"
+                    >
+                        {PERIODS.map((preset) => (
+                            <option key={preset} value={preset}>
+                                {t(`dashboard.admin.filters.presets.${preset}`)}
+                            </option>
+                        ))}
+                    </NativeSelect>
+
+                    {partners.length > 0 && (
+                        <ScopePicker
+                            id="dashboard-partner"
+                            label={t('dashboard.admin.filters.partner')}
+                            placeholder={t(
+                                'dashboard.admin.filters.all_partners',
+                            )}
+                            options={partners}
+                            value={filters.partner?.value ?? ''}
+                            clearLabel={t(
+                                'dashboard.admin.filters.clear_partner',
+                            )}
+                            onSelect={(value) =>
+                                visit({ partner: value, website: undefined })
+                            }
+                            onClear={() =>
+                                visit({
+                                    partner: undefined,
+                                    website: undefined,
+                                })
+                            }
+                        />
+                    )}
+
+                    {websites.length > 0 && (
+                        <ScopePicker
+                            id="dashboard-website"
+                            label={t('dashboard.admin.filters.website')}
+                            placeholder={
+                                // A partner's own dashboard: simply theirs, all of them.
+                                partners.length > 0 && filters.partner
+                                    ? t(
+                                          'dashboard.admin.filters.all_partner_websites',
+                                      )
+                                    : t('dashboard.admin.filters.all_websites')
+                            }
+                            options={websites}
+                            value={filters.website?.value ?? ''}
+                            clearLabel={t(
+                                'dashboard.admin.filters.clear_website',
+                            )}
+                            onSelect={(value) => visit({ website: value })}
+                            onClear={() => visit({ website: undefined })}
+                        />
+                    )}
+
                     {changed && (
                         <Button
                             type="button"
                             variant="ghost"
-                            size="icon"
-                            className="text-muted-foreground size-8 shrink-0"
-                            aria-label={t('dashboard.admin.filters.reset')}
-                            title={t('dashboard.admin.filters.reset')}
+                            className="text-muted-foreground justify-self-start"
                             onClick={() => {
                                 setCustom(false);
                                 router.get(url, {}, { preserveScroll: true });
                             }}
                         >
-                            <RotateCcw aria-hidden />
+                            <RotateCcw className="size-4" aria-hidden />
+                            {t('dashboard.admin.filters.reset')}
                         </Button>
                     )}
                 </div>
-
-                {scoped ? (
-                    <div className="flex min-w-0 flex-1 basis-88 items-center gap-2 max-sm:flex-wrap sm:max-w-108">
-                        {partners.length > 0 && (
-                            <ScopePicker
-                                id="dashboard-partner"
-                                label={t('dashboard.admin.filters.partner')}
-                                placeholder={t(
-                                    'dashboard.admin.filters.all_partners',
-                                )}
-                                options={partners}
-                                value={filters.partner?.value ?? ''}
-                                clearLabel={t(
-                                    'dashboard.admin.filters.clear_partner',
-                                )}
-                                onSelect={(value) =>
-                                    visit({
-                                        partner: value,
-                                        website: undefined,
-                                    })
-                                }
-                                onClear={() =>
-                                    visit({
-                                        partner: undefined,
-                                        website: undefined,
-                                    })
-                                }
-                            />
-                        )}
-                        {websites.length > 0 && (
-                            <ScopePicker
-                                id="dashboard-website"
-                                label={t('dashboard.admin.filters.website')}
-                                placeholder={
-                                    filters.partner
-                                        ? t(
-                                              'dashboard.admin.filters.all_partner_websites',
-                                          )
-                                        : t(
-                                              'dashboard.admin.filters.all_websites',
-                                          )
-                                }
-                                options={websites}
-                                value={filters.website?.value ?? ''}
-                                clearLabel={t(
-                                    'dashboard.admin.filters.clear_website',
-                                )}
-                                onSelect={(value) => visit({ website: value })}
-                                onClear={() => visit({ website: undefined })}
-                            />
-                        )}
-                    </div>
-                ) : (
-                    covers
-                )}
             </div>
 
             {custom && (
                 <form
-                    className="bg-surface-subtle grid w-fit max-w-full grid-cols-2 items-end gap-2 rounded-lg border p-3 sm:flex"
+                    className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap lg:justify-end"
                     onSubmit={(event) => {
                         event.preventDefault();
                         visit({ period: 'custom', from, to: to || undefined });
@@ -276,7 +251,7 @@ export default function DashboardFilterBar({
                             max={to || undefined}
                             onChange={(event) => setFrom(event.target.value)}
                             required
-                            className="w-full min-w-0 sm:w-40"
+                            className="w-full min-w-0 sm:w-44"
                         />
                     </div>
                     <div className="grid min-w-0 gap-1">
@@ -289,7 +264,7 @@ export default function DashboardFilterBar({
                             value={to}
                             min={from || undefined}
                             onChange={(event) => setTo(event.target.value)}
-                            className="w-full min-w-0 sm:w-40"
+                            className="w-full min-w-0 sm:w-44"
                         />
                     </div>
                     <Button type="submit" disabled={from === ''}>
@@ -304,8 +279,6 @@ export default function DashboardFilterBar({
                     </Button>
                 </form>
             )}
-
-            {scoped && covers}
         </section>
     );
 }
@@ -334,7 +307,7 @@ function ScopePicker({
     onClear: () => void;
 }) {
     return (
-        <div className="flex min-w-0 items-center gap-1 max-sm:w-full sm:flex-1">
+        <div className="flex min-w-0 items-center gap-1 sm:w-60">
             <Label htmlFor={id} className="sr-only">
                 {label}
             </Label>
