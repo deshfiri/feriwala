@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * Staff managing a partner's website as fully as the partner can (D82): its
+ * Staff managing a partner's website as fully as the partner can (D83): its
  * coupons and its connection on the partner's own screens, how every website's
  * store is connected at a glance, and the website's own page in parts.
  */
@@ -74,7 +74,7 @@ function adminWebsiteInState(string $state, Website $website): Website
         'degraded' => [$hook(), $website->forceFill(['connection_health' => WebsiteConnectionHealth::Degraded])->save()],
         'sending' => [$hook(), $delivery(WebhookDeliveryState::Pending)],
         'connected' => [$hook(), $delivery(WebhookDeliveryState::Delivered)],
-        // What only a person can put right, named by the last answer (D84).
+        // What only a person can put right, named by the last answer (D85).
         'secret_mismatch', 'moved', 'not_found', 'blocked', 'store_read_back', 'address_refused', 'tls' => [
             $hook(), $website->forceFill(['connection_problem' => $state, 'connection_problem_since' => now()])->save(),
         ],

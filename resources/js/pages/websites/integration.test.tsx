@@ -327,7 +327,7 @@ describe('telling a storefront what changed', () => {
     });
 });
 
-describe('the same page for staff (D82)', () => {
+describe('the same page for staff (D83)', () => {
     const connection = {
         state: 'degraded',
         status: 'degraded',

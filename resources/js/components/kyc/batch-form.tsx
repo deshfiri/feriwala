@@ -3,17 +3,27 @@ import {
     Camera,
     CheckCircle2,
     Eye,
+    ImageUp,
     Lock,
     RefreshCw,
-    Upload,
     UserRound,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
+import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import GroupCard, { StepCard } from './batch-group';
 import DocumentViewer from './document-viewer';
@@ -21,7 +31,7 @@ import {
     useEvidenceRequest,
     type KycBatchEndpoints,
 } from './use-evidence-request';
-import type { KycBatch } from '@/types';
+import type { KycBatch, KycBatchGroup } from '@/types';
 
 export type { KycBatchEndpoints };
 
@@ -48,10 +58,26 @@ export default function BatchKycForm({
     identityLead?: ReactNode;
 }) {
     const { t } = useTranslation();
-    const { openGroups, toggle } = useOneGroupAtATime(batch);
     const identityGroup = (
         batch.groups.find((group) => group.rule === 'any') ?? batch.groups[0]
     )?.key;
+    // The selfie is part of identity verification, not a step of its own
+    // (Project Owner, 2026-12-18): it sits at the end of the group the
+    // identity document is chosen in. A batch with no such group keeps it as
+    // a step apart.
+    const selfieHome = batch.selfie
+        ? batch.groups.find((group) => group.rule === 'any')?.key
+        : undefined;
+    const groups = useMemo(
+        () =>
+            batch.groups.map((group) =>
+                group.key === selfieHome && batch.selfie
+                    ? withSelfie(group, batch.selfie)
+                    : group,
+            ),
+        [batch.groups, batch.selfie, selfieHome],
+    );
+    const { openGroups, toggle } = useOneGroupAtATime(groups);
 
     // One column, the groups the whole width of the form; Submit appears under
     // the last one once everything required is in (Project Owner, 2026-12-17:
@@ -67,7 +93,7 @@ export default function BatchKycForm({
                 </Notice>
             )}
 
-            {batch.groups.map((group, index) => (
+            {groups.map((group, index) => (
                 <GroupCard
                     key={group.key}
                     group={group}
@@ -79,10 +105,19 @@ export default function BatchKycForm({
                     lead={
                         group.key === identityGroup ? identityLead : undefined
                     }
+                    trail={
+                        group.key === selfieHome && batch.selfie ? (
+                            <SelfiePart
+                                selfie={batch.selfie}
+                                endpoints={endpoints}
+                                editable={batch.editable}
+                            />
+                        ) : undefined
+                    }
                 />
             ))}
 
-            {batch.selfie && (
+            {batch.selfie && selfieHome === undefined && (
                 <SelfieCard
                     selfie={batch.selfie}
                     endpoints={endpoints}
@@ -112,30 +147,27 @@ export default function BatchKycForm({
  * applicant is walked through the batch. Any group can be opened or folded by
  * hand at any time.
  */
-function useOneGroupAtATime(batch: KycBatch) {
+function useOneGroupAtATime(groups: KycBatchGroup[]) {
     const firstToDo = () =>
-        (
-            batch.groups.find((group) => group.status !== 'complete') ??
-            batch.groups[0]
-        )?.key;
+        (groups.find((group) => group.status !== 'complete') ?? groups[0])?.key;
     const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
         const first = firstToDo();
 
         return new Set(first ? [first] : []);
     });
     const previous = useRef(
-        new Map(batch.groups.map((group) => [group.key, group.status])),
+        new Map(groups.map((group) => [group.key, group.status])),
     );
 
     useEffect(() => {
-        const justDone = batch.groups.filter(
+        const justDone = groups.filter(
             (group) =>
                 group.status === 'complete' &&
                 previous.current.get(group.key) !== 'complete',
         );
 
         previous.current = new Map(
-            batch.groups.map((group) => [group.key, group.status]),
+            groups.map((group) => [group.key, group.status]),
         );
 
         if (justDone.length === 0) {
@@ -147,7 +179,7 @@ function useOneGroupAtATime(batch: KycBatch) {
 
             justDone.forEach((group) => next.delete(group.key));
 
-            const following = batch.groups.find(
+            const following = groups.find(
                 (group) => group.status !== 'complete',
             );
 
@@ -157,7 +189,7 @@ function useOneGroupAtATime(batch: KycBatch) {
 
             return next;
         });
-    }, [batch.groups]);
+    }, [groups]);
 
     const toggle = (key: string) =>
         setOpenGroups((current) => {
@@ -173,6 +205,75 @@ function useOneGroupAtATime(batch: KycBatch) {
         });
 
     return { openGroups, toggle };
+}
+
+/**
+ * The identity group as the applicant sees it with the selfie in it: done only
+ * when the selfie (where required) is in too, and sent back when the selfie
+ * was.
+ */
+function withSelfie(
+    group: KycBatchGroup,
+    selfie: NonNullable<KycBatch['selfie']>,
+): KycBatchGroup {
+    const current = selfie.slot.current;
+    const taken = current !== null && current.verdict !== 'rejected';
+    const owed = selfie.required && !taken;
+
+    return {
+        ...group,
+        status:
+            group.status === 'complete' && owed
+                ? 'in_progress'
+                : group.status === 'not_started' && current !== null
+                  ? 'in_progress'
+                  : group.status,
+        sent_back: Boolean(group.sent_back || selfie.sent_back),
+        kept: Boolean(group.kept && (selfie.kept ?? true)),
+    };
+}
+
+/**
+ * The selfie at the end of the identity group: its name, whether it is
+ * optional, the one line on how to take it, then the camera.
+ */
+function SelfiePart({
+    selfie,
+    endpoints,
+    editable,
+}: {
+    selfie: NonNullable<KycBatch['selfie']>;
+    endpoints: KycBatchEndpoints;
+    editable: boolean;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <div className="space-y-3 border-t pt-4" data-test="kyc-selfie">
+            <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold">
+                        {t('kyc.batch_form.selfie_title')}
+                    </h3>
+                    {!selfie.required && (
+                        <StatusPill
+                            tone="neutral"
+                            label={t('kyc.batch_form.optional')}
+                        />
+                    )}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                    {selfie.slot.instructions ??
+                        t('kyc.batch_form.selfie_help')}
+                </p>
+            </div>
+            <SelfieBody
+                selfie={selfie}
+                endpoints={endpoints}
+                editable={editable}
+            />
+        </div>
+    );
 }
 
 /**
@@ -195,44 +296,14 @@ function SelfieCard({
     position: number;
 }) {
     const { t } = useTranslation();
-    const request = useEvidenceRequest();
-    const input = useRef<HTMLInputElement>(null);
     const current = selfie.slot.current;
-    const accepted = current?.verdict === 'accepted';
-    const rejected = current?.verdict === 'rejected';
-    const locked = !editable || accepted;
-    // A saved selfie is shown as saved, with a way to retake it; the camera only
-    // comes back when the applicant asks (or the reviewer sent it back).
-    const [retaking, setRetaking] = useState(false);
-    const [viewing, setViewing] = useState(false);
-    const savedUrl =
-        current?.document && endpoints.preview
-            ? endpoints.preview(current.document)
-            : null;
-    const showSaved = current !== null && !rejected && !retaking;
     const status =
         current === null
             ? 'not_started'
-            : rejected
+            : current.verdict === 'rejected'
               ? 'in_progress'
               : 'complete';
     const [open, setOpen] = useState(status !== 'complete');
-
-    useEffect(() => {
-        setRetaking(false);
-    }, [current?.document]);
-
-    const sendFile = (file: File, live = false, meta?: object) =>
-        request.send(
-            endpoints.file,
-            {
-                requirement: selfie.requirement,
-                slot: selfie.slot.key,
-                file,
-                ...(live ? { captured_live: 1, capture_meta: meta } : {}),
-            },
-            true,
-        );
 
     return (
         <StepCard
@@ -250,6 +321,80 @@ function SelfieCard({
             onToggle={() => setOpen((was) => !was)}
             data-test="kyc-selfie"
         >
+            <SelfieBody
+                selfie={selfie}
+                endpoints={endpoints}
+                editable={editable}
+            />
+        </StepCard>
+    );
+}
+
+/**
+ * What the selfie asks for, wherever it sits: under a reviewer's note when it
+ * was sent back, the saved selfie once there is one, else the box that opens
+ * the camera (and the gallery, where allowed).
+ */
+function SelfieBody({
+    selfie,
+    endpoints,
+    editable,
+}: {
+    selfie: NonNullable<KycBatch['selfie']>;
+    endpoints: KycBatchEndpoints;
+    editable: boolean;
+}) {
+    const { t } = useTranslation();
+    const request = useEvidenceRequest();
+    const input = useRef<HTMLInputElement>(null);
+    const current = selfie.slot.current;
+    const accepted = current?.verdict === 'accepted';
+    const rejected = current?.verdict === 'rejected';
+    const locked = !editable || accepted;
+    // A saved selfie is shown as saved, with a way to retake it; the camera only
+    // comes back when the applicant asks (or the reviewer sent it back).
+    const [retaking, setRetaking] = useState(false);
+    const [viewing, setViewing] = useState(false);
+    const savedUrl =
+        current?.document && endpoints.preview
+            ? endpoints.preview(current.document)
+            : null;
+    const showSaved = current !== null && !rejected && !retaking;
+
+    useEffect(() => {
+        setRetaking(false);
+    }, [current?.document]);
+
+    const sendFile = (file: File, live = false, meta?: object) =>
+        request.send(
+            endpoints.file,
+            {
+                requirement: selfie.requirement,
+                slot: selfie.slot.key,
+                file,
+                ...(live ? { captured_live: 1, capture_meta: meta } : {}),
+            },
+            true,
+        );
+
+    // A photo from the gallery, only where the batch allows one in place of
+    // the camera.
+    const gallery = selfie.allows_upload ? (
+        <Button
+            type="button"
+            variant="outline"
+            disabled={request.busy}
+            onClick={() => input.current?.click()}
+            className="w-full sm:w-auto"
+            data-test="kyc-selfie-gallery"
+        >
+            <ImageUp aria-hidden="true" />
+            {t('kyc.batch_form.selfie_gallery')}
+        </Button>
+    ) : null;
+
+    return (
+        <div className="space-y-4">
             {/* Sent back last time: why, before taking it again. */}
             {selfie.sent_back && current === null && (
                 <Notice
@@ -274,21 +419,22 @@ function SelfieCard({
             )}
 
             {showSaved ? (
-                // Saved: as an uploaded file is shown.
+                // Saved: laid out as a saved document is, name beside the
+                // mark and the actions under it (on a phone, a row of their own).
                 <div
-                    className="border-border bg-card flex items-center gap-3 rounded-xl border-2 p-3"
+                    className="border-border bg-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 rounded-xl border-2 p-3"
                     data-test="kyc-selfie-saved"
                 >
                     <button
                         type="button"
                         disabled={!savedUrl}
                         onClick={() => setViewing(true)}
-                        className="bg-muted text-muted-foreground hover:border-brand/50 focus-visible:ring-ring flex size-16 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+                        className="bg-muted text-muted-foreground hover:border-brand/50 focus-visible:ring-ring flex size-14 shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default sm:row-span-2 sm:size-16"
                         aria-label={`${t('kyc.batch_form.preview')}: ${t('kyc.batch_form.selfie_title')}`}
                     >
                         <UserRound className="size-6" aria-hidden="true" />
                     </button>
-                    <div className="min-w-0 flex-1 space-y-1">
+                    <div className="min-w-0 space-y-0.5 sm:self-end">
                         <p className="truncate text-sm font-medium">
                             {t('kyc.batch_form.selfie_name')}
                         </p>
@@ -313,33 +459,33 @@ function SelfieCard({
                                 t('kyc.batch_form.selfie_saved')
                             )}
                         </p>
-                        <div className="flex flex-wrap items-center gap-1">
-                            {savedUrl && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 px-2"
-                                    onClick={() => setViewing(true)}
-                                    data-test="kyc-selfie-preview"
-                                >
-                                    <Eye aria-hidden="true" />
-                                    {t('kyc.batch_form.preview')}
-                                </Button>
-                            )}
-                            {!locked && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-7 px-2"
-                                    onClick={() => setRetaking(true)}
-                                >
-                                    <RefreshCw aria-hidden="true" />
-                                    {t('kyc.batch_form.selfie_retake')}
-                                </Button>
-                            )}
-                        </div>
+                    </div>
+                    <div className="col-span-2 -ms-2 flex items-center gap-1 sm:col-span-1 sm:col-start-2 sm:self-start">
+                        {savedUrl && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() => setViewing(true)}
+                                data-test="kyc-selfie-preview"
+                            >
+                                <Eye aria-hidden="true" />
+                                {t('kyc.batch_form.preview')}
+                            </Button>
+                        )}
+                        {!locked && (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() => setRetaking(true)}
+                            >
+                                <RefreshCw aria-hidden="true" />
+                                {t('kyc.batch_form.selfie_retake')}
+                            </Button>
+                        )}
                     </div>
                 </div>
             ) : locked ? (
@@ -355,75 +501,69 @@ function SelfieCard({
                             : undefined
                     }
                     onCapture={(file, meta) => sendFile(file, true, meta)}
+                    alternative={gallery}
                     idle={(start) => (
-                        <div className="space-y-2">
-                            {/* As an upload box looks, opening the camera. */}
-                            <button
-                                type="button"
-                                disabled={request.busy}
-                                onClick={start}
-                                className="hover:border-brand/60 hover:bg-accent/40 flex w-full items-center gap-3 rounded-xl border-2 border-dashed px-4 py-3.5 text-start transition-colors disabled:opacity-60 sm:flex-col sm:gap-2 sm:py-5 sm:text-center"
-                                data-test="kyc-selfie-open"
-                            >
-                                <span className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-full">
-                                    <Camera
-                                        className="size-5"
-                                        aria-hidden="true"
-                                    />
-                                </span>
-                                <span className="grid min-w-0 gap-0.5">
-                                    <span className="text-sm font-medium">
-                                        {t('kyc.batch_form.selfie_start')}
-                                    </span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {t('kyc.batch_form.selfie_start_hint')}
-                                    </span>
-                                </span>
-                            </button>
-                            {current && !rejected && (
+                        // As a document's upload box looks: the camera, and
+                        // the gallery where the batch allows a photo, as two
+                        // buttons in the middle (Project Owner, 2026-12-18).
+                        <div
+                            className="grid justify-items-center gap-3 rounded-xl border-2 border-dashed px-4 py-5 text-center sm:py-6"
+                            data-test="kyc-selfie-start"
+                        >
+                            <span className="bg-brand-subtle text-brand flex size-10 items-center justify-center rounded-full">
+                                <Camera className="size-5" aria-hidden="true" />
+                            </span>
+                            <p className="text-muted-foreground max-w-sm text-xs">
+                                {t('kyc.batch_form.selfie_start_hint')}
+                            </p>
+                            {/* Full width and equal on a phone, side by
+                                side from a tablet up. */}
+                            <div className="grid w-full max-w-xs gap-2 sm:flex sm:max-w-none sm:justify-center">
                                 <Button
                                     type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setRetaking(false)}
+                                    disabled={request.busy}
+                                    onClick={start}
+                                    className="w-full sm:w-auto"
+                                    data-test="kyc-selfie-open"
                                 >
-                                    {t('kyc.batch_form.selfie_cancel')}
+                                    <Camera aria-hidden="true" />
+                                    {t('kyc.batch_form.selfie_start')}
                                 </Button>
-                            )}
+                                {gallery}
+                                {current && !rejected && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => setRetaking(false)}
+                                    >
+                                        {t('kyc.batch_form.selfie_cancel')}
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                     )}
                 />
             )}
 
+            {/* The gallery's file picker, opened by "Upload from gallery". */}
             {!locked && !showSaved && selfie.allows_upload && (
-                <p className="text-muted-foreground text-xs">
-                    {t('kyc.batch_form.selfie_fallback')}{' '}
-                    <button
-                        type="button"
-                        disabled={request.busy}
-                        onClick={() => input.current?.click()}
-                        className="text-brand inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
-                    >
-                        <Upload className="size-3.5" aria-hidden="true" />
-                        {t('kyc.batch_form.selfie_upload')}
-                    </button>
-                    <input
-                        ref={input}
-                        type="file"
-                        accept={selfie.slot.mimes.join(',')}
-                        className="sr-only"
-                        aria-label={t('kyc.batch_form.selfie_upload')}
-                        onChange={(event) => {
-                            const file = event.target.files?.[0];
+                <input
+                    ref={input}
+                    type="file"
+                    accept={selfie.slot.mimes.join(',')}
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-label={t('kyc.batch_form.selfie_gallery')}
+                    onChange={(event) => {
+                        const file = event.target.files?.[0];
 
-                            if (file) {
-                                sendFile(file);
-                            }
+                        if (file) {
+                            sendFile(file);
+                        }
 
-                            event.target.value = '';
-                        }}
-                    />
-                </p>
+                        event.target.value = '';
+                    }}
+                />
             )}
 
             {request.error && (
@@ -441,7 +581,7 @@ function SelfieCard({
                     url={savedUrl}
                 />
             )}
-        </StepCard>
+        </div>
     );
 }
 
@@ -454,6 +594,7 @@ function SubmitPanel({
 }) {
     const { t } = useTranslation();
     const [confirmed, setConfirmed] = useState(false);
+    const confirmId = useId();
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -494,16 +635,22 @@ function SubmitPanel({
                     </div>
                 )}
 
-                <label className="flex items-start gap-2 text-sm">
-                    <input
-                        type="checkbox"
+                {/* Banij's own tick box, as on every other form. */}
+                <div className="flex items-start gap-2.5">
+                    <Checkbox
+                        id={confirmId}
                         checked={confirmed}
-                        onChange={(event) => setConfirmed(event.target.checked)}
+                        onCheckedChange={(on) => setConfirmed(on === true)}
                         disabled={!batch.complete}
-                        className="accent-brand mt-0.5 size-4"
+                        className="mt-0.5"
                     />
-                    {t('kyc.batch_form.confirm')}
-                </label>
+                    <Label
+                        htmlFor={confirmId}
+                        className="text-sm leading-5 font-normal"
+                    >
+                        {t('kyc.batch_form.confirm')}
+                    </Label>
+                </div>
 
                 {(errors.submission || errors.confirm) && (
                     <p role="alert" className="text-danger text-sm font-medium">

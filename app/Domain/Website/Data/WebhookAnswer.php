@@ -3,7 +3,7 @@
 namespace App\Domain\Website\Data;
 
 /**
- * How one signed POST to a store was answered, or why it was not sent (D84).
+ * How one signed POST to a store was answered, or why it was not sent (D85).
  */
 final readonly class WebhookAnswer
 {

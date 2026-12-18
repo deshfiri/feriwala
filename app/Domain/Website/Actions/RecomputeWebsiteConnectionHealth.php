@@ -59,11 +59,11 @@ class RecomputeWebsiteConnectionHealth
 
         // News about orders and news about the catalogue are judged apart: a
         // catalogue update landing says nothing about the order updates a
-        // store cannot read (D84).
+        // store cannot read (D85).
         $troubled = $this->troubledIn($websiteId, $this->orderEvents(true), $now)
             || $this->troubledIn($websiteId, $this->orderEvents(false), $now)
             // What only a person can put right counts at once, not after
-            // hours of retries (D84).
+            // hours of retries (D85).
             || ($website->connection_problem !== null
                 && WebsiteConnectionProblem::tryFrom($website->connection_problem)?->needsAPerson() === true);
 

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 
-/** How a website's connection stands, as the server worked it out (D82). */
+/** How a website's connection stands, as the server worked it out (D83). */
 export type WebsiteConnectionState = {
     state: string;
     status: string;

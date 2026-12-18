@@ -123,7 +123,7 @@ Route::put('websites/{website}/webhook', [AdminWebsiteWebhookController::class, 
     ->name('websites.webhook.store');
 Route::post('websites/{website}/webhook/rotation', [AdminWebsiteWebhookController::class, 'rotate'])
     ->name('websites.webhook.rotate');
-// The previous secret retired at once, for one that leaked (D84).
+// The previous secret retired at once, for one that leaked (D85).
 Route::delete('websites/{website}/webhook/previous-secret', [AdminWebsiteWebhookController::class, 'retirePrevious'])
     ->name('websites.webhook.retire-previous');
 Route::delete('websites/{website}/webhook', [AdminWebsiteWebhookController::class, 'disable'])
@@ -226,7 +226,7 @@ Route::post('websites/{website}/deliveries/{delivery}/retry', [AdminWebsiteInteg
     ->name('websites.deliveries.retry');
 Route::post('websites/{website}/sync', [AdminWebsiteIntegrationController::class, 'syncNow'])
     ->name('websites.sync.store');
-// A signed test to the store's webhook address, now (D84).
+// A signed test to the store's webhook address, now (D85).
 Route::post('websites/{website}/webhook/test', [AdminWebsiteIntegrationController::class, 'testWebhook'])
     ->middleware('throttle:20,1')
     ->name('websites.webhook.test');

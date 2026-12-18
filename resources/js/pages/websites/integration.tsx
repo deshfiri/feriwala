@@ -61,7 +61,7 @@ export type FailureRow = {
 };
 
 type Props = {
-    /** Which side's routes it is on: staff see the same page (D82). */
+    /** Which side's routes it is on: staff see the same page (D83). */
     scope?: 'partner' | 'admin';
     website: WebsiteDetail;
     /** Staff only: how the connection stands, in one word and a sentence. */

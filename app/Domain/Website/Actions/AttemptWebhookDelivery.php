@@ -126,7 +126,7 @@ class AttemptWebhookDelivery
     }
 
     /**
-     * Send, signed with the secret the store holds (D84).
+     * Send, signed with the secret the store holds (D85).
      *
      * A store that refuses the signature is sent the same delivery again at
      * once, signed with the previous secret: Banij changed its secret and the
@@ -206,7 +206,7 @@ class AttemptWebhookDelivery
 
     /**
      * What is wrong with the store's webhook, kept on the website until an
-     * update lands again (D84). A store that cannot read its orders back is
+     * update lands again (D85). A store that cannot read its orders back is
      * clear only once news about an order lands.
      */
     protected function noteProblem(WebhookDelivery $delivery, WebhookAnswer $answer): void

@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /**
- * A partner storefront's connection, for platform staff (D82): every update it
+ * A partner storefront's connection, for platform staff (D83): every update it
  * was sent, what did not arrive and why, "Retry", "Synchronise now", and its
  * last calls. The partner's controller; see {@see ResolvesWebsiteForStaff}.
  *
@@ -27,7 +27,7 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
     use ResolvesWebsiteForStaff;
 
     /**
-     * Send the store a signed test now, and say whether it took it (D84): what
+     * Send the store a signed test now, and say whether it took it (D85): what
      * a person checks after giving a store its address or secret.
      */
     public function testWebhook(Request $request, string $website, TestWebhookEndpoint $test): RedirectResponse

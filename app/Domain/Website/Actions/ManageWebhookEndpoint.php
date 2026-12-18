@@ -146,7 +146,7 @@ class ManageWebhookEndpoint
     }
 
     /**
-     * Stop signing with the previous secret at once (D84): for a secret that
+     * Stop signing with the previous secret at once (D85): for a secret that
      * leaked. A store still on it refuses updates until it has the new one.
      */
     public function retirePrevious(WebsiteWebhookEndpoint $endpoint, User $actor): void
@@ -175,13 +175,13 @@ class ManageWebhookEndpoint
     {
         $this->clearProblem($endpoint->website_id);
 
-        // Nothing is sent now, so nothing is judged from sending (D84).
+        // Nothing is sent now, so nothing is judged from sending (D85).
         Website::query()->whereKey($endpoint->website_id)->update(['connection_health' => WebsiteConnectionHealth::Unknown->value]);
 
         $endpoint->forceFill(['is_active' => false])->save();
 
         // What was waiting can no longer be sent: closed, not left retrying
-        // into a failure a person is asked about (D84).
+        // into a failure a person is asked about (D85).
         WebhookDelivery::query()
             ->where('website_id', $endpoint->website_id)
             ->whereIn('state', [WebhookDeliveryState::Pending->value, WebhookDeliveryState::Retrying->value])

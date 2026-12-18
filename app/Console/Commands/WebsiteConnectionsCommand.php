@@ -59,7 +59,7 @@ class WebsiteConnectionsCommand extends Command
     }
 
     /**
-     * Why updates do not land, website by website (D84): what is wrong in one
+     * Why updates do not land, website by website (D85): what is wrong in one
      * word and since when, how each kind of update was answered in the last
      * seven days, and what the store's own calls to Banij were refused for.
      * Reads only. Shows no secret, no customer and nothing of an order.

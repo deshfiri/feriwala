@@ -11,7 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Try a website's own address for its webhook, off the scheduler (D84): the
+ * Try a website's own address for its webhook, off the scheduler (D85): the
  * signed test may wait seconds on a store, and the five-minute pass must not.
  */
 class FollowWebsiteAddress implements ShouldQueue
