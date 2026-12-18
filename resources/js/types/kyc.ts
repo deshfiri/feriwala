@@ -300,12 +300,11 @@ export type KycBatchRule = {
     business_type?: string | null;
 };
 
-/**
- * How far one requirement got in a round, for the applicant's history:
- * `verified` once the round was approved.
- */
+/** Where one verification stands in a round, for the applicant's history. */
 export type KycRequirementStatus =
     | 'verified'
+    | 'accepted'
+    | 'sent_back'
     | 'supplied'
     | 'outstanding'
     | 'not_supplied';
@@ -332,10 +331,12 @@ export type KycHistoryRound = {
     /** Whether an administrator asked for this round (§7.2). */
     was_requested: boolean;
     instructions: string | null;
-    requirements: {
+    /** One per verification: identity, business. */
+    verifications: {
         key: string;
+        /** "Identity Verification", or the group's own name. */
         name: string;
-        /** The document given for the step, e.g. "National ID". */
+        /** The document given for it, e.g. "National ID". */
         detail: string | null;
         is_required: boolean;
         status: KycRequirementStatus;
