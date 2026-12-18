@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use stdClass;
 
 /**
  * The central stock set aside for this business account, from its own side
@@ -61,7 +62,7 @@ class AllocatedStockController extends Controller
             ])
             ->paginate(self::PER_PAGE)
             ->withQueryString()
-            ->through(fn (object $row) => [
+            ->through(fn (stdClass $row) => [
                 'sku' => (string) $row->sku,
                 'product' => (string) $row->product,
                 'quantity' => (int) $row->quantity,
