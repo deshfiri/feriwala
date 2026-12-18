@@ -16,6 +16,18 @@ return [
         'sub_dhaka' => 'Sub-Dhaka',
         'outside_dhaka' => 'Outside Dhaka',
     ],
+    'announcement' => [
+        'draft' => 'Draft',
+        'scheduled' => 'Scheduled',
+        'sending' => 'Sending',
+        'sent' => 'Sent',
+        'archived' => 'Archived',
+    ],
+    'announcement_kind' => [
+        'announcement' => 'Announcement',
+        'notice' => 'Important notice',
+        'general' => 'General notification',
+    ],
     'account' => [
         'registered' => 'Registered',
         'mobile_verification_pending' => 'Mobile verification pending',

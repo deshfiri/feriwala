@@ -37,8 +37,11 @@ enum SmsEvent: string
     /** A website's customer sent the link to pay an order the partner took for them (D68) — charged to the shop owner. */
     case WebsitePaymentLink = 'website_payment_link';
 
-    /** An update Banij sends its partners from Admin → Partner updates. */
+    /** A notification Banij sends its partners from Admin → Notifications → Partner Notifications. */
     case PartnerAnnouncement = 'partner_announcement';
+
+    /** A notification Banij sends its vendors from Admin → Notifications → Vendor Notifications. */
+    case VendorAnnouncement = 'vendor_announcement';
 
     /** A partner's support ticket was answered or changed — only while switched on under Admin → Support → Settings. */
     case SupportTicketUpdate = 'support_ticket_update';
