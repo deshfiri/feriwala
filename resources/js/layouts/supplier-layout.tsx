@@ -20,6 +20,7 @@ import { usePage } from '@inertiajs/react';
 import { NotificationLink } from '@/components/notification-menu';
 import { SupplierAccountBadge } from '@/components/supplier/supplier-account-badge';
 import { SupplierAccountMenu } from '@/components/supplier/supplier-header';
+import BalancePill from '@/components/wallet/balance-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { AppFrame } from '@/layouts/app/app-frame';
 import { dashboard } from '@/routes/supplier';
@@ -36,7 +37,7 @@ import { index as payoutMethods } from '@/routes/supplier/payout-methods';
 import { edit as profile } from '@/routes/supplier/profile';
 import { edit as security } from '@/routes/supplier/security';
 import { index as stock } from '@/routes/supplier/stock';
-import { show as wallet } from '@/routes/supplier/wallet';
+import { quickView, show as wallet } from '@/routes/supplier/wallet';
 import { index as withdrawals } from '@/routes/supplier/withdrawals';
 import type { BreadcrumbItem as BreadcrumbItemType, NavGroup } from '@/types';
 
@@ -218,6 +219,16 @@ export default function SupplierLayout({
             searchGroups={groups}
             accountCard={
                 account ? <SupplierAccountBadge account={account} /> : null
+            }
+            tools={
+                account?.operational ? (
+                    <BalancePill
+                        url={quickView.url()}
+                        details={wallet()}
+                        compact
+                        className="hidden md:block"
+                    />
+                ) : null
             }
             notifications={
                 <NotificationLink

@@ -2,24 +2,19 @@
 
 namespace App\Http\Controllers\Supplier;
 
-use App\Domain\Supplier\Enums\ListingStatus;
-use App\Domain\Supplier\Enums\OfferStatus;
-use App\Domain\Supplier\Enums\PayableStatus;
-use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
+use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Insights;
+use App\Domain\Reporting\Queries\VendorMetrics;
 use App\Domain\Supplier\Models\Supplier;
-use App\Domain\Supplier\Models\SupplierOffer;
-use App\Domain\Supplier\Models\SupplierOfferStock;
-use App\Domain\Supplier\Models\SupplierPayable;
-use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierWallet;
-use App\Domain\Supplier\Models\SupplierWithdrawal;
+use App\Domain\Supplier\Queries\SupplierDashboardSnapshot;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureSupplierIsOperational;
-use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * The Supplier portal's landing screen (D25, P13-1).
@@ -27,8 +22,8 @@ use Inertia\Response;
  * Reachable regardless of application status — a Draft or Suspended Supplier
  * needs to see where their application stands. Operational actions (listing
  * submission, rates, stock) are their own routes, gated separately by
- * {@see EnsureSupplierIsOperational}; the snapshot cards below follow the same
- * boundary; a Supplier that is not yet operational sees none of them, since
+ * {@see EnsureSupplierIsOperational}; the figures below follow the same
+ * boundary: a Supplier that is not yet operational is sent none of them, since
  * every underlying screen already refuses it.
  *
  * Every figure is scoped by this Supplier's own `supplier_id` and nothing
@@ -38,82 +33,83 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, SupplierDashboardSnapshot $snapshot, VendorMetrics $metrics): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        return Inertia::render('supplier/dashboard', [
+        $page = [
             'status' => $supplier->status,
             'statusLabel' => $supplier->status->label(),
             'isOperational' => $supplier->isOperational(),
-            'snapshot' => $supplier->isOperational() ? $this->snapshot($supplier) : null,
+            'snapshot' => null,
+        ];
+
+        if (! $supplier->isOperational()) {
+            return Inertia::render('supplier/dashboard', $page);
+        }
+
+        $filters = DashboardFilters::forPeriod($request);
+
+        // Worked out once for the chart and the sentences about it.
+        $overTime = null;
+        $owed = null;
+        $performance = function () use (&$overTime, $metrics, $supplier, $filters): array {
+            return $overTime ??= $metrics->performance($supplier, $filters);
+        };
+        $payouts = function () use (&$owed, $metrics, $supplier, $filters): array {
+            return $owed ??= $metrics->payouts($supplier, $filters);
+        };
+
+        return Inertia::render('supplier/dashboard', [
+            ...$page,
+            'snapshot' => $this->snapshot($snapshot, $supplier),
+            'attention' => $metrics->attention($supplier),
+            'filters' => $filters->toArray(),
+            'today' => Inertia::defer(fn () => $this->safely(fn () => $metrics->today($supplier, $filters)), 'today'),
+            'performance' => Inertia::defer(fn () => $this->safely($performance), 'performance'),
+            'payouts' => Inertia::defer(fn () => $this->safely($payouts), 'performance'),
+            'insights' => Inertia::defer(fn () => $this->safely(fn () => [
+                'items' => (new Insights)->sales($performance())->payouts($payouts())->toArray(),
+            ]), 'performance'),
+            'lists' => Inertia::defer(fn () => $this->safely(fn () => [
+                'best_sellers' => $metrics->bestSellers($supplier, $filters),
+                'recent_orders' => $metrics->recent($supplier),
+            ]), 'lists'),
         ]);
     }
 
     /**
-     * @return array{active_listings: int, pending_listings: int, active_offers: int, stock_available: int, withdrawals_pending: int, payables: array<string, mixed>, wallet: array<string, mixed>|null}
+     * The mobile app's own figures, with the money written out for the page.
+     *
+     * @return array<string, mixed>
      */
-    protected function snapshot(Supplier $supplier): array
+    protected function snapshot(SupplierDashboardSnapshot $snapshot, Supplier $supplier): array
     {
-        $wallet = SupplierWallet::query()->where('supplier_id', $supplier->id)->first();
-        $currency = Currency::BDT;
+        $figures = $snapshot->for($supplier);
+        $written = fn (array $amounts): array => array_map(fn (Money $amount) => $amount->jsonSerialize(), $amounts);
 
         return [
-            'active_listings' => SupplierProductListing::query()
-                ->where('supplier_id', $supplier->id)
-                ->whereIn('status', [ListingStatus::Approved->value, ListingStatus::PartiallyApproved->value])
-                ->count(),
-
-            // Not yet decided either way — a correction request is still an
-            // open round, not a closed one.
-            'pending_listings' => SupplierProductListing::query()
-                ->where('supplier_id', $supplier->id)
-                ->whereIn('status', [
-                    ListingStatus::Submitted->value,
-                    ListingStatus::UnderReview->value,
-                    ListingStatus::CorrectionRequired->value,
-                ])
-                ->count(),
-
-            'active_offers' => SupplierOffer::query()
-                ->where('supplier_id', $supplier->id)
-                ->where('status', OfferStatus::Active->value)
-                ->count(),
-
-            'stock_available' => (int) SupplierOfferStock::query()
-                ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
-                ->sum('quantity'),
-
-            'withdrawals_pending' => SupplierWithdrawal::query()
-                ->where('supplier_id', $supplier->id)
-                ->whereIn('status', [SupplierWithdrawalStatus::Requested->value, SupplierWithdrawalStatus::UnderReview->value])
-                ->count(),
-
-            'payables' => $this->payableTotals($supplier, $currency),
-
-            'wallet' => $wallet?->toBalances(),
+            ...$figures,
+            'payables' => $written($figures['payables']),
+            'wallet' => $figures['wallet'] === null ? null : $written($figures['wallet']),
         ];
     }
 
     /**
-     * The same eligible/settled figures {@see WalletController}
-     * shows on the dedicated wallet page — never a separate calculation.
+     * Run one widget; if it fails, report it and send an error state instead.
      *
+     * @param  callable(): array<string, mixed>  $widget
      * @return array<string, mixed>
      */
-    protected function payableTotals(Supplier $supplier, Currency $currency): array
+    protected function safely(callable $widget): array
     {
-        $base = fn (PayableStatus $status) => (string) (SupplierPayable::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('currency_code', $currency->value)
-            ->where('status', $status)
-            ->sum('gross_amount') ?: '0');
+        try {
+            return $widget();
+        } catch (Throwable $exception) {
+            report($exception);
 
-        return [
-            'pending' => Money::fromDecimal($base(PayableStatus::Pending), $currency)->jsonSerialize(),
-            'eligible' => Money::fromDecimal($base(PayableStatus::Eligible), $currency)->jsonSerialize(),
-            'settled' => Money::fromDecimal($base(PayableStatus::Settled), $currency)->jsonSerialize(),
-        ];
+            return ['error' => true];
+        }
     }
 }

@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Queries\PendingActivationQuery;
+use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
@@ -17,10 +18,13 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\DailyOrderVolume;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Insights;
 use App\Domain\Reporting\Metric;
+use App\Domain\Reporting\Performance;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
 use App\Domain\Reporting\Queries\OrderMetrics;
 use App\Domain\Reporting\Queries\PlatformPanels;
+use App\Domain\Reporting\Timeline;
 use App\Domain\Settings\Policies\BrandingPolicy;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
@@ -48,15 +52,13 @@ use Throwable;
  * Every card is a plain count against the same permission the screen it links
  * to already requires, so a viewer never sees a figure for a queue they could
  * not otherwise open — the dashboard adds no authorization surface of its
- * own. There is no money figure here yet: a platform-wide revenue aggregate is
- * a real, separate query to get right (§36.1) rather than one assembled for
- * the first cut of this screen.
+ * own. Money needs `report.view`, order counts `order.view`, and each area its
+ * own view permission.
  *
- * The trend chart and the breakdown are real data, not invented analytics:
- * the trend is a straight day-by-day order count ({@see DailyOrderVolume}),
- * shown only to someone who already holds `order.view`; the breakdown is the
- * same five card counts reshaped as a proportion of what is waiting on this
- * viewer, so it can never disagree with the cards above it.
+ * The figures over time are one set ({@see Performance}): a total is the sum of
+ * the line drawn under it, and the sentences beside it ({@see Insights}) are read
+ * off the same numbers, so no two parts of the page can disagree. Somebody who
+ * may see neither sales nor orders gets the work arriving day by day instead.
  */
 class DashboardController extends Controller
 {
@@ -101,6 +103,9 @@ class DashboardController extends Controller
             ...$this->operationalCards($user),
         ]));
 
+        $finance = $this->may($user, PermissionModule::Report);
+        $viewsOrders = $this->may($user, PermissionModule::Order);
+
         $trend = array_values(array_filter([
             $user->can(PermissionCatalogue::name(PermissionModule::Order, PermissionAction::View))
                 ? $orderVolume->series()
@@ -113,65 +118,129 @@ class DashboardController extends Controller
             'attention' => array_sum(array_column($cards, 'value')),
             'cards' => $cards,
             'trend' => $trend === [] ? null : $trend,
-            // Whether the charts below will bring a sales trend to stand in for it.
-            'has_sales_trend' => $this->may($user, PermissionModule::Report),
-            'breakdown' => $this->breakdown($cards),
+            // Said up front, so the page never draws one chart to take it away for the other.
+            'hasPerformance' => $finance || $viewsOrders,
 
-            // The business overview: one set of filters every widget obeys, and
-            // each widget loaded on its own so a slow or failing one never
-            // holds up the rest.
+            // The business overview: one set of filters every part obeys, loaded in
+            // a few requests side by side so a slow or failing part never holds
+            // up the rest.
             'filters' => $filters->toArray(),
             'filterOptions' => $this->mayFilterByPartner($user) ? $this->filterOptions($filters) : ['partners' => [], 'websites' => []],
-            'kpis' => Inertia::defer(fn () => $this->safely(fn () => $this->kpis($user, $filters, $orders, $revenue, $panels)), 'kpis'),
-            'charts' => Inertia::defer(fn () => $this->safely(fn () => $this->charts($user, $filters, $orders)), 'charts'),
+            'today' => Inertia::defer(fn () => $this->safely(fn () => $this->today($finance, $viewsOrders, $filters, $orders, $revenue)), 'today'),
+            ...$this->performance($user, $finance, $viewsOrders, $filters, $orders, $revenue, $panels),
             'panels' => Inertia::defer(fn () => $this->panels($user, $filters, $panels), 'panels'),
             'lists' => Inertia::defer(fn () => $this->safely(fn () => $this->lists($user, $filters, $orders)), 'lists'),
-            'generatedAt' => CarbonImmutable::now()->toIso8601String(),
         ]);
     }
 
     /**
-     * The headline figures this viewer may see. Money needs `report.view`;
-     * order counts `order.view`; each snapshot its own area's view permission.
+     * Today and this month, whatever period the page is showing.
      *
      * @return array<string, mixed>
      */
-    protected function kpis(User $user, DashboardFilters $filters, OrderMetrics $orders, BanijRevenueMetrics $revenue, PlatformPanels $panels): array
+    protected function today(bool $finance, bool $viewsOrders, DashboardFilters $filters, OrderMetrics $orders, BanijRevenueMetrics $revenue): array
     {
-        $finance = $this->may($user, PermissionModule::Report);
-        $sales = $finance || $this->may($user, PermissionModule::Order) ? $orders->kpis($filters) : [];
+        if (! $finance && ! $viewsOrders) {
+            return [];
+        }
+
+        $today = $orders->placedKpis($filters->over('today'));
 
         return array_filter([
-            'gmv_placed' => $finance ? ($sales['gmv_placed'] ?? null) : null,
-            'gmv_delivered' => $finance ? ($sales['gmv_delivered'] ?? null) : null,
-            'revenue' => $finance ? $revenue->summary($filters) : null,
-            'net_profit' => $finance ? Metric::unavailable(__('dashboard.admin.reasons.net_profit')) : null,
-            'orders' => $this->may($user, PermissionModule::Order) ? ($sales['orders'] ?? null) : null,
-            'average_order' => $finance ? ($sales['average_order'] ?? null) : null,
-            'active_partners' => $this->may($user, PermissionModule::Account)
-                ? Metric::count($panels->partners($filters)['snapshot']['active'])
-                : null,
-            'live_websites' => $this->may($user, PermissionModule::Website)
-                ? Metric::count($panels->websites($filters)['live'])
-                : null,
-            'customer_accounts' => $this->may($user, PermissionModule::Order)
-                ? Metric::count($panels->customers($filters)['registered'])
-                : null,
-            'wallet' => $this->may($user, PermissionModule::Wallet)
-                ? array_intersect_key($panels->wallets($filters), array_flip(['profit_holding', 'outstanding_deductions']))
-                : null,
+            'sales' => $finance ? $today['gmv_placed'] : null,
+            'orders' => $viewsOrders ? $today['orders'] : null,
+            'gross_profit' => $finance ? $revenue->summary($filters->over('today'))['total'] : null,
+            'month' => $finance ? $orders->placedKpis($filters->over('this_month'))['gmv_placed'] : null,
         ], fn ($value) => $value !== null);
     }
 
     /**
+     * The figures over time, where the orders stand, what Banij made and what it
+     * adds up to — one request, as each is read off the same numbers.
+     *
      * @return array<string, mixed>
      */
-    protected function charts(User $user, DashboardFilters $filters, OrderMetrics $orders): array
+    protected function performance(User $user, bool $finance, bool $viewsOrders, DashboardFilters $filters, OrderMetrics $orders, BanijRevenueMetrics $revenue, PlatformPanels $panels): array
     {
-        return array_filter([
-            'trend' => $this->may($user, PermissionModule::Report) ? $orders->trend($filters) : null,
-            'stages' => $this->may($user, PermissionModule::Order) ? $orders->stages($filters) : null,
-        ], fn ($value) => $value !== null);
+        $loaded = [];
+
+        $overTime = function () use (&$loaded, $finance, $viewsOrders, $filters, $orders, $revenue): array {
+            return $loaded['over_time'] ??= $this->overTime($finance, $viewsOrders, $filters, $orders, $revenue);
+        };
+        $stages = function () use (&$loaded, $filters, $orders): array {
+            return $loaded['stages'] ??= $orders->stages($filters);
+        };
+
+        return [
+            'performance' => Inertia::defer(fn () => $this->safely(fn () => $overTime()['performance']), 'performance'),
+            'revenue' => Inertia::defer(fn () => $this->safely(fn () => $overTime()['revenue']), 'performance'),
+            'stages' => Inertia::defer(fn () => $this->safely(fn () => $viewsOrders ? $stages() : []), 'performance'),
+            'insights' => Inertia::defer(fn () => $this->safely(function () use ($user, $finance, $viewsOrders, $filters, $orders, $panels, $overTime, $stages): array {
+                $performance = $overTime()['performance'];
+                $insights = (new Insights)->sales($performance);
+
+                if ($viewsOrders) {
+                    $insights->deliveries($stages());
+                }
+
+                // Who carries the platform, and who sells nothing: only while looking at all of it.
+                if ($filters->accountId === null && $filters->websiteId === null) {
+                    $insights->partners(
+                        $finance ? $orders->topPartners($filters, 2) : [],
+                        $performance,
+                        $this->may($user, PermissionModule::Account) ? $panels->partnersWithoutSales($filters) : 0,
+                    );
+                }
+
+                return ['items' => $insights->toArray()];
+            }), 'performance'),
+        ];
+    }
+
+    /**
+     * @return array{performance: array{granularity: string, measures: list<array<string, mixed>>}, revenue: array<string, mixed>}
+     */
+    protected function overTime(bool $finance, bool $viewsOrders, DashboardFilters $filters, OrderMetrics $orders, BanijRevenueMetrics $revenue): array
+    {
+        if (! $finance && ! $viewsOrders) {
+            return ['performance' => ['granularity' => Timeline::for($filters)->unit, 'measures' => []], 'revenue' => []];
+        }
+
+        $first = array_filter([$orders->firstPlacedAt($filters), $finance ? $revenue->firstFeeAt($filters) : null]);
+        $timeline = Timeline::for($filters, $first === [] ? null : min($first));
+        $before = $timeline->before($filters);
+        $both = fn (callable $read): array => [
+            $read($filters->start, $filters->end),
+            $before === null ? null : $read($filters->previousStart, $filters->previousEnd),
+        ];
+        $words = fn (string $key) => [__("dashboard.admin.metrics.{$key}"), __("dashboard.admin.metrics.{$key}_hint")];
+
+        $performance = new Performance($timeline, $before);
+        $made = [];
+
+        [$placed, $placedBefore] = $both(fn ($from, $to) => $orders->placedOverTime($filters, $timeline, $from, $to));
+
+        if ($finance) {
+            [$delivered, $deliveredBefore] = $both(fn ($from, $to) => $orders->deliveredOverTime($filters, $timeline, $from, $to));
+            [$pieces, $piecesBefore] = $both(fn ($from, $to) => $revenue->overTime($filters, $timeline, $from, $to));
+
+            $performance
+                ->money('sales', ...$words('sales'), now: $placed['sales'], then: $placedBefore['sales'] ?? null)
+                ->money('delivered', ...$words('delivered'), now: $delivered['sales'], then: $deliveredBefore['sales'] ?? null)
+                ->money('gross_profit', ...$words('gross_profit'), now: BanijRevenueMetrics::together($pieces), then: $piecesBefore === null ? null : BanijRevenueMetrics::together($piecesBefore));
+
+            $made = $revenue->present(array_map(Performance::sum(...), $pieces), $piecesBefore === null ? null : array_map(Performance::sum(...), $piecesBefore));
+        }
+
+        if ($viewsOrders) {
+            $performance->count('orders', ...$words('orders'), now: $placed['orders'], then: $placedBefore['orders'] ?? null);
+        }
+
+        if ($finance) {
+            $performance->average('average_order', ...$words('average_order'), amounts: $placed['sales'], counts: $placed['orders'], amountsBefore: $placedBefore['sales'] ?? null, countsBefore: $placedBefore['orders'] ?? null);
+        }
+
+        return ['performance' => $performance->toArray(), 'revenue' => $made];
     }
 
     /**
@@ -222,7 +291,7 @@ class DashboardController extends Controller
         return array_filter([
             'top_partners' => $finance ? $orders->topPartners($filters) : null,
             'best_sellers' => $finance ? $orders->bestSellers($filters) : null,
-            'recent_orders' => $this->may($user, PermissionModule::Order) ? $orders->recent($filters) : null,
+            'recent_orders' => $this->may($user, PermissionModule::Order) ? $orders->recent($filters, 6) : null,
             'recent_payments' => $this->may($user, PermissionModule::Payment) ? $this->recentPayments($filters) : null,
         ], fn ($value) => $value !== null);
     }
@@ -238,7 +307,7 @@ class DashboardController extends Controller
             ->when($filters->accountId !== null, fn ($q) => $q->where('payments.business_account_id', $filters->accountId))
             ->when($filters->websiteId !== null, fn ($q) => $q->where('payments.website_id', $filters->websiteId))
             ->orderByDesc('payments.id')
-            ->limit(8)
+            ->limit(6)
             ->get(['payments.reference', 'payments.purpose', 'payments.status', 'payments.gateway', 'payments.amount', 'payments.currency_code', 'payments.created_at', 'business_accounts.name as partner'])
             ->map(fn ($row) => [
                 'reference' => (string) $row->reference,
@@ -246,6 +315,7 @@ class DashboardController extends Controller
                 'purpose' => __('dashboard.admin.purposes.'.$row->purpose),
                 'status' => (string) $row->status,
                 'status_label' => __('status.payment.'.$row->status),
+                'status_tone' => PaymentStatus::tryFrom((string) $row->status)?->tone() ?? 'neutral',
                 'gateway' => $row->gateway === null ? null : strtoupper((string) $row->gateway),
                 'amount' => Metric::money(Metric::decimal($row->amount))['formatted'],
                 'at' => CarbonImmutable::parse((string) $row->created_at)->toIso8601String(),
@@ -493,28 +563,5 @@ class DashboardController extends Controller
             'value' => $count,
             'href' => route('admin.supplier-listings.index'),
         ];
-    }
-
-    /**
-     * The visible cards, reshaped as a proportion of what is waiting on this
-     * viewer — the same numbers, never a separate figure that could drift
-     * from them.
-     *
-     * @param  array<int, array{key: string, label: string, value: int, href: string}>  $cards
-     * @return array<int, array{key: string, label: string, value: int, formatted: string, tone: int}>
-     */
-    protected function breakdown(array $cards): array
-    {
-        return array_map(
-            fn (array $card, int $index) => [
-                'key' => $card['key'],
-                'label' => $card['label'],
-                'value' => $card['value'],
-                'formatted' => (string) $card['value'],
-                'tone' => ($index % 5) + 1,
-            ],
-            $cards,
-            array_keys($cards),
-        );
     }
 }

@@ -25,6 +25,11 @@ export type ChartSeries = {
      * the palette (§33.1).
      */
     tone?: 1 | 2 | 3 | 4 | 5;
+    /**
+     * The period before, drawn behind as a quiet dashed line: something to
+     * measure against, not a second thing to read.
+     */
+    comparison?: boolean;
     points: ChartPoint[];
 };
 

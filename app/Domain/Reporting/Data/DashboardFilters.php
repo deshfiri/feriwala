@@ -62,7 +62,7 @@ final class DashboardFilters
             [$start, $end] = [null, $now->endOfDay()];
         }
 
-        [$previousStart, $previousEnd] = self::previous($preset, $start, $end);
+        [$previousStart, $previousEnd] = self::previous($preset, $start, $end, $now);
 
         $account = null;
         $website = null;
@@ -109,6 +109,41 @@ final class DashboardFilters
     }
 
     /**
+     * The period alone, for a dashboard with no partner or website to narrow to:
+     * a Vendor's own.
+     */
+    public static function forPeriod(Request $request, ?CarbonImmutable $now = null): self
+    {
+        return self::fromRequest(
+            $request->duplicate(array_diff_key($request->query(), ['partner' => null, 'website' => null])),
+            $now,
+        );
+    }
+
+    /**
+     * The same partner and website over another period: what the "today" and
+     * "this month" figures read, whatever period the page is showing.
+     */
+    public function over(string $preset, ?CarbonImmutable $now = null): self
+    {
+        $period = self::fromRequest(Request::create('/', 'GET', ['period' => $preset]), $now);
+
+        return new self(
+            $period->preset,
+            $period->start,
+            $period->end,
+            $period->previousStart,
+            $period->previousEnd,
+            $this->accountId,
+            $this->accountPublicId,
+            $this->accountName,
+            $this->websiteId,
+            $this->websitePublicId,
+            $this->websiteName,
+        );
+    }
+
+    /**
      * @return array{0: CarbonImmutable|null, 1: CarbonImmutable}
      */
     private static function custom(Request $request, CarbonImmutable $now): array
@@ -144,22 +179,32 @@ final class DashboardFilters
     /**
      * @return array{0: CarbonImmutable|null, 1: CarbonImmutable|null}
      */
-    private static function previous(string $preset, ?CarbonImmutable $start, CarbonImmutable $end): array
+    private static function previous(string $preset, ?CarbonImmutable $start, CarbonImmutable $end, CarbonImmutable $now): array
     {
         if ($start === null) {
             return [null, null];
         }
 
+        // A day still running is held against yesterday up to this same time: at
+        // nine in the morning a whole yesterday would always read as a collapse.
+        if ($preset === 'today') {
+            return [$start->subDay(), $now->subDay()];
+        }
+
         if ($preset === 'this_month' || $preset === 'last_month') {
             $previousStart = $start->subMonthNoOverflow()->startOfMonth();
 
-            return [$previousStart, $preset === 'last_month' ? $previousStart->endOfMonth() : $previousStart->addDays($start->diffInDays($end))->endOfDay()];
+            // Never past the end of that month: on 31 December the thirty-one days
+            // before would reach into December itself.
+            return [$previousStart, $preset === 'last_month'
+                ? $previousStart->endOfMonth()
+                : $previousStart->addDays((int) $start->diffInDays($end))->endOfDay()->min($previousStart->endOfMonth())];
         }
 
         if ($preset === 'this_year') {
             $previousStart = $start->subYear()->startOfYear();
 
-            return [$previousStart, $previousStart->addDays($start->diffInDays($end))->endOfDay()];
+            return [$previousStart, $previousStart->addDays((int) $start->diffInDays($end))->endOfDay()];
         }
 
         $days = (int) $start->diffInDays($end->startOfDay()) + 1;
@@ -173,24 +218,6 @@ final class DashboardFilters
     }
 
     /**
-     * Day for up to 45 days, week for up to a year, month beyond.
-     */
-    public function granularity(): string
-    {
-        if ($this->start === null) {
-            return 'month';
-        }
-
-        $days = $this->start->diffInDays($this->end);
-
-        return match (true) {
-            $days <= 45 => 'day',
-            $days <= 366 => 'week',
-            default => 'month',
-        };
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function toArray(): array
@@ -201,9 +228,12 @@ final class DashboardFilters
             'to' => $this->end->toDateString(),
             'previous_from' => $this->previousStart?->toDateString(),
             'previous_to' => $this->previousEnd?->toDateString(),
+            // Said only when the comparison stops part-way through a day.
+            'previous_until' => $this->previousEnd === null || $this->previousEnd->format('H:i:s') === '23:59:59'
+                ? null
+                : $this->previousEnd->translatedFormat('g:i A'),
             'partner' => $this->accountPublicId === null ? null : ['value' => $this->accountPublicId, 'label' => $this->accountName],
             'website' => $this->websitePublicId === null ? null : ['value' => $this->websitePublicId, 'label' => $this->websiteName],
-            'granularity' => $this->granularity(),
         ];
     }
 }
