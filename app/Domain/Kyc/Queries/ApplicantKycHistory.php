@@ -244,28 +244,50 @@ class ApplicantKycHistory
 
         $result = $this->completion->evaluate($round);
         $evidence = $round->evidence();
+        $identity = $definition->identityGroupKey();
         $verifications = [];
+
+        // The selfie is part of identity verification (Project Owner,
+        // 2026-12-18): it counts in the identity group, never on its own.
+        $selfie = $result->selfie;
+        $selfieItem = $evidence[KycEvidenceItem::keyFor(KycRoundDefinition::SELFIE_REQUIREMENT, KycRoundDefinition::SELFIE_SLOT)] ?? null;
 
         foreach ($definition->groups() as $index => $group) {
             $options = $result->groups[$index]['options'];
             $chosen = array_values(array_filter($options, fn (array $option) => $option['chosen']));
             $given = array_values(array_filter($chosen, fn (array $option) => $option['complete']));
             $sentBack = array_filter($chosen, fn (array $option) => $option['rejected'] !== []) !== [];
+            $satisfied = $result->groups[$index]['satisfied'];
 
             $givenKeys = array_column($given, 'key');
-            $held = array_filter($evidence, fn (KycEvidenceItem $item) => in_array($item->requirement, $givenKeys, true));
+            $held = array_values(array_filter($evidence, fn (KycEvidenceItem $item) => in_array($item->requirement, $givenKeys, true)));
+            $names = array_column($sentBack ? $chosen : $given, 'name');
+
+            if ($group['key'] === $identity && $selfie !== null) {
+                $sentBack = $sentBack || $selfie['rejected'];
+                $satisfied = $satisfied && $selfie['satisfied'];
+
+                if ($selfie['provided'] || $selfie['rejected']) {
+                    $names[] = (string) __('kyc.batch_form.selfie_title');
+                }
+
+                if ($selfieItem !== null) {
+                    $held[] = $selfieItem;
+                }
+            }
+
             $allAccepted = $held !== [] && array_filter($held, fn (KycEvidenceItem $item) => ! $item->isAccepted()) === [];
 
             $verifications[] = [
                 'key' => (string) $group['key'],
                 'name' => $definition->applicantGroupName($group),
-                'detail' => implode(' · ', array_column($sentBack ? $chosen : $given, 'name')) ?: null,
+                'detail' => implode(' · ', $names) ?: null,
                 'is_required' => (bool) $group['required'],
                 'status' => match (true) {
                     $approved && $given !== [] => 'verified',
                     $sentBack => 'sent_back',
-                    $result->groups[$index]['satisfied'] && $given !== [] && $allAccepted => 'accepted',
-                    $result->groups[$index]['satisfied'] && $given !== [] => 'supplied',
+                    $satisfied && $given !== [] && $allAccepted => 'accepted',
+                    $satisfied && $given !== [] => 'supplied',
                     (bool) $group['required'] => 'outstanding',
                     default => 'not_supplied',
                 },

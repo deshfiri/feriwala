@@ -23,7 +23,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { KycBatchGroup, KycBatchOption, KycBatchSlot } from '@/types';
@@ -54,9 +56,12 @@ export default function GroupCard({
     open = true,
     onToggle,
     lead,
+    trail,
 }: {
     /** At the top of the open group: the issuing country, for the identity group. */
     lead?: ReactNode;
+    /** At the end of the open group: the live selfie, for the identity group. */
+    trail?: ReactNode;
     group: KycBatchGroup;
     endpoints: KycBatchEndpoints;
     editable: boolean;
@@ -116,9 +121,11 @@ export default function GroupCard({
                     />
                 )}
 
+            {/* Every option is owed: the step's own pill says how far it is,
+                and each option says when it is done (Project Owner,
+                2026-12-18: no extra lines). */}
             {group.rule === 'all' && group.options.length !== 1 && (
                 <>
-                    <GroupProgress group={group} />
                     <div className="space-y-4">
                         {group.options.map((option) => (
                             <OptionPanel
@@ -133,6 +140,8 @@ export default function GroupCard({
                     </div>
                 </>
             )}
+
+            {trail}
         </StepCard>
     );
 }
@@ -707,17 +716,10 @@ function OptionPanel({
                             />
                         )}
                     </div>
-                    {showCount && (
+                    {showCount && option.complete && (
                         <StatusPill
-                            tone={option.complete ? 'success' : 'neutral'}
-                            label={
-                                option.complete
-                                    ? t('kyc.batch_form.complete')
-                                    : t('kyc.batch_form.items', {
-                                          provided: option.provided,
-                                          total: option.total,
-                                      })
-                            }
+                            tone="success"
+                            label={t('kyc.batch_form.complete')}
                         />
                     )}
                 </div>
@@ -941,7 +943,10 @@ function SlotField({
                     />
 
                     {current ? (
-                        <div className="flex items-center gap-3 p-3">
+                        // The file's mark and name, its actions under the
+                        // name; on a phone the actions take a row of their
+                        // own, the full width, so they never wrap.
+                        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 p-3">
                             {/* The picture, or the file's mark, opens the document large. */}
                             <button
                                 type="button"
@@ -950,17 +955,17 @@ function SlotField({
                                     setShowStored(true);
                                     setViewing(true);
                                 }}
-                                className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default"
+                                className="focus-visible:ring-ring hover:border-brand/50 shrink-0 overflow-hidden rounded-lg border transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-default sm:row-span-2"
                                 aria-label={`${t('kyc.batch_form.preview')}: ${slot.label}`}
                             >
                                 {thumbnail ? (
                                     <img
                                         src={thumbnail}
                                         alt=""
-                                        className="size-16 object-cover"
+                                        className="size-14 object-cover sm:size-16"
                                     />
                                 ) : (
-                                    <span className="bg-muted text-muted-foreground flex size-16 items-center justify-center">
+                                    <span className="bg-muted text-muted-foreground flex size-14 items-center justify-center sm:size-16">
                                         <FileText
                                             className="size-6"
                                             aria-hidden="true"
@@ -968,7 +973,7 @@ function SlotField({
                                     </span>
                                 )}
                             </button>
-                            <div className="min-w-0 flex-1 space-y-1">
+                            <div className="min-w-0 space-y-0.5 sm:self-end">
                                 <p className="truncate text-sm font-medium">
                                     {current.name}
                                 </p>
@@ -977,58 +982,59 @@ function SlotField({
                                         ? formatSize(current.size_bytes)
                                         : ''}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-1">
-                                    {storedUrl && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-7 px-2"
-                                            onClick={() => {
-                                                setShowStored(true);
-                                                setViewing(true);
-                                            }}
-                                            data-test="kyc-preview"
-                                        >
-                                            <Eye aria-hidden="true" />
-                                            {t('kyc.batch_form.preview')}
-                                        </Button>
-                                    )}
-                                    {!locked && (
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            className="h-7 px-2"
-                                            disabled={request.busy}
-                                            onClick={() =>
-                                                input.current?.click()
-                                            }
-                                        >
-                                            <RefreshCw aria-hidden="true" />
-                                            {t('kyc.batch_form.replace')}
-                                        </Button>
-                                    )}
-                                </div>
                             </div>
-                            {!locked && (
-                                <ConfirmButton
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="text-muted-foreground hover:text-danger size-8 shrink-0"
-                                    disabled={request.busy}
-                                    onClick={clear}
-                                    aria-label={`${t('kyc.batch_form.remove')}: ${slot.label}`}
-                                    confirm={{
-                                        confirmLabel: t(
-                                            'kyc.batch_form.remove',
-                                        ),
-                                    }}
-                                >
-                                    <Trash2 className="size-4" />
-                                </ConfirmButton>
-                            )}
+                            <div className="col-span-2 -ms-2 flex items-center gap-1 sm:col-span-1 sm:col-start-2 sm:self-start">
+                                {storedUrl && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2"
+                                        onClick={() => {
+                                            setShowStored(true);
+                                            setViewing(true);
+                                        }}
+                                        data-test="kyc-preview"
+                                    >
+                                        <Eye aria-hidden="true" />
+                                        {t('kyc.batch_form.preview')}
+                                    </Button>
+                                )}
+                                {!locked && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2"
+                                        disabled={request.busy}
+                                        onClick={() => input.current?.click()}
+                                    >
+                                        <RefreshCw aria-hidden="true" />
+                                        {t('kyc.batch_form.replace')}
+                                    </Button>
+                                )}
+                                {/* With the other actions, not in a
+                                        column of its own: one row, on a
+                                        phone too. */}
+                                {!locked && (
+                                    <ConfirmButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="text-muted-foreground hover:text-danger ms-auto size-7"
+                                        disabled={request.busy}
+                                        onClick={clear}
+                                        aria-label={`${t('kyc.batch_form.remove')}: ${slot.label}`}
+                                        confirm={{
+                                            confirmLabel: t(
+                                                'kyc.batch_form.remove',
+                                            ),
+                                        }}
+                                    >
+                                        <Trash2 className="size-4" />
+                                    </ConfirmButton>
+                                )}
+                            </div>
                         </div>
                     ) : locked ? (
                         <p className="text-muted-foreground p-4 text-center text-sm">
@@ -1134,14 +1140,13 @@ function SlotField({
             )}
 
             {slot.evidence === 'declaration' && (
-                <label className="flex items-start gap-2 text-sm">
-                    <input
+                <div className="flex items-start gap-2.5">
+                    <Checkbox
                         id={id}
-                        type="checkbox"
                         checked={current !== null}
                         disabled={locked || request.busy}
-                        onChange={(event) =>
-                            event.target.checked
+                        onCheckedChange={(on) =>
+                            on === true
                                 ? request.send(endpoints.value, {
                                       requirement,
                                       slot: slot.key,
@@ -1149,10 +1154,15 @@ function SlotField({
                                   })
                                 : clear()
                         }
-                        className="accent-brand mt-0.5 size-4"
+                        className="mt-0.5"
                     />
-                    {slot.value_label ?? slot.label}
-                </label>
+                    <Label
+                        htmlFor={id}
+                        className="text-sm leading-5 font-normal"
+                    >
+                        {slot.value_label ?? slot.label}
+                    </Label>
+                </div>
             )}
 
             {storedUrl && current && (

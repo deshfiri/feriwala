@@ -4,7 +4,6 @@ import {
     CheckCircle2,
     ChevronDown,
     Globe,
-    Lock,
     ShieldCheck,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -13,6 +12,7 @@ import CountryList, {
     type CountryOption,
 } from '@/components/forms/country-list';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
+import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 
@@ -81,23 +81,29 @@ export function KycHeader({
 }
 
 /**
- * Why the documents are safe to send: one quiet line at the foot of the form,
- * by where they are submitted.
+ * Why the documents are safe to send, at the foot of the form: one slim line
+ * in Banij's own colour — the compact notice, a shield on its tile and the
+ * sentence, no title (Project Owner, 2026-12-18: "thin and on one line").
  */
 export function KycPrivacy() {
     const { t } = useTranslation();
 
     return (
-        <p
-            className="text-muted-foreground flex items-start justify-center gap-1.5 text-center text-xs"
+        <Notice
+            tone="info"
+            icon={ShieldCheck}
+            role="note"
+            inset
+            className="items-center"
             data-test="kyc-privacy"
         >
-            <Lock
-                className="text-success mt-px size-3.5 shrink-0"
-                aria-hidden="true"
-            />
-            <span>{t('kyc.submission.privacy')}</span>
-        </p>
+            {/* One line on a phone too: the short form there, the whole
+                sentence from a tablet up. */}
+            <span className="text-xs leading-5 sm:hidden">
+                {t('kyc.submission.privacy_short')}
+            </span>
+            <span className="max-sm:hidden">{t('kyc.submission.privacy')}</span>
+        </Notice>
     );
 }
 

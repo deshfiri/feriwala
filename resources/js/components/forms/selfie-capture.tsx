@@ -42,6 +42,7 @@ export default function SelfieCapture({
     disabled = false,
     onCancel,
     idle,
+    alternative,
 }: {
     onCapture: (file: File, meta: SelfieCaptureMeta) => void;
     saving?: boolean;
@@ -53,6 +54,11 @@ export default function SelfieCapture({
      * form's own "Open camera" box. Without it, the plain buttons.
      */
     idle?: (start: () => void) => ReactNode;
+    /**
+     * Beside "Try the camera again" when the camera cannot be used: the KYC
+     * form's "Upload from gallery", where the batch allows one.
+     */
+    alternative?: ReactNode;
 }) {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -164,34 +170,39 @@ export default function SelfieCapture({
 
     if (phase === 'unsupported' || phase === 'denied') {
         return (
-            <div className="space-y-2">
-                <p className="text-danger text-sm" role="alert">
+            <div className="grid justify-items-center gap-3 py-2 text-center">
+                <p className="text-danger max-w-sm text-sm" role="alert">
                     {t(
                         phase === 'denied'
                             ? 'kyc.batch_form.camera_denied'
                             : 'kyc.batch_form.camera_unsupported',
                     )}
                 </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={start}
-                    disabled={disabled}
-                >
-                    <RefreshCw className="size-4" aria-hidden="true" />
-                    {t('kyc.batch_form.camera_retry')}
-                </Button>
+                <div className="grid w-full max-w-xs gap-2 sm:flex sm:max-w-none sm:justify-center">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={start}
+                        disabled={disabled}
+                        className="w-full sm:w-auto"
+                    >
+                        <RefreshCw className="size-4" aria-hidden="true" />
+                        {t('kyc.batch_form.camera_retry')}
+                    </Button>
+                    {alternative}
+                </div>
             </div>
         );
     }
 
+    // The camera, its frame and its buttons sit in the middle of the step, on
+    // a computer as on a phone (Project Owner, 2026-12-18).
     return (
         <div className="space-y-3">
             {(phase === 'starting' ||
                 phase === 'live' ||
                 phase === 'captured') && (
-                <div className="bg-muted relative aspect-[4/3] w-full max-w-sm overflow-hidden rounded-xl border">
+                <div className="bg-muted relative mx-auto aspect-[4/3] w-full max-w-sm overflow-hidden rounded-xl border">
                     {/* Mirrored so it behaves like a mirror; the saved frame is not. */}
                     <video
                         ref={videoRef}
@@ -219,7 +230,7 @@ export default function SelfieCapture({
 
             {phase === 'idle' && idle?.(start)}
 
-            <div className="flex flex-wrap gap-2 empty:hidden">
+            <div className="flex flex-wrap justify-center gap-2 empty:hidden">
                 {phase === 'idle' && !idle && (
                     <>
                         <Button

@@ -110,6 +110,12 @@ export default function BatchReview({
             onFinish: () => setBusy(false),
         });
 
+    // The selfie is part of identity verification (Project Owner,
+    // 2026-12-18): reviewed in the group the identity document is chosen in.
+    const selfieHome = batch.selfie
+        ? batch.groups.find((group) => group.rule === 'any')?.key
+        : undefined;
+
     // Everything not yet judged and still current — "accept the rest".
     const pending = collectEvidence(batch).filter(
         (entry) => entry.current.verdict === null,
@@ -217,10 +223,31 @@ export default function BatchReview({
                             busy={busy}
                             send={send}
                             documentUrl={documentUrl}
+                            extra={
+                                group.key === selfieHome && batch.selfie ? (
+                                    <DocumentReview
+                                        requirement={batch.selfie.requirement}
+                                        name={
+                                            batch.selfie.required
+                                                ? t('kyc.review_ui.selfie')
+                                                : `${t('kyc.review_ui.selfie')} (${t('kyc.batch_form.optional')})`
+                                        }
+                                        heading
+                                        slots={[batch.selfie.slot]}
+                                        canJudge={review.can_judge}
+                                        canOpen={review.can_open_documents}
+                                        busy={busy}
+                                        send={send}
+                                        documentUrl={documentUrl}
+                                    />
+                                ) : undefined
+                            }
                         />
                     ))}
 
-                    {batch.selfie && (
+                    {/* Only a batch with no identity group shows the selfie
+                        on its own; otherwise it is part of identity. */}
+                    {batch.selfie && selfieHome === undefined && (
                         <SectionCard
                             title={t('kyc.review_ui.selfie')}
                             actions={
@@ -297,6 +324,7 @@ function ReviewGroup({
     busy,
     send,
     documentUrl,
+    extra,
 }: {
     group: KycBatchGroup;
     canJudge: boolean;
@@ -304,6 +332,8 @@ function ReviewGroup({
     busy: boolean;
     send: (verdicts: Verdict[], onDone?: () => void) => void;
     documentUrl: (documentId: string) => string;
+    /** After the documents: the live selfie, in the identity group. */
+    extra?: ReactNode;
 }) {
     const { t } = useTranslation();
 
@@ -367,6 +397,7 @@ function ReviewGroup({
                         {t('kyc.review_ui.nothing_given')}
                     </p>
                 )}
+                {extra}
                 {skipped.length > 0 && (
                     <p
                         className="text-muted-foreground bg-muted/30 px-4 py-2.5 text-xs sm:px-5"
