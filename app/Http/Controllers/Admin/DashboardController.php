@@ -120,9 +120,6 @@ class DashboardController extends Controller
             // The business overview: one set of filters every widget obeys, and
             // each widget loaded on its own so a slow or failing one never
             // holds up the rest.
-            // Today so far, whatever period the overview shows.
-            'has_today' => $this->may($user, PermissionModule::Order) || $this->may($user, PermissionModule::Report),
-            'today' => Inertia::defer(fn () => $this->safely(fn () => $this->today($user, $orders, $revenue)), 'today'),
             'filters' => $filters->toArray(),
             'filterOptions' => $this->mayFilterByPartner($user) ? $this->filterOptions($filters) : ['partners' => [], 'websites' => []],
             'kpis' => Inertia::defer(fn () => $this->safely(fn () => $this->kpis($user, $filters, $orders, $revenue, $panels)), 'kpis'),
@@ -163,26 +160,6 @@ class DashboardController extends Controller
             'wallet' => $this->may($user, PermissionModule::Wallet)
                 ? array_intersect_key($panels->wallets($filters), array_flip(['profit_holding', 'outstanding_deductions']))
                 : null,
-        ], fn ($value) => $value !== null);
-    }
-
-    /**
-     * Today so far, against yesterday by this time: the overview's own figures
-     * and permissions, for the one day.
-     *
-     * @return array<string, mixed>
-     */
-    protected function today(User $user, OrderMetrics $orders, BanijRevenueMetrics $revenue): array
-    {
-        $today = DashboardFilters::today();
-        $finance = $this->may($user, PermissionModule::Report);
-        $sales = $finance || $this->may($user, PermissionModule::Order) ? $orders->kpis($today) : [];
-
-        return array_filter([
-            'gmv_placed' => $finance ? ($sales['gmv_placed'] ?? null) : null,
-            'orders' => $this->may($user, PermissionModule::Order) ? ($sales['orders'] ?? null) : null,
-            'gmv_delivered' => $finance ? ($sales['gmv_delivered'] ?? null) : null,
-            'revenue' => $finance ? $revenue->summary($today)['total'] : null,
         ], fn ($value) => $value !== null);
     }
 

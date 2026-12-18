@@ -93,14 +93,6 @@ return [
         'unavailable' => 'Not available',
         'widget_error' => 'This part of the dashboard could not be loaded. The rest is unaffected; try again shortly.',
         'previous' => 'Previous period: :value',
-        'change_yesterday' => [
-            'up' => 'Up :percent% on yesterday',
-            'down' => 'Down :percent% on yesterday',
-            'flat' => 'No change on yesterday',
-        ],
-        'today' => [
-            'title' => 'Today',
-        ],
         'rate_of' => ':numerator of :denominator',
         'system' => 'System',
         'generated' => 'Figures as of :at.',
@@ -262,9 +254,6 @@ return [
     // A partner's own business at a glance, below their standing.
     'partner' => [
         'subtitle' => 'Here is how your business is doing.',
-        'today' => [
-            'title' => 'Today',
-        ],
         'overview' => 'Your business at a glance',
         'overview_description' => 'Overall figures for your business unless you choose a shorter period. Narrow to one website with the filter.',
         'activity' => 'What is selling, and what came in',

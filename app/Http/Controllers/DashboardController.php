@@ -67,9 +67,6 @@ class DashboardController extends Controller
              */
             'spend' => Inertia::defer(fn () => $spend->forAccount($account)),
 
-            // Today so far against yesterday by this time, whatever the period below.
-            'today' => Inertia::defer(fn () => $this->safely(fn () => $overview->today($account, $viewsOrders)), 'today'),
-
             /*
              * The whole business at a glance, like the admin's dashboard but
              * only ever this account: one set of filters, each block loaded on

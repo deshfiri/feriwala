@@ -30,7 +30,6 @@ import type { LucideIcon } from 'lucide-react';
 import AreaPanels from '@/components/admin-dashboard/area-panels';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
-import TodayRow, { present } from '@/components/admin-dashboard/today-row';
 import {
     DashboardSection,
     withComparison,
@@ -64,7 +63,6 @@ import type {
     DashboardLists,
     DashboardOption,
     DashboardPanels,
-    DashboardToday,
     MetricValue,
 } from '@/types/admin-dashboard';
 import adminAreasShape from '@/skeletons/admin-areas.json';
@@ -72,7 +70,6 @@ import adminChartsShape from '@/skeletons/admin-charts.json';
 import adminKpisShape from '@/skeletons/admin-kpis.json';
 import adminKpisComparedShape from '@/skeletons/admin-kpis-compared.json';
 import adminListsShape from '@/skeletons/admin-lists.json';
-import adminTodayShape from '@/skeletons/admin-today.json';
 
 type Props = {
     greeting: DashboardGreeting;
@@ -83,13 +80,10 @@ type Props = {
     /** Whether the charts, when they come, bring a sales trend. */
     has_sales_trend: boolean;
     breakdown: ChartSlice[];
-    /** Whether this viewer may see any of today's figures. */
-    has_today: boolean;
     filters: DashboardFilterState;
     filterOptions: { partners: DashboardOption[]; websites: DashboardOption[] };
     generatedAt: string;
     /** Deferred: undefined until each follow-up request lands. */
-    today?: DashboardToday;
     kpis?: DashboardKpis;
     charts?: DashboardCharts;
     panels?: DashboardPanels;
@@ -167,10 +161,8 @@ export default function AdminDashboard({
     trend,
     has_sales_trend,
     breakdown,
-    has_today,
     filters,
     filterOptions,
-    today,
     kpis,
     charts,
     panels,
@@ -267,18 +259,6 @@ export default function AdminDashboard({
                     )}
                 </DashboardSection>
 
-                {has_today && (
-                    <DashboardSection title={t('dashboard.admin.today.title')}>
-                        <LateSection
-                            name="admin-today"
-                            shape={adminTodayShape as Shape}
-                            data="today"
-                        >
-                            <Today today={today} />
-                        </LateSection>
-                    </DashboardSection>
-                )}
-
                 <DashboardSection
                     title={t('dashboard.admin.overview')}
                     actions={
@@ -336,53 +316,6 @@ export default function AdminDashboard({
                 </LateSection>
             </PageContainer>
         </>
-    );
-}
-
-/** The overview's first four figures, for today so far. */
-function Today({ today }: { today?: DashboardToday }) {
-    const { t } = useTranslation();
-
-    if (!today) {
-        return null;
-    }
-
-    const label = (key: string) => t(`dashboard.admin.metrics.${key}`);
-
-    return (
-        <TodayRow
-            error={today.error}
-            cards={present([
-                today.gmv_placed && {
-                    key: 'gmv_placed',
-                    label: label('gmv_placed'),
-                    metric: today.gmv_placed,
-                    icon: ShoppingCart,
-                    tone: 'brand',
-                },
-                today.orders && {
-                    key: 'orders',
-                    label: label('orders'),
-                    metric: today.orders,
-                    icon: Package,
-                    tone: 'info',
-                },
-                today.gmv_delivered && {
-                    key: 'gmv_delivered',
-                    label: label('gmv_delivered'),
-                    metric: today.gmv_delivered,
-                    icon: TrendingUp,
-                    tone: 'success',
-                },
-                today.revenue && {
-                    key: 'revenue',
-                    label: label('revenue'),
-                    metric: today.revenue,
-                    icon: CircleDollarSign,
-                    tone: 'brand',
-                },
-            ])}
-        />
     );
 }
 

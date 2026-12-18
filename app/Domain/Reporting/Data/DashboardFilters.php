@@ -99,30 +99,6 @@ final class DashboardFilters
     }
 
     /**
-     * Today so far, compared with yesterday up to the same moment: the "Today"
-     * row, whatever period the rest of the dashboard shows. A partner's own
-     * dashboard passes its business; Banij's own covers every partner.
-     */
-    public static function today(?BusinessAccount $account = null, ?CarbonImmutable $now = null): self
-    {
-        $now ??= CarbonImmutable::now();
-
-        return new self(
-            'today',
-            $now->startOfDay(),
-            $now,
-            $now->subDay()->startOfDay(),
-            $now->subDay(),
-            $account?->id,
-            $account?->public_id,
-            $account?->name,
-            null,
-            null,
-            null,
-        );
-    }
-
-    /**
      * The days a preset covers, as of now.
      *
      * @return array{0: CarbonImmutable|null, 1: CarbonImmutable}

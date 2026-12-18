@@ -16,15 +16,6 @@ export type MetricValue = {
     denominator?: number;
 };
 
-/** Today so far, each figure against yesterday by this time. */
-export type DashboardToday = {
-    error?: boolean;
-    gmv_placed?: MetricValue;
-    orders?: MetricValue;
-    gmv_delivered?: MetricValue;
-    revenue?: MetricValue;
-};
-
 export type DashboardFilterState = {
     period: string;
     from: string | null;

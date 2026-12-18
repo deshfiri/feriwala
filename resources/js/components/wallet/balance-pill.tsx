@@ -10,9 +10,9 @@ import { cn } from '@/lib/utils';
 export const BALANCE_REVEAL_MS = 8000;
 
 /**
- * How long it takes to fade away. Every change of the pill is a little slow on
- * purpose (owner, 2026-12-18: "a little bit slow in the switching, because it
- * gives a solid vibe"): 400ms in and from loading to the amount, 300ms out.
+ * How long it takes to fade away. Each change is a little slow on purpose
+ * (owner, 2026-12-18: "a little bit slow in the switching, because it gives a
+ * solid vibe"): 350ms in, 300ms out.
  */
 export const BALANCE_LEAVE_MS = 300;
 
@@ -33,12 +33,11 @@ export const BALANCE_LEAVE_MS = 300;
  * itself, from its right edge over the icons beside it, as bKash's does (owner,
  * 2026-12-18: no box floating under the bar). A press anywhere else closes it.
  *
- * It keeps the first design's steps (owner: "the first check balance button
- * animation is good with the skeleton loading"): the pill opens on a skeleton,
- * the amount takes its place, and it closes again, each change unhurried and
- * eased as `motion.css` eases. The skeleton and the amount share one spot and
- * cross-fade, so the pill never jumps in width; nothing moves for someone whose
- * device asks for less motion.
+ * It is the first design (owner: "previous was good"): the pill opens on a
+ * skeleton, then the amount, then "Details". Only its pace changed: each step
+ * fades in unhurried and settles, and it fades out again, as `motion.css`
+ * eases; the skeleton is gone before the amount comes, so nothing shows
+ * through. Nothing moves for someone whose device asks for less motion.
  */
 export default function BalancePill({
     url,
@@ -231,60 +230,43 @@ export default function BalancePill({
                     data-state={open ? 'open' : 'closed'}
                     className={cn(
                         surface,
-                        'gap-2 p-1 motion-reduce:animate-none',
-                        // Grows out of the pill and settles; leaves quicker.
+                        'gap-3 p-1 ps-4 motion-reduce:animate-none',
                         open
-                            ? 'animate-in fade-in-0 zoom-in-95 ease-settle duration-[400ms]'
-                            : 'animate-out fade-out-0 zoom-out-95 ease-leave fill-mode-forwards pointer-events-none duration-300',
+                            ? 'animate-in fade-in-0 ease-settle duration-[350ms]'
+                            : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-300',
                         // Inside the bar, at its right edge (its own padding),
                         // centred on the bar below the phone's status area.
                         compact &&
-                            'max-xl:absolute max-xl:end-3 max-xl:bottom-[calc((var(--header-height)-2.25rem)/2)] max-xl:z-50 max-xl:origin-right max-xl:shadow-md sm:max-xl:end-5 lg:max-xl:end-4',
-                        compact && open && 'max-xl:slide-in-from-right-2',
+                            'max-xl:absolute max-xl:end-3 max-xl:bottom-[calc((var(--header-height)-2.25rem)/2)] max-xl:z-50 max-xl:shadow-md sm:max-xl:end-5 lg:max-xl:end-4',
                     )}
                 >
-                    <span
-                        aria-hidden="true"
-                        className="bg-brand-subtle text-brand flex size-7 shrink-0 items-center justify-center rounded-full"
-                    >
-                        <Pointer className="size-4" />
-                    </span>
                     <span className="sr-only">{t('header.wallet.label')}</span>
-                    {/* One spot for the skeleton and what replaces it: they
-                        cross-fade, and the pill keeps its width. */}
-                    <span className="grid min-w-24 items-center *:col-start-1 *:row-start-1">
+                    {state === 'loading' && (
                         <Bar
                             words={[5]}
-                            label={
-                                state === 'loading'
-                                    ? t('header.wallet.loading')
-                                    : undefined
-                            }
-                            className={cn(
-                                'ease-settle text-sm font-semibold transition-opacity duration-[400ms] motion-reduce:transition-none',
-                                state !== 'loading' && 'opacity-0',
-                            )}
+                            label={t('header.wallet.loading')}
+                            className="text-sm font-semibold"
                         />
-                        {state === 'failed' && (
-                            <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[400ms] motion-reduce:animate-none">
-                                {t('header.wallet.failed')}
+                    )}
+                    {state === 'failed' && (
+                        <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[350ms] motion-reduce:animate-none">
+                            {t('header.wallet.failed')}
+                        </span>
+                    )}
+                    {state === 'shown' && balance && (
+                        <button
+                            type="button"
+                            onClick={hide}
+                            title={t('header.wallet.hide')}
+                            className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-[350ms] motion-reduce:animate-none"
+                        >
+                            {balance.formatted}
+                            <span className="sr-only">
+                                {' '}
+                                ({t('header.wallet.hide')})
                             </span>
-                        )}
-                        {state === 'shown' && balance && (
-                            <button
-                                type="button"
-                                onClick={hide}
-                                title={t('header.wallet.hide')}
-                                className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-start text-sm font-semibold whitespace-nowrap tabular-nums duration-[400ms] motion-reduce:animate-none"
-                            >
-                                {balance.formatted}
-                                <span className="sr-only">
-                                    {' '}
-                                    ({t('header.wallet.hide')})
-                                </span>
-                            </button>
-                        )}
-                    </span>
+                        </button>
+                    )}
                     <Link
                         href={details}
                         onClick={hide}
