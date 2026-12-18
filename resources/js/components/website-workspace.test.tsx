@@ -75,16 +75,44 @@ describe('the menu around a website’s pages', () => {
         ).toBeInTheDocument();
     });
 
-    it('keeps a partner on their own pages', () => {
+    it('shows staff who may only look just what they can open', () => {
+        render(
+            <WebsiteWorkspace
+                website={website}
+                scope="admin"
+                current="overview"
+                canManage={false}
+            >
+                <p>page</p>
+            </WebsiteWorkspace>,
+        );
+
+        expect(menuLinks()).toEqual([
+            '/admin/websites/01WEBSITE',
+            '/admin/websites/01WEBSITE/domain-and-hosting',
+            '/admin/websites/01WEBSITE/status-and-history',
+        ]);
+    });
+
+    it('keeps a partner on their own pages, exactly as before', () => {
         render(
             <WebsiteWorkspace website={website} current="overview">
                 <p>page</p>
             </WebsiteWorkspace>,
         );
 
-        const links = menuLinks();
-
-        expect(links).toContain('/websites/01WEBSITE/integration');
-        expect(links.some((href) => href?.startsWith('/admin/'))).toBe(false);
+        expect(menuLinks()).toEqual([
+            '/websites/01WEBSITE',
+            '/websites/01WEBSITE/settings/design',
+            '/websites/01WEBSITE/settings/home',
+            '/websites/01WEBSITE/settings/details',
+            '/websites/01WEBSITE/settings/social',
+            '/websites/01WEBSITE/settings/notifications',
+            '/websites/01WEBSITE/settings/checkout',
+            '/websites/01WEBSITE/marketing',
+            '/websites/01WEBSITE/domain-and-hosting',
+            '/websites/01WEBSITE/storefront-update',
+            '/websites/01WEBSITE/integration',
+        ]);
     });
 });

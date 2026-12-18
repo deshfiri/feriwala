@@ -35,6 +35,7 @@ class WebsiteConnectionStatus
     public const STATES = [
         'failing' => 'action_required',
         'term_ended' => 'action_required',
+        'no_credential' => 'action_required',
         'no_webhook' => 'action_required',
         'not_serving' => 'disconnected',
         'never_called' => 'disconnected',
@@ -55,19 +56,20 @@ class WebsiteConnectionStatus
      * trouble, whatever its last delivery said; then what needs a person; then
      * what is putting itself right. "Not serving" is every status that does not
      * accept synchronisation ({@see WebsiteStatus::acceptsSync()}); a term has
-     * ended when the website waits on a renewal and that kind of term has ended
-     * with nothing running in its place.
+     * ended when a domain or hosting term on record has ended with nothing of
+     * its kind running in its place; a store that called once but has no
+     * working key left cannot call again.
      */
     public const SQL = 'CASE'
         ." WHEN websites.status IN ('setup_pending', 'deposit_pending', 'development') THEN 'being_built'"
         ." WHEN websites.status = 'api_connection_pending' AND websites.api_connected_at IS NULL THEN 'being_built'"
         ." WHEN websites.status NOT IN ('api_connection_pending', 'active', 'low_wallet_balance', 'grace_period', 'domain_renewal_pending', 'hosting_renewal_pending', 'maintenance') THEN 'not_serving'"
         ." WHEN websites.connection_health = 'failing' THEN 'failing'"
-        ." WHEN websites.status IN ('domain_renewal_pending', 'hosting_renewal_pending') AND ("
-        ."(websites.id IN (SELECT website_id FROM website_domains WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_domains WHERE status = 'active'))"
+        ." WHEN (websites.id IN (SELECT website_id FROM website_domains WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_domains WHERE status = 'active'))"
         ." OR (websites.id IN (SELECT website_id FROM website_hostings WHERE status = 'expired') AND websites.id NOT IN (SELECT website_id FROM website_hostings WHERE status = 'active'))"
-        .") THEN 'term_ended'"
+        ." THEN 'term_ended'"
         ." WHEN websites.api_connected_at IS NULL THEN 'never_called'"
+        ." WHEN websites.id NOT IN (SELECT website_id FROM website_credentials WHERE revoked_at IS NULL) THEN 'no_credential'"
         ." WHEN websites.id NOT IN (SELECT website_id FROM website_webhook_endpoints WHERE is_active) THEN 'no_webhook'"
         ." WHEN websites.connection_health = 'degraded' AND websites.id IN (SELECT website_id FROM webhook_deliveries WHERE state IN ('pending', 'retrying')) THEN 'retrying'"
         ." WHEN websites.connection_health = 'degraded' THEN 'degraded'"

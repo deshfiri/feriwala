@@ -194,7 +194,7 @@ class RecentNotifications
             // A partner website that needs a person: the part of its admin page
             // where it is put right, for those who may see it.
             'website.needs_attention' => is_string($data['website_id'] ?? null) && ($user?->can('website.view') ?? false)
-                ? WebsiteNeedsAttention::whereToGo($data['website_id'], (string) ($data['reason'] ?? ''))
+                ? WebsiteNeedsAttention::whereToGo($data['website_id'], (string) ($data['reason'] ?? ''), $user->can('website.edit'))
                 : null,
 
             /*

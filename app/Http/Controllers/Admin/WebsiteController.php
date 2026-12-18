@@ -221,7 +221,7 @@ class WebsiteController extends Controller
             'website' => $this->overview->detail($website, forStaff: true),
             // How its connection stands, and how the shop is doing (2026-12-18).
             'connection' => $connections->of($website),
-            'figures' => $this->overview->figures($website),
+            'figures' => $request->route('section') === null ? $this->overview->figures($website) : null,
             'can' => [
                 'administer' => $request->user()?->can('administer', $website) ?? false,
                 'manage_integration' => $managesIntegration,

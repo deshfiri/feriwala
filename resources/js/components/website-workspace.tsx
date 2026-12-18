@@ -408,6 +408,20 @@ function menu(
     });
 
     // Staff: the shop, its dates, its store and its history in one group.
+    // Those who may only look see only what they can open.
+    if (admin && !canManage) {
+        return [
+            {
+                key: 'shop_admin',
+                items: [
+                    staff('overview', LayoutDashboard),
+                    staff('billing', Receipt),
+                    staff('history', History),
+                ],
+            },
+        ];
+    }
+
     if (admin) {
         return [
             {
