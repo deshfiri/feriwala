@@ -21,6 +21,7 @@ use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\WebhookLog;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Integrations\Store\Support\DnsHostResolver;
@@ -286,7 +287,7 @@ describe('a website whose own address changed', function () {
     it('is followed only when its store answered that it moved, off the scheduler', function () {
         Queue::fake();
         // Its own domain is verified and serving now; the store was connected at the old one.
-        App\Domain\Website\Models\WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'newshop.example.com']);
+        WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'newshop.example.com']);
         $this->website->forceFill(['domain' => 'newshop.example.com'])->save();
 
         // Working where it is: left alone.
