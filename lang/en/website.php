@@ -767,11 +767,10 @@ return [
      */
     'edit' => [
         'details_title' => 'Website details',
-        'details_hint' => 'Correct the website’s address and term. Fees and charges are not edited here.',
+        'details_hint' => 'Correct the website’s address and maintenance message.',
         'domain' => 'Domain',
         'domain_hint' => 'The website’s own address, such as myshop.com. Leave it empty to serve only on the platform’s own address.',
         'expires_at' => 'Expires',
-        'grace_ends_at' => 'Grace period ends',
         'maintenance_message' => 'Maintenance message',
         'save_details' => 'Save details',
         'edit' => 'Edit',
@@ -932,7 +931,6 @@ return [
         'limit_reached' => 'Your package allows :limit website(s). Close one or change your package to add another.',
         'subdomain_taken' => 'That address is already taken. Try another.',
         'domain_taken' => 'That domain is already registered to a website.',
-        'grace_before_expiry' => 'The grace period cannot end before the website expires.',
         'insufficient_balance' => 'Your wallet does not hold enough to pay this. Top it up and try again.',
         'charge_not_outstanding' => 'That charge is not outstanding.',
         'status_does_not_allow' => 'The website cannot be moved that way from where it stands.',
