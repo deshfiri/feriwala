@@ -29,8 +29,9 @@ return [
     'required_for' => [
         // Every order revision says why it was made (D38).
         'admin.orders.revisions.*',
-        // An application sent back for correction records why (D39).
-        'admin.activations.request-correction',
+        // Sending an application back for correction no longer demands a
+        // reason (Project Owner, 2026-12-18): approving, rejecting and sending
+        // back fill one in, as everywhere else.
         'admin.roles.*',
         'admin.permissions.*',
         'admin.staff.*',

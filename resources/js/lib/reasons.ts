@@ -57,6 +57,7 @@ export type ReasonContext =
     | 'offer_stock'
     | 'listing_review'
     | 'kyc'
+    | 'kyc_send_back'
     | 'access'
     | 'permission_change'
     | 'role_change'
@@ -480,6 +481,14 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'fake_documents_suspected',
         'more_information_needed',
     ],
+    // One KYC item sent back: the applicant reads it, so each says what to do.
+    kyc_send_back: [
+        'photo_blurred',
+        'document_cut_off',
+        'wrong_document',
+        'document_expired_resend',
+        'details_not_matching',
+    ],
     access: [
         'role_change',
         'new_responsibility',
@@ -768,7 +777,6 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'account_suspend',
     'account_reactivate',
     'activation_hold',
-    'activation_corrections',
     'activation_suspend',
     'wallet',
     'wallet_rules',
@@ -780,7 +788,6 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'set_password',
     'label_reissue',
     'courier_not_booked',
-    'activation_review',
     'shipment_status',
     'shipment_reference',
     'log_purge',

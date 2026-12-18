@@ -208,15 +208,20 @@ describe('an "any one" group', () => {
         expect(outside.textContent).not.toContain('Bio page');
     });
 
-    it('says nothing is selected, and never counts the unchosen options as missing', () => {
-        const text =
-            mount(batch([group('any', [nid(), passport(), licence()])]))
-                .textContent ?? '';
+    it('lists the choices by name only, with no count until one is chosen', () => {
+        const view = mount(
+            batch([group('any', [nid(), passport(), licence()])]),
+        );
+        const text = view.textContent ?? '';
 
-        expect(text).toContain('kyc.batch_form.no_selection');
-        // Not "0 of 3 provided", not a count of anything for the unchosen.
+        // Clean (Project Owner, 2026-12-18): the step's pill says where it
+        // stands, so no "0 of 2 provided" or instruction line under the choice.
         expect(text).not.toContain('kyc.batch_form.progress');
         expect(text).not.toContain('kyc.batch_form.items');
+        // A tile does not list its document's sides: they appear once chosen.
+        expect(
+            view.querySelector('[data-test="kyc-choose-one"]')?.textContent,
+        ).not.toContain('Front side');
     });
 
     it.each([
@@ -239,42 +244,19 @@ describe('an "any one" group', () => {
         },
     );
 
-    it("shows the chosen option's own progress, and completion for the group", () => {
-        const partial =
-            mount(
-                batch([
-                    group('any', [
-                        nid({ chosen: true, provided: 1 }),
-                        passport(),
-                        licence(),
-                    ]),
+    it("shows the chosen option's files without a count line above them", () => {
+        const view = mount(
+            batch([
+                group('any', [
+                    nid({ chosen: true, provided: 1 }),
+                    passport(),
+                    licence(),
                 ]),
-            ).textContent ?? '';
+            ]),
+        );
 
-        expect(partial).toContain('kyc.batch_form.option_progress');
-        expect(partial).toContain('"option":"National ID"');
-        expect(partial).toContain('"provided":1,"total":2');
-
-        act(() => root.unmount());
-        container.remove();
-
-        const done =
-            mount(
-                batch([
-                    group(
-                        'any',
-                        [
-                            nid({ chosen: true, provided: 2, complete: true }),
-                            passport(),
-                            licence(),
-                        ],
-                        { satisfied: true, done: 1 },
-                    ),
-                ]),
-            ).textContent ?? '';
-
-        expect(done).toContain('kyc.batch_form.group_complete');
-        expect(done).toContain('Identity Verification');
+        expect(fileInputs(view)).toBe(2);
+        expect(view.textContent).not.toContain('"provided":1,"total":2');
     });
 
     it('posts the choice straight away when nothing would be lost', () => {

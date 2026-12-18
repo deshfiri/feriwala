@@ -627,11 +627,18 @@ describe('reviewing a Partner round group by group', function () {
                 ->where('batch.groups.1.options.0.slots.0.current.value_preview', fn ($value) => ! str_contains((string) $value, '123456789012')));
     });
 
-    it('accepts and rejects evidence slot by slot, and a rejection must say what to fix', function () {
+    it('sends an item back with a default instruction when the reviewer writes none', function () {
         $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
             'verdicts' => [['requirement' => adminBatchKey($this->batch, 'Passport'), 'slot' => 'photo_page', 'status' => 'rejected']],
-        ])->assertSessionHasErrors('verdicts');
+        ])->assertSessionHasNoErrors();
 
+        $this->actingAs($this->admin, 'web')->get(route('admin.kyc.show', $this->round))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('batch.groups.0.options.1.slots.0.current.verdict', 'rejected')
+                ->where('batch.groups.0.options.1.slots.0.current.note', __('reasons.sent_back.kyc_item')));
+    });
+
+    it('accepts and rejects evidence slot by slot, with the note the reviewer wrote', function () {
         $this->actingAs($this->admin, 'web')->post(route('admin.kyc.evidence-review', $this->round), [
             'verdicts' => [
                 ['requirement' => adminBatchKey($this->batch, 'Passport'), 'slot' => 'photo_page', 'status' => 'rejected', 'note' => 'The photo is blurred.'],

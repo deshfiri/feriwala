@@ -139,6 +139,17 @@ test('submitting and saving listings never writes to the central catalogue', fun
         ->and(SupplierOffer::query()->count())->toBe(0);
 });
 
+test('a listing sent back with nothing written tells the supplier a default message', function () {
+    $listing = supplierTestListing(Supplier::factory()->create(), [[]]);
+
+    $this->actingAs(supplierListingTestReviewer())
+        ->post(route('admin.supplier-listings.correction.store', $listing))
+        ->assertSessionHasNoErrors();
+
+    expect($listing->refresh()->status)->toBe(ListingStatus::CorrectionRequired)
+        ->and($listing->decision_note)->toBe(__('reasons.sent_back.listing'));
+});
+
 test('a reviewer can send a listing back, the supplier resubmits, and only sent-back items reopen', function () {
     $supplier = Supplier::factory()->create();
     $listing = supplierTestListing($supplier, [[], []]);

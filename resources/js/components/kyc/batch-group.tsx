@@ -433,27 +433,10 @@ function ChooseOne({
                 )}
             </fieldset>
 
-            <p
-                className="text-muted-foreground text-sm tabular-nums"
-                aria-live="polite"
-            >
-                {group.satisfied
-                    ? t('kyc.batch_form.group_complete', { group: group.name })
-                    : current === null
-                      ? t('kyc.batch_form.no_selection')
-                      : t('kyc.batch_form.option_progress', {
-                            option: current.name,
-                            provided: current.provided,
-                            total: current.total,
-                        })}
-            </p>
-
-            {current === null ? (
-                <p className="text-muted-foreground text-xs">
-                    {t('kyc.batch_form.any_one_instruction')}
-                </p>
-            ) : (
-                // The dropdown above already names it: no second heading.
+            {/* Where it stands is the step's own pill: no count here, and
+                nothing to say until one is chosen (Project Owner, 2026-12-18). */}
+            {current !== null && (
+                // The choice above already names it: no second heading.
                 <OptionPanel
                     option={current}
                     endpoints={endpoints}
@@ -639,7 +622,10 @@ function ChooseSome({
 
 /** One option: its name, how far through it the applicant is, and its slots. */
 
-/** One choice in a group: its name, and what its document asks for. */
+/**
+ * One choice in a group: its name only. What it asks for appears once it is
+ * chosen, so the tile does not repeat it (Project Owner, 2026-12-18).
+ */
 function OptionTile({
     option,
     kind,
@@ -656,13 +642,6 @@ function OptionTile({
     onPick: (on: boolean) => void;
 }) {
     const { t } = useTranslation();
-    const asks = (
-        option.slots.some((slot) => slot.required)
-            ? option.slots.filter((slot) => slot.required)
-            : option.slots
-    )
-        .map((slot) => slot.label)
-        .join(' · ');
 
     return (
         <ChoiceRow
@@ -673,7 +652,6 @@ function OptionTile({
             disabled={disabled}
             onPick={onPick}
             title={option.name}
-            description={asks || undefined}
             trailing={
                 option.sent_back && !option.complete ? (
                     <StatusPill
