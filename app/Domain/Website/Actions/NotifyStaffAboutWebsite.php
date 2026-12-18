@@ -10,6 +10,7 @@ use App\Domain\Website\Models\Website;
 use App\Notifications\Website\WebsiteNeedsAttention;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use Ramsey\Uuid\Uuid;
 use Throwable;
@@ -24,6 +25,10 @@ use Throwable;
  * without the claim a website in trouble would email every few minutes. The
  * notification id is made from the same parts, so a bell row is never written
  * twice either.
+ *
+ * Every deploy empties the cache, and with it the day's slot, so the stored
+ * bell row is checked too: whoever already has today's notice is not emailed
+ * again (2026-12-18, after a deploy re-sent it and the repeat rows failed).
  */
 class NotifyStaffAboutWebsite
 {
@@ -60,11 +65,17 @@ class NotifyStaffAboutWebsite
             $permission = PermissionCatalogue::name(PermissionModule::Website, PermissionAction::Edit);
 
             foreach ($this->recipients->holdersOf($permission) as $recipient) {
-                $notification = new WebsiteNeedsAttention($website->name, $website->public_id, $reason, $details);
-                $notification->id = Uuid::uuid5(
+                $id = Uuid::uuid5(
                     Uuid::NAMESPACE_URL,
                     "feriwala:website.needs_attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":{$day}:{$recipient->public_id}",
                 )->toString();
+
+                if (DatabaseNotification::query()->whereKey($id)->exists()) {
+                    continue;
+                }
+
+                $notification = new WebsiteNeedsAttention($website->name, $website->public_id, $reason, $details);
+                $notification->id = $id;
 
                 Notification::send($recipient, $notification);
             }
