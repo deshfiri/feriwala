@@ -395,7 +395,10 @@ describe('the other completion rules', () => {
 
         expect(choices(view)).toHaveLength(0);
         expect(fileInputs(view)).toBe(3);
-        expect(view.textContent).toContain('kyc.batch_form.all_required');
+        // No instruction, bar or counts: the step's pill says how far it is.
+        expect(view.textContent).not.toContain('kyc.batch_form.all_required');
+        expect(view.textContent).not.toContain('kyc.batch_form.progress');
+        expect(view.textContent).not.toContain('kyc.batch_form.items');
     });
 
     it('says which options of an "all required" group are optional, and asks only for the rest', () => {
@@ -418,7 +421,6 @@ describe('the other completion rules', () => {
 
         expect(panels[0]).toContain('kyc.batch_form.optional');
         expect(panels[1]).not.toContain('kyc.batch_form.optional');
-        expect(view.textContent).toContain('kyc.batch_form.all_required_some');
     });
 
     it('lets an "at least N" group be ticked, and shows only the ticked options\' slots', () => {
@@ -632,6 +634,40 @@ describe('the live selfie', () => {
             mount(batch([], true, selfie(false))).textContent ?? '';
 
         expect(optional).toContain('kyc.batch_form.optional');
+    });
+
+    it('sits inside identity verification, not as a step of its own', () => {
+        const view = mount(
+            batch(
+                [
+                    group(
+                        'any',
+                        [nid({ chosen: true, complete: true }), passport()],
+                        {
+                            status: 'complete',
+                            satisfied: true,
+                        },
+                    ),
+                ],
+                true,
+                selfie(true),
+            ),
+        );
+
+        const steps = view.querySelectorAll('[data-test="kyc-group"]');
+        expect(steps).toHaveLength(1);
+        // The camera is in the identity step's own body.
+        expect(
+            steps[0].querySelector('[data-test="kyc-selfie"]'),
+        ).not.toBeNull();
+        expect(view.textContent).toContain('kyc.batch_form.selfie_start');
+        // Its document is in, but the required selfie is not: not yet done.
+        expect(steps[0].textContent).toContain(
+            'kyc.batch_form.status_in_progress',
+        );
+        expect(steps[0].textContent).not.toContain(
+            'kyc.batch_form.status_complete',
+        );
     });
 
     it('offers the camera and no file picker unless the business allows one', () => {

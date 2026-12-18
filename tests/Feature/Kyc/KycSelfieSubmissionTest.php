@@ -97,6 +97,28 @@ describe('a Partner', function () {
             ->and($batch->selfie_mode->value)->toBe('required');
     });
 
+    it('counts the selfie in identity verification in their history, never on its own', function () {
+        selfieRuleBatch(KycAudience::Account, 'required');
+        $this->actingAs($this->applicant)->get(route('kyc.create'));
+        selfieRulePartnerPassport($this, $this->applicant);
+
+        // The passport is in, the required selfie is not: identity is still owed.
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rounds.0.verifications', 1)
+                ->where('rounds.0.verifications.0.name', __('kyc.batch_form.identity_step'))
+                ->where('rounds.0.verifications.0.detail', 'Passport')
+                ->where('rounds.0.verifications.0.status', 'outstanding'));
+
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), selfieRuleLive())->assertSessionHasNoErrors();
+
+        $this->actingAs($this->applicant)->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('rounds.0.verifications', 1)
+                ->where('rounds.0.verifications.0.detail', 'Passport · '.__('kyc.batch_form.selfie_title'))
+                ->where('rounds.0.verifications.0.status', 'supplied'));
+    });
+
     it('does not let an optional selfie block, and labels it optional', function () {
         selfieRuleBatch(KycAudience::Account, 'optional');
 
