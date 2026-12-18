@@ -22,7 +22,7 @@ vi.mock('@inertiajs/react', () => ({
     usePage: () => ({ props: pageProps }),
 }));
 
-const { useTranslation } = await import('./use-translation');
+const { chooseForm, useTranslation } = await import('./use-translation');
 
 declare global {
     /** React reads this to decide whether `act` is being used correctly. */
@@ -89,5 +89,40 @@ describe('useTranslation placeholders', () => {
                 name_full: 'Karim Traders',
             }),
         ).toBe('Hello :name_full, Karim Traders');
+    });
+});
+
+describe('choosing the form for a number', () => {
+    it('takes the singular for one and the plural for the rest', () => {
+        const line = ':count segment|:count segments';
+
+        expect(chooseForm(line, { count: 1 })).toBe(':count segment');
+        expect(chooseForm(line, { count: 2 })).toBe(':count segments');
+        expect(chooseForm(line, { count: 0 })).toBe(':count segments');
+    });
+
+    it('follows the numbers a form names: exact ones and ranges', () => {
+        const line = '{0} No partners|{1} 1 partner|[2,*] :count partners';
+
+        expect(chooseForm(line, { count: 0 })).toBe('No partners');
+        expect(chooseForm(line, { count: 1 })).toBe('1 partner');
+        expect(chooseForm(line, { count: 7 })).toBe(':count partners');
+    });
+
+    it('uses the only number given when the line counts something else', () => {
+        const line =
+            '{1} Try again in :seconds second.|[2,*] Try again in :seconds seconds.';
+
+        expect(chooseForm(line, { seconds: 1 })).toBe(
+            'Try again in :seconds second.',
+        );
+        expect(chooseForm(line, { seconds: 30 })).toBe(
+            'Try again in :seconds seconds.',
+        );
+    });
+
+    it('leaves a line without forms, or without a number, as it is', () => {
+        expect(chooseForm('Saved', { count: 2 })).toBe('Saved');
+        expect(chooseForm('One|Many', { name: 'x' })).toBe('One|Many');
     });
 });
