@@ -404,6 +404,7 @@ return [
             'failed' => 'Failed',
         ],
         'errors' => [
+            'dns_lookup' => 'Your storefront\'s address could not be looked up just now. Banij tries again by itself.',
             'answered' => 'Your storefront answered with status :status.',
             'timed_out' => 'Your storefront did not answer in time.',
             'unreachable' => 'Your storefront could not be reached.',
@@ -462,6 +463,13 @@ return [
         'credentials_hint' => 'The keys this store signs its calls with. They are issued and withdrawn under “Change address, token or webhook”.',
         'webhook_hint' => 'Where this store is told of changes. It is set and switched off under “Change address, token or webhook”.',
         'page' => 'What this store was sent, what did not arrive, and its last calls. Banij puts most trouble right by itself.',
+        'test' => [
+            'send' => 'Send a test',
+            'passed' => 'The store took the test: its webhook works.',
+            'failed' => 'The store did not take the test: :answer',
+            'not_a_store' => 'something other than the storefront answered.',
+            'no_webhook' => 'This website has no webhook address switched on.',
+        ],
         'statuses' => [
             'action_required' => 'Action required',
             'disconnected' => 'Disconnected',
@@ -472,6 +480,13 @@ return [
             'not_connected' => 'Not connected yet',
         ],
         'reasons' => [
+            'secret_mismatch' => 'Its store refuses Banij\'s signature: it holds another webhook secret. A store on version 1.5.0 or later fetches the right one by itself; otherwise give it the current secret.',
+            'moved' => 'Its store answers that it moved. Banij follows it by itself when the new address is this website\'s own and takes a test; otherwise change the webhook address.',
+            'not_found' => 'Nothing receives updates at its webhook address any more. Check the address and that the store is installed there.',
+            'blocked' => 'The store\'s hosting blocks Banij (a firewall or bot protection). Ask the host to allow Banij-Webhooks and Banij\'s server.',
+            'store_read_back' => 'Its store cannot read its own orders from Banij while taking an order update. Update the store to version 1.5.0 or later.',
+            'address_refused' => 'Its webhook address points somewhere that is not a public server. Check the domain\'s DNS.',
+            'tls' => 'Its store\'s security certificate fails (expired, incomplete or for another name). Renew it on the hosting.',
             'failing' => 'Nothing has been heard from its store for hours, and updates to it are failing. Check that its server is running and can reach Banij.',
             'term_ended' => 'A domain or hosting date on record has ended. The website stays online; enter the new date.',
             'no_webhook' => 'It has no webhook address, so changes reach it late. Connect its store again.',

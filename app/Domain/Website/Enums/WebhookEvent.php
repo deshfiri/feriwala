@@ -92,4 +92,14 @@ enum WebhookEvent: string
             self::WebsiteUpdated,
         ], true);
     }
+
+    /**
+     * Whether this is news about an order or its money (an order's status, its
+     * cash on delivery, its payment, shipment, return or refund), which a
+     * storefront may read back from Banij, rather than about the catalogue.
+     */
+    public function concernsAnOrder(): bool
+    {
+        return ! $this->refreshedByTheWebsite();
+    }
 }

@@ -5,12 +5,15 @@ namespace App\Console\Commands;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
 use App\Domain\Website\Actions\SweepWebsiteLifecycle;
 use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteServiceStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Enums\WebsiteStatusReason;
+use App\Domain\Website\Models\ApiLog;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
+use App\Domain\Website\Models\WebhookLog;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCredential;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
@@ -38,6 +41,7 @@ class WebsiteConnectionsCommand extends Command
     protected $signature = 'websites:connections
         {--website=* : Only these website ids}
         {--apply : Switch back on the websites named with --website that an ended term took offline}
+        {--why : For each website, what its store answered when updates did not land, and what its own calls were refused for (last 7 days)}
         {--as= : Email of the staff member doing it; left out, it is recorded as the system}';
 
     protected $description = 'Show how partner website connections stand; with --apply, switch back on the named websites an ended term took offline';
@@ -47,7 +51,86 @@ class WebsiteConnectionsCommand extends Command
         /** @var list<string> $ids */
         $ids = array_values(array_unique(array_filter(array_map(fn ($id) => trim((string) $id), (array) $this->option('website')))));
 
+        if ($this->option('why')) {
+            return $this->why($ids);
+        }
+
         return $this->option('apply') ? $this->apply($move, $sweep, $ids) : $this->report($ids);
+    }
+
+    /**
+     * Why updates do not land, website by website (D82): what is wrong in one
+     * word and since when, how each kind of update was answered in the last
+     * seven days, and what the store's own calls to Banij were refused for.
+     * Reads only. Shows no secret, no customer and nothing of an order.
+     *
+     * @param  list<string>  $ids
+     */
+    protected function why(array $ids): int
+    {
+        $since = CarbonImmutable::now()->subDays(7);
+        $shown = 0;
+
+        Website::query()
+            ->open()
+            ->when($ids !== [], fn ($query) => $query->whereIn('public_id', $ids))
+            ->orderBy('id')
+            ->each(function (Website $website) use ($since, &$shown): void {
+                $answers = WebhookLog::query()
+                    ->join('webhook_deliveries', 'webhook_deliveries.id', '=', 'webhook_logs.webhook_delivery_id')
+                    ->where('webhook_logs.website_id', $website->id)
+                    ->where('webhook_logs.created_at', '>=', $since)
+                    ->where(fn ($query) => $query->whereNull('webhook_logs.response_status')->orWhere('webhook_logs.response_status', '<', 200)->orWhere('webhook_logs.response_status', '>=', 300))
+                    ->get(['webhook_deliveries.event_type', 'webhook_logs.response_status', 'webhook_logs.error', 'webhook_logs.response_excerpt', 'webhook_logs.response_location', 'webhook_logs.duration_ms', 'webhook_logs.created_at'])
+                    ->groupBy(fn ($log) => implode(' | ', [
+                        WebhookEvent::tryFrom((string) $log->getAttribute('event_type'))?->concernsAnOrder() ? 'orders' : 'catalogue',
+                        $log->getAttribute('response_status') ?? '-',
+                        mb_strimwidth(preg_replace('/\s+/', ' ', (string) ($log->getAttribute('response_location') ?? $log->getAttribute('error') ?? $log->getAttribute('response_excerpt'))) ?? '', 0, 90, '…'),
+                    ]));
+
+                $refused = ApiLog::query()
+                    ->where('website_id', $website->id)
+                    ->where('created_at', '>=', $since)
+                    ->where('status', '>=', 400)
+                    ->toBase()
+                    ->selectRaw('status, error_code, COUNT(*) AS total, MAX(created_at) AS last_at')
+                    ->groupBy('status', 'error_code')
+                    ->orderByDesc('total')
+                    ->get();
+
+                if ($answers->isEmpty() && $refused->isEmpty() && $website->connection_problem === null) {
+                    return;
+                }
+
+                $shown++;
+                $this->newLine();
+                $this->line(sprintf('%s  %s  (%s, %s)', $website->public_id, $website->name, $website->status->value, $website->connection_health->value));
+
+                if ($website->connection_problem !== null) {
+                    $this->line(sprintf('  Problem: %s since %s%s', $website->connection_problem, $website->connection_problem_since?->toDateTimeString() ?? '?', $website->connection_problem_detail === null ? '' : ' — '.mb_strimwidth($website->connection_problem_detail, 0, 160, '…')));
+                }
+
+                if ($answers->isNotEmpty()) {
+                    $this->table(['Updates | status | answer', 'Times', 'Last', 'Longest ms'], $answers->map(fn ($logs, $key) => [
+                        $key,
+                        $logs->count(),
+                        (string) $logs->max('created_at'),
+                        $logs->max('duration_ms'),
+                    ])->sortByDesc(1)->values()->all());
+                }
+
+                if ($refused->isNotEmpty()) {
+                    $this->table(['Its calls refused: status', 'Reason', 'Times', 'Last'], $refused->map(fn ($row) => [
+                        $row->status, $row->error_code ?? '-', $row->total, $row->last_at,
+                    ])->all());
+                }
+            });
+
+        $this->components->info($shown === 0
+            ? 'No website had a refused update or call in the last 7 days. Nothing was changed.'
+            : "{$shown} website(s) with something refused in the last 7 days. Nothing was changed.");
+
+        return self::SUCCESS;
     }
 
     /**

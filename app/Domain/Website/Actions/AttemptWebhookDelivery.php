@@ -3,9 +3,12 @@
 namespace App\Domain\Website\Actions;
 
 use App\Domain\Billing\PaymentLogRedactor;
+use App\Domain\Website\Api\WebhookSender;
 use App\Domain\Website\Api\WebhookSignature;
+use App\Domain\Website\Data\WebhookAnswer;
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
+use App\Domain\Website\Enums\WebsiteConnectionProblem;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
@@ -13,12 +16,8 @@ use App\Domain\Website\Models\WebhookLog;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
-use App\Integrations\Store\Exceptions\StorePlatformException;
-use App\Integrations\Store\Support\OutboundAddressGuard;
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\DB;
-use Throwable;
 
 /**
  * One attempt at one delivery, and everything that follows from it
@@ -43,46 +42,22 @@ use Throwable;
  */
 class AttemptWebhookDelivery
 {
-    public const NO_ENDPOINT = 'No active webhook endpoint.';
+    public const NO_ENDPOINT = WebhookAnswer::NO_ENDPOINT;
 
-    public const ADDRESS_REFUSED = 'The webhook address does not resolve to a public address.';
+    public const ADDRESS_REFUSED = WebhookAnswer::ADDRESS_REFUSED;
+
+    /** While a store takes only the previous secret, the current one is tried again this often. */
+    public const TRY_CURRENT_SECRET_EVERY_MINUTES = 60;
+
+    /** The first attempt and the contract's eight retries (§7.3); the column's CHECK holds it. */
+    public const LAST_ATTEMPT = 9;
 
     public function __construct(
-        protected HttpFactory $http,
+        protected WebhookSender $sender,
         protected PaymentLogRedactor $redactor,
-        protected OutboundAddressGuard $guard,
         protected RecomputeWebsiteConnectionHealth $health,
+        protected RepointWebhookEndpoint $repoint,
     ) {}
-
-    /**
-     * The endpoint's host pinned to an address checked just now, as a
-     * `CURLOPT_RESOLVE` entry, or null when it may not be called (P2 D3).
-     *
-     * Resolved on every attempt, retries included, so an endpoint whose name
-     * has since been pointed inside the platform's network is refused; and the
-     * connection goes to exactly the address that was checked, so a DNS answer
-     * that changes between the check and the request (rebinding) cannot reach
-     * anywhere else.
-     */
-    protected function pin(string $url): ?string
-    {
-        $parts = parse_url($url);
-        $host = is_array($parts) ? trim((string) ($parts['host'] ?? ''), '[]') : '';
-
-        if (! is_array($parts) || ($parts['scheme'] ?? null) !== 'https' || $host === '') {
-            return null;
-        }
-
-        try {
-            $address = $this->guard->addressFor($host);
-        } catch (StorePlatformException) {
-            return null;
-        }
-
-        $port = (int) ($parts['port'] ?? 443);
-
-        return $host.':'.$port.':'.(str_contains($address, ':') ? '['.$address.']' : $address);
-    }
 
     public function handle(int $deliveryId): void
     {
@@ -100,8 +75,10 @@ class AttemptWebhookDelivery
                 return null;
             }
 
+            // A last attempt cut short (its worker stopped) is made again rather
+            // than counted past the contract's nine (2026-12-18).
             $locked->forceFill([
-                'attempt' => $locked->attempt + 1,
+                'attempt' => min($locked->attempt, self::LAST_ATTEMPT - 1) + 1,
                 'dispatched_at' => CarbonImmutable::now(),
             ])->save();
 
@@ -119,11 +96,7 @@ class AttemptWebhookDelivery
             ->first();
 
         $body = (string) json_encode($delivery->payload);
-        $timestamp = (string) CarbonImmutable::now()->getTimestamp();
-        $started = hrtime(true);
-        $status = null;
-        $excerpt = null;
-        $error = null;
+        $timestamp = WebhookSender::timestamp();
 
         $headers = [
             'Content-Type' => 'application/json',
@@ -133,57 +106,136 @@ class AttemptWebhookDelivery
         ];
 
         if ($endpoint === null) {
-            $error = self::NO_ENDPOINT;
-        } elseif (($pinned = $this->pin($endpoint->url)) === null) {
-            $error = self::ADDRESS_REFUSED;
+            $answer = WebhookAnswer::notSent(self::NO_ENDPOINT);
+            $this->log($delivery, '', $headers, $answer);
         } else {
-            try {
-                $response = $this->http
-                    ->timeout((int) config('website.webhooks.timeout_seconds', 10))
-                    ->withHeaders(WebhookSignature::withLegacyNames($headers + [
-                        WebhookSignature::HEADER_SIGNATURE => WebhookSignature::sign($endpoint->secret, $timestamp, $body),
-                    ]))
-                    ->withBody($body, 'application/json')
-                    // Never followed: a redirect is an answer, not a new
-                    // address to post signed data to (D3).
-                    ->withOptions([
-                        'allow_redirects' => false,
-                        'curl' => [CURLOPT_RESOLVE => [$pinned]],
-                    ])
-                    ->post($endpoint->url);
+            $answer = $this->sendSigned($delivery, $endpoint, $body, $headers, $timestamp);
+        }
 
-                $status = $response->status();
-                $excerpt = mb_substr($response->body(), 0, 500);
-            } catch (Throwable $exception) {
-                $error = mb_substr($exception->getMessage(), 0, 500);
+        $answer->landed()
+            ? $this->delivered($delivery, (int) $answer->status)
+            : $this->notDelivered($delivery, $answer->status, $answer->failure());
+
+        $this->noteProblem($delivery, $answer);
+
+        if ($endpoint !== null && $answer->location !== null) {
+            $this->repoint->handle($endpoint, $answer->location);
+        }
+
+        $this->health->handle($delivery->website_id);
+    }
+
+    /**
+     * Send, signed with the secret the store holds (D82).
+     *
+     * A store that refuses the signature is sent the same delivery again at
+     * once, signed with the previous secret: Banij changed its secret and the
+     * store did not. Which one the store takes is remembered, so it keeps
+     * getting updates it can read, and the current one is tried again every
+     * hour until the store takes it (a store on 1.5.0 or later fetches it by
+     * itself). The store's own copy of the event id makes the second send
+     * harmless if the first did land.
+     *
+     * @param  array<string, string>  $headers
+     */
+    protected function sendSigned(WebhookDelivery $delivery, WebsiteWebhookEndpoint $endpoint, string $body, array $headers, string $timestamp): WebhookAnswer
+    {
+        $now = CarbonImmutable::now();
+        $previous = $endpoint->previous_secret;
+        $onPrevious = $previous !== null && $endpoint->store_on_previous_secret_since !== null;
+        $tryCurrent = ! $onPrevious
+            || $endpoint->current_secret_tried_at === null
+            || $endpoint->current_secret_tried_at->lessThanOrEqualTo($now->subMinutes(self::TRY_CURRENT_SECRET_EVERY_MINUTES));
+
+        $order = $previous === null
+            ? ['current' => $endpoint->secret]
+            : ($tryCurrent ? ['current' => $endpoint->secret, 'previous' => $previous] : ['previous' => $previous, 'current' => $endpoint->secret]);
+
+        if ($onPrevious && $tryCurrent) {
+            $endpoint->forceFill(['current_secret_tried_at' => $now])->save();
+        }
+
+        $answer = WebhookAnswer::notSent(self::NO_ENDPOINT);
+
+        foreach ($order as $which => $secret) {
+            $answer = $this->sender->send($endpoint->url, $secret, $body, $headers, $timestamp);
+            $this->log($delivery, $endpoint->url, $headers, $answer);
+
+            if ($answer->landed()) {
+                $endpoint->forceFill($which === 'previous'
+                    // The current one was refused just now: tried again in an hour.
+                    ? ['store_on_previous_secret_since' => $endpoint->store_on_previous_secret_since ?? $now, 'current_secret_tried_at' => $tryCurrent ? $now : $endpoint->current_secret_tried_at]
+                    : ['store_on_previous_secret_since' => null])->save();
+
+                break;
+            }
+
+            if (! $answer->refusedSignature()) {
+                break;
             }
         }
 
-        $durationMs = (int) ((hrtime(true) - $started) / 1_000_000);
+        return $answer;
+    }
 
+    /**
+     * @param  array<string, string>  $headers
+     */
+    protected function log(WebhookDelivery $delivery, string $url, array $headers, WebhookAnswer $answer): void
+    {
         WebhookLog::create([
             'webhook_delivery_id' => $delivery->id,
             'website_id' => $delivery->website_id,
             'attempt' => $delivery->attempt,
-            'url' => $endpoint === null ? '' : $endpoint->url,
-            'response_status' => $status,
-            'duration_ms' => $durationMs,
+            'url' => $url,
+            'response_status' => $answer->status,
+            'duration_ms' => $answer->durationMs,
 
             // The signature header was never added to these, and the redactor
             // would remove it if it had been (§42).
             'request_headers' => $this->redactor->redact($headers),
-            'response_excerpt' => $excerpt,
-            'error' => $error,
+            'response_excerpt' => $answer->excerpt,
+            'error' => $answer->error,
+            'response_location' => $answer->location,
             'created_at' => CarbonImmutable::now(),
         ]);
+    }
 
-        $succeeded = $status !== null && $status >= 200 && $status < 300;
+    /**
+     * What is wrong with the store's webhook, kept on the website until an
+     * update lands again (D82). A store that cannot read its orders back is
+     * clear only once news about an order lands.
+     */
+    protected function noteProblem(WebhookDelivery $delivery, WebhookAnswer $answer): void
+    {
+        if ($answer->landed()) {
+            Website::query()
+                ->whereKey($delivery->website_id)
+                ->whereNotNull('connection_problem')
+                ->when(! $delivery->event_type->concernsAnOrder(), fn ($query) => $query->where('connection_problem', '!=', WebsiteConnectionProblem::StoreReadBack->value))
+                ->update(['connection_problem' => null, 'connection_problem_since' => null, 'connection_problem_detail' => null]);
 
-        $succeeded
-            ? $this->delivered($delivery, $status)
-            : $this->notDelivered($delivery, $status, $error ?? 'The storefront answered '.$status.'.');
+            return;
+        }
 
-        $this->health->handle($delivery->website_id);
+        $problem = WebsiteConnectionProblem::of($answer, $delivery->event_type);
+
+        if ($problem === null) {
+            return;
+        }
+
+        $detail = mb_substr($answer->location ?? trim((string) ($answer->excerpt ?? $answer->error)), 0, 300);
+
+        // Since when this problem, not any problem: a new one starts its own clock.
+        Website::query()
+            ->whereKey($delivery->website_id)
+            ->where(fn ($query) => $query->whereNull('connection_problem')->orWhere('connection_problem', '!=', $problem->value))
+            ->update(['connection_problem_since' => CarbonImmutable::now()]);
+
+        Website::query()->whereKey($delivery->website_id)->update([
+            'connection_problem' => $problem->value,
+            'connection_problem_detail' => $detail === '' ? null : $detail,
+        ]);
     }
 
     /**
@@ -201,6 +253,7 @@ class AttemptWebhookDelivery
             $error === null => null,
             $error === self::NO_ENDPOINT => (string) __('website.integration.errors.no_endpoint'),
             $error === self::ADDRESS_REFUSED => (string) __('website.integration.errors.address_refused'),
+            $error === WebhookAnswer::DNS_LOOKUP_FAILED => (string) __('website.integration.errors.dns_lookup'),
             str_contains($error, 'cURL error 28') || stripos($error, 'timed out') !== false => (string) __('website.integration.errors.timed_out'),
             default => (string) __('website.integration.errors.unreachable'),
         };

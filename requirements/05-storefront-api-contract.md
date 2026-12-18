@@ -1020,6 +1020,19 @@ pointing at a private, loopback, link-local, metadata or carrier-grade NAT addre
 attempt connects to exactly the address checked, so a DNS answer that changes in between cannot
 redirect it, and a `3xx` is recorded as a non-`2xx` answer — a redirect is never followed.
 
+### 7.2a The storefront fetches its own webhook secret (additive, D82)
+
+`GET /api/storefront/v1/webhook`, signed like every call (§3), rate class `other`, no scope.
+
+```json
+200 {"webhook": {"url": "https://shop.example/webhooks/banij-api", "secret": "…", "previous_secret": "…" | null, "previous_secret_expires_at": "2026-12-19T10:00:00+06:00" | null, "active": true}}
+404 {"error": {"code": "webhook_not_configured", …}}
+```
+
+A storefront verifies a delivery against the secrets it holds; when none matches a fresh, well-formed delivery, it fetches this (at most once a minute) and verifies again. So a rotation, a reconnect or a secret never pasted heals by itself. `previous_secret` is given while deliveries may still be signed with it.
+
+Banij, for its part, sends a delivery refused with `401 {"error":"invalid_signature"}` again at once signed with the previous secret, and keeps using the one the store takes until it takes the current one (tried hourly). Every delivery carries `User-Agent: Banij-Webhooks/1.0 (+https://hub.banij.co)`, so a host can allow it by name. A `connection.test` event (data `{"test": true}`) may be sent at any time; a storefront acknowledges it like any event it does not know (§8.2).
+
 ### 7.3 Delivery guarantees
 
 - Delivery is **asynchronous and queue-based** — a slow or unreachable storefront never blocks an

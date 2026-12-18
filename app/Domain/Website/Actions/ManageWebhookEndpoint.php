@@ -5,7 +5,9 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Integrations\Store\Exceptions\StorePlatformException;
@@ -138,6 +140,13 @@ class ManageWebhookEndpoint
     public function disable(WebsiteWebhookEndpoint $endpoint, User $actor): void
     {
         $endpoint->forceFill(['is_active' => false])->save();
+
+        // What was waiting can no longer be sent: closed, not left retrying
+        // into a failure a person is asked about (D82).
+        WebhookDelivery::query()
+            ->where('website_id', $endpoint->website_id)
+            ->whereIn('state', [WebhookDeliveryState::Pending->value, WebhookDeliveryState::Retrying->value])
+            ->update(['state' => WebhookDeliveryState::Failed->value, 'next_retry_at' => null, 'last_error' => 'The webhook was switched off.']);
         $endpoint->loadMissing('website');
 
         $this->record($endpoint->website, $actor, 'website.webhook_disabled', []);

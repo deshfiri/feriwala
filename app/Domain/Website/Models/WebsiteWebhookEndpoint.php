@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $previous_secret_expires_at
  * @property bool $is_active
  * @property CarbonImmutable|null $rotated_at
+ * @property CarbonImmutable|null $store_on_previous_secret_since since when its store takes only the previous secret
+ * @property CarbonImmutable|null $current_secret_tried_at when the current secret was last tried on such a store
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -51,6 +53,8 @@ class WebsiteWebhookEndpoint extends Model
             'previous_secret_expires_at' => 'immutable_datetime',
             'is_active' => 'boolean',
             'rotated_at' => 'immutable_datetime',
+            'store_on_previous_secret_since' => 'immutable_datetime',
+            'current_secret_tried_at' => 'immutable_datetime',
         ];
     }
 
