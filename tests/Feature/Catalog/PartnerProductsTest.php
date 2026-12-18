@@ -7,6 +7,7 @@ use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Enums\ProductStatus;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -136,6 +137,31 @@ describe('the unified Products page', function () {
 
         $this->actingAs($this->account->owner)->get(route('catalog.mine'))
             ->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
+    });
+
+    it('drops a product from My Products once none of its units is left there', function () {
+        websiteTestPurchase($this->account, $this->both, quantity: 2);
+        websiteTestPurchase($this->account, $this->wholesaleOnly, quantity: 2);
+
+        // Every unit of one sold; the other has one unit still on its way.
+        PartnerStockItem::query()->where('business_account_id', $this->account->id)->where('product_id', $this->both->id)
+            ->update(['available' => 0, 'sold' => 2]);
+        PartnerStockItem::query()->where('business_account_id', $this->account->id)->where('product_id', $this->wholesaleOnly->id)
+            ->update(['available' => 0, 'processing' => 1, 'sold' => 1]);
+
+        $this->actingAs($this->account->owner)->get(route('catalog.mine'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products.data', 1)
+                ->where('products.total', 1)
+                ->where('products.data.0.bpc', 'PP-WHOLE')
+                ->where('products.data.0.totals.on_the_way', 1));
+
+        // Sent on to its buyer as well: nothing is left, so nothing is listed.
+        PartnerStockItem::query()->where('business_account_id', $this->account->id)->where('product_id', $this->wholesaleOnly->id)
+            ->update(['processing' => 0, 'sold' => 2]);
+
+        $this->actingAs($this->account->owner)->get(route('catalog.mine'))
+            ->assertInertia(fn (Assert $page) => $page->has('products.data', 0)->where('products.total', 0));
     });
 
     it('keeps another account\'s purchases out of My Products', function () {
