@@ -7,9 +7,6 @@ import type { LucideIcon } from 'lucide-react';
  * One headline figure: the server's formatted value, the previous period
  * beside it, and the change spelled out. An unavailable figure says why
  * instead of showing a misleading zero.
- *
- * `against="yesterday"` is for the "Today" row, whose comparison is yesterday
- * up to the same time rather than a period of its own.
  */
 export default function MetricCard({
     label,
@@ -18,7 +15,6 @@ export default function MetricCard({
     tone,
     hint,
     size = 'default',
-    against = 'previous',
     className,
 }: {
     label: string;
@@ -27,7 +23,6 @@ export default function MetricCard({
     tone?: StatCardTone;
     hint?: string;
     size?: 'default' | 'compact';
-    against?: 'previous' | 'yesterday';
     className?: string;
 }) {
     const { t } = useTranslation();
@@ -58,11 +53,9 @@ export default function MetricCard({
             tone={tone}
             size={size}
             className={className}
-            // Against yesterday the badge says it all; no second line of
-            // small print under it (2026-12-18).
             hint={
                 hint ??
-                (metric.previous && against === 'previous'
+                (metric.previous
                     ? t('dashboard.admin.previous', { value: metric.previous })
                     : undefined)
             }
@@ -71,7 +64,7 @@ export default function MetricCard({
                     ? {
                           direction: metric.change.direction,
                           label: t(
-                              `dashboard.admin.${against === 'yesterday' ? 'change_yesterday' : 'change'}.${metric.change.direction}`,
+                              `dashboard.admin.change.${metric.change.direction}`,
                               {
                                   percent: metric.change.percent,
                               },

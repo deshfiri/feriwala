@@ -93,14 +93,6 @@ return [
         'unavailable' => 'পাওয়া যায় না',
         'widget_error' => 'ড্যাশবোর্ডের এই অংশ লোড হয়নি। বাকি অংশ ঠিক আছে; একটু পরে আবার চেষ্টা করুন।',
         'previous' => 'আগের সময়কাল: :value',
-        'change_yesterday' => [
-            'up' => 'গতকালের চেয়ে :percent% বেশি',
-            'down' => 'গতকালের চেয়ে :percent% কম',
-            'flat' => 'গতকালের মতোই',
-        ],
-        'today' => [
-            'title' => 'আজ',
-        ],
         'rate_of' => ':denominator এর মধ্যে :numerator',
         'system' => 'সিস্টেম',
         'generated' => ':at পর্যন্ত হিসাব।',
@@ -262,9 +254,6 @@ return [
     // A partner's own business at a glance, below their standing.
     'partner' => [
         'subtitle' => 'আপনার ব্যবসা কেমন চলছে, এখানে দেখুন।',
-        'today' => [
-            'title' => 'আজ',
-        ],
         'overview' => 'আপনার ব্যবসা এক নজরে',
         'overview_description' => 'ছোট সময়কাল না বাছলে আপনার ব্যবসার সামগ্রিক হিসাব দেখায়। ফিল্টার দিয়ে একটি ওয়েবসাইটে সীমিত করুন।',
         'activity' => 'কী বিক্রি হচ্ছে, কী এসেছে',

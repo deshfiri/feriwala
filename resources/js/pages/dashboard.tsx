@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react';
 import PartnerOverview, {
     type PartnerKpis,
     type PartnerLists,
-    type PartnerToday,
 } from '@/components/admin-dashboard/partner-overview';
 import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import Notice from '@/components/notice';
@@ -33,8 +32,6 @@ type Props = {
     filters: DashboardFilterState;
     websiteOptions: DashboardOption[];
     generatedAt: string;
-    /** Deferred: today so far, against yesterday by this time. */
-    today?: PartnerToday;
     /** Deferred: the business overview below the fold. */
     kpis?: PartnerKpis;
     charts?: DashboardCharts;
@@ -64,7 +61,6 @@ export default function Dashboard({
     standing,
     filters,
     websiteOptions,
-    today,
     kpis,
     charts,
     lists,
@@ -115,7 +111,6 @@ export default function Dashboard({
                 <PartnerOverview
                     filters={filters}
                     websiteOptions={websiteOptions}
-                    today={today}
                     kpis={kpis}
                     charts={charts}
                     lists={lists}

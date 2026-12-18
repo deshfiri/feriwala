@@ -77,11 +77,11 @@ it('counts what customers bought as sales, never the partner\'s own wholesale pu
             ->has('lists.recent_orders', 2)));
 });
 
-it('shows the partner today so far against yesterday by this time, and what was delivered and an average order', function () {
+it('shows what was delivered, an order\'s average, what awaits payment and the customers', function () {
     // It is 12:00 on 15 December; the helper's own order is yesterday at 10:00.
     partnerDashboardOrder($this->account->id, '500.00');
     partnerDashboardOrder($this->account->id, '800.00', '2026-12-15 09:00');
-    // Their own purchase today is not a sale (D79), nor is another business's order.
+    // Their own purchase is not a sale (D79), nor is another business's order.
     Order::factory()->create([
         'business_account_id' => $this->account->id,
         'subtotal' => Money::fromDecimal('50000.00'),
@@ -94,21 +94,17 @@ it('shows the partner today so far against yesterday by this time, and what was 
         ->get(route('dashboard'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
+            // Each figure once: no row of today's figures beside the period's.
             ->missing('today')
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
-                ->where('today.sales_placed.value.amount', '800.00')
-                ->where('today.sales_placed.previous', '৳500.00')
-                ->where('today.orders.value', 1)
-                ->where('today.orders.previous', '1')
-                ->where('today.profit_released.value.amount', '0.00')
-                ->has('today.sales_delivered')
-                // The period below, all time: two orders, ৳650 on average.
+                ->missing('today')
+                // All time: two orders, ৳650 on average.
+                ->where('kpis.orders.value', 2)
                 ->where('kpis.average_order.value.amount', '650.00')
                 ->has('kpis.sales_delivered')
-                // What is still waiting to be paid, and the business behind it.
                 ->where('kpis.profit_holding.value.amount', '0.00')
                 ->where('kpis.customers.value', 0)
-                ->where('kpis.live_websites.value', 0)));
+                ->missing('kpis.live_websites')));
 });
 
 it('links recent orders to the partner\'s own screens, never the admin\'s', function () {
@@ -147,8 +143,6 @@ it('keeps sales away from a member who may not see orders, and shows them the wa
                 ->missing('kpis.customers')
                 ->has('kpis.profit_released')
                 ->has('kpis.profit_holding')
-                ->missing('today.sales_placed')
-                ->has('today.profit_released')
                 ->where('charts', [])
                 ->missing('panels')
                 ->where('lists', [])));
