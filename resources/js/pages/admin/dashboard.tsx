@@ -1,11 +1,13 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     Banknote,
     Boxes,
+    CircleDollarSign,
     ClipboardList,
     Clock,
     Globe,
+    HandCoins,
     Layers,
     LifeBuoy,
     Package,
@@ -15,106 +17,59 @@ import {
     RefreshCw,
     Repeat2,
     ShieldCheck,
+    ShoppingCart,
     Store,
     TimerOff,
+    TrendingUp,
     Undo2,
     UserCheck,
     UserX,
     Wallet,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import AreaExplorer, {
-    type Areas,
-} from '@/components/admin-dashboard/area-explorer';
-import AreaTrend from '@/components/charts/area-trend';
-import { Change, Figure } from '@/components/dashboard/figure';
-import DetailRow from '@/components/dashboard/detail-row';
-import InsightsCard from '@/components/dashboard/insights-card';
+import AreaPanels from '@/components/admin-dashboard/area-panels';
+import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
+import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
-    RankedList,
-    RecentList,
-    useWhen,
-    ViewAll,
-} from '@/components/dashboard/lists';
-import LoadError from '@/components/dashboard/load-error';
+    DashboardSection,
+    withComparison,
+    SalesCharts,
+    SimpleList,
+} from '@/components/admin-dashboard/overview-blocks';
+import AreaTrend from '@/components/charts/area-trend';
+import RadialBreakdown from '@/components/charts/radial-breakdown';
 import Panel from '@/components/dashboard/panel';
-import PerformanceCard from '@/components/dashboard/performance-card';
-import PipelineCard from '@/components/dashboard/pipeline-card';
-import Queues from '@/components/dashboard/queues';
-import Segments from '@/components/dashboard/segments';
-import Sparkline from '@/components/dashboard/sparkline';
-import TodayStrip, { type TodayCell } from '@/components/dashboard/today-strip';
-import DashboardToolbar from '@/components/dashboard/toolbar';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import LateSection from '@/components/skeleton/late-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
+import StatCard, {
+    StatCardGrid,
+    type StatCardTone,
+} from '@/components/stat-card';
+import EmptyState from '@/components/states/empty-state';
 import { useTranslation } from '@/hooks/use-translation';
-import type { StatusTone } from '@/lib/status';
 import { dashboard } from '@/routes/admin';
-import { index as accounts } from '@/routes/admin/accounts';
-import { index as orders } from '@/routes/admin/orders';
-import { index as payments } from '@/routes/admin/payments';
-import adminAreasShape from '@/skeletons/admin-areas.json';
-import adminDetailShape from '@/skeletons/admin-detail.json';
-import adminListsShape from '@/skeletons/admin-lists.json';
-import adminPerformanceShape from '@/skeletons/admin-performance.json';
-import adminPerformanceComparedShape from '@/skeletons/admin-performance-compared.json';
-import adminTodayShape from '@/skeletons/admin-today.json';
 import type {
     AdminDashboardCard,
     ChartSeries,
+    ChartSlice,
     DashboardGreeting,
 } from '@/types';
 import type {
+    DashboardCharts,
     DashboardFilterState,
+    DashboardKpis,
+    DashboardLists,
     DashboardOption,
-    InsightsData,
-    Loaded,
+    DashboardPanels,
     MetricValue,
-    PerformanceData,
-    ProductLeader,
-    RecentOrder,
-    StagesData,
-} from '@/types/business-dashboard';
-
-type TodayData = Loaded<{
-    sales?: MetricValue;
-    orders?: MetricValue;
-    gross_profit?: MetricValue;
-    month?: MetricValue;
-}>;
-
-type RevenueData = Loaded<{
-    total?: MetricValue;
-    pieces?: (MetricValue & {
-        key: string;
-        label: string;
-        share: string | null;
-    })[];
-}>;
-
-type ListsData = Loaded<{
-    top_partners?: {
-        id: string;
-        name: string;
-        orders: number;
-        gmv: string;
-        bar: string | null;
-    }[];
-    best_sellers?: ProductLeader[];
-    recent_orders?: RecentOrder[];
-    recent_payments?: {
-        reference: string;
-        partner: string | null;
-        purpose: string;
-        status_label: string;
-        status_tone: StatusTone;
-        gateway: string | null;
-        amount: string;
-        at: string;
-    }[];
-}>;
+} from '@/types/admin-dashboard';
+import adminAreasShape from '@/skeletons/admin-areas.json';
+import adminChartsShape from '@/skeletons/admin-charts.json';
+import adminKpisShape from '@/skeletons/admin-kpis.json';
+import adminKpisComparedShape from '@/skeletons/admin-kpis-compared.json';
+import adminListsShape from '@/skeletons/admin-lists.json';
 
 type Props = {
     greeting: DashboardGreeting;
@@ -122,18 +77,17 @@ type Props = {
     cards: AdminDashboardCard[];
     /** Null when this viewer holds no permission the trend would be shown under. */
     trend: ChartSeries[] | null;
-    /** Whether sales or orders over time will come: theirs is the chart then. */
-    hasPerformance: boolean;
+    /** Whether the charts, when they come, bring a sales trend. */
+    has_sales_trend: boolean;
+    breakdown: ChartSlice[];
     filters: DashboardFilterState;
     filterOptions: { partners: DashboardOption[]; websites: DashboardOption[] };
-    /** The rest comes after the page: undefined until each part lands. */
-    today?: TodayData;
-    performance?: PerformanceData;
-    revenue?: RevenueData;
-    stages?: StagesData;
-    insights?: InsightsData;
-    panels?: Areas;
-    lists?: ListsData;
+    generatedAt: string;
+    /** Deferred: undefined until each follow-up request lands. */
+    kpis?: DashboardKpis;
+    charts?: DashboardCharts;
+    panels?: DashboardPanels;
+    lists?: DashboardLists;
 };
 
 const ICONS: Record<string, LucideIcon> = {
@@ -162,161 +116,181 @@ const ICONS: Record<string, LucideIcon> = {
     failed_jobs: AlertTriangle,
 };
 
-/** Something gone wrong, rather than somebody waiting. */
-const URGENT = [
-    'orders_stuck',
-    'reconciliation',
-    'failed_updates',
-    'failed_jobs',
-];
+const TONES: Record<string, StatCardTone> = {
+    kyc: 'info',
+    activations: 'success',
+    orders: 'brand',
+    supplier_kyc: 'warning',
+    supplier_listings: 'neutral',
+    supplier_listing_lots: 'neutral',
+    supplier_stock: 'info',
+    account_withdrawals: 'warning',
+    supplier_withdrawals: 'warning',
+    returns: 'info',
+    exchanges: 'info',
+    damages: 'warning',
+    refunds: 'brand',
+    website_requests: 'success',
+    account_deletions: 'danger',
+    supplier_deletions: 'danger',
+    orders_processing: 'brand',
+    orders_stuck: 'warning',
+    low_stock: 'warning',
+    reconciliation: 'danger',
+    failed_updates: 'danger',
+    support_unassigned: 'info',
+    failed_jobs: 'danger',
+};
 
-/** How many days of arriving work the trend covers. */
 const TREND_DAYS = 14;
 
 /**
  * The Admin/Staff portal's home screen.
  *
- * It opens on this person's own work, then reads as every Banij dashboard does:
- * what happened today, how the chosen period is going, what that is made of, each
- * area of the platform, and what came in last. Every figure is computed and
- * written out on the server and sent only to someone allowed to see it, and each
- * part loads on its own, so a slow or failing one never holds up the rest.
+ * The greeting and the Action Required queue are the work waiting on this
+ * person, exactly as before. Below them sits the business overview: one set
+ * of filters, the headline figures, the trends, each area's summary and the
+ * recent activity — every figure computed and formatted on the server and
+ * shown only to someone allowed to see it. Each overview block loads on its
+ * own, so a slow or failing one never holds up the rest.
  */
 export default function AdminDashboard({
     greeting,
     attention,
     cards,
     trend,
-    hasPerformance,
+    has_sales_trend,
+    breakdown,
     filters,
     filterOptions,
-    today,
-    performance,
-    revenue,
-    stages,
-    insights,
+    kpis,
+    charts,
     panels,
     lists,
 }: Props) {
-    const { t, locale } = useTranslation();
-    const arriving = trend?.find((series) => series.key === 'submissions');
+    const { t } = useTranslation();
+
+    // The sales trend stands in for the plain one above it. The page knows from
+    // the start whether it will, so the plain one is not drawn only to be taken
+    // away when the charts come.
+    const salesTrend = charts ? Boolean(charts.trend) : has_sales_trend;
 
     return (
         <>
             <Head title={t('dashboard.admin.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t(`dashboard.greeting.${greeting.period}`, {
-                        name: greeting.name,
-                    })}
-                    description={
-                        attention > 0
-                            ? t('dashboard.admin.hero.attention', {
-                                  count: attention.toLocaleString(locale),
-                              })
-                            : t('dashboard.admin.hero.clear')
-                    }
-                />
-
-                {cards.length > 0 && (
-                    <Queues
-                        title={t('dashboard.admin.queues.title')}
-                        clearable
-                        queues={cards.map((card) => ({
-                            ...card,
-                            icon: ICONS[card.key],
-                            urgent: URGENT.includes(card.key),
-                        }))}
-                        aside={
-                            hasPerformance &&
-                            arriving && (
-                                <span className="hidden items-center gap-2 md:flex">
-                                    {t('dashboard.admin.queues.received', {
-                                        days: TREND_DAYS,
-                                    })}
-                                    <Sparkline series={arriving} />
-                                </span>
-                            )
-                        }
-                    />
-                )}
-
-                {/* Somebody with neither sales nor orders sees the work arrive. */}
-                {trend && !hasPerformance && (
-                    <Panel
-                        title={t('dashboard.admin.trend.title')}
-                        description={t('dashboard.admin.trend.description', {
-                            days: TREND_DAYS,
+                <section className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-6">
+                    <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
+                        {t(`dashboard.greeting.${greeting.period}`, {
+                            name: greeting.name,
                         })}
-                    >
-                        <AreaTrend
-                            series={trend}
-                            height={240}
-                            emptyMessage={t('dashboard.admin.trend.empty')}
-                        />
-                    </Panel>
-                )}
+                    </h1>
+                    <p className="text-muted-foreground mt-1.5 text-sm text-balance">
+                        {attention > 0
+                            ? t('dashboard.admin.hero.attention', {
+                                  count: attention,
+                              })
+                            : t('dashboard.admin.hero.clear')}
+                    </p>
+                </section>
 
-                {hasPerformance && (
-                    <LateSection
-                        name="admin-today"
-                        shape={adminTodayShape as Shape}
-                        data="today"
-                    >
-                        <Today today={today} />
-                    </LateSection>
-                )}
+                <DashboardSection title={t('dashboard.admin.action_required')}>
+                    {cards.length === 0 ? (
+                        <EmptyState description={t('dashboard.admin.empty')} />
+                    ) : (
+                        <>
+                            <StatCardGrid className="md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4">
+                                {cards.map((card) => (
+                                    <Link
+                                        key={card.key}
+                                        href={card.href}
+                                        className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+                                    >
+                                        <StatCard
+                                            label={card.label}
+                                            value={card.value}
+                                            icon={ICONS[card.key]}
+                                            tone={TONES[card.key]}
+                                            className="hover:bg-accent/50 transition-colors"
+                                        />
+                                    </Link>
+                                ))}
+                            </StatCardGrid>
 
-                {(hasPerformance || filterOptions.partners.length > 0) && (
-                    <DashboardToolbar
+                            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
+                                {trend && !salesTrend && (
+                                    <Panel
+                                        className="lg:col-span-2"
+                                        title={t('dashboard.admin.trend.title')}
+                                        description={t(
+                                            'dashboard.admin.trend.description',
+                                            { days: TREND_DAYS },
+                                        )}
+                                    >
+                                        <AreaTrend
+                                            series={trend}
+                                            height={240}
+                                            emptyMessage={t(
+                                                'dashboard.admin.trend.empty',
+                                            )}
+                                        />
+                                    </Panel>
+                                )}
+
+                                <Panel
+                                    className={
+                                        trend && !salesTrend
+                                            ? undefined
+                                            : 'lg:col-span-3'
+                                    }
+                                    title={t('dashboard.admin.breakdown.title')}
+                                >
+                                    <RadialBreakdown
+                                        slices={breakdown}
+                                        size={150}
+                                        emptyMessage={t(
+                                            'dashboard.admin.breakdown.empty',
+                                        )}
+                                    />
+                                </Panel>
+                            </div>
+                        </>
+                    )}
+                </DashboardSection>
+
+                <DashboardSection
+                    title={t('dashboard.admin.overview')}
+                    description={t('dashboard.admin.overview_description')}
+                >
+                    <DashboardFilterBar
                         filters={filters}
                         partners={filterOptions.partners}
                         websites={filterOptions.websites}
-                        url={dashboard().url}
                     />
-                )}
 
-                {hasPerformance && (
-                    <>
-                        {/* A line taller with a period before it, so each is a
-                            look of its own. */}
-                        <LateSection
-                            {...(filters.previous_from
-                                ? {
-                                      name: 'admin-performance-compared',
-                                      shape: adminPerformanceComparedShape as Shape,
-                                  }
-                                : {
-                                      name: 'admin-performance',
-                                      shape: adminPerformanceShape as Shape,
-                                  })}
-                            data="performance"
-                        >
-                            {performance?.error ? (
-                                <LoadError only={['performance']} />
-                            ) : (
-                                performance && (
-                                    <PerformanceCard
-                                        performance={performance}
-                                    />
-                                )
-                            )}
-                        </LateSection>
+                    <LateSection
+                        {...withComparison(
+                            'admin-kpis',
+                            {
+                                plain: adminKpisShape,
+                                compared: adminKpisComparedShape,
+                            },
+                            filters,
+                        )}
+                        data="kpis"
+                    >
+                        <Kpis kpis={kpis} />
+                    </LateSection>
 
-                        <LateSection
-                            name="admin-detail"
-                            shape={adminDetailShape as Shape}
-                            data="insights"
-                        >
-                            <DetailRow>
-                                <PipelineCard stages={stages} />
-                                <RevenueCard revenue={revenue} />
-                                <InsightsCard insights={insights} />
-                            </DetailRow>
-                        </LateSection>
-                    </>
-                )}
+                    <LateSection
+                        name="admin-charts"
+                        shape={adminChartsShape as Shape}
+                        data="charts"
+                    >
+                        <SalesCharts charts={charts} />
+                    </LateSection>
+                </DashboardSection>
 
                 <LateSection
                     name="admin-areas"
@@ -324,7 +298,12 @@ export default function AdminDashboard({
                     data="panels"
                 >
                     {panels && Object.keys(panels).length > 0 ? (
-                        <AreaExplorer areas={panels} />
+                        <DashboardSection
+                            title={t('dashboard.admin.areas')}
+                            description={t('dashboard.admin.areas_description')}
+                        >
+                            <AreaPanels panels={panels} />
+                        </DashboardSection>
                     ) : null}
                 </LateSection>
 
@@ -340,168 +319,172 @@ export default function AdminDashboard({
     );
 }
 
-function Today({ today }: { today?: TodayData }) {
+type KpiCard = {
+    key: string;
+    metric: MetricValue;
+    icon: LucideIcon;
+    tone?: StatCardTone;
+};
+
+function Kpis({ kpis }: { kpis?: DashboardKpis }) {
     const { t } = useTranslation();
 
-    if (!today) {
+    if (!kpis) {
         return null;
     }
 
-    if (today.error) {
-        return <LoadError only={['today']} />;
+    if (kpis.error) {
+        return (
+            <Notice tone="danger">{t('dashboard.admin.widget_error')}</Notice>
+        );
     }
 
-    const cells: TodayCell[] = (
-        ['sales', 'orders', 'gross_profit', 'month'] as const
-    ).flatMap((key) => {
-        const metric = today[key];
+    const pick = (items: (KpiCard | undefined | false)[]) =>
+        items.filter(Boolean) as KpiCard[];
 
-        return metric === undefined
-            ? []
-            : [
-                  {
-                      key,
-                      label: t(`dashboard.admin.today.${key}`),
-                      metric,
-                      hint: t(
-                          key === 'month'
-                              ? 'dashboard.kit.last_month'
-                              : 'dashboard.kit.yesterday',
-                          { value: metric.previous ?? '' },
-                      ),
-                  },
-              ];
-    });
+    // The four figures the business is run on, large.
+    const primary = pick([
+        kpis.gmv_placed && {
+            key: 'gmv_placed',
+            metric: kpis.gmv_placed,
+            icon: ShoppingCart,
+            tone: 'brand',
+        },
+        kpis.gmv_delivered && {
+            key: 'gmv_delivered',
+            metric: kpis.gmv_delivered,
+            icon: TrendingUp,
+            tone: 'success',
+        },
+        kpis.revenue && {
+            key: 'revenue',
+            metric: kpis.revenue.total,
+            icon: CircleDollarSign,
+            tone: 'brand',
+        },
+        kpis.orders && {
+            key: 'orders',
+            metric: kpis.orders,
+            icon: Package,
+            tone: 'info',
+        },
+    ]);
 
-    return <TodayStrip cells={cells} />;
-}
+    // The money still in motion, laid out like the four above. Banij keeps a
+    // gross profit and loss only: "Banij revenue" above is that gross figure,
+    // so no net profit is shown.
+    const secondary = pick([
+        kpis.average_order && {
+            key: 'average_order',
+            metric: kpis.average_order,
+            icon: ReceiptText,
+        },
+        kpis.wallet && {
+            key: 'profit_holding',
+            metric: kpis.wallet.profit_holding,
+            icon: HandCoins,
+            tone: 'warning',
+        },
+        kpis.wallet && {
+            key: 'outstanding_deductions',
+            metric: kpis.wallet.outstanding_deductions,
+            icon: Wallet,
+            tone: 'danger',
+        },
+    ]);
 
-/** What Banij's gross profit is made of, piece by piece. */
-function RevenueCard({ revenue }: { revenue?: RevenueData }) {
-    const { t } = useTranslation();
-
-    if (revenue?.error) {
-        return <LoadError only={['revenue']} />;
-    }
-
-    if (!revenue?.pieces || !revenue.total) {
+    if (primary.length === 0 && secondary.length === 0) {
         return null;
     }
-
-    const nothing = revenue.pieces.every((piece) => piece.share === null);
 
     return (
-        <Panel
-            title={t('dashboard.admin.revenue_mix.title')}
-            description={t('dashboard.admin.revenue_mix.description')}
-        >
-            {nothing ? (
-                <p className="text-muted-foreground text-sm">
-                    {t('dashboard.admin.revenue_mix.empty')}
-                </p>
-            ) : (
-                <>
-                    <p className="mb-4 flex items-baseline gap-2">
-                        <Figure
-                            value={revenue.total.formatted}
-                            className="text-lg font-semibold tracking-tight"
+        <div className="grid gap-4">
+            {primary.length > 0 && (
+                <StatCardGrid>
+                    {primary.map((card) => (
+                        <MetricCard
+                            key={card.key}
+                            label={t(`dashboard.admin.metrics.${card.key}`)}
+                            metric={card.metric}
+                            icon={card.icon}
+                            tone={card.tone}
                         />
-                        <Change change={revenue.total.change} />
-                    </p>
-                    <Segments
-                        segments={revenue.pieces.map((piece, index) => ({
-                            key: piece.key,
-                            label: piece.label,
-                            tone: (index + 1) as 1 | 2 | 3 | 4 | 5,
-                            // As long in the bar as its part of the whole.
-                            value: Number(piece.share ?? 0),
-                            formatted: piece.formatted,
-                            share: piece.share,
-                        }))}
-                    />
-                </>
+                    ))}
+                </StatCardGrid>
             )}
-        </Panel>
+
+            {secondary.length > 0 && (
+                <StatCardGrid>
+                    {secondary.map((card) => (
+                        <MetricCard
+                            key={card.key}
+                            label={t(`dashboard.admin.metrics.${card.key}`)}
+                            metric={card.metric}
+                            icon={card.icon}
+                            tone={card.tone}
+                        />
+                    ))}
+                </StatCardGrid>
+            )}
+
+            {kpis.revenue && (
+                <Panel
+                    title={t('dashboard.admin.revenue.title')}
+                    description={t('dashboard.admin.revenue.description')}
+                >
+                    <StatCardGrid className="lg:grid-cols-3 xl:grid-cols-5">
+                        {kpis.revenue.pieces.map((piece) => (
+                            <MetricCard
+                                key={piece.key}
+                                size="compact"
+                                label={piece.label}
+                                metric={piece}
+                                className="bg-surface-subtle shadow-none"
+                            />
+                        ))}
+                    </StatCardGrid>
+                </Panel>
+            )}
+        </div>
     );
 }
 
-function Lists({ lists }: { lists?: ListsData }) {
-    const { t } = useTranslation();
-    const when = useWhen();
+function Lists({ lists }: { lists?: DashboardLists }) {
+    const { t, locale } = useTranslation();
 
     if (!lists) {
         return null;
     }
 
     if (lists.error) {
-        return <LoadError only={['lists']} />;
+        return (
+            <Notice tone="danger">{t('dashboard.admin.widget_error')}</Notice>
+        );
     }
 
+    const when = (iso: string) =>
+        new Date(iso).toLocaleString(locale, {
+            dateStyle: 'short',
+            timeStyle: 'short',
+        });
+
     const panels = [
-        lists.recent_orders && (
-            <Panel
-                key="recent_orders"
-                title={t('dashboard.kit.recent.orders')}
-                description={t('dashboard.kit.recent.orders_basis')}
-                action={<ViewAll href={orders()} />}
-            >
-                <RecentList
-                    empty={t('dashboard.kit.recent.empty')}
-                    rows={lists.recent_orders.map((order) => ({
-                        key: order.id,
-                        title: order.reference,
-                        note: `${order.partner} · ${when(order.placed_at)}`,
-                        value: order.total,
-                        status: order.stage,
-                        tone: order.stage_tone,
-                        href: order.href,
-                    }))}
-                />
-            </Panel>
-        ),
-        lists.recent_payments && (
-            <Panel
-                key="recent_payments"
-                title={t('dashboard.kit.recent.payments')}
-                description={t('dashboard.kit.recent.orders_basis')}
-                action={<ViewAll href={payments()} />}
-            >
-                <RecentList
-                    empty={t('dashboard.kit.recent.empty')}
-                    rows={lists.recent_payments.map((payment) => ({
-                        key: payment.reference,
-                        title: payment.purpose,
-                        note: [
-                            payment.partner,
-                            payment.gateway,
-                            when(payment.at),
-                        ]
-                            .filter(Boolean)
-                            .join(' · '),
-                        value: payment.amount,
-                        status: payment.status_label,
-                        tone: payment.status_tone,
-                    }))}
-                />
-            </Panel>
-        ),
         lists.top_partners && (
             <Panel
                 key="top_partners"
                 title={t('dashboard.admin.lists.top_partners')}
                 description={t('dashboard.admin.lists.top_partners_basis')}
-                action={<ViewAll href={accounts()} />}
             >
-                <RankedList
-                    empty={t('dashboard.kit.leaders.empty')}
-                    rows={lists.top_partners.map((partner) => ({
-                        key: partner.id,
-                        name: partner.name,
-                        value: partner.gmv,
-                        extra: t('dashboard.admin.lists.orders_count', {
-                            count: partner.orders,
+                <SimpleList
+                    ranked
+                    empty={t('dashboard.admin.lists.empty')}
+                    rows={lists.top_partners.map((row) => ({
+                        key: row.id,
+                        primary: row.name,
+                        secondary: t('dashboard.admin.lists.orders_count', {
+                            count: row.orders,
                         }),
-                        bar: partner.bar,
+                        value: row.gmv,
                     }))}
                 />
             </Panel>
@@ -509,30 +492,80 @@ function Lists({ lists }: { lists?: ListsData }) {
         lists.best_sellers && (
             <Panel
                 key="best_sellers"
-                title={t('dashboard.kit.leaders.products')}
-                description={t('dashboard.kit.leaders.products_basis')}
+                title={t('dashboard.admin.lists.best_sellers')}
+                description={t('dashboard.admin.lists.best_sellers_basis')}
             >
-                <RankedList
-                    empty={t('dashboard.kit.leaders.empty')}
-                    rows={lists.best_sellers.map((product, index) => ({
-                        key: `${product.sku ?? product.name}-${index}`,
-                        name: product.name,
-                        note: product.sku,
+                <SimpleList
+                    ranked
+                    empty={t('dashboard.admin.lists.empty')}
+                    rows={lists.best_sellers.map((row, index) => ({
+                        key: `${row.sku ?? row.name}-${index}`,
+                        primary: row.name,
+                        secondary: row.sku ?? undefined,
                         value: t('dashboard.admin.lists.units', {
-                            count: product.quantity,
+                            count: row.quantity,
                         }),
-                        extra: product.sales,
-                        bar: product.bar,
+                        extra: row.sales,
+                    }))}
+                />
+            </Panel>
+        ),
+        lists.recent_orders && (
+            <Panel
+                key="recent_orders"
+                title={t('dashboard.admin.lists.recent_orders')}
+            >
+                <SimpleList
+                    empty={t('dashboard.admin.lists.empty')}
+                    rows={lists.recent_orders.map((row) => ({
+                        key: row.id,
+                        primary: row.reference,
+                        mono: true,
+                        href: row.href,
+                        secondary: `${row.partner} · ${when(row.placed_at)}`,
+                        value: row.total,
+                        extra: row.stage,
+                    }))}
+                />
+            </Panel>
+        ),
+        lists.recent_payments && (
+            <Panel
+                key="recent_payments"
+                title={t('dashboard.admin.lists.recent_payments')}
+            >
+                <SimpleList
+                    empty={t('dashboard.admin.lists.empty')}
+                    rows={lists.recent_payments.map((row) => ({
+                        key: row.reference,
+                        primary: row.reference,
+                        mono: true,
+                        secondary: [
+                            row.partner,
+                            row.purpose,
+                            row.gateway,
+                            when(row.at),
+                        ]
+                            .filter(Boolean)
+                            .join(' · '),
+                        value: row.amount,
+                        extra: row.status_label,
                     }))}
                 />
             </Panel>
         ),
     ].filter(Boolean);
 
-    return panels.length === 0 ? null : (
-        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-            {panels}
-        </div>
+    if (panels.length === 0) {
+        return null;
+    }
+
+    return (
+        <DashboardSection title={t('dashboard.admin.activity')}>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+                {panels}
+            </div>
+        </DashboardSection>
     );
 }
 

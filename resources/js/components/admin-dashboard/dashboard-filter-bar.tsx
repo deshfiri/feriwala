@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { dashboard } from '@/routes/admin';
 import type {
     DashboardFilterState,
     DashboardOption,
-} from '@/types/business-dashboard';
+} from '@/types/admin-dashboard';
 
 /** The periods offered as one-click buttons, most used first. */
 const QUICK = [
@@ -26,29 +27,30 @@ const QUICK = [
 const DEFAULT_PERIOD = 'all_time';
 
 /**
- * The one set of filters every part of a dashboard obeys: a period (in Dhaka
- * time), and on Banij's own one partner and one of their websites.
+ * The one set of filters every widget on the dashboard obeys: a period (in
+ * Dhaka time), and optionally one partner and one of their websites.
  *
- * One line of controls and one quiet line saying what they cover. The periods are
- * the same segmented strip the orders list uses; a custom range opens beneath
- * it, a chosen partner or website clears with its own ×, and Reset goes back to
- * the overall view. A business with a single website is not asked which one.
+ * Part of the page, not a box of its own (2026-12-18: "blend it with the UI"):
+ * one line of controls and one quiet line saying what they cover. The periods
+ * are the same segmented strip the orders list uses; a custom range opens
+ * beneath it, a chosen partner or website clears with its own ×, and Reset
+ * goes back to the overall view.
  *
  * What does not fit beside the periods goes under them; on a phone the periods
  * scroll sideways with the chosen one in view, and the bar never pushes the page
  * wider than the screen (mobile redesign, 2026-12-15).
  */
-export default function DashboardToolbar({
+export default function DashboardFilterBar({
     filters,
-    partners = [],
-    websites = [],
-    url,
+    partners,
+    websites,
+    url = dashboard().url,
 }: {
     filters: DashboardFilterState;
-    partners?: DashboardOption[];
-    websites?: DashboardOption[];
-    /** The dashboard the filters belong to. */
-    url: string;
+    partners: DashboardOption[];
+    websites: DashboardOption[];
+    /** Where the filters reload: Banij's dashboard, or a partner's own. */
+    url?: string;
 }) {
     const { t, locale } = useTranslation();
     const [from, setFrom] = useState(filters.from ?? '');
@@ -145,12 +147,7 @@ export default function DashboardToolbar({
                 <>
                     {' · '}
                     {t('dashboard.admin.filters.compared', {
-                        range: filters.previous_until
-                            ? t('dashboard.kit.until', {
-                                  range: before,
-                                  time: filters.previous_until,
-                              })
-                            : before,
+                        range: before,
                     })}
                 </>
             )}
@@ -236,9 +233,15 @@ export default function DashboardToolbar({
                             <ScopePicker
                                 id="dashboard-website"
                                 label={t('dashboard.admin.filters.website')}
-                                placeholder={t(
-                                    'dashboard.admin.filters.all_websites',
-                                )}
+                                placeholder={
+                                    filters.partner
+                                        ? t(
+                                              'dashboard.admin.filters.all_partner_websites',
+                                          )
+                                        : t(
+                                              'dashboard.admin.filters.all_websites',
+                                          )
+                                }
                                 options={websites}
                                 value={filters.website?.value ?? ''}
                                 clearLabel={t(

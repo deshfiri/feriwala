@@ -39,6 +39,15 @@ class PlatformPanels
     public function partners(DashboardFilters $filters): array
     {
         $summary = $this->accounts->summary();
+        $trading = array_map(fn (AccountStatus $status) => $status->value, AccountDirectory::TRADING);
+
+        $withoutSales = DB::table('business_accounts')
+            ->whereIn('status', $trading)
+            ->whereNotExists(fn (Builder $q) => $q->from('orders')
+                ->whereColumn('orders.business_account_id', 'business_accounts.id')
+                ->whereNotNull('orders.placed_at')
+                ->tap(fn (Builder $inner) => $this->between($inner, 'orders.placed_at', $filters->start, $filters->end)))
+            ->count();
 
         return [
             'snapshot' => [
@@ -55,21 +64,9 @@ class PlatformPanels
                 $filters->hasComparison() ? $this->countBetween(DB::table('business_accounts'), 'created_at', $filters->previousStart, $filters->previousEnd) : null,
             ),
             'activated' => Metric::count($this->countBetween(DB::table('business_accounts'), 'activated_at', $filters->start, $filters->end)),
-            'without_sales' => $this->partnersWithoutSales($filters),
+            'without_sales' => $withoutSales,
             'href' => route('admin.accounts.index'),
         ];
-    }
-
-    /** Partners who may trade and placed no order in the period. */
-    public function partnersWithoutSales(DashboardFilters $filters): int
-    {
-        return DB::table('business_accounts')
-            ->whereIn('status', array_map(fn (AccountStatus $status) => $status->value, AccountDirectory::TRADING))
-            ->whereNotExists(fn (Builder $q) => $q->from('orders')
-                ->whereColumn('orders.business_account_id', 'business_accounts.id')
-                ->whereNotNull('orders.placed_at')
-                ->tap(fn (Builder $inner) => $this->between($inner, 'orders.placed_at', $filters->start, $filters->end)))
-            ->count();
     }
 
     /**
