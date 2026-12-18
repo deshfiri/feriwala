@@ -350,6 +350,7 @@ return [
         'help_again' => 'Banij asked you to verify a few things again. Your account keeps working meanwhile.',
         'verify_again_title' => 'Banij asked you to verify again',
         'verify_again_due' => 'Please send it by :date.',
+        'privacy_title' => 'Your documents are kept private',
         'privacy' => 'Your documents are encrypted and stored privately. Only authorised reviewers can open them, and every access is recorded.',
         'view_history' => 'View my history',
         'feedback_title' => 'Our reviewer asked for a change',
