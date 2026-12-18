@@ -4,7 +4,6 @@ import {
     CheckCircle2,
     ChevronDown,
     Globe,
-    Lock,
     ShieldCheck,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
@@ -13,6 +12,7 @@ import CountryList, {
     type CountryOption,
 } from '@/components/forms/country-list';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
+import Notice from '@/components/notice';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 
@@ -81,25 +81,23 @@ export function KycHeader({
 }
 
 /**
- * Why the documents are safe to send: one quiet line at the foot of the form,
- * by where they are submitted.
+ * Why the documents are safe to send, at the foot of the form: a notice as
+ * Banij draws every other one — the card, a shield on its tile, a title and
+ * the line (Project Owner, 2026-12-18: "make this Banij consistent").
  */
 export function KycPrivacy() {
     const { t } = useTranslation();
 
     return (
-        // The lock runs with the words, so on a phone it stays at the start
-        // of the first line rather than apart at the edge.
-        <p
-            className="text-muted-foreground text-center text-xs text-pretty"
+        <Notice
+            tone="neutral"
+            icon={ShieldCheck}
+            role="note"
+            title={t('kyc.submission.privacy_title')}
             data-test="kyc-privacy"
         >
-            <Lock
-                className="text-success me-1.5 inline size-3.5 align-[-2px]"
-                aria-hidden="true"
-            />
             {t('kyc.submission.privacy')}
-        </p>
+        </Notice>
     );
 }
 
