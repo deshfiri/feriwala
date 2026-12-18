@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Website;
 
+use App\Domain\Website\Actions\NotifyStaffAboutWebsite;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -45,7 +46,18 @@ class WebsiteNeedsAttention extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject(__('website.attention.subject.'.$this->reason, $words))
             ->line(__('website.attention.body.'.$this->reason, $words))
-            ->action(__('website.attention.action'), route('admin.websites.show', $this->websiteId));
+            ->action(__('website.attention.action'), self::whereToGo($this->websiteId, $this->reason));
+    }
+
+    /**
+     * The part of the website's admin page where this is put right: its terms,
+     * or its connection.
+     */
+    public static function whereToGo(string $websiteId, string $reason): string
+    {
+        return in_array($reason, [NotifyStaffAboutWebsite::TERM_DUE, NotifyStaffAboutWebsite::TERM_ENDED], true)
+            ? route('admin.websites.section', ['website' => $websiteId, 'section' => 'domain-and-hosting'])
+            : route('admin.websites.integration.show', $websiteId);
     }
 
     /**
