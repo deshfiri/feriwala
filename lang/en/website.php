@@ -404,6 +404,7 @@ return [
             'failed' => 'Failed',
         ],
         'errors' => [
+            'dns_lookup' => 'Your storefront\'s address could not be looked up just now. Banij tries again by itself.',
             'answered' => 'Your storefront answered with status :status.',
             'timed_out' => 'Your storefront did not answer in time.',
             'unreachable' => 'Your storefront could not be reached.',
@@ -446,6 +447,63 @@ return [
         'minimal' => 'Minimal',
     ],
 
+    /*
+     * How a website's connection stands, for the staff who watch them all
+     * (2026-12-18): one word, and one sentence saying what is the matter.
+     */
+    'connection' => [
+        'title' => 'Connection',
+        'filter' => 'Connection',
+        'all' => 'Every connection',
+        'last_heard' => 'Last heard from',
+        'last_delivery' => 'Last update it took',
+        'setup' => 'Change address, token or webhook',
+        'setup_denied' => 'Connecting a store needs the permission to manage website integrations.',
+        'open' => 'Open the connection',
+        'credentials_hint' => 'The keys this store signs its calls with. They are issued and withdrawn under “Change address, token or webhook”.',
+        'webhook_hint' => 'Where this store is told of changes. It is set and switched off under “Change address, token or webhook”.',
+        'page' => 'What this store was sent, what did not arrive, and its last calls. Banij puts most trouble right by itself.',
+        'previous_retired' => 'The previous secret no longer signs anything. A store still on it needs the new one.',
+        'retire_previous' => 'Stop using the old secret now',
+        'retire_previous_hint' => 'Only if the old secret leaked: a store still using it stops receiving updates until it has the new one.',
+        'test' => [
+            'send' => 'Send a test',
+            'passed' => 'The store took the test: its webhook works.',
+            'failed' => 'The store did not take the test: :answer',
+            'not_a_store' => 'something other than the storefront answered.',
+            'no_webhook' => 'This website has no webhook address switched on.',
+        ],
+        'statuses' => [
+            'action_required' => 'Action required',
+            'disconnected' => 'Disconnected',
+            'reconnecting' => 'Reconnecting',
+            'degraded' => 'Degraded',
+            'synchronizing' => 'Synchronizing',
+            'connected' => 'Connected',
+            'not_connected' => 'Not connected yet',
+        ],
+        'reasons' => [
+            'secret_mismatch' => 'Its store refuses Banij\'s signature: it holds another webhook secret. A store on version 1.5.0 or later fetches the right one by itself; otherwise give it the current secret.',
+            'moved' => 'Its store answers that it moved. Banij follows it by itself when the new address is this website\'s own and takes a test; otherwise change the webhook address.',
+            'not_found' => 'Nothing receives updates at its webhook address any more. Check the address and that the store is installed there.',
+            'blocked' => 'The store\'s hosting blocks Banij (a firewall or bot protection). Ask the host to allow Banij-Webhooks and Banij\'s server.',
+            'store_read_back' => 'Its store cannot read its own orders from Banij while taking an order update. Update the store to version 1.5.0 or later.',
+            'address_refused' => 'Its webhook address points somewhere that is not a public server. Check the domain\'s DNS.',
+            'tls' => 'Its store\'s security certificate fails (expired, incomplete or for another name). Renew it on the hosting.',
+            'failing' => 'Nothing has been heard from its store for hours, and updates to it are failing. Check that its server is running and can reach Banij.',
+            'term_ended' => 'A domain or hosting date on record has ended. The website stays online; enter the new date.',
+            'no_webhook' => 'It has no webhook address, so changes reach it late. Connect its store again.',
+            'not_serving' => 'This website is not open, so nothing is sent to it.',
+            'never_called' => 'Its store has never called Banij. Connect it with a store id and a token.',
+            'no_credential' => 'Its store has no working key, so its calls to Banij are refused. Give it a new token.',
+            'retrying' => 'Updates are not arriving. Banij is trying again by itself.',
+            'degraded' => 'Updates did not arrive. Banij sends everything again by itself; the connection page shows what failed.',
+            'sending' => 'Updates are on their way to it.',
+            'connected' => 'Everything sent to it has arrived.',
+            'being_built' => 'Still being set up.',
+        ],
+    ],
+
     'menu' => [
         'switch' => 'Choose a website',
         'manage' => 'Manage website',
@@ -453,7 +511,8 @@ return [
         'label' => 'Website menu',
         'open' => 'Menu',
         'visit' => 'View my shop',
-        'group' => ['shop' => 'My shop', 'sell' => 'Sell', 'look' => 'Look and info', 'customers' => 'Customers', 'account' => 'Website account'],
+        'visit_admin' => 'View the shop',
+        'group' => ['shop' => 'My shop', 'shop_admin' => 'The shop', 'sell' => 'Sell', 'look' => 'Look and info', 'customers' => 'Customers', 'account' => 'Website account'],
         'overview' => 'Overview',
         'products' => 'Products',
         'orders' => 'Orders',
@@ -468,6 +527,8 @@ return [
         'marketing' => 'Marketing',
         'billing' => 'Domain and hosting',
         'status' => 'Storefront update',
+        'setup' => 'Store address and token',
+        'history' => 'Status and history',
         'integration' => 'Connection',
         'help' => [
             'products' => 'Choose what you sell and set your prices',
@@ -524,6 +585,10 @@ return [
         'checkout' => 'How customers pay and confirm their orders.',
         'billing' => 'How many days your domain and hosting have left before you need to renew them.',
         'status' => 'Close your shop for a while, or open it again.',
+        'billing_admin' => 'What the partner was charged, the website’s address and dates, and the domains and hosting recorded for it.',
+        'setup' => 'Join this website’s store to Banij, give it a new token, or change where it is told of changes.',
+        'history' => 'Move this website to its next status, and see every move it has made.',
+        'overview_admin' => 'How the shop is doing and how its store is connected.',
         'about_shop' => 'Name and tagline',
         'contact' => 'Contact details',
         'banner_link' => 'Banner link',
@@ -927,6 +992,8 @@ return [
         'domain_renewal_due' => 'Your domain registration is running out.',
         'hosting_renewal_due' => 'Your hosting term is running out.',
         'renewed' => 'Renewed, and your shop is live again.',
+        'domain_ended' => 'Your domain term on record has ended. Your shop stays online; contact Banij to renew it.',
+        'hosting_ended' => 'Your hosting term on record has ended. Your shop stays online; contact Banij to renew it.',
     ],
 
     // Why the platform moved a website itself, as staff read it.
@@ -943,6 +1010,30 @@ return [
         'hosting_expired' => 'The hosting term expired.',
         'domain_renewal_due' => 'The domain registration is due for renewal.',
         'hosting_renewal_due' => 'The hosting term is due for renewal.',
+        'domain_ended' => 'The domain term on record ended. The website stays online until a new date is entered.',
+        'hosting_ended' => 'The hosting term on record ended. The website stays online until a new date is entered.',
+        'switched_back_on' => 'Switched back on: an ended domain or hosting term no longer takes a website offline.',
+    ],
+
+    // For staff who look after websites: one needs a person (2026-12-18).
+    'attention' => [
+        'subject' => [
+            'failing' => 'The website :website cannot be reached',
+            'not_receiving' => 'The website :website is not receiving updates',
+            'term_due' => 'The :service term for :website ends in :days day(s)',
+            'term_ended' => 'The :service term for :website has ended',
+        ],
+        'body' => [
+            'failing' => 'Nothing has been heard from the storefront of :website for six hours, and updates to it are failing. Check that its server is running and can reach Banij.',
+            'not_receiving' => 'The storefront of :website is running, but no update has reached it for a day. Check its webhook address on the Integration page.',
+            'term_due' => 'The :service term for :website ends in :days day(s). Enter the new date once it is renewed.',
+            'term_ended' => 'The :service term for :website has ended. The website stays online; enter the new date once it is renewed.',
+        ],
+        'service' => [
+            'domain' => 'domain',
+            'hosting' => 'hosting',
+        ],
+        'action' => 'Open the website',
     ],
 
     'notifications' => [

@@ -138,6 +138,34 @@ export default function StorefrontWebhook({
                                 )}
                             </Button>
 
+                            {webhook?.previous_secret_expires_at && (
+                                <Form
+                                    {...WebsiteWebhookController.retirePrevious.form(
+                                        websiteId,
+                                    )}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing }) => (
+                                        <ConfirmButton
+                                            type="submit"
+                                            size="sm"
+                                            variant="ghost"
+                                            disabled={processing}
+                                            data-test="retire-previous-secret"
+                                            confirm={{
+                                                description: t(
+                                                    'website.connection.retire_previous_hint',
+                                                ),
+                                            }}
+                                        >
+                                            {t(
+                                                'website.connection.retire_previous',
+                                            )}
+                                        </ConfirmButton>
+                                    )}
+                                </Form>
+                            )}
+
                             {webhook?.is_active && (
                                 <Form
                                     {...WebsiteWebhookController.disable.form(

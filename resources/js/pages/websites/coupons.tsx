@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, setLayoutProps } from '@inertiajs/react';
 import { ArrowLeft, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -15,7 +15,9 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import type { Column } from '@/types';
+import AdminWebsiteCouponController from '@/actions/App/Http/Controllers/Admin/WebsiteCouponController';
 import WebsiteCouponController from '@/actions/App/Http/Controllers/Erp/WebsiteCouponController';
+import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { go as manageWebsiteGo } from '@/routes/websites';
 import type {
     WebsiteCouponChoices,
@@ -24,6 +26,8 @@ import type {
 } from '@/types/website';
 
 type Props = {
+    /** Which side's routes it is on: staff edit coupons for the partner too. */
+    scope?: 'partner' | 'admin';
     website: WebsiteSummary;
     /** The coupons the search and state filter leave. */
     coupons: WebsiteCouponRow[];
@@ -45,6 +49,7 @@ const TONES: Record<WebsiteCouponRow['state'], StatusTone> = {
  * Commerce, a switch for each, and one form to make or change one.
  */
 export default function WebsiteCoupons({
+    scope = 'partner',
     website,
     coupons,
     choices,
@@ -52,6 +57,17 @@ export default function WebsiteCoupons({
     states,
 }: Props) {
     const { t } = useTranslation();
+    const admin = scope === 'admin';
+    const api = admin ? AdminWebsiteCouponController : WebsiteCouponController;
+
+    if (admin) {
+        setLayoutProps({
+            breadcrumbs: [
+                { title: 'nav.partner_websites', href: adminWebsitesIndex() },
+            ],
+        });
+    }
+
     /** The coupon in the form: null closed, 'new' for a new one. */
     const [editing, setEditing] = useState<WebsiteCouponRow | 'new' | null>(
         null,
@@ -61,7 +77,7 @@ export default function WebsiteCoupons({
     const toggle = (coupon: WebsiteCouponRow) => {
         setBusy(coupon.id);
         router.patch(
-            WebsiteCouponController.toggle.url({
+            api.toggle.url({
                 website: website.id,
                 coupon: coupon.id,
             }),
@@ -124,7 +140,7 @@ export default function WebsiteCoupons({
                 title={t('website.coupons.remove')}
                 onClick={() =>
                     router.delete(
-                        WebsiteCouponController.destroy.url({
+                        api.destroy.url({
                             website: website.id,
                             coupon: coupon.id,
                         }),
@@ -216,7 +232,11 @@ export default function WebsiteCoupons({
             <>
                 <Head title={t('website.coupons.title')} />
 
-                <WebsiteWorkspace website={website} current="coupons">
+                <WebsiteWorkspace
+                    website={website}
+                    scope={scope}
+                    current="coupons"
+                >
                     <PageHeader
                         title={t(
                             editing === 'new'
@@ -238,6 +258,7 @@ export default function WebsiteCoupons({
                     <WebsiteCouponForm
                         key={editing === 'new' ? 'new' : editing.id}
                         websiteId={website.id}
+                        api={api}
                         coupon={editing === 'new' ? null : editing}
                         choices={choices}
                         onDone={() => setEditing(null)}
@@ -251,7 +272,7 @@ export default function WebsiteCoupons({
         <>
             <Head title={t('website.coupons.title')} />
 
-            <WebsiteWorkspace website={website} current="coupons">
+            <WebsiteWorkspace website={website} scope={scope} current="coupons">
                 <PageHeader
                     title={t('website.coupons.title')}
                     description={t('website.coupons.subtitle')}
