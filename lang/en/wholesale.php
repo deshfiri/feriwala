@@ -30,7 +30,7 @@ return [
         'each' => ':amount each',
         'quantity_price' => 'Quantity price — base price :amount',
         'order_between' => 'Order :min to :max units',
-        'order_at_least' => 'Order at least :min units',
+        'order_at_least' => '{1} Order at least 1 unit|[2,*] Order at least :min units',
         'available' => ':count available to order',
 
         'summary' => 'Summary',
