@@ -1,12 +1,9 @@
 import {
     CircleDollarSign,
-    Globe,
     HandCoins,
     Package,
-    ReceiptText,
     ShoppingCart,
     TrendingUp,
-    Users,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
@@ -20,6 +17,7 @@ import {
 } from '@/components/admin-dashboard/overview-blocks';
 import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
+import SectionCard from '@/components/section-card';
 import LateSection from '@/components/skeleton/late-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
 import { StatCardGrid, type StatCardTone } from '@/components/stat-card';
@@ -109,10 +107,7 @@ export default function PartnerOverview({
 
     return (
         <>
-            <DashboardSection
-                title={t('dashboard.partner.today.title')}
-                description={t('dashboard.partner.today.description')}
-            >
+            <DashboardSection title={t('dashboard.partner.today.title')}>
                 <LateSection
                     name="partner-today"
                     shape={partnerTodayShape as Shape}
@@ -124,15 +119,15 @@ export default function PartnerOverview({
 
             <DashboardSection
                 title={t('dashboard.partner.overview')}
-                description={t('dashboard.partner.overview_description')}
+                actions={
+                    <DashboardFilterBar
+                        filters={filters}
+                        partners={[]}
+                        websites={websiteOptions}
+                        url={dashboard().url}
+                    />
+                }
             >
-                <DashboardFilterBar
-                    filters={filters}
-                    partners={[]}
-                    websites={websiteOptions}
-                    url={dashboard().url}
-                />
-
                 <LateSection
                     {...withComparison(
                         'partner-kpis',
@@ -297,8 +292,9 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
     const pick = (items: (Card | undefined | false)[]) =>
         items.filter(Boolean) as Card[];
 
-    // What sold in the period: placed, how many, delivered, and an order's size.
-    const sales = pick([
+    // The four a partner checks first, large: what sold, how many orders,
+    // what was paid in, and what is still waiting to be paid.
+    const cards = pick([
         kpis.sales_placed && {
             key: 'sales_placed',
             metric: kpis.sales_placed,
@@ -311,23 +307,6 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
             icon: Package,
             tone: 'info',
         },
-        kpis.sales_delivered && {
-            key: 'sales_delivered',
-            metric: kpis.sales_delivered,
-            icon: TrendingUp,
-            tone: 'success',
-        },
-        kpis.average_order && {
-            key: 'average_order',
-            metric: kpis.average_order,
-            icon: ReceiptText,
-        },
-    ]);
-
-    // What it earned, what is still waiting to be paid, and the business
-    // behind it. The wallet balance itself is behind "Check balance" at the
-    // top, not here (2026-12-18).
-    const business = pick([
         kpis.profit_released && {
             key: 'profit_released',
             metric: kpis.profit_released,
@@ -340,39 +319,60 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
             icon: HandCoins,
             tone: 'warning',
         },
-        kpis.customers && {
-            key: 'customers',
-            metric: kpis.customers,
-            icon: Users,
-            tone: 'info',
-        },
-        kpis.live_websites && {
-            key: 'live_websites',
-            metric: kpis.live_websites,
-            icon: Globe,
-            tone: 'success',
-        },
     ]);
+
+    // The rest, quietly: one panel of figures, as the wallet and payables are
+    // shown, not four more cards (2026-12-18: "looks messy").
+    const figures = (
+        [
+            ['sales_delivered', kpis.sales_delivered],
+            ['average_order', kpis.average_order],
+            ['customers', kpis.customers],
+            ['live_websites', kpis.live_websites],
+        ] as const
+    ).filter(
+        (entry): entry is [(typeof entry)[0], MetricValue] =>
+            entry[1] !== undefined,
+    );
 
     return (
         <div className="grid gap-4">
-            {[sales, business].map(
-                (row, index) =>
-                    row.length > 0 && (
-                        <StatCardGrid key={index}>
-                            {row.map((card) => (
-                                <MetricCard
-                                    key={card.key}
-                                    label={t(
-                                        `dashboard.partner.metrics.${card.key}`,
-                                    )}
-                                    metric={card.metric}
-                                    icon={card.icon}
-                                    tone={card.tone}
-                                />
-                            ))}
-                        </StatCardGrid>
-                    ),
+            {cards.length > 0 && (
+                <StatCardGrid>
+                    {cards.map((card) => (
+                        <MetricCard
+                            key={card.key}
+                            label={t(`dashboard.partner.metrics.${card.key}`)}
+                            metric={card.metric}
+                            icon={card.icon}
+                            tone={card.tone}
+                        />
+                    ))}
+                </StatCardGrid>
+            )}
+
+            {figures.length > 0 && (
+                <SectionCard title={t('dashboard.partner.more_figures')}>
+                    {/* On a phone each figure is a line, its label at the
+                        start and its value at the end. */}
+                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+                        {figures.map(([key, metric]) => (
+                            <div
+                                key={key}
+                                className="flex items-baseline justify-between gap-3 sm:block"
+                            >
+                                <dt className="text-muted-foreground text-xs">
+                                    {t(`dashboard.partner.metrics.${key}`)}
+                                </dt>
+                                <dd className="tabular font-semibold sm:mt-1">
+                                    {metric.available
+                                        ? metric.formatted
+                                        : t('dashboard.admin.unavailable')}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </SectionCard>
             )}
         </div>
     );

@@ -334,15 +334,15 @@ export default function SupplierDashboard({
                 {filters && (
                     <DashboardSection
                         title={t('supplier.dashboard.sales.title')}
-                        description={t('supplier.dashboard.sales.description')}
+                        actions={
+                            <DashboardFilterBar
+                                filters={filters}
+                                partners={[]}
+                                websites={[]}
+                                url={dashboard().url}
+                            />
+                        }
                     >
-                        <DashboardFilterBar
-                            filters={filters}
-                            partners={[]}
-                            websites={[]}
-                            url={dashboard().url}
-                        />
-
                         <LateSection
                             {...withComparison(
                                 'vendor-sales',

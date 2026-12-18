@@ -93,140 +93,106 @@ export default function DashboardFilterBar({
         (partners.length > 0 && filters.partner !== null) ||
         filters.website !== null;
 
-    const period = filters.from
-        ? [
-              filters.period !== 'custom' &&
-                  t(`dashboard.admin.filters.presets.${filters.period}`),
-              span(filters.from, filters.to),
-          ]
-              .filter(Boolean)
-              .join(' · ')
-        : t('dashboard.admin.filters.all_time_until', {
-              to: date(filters.to),
-          });
+    // What the figures are compared with: said when the period button is
+    // pointed at, not as another line of small print (2026-12-18).
+    const compared = filters.previous_from
+        ? t('dashboard.admin.filters.compared', {
+              range: span(filters.previous_from, filters.previous_to),
+          })
+        : undefined;
 
     return (
-        <section
+        <div
+            role="group"
             aria-label={t('dashboard.admin.filters.title')}
-            // The picker's panel opens under the whole row, at its right.
-            className="relative grid min-w-0 grid-cols-1 gap-3"
+            // The picker's panel opens under these controls, at their right.
+            // On a phone: the period and Refresh share a line, each picker
+            // has one of its own.
+            className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:flex-wrap sm:items-center lg:justify-end"
             data-test="dashboard-toolbar"
         >
-            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-                {/* What the figures cover, in plain words; what they are
-                    compared with on a quiet line of its own. */}
-                <div
-                    className="min-w-0 space-y-0.5 text-sm lg:whitespace-nowrap"
-                    data-test="dashboard-period"
+            <PeriodPicker
+                filters={filters}
+                hint={compared}
+                onApply={(choice) =>
+                    visit({
+                        period: choice.period,
+                        from: choice.from,
+                        to: choice.to,
+                    })
+                }
+            />
+
+            <Button
+                type="button"
+                variant="outline"
+                className="shrink-0"
+                disabled={refreshing}
+                onClick={() => {
+                    setRefreshing(true);
+                    visit({}, () => setRefreshing(false));
+                }}
+                data-test="dashboard-refresh"
+            >
+                <RefreshCw
+                    className={cn('size-4', refreshing && 'animate-spin')}
+                    aria-hidden
+                />
+                {t('dashboard.admin.filters.refresh')}
+            </Button>
+
+            {partners.length > 0 && (
+                <ScopePicker
+                    id="dashboard-partner"
+                    label={t('dashboard.admin.filters.partner')}
+                    placeholder={t('dashboard.admin.filters.all_partners')}
+                    options={partners}
+                    value={filters.partner?.value ?? ''}
+                    clearLabel={t('dashboard.admin.filters.clear_partner')}
+                    onSelect={(value) =>
+                        visit({ partner: value, website: undefined })
+                    }
+                    onClear={() =>
+                        visit({
+                            partner: undefined,
+                            website: undefined,
+                        })
+                    }
+                />
+            )}
+
+            {websites.length > 0 && (
+                <ScopePicker
+                    id="dashboard-website"
+                    label={t('dashboard.admin.filters.website')}
+                    placeholder={
+                        // A partner's own dashboard: simply theirs, all of them.
+                        partners.length > 0 && filters.partner
+                            ? t('dashboard.admin.filters.all_partner_websites')
+                            : t('dashboard.admin.filters.all_websites')
+                    }
+                    options={websites}
+                    value={filters.website?.value ?? ''}
+                    clearLabel={t('dashboard.admin.filters.clear_website')}
+                    onSelect={(value) => visit({ website: value })}
+                    onClear={() => visit({ website: undefined })}
+                />
+            )}
+
+            {changed && (
+                <Button
+                    type="button"
+                    variant="ghost"
+                    className="text-muted-foreground col-span-2 justify-self-start"
+                    onClick={() => {
+                        router.get(url, {}, { preserveScroll: true });
+                    }}
                 >
-                    <p className="font-medium">{period}</p>
-                    {filters.previous_from && (
-                        <p className="text-muted-foreground">
-                            {t('dashboard.admin.filters.compared', {
-                                range: span(
-                                    filters.previous_from,
-                                    filters.previous_to,
-                                ),
-                            })}
-                        </p>
-                    )}
-                </div>
-
-                <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:ms-auto lg:justify-end">
-                    <PeriodPicker
-                        filters={filters}
-                        onApply={(choice) =>
-                            visit({
-                                period: choice.period,
-                                from: choice.from,
-                                to: choice.to,
-                            })
-                        }
-                    />
-
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="justify-self-start"
-                        disabled={refreshing}
-                        onClick={() => {
-                            setRefreshing(true);
-                            visit({}, () => setRefreshing(false));
-                        }}
-                        data-test="dashboard-refresh"
-                    >
-                        <RefreshCw
-                            className={cn(
-                                'size-4',
-                                refreshing && 'animate-spin',
-                            )}
-                            aria-hidden
-                        />
-                        {t('dashboard.admin.filters.refresh')}
-                    </Button>
-
-                    {partners.length > 0 && (
-                        <ScopePicker
-                            id="dashboard-partner"
-                            label={t('dashboard.admin.filters.partner')}
-                            placeholder={t(
-                                'dashboard.admin.filters.all_partners',
-                            )}
-                            options={partners}
-                            value={filters.partner?.value ?? ''}
-                            clearLabel={t(
-                                'dashboard.admin.filters.clear_partner',
-                            )}
-                            onSelect={(value) =>
-                                visit({ partner: value, website: undefined })
-                            }
-                            onClear={() =>
-                                visit({
-                                    partner: undefined,
-                                    website: undefined,
-                                })
-                            }
-                        />
-                    )}
-
-                    {websites.length > 0 && (
-                        <ScopePicker
-                            id="dashboard-website"
-                            label={t('dashboard.admin.filters.website')}
-                            placeholder={
-                                // A partner's own dashboard: simply theirs, all of them.
-                                partners.length > 0 && filters.partner
-                                    ? t(
-                                          'dashboard.admin.filters.all_partner_websites',
-                                      )
-                                    : t('dashboard.admin.filters.all_websites')
-                            }
-                            options={websites}
-                            value={filters.website?.value ?? ''}
-                            clearLabel={t(
-                                'dashboard.admin.filters.clear_website',
-                            )}
-                            onSelect={(value) => visit({ website: value })}
-                            onClear={() => visit({ website: undefined })}
-                        />
-                    )}
-
-                    {changed && (
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            className="text-muted-foreground justify-self-start"
-                            onClick={() => {
-                                router.get(url, {}, { preserveScroll: true });
-                            }}
-                        >
-                            <RotateCcw className="size-4" aria-hidden />
-                            {t('dashboard.admin.filters.reset')}
-                        </Button>
-                    )}
-                </div>
-            </div>
-        </section>
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t('dashboard.admin.filters.reset')}
+                </Button>
+            )}
+        </div>
     );
 }
 
@@ -254,7 +220,7 @@ function ScopePicker({
     onClear: () => void;
 }) {
     return (
-        <div className="flex min-w-0 items-center gap-1 sm:w-60">
+        <div className="col-span-2 flex min-w-0 items-center gap-1 sm:w-60">
             <Label htmlFor={id} className="sr-only">
                 {label}
             </Label>

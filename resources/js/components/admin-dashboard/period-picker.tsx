@@ -57,9 +57,12 @@ const shiftMonth = (month: string, by: number) => {
 export default function PeriodPicker({
     filters,
     onApply,
+    hint,
 }: {
     filters: DashboardFilterState;
     onApply: (choice: PeriodChoice) => void;
+    /** Said when the button is pointed at: what the period is compared with. */
+    hint?: string;
 }) {
     const { t, locale } = useTranslation();
     const [open, setOpen] = useState(false);
@@ -211,6 +214,7 @@ export default function PeriodPicker({
                 aria-expanded={open}
                 aria-label={`${t('dashboard.admin.filters.period')}: ${label}`}
                 data-test="period-trigger"
+                title={hint}
                 className="w-full justify-start sm:w-auto"
             >
                 <CalendarDays

@@ -268,10 +268,7 @@ export default function AdminDashboard({
                 </DashboardSection>
 
                 {has_today && (
-                    <DashboardSection
-                        title={t('dashboard.admin.today.title')}
-                        description={t('dashboard.admin.today.description')}
-                    >
+                    <DashboardSection title={t('dashboard.admin.today.title')}>
                         <LateSection
                             name="admin-today"
                             shape={adminTodayShape as Shape}
@@ -284,14 +281,14 @@ export default function AdminDashboard({
 
                 <DashboardSection
                     title={t('dashboard.admin.overview')}
-                    description={t('dashboard.admin.overview_description')}
+                    actions={
+                        <DashboardFilterBar
+                            filters={filters}
+                            partners={filterOptions.partners}
+                            websites={filterOptions.websites}
+                        />
+                    }
                 >
-                    <DashboardFilterBar
-                        filters={filters}
-                        partners={filterOptions.partners}
-                        websites={filterOptions.websites}
-                    />
-
                     <LateSection
                         {...withComparison(
                             'admin-kpis',
