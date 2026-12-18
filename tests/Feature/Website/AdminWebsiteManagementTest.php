@@ -11,9 +11,11 @@ use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteCredential;
 use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Models\User;
+use App\Notifications\Website\WebsiteNeedsAttention;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -41,7 +43,10 @@ beforeEach(function () {
  */
 function adminWebsiteInState(string $state, Website $website): Website
 {
-    $hook = fn () => app(ManageWebhookEndpoint::class)->configure($website, $website->businessAccount->owner, 'https://'.Str::lower(Str::random(8)).'.example.com/hooks');
+    $hook = fn () => [
+        app(ManageWebhookEndpoint::class)->configure($website, $website->businessAccount->owner, 'https://'.Str::lower(Str::random(8)).'.example.com/hooks'),
+        storefrontCredential($website),
+    ];
     $delivery = fn (WebhookDeliveryState $state) => WebhookDelivery::create([
         'event_id' => (string) Str::ulid(),
         'website_id' => $website->id,
@@ -63,7 +68,8 @@ function adminWebsiteInState(string $state, Website $website): Website
             WebsiteDomain::factory()->expiringIn(-1)->create(['website_id' => $website->id, 'status' => WebsiteServiceStatus::Expired]),
         ],
         'never_called' => [$hook(), $website->forceFill(['api_connected_at' => null])->save()],
-        'no_webhook' => null,
+        'no_credential' => [$hook(), WebsiteCredential::query()->where('website_id', $website->id)->update(['revoked_at' => now(), 'revoked_reason' => 'Lost'])],
+        'no_webhook' => storefrontCredential($website),
         'retrying' => [$hook(), $website->forceFill(['connection_health' => WebsiteConnectionHealth::Degraded])->save(), $delivery(WebhookDeliveryState::Retrying)],
         'degraded' => [$hook(), $website->forceFill(['connection_health' => WebsiteConnectionHealth::Degraded])->save()],
         'sending' => [$hook(), $delivery(WebhookDeliveryState::Pending)],
@@ -135,20 +141,44 @@ describe('how a website\'s store is connected', function () {
 });
 
 describe('the website\'s own page, in parts', function () {
-    it('opens each part, with how its store is connected and how the shop is doing', function (string $part) {
+    it('opens each part, with how its store is connected; how the shop is doing on the overview only', function (string $part) {
         $this->actingAs($this->admin)
             ->get(route('admin.websites.section', [$this->website->public_id, $part]))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/websites/show')
                 ->has('connection.status')
-                ->has('figures.products'));
+                ->where('figures', null));
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.websites.show', $this->website->public_id))
+            ->assertInertia(fn (Assert $page) => $page->has('connection.status')->has('figures.products'));
     })->with(['domain-and-hosting', 'store-connection', 'status-and-history']);
 
     it('answers 404 for a part that does not exist', function () {
         $this->actingAs($this->admin)
             ->get('/admin/websites/'.$this->website->public_id.'/nowhere')
             ->assertNotFound();
+    });
+
+    it('lands back on the part a save was made from, and on the overview from anywhere else', function () {
+        $this->actingAs($this->admin)
+            ->from(route('admin.websites.section', [$this->website->public_id, 'status-and-history']))
+            ->post(route('admin.websites.status.store', $this->website->public_id), [
+                'status' => WebsiteStatus::Maintenance->value, 'reason' => 'Changing the theme for Eid.',
+            ])
+            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'status-and-history']));
+
+        foreach ([route('admin.websites.integration.show', $this->website->public_id), 'https://elsewhere.example.com/admin/websites/X/domain-and-hosting-not'] as $from) {
+            $this->actingAs($this->admin)
+                ->from($from)
+                ->post(route('admin.websites.status.store', $this->website->public_id), [
+                    'status' => WebsiteStatus::Active->value, 'reason' => 'Eid theme is ready now.',
+                ])
+                ->assertRedirect(route('admin.websites.show', $this->website->public_id));
+
+            $this->website->forceFill(['status' => WebsiteStatus::Maintenance])->save();
+        }
     });
 
     it('lands back on the part a save was made from', function () {
@@ -200,6 +230,27 @@ describe('the partner\'s coupons, for staff', function () {
 });
 
 describe('the partner\'s connection, for staff', function () {
+    it('shows the store\'s keys only to those who may manage them, as the website page does', function () {
+        adminWebsiteInState('connected', $this->website);
+        $id = $this->website->public_id;
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.websites.integration.show', $id))
+            ->assertInertia(fn (Assert $page) => $page->where('credentials', null));
+
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+            ->get(route('admin.websites.integration.show', $id))
+            ->assertInertia(fn (Assert $page) => $page->has('credentials', 1));
+    });
+
+    it('leads an alert to where it is put right, and only where the reader may go', function () {
+        $id = $this->website->public_id;
+
+        expect(WebsiteNeedsAttention::whereToGo($id, 'failing', mayEdit: true))->toBe(route('admin.websites.integration.show', $id))
+            ->and(WebsiteNeedsAttention::whereToGo($id, 'not_receiving', mayEdit: false))->toBe(route('admin.websites.show', $id))
+            ->and(WebsiteNeedsAttention::whereToGo($id, 'term_ended', mayEdit: false))->toBe(route('admin.websites.section', [$id, 'domain-and-hosting']));
+    });
+
     it('shows every delivery and what failed, says how it stands, and leads to the keys only those who may change them', function () {
         adminWebsiteInState('degraded', $this->website);
         $id = $this->website->public_id;

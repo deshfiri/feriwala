@@ -53,8 +53,8 @@ type Props = {
     website: WebsiteDetail;
     /** How its store's connection stands (D80). */
     connection: WebsiteConnectionState;
-    /** How the shop is doing, in a few numbers. */
-    figures: WebsiteFigures;
+    /** How the shop is doing, in a few numbers; on the overview only. */
+    figures: WebsiteFigures | null;
     can: {
         administer: boolean;
         manage_integration?: boolean;
@@ -164,7 +164,12 @@ export default function AdminWebsiteShow({
         <>
             <Head title={website.name} />
 
-            <WebsiteWorkspace website={website} scope="admin" current={section}>
+            <WebsiteWorkspace
+                website={website}
+                scope="admin"
+                current={section}
+                canManage={can.administer}
+            >
                 <PageHeader
                     title={t(`website.menu.${section}`)}
                     description={t(
@@ -195,31 +200,39 @@ export default function AdminWebsiteShow({
                             lastDeliveryAt={
                                 website.connection.last_delivery_at ?? null
                             }
-                            href={integration.url(website.id)}
+                            href={
+                                can.administer
+                                    ? integration.url(website.id)
+                                    : undefined
+                            }
                         />
 
-                        <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                            {(
-                                [
-                                    'products',
-                                    'orders',
-                                    'open_orders',
-                                    'coupons',
-                                ] as const
-                            ).map((key) => (
-                                <div
-                                    key={key}
-                                    className="bg-card rounded-xl border p-4"
-                                >
-                                    <dt className="text-muted-foreground text-xs">
-                                        {t(`website.home.figures.${key}`)}
-                                    </dt>
-                                    <dd className="tabular mt-1 text-2xl font-semibold">
-                                        {figures[key].toLocaleString(locale)}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
+                        {figures && (
+                            <dl className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                                {(
+                                    [
+                                        'products',
+                                        'orders',
+                                        'open_orders',
+                                        'coupons',
+                                    ] as const
+                                ).map((key) => (
+                                    <div
+                                        key={key}
+                                        className="bg-card rounded-xl border p-4"
+                                    >
+                                        <dt className="text-muted-foreground text-xs">
+                                            {t(`website.home.figures.${key}`)}
+                                        </dt>
+                                        <dd className="tabular mt-1 text-2xl font-semibold">
+                                            {figures[key].toLocaleString(
+                                                locale,
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        )}
                         {/* Everything the partner can change about their own shop,
                     changeable here on their behalf. Paying a charge is not
                     among them: that is the partner's wallet. */}

@@ -67,7 +67,8 @@ type Props = {
     /** Staff only: how the connection stands, in one word and a sentence. */
     connection?: WebsiteConnectionState;
     can?: { manage_integration: boolean };
-    credentials: CredentialRow[];
+    /** Null for staff who may not manage the store's keys: not shown to them. */
+    credentials: CredentialRow[] | null;
     recent_calls: ApiCallRow[];
     api_base: string;
     webhook?: WebhookRow | null;
@@ -176,24 +177,26 @@ export default function WebsiteIntegration({
                     </span>
                 </div>
 
-                <FoldCard
-                    title={t('website.integration.credentials')}
-                    description={t(
-                        admin
-                            ? 'website.connection.credentials_hint'
-                            : 'website.integration.managed_by_admin',
-                    )}
-                >
-                    <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
-                        {apiBase}
-                    </p>
-                    <WebsiteCredentialList
-                        credentials={credentials}
-                        emptyHelp={t(
-                            'website.integration.no_credentials_owner',
+                {credentials !== null && (
+                    <FoldCard
+                        title={t('website.integration.credentials')}
+                        description={t(
+                            admin
+                                ? 'website.connection.credentials_hint'
+                                : 'website.integration.managed_by_admin',
                         )}
-                    />
-                </FoldCard>
+                    >
+                        <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
+                            {apiBase}
+                        </p>
+                        <WebsiteCredentialList
+                            credentials={credentials}
+                            emptyHelp={t(
+                                'website.integration.no_credentials_owner',
+                            )}
+                        />
+                    </FoldCard>
+                )}
 
                 <FoldCard
                     open={webhook !== null}

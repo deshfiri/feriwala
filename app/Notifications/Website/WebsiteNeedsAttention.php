@@ -51,13 +51,15 @@ class WebsiteNeedsAttention extends Notification implements ShouldQueue
 
     /**
      * The part of the website's admin page where this is put right: its terms,
-     * or its connection.
+     * or its connection; the connection page only for those who may open it.
      */
-    public static function whereToGo(string $websiteId, string $reason): string
+    public static function whereToGo(string $websiteId, string $reason, bool $mayEdit = true): string
     {
-        return in_array($reason, [NotifyStaffAboutWebsite::TERM_DUE, NotifyStaffAboutWebsite::TERM_ENDED], true)
-            ? route('admin.websites.section', ['website' => $websiteId, 'section' => 'domain-and-hosting'])
-            : route('admin.websites.integration.show', $websiteId);
+        return match (true) {
+            in_array($reason, [NotifyStaffAboutWebsite::TERM_DUE, NotifyStaffAboutWebsite::TERM_ENDED], true) => route('admin.websites.section', ['website' => $websiteId, 'section' => 'domain-and-hosting']),
+            $mayEdit => route('admin.websites.integration.show', $websiteId),
+            default => route('admin.websites.show', $websiteId),
+        };
     }
 
     /**

@@ -392,4 +392,22 @@ describe('the same page for staff (D80)', () => {
                 ?.getAttribute('href'),
         ).toBe('/admin/websites/01WEBSITE/store-connection');
     });
+
+    it("does not show the store's keys to staff who may not manage them", () => {
+        render(
+            <WebsiteIntegration
+                scope="admin"
+                connection={connection}
+                can={{ manage_integration: false }}
+                website={website}
+                credentials={null}
+                recent_calls={[]}
+                api_base="https://erp.test/api/storefront/v1"
+            />,
+        );
+
+        expect(
+            screen.queryByText('website.integration.credentials'),
+        ).toBeNull();
+    });
 });
