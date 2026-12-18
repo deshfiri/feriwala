@@ -1,4 +1,5 @@
 import {
+    Banknote,
     CircleDollarSign,
     HandCoins,
     Package,
@@ -43,6 +44,7 @@ export type PartnerKpis = {
     average_order?: MetricValue;
     profit_holding?: MetricValue;
     customers?: MetricValue;
+    withdrawals_paid?: MetricValue;
 };
 
 export type PartnerLists = {
@@ -252,8 +254,9 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
         },
     ]);
 
-    // Under them, three more in the same cards, as the Admin overview lays out
-    // its second row (owner: "these will always in that design").
+    // Under them, four more in the same cards: what was delivered, an order's
+    // size, the customers, and what was paid out (owner: "these will always
+    // in that design").
     const more = pick([
         kpis.sales_delivered && {
             key: 'sales_delivered',
@@ -271,6 +274,12 @@ function Headline({ kpis }: { kpis?: PartnerKpis }) {
             metric: kpis.customers,
             icon: Users,
             tone: 'info',
+        },
+        kpis.withdrawals_paid && {
+            key: 'withdrawals_paid',
+            metric: kpis.withdrawals_paid,
+            icon: Banknote,
+            tone: 'success',
         },
     ]);
 

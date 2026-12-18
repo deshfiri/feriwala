@@ -53,6 +53,8 @@ class PartnerOverview
             // Waiting out its 24-hour hold: "Awaiting Payment" on the wallet (D40).
             'profit_holding' => $wallet['profit_holding'],
             'customers' => $viewsOrders ? Metric::count($this->panels->customers($filters)['registered']) : null,
+            // Paid out to the business in the period: the wallet page's withdrawals.
+            'withdrawals_paid' => $wallet['withdrawals_paid'],
         ], fn ($value) => $value !== null);
     }
 

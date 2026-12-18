@@ -266,6 +266,7 @@ return [
             'average_order' => 'Average order value',
             'profit_holding' => 'Profit awaiting payment',
             'customers' => 'Registered customers',
+            'withdrawals_paid' => 'Withdrawals paid',
             'live_websites' => 'Live websites',
         ],
     ],
