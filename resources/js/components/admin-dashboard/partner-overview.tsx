@@ -1,8 +1,12 @@
 import {
+    Banknote,
     CircleDollarSign,
-    Wallet,
+    Coins,
+    HandCoins,
     Package,
+    ReceiptText,
     ShoppingCart,
+    TrendingUp,
     type LucideIcon,
 } from 'lucide-react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
@@ -17,12 +21,8 @@ import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import LateSection from '@/components/skeleton/late-section';
 import type { Shape } from '@/components/skeleton/section-skeleton';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import { StatCardGrid, type StatCardTone } from '@/components/stat-card';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
 import type {
     DashboardCharts,
@@ -40,6 +40,11 @@ export type PartnerKpis = {
     sales_placed?: MetricValue;
     orders?: MetricValue;
     profit_released?: MetricValue;
+    sales_delivered?: MetricValue;
+    average_order?: MetricValue;
+    profit_holding?: MetricValue;
+    profit_per_order?: MetricValue;
+    withdrawals_paid?: MetricValue;
 };
 
 export type PartnerLists = {
@@ -75,15 +80,12 @@ type Card = {
  * area-by-area panels were taken off, decided 2026-12-15.)
  */
 export default function PartnerOverview({
-    walletUsable,
     filters,
     websiteOptions,
     kpis,
     charts,
     lists,
 }: {
-    /** What the business could spend right now: the wallet page's own figure. */
-    walletUsable: Money | null;
     filters: DashboardFilterState;
     websiteOptions: DashboardOption[];
     kpis?: PartnerKpis;
@@ -94,17 +96,17 @@ export default function PartnerOverview({
 
     return (
         <>
-            <section
-                className="grid min-w-0 grid-cols-1 gap-4"
-                aria-label={t('dashboard.partner.overview')}
+            <DashboardSection
+                title={t('dashboard.partner.overview')}
+                actions={
+                    <DashboardFilterBar
+                        filters={filters}
+                        partners={[]}
+                        websites={websiteOptions}
+                        url={dashboard().url}
+                    />
+                }
             >
-                <DashboardFilterBar
-                    filters={filters}
-                    partners={[]}
-                    websites={websiteOptions}
-                    url={dashboard().url}
-                />
-
                 <LateSection
                     {...withComparison(
                         'partner-kpis',
@@ -116,7 +118,7 @@ export default function PartnerOverview({
                     )}
                     data="kpis"
                 >
-                    <Headline kpis={kpis} walletUsable={walletUsable} />
+                    <Headline kpis={kpis} />
                 </LateSection>
 
                 <LateSection
@@ -126,7 +128,7 @@ export default function PartnerOverview({
                 >
                     <SalesCharts charts={charts} />
                 </LateSection>
-            </section>
+            </DashboardSection>
 
             <LateSection
                 name="partner-lists"
@@ -206,13 +208,7 @@ export default function PartnerOverview({
     );
 }
 
-function Headline({
-    kpis,
-    walletUsable,
-}: {
-    kpis?: PartnerKpis;
-    walletUsable: Money | null;
-}) {
+function Headline({ kpis }: { kpis?: PartnerKpis }) {
     const { t } = useTranslation();
 
     if (!kpis) {
@@ -228,8 +224,9 @@ function Headline({
     const pick = (items: (Card | undefined | false)[]) =>
         items.filter(Boolean) as Card[];
 
-    // The four figures a partner checks first; everything else is a click away.
-    const primary = pick([
+    // The four a partner checks first, large: what sold, how many orders,
+    // what is still waiting to be paid, and what was paid in.
+    const cards = pick([
         kpis.sales_placed && {
             key: 'sales_placed',
             metric: kpis.sales_placed,
@@ -242,6 +239,13 @@ function Headline({
             icon: Package,
             tone: 'info',
         },
+        kpis.profit_holding && {
+            key: 'profit_holding',
+            metric: kpis.profit_holding,
+            icon: HandCoins,
+            tone: 'warning',
+        },
+        // Last, as the owner placed it (2026-12-18).
         kpis.profit_released && {
             key: 'profit_released',
             metric: kpis.profit_released,
@@ -250,27 +254,55 @@ function Headline({
         },
     ]);
 
+    // Under them, four more in the same cards: what was delivered, what an
+    // order is worth and what it earns, and what was paid out (owner: "these
+    // will always in that design").
+    const more = pick([
+        kpis.sales_delivered && {
+            key: 'sales_delivered',
+            metric: kpis.sales_delivered,
+            icon: TrendingUp,
+            tone: 'success',
+        },
+        kpis.average_order && {
+            key: 'average_order',
+            metric: kpis.average_order,
+            icon: ReceiptText,
+        },
+        kpis.profit_per_order && {
+            key: 'profit_per_order',
+            metric: kpis.profit_per_order,
+            icon: Coins,
+            tone: 'success',
+        },
+        kpis.withdrawals_paid && {
+            key: 'withdrawals_paid',
+            metric: kpis.withdrawals_paid,
+            icon: Banknote,
+            tone: 'success',
+        },
+    ]);
+
     return (
-        <StatCardGrid>
-            {primary.map((card) => (
-                <MetricCard
-                    key={card.key}
-                    label={t(`dashboard.partner.metrics.${card.key}`)}
-                    metric={card.metric}
-                    icon={card.icon}
-                    tone={card.tone}
-                />
-            ))}
-            {walletUsable && (
-                <StatCard
-                    label={t('dashboard.wallet.usable')}
-                    // The server's formatted figure, as the cards beside it
-                    // show theirs, so all four read at the same size.
-                    value={walletUsable.formatted}
-                    icon={Wallet}
-                    tone="warning"
-                />
+        <div className="grid gap-4">
+            {[cards, more].map(
+                (row, index) =>
+                    row.length > 0 && (
+                        <StatCardGrid key={index}>
+                            {row.map((card) => (
+                                <MetricCard
+                                    key={card.key}
+                                    label={t(
+                                        `dashboard.partner.metrics.${card.key}`,
+                                    )}
+                                    metric={card.metric}
+                                    icon={card.icon}
+                                    tone={card.tone}
+                                />
+                            ))}
+                        </StatCardGrid>
+                    ),
             )}
-        </StatCardGrid>
+        </div>
     );
 }

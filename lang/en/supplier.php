@@ -129,6 +129,17 @@ return [
 
     'dashboard' => [
         'title' => 'Vendor dashboard',
+        'subtitle' => 'Here is how your business is doing.',
+        'subtitle_pending' => 'Here is where your application stands.',
+        'sales' => [
+            'title' => 'Your sales',
+            'metrics' => [
+                'sales' => 'Sales (orders placed)',
+                'orders' => 'Orders',
+                'delivered' => 'Delivered',
+                'earnings' => 'Earnings after COD fees',
+            ],
+        ],
         'status' => 'Application status',
         'next_step' => 'What happens next',
         'open_kyc' => 'Open application',

@@ -202,9 +202,7 @@ class PlatformPanels
                 // A loss waiting out the same hold is charged, not paid (D72).
                 ->where('profit_amount', '>', 0)->tap(fn ($q) => $account($q))
                 ->selectRaw('coalesce(sum(profit_amount), 0)::text as total')->value('total'))),
-            'profit_released' => Metric::money(Metric::decimal(DB::table('partner_storefront_profits')->tap(fn ($q) => $account($q))
-                ->tap(fn (Builder $q) => $this->between($q, 'released_at', $filters->start, $filters->end))
-                ->selectRaw('coalesce(sum(released_amount), 0)::text as total')->value('total'))),
+            'profit_released' => Metric::money($this->profitReleased($filters, $filters->start, $filters->end)),
             'withdrawals_open' => ['count' => (int) ($withdrawals->total ?? 0), ...Metric::money(Metric::decimal($withdrawals->amount ?? null))],
             'withdrawals_paid' => Metric::money(Metric::decimal(DB::table('account_withdrawals')->where('status', 'paid')->tap(fn ($q) => $account($q))
                 ->tap(fn (Builder $q) => $this->between($q, 'paid_at', $filters->start, $filters->end))
@@ -483,6 +481,18 @@ class PlatformPanels
             'checked_at' => $snapshot['checked_at'],
             'href' => route('admin.system-health.index'),
         ];
+    }
+
+    /**
+     * Profit credited to partner wallets inside a window: the wallets panel's
+     * figure, and the "Today" row's.
+     */
+    public function profitReleased(DashboardFilters $filters, ?CarbonImmutable $from, ?CarbonImmutable $to): string
+    {
+        return Metric::decimal(DB::table('partner_storefront_profits')
+            ->when($filters->accountId !== null, fn (Builder $q) => $q->where('business_account_id', $filters->accountId))
+            ->tap(fn (Builder $q) => $this->between($q, 'released_at', $from, $to))
+            ->selectRaw('coalesce(sum(released_amount), 0)::text as total')->value('total'));
     }
 
     protected function between(Builder $query, string $column, ?CarbonImmutable $from, ?CarbonImmutable $to): void

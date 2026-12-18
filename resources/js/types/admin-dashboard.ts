@@ -25,6 +25,10 @@ export type DashboardFilterState = {
     partner: { value: string; label: string } | null;
     website: { value: string; label: string } | null;
     granularity: 'day' | 'week' | 'month';
+    /** Today in Dhaka: the picker offers no later day. */
+    today: string;
+    /** Each preset's first and last day as of now, worked out by the server. */
+    ranges: Record<string, { from: string | null; to: string }>;
 };
 
 export type DashboardOption = { value: string; label: string };

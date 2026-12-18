@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Reporting\Data\DashboardFilters;
+use App\Domain\Reporting\Queries\VendorSales;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\OfferStatus;
 use App\Domain\Supplier\Enums\PayableStatus;
@@ -20,6 +22,7 @@ use App\Support\Money\Money;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * The Supplier portal's landing screen (D25, P13-1).
@@ -38,17 +41,67 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): Response
+    public function __invoke(Request $request, VendorSales $sales): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        return Inertia::render('supplier/dashboard', [
+        $page = [
+            'greeting' => $this->greeting($supplier),
             'status' => $supplier->status,
             'statusLabel' => $supplier->status->label(),
             'isOperational' => $supplier->isOperational(),
             'snapshot' => $supplier->isOperational() ? $this->snapshot($supplier) : null,
-        ]);
+        ];
+
+        if ($supplier->isOperational()) {
+            // Their own sales over a period they choose; nothing else in the
+            // address is read, so there is no partner or website to name.
+            $filters = DashboardFilters::fromRequest($request->duplicate($request->only(['period', 'from', 'to'])));
+
+            $page['filters'] = $filters->toArray();
+            $page['sales'] = Inertia::defer(fn () => $this->safely(fn () => $sales->kpis($supplier, $filters)), 'sales');
+        }
+
+        return Inertia::render('supplier/dashboard', $page);
+    }
+
+    /**
+     * The greeting at the top, as the Partner and Admin dashboards greet: the
+     * contact person's first name and the time of day in Dhaka.
+     *
+     * @return array{name: string, period: string}
+     */
+    protected function greeting(Supplier $supplier): array
+    {
+        $hour = (int) now()->format('G');
+
+        return [
+            'name' => explode(' ', trim((string) $supplier->contact_person_name))[0],
+            'period' => match (true) {
+                $hour < 12 => 'morning',
+                $hour < 17 => 'afternoon',
+                default => 'evening',
+            },
+        ];
+    }
+
+    /**
+     * One part of the page; if it fails, report it and send an error state
+     * instead, so the rest is unaffected.
+     *
+     * @param  callable(): array<string, mixed>  $part
+     * @return array<string, mixed>
+     */
+    protected function safely(callable $part): array
+    {
+        try {
+            return $part();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return ['error' => true];
+        }
     }
 
     /**

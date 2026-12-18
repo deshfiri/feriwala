@@ -31,8 +31,9 @@ class DashboardController extends MobileController
      * cancellation and return rates.
      *
      * The overview follows the web dashboard's filters, all optional: `period`
-     * (`today`, `yesterday`, `last_7_days`, `last_30_days`, `this_month`,
-     * `last_month`, `this_year`, `all_time` or `custom`; `all_time` by default),
+     * (`today`, `yesterday`, `last_7_days`, `last_30_days`, `last_90_days`,
+     * `last_365_days`, `this_month`, `last_month`, `this_year`, `all_time` or
+     * `custom`; `all_time` by default),
      * `from` and `to` (`YYYY-MM-DD`, for `custom`), and `website` (one of this
      * business's websites, by public id). A value it does not recognise is
      * ignored. It is always this business only.
