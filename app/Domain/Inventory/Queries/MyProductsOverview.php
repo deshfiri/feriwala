@@ -26,8 +26,10 @@ use Illuminate\Support\Collection;
  * My Products: the Partner's own stock, kept at Banij Warehouse (D34, amended
  * 2026-12-14, My Products release C).
  *
- * Every product the account owns units of, or did, with what it paid and where
- * each unit stands. Read from the Partner's own stock rows, their movements and
+ * Every product the account still has units of here — free, held for an
+ * order, on the way, or back awaiting inspection — with what it paid and where
+ * each unit stands. Once none is left (all sold, sent to the Partner, or taken
+ * back), the product no longer shows (owner, 2026-12-18). Read from the Partner's own stock rows, their movements and
  * their cost lots — never from the catalogue's eligibility, so a product
  * switched off since still shows what the Partner owns of it.
  *
@@ -68,6 +70,9 @@ class MyProductsOverview
                 fn ($inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern),
             ))
             ->groupBy('partner_stock_items.product_id')
+            // Only what the Partner still has here (owner, 2026-12-18): once every
+            // unit is sold, sent to them or gone, the product leaves the list.
+            ->havingRaw('sum(partner_stock_items.available + partner_stock_items.reserved + partner_stock_items.processing + partner_stock_items.returned) > 0')
             ->selectRaw('partner_stock_items.product_id, max(partner_stock_items.updated_at) as last_moved')
             ->orderByDesc('last_moved')
             ->orderByDesc('partner_stock_items.product_id')
