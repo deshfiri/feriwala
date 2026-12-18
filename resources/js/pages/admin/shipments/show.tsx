@@ -1,7 +1,8 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import ShipmentController from '@/actions/App/Http/Controllers/Admin/ShipmentController';
+import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
@@ -138,13 +139,13 @@ export default function AdminShipmentShow({
             <Head title={shipment.reference} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={index()}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('courier.admin.back')}
-                </Link>
+                </BackLink>
 
                 <PageHeader
                     title={shipment.reference}

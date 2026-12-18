@@ -1,6 +1,5 @@
 import { Head } from '@inertiajs/react';
 import { MapPin, MapPinned, PackageCheck, Truck } from 'lucide-react';
-import { useState } from 'react';
 import ReturnChargeRateController from '@/actions/App/Http/Controllers/Admin/ReturnChargeRateController';
 import PageContainer from '@/components/page-container';
 import ReturnChargeRateCard, {
@@ -9,6 +8,7 @@ import ReturnChargeRateCard, {
 import PageHeader from '@/components/page-header';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import AreaList from './area-list';
 import DeliveryCharges, { type ChargesProps } from './delivery-charges';
 import DistrictList from './district-list';
@@ -63,11 +63,7 @@ export default function DeliverySettingsIndex({
         shipments: PackageCheck,
     };
     const tabs = TABS.filter((tab) => shown[tab]);
-    const [active, setActive] = useState<Tab>(() => {
-        const asked = new URLSearchParams(window.location.search).get('tab');
-
-        return tabs.find((tab) => tab === asked) ?? tabs[0];
-    });
+    const [active, setActive] = useUrlTab(tabs, tabs[0]);
 
     return (
         <>
@@ -84,7 +80,7 @@ export default function DeliverySettingsIndex({
                         hasError: tab === 'charges' && charges?.ready === false,
                     }))}
                     active={active}
-                    onChange={(tab) => setActive(tab as Tab)}
+                    onChange={setActive}
                 />
 
                 {charges && (

@@ -1,4 +1,5 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
+import BackLink from '@/components/back-link';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -104,7 +105,9 @@ export default function AdminDeletionsShow({
                     asChild
                     className="w-fit max-sm:-ml-3"
                 >
-                    <Link href={index()}>{t('deletion.admin.back')}</Link>
+                    <BackLink href={index()}>
+                        {t('deletion.admin.back')}
+                    </BackLink>
                 </Button>
             </PageContainer>
         </>

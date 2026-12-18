@@ -1,6 +1,7 @@
-import { Link, router } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { ArrowLeft, Copy, ImageOff, MoreVertical, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -54,13 +55,13 @@ export default function ProductHeader({
 
     return (
         <div className="space-y-3">
-            <Link
+            <BackLink
                 href={index()}
                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
             >
                 <ArrowLeft className="size-4" aria-hidden="true" />
                 {t('catalog.products.back')}
-            </Link>
+            </BackLink>
 
             <div className="bg-card flex flex-wrap items-center gap-4 rounded-xl border p-4">
                 <div className="bg-muted flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border">

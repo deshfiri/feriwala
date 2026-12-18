@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { ArrowLeft, ArrowLeftRight } from 'lucide-react';
 import { useState } from 'react';
+import BackLink from '@/components/back-link';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -120,7 +121,7 @@ export default function AdminWalletShow({
                                 asChild
                                 className="max-sm:size-9! max-sm:flex-none! max-sm:px-0"
                             >
-                                <Link
+                                <BackLink
                                     href={index()}
                                     aria-label={t('wallet.admin.back')}
                                 >
@@ -128,7 +129,7 @@ export default function AdminWalletShow({
                                     <span className="max-xl:hidden">
                                         {t('wallet.admin.back')}
                                     </span>
-                                </Link>
+                                </BackLink>
                             </Button>
 
                             {can.convert && (

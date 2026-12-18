@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import PaymentManualSettlementController from '@/actions/App/Http/Controllers/Admin/PaymentManualSettlementController';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -107,7 +108,9 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                             size="sm"
                             className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
                         >
-                            <Link href={index()}>{t('payments.back')}</Link>
+                            <BackLink href={index()}>
+                                {t('payments.back')}
+                            </BackLink>
                         </Button>
                     }
                 />

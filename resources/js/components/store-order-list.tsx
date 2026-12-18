@@ -1,6 +1,5 @@
 import { Link } from '@inertiajs/react';
 import { Eye, Store } from 'lucide-react';
-import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
@@ -13,6 +12,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlView } from '@/hooks/use-url-view';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import { show as showStaffHistory } from '@/routes/admin/orders/customer-history';
@@ -101,8 +101,8 @@ export default function StoreOrderList({
     showUrl,
 }: Props) {
     const { t, locale } = useTranslation();
-    // The order open in the Partner's "View" drawer.
-    const [viewing, setViewing] = useState<string | null>(null);
+    // The order open in the Partner's "View" drawer, kept for Back.
+    const [viewing, setViewing] = useUrlView();
     const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
     const filtered = Object.values(filters).some(Boolean);
     // The filters tucked into the phone's filter sheet that are in force.

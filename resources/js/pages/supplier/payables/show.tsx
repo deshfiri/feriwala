@@ -1,5 +1,6 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -60,13 +61,13 @@ export default function SupplierPayableShow({ payable }: { payable: Payable }) {
                                 label={payable.status_label}
                             />
                             <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('supplier.payables.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         </>
                     }

@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import {
     ArrowLeft,
     BellRing,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import StockController from '@/actions/App/Http/Controllers/Admin/StockController';
+import BackLink from '@/components/back-link';
 import DataTable from '@/components/data-table/data-table';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
@@ -180,13 +181,13 @@ export default function AdminStockItem({
                     actions={
                         <>
                             <Button variant="outline" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('inventory.item.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             {can.adjust && (
                                 <Button onClick={() => setAdjusting(true)}>
