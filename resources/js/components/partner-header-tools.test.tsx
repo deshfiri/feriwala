@@ -50,8 +50,8 @@ vi.mock('@/components/ui/tooltip', async () => {
     };
 });
 
-const { default: PartnerHeaderTools, BALANCE_REVEAL_MS } =
-    await import('./partner-header-tools');
+const { default: PartnerHeaderTools } = await import('./partner-header-tools');
+const { BALANCE_REVEAL_MS } = await import('./wallet/balance-pill');
 
 const money = { amount: '800.00', currency: 'BDT', formatted: '৳800.00' };
 
@@ -59,12 +59,12 @@ const translations = {
     header: {
         cart: { empty: 'Cart', with_items: 'Cart, :count item(s)' },
         wallet: {
-            show: 'Show wallet balance',
-            hide: 'Hide wallet balance',
+            check: 'Check balance',
+            hide: 'Hide balance',
+            details: 'Details',
             label: 'Available balance',
             loading: 'Loading…',
-            failed: 'Could not load the balance.',
-            open: 'Open wallet',
+            failed: 'Could not load',
         },
     },
 };
@@ -137,7 +137,7 @@ describe('the cart shortcut', () => {
     });
 });
 
-describe('the wallet eye', () => {
+describe('the balance pill', () => {
     it('keeps the balance hidden, and unfetched, until it is pressed', () => {
         renderTools(account());
 
@@ -150,14 +150,14 @@ describe('the wallet eye', () => {
 
         await act(async () => {
             fireEvent.click(
-                screen.getByRole('button', { name: 'Show wallet balance' }),
+                screen.getByRole('button', { name: 'Check balance' }),
             );
         });
 
         expect(screen.getByText('৳800.00')).toBeInTheDocument();
         expect(screen.getByText('Available balance')).toBeInTheDocument();
         expect(
-            screen.getByRole('link', { name: 'Open wallet' }),
+            screen.getByRole('link', { name: 'Details' }),
         ).toBeInTheDocument();
 
         await act(async () => {
@@ -166,7 +166,7 @@ describe('the wallet eye', () => {
 
         expect(screen.queryByText('৳800.00')).toBeNull();
         expect(
-            screen.getByRole('button', { name: 'Show wallet balance' }),
+            screen.getByRole('button', { name: 'Check balance' }),
         ).toBeInTheDocument();
     });
 
@@ -175,12 +175,12 @@ describe('the wallet eye', () => {
 
         await act(async () => {
             fireEvent.click(
-                screen.getByRole('button', { name: 'Show wallet balance' }),
+                screen.getByRole('button', { name: 'Check balance' }),
             );
         });
         await act(async () => {
             fireEvent.click(
-                screen.getByRole('button', { name: 'Hide wallet balance' }),
+                screen.getByRole('button', { name: /Hide balance/ }),
             );
         });
 
@@ -188,13 +188,37 @@ describe('the wallet eye', () => {
 
         await act(async () => {
             fireEvent.click(
-                screen.getByRole('button', { name: 'Show wallet balance' }),
+                screen.getByRole('button', { name: 'Check balance' }),
             );
         });
         await act(async () => {
             fireEvent.keyDown(window, { key: 'Escape' });
         });
 
+        expect(screen.queryByText('৳800.00')).toBeNull();
+    });
+
+    it('stays while a pointer is on it, so Details is never taken from under a finger', async () => {
+        renderTools(account());
+
+        await act(async () => {
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Check balance' }),
+            );
+        });
+
+        const open = document.querySelector('[data-test="balance-open"]')!;
+
+        fireEvent.pointerEnter(open);
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_REVEAL_MS * 3);
+        });
+        expect(screen.getByText('৳800.00')).toBeInTheDocument();
+
+        fireEvent.pointerLeave(open);
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_REVEAL_MS + 100);
+        });
         expect(screen.queryByText('৳800.00')).toBeNull();
     });
 
@@ -207,13 +231,11 @@ describe('the wallet eye', () => {
 
         await act(async () => {
             fireEvent.click(
-                screen.getByRole('button', { name: 'Show wallet balance' }),
+                screen.getByRole('button', { name: 'Check balance' }),
             );
         });
 
-        expect(
-            screen.getByText('Could not load the balance.'),
-        ).toBeInTheDocument();
+        expect(screen.getByText('Could not load')).toBeInTheDocument();
         expect(screen.queryByText('৳800.00')).toBeNull();
     });
 
@@ -221,7 +243,7 @@ describe('the wallet eye', () => {
         renderTools(account({ status: 'pending' }));
 
         expect(
-            screen.queryByRole('button', { name: /wallet balance/ }),
+            screen.queryByRole('button', { name: 'Check balance' }),
         ).toBeNull();
     });
 });

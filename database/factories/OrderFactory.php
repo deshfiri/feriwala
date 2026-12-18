@@ -9,6 +9,8 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Models\Order;
+use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteCustomer;
 use App\Support\Money\Money;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -69,5 +71,25 @@ class OrderFactory extends Factory
             'total' => Money::fromDecimal('1000.00'),
             'placed_at' => now(),
         ];
+    }
+
+    /**
+     * Placed by a customer on one of the business's own websites, made when it
+     * has none, rather than bought from Banij by the business.
+     */
+    public function fromStorefront(): static
+    {
+        return $this->state([
+            'source' => OrderSource::Website,
+            'placed_by' => null,
+            'website_id' => fn (array $attributes) => Website::query()->where('business_account_id', $attributes['business_account_id'])->value('id')
+                ?? Website::factory()->forAccount(BusinessAccount::query()->whereKey($attributes['business_account_id'])->firstOrFail())->create()->id,
+            'website_customer_id' => fn (array $attributes) => WebsiteCustomer::create([
+                'website_id' => $attributes['website_id'],
+                'mobile' => '+88017'.fake()->unique()->numerify('########'),
+                'name' => fake()->name(),
+            ])->id,
+            'storefront_order_reference' => fn () => 'SF-'.Str::ulid(),
+        ]);
     }
 }

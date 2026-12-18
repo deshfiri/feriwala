@@ -7,7 +7,7 @@ import {
     PlaySquare,
     Users,
 } from 'lucide-react';
-import { SimpleList } from '@/components/admin-dashboard/overview-blocks';
+import SimpleList from '@/components/dashboard/simple-list';
 import NativeSelect from '@/components/forms/native-select';
 import { formatDuration, timeAgo } from '@/components/learning/format';
 import PageContainer from '@/components/page-container';

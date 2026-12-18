@@ -11,6 +11,7 @@ use App\Domain\Supplier\Models\SupplierWallet;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,6 +41,22 @@ class WalletController extends Controller
                 fn (SupplierLedgerEntry $entry) => $this->entryRow($entry),
             )->all(),
         ]);
+    }
+
+    /**
+     * The one figure the header shows when "Check balance" is pressed: what this
+     * Supplier can use now, the wallet page's own figure. Nothing else leaves here.
+     */
+    public function quickView(Request $request): JsonResponse
+    {
+        /** @var Supplier $supplier */
+        $supplier = $request->user('supplier');
+
+        $wallet = SupplierWallet::query()->where('supplier_id', $supplier->id)->first();
+
+        return response()
+            ->json(['usable' => ($wallet?->availableBalance() ?? Money::zero(Currency::BDT))->jsonSerialize()])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     public function transactions(Request $request): Response
