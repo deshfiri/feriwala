@@ -1,42 +1,114 @@
+import {
+    Banknote,
+    CircleAlert,
+    HandCoins,
+    Landmark,
+    Wallet,
+    type LucideIcon,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
-import StatCard, { StatCardGrid } from '@/components/stat-card';
+import StatCard, {
+    StatCardGrid,
+    type StatCardTone,
+} from '@/components/stat-card';
+import PayOwedButton from '@/components/wallet/pay-owed-button';
 import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
 import type { WalletBalances } from '@/types/wallet';
 
+type Figure = {
+    key: string;
+    label: string;
+    amount: Money;
+    icon: LucideIcon;
+    tone: StatCardTone;
+    action?: ReactNode;
+};
+
 /**
- * A wallet at a glance (§33.7): how much there is, how much can be used, and
- * how much can be withdrawn.
+ * A wallet at a glance (§33.7), in the cards every Banij figure uses (owner,
+ * 2026-12-18: "banij consistence UI").
  *
- * Those three are not synonyms — the total includes money already spoken for,
- * what can be **used** excludes reservations and holds, and what can be
- * **withdrawn** excludes the deposit the account must keep in place as well —
- * so each keeps its own card. Everything else that explains the gap between
- * them sits in a compact Balance Details list below, where it does not compete
- * with the three.
+ * The Partner's own wallet leads with what they can act on: what can be used,
+ * what can be withdrawn, the profit on its way, and what is owed to Banij with
+ * "Pay now". The administrator's view of a wallet keeps the three balances.
+ * Everything that explains the gap between them, the total included for a
+ * Partner, sits in one label/value panel below, never as small print under a
+ * card.
  *
- * Written once and used by both the account's own wallet page and the
- * administrator's view of the same wallet, so a support call cannot end up with
- * two descriptions of one balance.
- *
- * Every figure arrives formatted from the server. Nothing here computes.
+ * Written once for both screens, so a support call cannot end up with two
+ * descriptions of one balance. Every figure arrives formatted from the server.
  */
 export default function WalletBalanceCards({
     balances,
+    profitAwaiting,
+    owed,
 }: {
     balances: WalletBalances;
+    /** The Partner's own wallet: the profit on its way to the withdrawable balance. */
+    profitAwaiting?: Money;
+    /** The Partner's own wallet: what is owed to Banij, and where Pay now goes. */
+    owed?: { amount: Money; pay_url: string | null };
 }) {
     const { t } = useTranslation();
+    const partner = profitAwaiting !== undefined && owed !== undefined;
 
-    const primary = [
-        { key: 'total', amount: balances.total },
-        { key: 'usable', amount: balances.usable },
-        { key: 'withdrawable', amount: balances.available_for_withdrawal },
-    ];
+    const usable: Figure = {
+        key: 'usable',
+        label: t('wallet.balances.usable'),
+        amount: balances.usable,
+        icon: Wallet,
+        tone: 'brand',
+    };
+    const withdrawable: Figure = {
+        key: 'withdrawable',
+        label: t('wallet.balances.withdrawable'),
+        amount: balances.available_for_withdrawal,
+        icon: Banknote,
+        tone: 'success',
+    };
+
+    const figures: Figure[] =
+        profitAwaiting !== undefined && owed !== undefined
+            ? [
+                  usable,
+                  withdrawable,
+                  {
+                      key: 'profit_awaiting',
+                      label: t('wallet.balances.profit_awaiting'),
+                      amount: profitAwaiting,
+                      icon: HandCoins,
+                      tone: 'warning',
+                  },
+                  {
+                      key: 'owed',
+                      label: t('payables.owed_label'),
+                      amount: owed.amount,
+                      icon: CircleAlert,
+                      tone: 'danger',
+                      action: owed.pay_url ? (
+                          <PayOwedButton url={owed.pay_url} />
+                      ) : undefined,
+                  },
+              ]
+            : [
+                  {
+                      key: 'total',
+                      label: t('wallet.balances.total'),
+                      amount: balances.total,
+                      icon: Landmark,
+                      tone: 'info',
+                  },
+                  usable,
+                  withdrawable,
+              ];
 
     // What the total is made of, then what stands against it. Platform credit
     // can be spent inside Banij and never withdrawn; withdrawable can be both.
     const details = [
+        ...(partner ? [{ key: 'total', amount: balances.total }] : []),
         { key: 'platform_credit', amount: balances.platform_credit },
         { key: 'withdrawable_part', amount: balances.withdrawable },
         { key: 'reserved', amount: balances.reserved },
@@ -50,22 +122,23 @@ export default function WalletBalanceCards({
 
     return (
         <div className="space-y-4">
-            <StatCardGrid className="lg:grid-cols-3">
-                {primary.map((bucket) => (
+            <StatCardGrid className={partner ? undefined : 'lg:grid-cols-3'}>
+                {figures.map((figure) => (
                     <StatCard
-                        key={bucket.key}
-                        label={t(`wallet.balances.${bucket.key}`)}
-                        hint={t(`wallet.balances.${bucket.key}_help`)}
+                        key={figure.key}
+                        label={figure.label}
+                        icon={figure.icon}
+                        tone={figure.tone}
                         value={
-                            <MoneyAmount amount={bucket.amount} size="large" />
+                            <MoneyAmount amount={figure.amount} size="large" />
                         }
+                        action={figure.action}
                     />
                 ))}
             </StatCardGrid>
 
             <SectionCard
                 title={t('wallet.balances.details_title')}
-                description={t('wallet.balances.details_description')}
                 headingLevel="h2"
             >
                 <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">

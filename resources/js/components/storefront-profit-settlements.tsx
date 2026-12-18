@@ -1,8 +1,10 @@
 import { Link } from '@inertiajs/react';
+import { useState } from 'react';
 import { FileText } from 'lucide-react';
 import MoneyAmount from '@/components/money-amount';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import {
     StorefrontProfitBreakdownList,
     type StorefrontProfitSummary,
@@ -12,10 +14,14 @@ import { settlement } from '@/routes/store-orders';
 import type { StatusTone } from '@/lib/status';
 import type { Paginator } from '@/types/data-table';
 
+/** How many settlements show before "Show all" (owner, 2026-12-18: a short list). */
+const FIRST = 5;
+
 /**
  * The Partner's own profit settlements, newest first: each delivered order
  * with its payment method, profit, when it is credited and when it was, and
- * its calculation on demand. Everything is the server's; nothing is added up.
+ * its calculation on demand. The newest few show; "Show all" opens the rest.
+ * Everything is the server's; nothing is added up.
  */
 export function StorefrontProfitSettlements({
     settlements,
@@ -23,10 +29,13 @@ export function StorefrontProfitSettlements({
     settlements: Paginator<StorefrontProfitSummary> | null | undefined;
 }) {
     const { t, locale } = useTranslation();
+    const [all, setAll] = useState(false);
 
     if (!settlements) {
         return null;
     }
+
+    const rows = all ? settlements.data : settlements.data.slice(0, FIRST);
 
     const when = (value: string | null | undefined) =>
         value ? new Date(value).toLocaleString(locale) : '—';
@@ -34,7 +43,23 @@ export function StorefrontProfitSettlements({
     return (
         <SectionCard
             title={t('storefront_profit.partner.settlements')}
-            description={t('storefront_profit.partner.settlements_help')}
+            actions={
+                settlements.data.length > FIRST && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAll((open) => !open)}
+                        aria-expanded={all}
+                        data-test="settlements-show-all"
+                    >
+                        {t(
+                            all
+                                ? 'storefront_profit.partner.show_fewer'
+                                : 'storefront_profit.partner.show_all',
+                        )}
+                    </Button>
+                )
+            }
         >
             {settlements.data.length === 0 ? (
                 <p className="text-muted-foreground text-sm">
@@ -42,7 +67,7 @@ export function StorefrontProfitSettlements({
                 </p>
             ) : (
                 <ul className="divide-border divide-y text-sm">
-                    {settlements.data.map((row) => (
+                    {rows.map((row) => (
                         <li key={row.id} className="py-3">
                             <details>
                                 <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">

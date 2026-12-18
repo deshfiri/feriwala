@@ -28,6 +28,10 @@ use Throwable;
  * without the claim a website in trouble would email every few minutes. The
  * notification id is made from the same parts, so a bell row is never written
  * twice either.
+ *
+ * Every deploy empties the cache, and with it the week's slot, so the stored
+ * bell row is checked too: whoever already has this week's notice is not
+ * emailed again (2026-12-18, after a deploy re-sent it and the repeat rows failed).
  */
 class NotifyStaffAboutWebsite
 {

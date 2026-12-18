@@ -48,6 +48,22 @@ class MyProductsOverview
 {
     public const PER_PAGE = 12;
 
+    /**
+     * The Stock filter: products with any unit in that state, summed over
+     * their variations.
+     *
+     * @var array<string, string>
+     */
+    public const STOCK = [
+        'available' => 'sum(partner_stock_items.available)',
+        'reserved' => 'sum(partner_stock_items.reserved)',
+        'on_the_way' => 'sum(partner_stock_items.processing)',
+        'back' => 'sum(partner_stock_items.returned + partner_stock_items.damaged)',
+    ];
+
+    /** The orders the list can be put in; the first is the default. */
+    public const SORTS = ['recent', 'name', 'available'];
+
     public function __construct(
         protected PartnerStockSummary $summary,
         protected ProductEligibility $eligibility,
@@ -58,8 +74,10 @@ class MyProductsOverview
     /**
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    public function page(BusinessAccount $account, string $search = '', int $perPage = self::PER_PAGE): LengthAwarePaginator
+    public function page(BusinessAccount $account, string $search = '', int $perPage = self::PER_PAGE, ?string $stock = null, string $sort = 'recent'): LengthAwarePaginator
     {
+        $stockSum = self::STOCK[$stock ?? ''] ?? null;
+
         $pattern = '%'.addcslashes($search, '%_\\').'%';
 
         /** @var LengthAwarePaginator<int, PartnerStockItem> $page */
@@ -73,7 +91,10 @@ class MyProductsOverview
             // Only what the Partner still has here (owner, 2026-12-18): once every
             // unit is sold, sent to them or gone, the product leaves the list.
             ->havingRaw('sum(partner_stock_items.available + partner_stock_items.reserved + partner_stock_items.processing + partner_stock_items.returned) > 0')
+            ->when($stockSum !== null, fn ($query) => $query->havingRaw($stockSum.' > 0'))
             ->selectRaw('partner_stock_items.product_id, max(partner_stock_items.updated_at) as last_moved')
+            ->when($sort === 'name', fn ($query) => $query->orderByRaw('min(products.name) asc'))
+            ->when($sort === 'available', fn ($query) => $query->orderByRaw('sum(partner_stock_items.available) desc'))
             ->orderByDesc('last_moved')
             ->orderByDesc('partner_stock_items.product_id')
             ->paginate($perPage)

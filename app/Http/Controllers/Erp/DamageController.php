@@ -20,7 +20,9 @@ use App\Domain\Damage\Actions\ConfirmDamageReceivedByPartner;
 use App\Domain\Damage\Actions\ReportDamage;
 use App\Domain\Damage\Actions\RequestDamageDelivery;
 use App\Domain\Damage\Data\DamageReport;
+use App\Domain\Damage\Enums\DamageCause;
 use App\Domain\Damage\Enums\DamageCondition;
+use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Exceptions\DamageRefused;
 use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Damage\Queries\DamageDeliveryQuote;
@@ -84,11 +86,23 @@ class DamageController extends Controller
     {
         $account = $this->reader($request);
 
-        $damages = $this->list->paginate($account, self::PER_PAGE)
+        $filters = [
+            'search' => trim($request->string('search')->toString()),
+            'status' => DamageStatus::tryFrom($request->string('status')->toString())?->value,
+            'cause' => DamageCause::tryFrom($request->string('cause')->toString())?->value,
+        ];
+
+        $damages = $this->list->paginate($account, self::PER_PAGE, $filters)
             ->withQueryString()
             ->through(fn (OrderDamage $damage) => $this->row($damage));
 
-        return Inertia::render('damages/index', ['damages' => $damages]);
+        return Inertia::render('damages/index', [
+            'damages' => $damages,
+            'filters' => $filters,
+            // Only the statuses the Partner's own items are in; every cause.
+            'statuses' => array_map(fn (DamageStatus $status) => ['value' => $status->value, 'label' => $status->label()], $this->list->statuses($account)),
+            'causes' => array_map(fn (DamageCause $cause) => ['value' => $cause->value, 'label' => $cause->label()], DamageCause::cases()),
+        ]);
     }
 
     public function show(Request $request, string $damage): Response

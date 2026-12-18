@@ -4,7 +4,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SmsEventRow } from './sms';
 
-const { router } = vi.hoisted(() => ({ router: { put: vi.fn() } }));
+const { router } = vi.hoisted(() => ({
+    router: { put: vi.fn(), get: vi.fn(), on: vi.fn(() => () => {}) },
+}));
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -80,7 +82,17 @@ function renderSmsPage(manage = true) {
                         missing_configuration: [],
                     },
                 ]}
-                messages={[]}
+                messages={{
+                    data: [],
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 10,
+                    from: null,
+                    to: null,
+                    total: 0,
+                }}
+                message_filters={{ status: null }}
+                message_statuses={[]}
                 events={smsEvents}
                 can={{ manage }}
             />

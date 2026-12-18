@@ -313,14 +313,14 @@ describe('raising what is owed', function () {
         expect(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->profit_amount->toDecimal())->toBe('-50.00');
     });
 
-    it('leaves a sale delivered before the rule started with staff, charging nothing', function () {
+    it('charges a sale delivered before the rule started too, with no person deciding (D86)', function () {
         payableRuleFrom('2026-11-02 00:00:00');
         payableFund('300.00');
         $order = payableShortSale();
 
-        expect(PartnerPayable::query()->count())->toBe(0)
-            ->and(payableWallet()->total->toDecimal())->toBe('300.00')
-            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status_reason)->toBe('negative_profit');
+        expect(payableOf($order)->original_amount->toDecimal())->toBe('50.00')
+            ->and(payableWallet()->total->toDecimal())->toBe('250.00')
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status_reason)->toBe('wholesale_shortfall');
     });
 
     it('owes the cash on delivery charge with it, and says so', function () {
@@ -343,7 +343,7 @@ describe('raising what is owed', function () {
             ->and(payableOf($order)->details['breakdown'])->toEqual(['below_wholesale' => '50.00', 'fees' => '15.00', 'earned_on_other_products' => '0.00', 'total' => '65.00']);
     });
 
-    it('leaves a loss worked out on a price staff typed in with a person', function () {
+    it('charges a loss worked out on a price staff typed in as well (D86)', function () {
         payableFund('900.00');
         $order = payableSale();
         $item = $order->items()->sole();
@@ -355,9 +355,9 @@ describe('raising what is owed', function () {
         payableDeliver($order);
         payableHoldEnds();
 
-        expect(PartnerPayable::query()->count())->toBe(0)
-            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
-            ->and(payableWallet()->total->toDecimal())->toBe('900.00');
+        expect(payableOf($order)->original_amount->toDecimal())->toBe('50.00')
+            ->and(PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole()->status)->toBe(StorefrontProfitStatus::NoProfit)
+            ->and(payableWallet()->total->toDecimal())->toBe('850.00');
     });
 
     it('charges nothing for a price raised after the 24 hours were over', function () {
@@ -397,22 +397,23 @@ describe('raising what is owed', function () {
             ->and(payableOf($order)->details['lines'][0]['wholesale_unit_price'])->toBe('550.00');
     });
 
-    it('keeps a loss of fees alone with a person, whatever the price does afterwards', function () {
+    it('owes a loss of fees alone, once, whatever the price does afterwards (D86)', function () {
         $order = payableSale(method: 'cod');
         payableWholesalePrice('500.00');
         payableDeliver($order);
         payableHoldEnds();
         $profit = fn () => PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
-        expect($profit()->profit_amount->toDecimal())->toBe('-5.00')->and($profit()->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+        expect($profit()->profit_amount->toDecimal())->toBe('-5.00')->and($profit()->status_reason)->toBe('wholesale_shortfall');
 
-        // Nothing was below its wholesale price when the hold ended.
         foreach (['495.00', '502.00'] as $later) {
             payableWholesalePrice($later);
             app(SettleStorefrontProfit::class)->recalculate($order->refresh());
             payableHoldEnds(24 * 40);
         }
 
-        expect(PartnerPayable::query()->count())->toBe(0);
+        expect(PartnerPayable::query()->count())->toBe(1)
+            ->and(payableOf($order)->original_amount->toDecimal())->toBe('5.00')
+            ->and(payableOf($order)->details['breakdown'])->toEqual(['below_wholesale' => '0.00', 'fees' => '5.00', 'earned_on_other_products' => '0.00', 'total' => '5.00']);
     });
 
     it('never charges a reduced collection for a loss only a later price made', function () {
@@ -462,7 +463,7 @@ describe('raising what is owed', function () {
             ->and($profit()->status_reason)->toBe('wholesale_shortfall');
     });
 
-    it('leaves a price or discount staff typed on the order with a person, and a line they replaced out of it', function (array $asked, string $madeBy, int $payables) {
+    it('charges a loss on a price or discount whoever typed it on the order (D86)', function (array $asked, string $madeBy) {
         $order = payableSale();
         $revision = OrderRevision::query()->create([
             'order_id' => $order->id, 'revision_number' => 1, 'status' => 'applied', 'sections' => ['pricing'], 'made_by' => $madeBy,
@@ -476,12 +477,12 @@ describe('raising what is owed', function () {
         payableDeliver($order);
         payableHoldEnds();
 
-        expect(PartnerPayable::query()->count())->toBe($payables);
+        expect(PartnerPayable::query()->count())->toBe(1);
     })->with([
-        'a price by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'staff', 0],
-        'a discount by staff' => [['lines' => null, 'discount' => '10.00'], 'staff', 0],
-        'only a quantity by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => null]], 'discount' => null], 'staff', 1],
-        'a price by the business' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'partner', 1],
+        'a price by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'staff'],
+        'a discount by staff' => [['lines' => null, 'discount' => '10.00'], 'staff'],
+        'only a quantity by staff' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => null]], 'discount' => null], 'staff'],
+        'a price by the business' => [['lines' => [['id' => 'x', 'sku' => null, 'quantity' => 1, 'unit_price' => '500.00']], 'discount' => null], 'partner'],
     ]);
 
     it('charges nothing when the sale still made a profit', function () {
@@ -492,6 +493,47 @@ describe('raising what is owed', function () {
 
         expect(PartnerPayable::query()->count())->toBe(0)
             ->and(payableWallet()->total->toDecimal())->toBe('50.00');
+    });
+});
+
+describe('losses left with a person before D86', function () {
+    it('charges one waiting from before on the price it was worked out on, only with --apply', function () {
+        payableFund('30.00');
+        $order = payableSale();
+        payableWholesalePrice('550.00');
+        payableDeliver($order);
+        // Delivered before D72: no price was kept for the end of its hold, and a
+        // person was to decide.
+        DB::table('partner_storefront_profit_lines')->update(['hold_end_unit_price' => null]);
+        DB::table('partner_storefront_profits')->where('order_id', $order->id)->update(['status' => 'review_required', 'status_reason' => 'negative_profit']);
+        // Days pass; the sweep never looks at a profit waiting for a person.
+        $this->travelTo($this->delivered->addDays(3));
+        // Raised again since, with nothing worked out on it: it never counts against the sale.
+        DB::table('products')->where('id', $this->product->id)->update(['wholesale_price' => '900.00']);
+        $profit = fn () => PartnerStorefrontProfit::query()->where('order_id', $order->id)->sole();
+
+        $this->artisan('storefront-profit:charge-losses')
+            ->expectsOutputToContain('1 of 1 loss(es) would be charged. Nothing was changed')
+            ->assertSuccessful();
+
+        expect(PartnerPayable::query()->count())->toBe(0)
+            ->and($profit()->status)->toBe(StorefrontProfitStatus::ReviewRequired)
+            ->and(payableWallet()->total->toDecimal())->toBe('30.00');
+
+        $this->artisan('storefront-profit:charge-losses --apply')
+            ->expectsOutputToContain('Charged 1 of 1 loss(es)')
+            ->assertSuccessful();
+
+        expect(payableOf($order)->original_amount->toDecimal())->toBe('50.00')
+            ->and(payableOf($order)->remaining()->toDecimal())->toBe('20.00')
+            ->and(payableWallet()->total->toDecimal())->toBe('0.00')
+            ->and($profit()->status)->toBe(StorefrontProfitStatus::NoProfit)
+            ->and($profit()->status_reason)->toBe('wholesale_shortfall');
+
+        $this->artisan('storefront-profit:charge-losses --apply')
+            ->expectsOutputToContain('No storefront loss is waiting for review.')
+            ->assertSuccessful();
+        expect(PartnerPayable::query()->count())->toBe(1);
     });
 });
 
@@ -720,8 +762,8 @@ describe('the Partner screens', function () {
             ->where('payables.data.0.reference', $payable->reference)
             ->where('payables.data.0.order.reference', $order->reference)
             ->where('payables.data.0.partner', null)
-            ->where('settle.from_wallet', null)
-            ->where('settle.top_up.amount', '50.00'));
+            // One "Pay now" for all of it: the wallet first, the rest online.
+            ->where('pay_url', route('wallet.owed.pay')));
 
         $this->get(route('wallet.payables.show', $payable->public_id))->assertInertia(fn (Assert $page) => $page
             ->component('wallet/payable')

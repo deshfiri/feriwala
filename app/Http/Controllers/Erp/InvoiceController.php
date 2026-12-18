@@ -9,6 +9,7 @@ use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Documents\BillingPrintPage;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Invoice;
+use App\Domain\Billing\Queries\BillingFigures;
 use App\Domain\Billing\Queries\DocumentFilters;
 use App\Domain\Billing\Queries\InvoicePayload;
 use App\Http\Controllers\Controller;
@@ -79,6 +80,7 @@ class InvoiceController extends Controller
                 'total' => $invoices->total(),
             ],
             'filters' => $filters,
+            'figures' => app(BillingFigures::class)->forAccount($account),
         ]);
     }
 

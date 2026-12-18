@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { Coins } from 'lucide-react';
+import { CircleAlert, CircleCheck, Coins, FileText, Undo2 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
@@ -166,22 +166,29 @@ export default function PayablesTable({
             <StatCardGrid>
                 <StatCard
                     label={t('payables.totals.outstanding')}
+                    icon={CircleAlert}
+                    tone="danger"
                     value={
                         <MoneyAmount amount={totals.outstanding} size="large" />
                     }
                 />
                 <StatCard
                     label={t('payables.totals.open')}
+                    icon={FileText}
+                    tone="info"
                     value={totals.open.toLocaleString(locale)}
                 />
                 <StatCard
                     label={t('payables.totals.recovered')}
+                    icon={CircleCheck}
+                    tone="success"
                     value={
                         <MoneyAmount amount={totals.recovered} size="large" />
                     }
                 />
                 <StatCard
                     label={t('payables.totals.reversed')}
+                    icon={Undo2}
                     value={
                         <MoneyAmount amount={totals.reversed} size="large" />
                     }

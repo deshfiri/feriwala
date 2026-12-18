@@ -10,6 +10,7 @@ import type {
 } from '@/components/messaging/mail-settings-card';
 import SmsPriceCard from '@/components/messaging/sms-price-card';
 import type { Money } from '@/lib/money';
+import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -18,7 +19,12 @@ import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useConfirm } from '@/hooks/use-confirm';
+import NativeSelect from '@/components/forms/native-select';
+import EmptyState from '@/components/states/empty-state';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import type { Column, Paginator } from '@/types';
+import { MessageSquare } from 'lucide-react';
 import { updateStorefrontVerification } from '@/actions/App/Http/Controllers/Admin/SmsController';
 
 type ProviderRow = {
@@ -62,7 +68,10 @@ type Props = {
         storefront_verification_required: boolean;
     };
     providers: ProviderRow[];
-    messages: MessageRow[];
+    /** Ten at a time, newest first. */
+    messages: Paginator<MessageRow>;
+    message_filters: { status: string | null };
+    message_statuses: { value: string; label: string }[];
     events: SmsEventRow[];
     /** What one website SMS (per part) costs its owner (D42). */
     website_sms_price?: Money;
@@ -87,6 +96,8 @@ export default function AdminSms({
     settings,
     providers,
     messages,
+    message_filters: messageFilters,
+    message_statuses: messageStatuses,
     events,
     website_sms_price: websiteSmsPrice,
     mail,
@@ -96,6 +107,9 @@ export default function AdminSms({
 }: Props) {
     const { t, locale } = useTranslation();
     const confirm = useConfirm();
+    const { setFilter: setMessageFilter } = useTableQuery({
+        only: ['messages', 'message_filters'],
+    });
     const [pending, setPending] = useState<string | null>(null);
     const [failure, setFailure] = useState<{
         event: string;
@@ -142,6 +156,70 @@ export default function AdminSms({
             },
         );
     };
+
+    // §30.2's delivery status, failed-SMS log and history: one row a message.
+    // Recipients are masked: a screen full of numbers leaks them (§42).
+    const messageColumns: Column<MessageRow>[] = [
+        {
+            key: 'event',
+            header: t('sms.history.event'),
+            cell: (message) => (
+                <div className="min-w-0">
+                    <div className="font-medium">
+                        {eventTitle(message.event)}
+                    </div>
+                    <div className="text-muted-foreground text-xs">
+                        {message.recipient}
+                    </div>
+                    {message.error !== null && (
+                        <div className="text-danger text-xs">
+                            {message.error}
+                        </div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            key: 'at',
+            header: t('sms.history.sent_at'),
+            priority: 'secondary',
+            cell: (message) => (
+                <span className="text-muted-foreground text-sm whitespace-nowrap">
+                    {message.at === null
+                        ? '—'
+                        : new Date(message.at).toLocaleString(locale, {
+                              dateStyle: 'medium',
+                              timeStyle: 'short',
+                          })}
+                </span>
+            ),
+        },
+        {
+            key: 'details',
+            header: t('sms.history.details'),
+            priority: 'secondary',
+            cell: (message) => (
+                <span className="text-muted-foreground text-sm">
+                    {t('sms.history.segments', { count: message.segments })}
+                    {message.attempts > 0 &&
+                        ` · ${t('sms.history.attempts', { count: message.attempts })}`}
+                    {message.provider !== null && ` · ${message.provider}`}
+                </span>
+            ),
+        },
+        {
+            key: 'status',
+            header: t('sms.history.status'),
+            align: 'end',
+            alwaysVisible: true,
+            cell: (message) => (
+                <StatusPill
+                    tone={message.status_tone}
+                    label={message.status_label}
+                />
+            ),
+        },
+    ];
 
     return (
         <>
@@ -612,57 +690,52 @@ export default function AdminSms({
                 <SectionCard
                     title={t('sms.history.title')}
                     description={t('sms.history.description')}
-                    contentClassName="p-0"
+                    contentClassName="px-0 py-0"
                 >
-                    {messages.length === 0 ? (
-                        <p className="text-muted-foreground px-5 py-4 text-sm">
-                            {t('sms.history.empty')}
-                        </p>
-                    ) : (
-                        <ul className="divide-border divide-y text-sm">
-                            {messages.map((message) => (
-                                <li
-                                    key={message.id}
-                                    className="flex flex-wrap items-start justify-between gap-3 px-5 py-3"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="font-medium">
-                                            {eventTitle(message.event)}
-                                            <span className="text-muted-foreground">
-                                                {' · '}
-                                                {message.recipient}
-                                            </span>
-                                        </p>
-                                        <p className="text-muted-foreground text-xs">
-                                            {message.at === null
-                                                ? '—'
-                                                : new Date(
-                                                      message.at,
-                                                  ).toLocaleString(locale)}
-                                            {' · '}
-                                            {t('sms.history.segments', {
-                                                count: message.segments,
-                                            })}
-                                            {message.attempts > 0 &&
-                                                ` · ${t('sms.history.attempts', { count: message.attempts })}`}
-                                            {message.provider !== null &&
-                                                ` · ${message.provider}`}
-                                        </p>
-                                        {message.error !== null && (
-                                            <p className="text-danger text-xs">
-                                                {message.error}
-                                            </p>
-                                        )}
-                                    </div>
-
-                                    <StatusPill
-                                        tone={message.status_tone}
-                                        label={message.status_label}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    )}
+                    <DataTable
+                        columns={messageColumns}
+                        paginator={messages}
+                        rowKey={(row) => row.id}
+                        caption={t('sms.history.title')}
+                        searchPlaceholder={t('sms.history.search')}
+                        onlyReload={['messages', 'message_filters']}
+                        activeFilters={messageFilters.status ? 1 : 0}
+                        filters={
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t('sms.history.status')}
+                                value={messageFilters.status ?? ''}
+                                onChange={(event) =>
+                                    setMessageFilter(
+                                        'status',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                            >
+                                <option value="">
+                                    {t('sms.history.all_statuses')}
+                                </option>
+                                {messageStatuses.map((status) => (
+                                    <option
+                                        key={status.value}
+                                        value={status.value}
+                                    >
+                                        {status.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
+                        }
+                        emptyState={
+                            <EmptyState
+                                icon={MessageSquare}
+                                title={t(
+                                    messageFilters.status || messages.total > 0
+                                        ? 'sms.history.no_matches'
+                                        : 'sms.history.empty',
+                                )}
+                            />
+                        }
+                    />
                 </SectionCard>
             </PageContainer>
         </>

@@ -2,13 +2,12 @@ import { Head } from '@inertiajs/react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PayablesTable from '@/components/partner-payables/payables-table';
-import SettlePayableButton from '@/components/partner-payables/settle-payable';
 import type {
     PartnerPayableFilters,
     PartnerPayableRow,
     PartnerPayableTotals,
-    SettlePayable,
 } from '@/components/partner-payables/types';
+import PayOwedButton from '@/components/wallet/pay-owed-button';
 import { useTranslation } from '@/hooks/use-translation';
 import { show as wallet } from '@/routes/wallet';
 import { index, show } from '@/routes/wallet/payables';
@@ -19,14 +18,15 @@ import type { Paginator } from '@/types';
  * paying it. Their own records only.
  */
 export default function WalletPayables({
-    settle,
+    pay_url: payUrl,
     ...list
 }: {
     payables: Paginator<PartnerPayableRow>;
     totals: PartnerPayableTotals;
     filters: PartnerPayableFilters;
     statuses: { value: string; label: string }[];
-    settle: SettlePayable | null;
+    /** Where "Pay now" goes; null when nothing is owed or this person may not pay. */
+    pay_url: string | null;
 }) {
     const { t } = useTranslation();
 
@@ -42,7 +42,7 @@ export default function WalletPayables({
                         href: wallet(),
                         label: t('payables.back_to_wallet'),
                     }}
-                    actions={settle && <SettlePayableButton settle={settle} />}
+                    actions={payUrl && <PayOwedButton url={payUrl} />}
                 />
 
                 <PayablesTable

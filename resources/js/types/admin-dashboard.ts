@@ -49,6 +49,8 @@ export type DashboardKpis = {
     wallet?: {
         profit_holding: MetricValue;
         outstanding_deductions: MetricValue;
+        /** What partners owe Banij and have not paid. */
+        owed_by_partners?: MetricValue;
     };
 };
 
