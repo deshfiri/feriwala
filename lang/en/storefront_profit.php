@@ -117,6 +117,8 @@ return [
             'paid' => 'Paid',
             'paid_help' => 'Your profit has been successfully credited to your Banij account.',
         ],
+        'show_all' => 'Show all',
+        'show_fewer' => 'Show fewer',
         'settlements' => 'Profit settlements',
         'settlements_help' => 'Each delivered order\'s profit: calculated at delivery, credited to your Banij account 24 hours later.',
         'settlements_empty' => 'No delivered storefront orders yet.',

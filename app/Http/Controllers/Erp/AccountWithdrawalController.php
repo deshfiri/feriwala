@@ -19,6 +19,7 @@ use App\Http\Controllers\Supplier\WithdrawalController;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,6 +62,7 @@ class AccountWithdrawalController extends Controller
 
         return Inertia::render('erp/withdrawals/index', [
             'withdrawals' => $withdrawals,
+            'figures' => $this->figures($account),
             // The payout methods live on this page too: add one, then withdraw to it.
             'payout' => app(PayoutMethodsPanel::class)->for($account->id, $user instanceof User ? $user : null),
             'statuses' => array_map(
@@ -68,6 +70,31 @@ class AccountWithdrawalController extends Controller
                 AccountWithdrawalStatus::cases(),
             ),
         ]);
+    }
+
+    /**
+     * The figures at the top (owner, 2026-12-18): what can be withdrawn now,
+     * what is on its way out, and what has been paid out.
+     *
+     * @return array{withdrawable: array<string, mixed>, in_progress: array<string, mixed>, paid: array<string, mixed>}
+     */
+    protected function figures(BusinessAccount $account): array
+    {
+        $currency = Currency::base();
+        $sum = fn (array $statuses) => Money::fromDecimal((string) (AccountWithdrawal::query()
+            ->where('business_account_id', $account->id)
+            ->whereIn('status', $statuses)
+            ->sum('amount') ?: '0'), $currency)->jsonSerialize();
+        $wallet = Wallet::query()->where('business_account_id', $account->id)->first();
+
+        return [
+            'withdrawable' => ($wallet?->availableForWithdrawal() ?? Money::zero($currency))->jsonSerialize(),
+            'in_progress' => $sum([
+                AccountWithdrawalStatus::Requested->value, AccountWithdrawalStatus::UnderReview->value,
+                AccountWithdrawalStatus::Approved->value, AccountWithdrawalStatus::Processing->value,
+            ]),
+            'paid' => $sum([AccountWithdrawalStatus::Paid->value]),
+        ];
     }
 
     public function show(Request $request, string $withdrawal): Response
