@@ -100,27 +100,48 @@ it('takes what the wallet has, then sends the rest straight to the online paymen
         ->and($payment->gateway)->toBe('sslcommerz');
 });
 
-it('asks for the billing address the first time, then goes straight to the payment and keeps it', function () {
+it('sends somebody with no billing address to Settings to add it, then back to the wallet to pay', function () {
     $account = testBusinessAccount(AccountStatus::Active);
     app(OpenWallet::class)->handle($account);
     app(PartnerPayables::class)->raise(Order::factory()->create(['business_account_id' => $account->id]), Money::fromDecimal('50.00', Currency::BDT), ['lines' => []]);
 
-    // The wallet says the Pay now box must ask for it.
-    $this->actingAs($account->owner)->get(route('wallet.show'))
-        ->assertInertia(fn (Assert $page) => $page->whereNot('owed_now.payer_address', null));
+    $this->actingAs($account->owner)
+        ->post(route('wallet.owed.pay'))
+        ->assertRedirect(route('subscription.billing-address.edit', ['then' => 'wallet']));
+    expect(payOwedTopUps()->count())->toBe(0);
+
+    // The page opens on the form, and saving goes back to the wallet.
+    $this->actingAs($account->owner)->get(route('subscription.billing-address.edit', ['then' => 'wallet']))
+        ->assertInertia(fn (Assert $page) => $page->where('then', 'wallet'));
+    $this->actingAs($account->owner)
+        ->put(route('subscription.billing-address.update'), ['then' => 'wallet', 'address' => ['line_1' => 'House 4, Road 7', 'area_id' => testBillingArea()->area_key]])
+        ->assertRedirect(route('wallet.show'));
 
     $this->actingAs($account->owner)
         ->post(route('wallet.owed.pay'))
-        ->assertSessionHasErrors(['address.line_1', 'address.area_id']);
-    expect(payOwedTopUps()->count())->toBe(0);
+        ->assertRedirect('https://sandbox.example/redirect');
+    expect(payOwedTopUps()->count())->toBe(1);
+});
+
+it('sends Add money to Settings the same way, and never back to a page it does not know', function () {
+    $account = testBusinessAccount(AccountStatus::Active);
+    app(OpenWallet::class)->handle($account);
+
+    $this->actingAs($account->owner)->get(route('wallet.top-up.create'))
+        ->assertRedirect(route('subscription.billing-address.edit', ['then' => 'add_money']));
 
     $this->actingAs($account->owner)
-        ->post(route('wallet.owed.pay'), ['address' => ['line_1' => 'House 4, Road 7', 'area_id' => testBillingArea()->area_key]])
-        ->assertRedirect('https://sandbox.example/redirect');
+        ->put(route('subscription.billing-address.update'), ['then' => 'https://elsewhere.example', 'address' => ['line_1' => 'House 4, Road 7', 'area_id' => testBillingArea()->area_key]])
+        ->assertRedirect(route('subscription.billing-address.edit'));
 
-    expect(payOwedTopUps()->count())->toBe(1);
-    $this->actingAs($account->owner)->get(route('wallet.show'))
-        ->assertInertia(fn (Assert $page) => $page->where('owed_now.payer_address', null));
+    $this->actingAs($account->owner)->get(route('wallet.top-up.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('wallet/top-up')
+            ->has('presets', 6)
+            ->where('presets.0.amount', '1000.00')
+            ->where('presets.0.formatted', '৳1,000')
+            ->missing('payer_address'));
 });
 
 it('says so when nothing is owed', function () {

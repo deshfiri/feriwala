@@ -7,7 +7,6 @@ import type {
     PartnerPayableRow,
     PartnerPayableTotals,
 } from '@/components/partner-payables/types';
-import type { PayerAddress } from '@/components/payer-address-fields';
 import PayOwedButton from '@/components/wallet/pay-owed-button';
 import { useTranslation } from '@/hooks/use-translation';
 import { show as wallet } from '@/routes/wallet';
@@ -27,7 +26,7 @@ export default function WalletPayables({
     filters: PartnerPayableFilters;
     statuses: { value: string; label: string }[];
     /** Where "Pay now" goes (null when nothing is owed or this person may not pay). */
-    pay: { pay_url: string | null; payer_address: PayerAddress | null };
+    pay: { pay_url: string | null };
 }) {
     const { t } = useTranslation();
 
@@ -43,14 +42,7 @@ export default function WalletPayables({
                         href: wallet(),
                         label: t('payables.back_to_wallet'),
                     }}
-                    actions={
-                        pay.pay_url && (
-                            <PayOwedButton
-                                url={pay.pay_url}
-                                payerAddress={pay.payer_address}
-                            />
-                        )
-                    }
+                    actions={pay.pay_url && <PayOwedButton url={pay.pay_url} />}
                 />
 
                 <PayablesTable
