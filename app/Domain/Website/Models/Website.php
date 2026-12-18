@@ -73,6 +73,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array<string, mixed> $shipping_config
  * @property CarbonImmutable|null $api_connected_at
  * @property CarbonImmutable|null $webhook_connected_at
+ * @property CarbonImmutable|null $last_api_seen_at the store's last call the API answered
+ * @property CarbonImmutable|null $last_delivery_at the last update the store took
+ * @property string|null $connection_problem what is wrong with its webhook, in one word (WebsiteConnectionProblem)
+ * @property CarbonImmutable|null $connection_problem_since
+ * @property string|null $connection_problem_detail what the store answered, or where it moved to
  * @property CarbonImmutable|null $last_synced_at
  * @property WebsiteConnectionHealth $connection_health
  * @property CarbonImmutable|null $activated_at
@@ -82,6 +87,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $suspension_reason
  * @property string|null $maintenance_message
  * @property CarbonImmutable|null $closed_at
+ * @property int|null $replaces_website_id the closed website this one took the place of
  * @property int|null $created_by
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -126,6 +132,9 @@ class Website extends Model
             'shipping_config' => 'array',
             'api_connected_at' => 'immutable_datetime',
             'webhook_connected_at' => 'immutable_datetime',
+            'last_api_seen_at' => 'immutable_datetime',
+            'last_delivery_at' => 'immutable_datetime',
+            'connection_problem_since' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
             'activated_at' => 'immutable_datetime',
             'expires_at' => 'immutable_datetime',
@@ -254,6 +263,15 @@ class Website extends Model
     protected static function newFactory(): WebsiteFactory
     {
         return WebsiteFactory::new();
+    }
+
+    /**
+     * When its store was last heard from, either way: the last call the API
+     * answered, or the last update it took. Either is proof it is connected.
+     */
+    public function lastHeardFrom(): ?CarbonImmutable
+    {
+        return collect([$this->last_api_seen_at, $this->last_delivery_at])->filter()->max();
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\ReturnsToWebsitePart;
 use App\Domain\Website\Actions\ManageWebhookEndpoint;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
@@ -29,6 +30,8 @@ use Inertia\Inertia;
  */
 class WebsiteWebhookController extends Controller
 {
+    use ReturnsToWebsitePart;
+
     public function __construct(
         protected ManageWebhookEndpoint $webhooks,
     ) {}
@@ -69,6 +72,20 @@ class WebsiteWebhookController extends Controller
         return $this->answer($result['endpoint'], $result['secret']);
     }
 
+    /**
+     * Stop signing with the previous secret at once, for a secret that leaked (D85).
+     */
+    public function retirePrevious(Request $request, Website $website): RedirectResponse
+    {
+        Gate::authorize('manageIntegration', $website);
+
+        $this->webhooks->retirePrevious($this->endpointOf($website), $this->actor($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('website.connection.previous_retired')]);
+
+        return $this->toPart($request, $website);
+    }
+
     public function disable(Request $request, Website $website): RedirectResponse
     {
         Gate::authorize('manageIntegration', $website);
@@ -77,7 +94,7 @@ class WebsiteWebhookController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.webhook_disabled')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**

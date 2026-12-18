@@ -394,10 +394,12 @@ describe('delivery', function () {
 
         $delivery = app(SyncWebsiteProduct::class)->handle(webhookTestSelection($this->website), WebhookEvent::ProductUpdated)->refresh();
 
+        // One refusal, during a restart say, is not trouble with the
+        // connection (2026-12-18): only one that lasts is.
         expect($delivery->state)->toBe(WebhookDeliveryState::Retrying)
             ->and($delivery->response_status)->toBe(500)
             ->and($delivery->next_retry_at->equalTo(now()->addSeconds(10)))->toBeTrue()
-            ->and($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Degraded);
+            ->and($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Healthy);
 
         expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(0);
         Http::assertSentCount(1);
