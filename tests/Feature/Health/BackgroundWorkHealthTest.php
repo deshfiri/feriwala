@@ -8,8 +8,10 @@ use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Website\Jobs\DeliverWebhook;
 use App\Models\User;
 use App\Notifications\Health\BackgroundWorkAlert;
+use App\Notifications\Queue\SendQueuedNotificationWithRetries;
 use Carbon\CarbonInterface;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Collection;
@@ -151,6 +153,7 @@ describe('alerts', function () {
 
         // Written straight to the bell, not queued behind the stuck queues.
         Queue::assertNotPushed(SendQueuedNotifications::class);
+        Queue::assertNotPushed(SendQueuedNotificationWithRetries::class);
         expect(Cache::get(BackgroundWorkHealth::SCHEDULER_SEEN))->toBe(now()->toIso8601String());
     });
 
@@ -206,5 +209,92 @@ describe('page', function () {
         $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
             ->get(route('admin.system-health.index'))
             ->assertForbidden();
+    });
+});
+
+describe('failed jobs', function () {
+    it('shows each failed job with what is needed to retry or remove it, and how many there are', function () {
+        healthTestFailed(12);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.system-health.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('health.failed_total', 12)
+                ->where('limits.failed_keep_days', 7)
+                ->has('health.failed_recent', 10)
+                ->has('health.failed_recent.0', fn (Assert $job) => $job
+                    ->whereType('id', 'string')
+                    ->where('job', 'DeliverWebhook')
+                    ->etc()));
+    });
+
+    it('puts a failed job back on its queue, once, and notes who did', function () {
+        healthTestFailed(2);
+        $id = DB::table('failed_jobs')->value('uuid');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.system-health.failed-jobs.retry', $id))
+            ->assertRedirect()
+            ->assertInertiaFlash('toast.type', 'success');
+
+        expect(DB::table('failed_jobs')->where('uuid', $id)->exists())->toBeFalse()
+            ->and(DB::table('failed_jobs')->count())->toBe(1)
+            ->and(Queue::rawPushes())->toHaveCount(1)
+            ->and(DB::table('audit_logs')->where('action', 'health.failed_job_retried')->where('actor_id', $this->admin->id)->value('before'))->toContain($id);
+
+        // Already gone: said so, and nothing else happens.
+        $this->actingAs($this->admin)
+            ->post(route('admin.system-health.failed-jobs.retry', $id))
+            ->assertInertiaFlash('toast.type', 'error');
+        expect(Queue::rawPushes())->toHaveCount(1);
+    });
+
+    it('removes one failed job without running it, and leaves the rest', function () {
+        healthTestFailed(2);
+        $id = DB::table('failed_jobs')->value('uuid');
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.system-health.failed-jobs.destroy', $id))
+            ->assertInertiaFlash('toast.type', 'success');
+
+        expect(DB::table('failed_jobs')->pluck('uuid')->all())->not->toContain($id)
+            ->and(DB::table('failed_jobs')->count())->toBe(1)
+            ->and(Queue::rawPushes())->toBeEmpty()
+            ->and(DB::table('audit_logs')->where('action', 'health.failed_job_removed')->value('before'))->not->toContain('never shown');
+    });
+
+    it('removes all that had failed when the page was read, and keeps one that failed after', function () {
+        healthTestFailed(3, now()->subHour());
+        $shownAt = now()->subMinute();
+        healthTestFailed(1);
+
+        $this->actingAs($this->admin)
+            ->delete(route('admin.system-health.failed-jobs.destroy-all'), ['shown_at' => $shownAt->toIso8601String()])
+            ->assertInertiaFlash('toast.message', '3 failed jobs removed.');
+
+        expect(DB::table('failed_jobs')->count())->toBe(1)
+            ->and(DB::table('audit_logs')->where('action', 'health.failed_jobs_removed')->exists())->toBeTrue();
+    });
+
+    it('lets nobody without System settings retry or remove a failed job', function () {
+        healthTestFailed(1);
+        $id = DB::table('failed_jobs')->value('uuid');
+        $productManager = testPlatformStaff(PlatformRole::ProductManager);
+
+        $this->actingAs($productManager)->post(route('admin.system-health.failed-jobs.retry', $id))->assertForbidden();
+        $this->actingAs($productManager)->delete(route('admin.system-health.failed-jobs.destroy', $id))->assertForbidden();
+        $this->actingAs($productManager)->delete(route('admin.system-health.failed-jobs.destroy-all'), ['shown_at' => now()->toIso8601String()])->assertForbidden();
+
+        expect(DB::table('failed_jobs')->count())->toBe(1)
+            ->and(Queue::rawPushes())->toBeEmpty();
+    });
+
+    it('clears failed jobs older than a week every night, by itself', function () {
+        $prune = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains((string) $event->command, 'queue:prune-failed'));
+
+        expect($prune)->not->toBeNull()
+            ->and((string) $prune->command)->toContain('--hours=168')
+            ->and($prune->expression)->toBe('20 4 * * *');
     });
 });

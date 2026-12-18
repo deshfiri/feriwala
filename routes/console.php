@@ -706,6 +706,14 @@ Schedule::command('model:prune', ['--model' => [ErrorReport::class]])
     ->onOneServer()
     ->withoutOverlapping();
 
+// Failed jobs are kept health.failed_keep_days (7): long enough to look into
+// one, and System health shows recent trouble only, with nobody clearing it.
+Schedule::command('queue:prune-failed', ['--hours' => max(1, (int) config('health.failed_keep_days')) * 24])
+    ->dailyAt('04:20')
+    ->name('failed-jobs:prune')
+    ->onOneServer()
+    ->withoutOverlapping();
+
 /*
  * Supplier KYC documents with an expiry date: a reminder a month before they
  * lapse and another once they have, each sent once.

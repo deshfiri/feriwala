@@ -28,7 +28,8 @@ use Throwable;
  *     waiting: int,
  *     failed_last_hour: int,
  *     failed_last_day: int,
- *     failed_recent: list<array{failed_at: string, job: string, queue: string, error: string}>,
+ *     failed_total: int,
+ *     failed_recent: list<array{id: string, failed_at: string, job: string, queue: string, error: string}>,
  *     problems: list<string>,
  * }
  */
@@ -90,6 +91,7 @@ class BackgroundWorkHealth
             'waiting' => $waiting,
             'failed_last_hour' => $failedLastHour,
             'failed_last_day' => $this->failedSince($now->subDay()),
+            'failed_total' => $this->failedTotal(),
             'failed_recent' => $this->failedRecent(),
             'problems' => $problems,
         ];
@@ -169,7 +171,15 @@ class BackgroundWorkHealth
     }
 
     /**
-     * @return list<array{failed_at: string, job: string, queue: string, error: string}>
+     * Every failed job still kept, so "Remove all" can say how many it removes.
+     */
+    protected function failedTotal(): int
+    {
+        return $this->hasFailedJobs() ? DB::table('failed_jobs')->count() : 0;
+    }
+
+    /**
+     * @return list<array{id: string, failed_at: string, job: string, queue: string, error: string}>
      */
     protected function failedRecent(): array
     {
@@ -179,11 +189,12 @@ class BackgroundWorkHealth
 
         $rows = [];
 
-        foreach (DB::table('failed_jobs')->latest('failed_at')->limit(10)->get(['failed_at', 'queue', 'payload', 'exception']) as $row) {
+        foreach (DB::table('failed_jobs')->latest('failed_at')->limit(10)->get(['uuid', 'failed_at', 'queue', 'payload', 'exception']) as $row) {
             $payload = json_decode((string) $row->payload, true);
             $job = is_array($payload) && is_string($payload['displayName'] ?? null) ? $payload['displayName'] : '?';
 
             $rows[] = [
+                'id' => (string) $row->uuid,
                 'failed_at' => CarbonImmutable::parse((string) $row->failed_at)->toIso8601String(),
                 'job' => class_basename($job),
                 'queue' => (string) $row->queue,
