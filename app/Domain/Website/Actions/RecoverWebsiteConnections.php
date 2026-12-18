@@ -227,12 +227,18 @@ class RecoverWebsiteConnections
         }
 
         $host = strtolower((string) parse_url($endpoint->url, PHP_URL_HOST));
+        $path = rtrim((string) parse_url($endpoint->url, PHP_URL_PATH), '/');
 
-        if ($host === $primary) {
+        // A store's own address keeps the path it answers at; anything else (a
+        // bare domain typed by hand, a misspelt path, or a path this store does
+        // not answer at) is tried at the path every store answers at.
+        $target = 'https://'.$primary.($host !== $primary && in_array($path, RepointWebhookEndpoint::PATHS, true) ? $path : ConnectStore::WEBHOOK_PATH);
+
+        if ($target === $endpoint->url) {
             return;
         }
 
-        FollowWebsiteAddress::dispatch($endpoint->id, 'https://'.$primary.(parse_url($endpoint->url, PHP_URL_PATH) ?: ConnectStore::WEBHOOK_PATH));
+        FollowWebsiteAddress::dispatch($endpoint->id, $target);
     }
 
     /**

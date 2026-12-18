@@ -55,8 +55,8 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class SweepWebsiteLifecycle
 {
-    /** Staff are told of a term falling due from this many days out (14, 7, 1). */
-    public const STAFF_REMINDER_DAYS = 14;
+    /** Staff are told of a term falling due on its last day only (Project Owner: only a major issue). */
+    public const STAFF_REMINDER_DAYS = 1;
 
     public function __construct(
         protected Entitlements $entitlements,
@@ -361,11 +361,16 @@ class SweepWebsiteLifecycle
 
         if ($days < 0) {
             // Ended, and the website keeps serving, flagged until staff enter
-            // the new date, which puts the term back to active.
+            // the new date, which puts the term back to active. Staff are told
+            // the day it ends, not every day after.
+            $endsNow = $service->status !== WebsiteServiceStatus::Expired;
             $service->forceFill(['status' => WebsiteServiceStatus::Expired])->save();
 
             $this->flagEnded($website, $kind, $pending, $counts);
-            $this->staff->handle($website, NotifyStaffAboutWebsite::TERM_ENDED, ['service' => $kind]);
+
+            if ($endsNow) {
+                $this->staff->handle($website, NotifyStaffAboutWebsite::TERM_ENDED, ['service' => $kind]);
+            }
 
             return;
         }
