@@ -90,6 +90,25 @@ class PurchasedProducts
     }
 
     /**
+     * Restrict a product query to what the account has bought and still has
+     * units of at Banij Warehouse: free, held for an order, on the way, or back
+     * awaiting inspection. Once every unit is sold, sent to the Partner or
+     * taken back, the product leaves My Products (owner, 2026-12-18).
+     *
+     * @param  Builder<Product>  $products
+     * @return Builder<Product>
+     */
+    public function onlyStillHeld(Builder $products, BusinessAccount $account): Builder
+    {
+        return $this->only($products, $account)->whereExists(fn ($held) => $held
+            ->selectRaw('1')
+            ->from('partner_stock_items')
+            ->whereColumn('partner_stock_items.product_id', 'products.id')
+            ->where('partner_stock_items.business_account_id', $account->id)
+            ->whereRaw('(partner_stock_items.available + partner_stock_items.reserved + partner_stock_items.processing + partner_stock_items.returned) > 0'));
+    }
+
+    /**
      * @return Builder<OrderItem>
      */
     protected function productIds(BusinessAccount $account): Builder

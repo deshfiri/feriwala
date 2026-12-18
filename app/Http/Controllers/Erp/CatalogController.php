@@ -139,11 +139,11 @@ class CatalogController extends Controller
             $query->whereRaw('1 = 0');
         }
 
-        // "My Products": only what this account has bought.
+        // "My Products": only what this account has bought and still has units of.
         $mine = $request->routeIs('catalog.mine') || $request->string('scope')->toString() === 'mine';
 
         if ($mine) {
-            $this->purchased->only($query, $account);
+            $this->purchased->onlyStillHeld($query, $account);
         }
 
         if ($stock !== null) {
