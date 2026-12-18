@@ -61,7 +61,7 @@ class TrackingMonitorController extends Controller
 
         $failedByIntegration = TrackedEvent::query()
             ->where('status', TrackedEvent::FAILED)
-            ->whereIn('integration_id', $integrations->getCollection()->modelKeys())
+            ->whereIn('integration_id', array_map(fn (WebsiteTrackingIntegration $integration) => $integration->id, $integrations->items()))
             ->selectRaw('integration_id, count(*) as total')
             ->groupBy('integration_id')
             ->pluck('total', 'integration_id');
