@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\RetryWebhookDelivery;
 use App\Domain\Website\Actions\SyncWebsiteCatalogue;
@@ -40,7 +41,7 @@ use Inertia\Response;
  */
 class WebsiteIntegrationController extends Controller
 {
-    use ResolvesBusinessAccount;
+    use ResolvesBusinessAccount, ScopesWebsiteRoutes;
 
     /** Unresolved failures shown at a time. */
     private const FAILURES_PER_PAGE = 10;
@@ -56,6 +57,7 @@ class WebsiteIntegrationController extends Controller
         Gate::authorize('manage', $record);
 
         return Inertia::render('websites/integration', [
+            'scope' => $this->scope(),
             'website' => $this->overview->detail($record),
             'credentials' => WebsiteCredential::query()
                 ->where('website_id', $record->id)
@@ -137,7 +139,18 @@ class WebsiteIntegrationController extends Controller
                     'retry_count' => $failure->retry_count,
                     'failed_at' => $failure->failed_at->toIso8601String(),
                 ]),
+            ...$this->extraShowProps($request, $record),
         ]);
+    }
+
+    /**
+     * Props only one side's page needs; the partner's has nothing to add.
+     *
+     * @return array<string, mixed>
+     */
+    protected function extraShowProps(Request $request, Website $website): array
+    {
+        return [];
     }
 
     /**
@@ -165,7 +178,7 @@ class WebsiteIntegrationController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.delivery_retried')]);
 
-        return to_route('websites.integration.show', $record->public_id);
+        return to_route($this->named('websites.integration.show'), $record->public_id);
     }
 
     /**
@@ -198,7 +211,7 @@ class WebsiteIntegrationController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.sync_queued')]);
 
-        return to_route('websites.integration.show', $record->public_id);
+        return to_route($this->named('websites.integration.show'), $record->public_id);
     }
 
     /**

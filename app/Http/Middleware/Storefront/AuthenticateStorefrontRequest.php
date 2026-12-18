@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware\Storefront;
 
+use App\Domain\Website\Actions\RecomputeWebsiteConnectionHealth;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\Api\StorefrontError;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
@@ -47,6 +48,7 @@ class AuthenticateStorefrontRequest
 {
     public function __construct(
         protected CacheFactory $cache,
+        protected RecomputeWebsiteConnectionHealth $health,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -197,10 +199,21 @@ class AuthenticateStorefrontRequest
             Website::query()->whereKey($credential->website_id)->update(['api_connected_at' => $now]);
         }
 
+        // Proof the store is up, noted at most once a minute. A connection in
+        // trouble is looked at again at once, so it reads healthy as soon as
+        // the store is back rather than at the next delivery (2026-12-18).
+        $seen = $credential->website->last_api_seen_at;
+
+        if ($seen === null || $seen->diffInSeconds($now) >= 60) {
+            Website::query()->whereKey($credential->website_id)->update(['last_api_seen_at' => $now]);
+
+            if (in_array($credential->website->connection_health, [WebsiteConnectionHealth::Degraded, WebsiteConnectionHealth::Failing], true)) {
+                $this->health->handle($credential->website_id, $now);
+            }
+        }
+
         // A signed call is proof the storefront is talking to the API, so the
-        // "not connected yet" pill must not wait for a webhook delivery. Only
-        // Unknown is lifted: degraded and failing come from real delivery
-        // trouble and stay until deliveries recover.
+        // "not connected yet" pill must not wait for a webhook delivery.
         if ($credential->website->connection_health === WebsiteConnectionHealth::Unknown) {
             Website::query()
                 ->whereKey($credential->website_id)

@@ -12,7 +12,13 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
+import AdminWebsiteCouponController from '@/actions/App/Http/Controllers/Admin/WebsiteCouponController';
 import WebsiteCouponController from '@/actions/App/Http/Controllers/Erp/WebsiteCouponController';
+
+/** The partner's coupon routes, or the same ones on the staff side. */
+export type CouponApi =
+    | typeof WebsiteCouponController
+    | typeof AdminWebsiteCouponController;
 import type {
     CouponChoice,
     WebsiteCouponChoices,
@@ -29,6 +35,8 @@ const SCOPES: WebsiteCouponScope[] = [
 
 type Props = {
     websiteId: string;
+    /** Whose routes it saves through: the partner's, unless staff are editing. */
+    api?: CouponApi;
     /** The coupon being changed; none makes a new one. */
     coupon: WebsiteCouponRow | null;
     choices: WebsiteCouponChoices;
@@ -42,6 +50,7 @@ type Props = {
  */
 export default function WebsiteCouponForm({
     websiteId,
+    api = WebsiteCouponController,
     coupon,
     choices,
     onDone,
@@ -81,14 +90,14 @@ export default function WebsiteCouponForm({
 
         if (coupon) {
             form.put(
-                WebsiteCouponController.update.url({
+                api.update.url({
                     website: websiteId,
                     coupon: coupon.id,
                 }),
                 options,
             );
         } else {
-            form.post(WebsiteCouponController.store.url(websiteId), options);
+            form.post(api.store.url(websiteId), options);
         }
     };
 
@@ -274,6 +283,7 @@ export default function WebsiteCouponForm({
                     <>
                         <ProductPicker
                             websiteId={websiteId}
+                            api={api}
                             picked={products}
                             onChange={pickProducts}
                         />
@@ -573,10 +583,12 @@ function Thumb({
  */
 function ProductPicker({
     websiteId,
+    api,
     picked,
     onChange,
 }: {
     websiteId: string;
+    api: CouponApi;
     picked: CouponChoice[];
     onChange: (next: CouponChoice[]) => void;
 }) {
@@ -597,7 +609,7 @@ function ProductPicker({
         const timer = window.setTimeout(async () => {
             try {
                 const response = await fetch(
-                    WebsiteCouponController.products.url(websiteId, {
+                    api.products.url(websiteId, {
                         query: { q: term },
                     }),
                     {
@@ -624,7 +636,7 @@ function ProductPicker({
             stale = true;
             window.clearTimeout(timer);
         };
-    }, [term, websiteId]);
+    }, [term, websiteId, api]);
 
     const shown =
         results === null

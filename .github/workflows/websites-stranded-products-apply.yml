@@ -1,0 +1,67 @@
+name: websites-stranded-products-apply
+
+# Actions → websites-stranded-products-apply → Run workflow, naming each closed
+# website whose products to put back. Waits for approval in the `production`
+# environment, then runs `php artisan websites:stranded-products --apply` on
+# the server for exactly those: what each had on sale goes to the website the
+# partner runs in its place now, on sale where it may be. CHANGES DATA: only
+# adds products; nothing is changed or removed on either website. Run
+# `websites-stranded-products` first and read what it says. Running it again
+# adds nothing twice. The run fails if anything named was left undone.
+on:
+  workflow_dispatch:
+    inputs:
+      websites:
+        description: Closed website ids whose products to put back, separated by spaces
+        required: true
+      to:
+        description: Only with one closed website, where the report says "not clear" - the open website to put them on
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+
+    steps:
+      - name: Put back what the named closed websites had on sale
+        env:
+          WEBSITES: ${{ inputs.websites }}
+          TO: ${{ inputs.to }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Website ids only: nothing else reaches the server's shell.
+          options=''
+          for website in $WEBSITES; do
+            case "$website" in
+              *[!A-Z0-9]*) echo "Not a website id: $website"; exit 1 ;;
+            esac
+            options="$options --closed=$website"
+          done
+          if [ -n "$TO" ]; then
+            case "$TO" in
+              *[!A-Z0-9]*) echo "Not a website id: $TO"; exit 1 ;;
+            esac
+            options="$options --to=$TO"
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan websites:stranded-products --apply$options --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

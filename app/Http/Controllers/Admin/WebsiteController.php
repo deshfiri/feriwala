@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\ReturnsToWebsitePart;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Models\Order;
 use App\Domain\Website\Actions\FreeAddressOfClosedWebsites;
@@ -21,6 +22,7 @@ use App\Domain\Website\Models\WebsiteCredential;
 use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteHosting;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
+use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Domain\Website\RequestedAddress;
 use App\Domain\Website\StorefrontEnvironmentBlock;
@@ -57,6 +59,8 @@ use Inertia\Response;
  */
 class WebsiteController extends Controller
 {
+    use ReturnsToWebsitePart;
+
     /** Staff must say why, at least this fully. */
     protected const MINIMUM_REASON = 10;
 
@@ -67,21 +71,30 @@ class WebsiteController extends Controller
         protected WebsiteOverview $overview,
     ) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, WebsiteConnectionStatus $connections): Response
     {
         Gate::authorize('viewAny', Website::class);
 
+        $connection = $request->string('connection')->toString();
         $filters = [
             'search' => $request->string('search')->toString() ?: null,
             'status' => $request->string('status')->toString() ?: null,
+            // How the store's connection stands (2026-12-18): the ones that
+            // need a person are one choice away.
+            'connection' => in_array($connection, WebsiteConnectionStatus::STATUSES, true) ? $connection : null,
         ];
 
         $websites = $this->overview->paginate($filters);
 
         return Inertia::render('admin/websites/index', [
             // The whole paginator, so the table has its range and page size.
-            'websites' => $websites->through(fn (Website $website) => $this->overview->summary($website)),
+            'websites' => $websites->through(fn (Website $website) => [
+                ...$this->overview->summary($website),
+                'connection' => $connections->of($website),
+                'last_heard_at' => $website->lastHeardFrom()?->toIso8601String(),
+            ]),
             'filters' => $filters,
+            'connections' => $connections->counts(),
             'can' => ['provision' => $request->user()?->can('provision', Website::class) ?? false],
             'statuses' => array_map(fn (WebsiteStatus $status) => [
                 'value' => $status->value,
@@ -190,7 +203,7 @@ class WebsiteController extends Controller
         return to_route('admin.websites.index');
     }
 
-    public function show(Request $request, Website $website): Response
+    public function show(Request $request, Website $website, WebsiteConnectionStatus $connections): Response
     {
         /*
          * `viewAny`, not `view`. The website policy's `view` is true for the
@@ -206,6 +219,9 @@ class WebsiteController extends Controller
 
         return Inertia::render('admin/websites/show', [
             'website' => $this->overview->detail($website, forStaff: true),
+            // How its connection stands, and how the shop is doing (2026-12-18).
+            'connection' => $connections->of($website),
+            'figures' => $request->route('section') === null ? $this->overview->figures($website) : null,
             'can' => [
                 'administer' => $request->user()?->can('administer', $website) ?? false,
                 'manage_integration' => $managesIntegration,
@@ -338,7 +354,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.status_changed')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -368,7 +384,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.image_saved')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     public function destroyImage(
@@ -383,7 +399,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.image_removed')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -419,7 +435,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.domain_recorded')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -445,7 +461,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.hosting_recorded')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -485,7 +501,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.details_saved')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -515,7 +531,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.domain_updated')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -543,7 +559,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.hosting_updated')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -565,7 +581,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.domain_verification_issued')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -581,7 +597,7 @@ class WebsiteController extends Controller
             ? ['type' => 'success', 'message' => __('website.flash.domain_verified')]
             : ['type' => 'error', 'message' => __('website.flash.domain_not_verified')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -595,7 +611,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.domain_activated')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
@@ -613,7 +629,7 @@ class WebsiteController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.domain_suspended')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**
