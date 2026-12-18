@@ -45,7 +45,9 @@ return [
             'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',
         ],
 
-        'announcement.published' => ['title' => 'Update from Banij'],
+        'announcement.published' => ['title' => 'Announcement from Banij'],
+        'notice.published' => ['title' => 'Important notice from Banij'],
+        'notification.published' => ['title' => 'Notification from Banij'],
         'support.ticket.opened' => ['title' => 'New support ticket', 'description' => 'A partner opened a ticket for your team.'],
         'support.ticket.received' => ['title' => 'Support ticket received', 'description' => 'We have your ticket and will reply here.'],
         'support.ticket.partner_replied' => ['title' => 'Partner replied', 'description' => 'There is a new reply on a support ticket.'],

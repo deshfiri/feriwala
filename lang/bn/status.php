@@ -6,6 +6,18 @@ return [
         'sub_dhaka' => 'সাব-ঢাকা',
         'outside_dhaka' => 'ঢাকার বাইরে',
     ],
+    'announcement' => [
+        'draft' => 'খসড়া',
+        'scheduled' => 'সময় ঠিক করা',
+        'sending' => 'পাঠানো হচ্ছে',
+        'sent' => 'পাঠানো হয়েছে',
+        'archived' => 'আর্কাইভ',
+    ],
+    'announcement_kind' => [
+        'announcement' => 'ঘোষণা',
+        'notice' => 'গুরুত্বপূর্ণ নোটিশ',
+        'general' => 'সাধারণ নোটিফিকেশন',
+    ],
     'account' => [
         'registered' => 'নিবন্ধিত',
         'mobile_verification_pending' => 'মোবাইল যাচাইয়ের অপেক্ষায়',
