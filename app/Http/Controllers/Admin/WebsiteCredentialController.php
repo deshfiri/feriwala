@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\ReturnsToWebsitePart;
 use App\Domain\Website\Actions\ManageWebsiteCredentials;
 use App\Domain\Website\Data\IssuedCredential;
 use App\Domain\Website\Enums\CredentialScope;
@@ -37,6 +38,8 @@ use Inertia\Inertia;
  */
 class WebsiteCredentialController extends Controller
 {
+    use ReturnsToWebsitePart;
+
     public function __construct(
         protected ManageWebsiteCredentials $credentials,
     ) {}
@@ -90,7 +93,7 @@ class WebsiteCredentialController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.credential_revoked')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**

@@ -90,7 +90,7 @@ return [
         'nothing_kept' => 'The customer kept nothing, so nothing was sold.',
         'cost_unproven' => 'A product cost cannot be proven.',
         'negative_profit' => 'The profit is below zero.',
-        'wholesale_shortfall' => 'Sold for less than the wholesale price. The difference is owed to Banij.',
+        'wholesale_shortfall' => 'Sold at a loss. The difference is owed to Banij.',
         'cod_shortfall' => 'Less cash was collected than the order cost. The difference is owed to Banij.',
         'zero_profit' => 'The profit is exactly zero.',
         'already_credited' => 'Already credited by the earlier per-line settlement.',

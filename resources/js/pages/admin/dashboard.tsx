@@ -388,6 +388,13 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
             icon: Wallet,
             tone: 'danger',
         },
+        // What partners owe Banij and have not paid (owner, 2026-12-18).
+        kpis.wallet?.owed_by_partners && {
+            key: 'owed_by_partners',
+            metric: kpis.wallet.owed_by_partners,
+            icon: HandCoins,
+            tone: 'danger',
+        },
     ]);
 
     if (primary.length === 0 && secondary.length === 0) {

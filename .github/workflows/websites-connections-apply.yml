@@ -1,0 +1,56 @@
+name: websites-connections-apply
+
+# Actions → websites-connections-apply → Run workflow, naming each website to
+# switch back on. Waits for approval in the `production` environment, then runs
+# `php artisan websites:connections --apply` on the server for exactly those
+# websites: each one an ended domain or hosting term took offline is switched
+# back on and flagged as waiting on its renewal. A copy of each website's state
+# is written on the server first. CHANGES DATA: only the websites' status.
+# Run `websites-connections` first and read what it says. A website not offline
+# because of an ended term is left as it was; running it again changes nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      websites:
+        description: Website ids to switch back on, separated by spaces
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Switch the named websites back on
+        env:
+          WEBSITES: ${{ inputs.websites }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Website ids only: nothing else reaches the server's shell.
+          options=''
+          for website in $WEBSITES; do
+            case "$website" in
+              *[!A-Z0-9]*) echo "Not a website id: $website"; exit 1 ;;
+            esac
+            options="$options --website=$website"
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan websites:connections --apply$options --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\ReturnsToWebsitePart;
 use App\Domain\Website\Actions\ConnectStore;
 use App\Domain\Website\Data\ConnectedStore;
 use App\Domain\Website\Exceptions\WebsiteRefused;
@@ -26,6 +27,8 @@ use Inertia\Inertia;
  */
 class WebsiteConnectionController extends Controller
 {
+    use ReturnsToWebsitePart;
+
     public function __construct(
         protected ConnectStore $connect,
     ) {}
@@ -120,7 +123,7 @@ class WebsiteConnectionController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.connect.disconnected')]);
 
-        return to_route('admin.websites.show', $website->public_id);
+        return $this->toPart($request, $website);
     }
 
     /**

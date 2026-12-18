@@ -48,7 +48,7 @@ class SelectProductForWebsite
     /**
      * @throws WebsiteRefused
      */
-    public function handle(Website $website, Product $product, User $actor): WebsiteProduct
+    public function handle(Website $website, Product $product, ?User $actor): WebsiteProduct
     {
         if ($website->status->isTerminal()) {
             throw WebsiteRefused::notEditable();
@@ -87,7 +87,7 @@ class SelectProductForWebsite
                 // partner may change it within the bounds; nothing is on sale
                 // until they publish it.
                 'price' => $terms->suggested,
-                'created_by' => $actor->id,
+                'created_by' => $actor?->id,
             ]));
         } catch (UniqueConstraintViolationException) {
             // Choosing it twice is the same choice.
@@ -96,7 +96,8 @@ class SelectProductForWebsite
 
         $this->audit->handle(new AuditEntry(
             action: 'website.product_selected',
-            actorId: $actor->id,
+            actorId: $actor?->id,
+            actorType: $actor === null ? 'system' : 'user',
             auditableType: WebsiteProduct::class,
             auditableId: $selection->id,
             after: ['website_id' => $website->id, 'product_id' => $product->id],

@@ -11,6 +11,7 @@ import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
 import { create as kycCreate } from '@/routes/kyc';
 import type {
@@ -44,6 +45,8 @@ type Props = {
         kind: 'verify_again' | 'sent_back';
         deadline_at: string | null;
     } | null;
+    /** What the business owes Banij and has not paid; null when nothing is. */
+    owed?: { amount: Money; url: string } | null;
 };
 
 /**
@@ -67,6 +70,7 @@ export default function Dashboard({
     lists,
     learning,
     kycRequest = null,
+    owed = null,
 }: Props) {
     const { t, locale } = useTranslation();
 
@@ -106,6 +110,28 @@ export default function Dashboard({
                                   }),
                               })
                             : t('dashboard.kyc_request.help')}
+                    </Notice>
+                )}
+
+                {/* Owed to Banij (losses on sales, unpaid charges): said while any
+                    is owed, with the way to pay it. */}
+                {owed && (
+                    <Notice
+                        tone="warning"
+                        title={t('dashboard.owed.title', {
+                            amount: owed.amount.formatted,
+                        })}
+                        action={
+                            <Button asChild size="sm">
+                                <Link href={owed.url}>
+                                    {t('dashboard.owed.pay')}
+                                    <ArrowRight aria-hidden="true" />
+                                </Link>
+                            </Button>
+                        }
+                        data-test="dashboard-owed"
+                    >
+                        {t('dashboard.owed.help')}
                     </Notice>
                 )}
 

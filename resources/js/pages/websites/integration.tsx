@@ -1,4 +1,4 @@
-import { Form, Head, router } from '@inertiajs/react';
+import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';
 import FoldCard from '@/components/fold-card';
@@ -14,8 +14,14 @@ import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import AdminWebsiteIntegrationController from '@/actions/App/Http/Controllers/Admin/WebsiteIntegrationController';
 import WebsiteIntegrationController from '@/actions/App/Http/Controllers/Erp/WebsiteIntegrationController';
+import WebsiteConnectionCard, {
+    type WebsiteConnectionState,
+} from '@/components/website-connection-card';
 import { websiteHealthTone } from '@/lib/website';
+import { adminUrl } from '@/lib/website-sections';
+import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { go as manageWebsiteGo } from '@/routes/websites';
 import type { Paginator } from '@/types';
 import type { WebsiteDetail } from '@/types/website';
@@ -57,8 +63,14 @@ export type FailureRow = {
 };
 
 type Props = {
+    /** Which side's routes it is on: staff see the same page (D83). */
+    scope?: 'partner' | 'admin';
     website: WebsiteDetail;
-    credentials: CredentialRow[];
+    /** Staff only: how the connection stands, in one word and a sentence. */
+    connection?: WebsiteConnectionState;
+    can?: { manage_integration: boolean };
+    /** Null for staff who may not manage the store's keys: not shown to them. */
+    credentials: CredentialRow[] | null;
     recent_calls: ApiCallRow[];
     api_base: string;
     webhook?: WebhookRow | null;
@@ -116,6 +128,9 @@ const deliveryTones: Record<string, 'success' | 'warning' | 'danger' | 'info'> =
  * stay here.
  */
 export default function WebsiteIntegration({
+    scope = 'partner',
+    connection,
+    can,
     website,
     credentials,
     recent_calls: recentCalls,
@@ -129,18 +144,82 @@ export default function WebsiteIntegration({
         value
             ? new Date(value).toLocaleString(locale)
             : t('website.integration.never');
+    const admin = scope === 'admin';
+    const api = admin
+        ? AdminWebsiteIntegrationController
+        : WebsiteIntegrationController;
+
+    if (admin) {
+        setLayoutProps({
+            breadcrumbs: [
+                { title: 'nav.partner_websites', href: adminWebsitesIndex() },
+            ],
+        });
+    }
 
     return (
         <>
             <Head title={t('website.menu.integration')} />
 
-            <WebsiteWorkspace website={website} current="integration">
+            <WebsiteWorkspace
+                website={website}
+                scope={scope}
+                current="integration"
+            >
                 <PageHeader
                     title={t('website.menu.integration')}
-                    description={t('website.pages.integration')}
+                    description={t(
+                        admin
+                            ? 'website.connection.page'
+                            : 'website.pages.integration',
+                    )}
+                    actions={
+                        admin && can?.manage_integration ? (
+                            <Button size="sm" variant="outline" asChild>
+                                <Link href={adminUrl(website.id, 'setup')}>
+                                    {t('website.connection.setup')}
+                                </Link>
+                            </Button>
+                        ) : undefined
+                    }
                 />
 
-                <div className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-4 sm:p-5">
+                {admin && (
+                    <Form
+                        {...AdminWebsiteIntegrationController.testWebhook.form(
+                            website.id,
+                        )}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <Button
+                                type="submit"
+                                size="sm"
+                                variant="outline"
+                                disabled={processing}
+                                data-test="send-webhook-test"
+                            >
+                                {processing && <Spinner />}
+                                {t('website.connection.test.send')}
+                            </Button>
+                        )}
+                    </Form>
+                )}
+
+                {admin && connection && (
+                    <WebsiteConnectionCard
+                        connection={connection}
+                        lastHeardAt={website.connection.last_heard_at ?? null}
+                        lastDeliveryAt={
+                            website.connection.last_delivery_at ?? null
+                        }
+                    />
+                )}
+
+                <div
+                    hidden={admin}
+                    className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-4 sm:p-5"
+                >
                     <StatusPill
                         tone={websiteHealthTone(website.connection.health)}
                         label={website.connection.health_label}
@@ -151,20 +230,26 @@ export default function WebsiteIntegration({
                     </span>
                 </div>
 
-                <FoldCard
-                    title={t('website.integration.credentials')}
-                    description={t('website.integration.managed_by_admin')}
-                >
-                    <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
-                        {apiBase}
-                    </p>
-                    <WebsiteCredentialList
-                        credentials={credentials}
-                        emptyHelp={t(
-                            'website.integration.no_credentials_owner',
+                {credentials !== null && (
+                    <FoldCard
+                        title={t('website.integration.credentials')}
+                        description={t(
+                            admin
+                                ? 'website.connection.credentials_hint'
+                                : 'website.integration.managed_by_admin',
                         )}
-                    />
-                </FoldCard>
+                    >
+                        <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
+                            {apiBase}
+                        </p>
+                        <WebsiteCredentialList
+                            credentials={credentials}
+                            emptyHelp={t(
+                                'website.integration.no_credentials_owner',
+                            )}
+                        />
+                    </FoldCard>
+                )}
 
                 <FoldCard
                     open={webhook !== null}
@@ -175,14 +260,16 @@ export default function WebsiteIntegration({
                         <WebsiteWebhookSummary webhook={webhook} />
 
                         <p className="text-muted-foreground text-xs">
-                            {t('website.integration.webhook_managed_by_admin')}
+                            {t(
+                                admin
+                                    ? 'website.connection.webhook_hint'
+                                    : 'website.integration.webhook_managed_by_admin',
+                            )}
                         </p>
 
                         {webhook && (
                             <Form
-                                {...WebsiteIntegrationController.syncNow.form(
-                                    website.id,
-                                )}
+                                {...api.syncNow.form(website.id)}
                                 options={{ preserveScroll: true }}
                             >
                                 {({ processing, errors }) => (
@@ -244,13 +331,10 @@ export default function WebsiteIntegration({
 
                                         {failure.event_id && (
                                             <Form
-                                                {...WebsiteIntegrationController.retryDelivery.form(
-                                                    {
-                                                        website: website.id,
-                                                        delivery:
-                                                            failure.event_id,
-                                                    },
-                                                )}
+                                                {...api.retryDelivery.form({
+                                                    website: website.id,
+                                                    delivery: failure.event_id,
+                                                })}
                                                 options={{
                                                     preserveScroll: true,
                                                 }}

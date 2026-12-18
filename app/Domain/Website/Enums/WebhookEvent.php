@@ -73,4 +73,33 @@ enum WebhookEvent: string
             self::ProductPriceChanged,
         ], true);
     }
+
+    /**
+     * Whether a storefront that takes a website event has what this one would
+     * have told it (2026-12-18). On any website event it drops the site,
+     * delivery areas and catalogue it has cached and reads them again, so one
+     * makes good a missed product, stock, category or website event. An order,
+     * payment, delivery or return event is not: it has to arrive itself.
+     */
+    public function refreshedByTheWebsite(): bool
+    {
+        return $this->concernsProduct() || in_array($this, [
+            self::InventoryUpdated,
+            self::InventoryOutOfStock,
+            self::CategoryUpdated,
+            self::WebsiteSuspended,
+            self::WebsiteRestored,
+            self::WebsiteUpdated,
+        ], true);
+    }
+
+    /**
+     * Whether this is news about an order or its money (an order's status, its
+     * cash on delivery, its payment, shipment, return or refund), which a
+     * storefront may read back from Banij, rather than about the catalogue.
+     */
+    public function concernsAnOrder(): bool
+    {
+        return ! $this->refreshedByTheWebsite();
+    }
 }
