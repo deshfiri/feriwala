@@ -1,6 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
 import { Eye, ShoppingBag } from 'lucide-react';
-import { useState } from 'react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
@@ -12,6 +11,7 @@ import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlView } from '@/hooks/use-url-view';
 import { show as showCustomerHistory } from '@/routes/orders/customer-history';
 import { orderPaymentTone } from '@/lib/website-order';
 import { go as manageWebsiteGo } from '@/routes/websites';
@@ -46,8 +46,8 @@ export default function WebsiteOrders({
     statuses,
 }: Props) {
     const { t, locale } = useTranslation();
-    // The order open in the "View" drawer beside the list.
-    const [viewing, setViewing] = useState<string | null>(null);
+    // The order open in the "View" drawer beside the list, kept for Back.
+    const [viewing, setViewing] = useUrlView();
     const { setFilter } = useTableQuery({ only: ['orders', 'filters'] });
 
     const when = (value: string) => new Date(value).toLocaleString(locale);

@@ -3334,3 +3334,15 @@ Owner decisions (2026-12-18): a store fetches its webhook secret from Banij over
 - **Judged when its 24 hours ended**, as before. A sale whose price at that moment was never kept (delivered before D72) is judged on the wholesale price its profit was last worked out on, else the one frozen on its line when it was placed. The report run shows every amount before anything is charged.
 - **Still with a person**, because they are not a sale at a loss: a loss only a wholesale price raised after the 24 hours made, a parcel partly kept while nobody has recorded how many units were (D74), and an order an earlier per-line settlement already credited.
 - **The ones already waiting** are charged by `storefront-profit:charge-losses --apply` (a dry-run report without `--apply`), run on the live server through the `storefront-profit-charge-losses` workflows.
+
+## D87 — Notifications for partners and for vendors, written, scheduled and archived (2026-12-18)
+
+The Project Owner asked that Admin → Partner updates become **Notifications**, with **Partner Notifications** and **Vendor Notifications** under it, where admins create, edit, publish and manage announcements, important notices and general notifications for each side on its own.
+
+- **Two lists, one design.** Each side has its own list (ten a page, drafts and scheduled ones first, search by subject or SMS text, filter by status and kind), its own form and its own details page. A notification belongs to the side it was written for: it is never shown, changed or sent through the other side's pages. The old Partner updates address leads to Partner Notifications.
+- **Kind is a label only** (Project Owner: "same delivery, just a label"). An announcement, an important notice and a general notification all go by the channels chosen — email, SMS (verified Bangladeshi mobiles only) and the notification bell. The kind names the bell's line ("Important notice from Banij") and heads the email.
+- **Who it goes to.** Partners: all, activated, still signing up, or picked by hand. Vendors: all active-or-applying, active (approved), still applying, or picked by hand. Rejected, suspended and closed vendors are never in "all".
+- **Draft, schedule, publish** (Project Owner: "also allow scheduling"). A draft may be unfinished and changed at will. A scheduled one goes out by itself at its time, checked every minute; until then it can still be changed, moved back to a draft or published at once. Publishing needs the wording for every channel chosen, and asks first. Once it has gone out it cannot be changed.
+- **Archive.** A sent notification can be archived: it leaves every bell it reached. Emails and SMS already sent stay sent. Only a draft or a scheduled one can be deleted.
+- **What it reports.** The details page shows each channel's sent, skipped and failed counts, and lists who was not reached and why, ten a page.
+- Partner updates sent before this keep their history as partner announcements. Reading needs `notification.view`; writing, publishing and archiving need `notification.create`.

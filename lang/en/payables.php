@@ -110,7 +110,7 @@ return [
     ],
 
     'pay_now' => 'Pay now',
-    'owed_label' => 'Owed to Banij',
+    'owed_label' => 'Amount due',
 
     'errors' => [
         'nothing_owed' => 'Nothing is owed any more.',

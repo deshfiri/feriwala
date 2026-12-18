@@ -1,7 +1,8 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { Eye, PenLine, Plus, Send, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import ContentLibraryController from '@/actions/App/Http/Controllers/Admin/ContentLibraryController';
+import BackLink from '@/components/back-link';
 import BlockEditor from '@/components/content-library/block-editor';
 import BlockView from '@/components/content-library/block-view';
 import FormField from '@/components/forms/form-field';
@@ -235,9 +236,9 @@ export default function ContentLibraryForm({ item, limits, can }: Props) {
                     actions={
                         wide ? (
                             <Button variant="ghost" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     {t('content_library.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         ) : undefined
                     }

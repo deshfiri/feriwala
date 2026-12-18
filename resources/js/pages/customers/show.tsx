@@ -7,6 +7,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/customers';
 import type { BusinessCustomerDetail } from '@/types/stores';
@@ -160,41 +161,53 @@ export default function CustomerShow({ customer }: Props) {
                                 {t('orders.customers.no_orders')}
                             </p>
                         ) : (
-                            <ul className="divide-y">
-                                {customer.orders.map((order) => (
-                                    <li
-                                        key={order.id}
-                                        className="flex flex-wrap items-center justify-between gap-2 py-2"
-                                    >
-                                        <div className="min-w-0 text-sm">
-                                            <Link
-                                                href={order.href}
-                                                className="font-medium break-all underline-offset-4 hover:underline"
+                            <PagedList
+                                items={customer.orders}
+                                pageKey="orders_page"
+                                bleed
+                            >
+                                {(rows) => (
+                                    <ul className="divide-y">
+                                        {rows.map((order) => (
+                                            <li
+                                                key={order.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 py-2"
                                             >
-                                                {order.number}
-                                            </Link>
-                                            <div className="text-muted-foreground text-xs">
-                                                {new Date(
-                                                    order.placed_at,
-                                                ).toLocaleString(locale)}
-                                            </div>
-                                        </div>
-                                        {/* On a phone, a line of its own:
+                                                <div className="min-w-0 text-sm">
+                                                    <Link
+                                                        href={order.href}
+                                                        className="font-medium break-all underline-offset-4 hover:underline"
+                                                    >
+                                                        {order.number}
+                                                    </Link>
+                                                    <div className="text-muted-foreground text-xs">
+                                                        {new Date(
+                                                            order.placed_at,
+                                                        ).toLocaleString(
+                                                            locale,
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                {/* On a phone, a line of its own:
                                             the status, and the amount at
                                             the end. */}
-                                        <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                                            <StatusPill
-                                                tone={order.status_tone}
-                                                label={order.status_label}
-                                            />
-                                            <MoneyAmount
-                                                amount={order.total}
-                                                direction="neutral"
-                                            />
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
+                                                <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
+                                                    <StatusPill
+                                                        tone={order.status_tone}
+                                                        label={
+                                                            order.status_label
+                                                        }
+                                                    />
+                                                    <MoneyAmount
+                                                        amount={order.total}
+                                                        direction="neutral"
+                                                    />
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </div>

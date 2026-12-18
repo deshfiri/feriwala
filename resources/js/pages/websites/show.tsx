@@ -16,6 +16,7 @@ import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import WebsiteController from '@/actions/App/Http/Controllers/Erp/WebsiteController';
 import { websiteChargeTone, websiteStatusTone } from '@/lib/website';
@@ -338,39 +339,45 @@ export default function WebsiteShow({
                                     {t('website.show.no_history')}
                                 </p>
                             ) : (
-                                <ol className="space-y-3">
-                                    {[...website.history]
-                                        .reverse()
-                                        .map((entry) => (
-                                            <li
-                                                key={entry.id}
-                                                className="space-y-1"
-                                            >
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <StatusPill
-                                                        tone={websiteStatusTone(
-                                                            entry.new_status,
-                                                        )}
-                                                        label={
-                                                            entry.new_status_label
-                                                        }
-                                                    />
-                                                    <span className="text-muted-foreground text-xs">
-                                                        {new Date(
-                                                            entry.changed_at,
-                                                        ).toLocaleString(
-                                                            locale,
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                {entry.note && (
-                                                    <p className="text-sm">
-                                                        {entry.note}
-                                                    </p>
-                                                )}
-                                            </li>
-                                        ))}
-                                </ol>
+                                <PagedList
+                                    items={[...website.history].reverse()}
+                                    pageKey="history_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <ol className="space-y-3">
+                                            {rows.map((entry) => (
+                                                <li
+                                                    key={entry.id}
+                                                    className="space-y-1"
+                                                >
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <StatusPill
+                                                            tone={websiteStatusTone(
+                                                                entry.new_status,
+                                                            )}
+                                                            label={
+                                                                entry.new_status_label
+                                                            }
+                                                        />
+                                                        <span className="text-muted-foreground text-xs">
+                                                            {new Date(
+                                                                entry.changed_at,
+                                                            ).toLocaleString(
+                                                                locale,
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    {entry.note && (
+                                                        <p className="text-sm">
+                                                            {entry.note}
+                                                        </p>
+                                                    )}
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    )}
+                                </PagedList>
                             )}
                         </SectionCard>
                     </>

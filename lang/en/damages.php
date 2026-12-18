@@ -46,7 +46,7 @@ return [
     'delivery_help' => 'We will deliver the damaged item to one of your saved addresses. You pay the delivery charge from your wallet.',
     'units_to_send' => 'Units to send',
     'charge_is_the_servers' => 'This charge is worked out by Banij. It cannot be changed here.',
-    'wallet_too_low' => 'Your wallet balance does not cover this charge. Top up your wallet first.',
+    'wallet_too_low' => 'Your wallet balance does not cover this charge. Add money to your wallet first.',
     'deliver_to' => 'Deliver to',
     'no_address' => 'You have no active saved address.',
     'add_address' => 'Add an address',

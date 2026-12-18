@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 
 export type ContactChannelState = {
     verified: boolean;
@@ -525,61 +526,67 @@ function VerificationHistory({
                     {t('contact_verification.admin.history_empty')}
                 </p>
             ) : (
-                <ul className="space-y-2 text-xs">
-                    {entries.map((entry) => (
-                        <li
-                            key={entry.id}
-                            className="border-border flex flex-wrap gap-x-2 gap-y-0.5 border-l-2 pl-2"
-                        >
-                            <span className="font-medium">
-                                {t(
-                                    `contact_verification.channels.${entry.channel}`,
-                                )}
-                                {' · '}
-                                {entry.event_label}
-                            </span>
-                            {entry.method_label && (
-                                <span className="text-muted-foreground">
-                                    {entry.method_label}
-                                    {entry.check_method_label
-                                        ? ` (${entry.check_method_label})`
-                                        : ''}
-                                </span>
-                            )}
-                            {entry.contact && (
-                                <span className="text-muted-foreground font-mono">
-                                    {entry.contact}
-                                </span>
-                            )}
-                            <span className="text-muted-foreground">
-                                {new Date(entry.at).toLocaleString(locale)}
-                                {entry.actor
-                                    ? ` · ${t('contact_verification.admin.by')} ${entry.actor}`
-                                    : ''}
-                            </span>
-                            {(entry.reason || entry.remarks) && (
-                                <span className="text-muted-foreground w-full">
-                                    {[entry.reason, entry.remarks]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </span>
-                            )}
-                            {entry.has_evidence && evidenceUrl && (
-                                <a
-                                    href={evidenceUrl(entry.id)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-primary underline"
+                <PagedList items={entries} pageKey="verification_page" bleed>
+                    {(rows) => (
+                        <ul className="space-y-2 text-xs">
+                            {rows.map((entry) => (
+                                <li
+                                    key={entry.id}
+                                    className="border-border flex flex-wrap gap-x-2 gap-y-0.5 border-l-2 pl-2"
                                 >
-                                    {entry.evidence_name ??
-                                        t(
-                                            'contact_verification.admin.evidence',
+                                    <span className="font-medium">
+                                        {t(
+                                            `contact_verification.channels.${entry.channel}`,
                                         )}
-                                </a>
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                                        {' · '}
+                                        {entry.event_label}
+                                    </span>
+                                    {entry.method_label && (
+                                        <span className="text-muted-foreground">
+                                            {entry.method_label}
+                                            {entry.check_method_label
+                                                ? ` (${entry.check_method_label})`
+                                                : ''}
+                                        </span>
+                                    )}
+                                    {entry.contact && (
+                                        <span className="text-muted-foreground font-mono">
+                                            {entry.contact}
+                                        </span>
+                                    )}
+                                    <span className="text-muted-foreground">
+                                        {new Date(entry.at).toLocaleString(
+                                            locale,
+                                        )}
+                                        {entry.actor
+                                            ? ` · ${t('contact_verification.admin.by')} ${entry.actor}`
+                                            : ''}
+                                    </span>
+                                    {(entry.reason || entry.remarks) && (
+                                        <span className="text-muted-foreground w-full">
+                                            {[entry.reason, entry.remarks]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
+                                    )}
+                                    {entry.has_evidence && evidenceUrl && (
+                                        <a
+                                            href={evidenceUrl(entry.id)}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="text-primary underline"
+                                        >
+                                            {entry.evidence_name ??
+                                                t(
+                                                    'contact_verification.admin.evidence',
+                                                )}
+                                        </a>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </PagedList>
             )}
         </div>
     );

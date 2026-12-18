@@ -3,7 +3,7 @@
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\CompanyProfileController;
 use App\Http\Controllers\Admin\CourierSettingsController;
-use App\Http\Controllers\Admin\PartnerAnnouncementController;
+use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\SmsController;
 use App\Http\Controllers\Admin\SteadfastSettingsController;
 use App\Http\Controllers\Admin\SystemHealthController;
@@ -31,15 +31,27 @@ Route::put('sms/events', [SmsController::class, 'toggleEvent'])->name('sms.event
 // What one website SMS costs its owner, and Banij's SMTP server (D42).
 Route::put('sms/website-price', [SmsController::class, 'updateWebsitePrice'])->name('sms.website-price.update');
 /*
- * Updates Banij sends its partners by email, SMS and the bell (Admin →
- * Partner updates). Reading needs notification.view; sending needs
- * notification.create.
+ * Admin → Notifications: what Banij tells its partners and its vendors, each
+ * list on its own (`partners` or `vendors`). Reading needs notification.view;
+ * writing, publishing and archiving need notification.create. The old
+ * Partner updates address leads to Partner Notifications.
  */
-Route::get('partner-updates', [PartnerAnnouncementController::class, 'index'])->name('partner-updates.index');
-Route::get('partner-updates/partners', [PartnerAnnouncementController::class, 'partners'])->name('partner-updates.partners');
-Route::post('partner-updates', [PartnerAnnouncementController::class, 'store'])
-    ->middleware('throttle:10,1')
-    ->name('partner-updates.store');
+Route::get('partner-updates', [NotificationController::class, 'legacy'])->name('partner-updates.index');
+Route::prefix('notifications/{panel}')
+    ->whereIn('panel', ['partners', 'vendors'])
+    ->name('notifications.')
+    ->group(function (): void {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::get('create', [NotificationController::class, 'create'])->name('create');
+        Route::get('recipients', [NotificationController::class, 'recipients'])->name('recipients');
+        Route::post('/', [NotificationController::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::get('{announcement}', [NotificationController::class, 'show'])->name('show');
+        Route::get('{announcement}/edit', [NotificationController::class, 'edit'])->name('edit');
+        Route::put('{announcement}', [NotificationController::class, 'update'])->middleware('throttle:20,1')->name('update');
+        Route::post('{announcement}/publish', [NotificationController::class, 'publish'])->middleware('throttle:10,1')->name('publish');
+        Route::post('{announcement}/archive', [NotificationController::class, 'archive'])->name('archive');
+        Route::delete('{announcement}', [NotificationController::class, 'destroy'])->name('destroy');
+    });
 
 Route::put('sms/mail', [SmsController::class, 'updateMail'])->name('sms.mail.update');
 Route::post('sms/mail/test', [SmsController::class, 'testMail'])->middleware('throttle:6,1')->name('sms.mail.test');

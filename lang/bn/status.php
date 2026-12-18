@@ -6,6 +6,18 @@ return [
         'sub_dhaka' => 'সাব-ঢাকা',
         'outside_dhaka' => 'ঢাকার বাইরে',
     ],
+    'announcement' => [
+        'draft' => 'খসড়া',
+        'scheduled' => 'সময় ঠিক করা',
+        'sending' => 'পাঠানো হচ্ছে',
+        'sent' => 'পাঠানো হয়েছে',
+        'archived' => 'আর্কাইভ',
+    ],
+    'announcement_kind' => [
+        'announcement' => 'ঘোষণা',
+        'notice' => 'গুরুত্বপূর্ণ নোটিশ',
+        'general' => 'সাধারণ নোটিফিকেশন',
+    ],
     'account' => [
         'registered' => 'নিবন্ধিত',
         'mobile_verification_pending' => 'মোবাইল যাচাইয়ের অপেক্ষায়',
@@ -24,7 +36,7 @@ return [
         'package_renewal_due' => 'প্যাকেজ নবায়ন বাকি',
         'package_expired' => 'প্যাকেজের মেয়াদ শেষ',
         'low_wallet_balance' => 'ওয়ালেটে কম ব্যালেন্স',
-        'wallet_topup_required' => 'ওয়ালেট রিচার্জ প্রয়োজন',
+        'wallet_topup_required' => 'ওয়ালেটে টাকা যোগ করুন',
         'temporarily_restricted' => 'সাময়িকভাবে সীমিত',
         'temporarily_disabled' => 'সাময়িকভাবে নিষ্ক্রিয়',
         'suspended' => 'স্থগিত',

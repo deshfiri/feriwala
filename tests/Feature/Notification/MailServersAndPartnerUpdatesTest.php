@@ -3,17 +3,19 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Notification\Enums\AnnouncementKind;
+use App\Domain\Notification\Enums\AnnouncementPanel;
 use App\Domain\Notification\Enums\MailServer;
 use App\Domain\Notification\Enums\WebsiteNotificationEvent;
-use App\Domain\Notification\Jobs\DeliverPartnerAnnouncement;
+use App\Domain\Notification\Jobs\DeliverAnnouncement;
 use App\Domain\Notification\MailSettings;
-use App\Domain\Notification\Models\PartnerAnnouncement;
-use App\Domain\Notification\Models\PartnerAnnouncementDelivery;
+use App\Domain\Notification\Models\Announcement;
+use App\Domain\Notification\Models\AnnouncementDelivery;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Settings\CompanyProfile;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Website\Models\Website;
-use App\Notifications\Announcements\PartnerUpdate;
+use App\Notifications\Announcements\AnnouncementMessage;
 use App\Notifications\Website\WebsiteOrderUpdate;
 use App\Support\Localization\Locale;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -24,7 +26,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * Two mail servers (Banij's own, and storefronts'), the two email designs
- * (Banij-branded, and each shop's own), and Admin → Partner updates.
+ * (Banij-branded, and each shop's own), and Admin → Notifications → Partner
+ * Notifications, which grew out of Partner updates.
  */
 
 beforeEach(function () {
@@ -147,7 +150,7 @@ describe('mail that actually goes out', function () {
                 ->where('mail_delivery.platform.delivers', false)
                 ->where('mail_delivery.storefront.delivers', false));
 
-        $this->actingAs($this->admin)->get(route('admin.partner-updates.index'))
+        $this->actingAs($this->admin)->get(route('admin.notifications.create', 'partners'))
             ->assertInertia(fn (Assert $page) => $page->where('email_delivery.delivers', false));
     });
 
@@ -217,8 +220,10 @@ describe('the Banij email design', function () {
             'email' => 'hello@banij.test',
         ], $this->admin);
 
-        $html = (string) (new PartnerUpdate(
+        $html = (string) (new AnnouncementMessage(
             announcementId: '01ANN',
+            panel: AnnouncementPanel::Partner,
+            kind: AnnouncementKind::Announcement,
             channel: 'mail',
             subject: 'New courier rates',
             body: "Rates change on Monday.\n\n<script>alert(1)</script>",
@@ -238,13 +243,15 @@ describe('the Banij email design', function () {
     });
 });
 
-describe('partner updates', function () {
-    it('sends an update by email, SMS and the bell, texting only Bangladeshi mobiles', function () {
+describe('partner notifications', function () {
+    it('publishes a notification by email, SMS and the bell, texting only Bangladeshi mobiles', function () {
         $local = partnerUpdatesAccount('+8801712345678');
         $abroad = partnerUpdatesAccount('+447700900123');
 
         $this->actingAs($this->admin)
-            ->post(route('admin.partner-updates.store'), [
+            ->post(route('admin.notifications.store', 'partners'), [
+                'intent' => 'publish',
+                'kind' => 'announcement',
                 'channels' => ['email', 'sms', 'bell'],
                 'audience' => 'selected',
                 'account_ids' => [$local->public_id, $abroad->public_id],
@@ -255,9 +262,9 @@ describe('partner updates', function () {
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
-        $announcement = PartnerAnnouncement::query()->sole();
-        $status = fn ($account, string $channel) => PartnerAnnouncementDelivery::query()
-            ->where('partner_announcement_id', $announcement->id)
+        $announcement = Announcement::query()->sole();
+        $status = fn ($account, string $channel) => AnnouncementDelivery::query()
+            ->where('announcement_id', $announcement->id)
             ->where('business_account_id', $account->id)
             ->where('channel', $channel)
             ->value('status');
@@ -272,14 +279,15 @@ describe('partner updates', function () {
             ->and($local->owner->notifications()->get()->filter(fn ($notification) => ($notification->data['event'] ?? null) === 'announcement.published')->count())->toBe(1);
     });
 
-    it('never sends the same partner the same update twice when a batch is retried', function () {
+    it('never sends the same partner the same notification twice when a batch is retried', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
-        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+        $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
+            'intent' => 'publish', 'kind' => 'general',
             'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Hello',
         ]);
 
-        (new DeliverPartnerAnnouncement(PartnerAnnouncement::query()->sole()->id, [$local->id]))->handle();
+        (new DeliverAnnouncement(Announcement::query()->sole()->id, [$local->id]))->handle();
 
         expect($local->owner->notifications()->count())->toBe(1);
     });
@@ -287,20 +295,22 @@ describe('partner updates', function () {
     it('keeps the editor\'s formatting but never its scripts', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
-        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+        $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
+            'intent' => 'publish', 'kind' => 'notice',
             'channels' => ['email'], 'audience' => 'selected', 'account_ids' => [$local->public_id],
             'email_subject' => 'Eid hours',
             'email_body' => '<h2>Eid hours</h2><p>We are <strong>closed</strong> on Monday.</p><script>alert(1)</script>',
         ])->assertSessionHasNoErrors();
 
-        $body = (string) PartnerAnnouncement::query()->sole()->email_body;
+        $body = (string) Announcement::query()->sole()->email_body;
 
         expect($body)->toContain('<strong>closed</strong>')->toContain('<h2>')->not->toContain('<script');
     });
 
     it('refuses an email that is only empty formatting', function () {
         $this->actingAs($this->admin)
-            ->post(route('admin.partner-updates.store'), [
+            ->post(route('admin.notifications.store', 'partners'), [
+                'intent' => 'publish', 'kind' => 'announcement',
                 'channels' => ['email'], 'audience' => 'all', 'email_subject' => 'Hello', 'email_body' => '<p><br></p>',
             ])
             ->assertSessionHasErrors('email_body');
@@ -308,35 +318,37 @@ describe('partner updates', function () {
 
     it('needs the wording for every channel chosen', function () {
         $this->actingAs($this->admin)
-            ->post(route('admin.partner-updates.store'), ['channels' => ['email', 'sms'], 'audience' => 'all'])
+            ->post(route('admin.notifications.store', 'partners'), ['intent' => 'publish', 'kind' => 'announcement', 'channels' => ['email', 'sms'], 'audience' => 'all'])
             ->assertSessionHasErrors(['email_subject', 'email_body', 'sms_body']);
 
-        expect(PartnerAnnouncement::query()->count())->toBe(0);
+        expect(Announcement::query()->count())->toBe(0);
     });
 
     it('refuses staff who may not send notifications', function () {
         $orders = testPlatformStaff(PlatformRole::OrderManager);
 
-        $this->actingAs($orders)->get(route('admin.partner-updates.index'))->assertForbidden();
-        $this->actingAs($orders)->post(route('admin.partner-updates.store'), [
-            'channels' => ['bell'], 'audience' => 'all', 'email_subject' => 'Hello',
+        $this->actingAs($orders)->get(route('admin.notifications.index', 'partners'))->assertForbidden();
+        $this->actingAs($orders)->post(route('admin.notifications.store', 'partners'), [
+            'intent' => 'publish', 'kind' => 'announcement', 'channels' => ['bell'], 'audience' => 'all', 'email_subject' => 'Hello',
         ])->assertForbidden();
     });
 
     it('lists what was sent and how it went', function () {
         $local = partnerUpdatesAccount('+8801712345678');
 
-        $this->actingAs($this->admin)->post(route('admin.partner-updates.store'), [
+        $this->actingAs($this->admin)->post(route('admin.notifications.store', 'partners'), [
+            'intent' => 'publish', 'kind' => 'announcement',
             'channels' => ['bell'], 'audience' => 'selected', 'account_ids' => [$local->public_id], 'email_subject' => 'Eid holiday hours',
         ]);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.partner-updates.index'))
+            ->get(route('admin.notifications.index', 'partners'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/partner-updates')
-                ->where('announcements.0.subject', 'Eid holiday hours')
-                ->where('announcements.0.results.bell.sent', 1)
-                ->where('can.send', true));
+                ->component('admin/notifications/index')
+                ->where('items.data.0.subject', 'Eid holiday hours')
+                ->where('items.data.0.status.value', 'sent')
+                ->where('items.data.0.results.bell.sent', 1)
+                ->where('can.write', true));
     });
 });

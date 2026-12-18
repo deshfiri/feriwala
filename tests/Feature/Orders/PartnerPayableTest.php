@@ -763,7 +763,7 @@ describe('the Partner screens', function () {
             ->where('payables.data.0.order.reference', $order->reference)
             ->where('payables.data.0.partner', null)
             // One "Pay now" for all of it: the wallet first, the rest online.
-            ->where('pay_url', route('wallet.owed.pay')));
+            ->where('pay.pay_url', route('wallet.owed.pay')));
 
         $this->get(route('wallet.payables.show', $payable->public_id))->assertInertia(fn (Assert $page) => $page
             ->component('wallet/payable')
@@ -773,6 +773,8 @@ describe('the Partner screens', function () {
             ->where('settle.url', route('wallet.payables.pay', $payable->public_id)));
 
         $this->get(route('wallet.show'))->assertInertia(fn (Assert $page) => $page->where('owed.payables.amount', '50.00'));
+        // Add money opens once a billing address is on file (else Settings first).
+        testBillingAddress($this->account);
         $this->get(route('wallet.top-up.create'))->assertInertia(fn (Assert $page) => $page->where('owed.top_up.amount', '50.00'));
     });
 

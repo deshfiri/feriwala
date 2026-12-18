@@ -6,6 +6,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { read, readOne } from '@/routes/supplier/notifications';
 
@@ -69,64 +70,76 @@ export default function SupplierNotifications({
                     />
                 ) : (
                     <SectionCard>
-                        <ul className="divide-border divide-y">
-                            {notifications.map((item) => (
-                                <li
-                                    key={item.id}
-                                    className="space-y-1 py-3 first:pt-0 last:pb-0"
-                                >
-                                    {/* On a phone the time goes under the
+                        <PagedList items={notifications} pageKey="page" bleed>
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((item) => (
+                                        <li
+                                            key={item.id}
+                                            className="space-y-1 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            {/* On a phone the time goes under the
                                         title instead of wrapping beside it. */}
-                                    <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
-                                        <span
-                                            className={
-                                                item.read
-                                                    ? 'text-sm'
-                                                    : 'text-sm font-semibold'
-                                            }
-                                        >
-                                            {item.title}
-                                        </span>
-                                        <span className="text-muted-foreground text-xs">
-                                            {new Date(
-                                                item.created_at,
-                                            ).toLocaleString(locale)}
-                                        </span>
-                                    </div>
-                                    <p className="text-muted-foreground text-sm">
-                                        {item.note ?? item.description}
-                                    </p>
-                                    {item.href && (
-                                        <Link
-                                            href={item.href}
-                                            className="text-brand block text-xs font-medium hover:underline"
-                                        >
-                                            {t('nav.notifications.view')}
-                                        </Link>
-                                    )}
-                                    {!item.read && (
-                                        <Button
-                                            variant="ghost"
-                                            size="sm"
-                                            className="text-muted-foreground -ml-2 h-7 gap-1 px-2 text-xs max-sm:h-9"
-                                            onClick={() =>
-                                                router.post(
-                                                    readOne.url(item.id),
-                                                    {},
-                                                    { preserveScroll: true },
-                                                )
-                                            }
-                                        >
-                                            <Check
-                                                aria-hidden="true"
-                                                className="size-3.5"
-                                            />
-                                            {t('nav.notifications.mark_read')}
-                                        </Button>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
+                                            <div className="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+                                                <span
+                                                    className={
+                                                        item.read
+                                                            ? 'text-sm'
+                                                            : 'text-sm font-semibold'
+                                                    }
+                                                >
+                                                    {item.title}
+                                                </span>
+                                                <span className="text-muted-foreground text-xs">
+                                                    {new Date(
+                                                        item.created_at,
+                                                    ).toLocaleString(locale)}
+                                                </span>
+                                            </div>
+                                            <p className="text-muted-foreground text-sm">
+                                                {item.note ?? item.description}
+                                            </p>
+                                            {item.href && (
+                                                <Link
+                                                    href={item.href}
+                                                    className="text-brand block text-xs font-medium hover:underline"
+                                                >
+                                                    {t(
+                                                        'nav.notifications.view',
+                                                    )}
+                                                </Link>
+                                            )}
+                                            {!item.read && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-muted-foreground -ml-2 h-7 gap-1 px-2 text-xs max-sm:h-9"
+                                                    onClick={() =>
+                                                        router.post(
+                                                            readOne.url(
+                                                                item.id,
+                                                            ),
+                                                            {},
+                                                            {
+                                                                preserveScroll: true,
+                                                            },
+                                                        )
+                                                    }
+                                                >
+                                                    <Check
+                                                        aria-hidden="true"
+                                                        className="size-3.5"
+                                                    />
+                                                    {t(
+                                                        'nav.notifications.mark_read',
+                                                    )}
+                                                </Button>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     </SectionCard>
                 )}
             </PageContainer>

@@ -205,6 +205,7 @@ export default function AreaPicker({
                         id={`${idPrefix}-district`}
                         value={district}
                         loading={districts === null}
+                        placeholder={t('address.select.district')}
                         options={(districts ?? []).map((one) => ({
                             id: one.id,
                             label: named(one.name),
@@ -232,11 +233,11 @@ export default function AreaPicker({
                         disabled={district === ''}
                         loading={areas === null}
                         invalid={error !== undefined}
-                        placeholder={
+                        placeholder={t(
                             district === ''
-                                ? t('address.select.district_first')
-                                : undefined
-                        }
+                                ? 'address.select.district_first'
+                                : 'address.select.area',
+                        )}
                         options={(areas ?? []).map((one) => ({
                             id: one.id,
                             label: named(one.name),

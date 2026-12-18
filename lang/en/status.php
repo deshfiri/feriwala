@@ -16,6 +16,18 @@ return [
         'sub_dhaka' => 'Sub-Dhaka',
         'outside_dhaka' => 'Outside Dhaka',
     ],
+    'announcement' => [
+        'draft' => 'Draft',
+        'scheduled' => 'Scheduled',
+        'sending' => 'Sending',
+        'sent' => 'Sent',
+        'archived' => 'Archived',
+    ],
+    'announcement_kind' => [
+        'announcement' => 'Announcement',
+        'notice' => 'Important notice',
+        'general' => 'General notification',
+    ],
     'account' => [
         'registered' => 'Registered',
         'mobile_verification_pending' => 'Mobile verification pending',
@@ -34,7 +46,7 @@ return [
         'package_renewal_due' => 'Package renewal due',
         'package_expired' => 'Package expired',
         'low_wallet_balance' => 'Low wallet balance',
-        'wallet_topup_required' => 'Wallet top-up required',
+        'wallet_topup_required' => 'Add money to your wallet',
         'temporarily_restricted' => 'Temporarily restricted',
         'temporarily_disabled' => 'Temporarily disabled',
         'suspended' => 'Suspended',

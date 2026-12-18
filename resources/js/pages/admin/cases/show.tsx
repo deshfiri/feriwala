@@ -33,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import { index as casesIndex } from '@/routes/admin/cases';
 import type { AdminCaseProps, CaseAction, CaseItem } from '@/types/cases';
 
@@ -64,7 +65,7 @@ type Tab = (typeof TABS)[number];
  */
 export default function AdminCase(props: AdminCaseProps) {
     const { t, locale } = useTranslation();
-    const [tab, setTab] = useState<Tab>('overview');
+    const [tab, setTab] = useUrlTab<Tab>(TABS, 'overview');
     const [acting, setActing] = useState<CaseAction | null>(null);
     const c = props.case;
     const when = (value: string | null | undefined) =>
@@ -148,7 +149,7 @@ export default function AdminCase(props: AdminCaseProps) {
                         label: t(`cases.sections.${key}`),
                     }))}
                     active={tab}
-                    onChange={(key) => setTab(key as Tab)}
+                    onChange={setTab}
                 />
 
                 <div

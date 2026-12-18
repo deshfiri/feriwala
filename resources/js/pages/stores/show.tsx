@@ -6,6 +6,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { index as ordersIndex } from '@/routes/orders';
 import { index } from '@/routes/stores';
@@ -114,44 +115,51 @@ export default function ShowStore({ store }: Props) {
                                     {t('stores.show.notifications_empty')}
                                 </p>
                             ) : (
-                                <ul className="divide-y">
-                                    {store.webhook_events.map(
-                                        (event, position) => (
-                                            <li
-                                                key={`${event.event}-${event.received_at}-${position}`}
-                                                className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
-                                            >
-                                                <div className="min-w-0">
-                                                    <code className="font-mono text-xs break-all">
-                                                        {event.event}
-                                                    </code>
-                                                    <div className="text-muted-foreground text-xs">
-                                                        {when(
-                                                            event.received_at,
-                                                        )}
-                                                        {event.duplicates > 0 &&
-                                                            ` · ×${event.duplicates + 1}`}
-                                                    </div>
-                                                    {event.error && (
-                                                        <div className="text-danger text-xs">
-                                                            {event.error}
+                                <PagedList
+                                    items={store.webhook_events}
+                                    pageKey="events_page"
+                                    bleed
+                                >
+                                    {(rows) => (
+                                        <ul className="divide-y">
+                                            {rows.map((event, position) => (
+                                                <li
+                                                    key={`${event.event}-${event.received_at}-${position}`}
+                                                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                                                >
+                                                    <div className="min-w-0">
+                                                        <code className="font-mono text-xs break-all">
+                                                            {event.event}
+                                                        </code>
+                                                        <div className="text-muted-foreground text-xs">
+                                                            {when(
+                                                                event.received_at,
+                                                            )}
+                                                            {event.duplicates >
+                                                                0 &&
+                                                                ` · ×${event.duplicates + 1}`}
                                                         </div>
-                                                    )}
-                                                </div>
-                                                <StatusPill
-                                                    tone={
-                                                        webhookTones[
-                                                            event.state
-                                                        ] ?? 'neutral'
-                                                    }
-                                                    label={t(
-                                                        `stores.show.webhook_states.${event.state}`,
-                                                    )}
-                                                />
-                                            </li>
-                                        ),
+                                                        {event.error && (
+                                                            <div className="text-danger text-xs">
+                                                                {event.error}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <StatusPill
+                                                        tone={
+                                                            webhookTones[
+                                                                event.state
+                                                            ] ?? 'neutral'
+                                                        }
+                                                        label={t(
+                                                            `stores.show.webhook_states.${event.state}`,
+                                                        )}
+                                                    />
+                                                </li>
+                                            ))}
+                                        </ul>
                                     )}
-                                </ul>
+                                </PagedList>
                             )}
                         </SectionCard>
                     </div>
@@ -163,29 +171,37 @@ export default function ShowStore({ store }: Props) {
                                     {t('common.states.empty_title')}
                                 </p>
                             )}
-                            <ol className="space-y-3 empty:hidden">
-                                {store.history.map((change, position) => (
-                                    <li
-                                        key={`${change.at}-${position}`}
-                                        className="text-sm"
-                                    >
-                                        <div className="font-medium">
-                                            {change.status_label}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {when(change.at)} ·{' '}
-                                            {t(
-                                                `stores.show.sources.${change.source}`,
-                                            )}
-                                        </div>
-                                        {change.reason && (
-                                            <div className="text-muted-foreground text-xs">
-                                                {change.reason}
-                                            </div>
-                                        )}
-                                    </li>
-                                ))}
-                            </ol>
+                            <PagedList
+                                items={store.history}
+                                pageKey="history_page"
+                                bleed
+                            >
+                                {(rows) => (
+                                    <ol className="space-y-3 empty:hidden">
+                                        {rows.map((change, position) => (
+                                            <li
+                                                key={`${change.at}-${position}`}
+                                                className="text-sm"
+                                            >
+                                                <div className="font-medium">
+                                                    {change.status_label}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
+                                                    {when(change.at)} ·{' '}
+                                                    {t(
+                                                        `stores.show.sources.${change.source}`,
+                                                    )}
+                                                </div>
+                                                {change.reason && (
+                                                    <div className="text-muted-foreground text-xs">
+                                                        {change.reason}
+                                                    </div>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </PagedList>
                         </SectionCard>
                     </div>
                 </div>

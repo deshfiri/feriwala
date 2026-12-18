@@ -1,6 +1,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -198,10 +199,10 @@ export default function StorefrontProfitShow({
                     actions={
                         <>
                             <Button asChild variant="outline" size="sm">
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('storefront_profit.admin_title')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             <Button asChild variant="outline" size="sm">
                                 <Link href={showOrder(profit.order.id)}>

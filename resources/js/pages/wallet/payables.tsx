@@ -18,15 +18,15 @@ import type { Paginator } from '@/types';
  * paying it. Their own records only.
  */
 export default function WalletPayables({
-    pay_url: payUrl,
+    pay,
     ...list
 }: {
     payables: Paginator<PartnerPayableRow>;
     totals: PartnerPayableTotals;
     filters: PartnerPayableFilters;
     statuses: { value: string; label: string }[];
-    /** Where "Pay now" goes; null when nothing is owed or this person may not pay. */
-    pay_url: string | null;
+    /** Where "Pay now" goes (null when nothing is owed or this person may not pay). */
+    pay: { pay_url: string | null };
 }) {
     const { t } = useTranslation();
 
@@ -42,7 +42,7 @@ export default function WalletPayables({
                         href: wallet(),
                         label: t('payables.back_to_wallet'),
                     }}
-                    actions={payUrl && <PayOwedButton url={payUrl} />}
+                    actions={pay.pay_url && <PayOwedButton url={pay.pay_url} />}
                 />
 
                 <PayablesTable

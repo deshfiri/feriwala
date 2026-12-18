@@ -68,7 +68,7 @@ return [
             'add_address' => 'Add an address',
             'no_area' => 'No area is set. Edit it under Addresses to send here.',
             'pay_with' => 'Pay with',
-            'top_up' => 'Top up wallet',
+            'top_up' => 'Add money',
             'summary' => 'Summary',
             'from_stock' => ':count from your stock',
             'already_paid' => 'Already paid',
