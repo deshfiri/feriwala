@@ -1,4 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -120,9 +121,9 @@ export default function ReferralEvent({
                             asChild
                             className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
                         >
-                            <Link href={index()}>
+                            <BackLink href={index()}>
                                 {t('referral.commissions.title')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

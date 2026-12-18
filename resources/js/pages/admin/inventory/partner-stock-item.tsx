@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRightLeft,
@@ -7,12 +7,14 @@ import {
     Layers,
 } from 'lucide-react';
 import { useState } from 'react';
+import BackLink from '@/components/back-link';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/inventory/partner-stock';
 import {
@@ -90,13 +92,13 @@ export default function AdminPartnerStockItem({
                     actions={
                         <>
                             <Button variant="outline" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('nav.partner_stock')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             {canMove && (
                                 <Button onClick={() => setMoving(true)}>
@@ -237,76 +239,95 @@ export default function AdminPartnerStockItem({
                             )}
                         />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className={tableClass}>
-                                <thead>
-                                    <tr>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.warehouse',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.source',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.order',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.bought',
-                                            )}
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className={`${headClass} text-end`}
-                                        >
-                                            {t(
-                                                'inventory.partner_stock.item.columns.units',
-                                            )}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {lots.map((lot) => (
-                                        <tr key={lot.id}>
-                                            <td className={cellClass}>
-                                                {warehouseName(lot.warehouse)}
-                                            </td>
-                                            <td className={cellClass}>
-                                                {lot.provenance_label}
-                                            </td>
-                                            <td
-                                                className={`${cellClass} font-mono text-xs`}
-                                            >
-                                                {lot.order ?? '—'}
-                                            </td>
-                                            <td
-                                                className={`${cellClass} whitespace-nowrap`}
-                                            >
-                                                {date(lot.purchased_at)}
-                                            </td>
-                                            <td
-                                                className={`${cellClass} text-end tabular-nums`}
-                                            >
-                                                {t(
-                                                    'inventory.partner_stock.item.units_of',
-                                                    {
-                                                        remaining:
-                                                            lot.remaining,
-                                                        quantity: lot.quantity,
-                                                    },
-                                                )}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <PagedList items={lots} pageKey="lots_page">
+                            {(rows) => (
+                                <div className="overflow-x-auto">
+                                    <table className={tableClass}>
+                                        <thead>
+                                            <tr>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.warehouse',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.source',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.order',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.bought',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={`${headClass} text-end`}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.units',
+                                                    )}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-border divide-y">
+                                            {rows.map((lot) => (
+                                                <tr key={lot.id}>
+                                                    <td className={cellClass}>
+                                                        {warehouseName(
+                                                            lot.warehouse,
+                                                        )}
+                                                    </td>
+                                                    <td className={cellClass}>
+                                                        {lot.provenance_label}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellClass} font-mono text-xs`}
+                                                    >
+                                                        {lot.order ?? '—'}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellClass} whitespace-nowrap`}
+                                                    >
+                                                        {date(lot.purchased_at)}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellClass} text-end tabular-nums`}
+                                                    >
+                                                        {t(
+                                                            'inventory.partner_stock.item.units_of',
+                                                            {
+                                                                remaining:
+                                                                    lot.remaining,
+                                                                quantity:
+                                                                    lot.quantity,
+                                                            },
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
 
@@ -328,77 +349,102 @@ export default function AdminPartnerStockItem({
                             )}
                         />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className={tableClass}>
-                                <thead>
-                                    <tr>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.when',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.from',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.to',
-                                            )}
-                                        </th>
-                                        <th
-                                            scope="col"
-                                            className={`${headClass} text-end`}
-                                        >
-                                            {t(
-                                                'inventory.partner_stock.item.columns.quantity',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.reason',
-                                            )}
-                                        </th>
-                                        <th scope="col" className={headClass}>
-                                            {t(
-                                                'inventory.partner_stock.item.columns.by',
-                                            )}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {transfers.map((transfer) => (
-                                        <tr key={transfer.id}>
-                                            <td
-                                                className={`${cellClass} whitespace-nowrap`}
-                                            >
-                                                {dateTime(transfer.created_at)}
-                                            </td>
-                                            <td className={cellClass}>
-                                                {warehouseName(transfer.from)}
-                                            </td>
-                                            <td className={cellClass}>
-                                                {warehouseName(transfer.to)}
-                                            </td>
-                                            <td
-                                                className={`${cellClass} text-end tabular-nums`}
-                                            >
-                                                {transfer.quantity}
-                                            </td>
-                                            <td
-                                                className={`${cellClass} text-muted-foreground`}
-                                            >
-                                                {transfer.reason}
-                                            </td>
-                                            <td className={cellClass}>
-                                                {transfer.actor ?? '—'}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
+                        <PagedList items={transfers} pageKey="transfers_page">
+                            {(rows) => (
+                                <div className="overflow-x-auto">
+                                    <table className={tableClass}>
+                                        <thead>
+                                            <tr>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.when',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.from',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.to',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={`${headClass} text-end`}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.quantity',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.reason',
+                                                    )}
+                                                </th>
+                                                <th
+                                                    scope="col"
+                                                    className={headClass}
+                                                >
+                                                    {t(
+                                                        'inventory.partner_stock.item.columns.by',
+                                                    )}
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-border divide-y">
+                                            {rows.map((transfer) => (
+                                                <tr key={transfer.id}>
+                                                    <td
+                                                        className={`${cellClass} whitespace-nowrap`}
+                                                    >
+                                                        {dateTime(
+                                                            transfer.created_at,
+                                                        )}
+                                                    </td>
+                                                    <td className={cellClass}>
+                                                        {warehouseName(
+                                                            transfer.from,
+                                                        )}
+                                                    </td>
+                                                    <td className={cellClass}>
+                                                        {warehouseName(
+                                                            transfer.to,
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellClass} text-end tabular-nums`}
+                                                    >
+                                                        {transfer.quantity}
+                                                    </td>
+                                                    <td
+                                                        className={`${cellClass} text-muted-foreground`}
+                                                    >
+                                                        {transfer.reason}
+                                                    </td>
+                                                    <td className={cellClass}>
+                                                        {transfer.actor ?? '—'}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
             </PageContainer>

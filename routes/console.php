@@ -12,6 +12,7 @@ use App\Domain\Health\Queries\BackgroundWorkHealth;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
+use App\Domain\Notification\Actions\PublishAnnouncement;
 use App\Domain\Notification\Website\CollectSmsCharges;
 use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
@@ -97,6 +98,18 @@ Schedule::call(fn () => app(ReleaseCollectableReceivables::class)->sweep())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Collect and expire Partner-gateway receivables (D36)');
+
+/*
+ * Notifications scheduled from Admin → Notifications go out when their time
+ * comes. Each is locked as it is published, so this and a "Publish now" never
+ * both send it; overlap is still guarded, as for every sweep here (§41).
+ */
+Schedule::call(fn () => app(PublishAnnouncement::class)->due())
+    ->name('scheduled-notifications')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Publish scheduled partner and vendor notifications');
 
 /*
  * The §8.4 subscription clock: renewal due, grace period, expiry.

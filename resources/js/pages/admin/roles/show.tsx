@@ -24,6 +24,7 @@ import RolesController from '@/actions/App/Http/Controllers/Admin/RolesControlle
 import { index as rolesIndex } from '@/routes/admin/roles';
 import type { StatusTone } from '@/lib/status';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 
 type RoleSummary = {
     key: string;
@@ -325,27 +326,35 @@ export default function RoleShow({
                             description={t('access.roles.no_holders')}
                         />
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {holders.map((holder) => (
-                                <li
-                                    key={holder.public_id}
-                                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="truncate text-sm font-medium">
-                                            {holder.name}
-                                        </div>
-                                        <div className="text-muted-foreground truncate text-xs">
-                                            {holder.email}
-                                        </div>
-                                    </div>
-                                    <StatusPill
-                                        tone={holder.identity_status_tone}
-                                        label={holder.identity_status_label}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
+                        <PagedList items={holders} pageKey="holders_page" bleed>
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((holder) => (
+                                        <li
+                                            key={holder.public_id}
+                                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="truncate text-sm font-medium">
+                                                    {holder.name}
+                                                </div>
+                                                <div className="text-muted-foreground truncate text-xs">
+                                                    {holder.email}
+                                                </div>
+                                            </div>
+                                            <StatusPill
+                                                tone={
+                                                    holder.identity_status_tone
+                                                }
+                                                label={
+                                                    holder.identity_status_label
+                                                }
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
 

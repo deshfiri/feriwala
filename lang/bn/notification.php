@@ -32,7 +32,9 @@ return [
             'description' => 'পরের অর্ডারগুলোর পাইকারি মূল্য ও ডেলিভারি চার্জ মেটাতে ব্যালান্স যোগ করুন।',
         ],
 
-        'announcement.published' => ['title' => 'বণিক থেকে আপডেট'],
+        'announcement.published' => ['title' => 'বণিক থেকে ঘোষণা'],
+        'notice.published' => ['title' => 'বণিক থেকে গুরুত্বপূর্ণ নোটিশ'],
+        'notification.published' => ['title' => 'বণিক থেকে নোটিফিকেশন'],
         'support.ticket.opened' => ['title' => 'নতুন সাপোর্ট টিকিট', 'description' => 'একজন পার্টনার আপনার টিমের জন্য টিকিট খুলেছেন।'],
         'support.ticket.received' => ['title' => 'সাপোর্ট টিকিট পাওয়া গেছে', 'description' => 'আমরা আপনার টিকিট পেয়েছি, এখানেই উত্তর দেব।'],
         'support.ticket.partner_replied' => ['title' => 'পার্টনার উত্তর দিয়েছেন', 'description' => 'একটি সাপোর্ট টিকিটে নতুন উত্তর এসেছে।'],
@@ -49,8 +51,8 @@ return [
             'description' => 'আপনার পেমেন্ট সম্পন্ন হয়েছে। বিস্তারিত দেখতে খুলুন।',
         ],
         'payment.received.wallet' => [
-            'title' => 'ওয়ালেট টপ-আপ হয়েছে',
-            'description' => 'আপনার টপ-আপ পেমেন্ট সম্পন্ন হয়েছে এবং টাকা আপনার ওয়ালেটে যোগ হয়েছে।',
+            'title' => 'ওয়ালেটে টাকা যোগ হয়েছে',
+            'description' => 'আপনার পেমেন্ট সম্পন্ন হয়েছে এবং টাকা আপনার ওয়ালেটে যোগ হয়েছে।',
         ],
         'kyc.deadline_approaching' => [
             'title' => 'আপনার যাচাইকরণের সময় প্রায় শেষ',

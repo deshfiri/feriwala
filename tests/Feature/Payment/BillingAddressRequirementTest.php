@@ -40,9 +40,10 @@ beforeEach(function () {
 
 describe('paying online', function () {
     it('stops a top-up on any gateway until the billing address is complete', function () {
+        // Add money sends them to Settings to add it, and back (owner, 2026-12-18).
         $this->actingAs($this->owner)
             ->get(route('wallet.top-up.create'))
-            ->assertInertia(fn (Assert $page) => $page->where('payer_address.gateways', ['sslcommerz']));
+            ->assertRedirect(route('subscription.billing-address.edit', ['then' => 'add_money']));
 
         $this->actingAs($this->owner)
             ->post(route('wallet.top-up.store'), ['amount' => '5000.00', 'gateway' => 'sslcommerz'])
@@ -79,7 +80,8 @@ describe('paying online', function () {
 
         $this->actingAs($this->owner)
             ->get(route('wallet.top-up.create'))
-            ->assertInertia(fn (Assert $page) => $page->where('payer_address', null));
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('wallet/top-up'));
 
         // The second payment carries no address at all.
         $this->actingAs($this->owner)

@@ -36,6 +36,7 @@ import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import { index as accountsIndex } from '@/routes/admin/accounts';
@@ -619,225 +620,242 @@ export default function AdminAccountShow({
                                 {t('account.detail.no_verification')}
                             </p>
                         ) : (
-                            <ol className="divide-border divide-y">
-                                {kycRounds.map((round) => (
-                                    <li
-                                        key={round.id}
-                                        className="space-y-2 px-4 py-4 sm:px-5"
-                                    >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-sm font-medium">
-                                                {t('account.detail.entry')}
-                                            </span>
-                                            <StatusPill
-                                                tone={round.status_tone}
-                                                label={round.status_label}
-                                            />
-                                        </div>
+                            <PagedList items={kycRounds} pageKey="kyc_page">
+                                {(rows) => (
+                                    <ol className="divide-border divide-y">
+                                        {rows.map((round) => (
+                                            <li
+                                                key={round.id}
+                                                className="space-y-2 px-4 py-4 sm:px-5"
+                                            >
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-sm font-medium">
+                                                        {t(
+                                                            'account.detail.entry',
+                                                        )}
+                                                    </span>
+                                                    <StatusPill
+                                                        tone={round.status_tone}
+                                                        label={
+                                                            round.status_label
+                                                        }
+                                                    />
+                                                </div>
 
-                                        <p className="text-muted-foreground text-xs">
-                                            {[
-                                                round.submitted_at &&
-                                                    t(
-                                                        'account.detail.submitted',
-                                                        {
-                                                            date: date(
-                                                                round.submitted_at,
+                                                <p className="text-muted-foreground text-xs">
+                                                    {[
+                                                        round.submitted_at &&
+                                                            t(
+                                                                'account.detail.submitted',
+                                                                {
+                                                                    date: date(
+                                                                        round.submitted_at,
+                                                                    ),
+                                                                },
                                                             ),
-                                                        },
-                                                    ),
-                                                round.reviewed_at &&
-                                                    t(
-                                                        'account.detail.reviewed',
-                                                        {
-                                                            date: date(
-                                                                round.reviewed_at,
+                                                        round.reviewed_at &&
+                                                            t(
+                                                                'account.detail.reviewed',
+                                                                {
+                                                                    date: date(
+                                                                        round.reviewed_at,
+                                                                    ),
+                                                                },
                                                             ),
-                                                        },
-                                                    ),
-                                                round.deadline_at &&
-                                                    t('account.detail.due', {
-                                                        date: date(
-                                                            round.deadline_at,
+                                                        round.deadline_at &&
+                                                            t(
+                                                                'account.detail.due',
+                                                                {
+                                                                    date: date(
+                                                                        round.deadline_at,
+                                                                    ),
+                                                                },
+                                                            ),
+                                                        t(
+                                                            'account.detail.documents_count',
+                                                            {
+                                                                count: round.documents_count,
+                                                            },
                                                         ),
-                                                    }),
-                                                t(
-                                                    'account.detail.documents_count',
-                                                    {
-                                                        count: round.documents_count,
-                                                    },
-                                                ),
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </p>
-
-                                        {round.requirements.length > 0 && (
-                                            <p className="text-muted-foreground text-xs">
-                                                <span className="font-medium">
-                                                    {t(
-                                                        'account.detail.asked_for',
-                                                    )}
-                                                    :
-                                                </span>{' '}
-                                                {round.requirements
-                                                    .map(
-                                                        (requirement) =>
-                                                            `${requirement.name} (${
-                                                                requirement.is_required
-                                                                    ? t(
-                                                                          'account.detail.required',
-                                                                      )
-                                                                    : t(
-                                                                          'account.detail.optional',
-                                                                      )
-                                                            })`,
-                                                    )
-                                                    .join(', ')}
-                                            </p>
-                                        )}
-
-                                        {/*
-                                         * The request half. Present only on
-                                         * rounds an administrator opened,
-                                         * which is what makes this list the
-                                         * §7.2 request history as well.
-                                         */}
-                                        {round.requested_at && (
-                                            <div className="bg-muted/40 space-y-1 rounded-lg p-3 text-xs">
-                                                <p className="text-muted-foreground">
-                                                    {t(
-                                                        'account.detail.requested_by',
-                                                        {
-                                                            name:
-                                                                round.requested_by ??
-                                                                t(
-                                                                    'account.detail.by_system',
-                                                                ),
-                                                            date: dateTime(
-                                                                round.requested_at,
-                                                            ),
-                                                        },
-                                                    )}
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')}
                                                 </p>
 
-                                                {round.request_reason && (
-                                                    <p>
+                                                {round.requirements.length >
+                                                    0 && (
+                                                    <p className="text-muted-foreground text-xs">
                                                         <span className="font-medium">
                                                             {t(
-                                                                'account.detail.internal_reason',
+                                                                'account.detail.asked_for',
                                                             )}
                                                             :
                                                         </span>{' '}
-                                                        {round.request_reason}
+                                                        {round.requirements
+                                                            .map(
+                                                                (requirement) =>
+                                                                    `${requirement.name} (${
+                                                                        requirement.is_required
+                                                                            ? t(
+                                                                                  'account.detail.required',
+                                                                              )
+                                                                            : t(
+                                                                                  'account.detail.optional',
+                                                                              )
+                                                                    })`,
+                                                            )
+                                                            .join(', ')}
                                                     </p>
                                                 )}
 
-                                                {round.request_instructions && (
-                                                    <p>
+                                                {/*
+                                                 * The request half. Present only on
+                                                 * rounds an administrator opened,
+                                                 * which is what makes this list the
+                                                 * §7.2 request history as well.
+                                                 */}
+                                                {round.requested_at && (
+                                                    <div className="bg-muted/40 space-y-1 rounded-lg p-3 text-xs">
+                                                        <p className="text-muted-foreground">
+                                                            {t(
+                                                                'account.detail.requested_by',
+                                                                {
+                                                                    name:
+                                                                        round.requested_by ??
+                                                                        t(
+                                                                            'account.detail.by_system',
+                                                                        ),
+                                                                    date: dateTime(
+                                                                        round.requested_at,
+                                                                    ),
+                                                                },
+                                                            )}
+                                                        </p>
+
+                                                        {round.request_reason && (
+                                                            <p>
+                                                                <span className="font-medium">
+                                                                    {t(
+                                                                        'account.detail.internal_reason',
+                                                                    )}
+                                                                    :
+                                                                </span>{' '}
+                                                                {
+                                                                    round.request_reason
+                                                                }
+                                                            </p>
+                                                        )}
+
+                                                        {round.request_instructions && (
+                                                            <p>
+                                                                <span className="font-medium">
+                                                                    {t(
+                                                                        'account.detail.instructions_sent',
+                                                                    )}
+                                                                    :
+                                                                </span>{' '}
+                                                                {
+                                                                    round.request_instructions
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                )}
+
+                                                {/*
+                                                 * What this round costs the
+                                                 * business (§7.4). The only place
+                                                 * staff can see what they imposed,
+                                                 * so it names each restriction in
+                                                 * words and says whether it is in
+                                                 * force yet — a consequence that
+                                                 * only bites after the deadline is
+                                                 * not restricting anybody today.
+                                                 */}
+                                                {round.consequences.length >
+                                                    0 && (
+                                                    <ul className="flex flex-wrap gap-1.5">
+                                                        {round.consequences.map(
+                                                            (consequence) => (
+                                                                <li
+                                                                    key={
+                                                                        consequence.value
+                                                                    }
+                                                                >
+                                                                    <StatusPill
+                                                                        tone={
+                                                                            consequence.in_force
+                                                                                ? 'warning'
+                                                                                : 'neutral'
+                                                                        }
+                                                                        label={
+                                                                            consequence.in_force
+                                                                                ? consequence.label
+                                                                                : t(
+                                                                                      'account.detail.consequence_pending',
+                                                                                      {
+                                                                                          label: consequence.label,
+                                                                                      },
+                                                                                  )
+                                                                        }
+                                                                    />
+                                                                </li>
+                                                            ),
+                                                        )}
+                                                    </ul>
+                                                )}
+
+                                                {/*
+                                                 * A round that was asked and then
+                                                 * taken back keeps both facts: the
+                                                 * business was notified, and
+                                                 * possibly restricted, while it
+                                                 * stood.
+                                                 */}
+                                                {round.cancelled_at && (
+                                                    <p className="text-muted-foreground text-xs">
                                                         <span className="font-medium">
                                                             {t(
-                                                                'account.detail.instructions_sent',
+                                                                'account.detail.withdrawn_by',
+                                                                {
+                                                                    name:
+                                                                        round.cancelled_by ??
+                                                                        t(
+                                                                            'account.detail.by_system',
+                                                                        ),
+                                                                    date: dateTime(
+                                                                        round.cancelled_at,
+                                                                    ),
+                                                                },
                                                             )}
-                                                            :
-                                                        </span>{' '}
-                                                        {
-                                                            round.request_instructions
-                                                        }
+                                                        </span>
+                                                        {round.cancellation_reason &&
+                                                            ` — ${round.cancellation_reason}`}
                                                     </p>
                                                 )}
-                                            </div>
-                                        )}
 
-                                        {/*
-                                         * What this round costs the
-                                         * business (§7.4). The only place
-                                         * staff can see what they imposed,
-                                         * so it names each restriction in
-                                         * words and says whether it is in
-                                         * force yet — a consequence that
-                                         * only bites after the deadline is
-                                         * not restricting anybody today.
-                                         */}
-                                        {round.consequences.length > 0 && (
-                                            <ul className="flex flex-wrap gap-1.5">
-                                                {round.consequences.map(
-                                                    (consequence) => (
-                                                        <li
-                                                            key={
-                                                                consequence.value
+                                                {can.withdraw_kyc_request &&
+                                                    round.is_withdrawable && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setWithdrawing(
+                                                                    round,
+                                                                )
                                                             }
                                                         >
-                                                            <StatusPill
-                                                                tone={
-                                                                    consequence.in_force
-                                                                        ? 'warning'
-                                                                        : 'neutral'
-                                                                }
-                                                                label={
-                                                                    consequence.in_force
-                                                                        ? consequence.label
-                                                                        : t(
-                                                                              'account.detail.consequence_pending',
-                                                                              {
-                                                                                  label: consequence.label,
-                                                                              },
-                                                                          )
-                                                                }
-                                                            />
-                                                        </li>
-                                                    ),
-                                                )}
-                                            </ul>
-                                        )}
-
-                                        {/*
-                                         * A round that was asked and then
-                                         * taken back keeps both facts: the
-                                         * business was notified, and
-                                         * possibly restricted, while it
-                                         * stood.
-                                         */}
-                                        {round.cancelled_at && (
-                                            <p className="text-muted-foreground text-xs">
-                                                <span className="font-medium">
-                                                    {t(
-                                                        'account.detail.withdrawn_by',
-                                                        {
-                                                            name:
-                                                                round.cancelled_by ??
-                                                                t(
-                                                                    'account.detail.by_system',
-                                                                ),
-                                                            date: dateTime(
-                                                                round.cancelled_at,
-                                                            ),
-                                                        },
+                                                            {t(
+                                                                'account.kyc_withdraw.action',
+                                                            )}
+                                                        </Button>
                                                     )}
-                                                </span>
-                                                {round.cancellation_reason &&
-                                                    ` — ${round.cancellation_reason}`}
-                                            </p>
-                                        )}
-
-                                        {can.withdraw_kyc_request &&
-                                            round.is_withdrawable && (
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setWithdrawing(round)
-                                                    }
-                                                >
-                                                    {t(
-                                                        'account.kyc_withdraw.action',
-                                                    )}
-                                                </Button>
-                                            )}
-                                    </li>
-                                ))}
-                            </ol>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </SectionTabPanel>
@@ -852,41 +870,49 @@ export default function AdminAccountShow({
                                 {t('account.detail.no_payments')}
                             </p>
                         ) : (
-                            <ul className="divide-border divide-y text-sm">
-                                {payments.map((payment) => (
-                                    <li
-                                        key={payment.id}
-                                        // On a phone the amount and its status
-                                        // stack on the right, as a list row's
-                                        // figure does, instead of wrapping
-                                        // under the reference on some rows.
-                                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:flex-nowrap max-sm:items-start sm:px-5"
-                                    >
-                                        <div className="min-w-0 max-sm:flex-1">
-                                            <p className="truncate font-medium">
-                                                {payment.reference}
-                                            </p>
-                                            <p className="text-muted-foreground text-xs">
-                                                {payment.purpose} ·{' '}
-                                                {date(
-                                                    payment.completed_at ??
-                                                        payment.initiated_at,
-                                                )}
-                                            </p>
-                                        </div>
+                            <PagedList items={payments} pageKey="payments_page">
+                                {(rows) => (
+                                    <ul className="divide-border divide-y text-sm">
+                                        {rows.map((payment) => (
+                                            <li
+                                                key={payment.id}
+                                                // On a phone the amount and its status
+                                                // stack on the right, as a list row's
+                                                // figure does, instead of wrapping
+                                                // under the reference on some rows.
+                                                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-sm:flex-nowrap max-sm:items-start sm:px-5"
+                                            >
+                                                <div className="min-w-0 max-sm:flex-1">
+                                                    <p className="truncate font-medium">
+                                                        {payment.reference}
+                                                    </p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        {payment.purpose} ·{' '}
+                                                        {date(
+                                                            payment.completed_at ??
+                                                                payment.initiated_at,
+                                                        )}
+                                                    </p>
+                                                </div>
 
-                                        <div className="flex items-center gap-3 max-sm:shrink-0 max-sm:flex-col max-sm:items-end max-sm:gap-1 max-sm:text-right">
-                                            <MoneyAmount
-                                                amount={payment.amount}
-                                            />
-                                            <StatusPill
-                                                tone={payment.status_tone}
-                                                label={payment.status_label}
-                                            />
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
+                                                <div className="flex items-center gap-3 max-sm:shrink-0 max-sm:flex-col max-sm:items-end max-sm:gap-1 max-sm:text-right">
+                                                    <MoneyAmount
+                                                        amount={payment.amount}
+                                                    />
+                                                    <StatusPill
+                                                        tone={
+                                                            payment.status_tone
+                                                        }
+                                                        label={
+                                                            payment.status_label
+                                                        }
+                                                    />
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </SectionTabPanel>
@@ -1036,30 +1062,38 @@ export default function AdminAccountShow({
                                 {t('account.detail.no_status_history')}
                             </p>
                         ) : (
-                            <ol className="divide-border divide-y text-sm">
-                                {statusHistory.map((entry) => (
-                                    <li
-                                        key={entry.id}
-                                        className="space-y-0.5 px-4 py-3 sm:px-5"
-                                    >
-                                        <p className="font-medium">
-                                            {entry.to_status}
-                                        </p>
-                                        <p className="text-muted-foreground text-xs">
-                                            {entry.changed_by ??
-                                                t(
-                                                    'account.detail.by_system',
-                                                )}{' '}
-                                            · {dateTime(entry.created_at)}
-                                        </p>
-                                        {entry.reason && (
-                                            <p className="text-muted-foreground text-xs">
-                                                {entry.reason}
-                                            </p>
-                                        )}
-                                    </li>
-                                ))}
-                            </ol>
+                            <PagedList
+                                items={statusHistory}
+                                pageKey="status_page"
+                            >
+                                {(rows) => (
+                                    <ol className="divide-border divide-y text-sm">
+                                        {rows.map((entry) => (
+                                            <li
+                                                key={entry.id}
+                                                className="space-y-0.5 px-4 py-3 sm:px-5"
+                                            >
+                                                <p className="font-medium">
+                                                    {entry.to_status}
+                                                </p>
+                                                <p className="text-muted-foreground text-xs">
+                                                    {entry.changed_by ??
+                                                        t(
+                                                            'account.detail.by_system',
+                                                        )}{' '}
+                                                    ·{' '}
+                                                    {dateTime(entry.created_at)}
+                                                </p>
+                                                {entry.reason && (
+                                                    <p className="text-muted-foreground text-xs">
+                                                        {entry.reason}
+                                                    </p>
+                                                )}
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </SectionTabPanel>

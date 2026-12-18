@@ -1,0 +1,53 @@
+name: env-backup-remove
+
+# Actions → env-backup-remove → Run workflow, naming one .env backup that
+# mail-per-second left in the app folder (it holds the old passwords). Waits
+# for approval in the `production` environment, then runs
+# scripts/remove-env-backup.sh on the server: DELETES that one file. Only a
+# name like .env.backup-20261218-162849 is accepted, and nothing is deleted
+# unless the live .env is there and not empty. Lists the backups before and
+# after; never prints what is in them.
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: The backup to delete, e.g. .env.backup-20261218-162849
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Delete it on the server
+        env:
+          BACKUP: ${{ inputs.backup }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # A backup name only: nothing else reaches the server's shell.
+          if ! printf '%s' "$BACKUP" | grep -Eq '^\.env\.backup-[0-9]{8}-[0-9]{6}$'; then
+            echo "backup must look like .env.backup-20261218-162849"; exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") $BACKUP" < scripts/remove-env-backup.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

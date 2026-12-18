@@ -437,7 +437,7 @@ describe('Google Ads offline conversions and monitoring', function () {
         $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
             ->get(route('admin.marketing-tracking.index'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('admin/marketing-tracking')->where('integrations.0.platform', 'meta'));
+            ->assertInertia(fn (Assert $page) => $page->component('admin/marketing-tracking')->where('integrations.data.0.platform', 'meta'));
     });
 
     it('hashes customer data the way the platforms ask', function () {

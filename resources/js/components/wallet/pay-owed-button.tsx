@@ -6,9 +6,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 
 /**
- * "Pay now" on everything owed to Banij (owner, 2026-12-18). The server takes
- * what the wallet can pay first, then sends what is left straight to the
- * online payment; the browser only asks. Nothing is worked out here.
+ * "Pay now" on everything due to Banij (owner, 2026-12-18): straight to the
+ * payment gateway. The server takes what the wallet can pay first and sends
+ * the rest as a payment; the browser only asks. With no billing address yet,
+ * the server sends the person to Settings to add it, and back to the wallet.
  */
 export default function PayOwedButton({
     url,

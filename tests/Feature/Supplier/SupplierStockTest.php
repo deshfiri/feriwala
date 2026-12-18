@@ -37,8 +37,8 @@ test('a supplier submits an availability update and nothing moves until staff ap
 
     $this->get(route('supplier.stock.index'))->assertInertia(fn (Assert $page) => $page
         ->component('supplier/stock/index')
-        ->where('offers.0.available_quantity', 10)
-        ->where('offers.0.pending_update', true));
+        ->where('offers.data.0.available_quantity', 10)
+        ->where('offers.data.0.pending_update', true));
 });
 
 test('a negative or missing quantity is rejected', function (array $payload) {
@@ -60,9 +60,27 @@ test('a supplier cannot submit availability for, or see, another supplier\'s off
     $this->post(route('supplier.stock.updates.store', $theirs), ['quantity' => 5])->assertNotFound();
 
     $this->get(route('supplier.stock.index'))
-        ->assertInertia(fn (Assert $page) => $page->has('offers', 1)->where('offers.0.id', $this->offer->public_id));
+        ->assertInertia(fn (Assert $page) => $page->has('offers.data', 1)->where('offers.data.0.id', $this->offer->public_id));
 
     expect(SupplierStockUpdate::query()->count())->toBe(0);
+});
+
+test('a supplier sees their offers ten at a time, and only their own on every page', function () {
+    $offers = collect([$this->offer])->merge(collect(range(1, 11))->map(fn () => supplierTestOffer($this->supplier)));
+    supplierTestOffer(Supplier::factory()->create());
+    supplierTestSignIn($this->supplier);
+
+    $this->get(route('supplier.stock.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('offers.data', 10)
+            ->where('offers.total', 12)
+            ->where('offers.last_page', 2)
+            ->where('offers.data.0.id', $offers->first()->public_id));
+
+    $this->get(route('supplier.stock.index', ['page' => 2]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('offers.data', 2)
+            ->where('offers.data.1.id', $offers->last()->public_id));
 });
 
 test('a supplier that is not approved cannot reach availability at all', function () {

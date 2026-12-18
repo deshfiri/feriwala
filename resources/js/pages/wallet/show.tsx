@@ -84,11 +84,6 @@ export default function WalletShow({
                     description={t('wallet.description')}
                     actions={
                         <>
-                            <StatusPill
-                                tone={balances.state_tone}
-                                label={balances.state_label}
-                            />
-
                             <Button size="sm" asChild>
                                 <Link href={topUp()}>
                                     {t('wallet.top_up.title')}

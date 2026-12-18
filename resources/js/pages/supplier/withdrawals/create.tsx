@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import WithdrawalController from '@/actions/App/Http/Controllers/Supplier/WithdrawalController';
+import BackLink from '@/components/back-link';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -64,13 +65,13 @@ export default function SupplierWithdrawalCreate({
                     description={t('supplier.withdrawals.description')}
                     actions={
                         <Button variant="outline" size="sm" asChild>
-                            <Link href={index()}>
+                            <BackLink href={index()}>
                                 <ArrowLeft
                                     className="size-4"
                                     aria-hidden="true"
                                 />
                                 {t('supplier.withdrawals.back')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

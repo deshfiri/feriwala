@@ -256,7 +256,15 @@ describe('telling a storefront what changed', () => {
                 api_base="https://erp.test/api/storefront/v1"
                 webhook={webhook}
                 deliveries={[delivery]}
-                failures={[failure]}
+                failures={{
+                    data: [failure],
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 10,
+                    from: 1,
+                    to: 1,
+                    total: 1,
+                }}
             />,
         );
 
@@ -347,7 +355,15 @@ describe('the same page for staff (D83)', () => {
                 api_base="https://erp.test/api/storefront/v1"
                 webhook={webhook}
                 deliveries={[delivery]}
-                failures={[failure]}
+                failures={{
+                    data: [failure],
+                    current_page: 1,
+                    last_page: 1,
+                    per_page: 10,
+                    from: 1,
+                    to: 1,
+                    total: 1,
+                }}
             />,
         );
 

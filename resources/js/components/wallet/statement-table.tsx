@@ -72,6 +72,7 @@ export default function WalletStatementTable({
             { ...filters, [key]: value },
             {
                 preserveState: true,
+                preserveScroll: true,
                 replace: true,
                 only: ['transactions', 'filters'],
             },

@@ -124,12 +124,15 @@ return [
 
         'billing_address' => [
             'title' => 'Billing address',
-            'description' => 'Every online payment — package, renewal, wallet top-up, wholesale order — is made with this address, on any payment method.',
+            'description' => 'Every online payment is made with this address.',
             'incomplete' => 'Your billing address is not complete yet. Online payments will ask for it until it is.',
             'not_set' => 'Not added yet',
             'save' => 'Save billing address',
             'saved' => 'Billing address saved.',
             'owner_only' => 'Only the account owner can change the billing address.',
+            'needed' => 'Add your billing address first: online payments are made with it.',
+            'then_title' => 'Add your billing address to continue',
+            'then_body' => 'Online payments are made with it. Once it is saved, you go straight back.',
         ],
 
         'profile' => [

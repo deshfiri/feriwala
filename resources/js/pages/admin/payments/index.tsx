@@ -75,6 +75,7 @@ export default function AdminPaymentsIndex({
             { ...filters, [key]: value },
             {
                 preserveState: true,
+                preserveScroll: true,
                 replace: true,
                 only: ['payments', 'filters'],
             },

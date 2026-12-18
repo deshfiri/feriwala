@@ -47,6 +47,15 @@ return [
     'confirm_release' => ':version becomes available to every store. Stores that update automatically get it one by one; partners can update now.',
     'push_selected' => 'Update to :version',
 
+    'show_all' => 'Show all (:count)',
+    'show_fewer' => 'Show fewer',
+    'figures' => [
+        'updated' => 'Updated',
+        'of' => ':n of :total',
+        'waiting' => 'Waiting',
+        'at_work' => 'Updating now',
+        'trouble' => 'Need a look',
+    ],
     'sendings' => 'Updates in progress',
     'recent' => 'Recent updates',
     'no_sendings' => 'Nothing is updating right now.',

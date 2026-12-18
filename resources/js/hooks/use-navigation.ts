@@ -133,7 +133,7 @@ import { index as courierSettings } from '@/routes/admin/courier';
 import { analytics as learningAnalytics } from '@/routes/admin/learning-center';
 import { index as learningCategories } from '@/routes/admin/learning-center/categories';
 import { index as learningVideos } from '@/routes/admin/learning-center/videos';
-import { index as partnerUpdates } from '@/routes/admin/partner-updates';
+import { index as notificationsIndex } from '@/routes/admin/notifications';
 import { index as learningCenter } from '@/routes/learning';
 import { index as smsSettings } from '@/routes/admin/sms';
 import { index as platformStaffIndex } from '@/routes/admin/staff';
@@ -1145,13 +1145,33 @@ export function useNavigation(): {
                       ]
                     : []),
 
-                // News Banij sends its partners by email, SMS and the bell.
+                // What Banij tells its partners and its vendors by email, SMS
+                // and the bell, each list managed on its own (2026-12-18).
                 ...(permissions['notification.view']
                     ? [
                           {
-                              title: t('nav.partner_updates'),
-                              href: partnerUpdates(),
+                              title: t('nav.notifications_menu'),
+                              href: notificationsIndex('partners'),
                               icon: Megaphone,
+                              items: [
+                                  // Each stays chosen while one of its notifications is open.
+                                  {
+                                      title: t('nav.partner_notifications'),
+                                      href: notificationsIndex('partners'),
+                                      icon: Megaphone,
+                                      isActive: onPartnerList(
+                                          notificationsIndex('partners').url,
+                                      ),
+                                  },
+                                  {
+                                      title: t('nav.vendor_notifications'),
+                                      href: notificationsIndex('vendors'),
+                                      icon: Megaphone,
+                                      isActive: onPartnerList(
+                                          notificationsIndex('vendors').url,
+                                      ),
+                                  },
+                              ],
                           },
                       ]
                     : []),

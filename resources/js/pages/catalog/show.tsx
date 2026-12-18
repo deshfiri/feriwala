@@ -3,6 +3,7 @@ import { ArrowLeft, ImageOff, Paperclip, Play, Store } from 'lucide-react';
 import { useRef, useState } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
+import BackLink from '@/components/back-link';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
 import BlockView from '@/components/content-library/block-view';
 import DetailList, { DetailItem } from '@/components/detail-list';
@@ -91,13 +92,13 @@ export default function CatalogueProduct({
             <Head title={product.name} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={productsIndex()}
                     className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('partner_products.title')}
-                </Link>
+                </BackLink>
 
                 {/*
                  * One column on a phone, two from `lg`. `grid-cols-1` and the
