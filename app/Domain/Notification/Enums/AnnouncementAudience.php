@@ -3,10 +3,12 @@
 namespace App\Domain\Notification\Enums;
 
 use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Supplier\Enums\SupplierStatus;
 
 /**
- * Which partners an update goes to. Always business accounts — Banij's own
- * customers — and never a storefront's shoppers, who are the partners'.
+ * Whom a notification goes to among its panel's people: for partners, business
+ * accounts (Banij's own customers, never a storefront's shoppers); for vendors,
+ * suppliers. The same four choices on both sides.
  */
 enum AnnouncementAudience: string
 {
@@ -23,12 +25,29 @@ enum AnnouncementAudience: string
     case Selected = 'selected';
 
     /**
-     * The account statuses this audience covers; null for a hand-picked list.
+     * The statuses an audience reaches, partners' or vendors'; null for a
+     * hand-picked list.
      *
      * @return list<string>|null
      */
-    public function statuses(): ?array
+    public function statuses(AnnouncementPanel $panel = AnnouncementPanel::Partner): ?array
     {
+        if ($panel === AnnouncementPanel::Vendor) {
+            $vendors = fn (callable $keep) => array_values(array_map(
+                fn (SupplierStatus $status) => $status->value,
+                array_filter(SupplierStatus::cases(), $keep),
+            ));
+
+            return match ($this) {
+                self::All => $vendors(fn (SupplierStatus $status) => ! $status->isTerminal()),
+                self::Activated => $vendors(fn (SupplierStatus $status) => $status->isOperational()),
+                // Still applying: neither open for business nor turned away, suspended or closed.
+                self::Onboarding => $vendors(fn (SupplierStatus $status) => ! $status->isOperational()
+                    && ! in_array($status, [SupplierStatus::Rejected, SupplierStatus::Suspended, SupplierStatus::Closed], true)),
+                self::Selected => null,
+            };
+        }
+
         $matching = fn (callable $keep) => array_values(array_map(
             fn (AccountStatus $status) => $status->value,
             array_filter(AccountStatus::cases(), $keep),
