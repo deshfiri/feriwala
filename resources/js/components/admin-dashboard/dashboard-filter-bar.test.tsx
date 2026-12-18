@@ -143,4 +143,104 @@ describe('the dashboard filters', () => {
 
         expect(get).toHaveBeenCalledWith('/dashboard', {}, expect.anything());
     });
+
+    describe('a custom range', () => {
+        const period = () =>
+            screen.getByLabelText<HTMLSelectElement>(
+                'dashboard.admin.filters.period',
+            );
+        const button = (name: string) => screen.queryByRole('button', { name });
+        const inForce: DashboardFilterState = {
+            ...filters,
+            period: 'custom',
+            from: '2026-12-09',
+            to: '2026-12-30',
+        };
+
+        it('closes on Cancel and leaves the period as it was', () => {
+            render(
+                <DashboardFilterBar
+                    filters={filters}
+                    partners={[]}
+                    websites={[]}
+                    url="/dashboard"
+                />,
+            );
+
+            choose('custom');
+            fireEvent.click(button('common.actions.cancel')!);
+
+            expect(
+                screen.queryByLabelText('dashboard.admin.filters.from'),
+            ).toBeNull();
+            expect(period().value).toBe('last_7_days');
+            expect(get).not.toHaveBeenCalled();
+        });
+
+        it('in force, opens its dates with Change dates and closes them on Cancel', () => {
+            render(
+                <DashboardFilterBar
+                    filters={inForce}
+                    partners={[]}
+                    websites={[]}
+                    url="/dashboard"
+                />,
+            );
+
+            // Applied already: the dates are said, not asked for again.
+            expect(
+                screen.queryByLabelText('dashboard.admin.filters.from'),
+            ).toBeNull();
+
+            fireEvent.click(button('dashboard.admin.filters.change_dates')!);
+            expect(
+                screen.getByLabelText<HTMLInputElement>(
+                    'dashboard.admin.filters.from',
+                ).value,
+            ).toBe('2026-12-09');
+
+            fireEvent.change(
+                screen.getByLabelText('dashboard.admin.filters.from'),
+                { target: { value: '2026-12-01' } },
+            );
+            fireEvent.click(button('common.actions.cancel')!);
+
+            expect(
+                screen.queryByLabelText('dashboard.admin.filters.from'),
+            ).toBeNull();
+            expect(period().value).toBe('custom');
+            expect(get).not.toHaveBeenCalled();
+
+            // Opened again, it holds the dates in force, not the ones dropped.
+            fireEvent.click(button('dashboard.admin.filters.change_dates')!);
+            expect(
+                screen.getByLabelText<HTMLInputElement>(
+                    'dashboard.admin.filters.from',
+                ).value,
+            ).toBe('2026-12-09');
+        });
+
+        it('closes once applied', () => {
+            render(
+                <DashboardFilterBar
+                    filters={filters}
+                    partners={[]}
+                    websites={[]}
+                    url="/dashboard"
+                />,
+            );
+
+            choose('custom');
+            fireEvent.change(
+                screen.getByLabelText('dashboard.admin.filters.from'),
+                { target: { value: '2026-12-01' } },
+            );
+            fireEvent.click(button('dashboard.admin.filters.apply')!);
+
+            expect(get).toHaveBeenCalledTimes(1);
+            expect(
+                screen.queryByLabelText('dashboard.admin.filters.from'),
+            ).toBeNull();
+        });
+    });
 });
