@@ -760,7 +760,7 @@ describe('reviewing a Partner round group by group', function () {
 
         expect($this->round->status)->toBe(KycStatus::ResubmissionRequired)
             // One line for the document as a whole: it is asked for again entire.
-            ->and($review->user_visible_feedback)->toContain('Identity — Passport: The photo is blurred.');
+            ->and($review->user_visible_feedback)->toContain(__('kyc.batch_form.identity_step').' — Passport: The photo is blurred.');
     });
 
     it('asks again only for what failed: the accepted evidence comes with the next round', function () {
@@ -911,7 +911,7 @@ describe('reviewing a Supplier round group by group', function () {
             ->assertSessionHasNoErrors();
 
         expect($this->round->refresh()->status->value)->toBe('correction_required')
-            ->and($this->round->decision_note)->toContain('Identity — Passport: Page cut off.');
+            ->and($this->round->decision_note)->toContain(__('kyc.batch_form.identity_step').' — Passport: Page cut off.');
 
         // Same round: the accepted TIN is locked, the rejected photo can be replaced.
         $this->post(route('supplier.kyc.evidence.value'), ['requirement' => adminBatchKey($this->batch, 'TIN'), 'slot' => 'tin_number', 'value' => '999'])

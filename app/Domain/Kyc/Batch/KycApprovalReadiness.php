@@ -62,7 +62,7 @@ final class KycApprovalReadiness
 
                     if ($slot['required'] && $item !== null && ! $item->isAccepted() && ! $item->isRejected()) {
                         $problems[] = __('kyc.review.not_reviewed', [
-                            'item' => KycRoundDefinition::localized($group, 'name').' — '
+                            'item' => $definition->applicantGroupName($group).' — '
                                 .KycRoundDefinition::localized($requirement, 'name').': '
                                 .KycRoundDefinition::localized($slot, 'label'),
                         ]);
@@ -74,7 +74,7 @@ final class KycApprovalReadiness
         $selfie = $evidence[KycEvidenceItem::keyFor(KycRoundDefinition::SELFIE_REQUIREMENT, KycRoundDefinition::SELFIE_SLOT)] ?? null;
 
         if ($selfie !== null && ! $selfie->isAccepted() && ! $selfie->isRejected()) {
-            $problems[] = __('kyc.review.not_reviewed', ['item' => __('kyc.batch.selfie_label')]);
+            $problems[] = __('kyc.review.not_reviewed', ['item' => $this->selfieLabel($definition)]);
         }
 
         return array_values(array_unique($problems));
@@ -135,10 +135,25 @@ final class KycApprovalReadiness
         return $lines;
     }
 
+    /**
+     * The selfie is part of identity verification (Project Owner, 2026-12-18):
+     * named under the identity group, as every document is under its own.
+     */
+    private function selfieLabel(KycRoundDefinition $definition): string
+    {
+        $identity = $definition->identityGroupKey();
+        $group = $identity === null ? null : $definition->group($identity);
+
+        return implode(' — ', array_filter([
+            $group === null ? null : $definition->applicantGroupName($group),
+            (string) __('kyc.batch.selfie_label'),
+        ]));
+    }
+
     private function describe(KycRoundDefinition $definition, KycEvidenceItem $item, bool $withSlot = true): string
     {
         if ($item->requirement === KycRoundDefinition::SELFIE_REQUIREMENT) {
-            return __('kyc.batch.selfie_label');
+            return $this->selfieLabel($definition);
         }
 
         $group = $definition->groupOf($item->requirement);
@@ -146,7 +161,7 @@ final class KycApprovalReadiness
         $slot = $definition->slot($item->requirement, $item->slot);
 
         return implode(' — ', array_filter([
-            $group === null ? null : KycRoundDefinition::localized($group, 'name'),
+            $group === null ? null : $definition->applicantGroupName($group),
             $requirement === null ? null : KycRoundDefinition::localized($requirement, 'name'),
             $slot === null || ! $withSlot ? null : KycRoundDefinition::localized($slot, 'label'),
         ]));
