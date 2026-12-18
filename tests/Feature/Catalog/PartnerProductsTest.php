@@ -199,6 +199,28 @@ describe('the unified Products page', function () {
         $this->actingAs($this->account->owner)->get(route('catalog.mine'))
             ->assertInertia(fn (Assert $page) => $page->has('products.data', 0));
     });
+
+    it('narrows My Products by stock and puts it in the order chosen', function () {
+        websiteTestPurchase($this->account, $this->both, quantity: 2);
+        websiteTestPurchase($this->account, $this->wholesaleOnly, quantity: 5);
+        // One unit of "Both ways" is on its way; "Wholesale only" has 5 ready.
+        PartnerStockItem::query()->where('business_account_id', $this->account->id)->where('product_id', $this->both->id)
+            ->update(['available' => 1, 'processing' => 1]);
+
+        $skus = fn (array $query) => collect($this->actingAs($this->account->owner)->get(route('catalog.mine', $query))->viewData('page')['props']['products']['data'])->pluck('bpc')->all();
+
+        expect($skus(['stock' => 'on_the_way']))->toBe(['PP-BOTH'])
+            ->and($skus(['stock' => 'available', 'sort' => 'available']))->toBe(['PP-WHOLE', 'PP-BOTH'])
+            ->and($skus(['sort' => 'name']))->toBe(['PP-BOTH', 'PP-WHOLE'])
+            ->and($skus(['stock' => 'back']))->toBe([]);
+
+        // Anything else is ignored: every product, in the usual order.
+        $this->actingAs($this->account->owner)->get(route('catalog.mine', ['stock' => 'warehouse', 'sort' => 'cost']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('products.data', 2)
+                ->where('filters.stock', null)
+                ->where('filters.sort', 'recent'));
+    });
     it('lists the newest product first', function () {
         $newest = partnerProductsProduct('PP-NEWEST', 'Aardvark newest', $this->category, [
             'wholesale_status' => ProductStatus::WholesaleEnabled,

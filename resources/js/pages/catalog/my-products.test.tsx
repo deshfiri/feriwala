@@ -10,7 +10,13 @@ vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
 
     return {
-        router: { post, put: vi.fn(), get: vi.fn(), reload: vi.fn() },
+        router: {
+            post,
+            put: vi.fn(),
+            get: vi.fn(),
+            reload: vi.fn(),
+            on: vi.fn(() => () => {}),
+        },
         Head: () => null,
         Link: ({
             href,
@@ -29,11 +35,17 @@ vi.mock('@inertiajs/react', async () => {
     };
 });
 
+const { setFilter, clearAll } = vi.hoisted(() => ({
+    setFilter: vi.fn(),
+    clearAll: vi.fn(),
+}));
+
 vi.mock('@/hooks/use-table-query', () => ({
     useTableQuery: () => ({
         search: '',
         setSearch: vi.fn(),
-        setFilter: vi.fn(),
+        setFilter,
+        clearAll,
         goToPage: vi.fn(),
     }),
 }));
@@ -135,7 +147,7 @@ describe('My Products', () => {
         render(
             <MyProducts
                 products={page([card()])}
-                filters={{ search: '' }}
+                filters={{ search: '', stock: null, sort: 'recent' }}
                 send={send}
             />,
         );
@@ -150,7 +162,7 @@ describe('My Products', () => {
         render(
             <MyProducts
                 products={page([card()])}
-                filters={{ search: '' }}
+                filters={{ search: '', stock: null, sort: 'recent' }}
                 send={send}
             />,
         );
@@ -176,7 +188,7 @@ describe('My Products', () => {
                 products={page([
                     card({ can_sell: false, can_buy_more: false }),
                 ])}
-                filters={{ search: '' }}
+                filters={{ search: '', stock: null, sort: 'recent' }}
                 send={send}
             />,
         );
@@ -211,7 +223,7 @@ describe('My Products', () => {
                         ],
                     }),
                 ])}
-                filters={{ search: '' }}
+                filters={{ search: '', stock: null, sort: 'recent' }}
                 send={send}
             />,
         );
@@ -230,7 +242,7 @@ describe('My Products', () => {
         render(
             <MyProducts
                 products={page([])}
-                filters={{ search: 'kurta' }}
+                filters={{ search: 'kurta', stock: null, sort: 'recent' }}
                 send={send}
             />,
         );
@@ -244,5 +256,36 @@ describe('My Products', () => {
         expect(
             screen.queryByText('partner_products.my_products.empty_title'),
         ).not.toBeInTheDocument();
+    });
+
+    it('filters by stock and sorts, and clears both when nothing matches', () => {
+        render(
+            <MyProducts
+                products={page([])}
+                filters={{ search: '', stock: 'on_the_way', sort: 'name' }}
+                send={send}
+            />,
+        );
+
+        expect(
+            screen.getByText('partner_products.my_products.no_matches_filters'),
+        ).toBeTruthy();
+
+        fireEvent.change(
+            screen.getByLabelText('partner_products.my_products.stock'),
+            { target: { value: 'available' } },
+        );
+        fireEvent.change(
+            screen.getByLabelText('partner_products.my_products.sort'),
+            { target: { value: 'recent' } },
+        );
+        fireEvent.click(
+            screen.getByText('partner_products.my_products.clear_filters'),
+        );
+
+        expect(setFilter).toHaveBeenCalledWith('stock', 'available');
+        // The default order is left out of the address.
+        expect(setFilter).toHaveBeenCalledWith('sort', undefined);
+        expect(clearAll).toHaveBeenCalled();
     });
 });

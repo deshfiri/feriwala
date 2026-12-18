@@ -3,6 +3,7 @@
 namespace App\Domain\Damage\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Damage\Enums\DamageCause;
 use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Order\Enums\ReturnInitiator;
@@ -54,11 +55,41 @@ class MyDamages
     }
 
     /**
+     * The list, narrowed by what the Partner typed or picked: a damage's or its
+     * order's reference, or the product's name; one status; one cause.
+     *
+     * @param  array{search?: string|null, status?: string|null, cause?: string|null}  $filters
      * @return LengthAwarePaginator<int, OrderDamage>
      */
-    public function paginate(BusinessAccount $account, int $perPage = 20): LengthAwarePaginator
+    public function paginate(BusinessAccount $account, int $perPage = 20, array $filters = []): LengthAwarePaginator
     {
-        return $this->query($account)->paginate($perPage);
+        $search = trim((string) ($filters['search'] ?? ''));
+        $status = DamageStatus::tryFrom((string) ($filters['status'] ?? ''))?->value;
+        $cause = DamageCause::tryFrom((string) ($filters['cause'] ?? ''))?->value;
+        $like = '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%';
+
+        return $this->query($account)
+            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
+                ->where('reference', 'ilike', $like)
+                ->orWhereHas('order', fn (Builder $order) => $order->where('reference', 'ilike', $like))
+                ->orWhereHas('orderItem', fn (Builder $line) => $line->where('product_name', 'ilike', $like))))
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->when($cause !== null, fn (Builder $query) => $query->where('cause', $cause))
+            ->paginate($perPage);
+    }
+
+    /**
+     * The statuses the Partner's own damaged items are in, for the status
+     * filter: only ones that would find something.
+     *
+     * @return list<DamageStatus>
+     */
+    public function statuses(BusinessAccount $account): array
+    {
+        $present = $this->query($account)->reorder()->toBase()->distinct()->pluck('status')
+            ->map(fn (mixed $status) => (string) $status)->all();
+
+        return array_values(array_filter(DamageStatus::cases(), fn (DamageStatus $status) => in_array($status->value, $present, true)));
     }
 
     /**
