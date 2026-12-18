@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, FileText, Repeat } from 'lucide-react';
 import type { FormEvent } from 'react';
+import BackLink from '@/components/back-link';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -191,13 +192,13 @@ export default function StoreOrderShow({
             <Head title={order.reference} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={urls.back}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('store_orders.back')}
-                </Link>
+                </BackLink>
 
                 <PageHeader
                     title={order.reference}

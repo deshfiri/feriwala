@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRightLeft,
@@ -7,6 +7,7 @@ import {
     Layers,
 } from 'lucide-react';
 import { useState } from 'react';
+import BackLink from '@/components/back-link';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -90,13 +91,13 @@ export default function AdminPartnerStockItem({
                     actions={
                         <>
                             <Button variant="outline" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('nav.partner_stock')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             {canMove && (
                                 <Button onClick={() => setMoving(true)}>

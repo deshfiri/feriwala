@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import BackLink from '@/components/back-link';
 import GatewayName from '@/components/gateway-name';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -88,10 +89,10 @@ export default function WalletTopUp({
                             asChild
                             className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
                         >
-                            <Link href={show()}>
+                            <BackLink href={show()}>
                                 <ArrowLeft aria-hidden="true" />
                                 {t('wallet.detail.back')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

@@ -6,6 +6,7 @@ import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/Whol
 import AddressChoice from '@/components/address-book/address-choice';
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
+import BackLink from '@/components/back-link';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import ChoiceGroup from '@/components/forms/choice-group';
 import Textarea from '@/components/forms/textarea';
@@ -50,13 +51,13 @@ export default function WholesaleCheckout({ checkout }: Props) {
             <Head title={t('wholesale.checkout.title')} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={cartShow()}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('wholesale.checkout.back_to_cart')}
-                </Link>
+                </BackLink>
 
                 <PageHeader
                     title={t('wholesale.checkout.title')}

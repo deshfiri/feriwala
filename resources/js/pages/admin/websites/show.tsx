@@ -1,3 +1,4 @@
+import BackLink from '@/components/back-link';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
@@ -166,10 +167,10 @@ export default function AdminWebsiteShow({
                     actions={
                         wide ? (
                             <Button variant="ghost" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('website.admin_title')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         ) : undefined
                     }

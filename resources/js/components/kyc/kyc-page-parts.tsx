@@ -1,4 +1,3 @@
-import { Link } from '@inertiajs/react';
 import {
     ArrowLeft,
     CheckCircle2,
@@ -7,6 +6,7 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
+import BackLink from '@/components/back-link';
 import CountryFlag from '@/components/country-flag';
 import CountryList, {
     type CountryOption,
@@ -51,13 +51,13 @@ export function KycHeader({
     return (
         <header className="space-y-1.5" data-test="kyc-header">
             {back && (
-                <Link
+                <BackLink
                     href={back.href}
                     className="text-muted-foreground hover:text-foreground mb-1.5 -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
                 >
                     <ArrowLeft aria-hidden="true" className="size-4" />
                     {back.label}
-                </Link>
+                </BackLink>
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">

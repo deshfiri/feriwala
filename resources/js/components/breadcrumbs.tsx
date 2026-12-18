@@ -1,5 +1,5 @@
-import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
+import BackLink from '@/components/back-link';
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -29,6 +29,9 @@ import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
  * title through unchanged if it is not a recognised key, so a page that
  * genuinely needs a runtime value (an order reference, a product name) as
  * its last crumb is unaffected.
+ *
+ * A step up is a way back, so it returns to that page as it was left
+ * ({@see BackLink}).
  */
 export function Breadcrumbs({
     breadcrumbs,
@@ -78,9 +81,9 @@ export function Breadcrumbs({
                                                 asChild
                                                 className="text-muted-foreground hover:text-foreground max-w-[20ch] truncate"
                                             >
-                                                <Link href={item.href}>
+                                                <BackLink href={item.href}>
                                                     {title}
-                                                </Link>
+                                                </BackLink>
                                             </BreadcrumbLink>
                                         )}
                                     </BreadcrumbItem>

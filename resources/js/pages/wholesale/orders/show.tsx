@@ -16,6 +16,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
+import BackLink from '@/components/back-link';
 import ConfirmDialog from '@/components/forms/confirm-dialog';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -133,12 +134,12 @@ export default function WholesaleOrder({
                                     size="icon"
                                     className="sm:hidden"
                                 >
-                                    <Link
+                                    <BackLink
                                         href={index()}
                                         aria-label={t('orders.back')}
                                     >
                                         <ArrowLeft aria-hidden="true" />
-                                    </Link>
+                                    </BackLink>
                                 </Button>
                             )}
                             <Button
@@ -147,10 +148,10 @@ export default function WholesaleOrder({
                                 size="sm"
                                 className={cn(crowded && 'max-sm:hidden')}
                             >
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('orders.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             {editor?.can_edit && (
                                 <PartnerEditOrderDialog
