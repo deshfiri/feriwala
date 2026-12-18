@@ -77,8 +77,7 @@ class WebsiteProductController extends MobileController
 
         $published = WebsiteProduct::query()
             ->forAccount($record->businessAccount)
-            ->published()
-            ->withLiveProduct()
+            ->countingTowardPublishLimit()
             ->count();
 
         $selections = $this->catalogue->selections($record, $filters)

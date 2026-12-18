@@ -8,6 +8,7 @@ use App\Concerns\HasPublicId;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Website\Enums\WebsiteProductStatus;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -257,5 +258,25 @@ class WebsiteProduct extends Model
     public function scopeForAccount(Builder $query, BusinessAccount $account): Builder
     {
         return $query->where('business_account_id', $account->id);
+    }
+
+    /**
+     * What uses up the account's publishing limit: published, its product not
+     * in the trash, on a website that is not closed (2026-12-18).
+     *
+     * A closed website sells nothing. What it had published used to go on
+     * counting for good, so a partner who closed a website and opened another
+     * found the new one full before a single product was on it. The rows are
+     * kept as they were, for their orders and history.
+     *
+     * @param  Builder<WebsiteProduct>  $query
+     * @return Builder<WebsiteProduct>
+     */
+    public function scopeCountingTowardPublishLimit(Builder $query): Builder
+    {
+        return $query
+            ->published()
+            ->withLiveProduct()
+            ->whereIn('website_id', Website::query()->where('status', '!=', WebsiteStatus::Closed->value)->select('id'));
     }
 }

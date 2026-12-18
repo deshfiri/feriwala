@@ -35,6 +35,7 @@ use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
@@ -1071,7 +1072,7 @@ describe('what blocks it, and what takes it back', function () {
             ->and(storefrontProfitCredited($account))->toBe('0.00');
     });
 
-    it('sends a profit below zero to review and debits nothing', function () {
+    it('charges a profit below zero to the Partner as owed, with no person deciding (D86)', function () {
         // Banij's central stock, whose wholesale price is still charged (only a
         // Partner's own units are not): sold at ৳2,600, then the wholesale price
         // is raised to ৳2,700 before the profit is paid, and the profit follows
@@ -1085,8 +1086,9 @@ describe('what blocks it, and what takes it back', function () {
         storefrontProfitSweep($delivered->addDays(2));
 
         expect(storefrontProfitOf($order)->profit_amount->toDecimal())->toBe('-126.00')
-            ->and(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::ReviewRequired)
-            ->and(storefrontProfitOf($order)->status_reason)->toBe('negative_profit')
+            ->and(storefrontProfitOf($order)->status)->toBe(StorefrontProfitStatus::NoProfit)
+            ->and(storefrontProfitOf($order)->status_reason)->toBe('wholesale_shortfall')
+            ->and(PartnerPayable::query()->where('order_id', $order->id)->sole()->original_amount->toDecimal())->toBe('126.00')
             ->and(WalletTransaction::query()->where('idempotency_key', 'like', 'partner-storefront-profit%')->count())->toBe(0);
     });
 

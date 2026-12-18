@@ -16,9 +16,11 @@ use App\Domain\Website\Enums\WebsiteChargeType;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Jobs\CarryOverReplacedWebsiteProducts;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteAllocation;
 use App\Domain\Website\Models\WebsiteCharge;
+use App\Domain\Website\Queries\WebsiteSuccession;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -60,6 +62,7 @@ class RequestWebsite
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected AllocatePackageWebsite $allocations,
+        protected WebsiteSuccession $succession,
     ) {}
 
     /**
@@ -135,6 +138,10 @@ class RequestWebsite
                     throw WebsiteRefused::limitReached($this->allocations->capacity($subscription) ?? 0);
                 }
 
+                // Whose place it takes, if a website was closed before it: it
+                // is given what that one had on sale (D84).
+                $website->forceFill(['replaces_website_id' => $this->succession->replacedBy($website)?->id])->save();
+
                 foreach ($charges as $type => $amount) {
                     if (! $amount->isPositive()) {
                         continue;
@@ -175,6 +182,12 @@ class RequestWebsite
         ));
 
         StaffQueue::WebsiteRequest->announce($website);
+
+        // What the closed website had on sale comes across (D84), once the
+        // request is kept.
+        if ($website->replaces_website_id !== null) {
+            $this->database->afterCommit(fn () => CarryOverReplacedWebsiteProducts::dispatch($website->id));
+        }
 
         return $website;
     }

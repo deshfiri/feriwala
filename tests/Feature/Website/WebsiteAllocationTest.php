@@ -17,10 +17,13 @@ use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\ProvisionWebsiteService;
+use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
+use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Enums\WebsiteTheme;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteAllocation;
+use App\Domain\Website\Models\WebsiteProduct;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -761,6 +764,56 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
 
         expect(WebsiteAllocation::query()->sole()->website_id)->toBe($replacement->id)
             ->and(AuditLog::query()->where('action', 'website.allocation_reused')->count())->toBe(1);
+    });
+
+    it('gives the next website what the closed one had on sale, whichever slot it takes (D84)', function () {
+        $account = websiteAllocationConfirm(websiteAllocationPurchase(websiteAllocationWebsitePackage([
+            PackageFeature::WebsiteLimit->value => '3',
+            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::ProductPublishLimit->value => null,
+        ])));
+        websiteAllocationRequestMany($account, 1);
+
+        $closed = Website::query()->sole();
+        $onSale = WebsiteProduct::create([
+            'website_id' => $closed->id,
+            'business_account_id' => $account->id,
+            'product_id' => websiteTestProduct()->id,
+            'status' => WebsiteProductStatus::Published,
+            'sync_status' => WebsiteSyncStatus::Pending,
+            'currency_code' => 'BDT',
+            'price' => Money::fromDecimal('3100.00', Currency::BDT),
+            'published_at' => now(),
+        ]);
+        websiteTestOwnsSelection($onSale, 10);
+        $closed->forceFill(['closed_at' => now()])->transitionTo(WebsiteStatus::Closed)->save();
+
+        $open = function (string $name) use ($account): Website {
+            $this->travel(1)->minutes();
+            $this->actingAs($account->owner)
+                ->post(route('websites.store'), ['name' => $name, 'subdomain' => Str::slug($name)])
+                ->assertSessionHasNoErrors();
+
+            return Website::query()->where('name', $name)->sole();
+        };
+
+        // A slot was still empty, so the new shop is not in the closed one's.
+        $replacement = $open('Karim Again');
+        $slots = WebsiteAllocation::query()->orderBy('slot')->pluck('website_id')->all();
+        $carried = WebsiteProduct::query()->where('website_id', $replacement->id)->sole();
+
+        expect($slots[0])->toBe($closed->id)
+            ->and($slots[1])->toBe($replacement->id)
+            ->and($replacement->replaces_website_id)->toBe($closed->id)
+            ->and($carried->product_id)->toBe($onSale->product_id)
+            ->and($carried->status)->toBe(WebsiteProductStatus::Published)
+            ->and($carried->price?->toDecimal())->toBe('3100.00');
+
+        // A second shop beside it is a new one, whatever slot it is given.
+        $second = $open('Karim Two');
+
+        expect($second->replaces_website_id)->toBeNull()
+            ->and(WebsiteProduct::query()->where('website_id', $second->id)->exists())->toBeFalse();
     });
 
     it('continues each slot with its own website through a renewal', function () {

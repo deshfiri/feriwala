@@ -13,6 +13,7 @@ vi.mock('@inertiajs/react', async () => {
 
     return {
         Head: () => null,
+        setLayoutProps: vi.fn(),
         Link: ({ children }: { children?: unknown }) =>
             createElement('a', { href: '#' }, children as never),
         router: {
@@ -116,6 +117,32 @@ describe('website coupons', () => {
         expect(
             screen.getByText('website.coupons.no_match'),
         ).toBeInTheDocument();
+    });
+
+    it('switches and saves through the admin routes on the staff side', () => {
+        render(
+            <WebsiteCoupons
+                scope="admin"
+                website={website}
+                coupons={[coupon]}
+                choices={choices}
+                {...listProps}
+            />,
+        );
+
+        fireEvent.click(screen.getAllByRole('switch')[0]);
+        expect(patch.mock.calls[0][0]).toBe(
+            '/admin/websites/01WEBSITE/coupons/01COUPON',
+        );
+
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'website.coupons.create' }),
+        );
+
+        expect(post.mock.calls[0][0]).toBe('/admin/websites/01WEBSITE/coupons');
     });
 
     it('lists a coupon and switches it off', () => {

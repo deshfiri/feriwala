@@ -32,6 +32,7 @@ use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
@@ -370,7 +371,7 @@ describe('historical Partner profit', function () {
             ->and(reconcileRow($result, $order)['classification'])->toBe('no_profit');
     });
 
-    it('sends a negative profit to review', function () {
+    it('charges a negative profit to the Partner as owed (D86)', function () {
         // Banij's central stock, whose wholesale price is still charged (a
         // Partner's own units are not): sold at ৳2,600, the wholesale price raised
         // to ৳2,700 before the profit is paid — ৳2,600 − ৳2,700 − the ৳26 COD
@@ -383,7 +384,8 @@ describe('historical Partner profit', function () {
 
         $result = reconcileRun();
 
-        expect(reconcileRow($result, $order)['classification'])->toBe('review_required')
+        expect(reconcileRow($result, $order)['classification'])->toBe('no_profit')
+            ->and(PartnerPayable::query()->where('order_id', $order->id)->sole()->original_amount->toDecimal())->toBe('126.00')
             ->and(reconcileCredited($account))->toBe('0.00');
     });
 

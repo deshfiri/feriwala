@@ -36,7 +36,6 @@ use App\Domain\Order\Models\PartnerStorefrontProfit;
 use App\Domain\Order\Models\PartnerStorefrontProfitLine;
 use App\Domain\Order\Models\PartnerStorefrontProfitReversal;
 use App\Domain\Order\Models\PartnerStorefrontProfitTopUp;
-use App\Domain\Order\PartnerPayableRule;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
@@ -523,11 +522,8 @@ class SettleStorefrontProfit
             $thenTotals = $then === null ? null : $this->calculator->totals($order, $then, $formula);
 
             $coveredWhenItCounted = $thenTotals !== null && $thenTotals['profit']?->isNegative() !== true;
-            // A loss of fees alone then stays one, whatever the prices did since.
-            $shortWhenItCounted = $then !== null && ! $coveredWhenItCounted && array_filter(
-                $then,
-                fn (array $line) => $line['basis'] === PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE && $line['profit']?->isNegative() === true,
-            ) !== [];
+            // Any loss it was then, of fees alone included, is owed (owner, 2026-12-18).
+            $shortWhenItCounted = $then !== null && ! $coveredWhenItCounted;
 
             if ($thenTotals !== null && $thenTotals['profit']?->isNegative() === true && $thenTotals['profit']->greaterThan($totals['profit'])) {
                 [$lines, $totals] = [$then, $thenTotals];
@@ -882,14 +878,15 @@ class SettleStorefrontProfit
     }
 
     /**
-     * Below zero because a product of Banij's sold for less than its wholesale
-     * price (D72): the Partner owes what is missing, charged when the hold ends,
-     * at the moment a profit would have been paid. Any other loss, and every sale
-     * delivered before the rule started, waits for a person as before — and so
-     * does one worked out on a price or a cost that staff typed in: a slip there
-     * is never taken from a Partner. Nor is one that only a price raised after the
-     * hold ended made. (One on a parcel partly kept while nobody has recorded how
-     * many units were never gets this far, D74.)
+     * Below zero: the Partner owes what is missing (D72, made general by the
+     * owner on 2026-12-18), charged when the hold ends, at the moment a profit
+     * would have been paid — from the wallet, and whatever it cannot carry stays
+     * owed. Every loss, whatever caused it (a product below its wholesale price,
+     * or the fees alone), whenever it was delivered, and on a price or cost staff
+     * typed in as well: no person decides it. Only a loss the sale was not when
+     * its hold ended (a price raised later) and one an earlier per-line credit
+     * already paid on still wait for a person. (One on a parcel partly kept while
+     * nobody has recorded how many units were never gets this far, D74.)
      *
      * @return array{0: StorefrontProfitStatus, 1: string}
      */
@@ -903,40 +900,9 @@ class SettleStorefrontProfit
                 : [StorefrontProfitStatus::NoProfit, 'wholesale_shortfall'];
         }
 
-        // The order as it stands: a line an edit replaced keeps its figures as history.
-        $lines = PartnerStorefrontProfitLine::query()
-            ->whereIn('order_item_id', $order->items()->select('id'))
-            ->get(['cost_basis', 'profit_amount', 'currency_code']);
-        $belowWholesale = $lines->contains(fn (PartnerStorefrontProfitLine $line) => $line->cost_basis === PartnerStorefrontProfitLine::BASIS_WHOLESALE_PRICE && $line->profit_amount?->isNegative() === true);
-
-        return $belowWholesale && $shortWhenItCounted && ! $this->pricedByHand($order, $lines) && $profit->legacy_credited_amount->isZero() && PartnerPayableRule::covers($profit->delivered_at)
+        return $shortWhenItCounted && $profit->legacy_credited_amount->isZero()
             ? [StorefrontProfitStatus::Holding, 'wholesale_shortfall']
             : [StorefrontProfitStatus::ReviewRequired, 'negative_profit'];
-    }
-
-    /**
-     * Whether staff typed in any price or cost this sale is worked out on: a cost
-     * finance set, a wholesale price backfilled, or a selling price or discount
-     * saved from Edit order. What the business itself sets there is held to its
-     * own limits, and never below what it pays.
-     *
-     * @param  Collection<int, PartnerStorefrontProfitLine>  $lines
-     */
-    protected function pricedByHand(Order $order, Collection $lines): bool
-    {
-        return $lines->contains('cost_basis', PartnerStorefrontProfitLine::BASIS_FINANCE_CORRECTION)
-            || DB::table('order_item_wholesale_backfills')->whereIn('order_item_id', $order->items()->select('id'))->exists()
-            || OrderRevision::query()
-                ->where('order_id', $order->id)
-                ->where(fn ($query) => $query->whereNull('made_by')->orWhere('made_by', '<>', AmendWholesaleOrder::BY_PARTNER))
-                ->get(['id', 'requested_snapshot'])
-                ->contains(function (OrderRevision $revision): bool {
-                    $asked = $revision->requested_snapshot ?? [];
-                    $lines = is_array($asked['lines'] ?? null) ? $asked['lines'] : [];
-
-                    return ($asked['discount'] ?? null) !== null
-                        || array_filter($lines, fn (mixed $line): bool => is_array($line) && ($line['unit_price'] ?? null) !== null) !== [];
-                });
     }
 
     /** What the order's edits left to give back of what was paid, where that has been decided. */
@@ -963,23 +929,36 @@ class SettleStorefrontProfit
     }
 
     /**
-     * The wholesale prices in force when the hold ended, by order line; null when
-     * one of Banij's own lines has none on record.
+     * The wholesale prices in force when the hold ended, by order line. A line
+     * whose hold ended before those were kept (delivered before D72) is judged on
+     * the price its profit was last worked out on, else the one frozen on it when
+     * it was placed (D86); null only when one of Banij's own lines has none.
      *
      * @param  list<array{item: OrderItem, basis: string, quantity: int, returned: int, selling: Money, cost: Money|null, profit: Money|null, unproven: string|null, unit_cost: Money|null}>  $lines
      * @return Collection<int, Money|null>|null
      */
     protected function pricesAtHoldEnd(PartnerStorefrontProfit $profit, array $lines): ?Collection
     {
-        $prices = PartnerStorefrontProfitLine::query()
+        $kept = PartnerStorefrontProfitLine::query()
             ->where('partner_storefront_profit_id', $profit->id)
-            ->get(['order_item_id', 'hold_end_unit_price', 'currency_code'])
-            ->mapWithKeys(fn (PartnerStorefrontProfitLine $line) => [$line->order_item_id => $line->hold_end_unit_price]);
+            ->get(['order_item_id', 'hold_end_unit_price', 'wholesale_unit_price', 'currency_code'])
+            ->keyBy('order_item_id');
+        $prices = $kept->map(fn (PartnerStorefrontProfitLine $line) => $line->hold_end_unit_price);
 
         foreach ($lines as $line) {
-            if ($line['unit_cost'] !== null && $prices->get($line['item']->id) === null) {
+            $id = $line['item']->id;
+
+            if ($line['unit_cost'] === null || $prices->get($id) !== null) {
+                continue;
+            }
+
+            $then = $kept->get($id)->wholesale_unit_price ?? $line['item']->calculated_wholesale_unit_price;
+
+            if ($then === null) {
                 return null;
             }
+
+            $prices->put($id, $then);
         }
 
         return $prices;

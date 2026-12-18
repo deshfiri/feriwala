@@ -3,9 +3,13 @@
 use App\Domain\Website\Actions\ManageWebsiteCredentials;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\Enums\CredentialScope;
+use App\Domain\Website\Enums\WebhookDeliveryState;
+use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\ApiLog;
+use App\Domain\Website\Models\SyncQueueFailure;
+use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
@@ -50,12 +54,36 @@ describe('a correctly signed request', function () {
         expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Healthy);
     });
 
-    it('leaves a failing connection health alone', function () {
+    it('clears a failing connection health once the store calls and nothing is wrong (2026-12-18)', function () {
         $this->website->forceFill(['connection_health' => WebsiteConnectionHealth::Failing])->save();
 
         storefrontCall($this->credential, $this->secret, 'connection')->assertOk();
 
-        expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Failing);
+        expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Healthy)
+            ->and($this->website->last_api_seen_at)->not->toBeNull();
+    });
+
+    it('reads a failing connection as degraded while an update to the store is still given up on', function () {
+        $this->website->forceFill(['connection_health' => WebsiteConnectionHealth::Failing])->save();
+        SyncQueueFailure::create([
+            'website_id' => $this->website->id,
+            'kind' => SyncQueueFailure::KIND_WEBHOOK,
+            'webhook_delivery_id' => WebhookDelivery::create([
+                'event_id' => (string) Str::ulid(),
+                'website_id' => $this->website->id,
+                'event_type' => WebhookEvent::ProductUpdated,
+                'payload' => ['event' => 'product.updated'],
+                'state' => WebhookDeliveryState::Failed,
+                'attempt' => 9,
+            ])->id,
+            'error' => 'The storefront answered 500.',
+            'attempts' => 9,
+            'failed_at' => now()->subHour(),
+        ]);
+
+        storefrontCall($this->credential, $this->secret, 'connection')->assertOk();
+
+        expect($this->website->refresh()->connection_health)->toBe(WebsiteConnectionHealth::Degraded);
     });
 
     it('answers the liveness check without a credential, and says nothing else', function () {

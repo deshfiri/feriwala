@@ -151,6 +151,7 @@ return [
             'customer_accounts' => 'Registered customer accounts (now)',
             'profit_holding' => 'Partner profit in the 24-hour hold (now)',
             'outstanding_deductions' => 'Outstanding deductions (now)',
+            'owed_by_partners' => 'Owed by partners (now)',
         ],
         'revenue' => [
             'title' => 'Banij revenue, piece by piece',
@@ -237,7 +238,7 @@ return [
             'websites' => ['title' => 'Websites', 'total' => 'All websites', 'live' => 'Live', 'being_built' => 'Being set up', 'suspended' => 'Suspended, disabled or expired', 'maintenance' => 'In maintenance', 'connection_problems' => 'Connection degraded or failing', 'failed_updates' => 'Last store update failed', 'domains_expiring' => 'Domains expiring within 30 days'],
             'customers' => ['title' => 'Customers', 'registered' => 'Registered accounts', 'guests' => 'Guest buyers', 'verified_mobiles' => 'Verified mobile numbers', 'new_registered' => 'New registrations', 'flagged' => 'Fraud list entries'],
             'payments' => ['title' => 'Payments', 'collected' => 'Collected online', 'succeeded' => 'Successful', 'pending' => 'Pending', 'failed' => 'Failed or cancelled', 'refunded' => 'Refunded (full or partial)', 'gateway_fees' => 'Gateway fees recorded', 'refunds_processed' => 'Refunds processed', 'needs_reconciliation' => 'Need reconciliation now', 'no_gateway' => 'No gateway'],
-            'wallets' => ['title' => 'Wallets and settlements', 'balance' => 'Partner wallet balances', 'platform_credit' => 'Platform credit', 'reserved' => 'Reserved or on hold', 'profit_holding' => 'Profit in the 24-hour hold', 'outstanding_sms' => 'Unpaid SMS charges', 'outstanding_receivables' => 'Unpaid partner receivables', 'withdrawals_open' => 'Withdrawals in progress', 'profit_released' => 'Profit released', 'deposits' => 'Deposits and top-ups', 'withdrawals_paid' => 'Withdrawals paid', 'ledger_check' => 'Ledger discrepancies'],
+            'wallets' => ['title' => 'Wallets and settlements', 'balance' => 'Partner wallet balances', 'platform_credit' => 'Platform credit', 'reserved' => 'Reserved or on hold', 'profit_holding' => 'Profit in the 24-hour hold', 'outstanding_sms' => 'Unpaid SMS charges', 'outstanding_receivables' => 'Unpaid partner receivables', 'owed_by_partners' => 'Owed by partners', 'withdrawals_open' => 'Withdrawals in progress', 'profit_released' => 'Profit released', 'deposits' => 'Deposits and top-ups', 'withdrawals_paid' => 'Withdrawals paid', 'ledger_check' => 'Ledger discrepancies'],
             'couriers' => ['title' => 'Couriers', 'booked' => 'Parcels booked', 'in_transit' => 'Still on the way', 'delivered' => 'Delivered', 'failed' => 'Delivery failed', 'returned' => 'Returned to origin', 'success' => 'Delivery success', 'delivery_charges' => 'Delivery charges', 'cod_expected' => 'COD to collect', 'courier_settlements' => 'Courier settlements'],
             'inventory' => ['title' => 'Central inventory', 'products' => 'Products', 'active_products' => 'Active products', 'variants' => 'Active variants', 'categories' => 'Categories', 'available' => 'Units available', 'reserved' => 'Units reserved', 'low_stock' => 'Low stock items', 'out_of_stock' => 'Out of stock items', 'damaged' => 'Units damaged', 'returned' => 'Units returned', 'cost_value' => 'Stock value at today\'s cost', 'retail_value' => 'Stock value at suggested price'],
             'suppliers' => ['title' => 'Vendors', 'total' => 'All vendors', 'approved' => 'Approved', 'in_review' => 'In review', 'suspended' => 'Suspended', 'payables_open' => 'Payables still owed', 'payables_settled' => 'Payables settled', 'purchase_orders' => 'Purchase orders'],
@@ -274,5 +275,10 @@ return [
     'kyc_request' => [
         'open' => 'Open verification',
         'help' => 'Open your verification to see what is needed.',
+    ],
+    'owed' => [
+        'title' => 'You owe Banij :amount',
+        'help' => 'It is taken from your wallet as money arrives.',
+        'pay' => 'Pay now',
     ],
 ];
