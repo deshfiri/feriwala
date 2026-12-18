@@ -1,29 +1,18 @@
 import { Link } from '@inertiajs/react';
-import { ArrowRight, CircleAlert } from 'lucide-react';
-import { useState } from 'react';
-import { Figure } from '@/components/dashboard/figure';
-import LoadError from '@/components/dashboard/load-error';
-import Segmented from '@/components/dashboard/segmented';
+import { ArrowRight } from 'lucide-react';
+import Panel from '@/components/dashboard/panel';
 import Notice from '@/components/notice';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Loaded } from '@/types/business-dashboard';
+import type { DashboardPanels } from '@/types/admin-dashboard';
 
-/** Each area is a loose record of figures; this page knows how to lay each out. */
-export type Areas = Record<
-    string,
-    Loaded<Record<string, unknown> & { href?: string }>
->;
-
-type Row = { field: string; period?: boolean };
+export type Row = { field: string; period?: boolean };
 
 /**
  * Which figures each area shows, in order. `period: true` marks activity in
  * the chosen period; everything else is the current state, never date
- * filtered. The server decides which areas this viewer may see. What Banij does
- * not record yet (courier remittances, purchase orders) is not listed: a line
- * that can only ever say "Not available" is no figure.
+ * filtered. The server decides which areas this viewer may see.
  */
-const LAYOUT: Record<string, Row[]> = {
+export const LAYOUT: Record<string, Row[]> = {
     partners: [
         { field: 'snapshot.total' },
         { field: 'snapshot.active' },
@@ -74,6 +63,7 @@ const LAYOUT: Record<string, Row[]> = {
         { field: 'profit_released', period: true },
         { field: 'deposits', period: true },
         { field: 'withdrawals_paid', period: true },
+        { field: 'ledger_check' },
     ],
     couriers: [
         { field: 'booked', period: true },
@@ -84,6 +74,7 @@ const LAYOUT: Record<string, Row[]> = {
         { field: 'success', period: true },
         { field: 'delivery_charges', period: true },
         { field: 'cod_expected', period: true },
+        { field: 'courier_settlements' },
     ],
     inventory: [
         { field: 'products' },
@@ -106,6 +97,7 @@ const LAYOUT: Record<string, Row[]> = {
         { field: 'suspended' },
         { field: 'payables_open' },
         { field: 'payables_settled', period: true },
+        { field: 'purchase_orders' },
     ],
     packages: [
         { field: 'active' },
@@ -138,6 +130,7 @@ const LAYOUT: Record<string, Row[]> = {
         { field: 'closed' },
         { field: 'first_response', period: true },
         { field: 'satisfaction', period: true },
+        { field: 'sla' },
     ],
     administration: [
         { field: 'staff' },
@@ -162,22 +155,18 @@ function read(source: Record<string, unknown>, path: string): unknown {
         );
 }
 
-/**
- * Every area of the platform, one at a time: a choice of each the viewer may open,
- * and its figures beneath, those that stand now apart from those of the period.
- *
- * They were fourteen cards down the page, a hundred numbers at once. One card
- * holds the same figures, and the area somebody came for is one press away.
- */
-export default function AreaExplorer({ areas }: { areas: Areas }) {
+export default function AreaPanels({
+    panels,
+    layout = LAYOUT,
+    labels = 'dashboard.admin.panels',
+}: {
+    panels: DashboardPanels;
+    /** Which figures each area shows; Banij's own by default. */
+    layout?: Record<string, Row[]>;
+    /** Where each area's words live, so a partner reads "your" not "partners'". */
+    labels?: string;
+}) {
     const { t, locale } = useTranslation();
-    const keys = Object.keys(LAYOUT).filter((key) => key in areas);
-    const [chosen, setChosen] = useState<string | null>(null);
-    const key = chosen !== null && keys.includes(chosen) ? chosen : keys.at(0);
-
-    if (key === undefined) {
-        return null;
-    }
 
     const show = (value: unknown): { text: string; note?: string } => {
         if (typeof value === 'number') {
@@ -227,131 +216,129 @@ export default function AreaExplorer({ areas }: { areas: Areas }) {
         return { text: '—' };
     };
 
-    const area = areas[key];
-    const words = `dashboard.admin.panels.${key}`;
-    const groups = (
-        [
-            ['now', LAYOUT[key].filter((row) => !row.period)],
-            ['period', LAYOUT[key].filter((row) => row.period)],
-        ] as const
-    ).filter(([, rows]) => rows.length > 0);
+    const keys = Object.keys(layout).filter((key) => key in panels);
 
     return (
-        <section
-            className="bg-card min-w-0 overflow-hidden rounded-xl border shadow-sm"
-            data-test="dashboard-areas"
-        >
-            <header className="flex items-center justify-between gap-4 px-4 pt-4 sm:px-5 sm:pt-5">
-                <h2 className="text-base leading-6 font-semibold tracking-tight">
-                    {t('dashboard.admin.areas')}
-                </h2>
-                {area.href && (
-                    <Link
-                        href={area.href}
-                        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs font-medium transition-colors max-sm:-m-2.5 max-sm:p-2.5"
-                    >
-                        {t('dashboard.admin.open_area', {
-                            area: t(`${words}.title`),
-                        })}
-                        <ArrowRight aria-hidden="true" className="size-3.5" />
-                    </Link>
-                )}
-            </header>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {keys.map((key) => {
+                const panel = panels[key];
 
-            <div className="px-4 pt-3 sm:px-5">
-                <Segmented
-                    wraps
-                    label={t('dashboard.admin.areas')}
-                    value={key}
-                    onChange={setChosen}
-                    items={keys.map((one) => ({
-                        key: one,
-                        label: (
-                            <>
-                                {t(`dashboard.admin.panels.${one}.title`)}
-                                {areas[one].error && (
-                                    <CircleAlert
-                                        className="text-danger size-3.5"
+                return (
+                    <Panel
+                        key={key}
+                        title={t(`${labels}.${key}.title`)}
+                        action={
+                            panel.href ? (
+                                <Link
+                                    href={panel.href}
+                                    className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs max-sm:-m-2.5 max-sm:p-2.5"
+                                >
+                                    {t('dashboard.admin.open')}
+                                    <ArrowRight
+                                        className="size-3"
                                         aria-hidden
                                     />
-                                )}
-                            </>
-                        ),
-                    }))}
-                />
-            </div>
-
-            <div
-                role="region"
-                aria-live="polite"
-                aria-label={t(`${words}.title`)}
-                className="space-y-5 p-4 sm:p-5"
-            >
-                {area.error ? (
-                    <LoadError only={['panels']} />
-                ) : (
-                    <>
-                        {groups.map(([group, rows]) => (
-                            <div key={group} className="space-y-3">
-                                <h3 className="text-muted-foreground text-2xs font-semibold tracking-wider uppercase">
-                                    {t(`dashboard.admin.groups.${group}`)}
-                                </h3>
-                                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                                    {rows.map((row) => {
-                                        const shown = show(
-                                            read(area, row.field),
-                                        );
-
-                                        return (
-                                            <div
-                                                key={row.field}
-                                                className="min-w-0 space-y-0.5"
-                                                title={shown.note}
-                                            >
-                                                <dt className="text-muted-foreground text-xs leading-5 text-pretty">
+                                </Link>
+                            ) : undefined
+                        }
+                    >
+                        {panel.error ? (
+                            <Notice tone="danger" inset>
+                                {t('dashboard.admin.widget_error')}
+                            </Notice>
+                        ) : (
+                            <>
+                                {(
+                                    [
+                                        [
+                                            'now',
+                                            layout[key].filter(
+                                                (row) => !row.period,
+                                            ),
+                                        ],
+                                        [
+                                            'period',
+                                            layout[key].filter(
+                                                (row) => row.period,
+                                            ),
+                                        ],
+                                    ] as const
+                                )
+                                    .filter(([, rows]) => rows.length > 0)
+                                    .map(([group, rows], index, groups) => (
+                                        <div
+                                            key={group}
+                                            className={
+                                                index > 0 ? 'mt-4' : undefined
+                                            }
+                                        >
+                                            {groups.length > 1 && (
+                                                <h3 className="text-muted-foreground mb-1 text-xs font-medium tracking-wide uppercase">
                                                     {t(
-                                                        `${words}.${row.field.replace('snapshot.', '')}`,
+                                                        `dashboard.admin.groups.${group}`,
                                                     )}
-                                                </dt>
-                                                <dd className="text-sm font-semibold">
-                                                    <Figure
-                                                        value={shown.text}
-                                                        className="max-sm:whitespace-normal"
-                                                    />
-                                                </dd>
-                                            </div>
-                                        );
-                                    })}
-                                </dl>
-                            </div>
-                        ))}
-                        <AreaExtras areaKey={key} area={area} />
-                    </>
-                )}
-            </div>
-        </section>
+                                                </h3>
+                                            )}
+                                            <dl className="divide-border divide-y text-sm">
+                                                {rows.map((row) => {
+                                                    const shown = show(
+                                                        read(panel, row.field),
+                                                    );
+
+                                                    return (
+                                                        <div
+                                                            key={row.field}
+                                                            className="flex items-baseline justify-between gap-3 py-1.5"
+                                                        >
+                                                            <dt className="text-muted-foreground min-w-0">
+                                                                {t(
+                                                                    `${labels}.${key}.${row.field.replace('snapshot.', '')}`,
+                                                                )}
+                                                                {shown.note && (
+                                                                    <span className="block text-xs">
+                                                                        {
+                                                                            shown.note
+                                                                        }
+                                                                    </span>
+                                                                )}
+                                                            </dt>
+                                                            <dd className="tabular shrink-0 text-right font-medium">
+                                                                {shown.text}
+                                                            </dd>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </dl>
+                                        </div>
+                                    ))}
+                                <PanelExtras panelKey={key} panel={panel} />
+                            </>
+                        )}
+                    </Panel>
+                );
+            })}
+        </div>
     );
 }
 
-/** What an area has beyond single figures: its gateways, zones, trail or health. */
-function AreaExtras({
-    areaKey,
-    area,
+function PanelExtras({
+    panelKey,
+    panel,
 }: {
-    areaKey: string;
-    area: Record<string, unknown>;
+    panelKey: string;
+    panel: Record<string, unknown>;
 }) {
     const { t, locale } = useTranslation();
 
     if (
-        areaKey === 'payments' &&
-        Array.isArray(area.by_gateway) &&
-        area.by_gateway.length > 0
+        panelKey === 'payments' &&
+        Array.isArray(panel.by_gateway) &&
+        panel.by_gateway.length > 0
     ) {
         return (
-            <ul className="grid gap-x-10 gap-y-2 border-t pt-4 text-xs sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="mt-3 grid gap-1 border-t pt-3 text-xs">
                 {(
-                    area.by_gateway as {
+                    panel.by_gateway as {
                         gateway: string;
                         count: number;
                         formatted: string;
@@ -378,14 +365,14 @@ function AreaExtras({
     }
 
     if (
-        areaKey === 'couriers' &&
-        Array.isArray(area.zones) &&
-        area.zones.length > 0
+        panelKey === 'couriers' &&
+        Array.isArray(panel.zones) &&
+        panel.zones.length > 0
     ) {
         return (
-            <ul className="grid gap-x-10 gap-y-2 border-t pt-4 text-xs sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="mt-3 grid gap-1 border-t pt-3 text-xs">
                 {(
-                    area.zones as {
+                    panel.zones as {
                         zone: string;
                         count: number;
                         delivered: number;
@@ -408,14 +395,14 @@ function AreaExtras({
     }
 
     if (
-        areaKey === 'administration' &&
-        Array.isArray(area.recent) &&
-        area.recent.length > 0
+        panelKey === 'administration' &&
+        Array.isArray(panel.recent) &&
+        panel.recent.length > 0
     ) {
         return (
-            <ul className="grid gap-x-10 gap-y-2 border-t pt-4 text-xs lg:grid-cols-2">
+            <ul className="mt-3 grid gap-2 border-t pt-3 text-xs sm:gap-1">
                 {(
-                    area.recent as {
+                    panel.recent as {
                         action: string;
                         actor: string | null;
                         at: string;
@@ -439,15 +426,15 @@ function AreaExtras({
         );
     }
 
-    if (areaKey === 'health') {
-        const problems = (area.problems as string[] | undefined) ?? [];
+    if (panelKey === 'health') {
+        const problems = (panel.problems as string[] | undefined) ?? [];
 
         return problems.length === 0 ? (
-            <Notice tone="success" inset>
+            <Notice tone="success" inset className="mt-3">
                 {t('dashboard.admin.health.ok')}
             </Notice>
         ) : (
-            <Notice tone="danger" inset>
+            <Notice tone="danger" inset className="mt-3">
                 <ul className="list-disc ps-4">
                     {problems.map((problem) => (
                         <li key={problem}>{problem}</li>
