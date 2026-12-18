@@ -243,6 +243,12 @@ class KycReviewController extends Controller
             $validated['feedback'] = trim(implode("\n", array_filter([$validated['feedback'] ?? '', ...$corrections])));
         }
 
+        // Left empty, the applicant is still told something (Project Owner,
+        // 2026-12-18): a default message, as the reason defaults everywhere.
+        if ($outcome !== 'approve' && blank($validated['feedback'] ?? null)) {
+            $validated['feedback'] = __($outcome === 'reject' ? 'reasons.sent_back.kyc_rejected' : 'reasons.sent_back.kyc_resubmit');
+        }
+
         // The Data object enforces what each outcome requires; validation here
         // only turns a missing field into a form error rather than an exception.
         $decision = match ($outcome) {
@@ -335,7 +341,7 @@ class KycReviewController extends Controller
         try {
             DB::transaction(function () use ($validated, $record, $round, $reviewer) {
                 foreach ($validated['verdicts'] as $verdict) {
-                    $record->handle($round, $reviewer, $verdict['requirement'], $verdict['slot'], $verdict['status'], $verdict['note'] ?? null);
+                    $record->handle($round, $reviewer, $verdict['requirement'], $verdict['slot'], $verdict['status'], RecordKycVerdict::noteOrDefault($verdict['status'], $verdict['note'] ?? null));
                 }
             });
         } catch (KycReviewRefused $refused) {

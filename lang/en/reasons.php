@@ -13,6 +13,18 @@ return [
     'other' => 'Other (write your own)',
     'write' => 'Write the reason',
 
+    // What the applicant or Vendor reads when staff send something back, or
+    // turn it down, without writing anything themselves.
+    'sent_back' => [
+        'kyc_item' => 'This could not be accepted. Please check it and send it again.',
+        'kyc_resubmit' => 'Some of your documents could not be accepted. Please check them and send them again.',
+        'kyc_rejected' => 'We could not verify your identity with the documents you sent.',
+        'application' => 'Some details in your application need correcting. Please check them and send it again.',
+        'listing' => 'Some details of this listing need correcting. Please check them and send it again.',
+    ],
+    // Under a box that may be left empty: the grey text in it is what is sent then.
+    'left_empty' => 'Optional. Left empty, the text shown in the box is sent.',
+
     'items' => [
         // General
         'data_entry_error' => 'Entered by mistake; corrected.',
@@ -337,5 +349,12 @@ return [
         'gateway_error' => 'The payout service returned an error.',
         'returned_by_bank' => 'The bank sent the money back.',
         'legal_requirement' => 'Required by law or a legal request.',
+
+        // Sending one KYC item back: read by the applicant, so said to them.
+        'photo_blurred' => 'The photo is blurred. Please take it again in good light.',
+        'document_cut_off' => 'Part of the document is cut off. Please show all of it.',
+        'wrong_document' => 'This is not the document asked for. Please send the right one.',
+        'document_expired_resend' => 'This document has expired. Please send one that is still valid.',
+        'details_not_matching' => 'The details do not match your application. Please check them.',
     ],
 ];

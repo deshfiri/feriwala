@@ -4,6 +4,7 @@ import { Eye, FileText, Upload } from 'lucide-react';
 import type { KycStanding } from '@/components/admin/kyc-standing-card';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
 import BatchReview from '@/components/kyc/batch-review';
@@ -13,7 +14,6 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
@@ -67,6 +67,13 @@ type Props = {
     documents?: DocumentStatusRow[];
 };
 
+/**
+ * One field of a decision. None is required: a blank reason is filled in by
+ * the server, and a blank message to the Vendor sends `fallback`, shown in the
+ * box (Project Owner, 2026-12-18).
+ */
+type DecisionField = { name: string; label: string; fallback?: string };
+
 const RAW_ROOT =
     'border-input focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm';
 
@@ -96,7 +103,7 @@ export default function SupplierKycReview({
         key: 'approve' | 'correct' | 'reject';
         label: string;
         route: { form: (id: string) => object };
-        fields: { name: string; label: string; required?: boolean }[];
+        fields: DecisionField[];
         variant: 'default' | 'destructive' | 'outline';
     };
     const decisions: Decision[] = [
@@ -119,9 +126,12 @@ export default function SupplierKycReview({
                           {
                               name: 'feedback',
                               label: t('supplier.admin.suppliers.feedback'),
-                              // On a batch the rejected slots and their notes are
-                              // added, so it may be empty.
-                              required: !batch,
+                              // Left empty: on a batch, the items rejected and
+                              // their notes; otherwise a default message.
+                              fallback:
+                                  batch && batch.review.corrections.length > 0
+                                      ? batch.review.corrections.join('\n')
+                                      : t('reasons.sent_back.kyc_resubmit'),
                           },
                       ],
                       variant: 'default' as const,
@@ -136,7 +146,6 @@ export default function SupplierKycReview({
                 {
                     name: 'reason',
                     label: t('supplier.admin.suppliers.reason'),
-                    required: true,
                 },
                 { name: 'note', label: t('supplier.admin.suppliers.note') },
             ],
@@ -148,7 +157,7 @@ export default function SupplierKycReview({
     const decisionForm = (
         route: { form: (id: string) => object },
         label: string,
-        fields: { name: string; label: string; required?: boolean }[],
+        fields: DecisionField[],
         variant: 'default' | 'destructive' | 'outline' = 'default',
     ) => (
         <Form
@@ -168,16 +177,20 @@ export default function SupplierKycReview({
                         <FormField
                             key={field.name}
                             label={field.label}
+                            description={
+                                field.fallback
+                                    ? t('reasons.left_empty')
+                                    : undefined
+                            }
                             error={errors[field.name]}
-                            required={field.required}
                         >
                             {(control) =>
                                 field.name === 'reason' ? (
-                                    <Input
+                                    <ReasonTextarea
+                                        context="kyc"
                                         {...control}
                                         name={field.name}
                                         maxLength={1000}
-                                        required={field.required}
                                     />
                                 ) : (
                                     <TextArea
@@ -186,7 +199,7 @@ export default function SupplierKycReview({
                                         rows={2}
                                         maxLength={1000}
                                         className={RAW_ROOT}
-                                        required={field.required}
+                                        placeholder={field.fallback}
                                     />
                                 )
                             }

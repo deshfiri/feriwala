@@ -286,7 +286,7 @@ export function useNavigation(): {
                               ...(buys
                                   ? [
                                         {
-                                            title: t('nav.all_products'),
+                                            title: t('nav.browse_products'),
                                             href: productsIndex(),
                                             icon: ShoppingBag,
                                         },

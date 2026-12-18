@@ -324,15 +324,17 @@ describe('a reviewer asking for a correction', function () {
                 ->where('progress.feedback', 'That domain is taken. Please choose another name.'));
     });
 
-    it('requires a reason, never filling one in', function () {
+    it('fills in the reason and the partner\'s message when they are left empty', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs(testPlatformStaff(PlatformRole::Admin))
             ->post(route('admin.activations.request-correction', $account), [
                 'sections' => ['personal'],
-                'feedback' => 'Your name does not match your ID.',
             ])
-            ->assertSessionHasErrors('reason');
+            ->assertSessionHasNoErrors();
+
+        expect($account->refresh()->correction_sections)->toBe(['personal'])
+            ->and($account->correction_feedback)->toBe(__('reasons.sent_back.application'));
     });
 
     it('shows the reviewer the whole application', function () {

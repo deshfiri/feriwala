@@ -255,14 +255,6 @@ export function IssuingCountryChoice({
                     />
                 )}
             </div>
-
-            <p className="text-muted-foreground text-xs">
-                {t(
-                    staff
-                        ? 'kyc.submission.issuing_country_help_staff'
-                        : 'kyc.submission.issuing_country_help',
-                )}
-            </p>
         </fieldset>
     );
 }

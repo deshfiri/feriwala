@@ -484,11 +484,16 @@ class SupplierController extends Controller
         $reviewer = $request->user();
 
         $validated = $request->validate([
-            // On a round on a batch the rejected slots and the reviewer's notes on
-            // them are added, so a covering message is optional there.
-            'feedback' => [$round->kyc_batch_version_id === null ? 'required' : 'nullable', 'string', 'max:1000'],
+            'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_reason' => ['nullable', 'string', 'max:1000'],
         ]);
+
+        // On a round on a batch the rejected slots and the reviewer's notes on
+        // them are the message. Otherwise, left empty, the Vendor reads a
+        // default one (Project Owner, 2026-12-18).
+        if ($round->kyc_batch_version_id === null && blank($validated['feedback'] ?? null)) {
+            $validated['feedback'] = __('reasons.sent_back.kyc_resubmit');
+        }
 
         try {
             $action->handle($round, $reviewer->id, $validated['feedback'] ?? '', $validated['internal_reason'] ?? null);
@@ -544,7 +549,7 @@ class SupplierController extends Controller
         try {
             DB::transaction(function () use ($validated, $record, $batchRound, $reviewer) {
                 foreach ($validated['verdicts'] as $verdict) {
-                    $record->handle($batchRound, $reviewer, $verdict['requirement'], $verdict['slot'], $verdict['status'], $verdict['note'] ?? null);
+                    $record->handle($batchRound, $reviewer, $verdict['requirement'], $verdict['slot'], $verdict['status'], RecordKycVerdict::noteOrDefault($verdict['status'], $verdict['note'] ?? null));
                 }
             });
         } catch (KycReviewRefused $refused) {

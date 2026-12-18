@@ -101,6 +101,16 @@ export default function AdminKycShow({
 
     const needsReason = outcome === 'reject';
     const needsFeedback = outcome === 'reject' || outcome === 'resubmit';
+    // Left empty, what the applicant reads instead: on a batch sent back, the
+    // items rejected and their notes; otherwise a default message.
+    const feedbackFallback =
+        outcome === 'resubmit' && (batch?.review.corrections.length ?? 0) > 0
+            ? (batch?.review.corrections ?? []).join('\n')
+            : t(
+                  outcome === 'reject'
+                      ? 'reasons.sent_back.kyc_rejected'
+                      : 'reasons.sent_back.kyc_resubmit',
+              );
 
     return (
         <>
@@ -416,21 +426,17 @@ export default function AdminKycShow({
                                                         'kyc.decision.feedback',
                                                     )}
                                                     description={t(
-                                                        'kyc.decision.feedback_help',
+                                                        'reasons.left_empty',
                                                     )}
                                                     error={errors.feedback}
-                                                    // On a batch, the rejected slots and their
-                                                    // notes are added to whatever is written
-                                                    // here, so it may be left empty.
-                                                    required={
-                                                        !batch ||
-                                                        outcome === 'reject'
-                                                    }
                                                 >
                                                     {(field) => (
                                                         <textarea
                                                             {...field}
                                                             name="feedback"
+                                                            placeholder={
+                                                                feedbackFallback
+                                                            }
                                                             rows={3}
                                                             maxLength={1000}
                                                             className="border-input focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:border-destructive w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
@@ -448,7 +454,6 @@ export default function AdminKycShow({
                                                         'kyc.decision.reason_help',
                                                     )}
                                                     error={errors.reason}
-                                                    required
                                                 >
                                                     {(field) => (
                                                         <ReasonTextarea

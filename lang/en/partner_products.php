@@ -86,7 +86,7 @@ return [
             'moved' => 'Moved',
         ],
     ],
-    'title' => 'Products',
+    'title' => 'Browse Products',
     'description' => 'Every product available to your account, in one place. A product that supports both wholesale and Partner Selling appears once.',
     'not_included_title' => 'Not included in your package',
     'not_included' => 'Your package includes neither wholesale purchasing nor Partner Selling.',

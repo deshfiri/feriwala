@@ -3256,5 +3256,16 @@ The Project Owner had the Partner, Admin and Vendor dashboards redesigned. On th
 - **A Partner's profit is what reaches their wallet.** An order already credited counts what was credited to it, net of any reversal; one in its 24-hour hold counts its calculated profit, shown as on its way. An order not delivered, cancelled, waiting for review, or delivered in part with what was kept not yet recorded (D74) earns nothing yet.
 - **A Vendor's figures come from their claims**, cancelled ones left out. Sales count when an order is placed; delivered value when it is delivered, net of reversals; earnings are the delivered value less the delivery fees.
 - **Periods are Bangladesh time.** A period is compared with the one just before it, cut at the same moment: today with yesterday up to this time, this month with last month up to the same day.
-- **A menu and its first page never share a name.** Partner: Products → All Products, as Orders → All Orders. Staff: Support Tickets → All Tickets.
+- **A menu and its first page never share a name.** Partner: Products → Browse Products (named All Products until D80), as Orders → All Orders. Staff: Support Tickets → All Tickets.
 - **The balance is shown when asked.** Partner and Vendor headers carry a "Check balance" pill. Pressed, it fetches the usable balance (never cached) and shows it for 8 seconds, with a Details link to the wallet.
+
+## D80 — Approving, rejecting and sending back never wait on typing (2026-12-18) — **amends D30 and D39**
+
+The Project Owner asked that, as elsewhere on the site, staff approving, rejecting or sending something back are not stopped for want of a written reason or message: a default is filled in.
+
+- **Reasons.** On a KYC decision (Partner or Vendor), an activation sent back for corrections and an application sent back for correction, a reason left empty is recorded as "No reason given.", as on every other non-security action. An application sent back for correction no longer demands one (it did under D39). Suspending, and the other security actions in `config/reasons.php`, still demand a reason.
+- **What the applicant reads.** Left empty, the message is a default, in the reviewer's language: a KYC item sent back, a KYC round sent back or rejected, an application sent back, and a Vendor listing sent back each have their own. On a batch round sent back, the items rejected and their notes stay the message (D30). The box shows the default as grey text, so staff see what will be sent.
+- **A KYC item sent back** offers ready-made instructions (blurred photo, document cut off, wrong document, expired, details not matching) or "Other" to write one; nothing chosen sends the default.
+- **Refunds and stock-hold overrides** keep their written reason: they move money or stock by hand.
+- **The verification form is plainer.** A document choice shows its name only; the line counting what was provided under a choice, the "choose one" instruction and the line under the issuing country are gone. The step's own status says where it stands.
+- **Partner menu.** Products → Browse Products, beside My Products and My Damages; the page carries the same name.

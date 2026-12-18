@@ -23,7 +23,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import Textarea from '@/components/forms/textarea';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 import { useTranslation } from '@/hooks/use-translation';
 import type {
     KycBatchEvidence,
@@ -826,27 +826,30 @@ function VerdictButtons({
                 <label htmlFor={noteId} className="text-xs font-medium">
                     {t('kyc.review_ui.note_label')}
                 </label>
-                <Textarea
+                {/* A ready-made instruction, or "Other" to write one. Nothing
+                    chosen, the applicant reads the default shown first. */}
+                <ReasonTextarea
+                    context="kyc_send_back"
                     id={noteId}
                     rows={2}
                     maxLength={500}
                     value={note}
-                    autoFocus
+                    fallback={t('reasons.sent_back.kyc_item')}
                     onChange={(event) => setNote(event.target.value)}
-                    placeholder={t('kyc.review_ui.note_placeholder')}
                 />
                 <div className="flex gap-2">
                     <Button
                         type="button"
                         size="sm"
-                        disabled={busy || note.trim() === ''}
+                        disabled={busy}
                         onClick={() =>
                             send(
                                 given.map((item) => ({
                                     requirement: item.requirement,
                                     slot: item.slot,
                                     status: 'rejected' as const,
-                                    note,
+                                    // Empty: the server sends the default.
+                                    ...(note.trim() ? { note } : {}),
                                     ...(details.internal_note
                                         ? {
                                               internal_note:
