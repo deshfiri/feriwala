@@ -205,6 +205,41 @@ function scrollBackTo(place: Place): void {
 }
 
 /**
+ * Every list a Partner's order opens from: All Orders, its Storefront and
+ * Wholesale tabs, Storefront Orders, a website's orders and a customer's page.
+ */
+export const PARTNER_ORDER_LISTS =
+    /^\/(orders(\/(storefront|wholesale))?|store-orders|websites\/[^/]+\/orders|customers\/[^/]+)$/;
+
+/**
+ * The page this one was opened from, as a path and query, when the step before
+ * it is one of `pages` on this site; null otherwise. A screen reached from more
+ * than one list goes back to the one it came from, as it was left, rather than
+ * to the single list its own link names.
+ */
+export function openedFrom(pages: RegExp): string | null {
+    if (!inBrowser()) {
+        return null;
+    }
+
+    const previous = previousStep();
+
+    if (previous === null) {
+        return null;
+    }
+
+    try {
+        const url = new URL(previous, window.location.href);
+
+        return url.origin === window.location.origin && pages.test(url.pathname)
+            ? url.pathname + url.search
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * A press of a Back link to `href`: back a step when that step is the page
  * named, else that page where it was left. False when neither applies, and
  * the link then goes where it says, as a plain link.
