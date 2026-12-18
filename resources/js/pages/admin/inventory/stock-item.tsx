@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/inventory/stock';
 import type { Column, Paginator } from '@/types';
@@ -331,63 +332,78 @@ export default function AdminStockItem({
                             )}
                         />
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {allocations.map((allocation) => (
-                                <li
-                                    key={allocation.id}
-                                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="truncate text-sm font-medium">
-                                            {allocation.account.name}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {t(
-                                                'inventory.allocations.changed',
-                                                {
-                                                    time: new Date(
-                                                        allocation.updated_at,
-                                                    ).toLocaleString(locale),
-                                                },
-                                            )}
-                                        </div>
-                                        {!allocation.account.can_trade && (
-                                            <StatusPill
-                                                tone="warning"
-                                                label={t(
-                                                    'inventory.allocations.account_cannot_trade',
-                                                )}
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <span className="text-sm font-semibold tabular-nums">
-                                            {t('inventory.allocations.units', {
-                                                count: allocation.quantity,
-                                            })}
-                                        </span>
-                                        {can.allocate &&
-                                            allocation.quantity > 0 && (
-                                                <Button
-                                                    variant="ghost"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setReleasing(allocation)
-                                                    }
-                                                >
-                                                    <Unlock
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
+                        <PagedList
+                            items={allocations}
+                            pageKey="allocations_page"
+                        >
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((allocation) => (
+                                        <li
+                                            key={allocation.id}
+                                            className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                                        >
+                                            <div className="min-w-0 space-y-1">
+                                                <div className="truncate text-sm font-medium">
+                                                    {allocation.account.name}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
                                                     {t(
-                                                        'inventory.allocations.release',
+                                                        'inventory.allocations.changed',
+                                                        {
+                                                            time: new Date(
+                                                                allocation.updated_at,
+                                                            ).toLocaleString(
+                                                                locale,
+                                                            ),
+                                                        },
                                                     )}
-                                                </Button>
-                                            )}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                                                </div>
+                                                {!allocation.account
+                                                    .can_trade && (
+                                                    <StatusPill
+                                                        tone="warning"
+                                                        label={t(
+                                                            'inventory.allocations.account_cannot_trade',
+                                                        )}
+                                                    />
+                                                )}
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-sm font-semibold tabular-nums">
+                                                    {t(
+                                                        'inventory.allocations.units',
+                                                        {
+                                                            count: allocation.quantity,
+                                                        },
+                                                    )}
+                                                </span>
+                                                {can.allocate &&
+                                                    allocation.quantity > 0 && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setReleasing(
+                                                                    allocation,
+                                                                )
+                                                            }
+                                                        >
+                                                            <Unlock
+                                                                className="size-4"
+                                                                aria-hidden="true"
+                                                            />
+                                                            {t(
+                                                                'inventory.allocations.release',
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
 
@@ -407,53 +423,77 @@ export default function AdminStockItem({
                             )}
                         />
                     ) : (
-                        <ul className="divide-border divide-y">
-                            {reservations.map((reservation) => (
-                                <li
-                                    key={reservation.id}
-                                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3 sm:px-5"
-                                >
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="truncate font-mono text-sm">
-                                            {reservation.reference}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {t(
-                                                'inventory.item.reservation_units',
-                                                {
-                                                    count: reservation.quantity,
-                                                    kind: reservation.kind_label,
-                                                },
-                                            )}
-                                        </div>
-                                        {reservation.release_reason && (
-                                            <div className="text-muted-foreground text-xs">
-                                                {reservation.release_reason}
+                        <PagedList
+                            items={reservations}
+                            pageKey="reservations_page"
+                        >
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((reservation) => (
+                                        <li
+                                            key={reservation.id}
+                                            className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3 sm:px-5"
+                                        >
+                                            <div className="min-w-0 space-y-1">
+                                                <div className="truncate font-mono text-sm">
+                                                    {reservation.reference}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'inventory.item.reservation_units',
+                                                        {
+                                                            count: reservation.quantity,
+                                                            kind: reservation.kind_label,
+                                                        },
+                                                    )}
+                                                </div>
+                                                {reservation.release_reason && (
+                                                    <div className="text-muted-foreground text-xs">
+                                                        {
+                                                            reservation.release_reason
+                                                        }
+                                                    </div>
+                                                )}
                                             </div>
-                                        )}
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:block sm:space-y-1 sm:text-right">
-                                        <StatusPill
-                                            tone={reservation.status_tone}
-                                            label={reservation.status_label}
-                                        />
-                                        <div className="text-muted-foreground text-xs">
-                                            {reservation.ended_at === null
-                                                ? t('inventory.item.expires', {
-                                                      time: new Date(
-                                                          reservation.expires_at,
-                                                      ).toLocaleString(locale),
-                                                  })
-                                                : t('inventory.item.ended', {
-                                                      time: new Date(
-                                                          reservation.ended_at,
-                                                      ).toLocaleString(locale),
-                                                  })}
-                                        </div>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:block sm:space-y-1 sm:text-right">
+                                                <StatusPill
+                                                    tone={
+                                                        reservation.status_tone
+                                                    }
+                                                    label={
+                                                        reservation.status_label
+                                                    }
+                                                />
+                                                <div className="text-muted-foreground text-xs">
+                                                    {reservation.ended_at ===
+                                                    null
+                                                        ? t(
+                                                              'inventory.item.expires',
+                                                              {
+                                                                  time: new Date(
+                                                                      reservation.expires_at,
+                                                                  ).toLocaleString(
+                                                                      locale,
+                                                                  ),
+                                                              },
+                                                          )
+                                                        : t(
+                                                              'inventory.item.ended',
+                                                              {
+                                                                  time: new Date(
+                                                                      reservation.ended_at,
+                                                                  ).toLocaleString(
+                                                                      locale,
+                                                                  ),
+                                                              },
+                                                          )}
+                                                </div>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
 

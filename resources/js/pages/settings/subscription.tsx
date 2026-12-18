@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
+import PagedList from '@/components/paged-list';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -91,28 +92,36 @@ export default function Subscription({
                             title={t('package.subscription.history')}
                         />
 
-                        <ul className="bg-card divide-border divide-y rounded-xl border text-sm">
-                            {previous.map((row) => (
-                                <li
-                                    key={row.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 p-3"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="truncate">
-                                            {row.package}
-                                        </p>
-                                        <p className="text-muted-foreground text-xs">
-                                            <Dates subscription={row} />
-                                        </p>
-                                    </div>
+                        <div className="bg-card overflow-hidden rounded-xl border">
+                            <PagedList items={previous} pageKey="history_page">
+                                {(rows) => (
+                                    <ul className="divide-border divide-y text-sm">
+                                        {rows.map((row) => (
+                                            <li
+                                                key={row.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 p-3"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="truncate">
+                                                        {row.package}
+                                                    </p>
+                                                    <p className="text-muted-foreground text-xs">
+                                                        <Dates
+                                                            subscription={row}
+                                                        />
+                                                    </p>
+                                                </div>
 
-                                    <StatusPill
-                                        tone={row.status_tone}
-                                        label={row.status_label}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
+                                                <StatusPill
+                                                    tone={row.status_tone}
+                                                    label={row.status_label}
+                                                />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedList>
+                        </div>
                     </section>
                 )}
             </div>

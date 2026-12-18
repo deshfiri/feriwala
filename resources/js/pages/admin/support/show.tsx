@@ -30,6 +30,7 @@ import TicketWorkspace from '@/components/support/ticket-workspace';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import SupportTicketController from '@/actions/App/Http/Controllers/Admin/SupportTicketController';
@@ -791,66 +792,75 @@ function Deliveries({
                         {t('support.deliveries.empty')}
                     </p>
                 ) : (
-                    <ul className="divide-y border-t">
-                        {deliveries.map((delivery) => (
-                            <li
-                                key={delivery.id}
-                                className="flex items-start gap-3 px-4 py-3 sm:px-5"
-                            >
-                                <span
-                                    className="text-muted-foreground mt-0.5"
-                                    title={delivery.channel_label}
-                                >
-                                    {delivery.channel === 'mail' ? (
-                                        <Mail
-                                            className="size-4"
-                                            aria-label={delivery.channel_label}
-                                        />
-                                    ) : (
-                                        <MessageSquareText
-                                            className="size-4"
-                                            aria-label={delivery.channel_label}
-                                        />
-                                    )}
-                                </span>
-                                <div className="grid min-w-0 flex-1 gap-0.5">
-                                    <p className="text-sm font-medium">
-                                        {delivery.kind}
-                                        <span className="text-muted-foreground font-normal">
-                                            {' · '}
-                                            {delivery.recipient_name ?? '—'}
+                    <PagedList items={deliveries} pageKey="deliveries_page">
+                        {(rows) => (
+                            <ul className="divide-y border-t">
+                                {rows.map((delivery) => (
+                                    <li
+                                        key={delivery.id}
+                                        className="flex items-start gap-3 px-4 py-3 sm:px-5"
+                                    >
+                                        <span
+                                            className="text-muted-foreground mt-0.5"
+                                            title={delivery.channel_label}
+                                        >
+                                            {delivery.channel === 'mail' ? (
+                                                <Mail
+                                                    className="size-4"
+                                                    aria-label={
+                                                        delivery.channel_label
+                                                    }
+                                                />
+                                            ) : (
+                                                <MessageSquareText
+                                                    className="size-4"
+                                                    aria-label={
+                                                        delivery.channel_label
+                                                    }
+                                                />
+                                            )}
                                         </span>
-                                    </p>
-                                    <p className="text-muted-foreground truncate text-xs">
-                                        {[
-                                            delivery.recipient,
-                                            when(delivery.at),
-                                            delivery.agent,
-                                            delivery.attempts > 1
-                                                ? t(
-                                                      'support.deliveries.attempts_n',
-                                                      {
-                                                          count: delivery.attempts,
-                                                      },
-                                                  )
-                                                : null,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </p>
-                                    {delivery.error && (
-                                        <p className="text-destructive text-xs">
-                                            {delivery.error}
-                                        </p>
-                                    )}
-                                </div>
-                                <StatusPill
-                                    tone={delivery.tone}
-                                    label={delivery.status_label}
-                                />
-                            </li>
-                        ))}
-                    </ul>
+                                        <div className="grid min-w-0 flex-1 gap-0.5">
+                                            <p className="text-sm font-medium">
+                                                {delivery.kind}
+                                                <span className="text-muted-foreground font-normal">
+                                                    {' · '}
+                                                    {delivery.recipient_name ??
+                                                        '—'}
+                                                </span>
+                                            </p>
+                                            <p className="text-muted-foreground truncate text-xs">
+                                                {[
+                                                    delivery.recipient,
+                                                    when(delivery.at),
+                                                    delivery.agent,
+                                                    delivery.attempts > 1
+                                                        ? t(
+                                                              'support.deliveries.attempts_n',
+                                                              {
+                                                                  count: delivery.attempts,
+                                                              },
+                                                          )
+                                                        : null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(' · ')}
+                                            </p>
+                                            {delivery.error && (
+                                                <p className="text-destructive text-xs">
+                                                    {delivery.error}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <StatusPill
+                                            tone={delivery.tone}
+                                            label={delivery.status_label}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </PagedList>
                 )}
             </details>
         </SectionCard>

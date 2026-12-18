@@ -14,6 +14,7 @@ import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { submit } from '@/routes/supplier/kyc';
@@ -191,32 +192,42 @@ export default function SupplierKyc({
 
                 {history.length > 1 && (
                     <SectionCard title={t('supplier.kyc.history')}>
-                        <ul className="divide-border divide-y text-sm">
-                            {history
-                                .filter((item) => item.id !== round.id)
-                                .map((item) => (
-                                    <li
-                                        key={item.id}
-                                        className="flex flex-wrap justify-between gap-2 py-2"
-                                    >
-                                        <span>
-                                            {item.submitted_at
-                                                ? new Date(
-                                                      item.submitted_at,
-                                                  ).toLocaleDateString(locale)
-                                                : t('supplier.kyc.entry')}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {item.status_label}
-                                        </span>
-                                        {item.decision_note && (
-                                            <p className="w-full">
-                                                {item.decision_note}
-                                            </p>
-                                        )}
-                                    </li>
-                                ))}
-                        </ul>
+                        <PagedList
+                            items={history.filter(
+                                (item) => item.id !== round.id,
+                            )}
+                            pageKey="history_page"
+                            bleed
+                        >
+                            {(rows) => (
+                                <ul className="divide-border divide-y text-sm">
+                                    {rows.map((item) => (
+                                        <li
+                                            key={item.id}
+                                            className="flex flex-wrap justify-between gap-2 py-2"
+                                        >
+                                            <span>
+                                                {item.submitted_at
+                                                    ? new Date(
+                                                          item.submitted_at,
+                                                      ).toLocaleDateString(
+                                                          locale,
+                                                      )
+                                                    : t('supplier.kyc.entry')}
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                                {item.status_label}
+                                            </span>
+                                            {item.decision_note && (
+                                                <p className="w-full">
+                                                    {item.decision_note}
+                                                </p>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     </SectionCard>
                 )}
                 <KycPrivacy />

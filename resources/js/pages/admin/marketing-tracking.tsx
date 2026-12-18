@@ -1,13 +1,33 @@
 import { Form, Head, Link } from '@inertiajs/react';
+import { Radar } from 'lucide-react';
 import TrackingMonitorController from '@/actions/App/Http/Controllers/Admin/TrackingMonitorController';
+import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import type { Column, Paginator } from '@/types';
 import { index as adminWebsiteMarketing } from '@/routes/admin/websites/marketing';
+
+type IntegrationRow = {
+    id: string;
+    platform: string;
+    website: { id: string; name: string; host: string };
+    enabled: boolean;
+    server_ready: boolean;
+    status: string;
+    last_success_at: string | null;
+    last_failure_at: string | null;
+    last_error: string | null;
+    failed: number;
+    feed_last_fetched_at: string | null;
+    feed_item_count: number | null;
+};
 
 type Props = {
     totals: {
@@ -17,20 +37,10 @@ type Props = {
         duplicates: number;
     }[];
     pending_queue: number;
-    integrations: {
-        id: string;
-        platform: string;
-        website: { id: string; name: string; host: string };
-        enabled: boolean;
-        server_ready: boolean;
-        status: string;
-        last_success_at: string | null;
-        last_failure_at: string | null;
-        last_error: string | null;
-        failed: number;
-        feed_last_fetched_at: string | null;
-        feed_item_count: number | null;
-    }[];
+    /** Ten at a time, newest settings first. */
+    integrations: Paginator<IntegrationRow>;
+    /** What the integrations are narrowed to, by shop name or address. */
+    integration_search: string;
     recent_errors: {
         id: string;
         website: string;
@@ -59,6 +69,7 @@ export default function MarketingTracking({
     totals,
     pending_queue: pendingQueue,
     integrations,
+    integration_search: integrationSearch,
     recent_errors: recentErrors,
 }: Props) {
     const { t } = useTranslation();
@@ -71,6 +82,106 @@ export default function MarketingTracking({
         totals
             .filter((row) => row.platform === platform)
             .reduce((sum, row) => sum + row.duplicates, 0);
+
+    const integrationColumns: Column<IntegrationRow>[] = [
+        {
+            key: 'website',
+            header: t('tracking.monitor.website'),
+            alwaysVisible: true,
+            cell: (row) => (
+                <div className="min-w-0">
+                    <Link
+                        href={adminWebsiteMarketing(row.website.id)}
+                        className="font-medium underline-offset-2 hover:underline"
+                    >
+                        {row.website.name}
+                    </Link>
+                    <div className="text-muted-foreground text-xs">
+                        {row.website.host}
+                    </div>
+                </div>
+            ),
+        },
+        {
+            key: 'platform',
+            header: t('tracking.monitor.platform'),
+            cell: (row) => <span className="capitalize">{row.platform}</span>,
+        },
+        {
+            key: 'status',
+            header: t('tracking.monitor.health'),
+            cell: (row) => {
+                const status = row.enabled ? row.status : 'off';
+
+                return (
+                    <div>
+                        <StatusPill
+                            tone={tones[status] ?? 'neutral'}
+                            label={t(`tracking.status.${status}`)}
+                        />
+                        {row.enabled && !row.server_ready && (
+                            <div className="text-muted-foreground text-xs">
+                                {t('tracking.monitor.server_off')}
+                            </div>
+                        )}
+                    </div>
+                );
+            },
+        },
+        {
+            key: 'last_success',
+            header: t('tracking.labels.last_success'),
+            priority: 'secondary',
+            cell: (row) => (
+                <span className="text-xs">{when(row.last_success_at)}</span>
+            ),
+        },
+        {
+            key: 'failed',
+            header: t('tracking.monitor.failed'),
+            cell: (row) => row.failed,
+        },
+        {
+            key: 'feed',
+            header: t('tracking.monitor.feed'),
+            priority: 'secondary',
+            cell: (row) => (
+                <span className="text-xs">
+                    {when(row.feed_last_fetched_at)}
+                    {row.feed_item_count !== null &&
+                        ` · ${row.feed_item_count}`}
+                </span>
+            ),
+        },
+        {
+            key: 'actions',
+            header: '',
+            alwaysVisible: true,
+            pinned: false,
+            cell: (row) =>
+                row.failed > 0 && (
+                    <Form
+                        {...TrackingMonitorController.retry.form()}
+                        options={{ preserveScroll: true }}
+                        transform={(data) => ({
+                            ...data,
+                            integration: row.id,
+                        })}
+                    >
+                        {({ processing }) => (
+                            <Button
+                                type="submit"
+                                size="sm"
+                                variant="ghost"
+                                disabled={processing}
+                            >
+                                {t('tracking.actions.retry')}
+                            </Button>
+                        )}
+                    </Form>
+                ),
+        },
+    ];
 
     return (
         <>
@@ -141,135 +252,29 @@ export default function MarketingTracking({
                     ))}
                 </dl>
 
-                <SectionCard title={t('tracking.monitor.integrations')}>
-                    {integrations.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {t('tracking.monitor.none')}
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-sm">
-                                <thead className="text-muted-foreground text-xs">
-                                    <tr>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.monitor.website')}
-                                        </th>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.monitor.platform')}
-                                        </th>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.monitor.health')}
-                                        </th>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.labels.last_success')}
-                                        </th>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.monitor.failed')}
-                                        </th>
-                                        <th className="py-2 pr-3">
-                                            {t('tracking.monitor.feed')}
-                                        </th>
-                                        <th />
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {integrations.map((row) => {
-                                        const status = row.enabled
-                                            ? row.status
-                                            : 'off';
-
-                                        return (
-                                            <tr key={row.id}>
-                                                <td className="py-2 pr-3">
-                                                    <Link
-                                                        href={adminWebsiteMarketing(
-                                                            row.website.id,
-                                                        )}
-                                                        className="font-medium underline-offset-2 hover:underline"
-                                                    >
-                                                        {row.website.name}
-                                                    </Link>
-                                                    <div className="text-muted-foreground text-xs">
-                                                        {row.website.host}
-                                                    </div>
-                                                </td>
-                                                <td className="py-2 pr-3 capitalize">
-                                                    {row.platform}
-                                                </td>
-                                                <td className="py-2 pr-3">
-                                                    <StatusPill
-                                                        tone={
-                                                            tones[status] ??
-                                                            'neutral'
-                                                        }
-                                                        label={t(
-                                                            `tracking.status.${status}`,
-                                                        )}
-                                                    />
-                                                    {row.enabled &&
-                                                        !row.server_ready && (
-                                                            <div className="text-muted-foreground text-xs">
-                                                                {t(
-                                                                    'tracking.monitor.server_off',
-                                                                )}
-                                                            </div>
-                                                        )}
-                                                </td>
-                                                <td className="py-2 pr-3 text-xs">
-                                                    {when(row.last_success_at)}
-                                                </td>
-                                                <td className="py-2 pr-3">
-                                                    {row.failed}
-                                                </td>
-                                                <td className="py-2 pr-3 text-xs">
-                                                    {when(
-                                                        row.feed_last_fetched_at,
-                                                    )}
-                                                    {row.feed_item_count !==
-                                                        null &&
-                                                        ` · ${row.feed_item_count}`}
-                                                </td>
-                                                <td className="py-2">
-                                                    {row.failed > 0 && (
-                                                        <Form
-                                                            {...TrackingMonitorController.retry.form()}
-                                                            options={{
-                                                                preserveScroll: true,
-                                                            }}
-                                                            transform={(
-                                                                data,
-                                                            ) => ({
-                                                                ...data,
-                                                                integration:
-                                                                    row.id,
-                                                            })}
-                                                        >
-                                                            {({
-                                                                processing,
-                                                            }) => (
-                                                                <Button
-                                                                    type="submit"
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    disabled={
-                                                                        processing
-                                                                    }
-                                                                >
-                                                                    {t(
-                                                                        'tracking.actions.retry',
-                                                                    )}
-                                                                </Button>
-                                                            )}
-                                                        </Form>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
+                <SectionCard
+                    title={t('tracking.monitor.integrations')}
+                    contentClassName="px-0 py-0"
+                >
+                    <DataTable
+                        columns={integrationColumns}
+                        paginator={integrations}
+                        rowKey={(row) => row.id}
+                        caption={t('tracking.monitor.integrations')}
+                        searchPlaceholder={t('paging.tracking.search')}
+                        onlyReload={['integrations', 'integration_search']}
+                        emptyState={
+                            <EmptyState
+                                icon={Radar}
+                                title={t(
+                                    integrations.total > 0 ||
+                                        integrationSearch !== ''
+                                        ? 'common.table.no_results'
+                                        : 'tracking.monitor.none',
+                                )}
+                            />
+                        }
+                    />
                 </SectionCard>
 
                 <SectionCard title={t('tracking.monitor.recent_errors')}>
@@ -278,22 +283,31 @@ export default function MarketingTracking({
                             {t('tracking.monitor.no_errors')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y text-sm">
-                            {recentErrors.map((row) => (
-                                <li key={row.id} className="py-2">
-                                    <div className="font-medium">
-                                        {row.website} · {row.platform} ·{' '}
-                                        {row.event}
-                                    </div>
-                                    <div className="text-danger text-xs break-words">
-                                        {row.error}
-                                    </div>
-                                    <div className="text-muted-foreground text-xs">
-                                        {when(row.updated_at)} · {row.attempts}×
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                        <PagedList
+                            items={recentErrors}
+                            pageKey="errors_page"
+                            bleed
+                        >
+                            {(rows) => (
+                                <ul className="divide-border divide-y text-sm">
+                                    {rows.map((row) => (
+                                        <li key={row.id} className="py-2">
+                                            <div className="font-medium">
+                                                {row.website} · {row.platform} ·{' '}
+                                                {row.event}
+                                            </div>
+                                            <div className="text-danger text-xs break-words">
+                                                {row.error}
+                                            </div>
+                                            <div className="text-muted-foreground text-xs">
+                                                {when(row.updated_at)} ·{' '}
+                                                {row.attempts}×
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
                     )}
                 </SectionCard>
             </PageContainer>
