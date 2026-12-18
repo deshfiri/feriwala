@@ -3,12 +3,14 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\StoreUpdate\Models\StoreInstallation;
 use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\ManageWebhookEndpoint;
 use App\Domain\Website\Actions\PublishWebsiteEvent;
 use App\Domain\Website\Actions\RecomputeWebsiteConnectionHealth;
 use App\Domain\Website\Actions\RecoverWebsiteConnections;
 use App\Domain\Website\Actions\RepointWebhookEndpoint;
+use App\Domain\Website\Actions\TestWebhookEndpoint;
 use App\Domain\Website\Api\WebhookSender;
 use App\Domain\Website\Api\WebhookSignature;
 use App\Domain\Website\Enums\CredentialScope;
@@ -16,6 +18,7 @@ use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteConnectionProblem;
+use App\Domain\Website\Jobs\CheckWebsiteConnection;
 use App\Domain\Website\Jobs\DeliverWebhook;
 use App\Domain\Website\Jobs\FollowWebsiteAddress;
 use App\Domain\Website\Models\SyncQueueFailure;
@@ -303,6 +306,45 @@ describe('a website whose own address changed', function () {
     });
 });
 
+describe('a store flagged as needing a person', function () {
+    it('is sent a signed test by itself once an hour, and at once on a new version, never while it is fine', function () {
+        Queue::fake();
+        $recover = app(RecoverWebsiteConnections::class);
+
+        $recover->handle();
+        Queue::assertNotPushed(CheckWebsiteConnection::class);
+
+        $this->website->forceFill(['connection_problem' => 'secret_mismatch'])->save();
+        $recover->handle();
+        $recover->handle();
+        Queue::assertPushed(CheckWebsiteConnection::class, 1);
+
+        // The store updates: checked at once, not an hour later.
+        StoreInstallation::query()->create(['website_id' => $this->website->id, 'version' => '1.5.0', 'seen_at' => now()]);
+        $recover->handle();
+        Queue::assertPushed(CheckWebsiteConnection::class, 2);
+
+        $this->travel(RecoverWebsiteConnections::CHECK_EVERY_MINUTES + 1)->minutes();
+        $recover->handle();
+        Queue::assertPushed(CheckWebsiteConnection::class, 3);
+    });
+
+    it('clears the flag when the store takes the test, and keeps it when it does not', function () {
+        $this->website->forceFill(['connection_problem' => 'secret_mismatch', 'connection_problem_since' => now()])->save();
+        $this->storeSecret = 'a-secret-the-store-still-holds';
+
+        (new CheckWebsiteConnection($this->endpoint->id))->handle(app(TestWebhookEndpoint::class), app(RecomputeWebsiteConnectionHealth::class));
+        expect($this->website->refresh()->connection_problem)->toBe('secret_mismatch');
+
+        // Updated to 1.5.0, it has fetched the right secret.
+        $this->storeSecret = $this->secret;
+        (new CheckWebsiteConnection($this->endpoint->id))->handle(app(TestWebhookEndpoint::class), app(RecomputeWebsiteConnectionHealth::class));
+
+        expect($this->website->refresh())->connection_problem->toBeNull()
+            ->last_delivery_at->not->toBeNull();
+    });
+});
+
 describe('a webhook address typed by hand', function () {
     it('is moved off a bare domain or a misspelt path, to where every store answers, once the store says it is not there', function (string $typed) {
         Queue::fake();
@@ -425,6 +467,15 @@ describe('for staff', function () {
         $this->actingAs($this->admin)
             ->post(route('admin.websites.webhook.test', $this->website->public_id))
             ->assertInertiaFlash('toast.type', 'error');
+
+        // A store on 1.5.0 says why it refused: staff are told.
+        $this->answer = fn () => Http::response(['error' => 'invalid_signature', 'reason' => 'no_secret'], 401);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.websites.webhook.test', $this->website->public_id))
+            ->assertInertiaFlash('toast.message', __('website.connection.test.failed', [
+                'answer' => __('website.integration.errors.answered', ['status' => 401]).' (no_secret)',
+            ]));
 
         $this->actingAs($this->account->owner)
             ->post(route('admin.websites.webhook.test', $this->website->public_id))

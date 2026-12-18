@@ -2,10 +2,12 @@
 
 namespace App\Domain\Website\Actions;
 
+use App\Domain\StoreUpdate\Models\StoreInstallation;
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteConnectionProblem;
 use App\Domain\Website\Exceptions\WebsiteRefused;
+use App\Domain\Website\Jobs\CheckWebsiteConnection;
 use App\Domain\Website\Jobs\FollowWebsiteAddress;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\WebhookDelivery;
@@ -13,6 +15,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use App\Domain\Website\WebsiteAddresses;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Support\Collection;
 
 /**
@@ -55,12 +58,16 @@ class RecoverWebsiteConnections
     /** A next attempt further away than this is brought forward once the store is back. */
     public const LONG_WAIT_MINUTES = 30;
 
+    /** A store flagged as needing a person is sent a signed test this often (and at once on a new version). */
+    public const CHECK_EVERY_MINUTES = 60;
+
     public function __construct(
         protected RecomputeWebsiteConnectionHealth $health,
         protected AnnounceWebsiteUpdated $announce,
         protected RetryWebhookDelivery $retry,
         protected RepointWebhookEndpoint $repoint,
         protected WebsiteAddresses $addresses,
+        protected CacheFactory $cache,
     ) {}
 
     /**
@@ -79,6 +86,7 @@ class RecoverWebsiteConnections
                 $website->refresh();
             }
 
+            $this->checkWhatNeededAPerson($website);
             $counts['retried'] += $this->retryGivenUp($website, $now);
             $counts['hurried'] += $this->hurry($website, $now);
             $this->followTheWebsite($website);
@@ -210,6 +218,36 @@ class RecoverWebsiteConnections
      * domain went live, say) has its webhook moved there, once a signed test
      * there is acknowledged (D85); at most hourly, by {@see RepointWebhookEndpoint}.
      */
+    /**
+     * A store flagged as needing a person (a secret it does not hold, a
+     * firewall, an old version) may since have been put right, by a store
+     * update or by its owner, and nothing new may be on its way to show it.
+     * It is sent a signed test: once an hour, and at once when it reports a
+     * new version (Project Owner, 2026-12-18: "action required" must clear by
+     * itself). Off the scheduler, on the webhooks queue.
+     */
+    protected function checkWhatNeededAPerson(Website $website): void
+    {
+        if (WebsiteConnectionProblem::tryFrom((string) $website->connection_problem)?->needsAPerson() !== true) {
+            return;
+        }
+
+        /** @var WebsiteWebhookEndpoint|null $endpoint */
+        $endpoint = WebsiteWebhookEndpoint::query()->where('website_id', $website->id)->where('is_active', true)->first();
+
+        if ($endpoint === null) {
+            return;
+        }
+
+        $version = (string) StoreInstallation::query()->where('website_id', $website->id)->value('version');
+
+        if (! $this->cache->store()->add("website-check:{$website->id}:{$version}", true, CarbonImmutable::now()->addMinutes(self::CHECK_EVERY_MINUTES))) {
+            return;
+        }
+
+        CheckWebsiteConnection::dispatch($endpoint->id);
+    }
+
     protected function followTheWebsite(Website $website): void
     {
         // Only a store that answered that it moved or is gone: a working
