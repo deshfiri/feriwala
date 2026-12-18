@@ -81,22 +81,28 @@ export function KycHeader({
 }
 
 /**
- * Why the documents are safe to send, at the foot of the form: a notice as
- * Banij draws every other one — the card, a shield on its tile, a title and
- * the line (Project Owner, 2026-12-18: "make this Banij consistent").
+ * Why the documents are safe to send, at the foot of the form: one slim line
+ * in Banij's own colour — the compact notice, a shield on its tile and the
+ * sentence, no title (Project Owner, 2026-12-18: "thin and on one line").
  */
 export function KycPrivacy() {
     const { t } = useTranslation();
 
     return (
         <Notice
-            tone="neutral"
+            tone="info"
             icon={ShieldCheck}
             role="note"
-            title={t('kyc.submission.privacy_title')}
+            inset
+            className="items-center"
             data-test="kyc-privacy"
         >
-            {t('kyc.submission.privacy')}
+            {/* One line on a phone too: the short form there, the whole
+                sentence from a tablet up. */}
+            <span className="text-xs leading-5 sm:hidden">
+                {t('kyc.submission.privacy_short')}
+            </span>
+            <span className="max-sm:hidden">{t('kyc.submission.privacy')}</span>
         </Notice>
     );
 }
