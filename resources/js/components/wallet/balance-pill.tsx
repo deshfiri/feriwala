@@ -9,6 +9,9 @@ import { cn } from '@/lib/utils';
 /** How long the balance stays on screen before it hides itself. */
 export const BALANCE_REVEAL_MS = 8000;
 
+/** How long it takes to fade away: quicker than it came (`motion.css`). */
+export const BALANCE_LEAVE_MS = 150;
+
 /**
  * The wallet balance behind a press, as Bangladesh's mobile wallets show it: a
  * pill that says "Check balance", and in its place the amount with the way to
@@ -22,7 +25,13 @@ export const BALANCE_REVEAL_MS = 8000;
  * never taken away from under a finger.
  *
  * `compact` is for the top bar: below `xl`, where the bar has no room for the
- * words, it is the round mark alone and the amount opens beneath it.
+ * words, it is the round mark alone, and pressed it grows inside the bar
+ * itself, from its right edge over the icons beside it, as bKash's does (owner,
+ * 2026-12-18: no box floating under the bar). A press anywhere else closes it.
+ *
+ * It moves at Banij's one pace (`motion.css`): the amount grows in from the
+ * pill and settles, and fades back quicker than it came; nothing moves for
+ * someone whose device asks for less motion.
  */
 export default function BalancePill({
     url,
@@ -41,9 +50,17 @@ export default function BalancePill({
     const [state, setState] = useState<
         'hidden' | 'loading' | 'failed' | 'shown'
     >('hidden');
+    // Fading away, with what it showed left as it was until it has gone.
+    const [leaving, setLeaving] = useState(false);
     const [balance, setBalance] = useState<Money | null>(null);
+    // Whether it has been opened and closed: the pill then comes back softly,
+    // where on a page's first paint it is simply there.
+    const [returned, setReturned] = useState(false);
     const timer = useRef<number | null>(null);
+    const leave = useRef<number | null>(null);
     const asked = useRef(0);
+    const box = useRef<HTMLDivElement>(null);
+    const open = state !== 'hidden' && !leaving;
 
     const stopTimer = useCallback(() => {
         if (timer.current !== null) {
@@ -52,23 +69,43 @@ export default function BalancePill({
         }
     }, []);
 
+    const stopLeaving = useCallback(() => {
+        if (leave.current !== null) {
+            window.clearTimeout(leave.current);
+            leave.current = null;
+        }
+    }, []);
+
     const hide = useCallback(() => {
         stopTimer();
+        stopLeaving();
         // An answer still on its way is for a question no longer asked.
         asked.current += 1;
-        setState('hidden');
-        setBalance(null);
-    }, [stopTimer]);
+        setLeaving(true);
+        leave.current = window.setTimeout(() => {
+            leave.current = null;
+            setLeaving(false);
+            setState('hidden');
+            setBalance(null);
+            setReturned(true);
+        }, BALANCE_LEAVE_MS);
+    }, [stopTimer, stopLeaving]);
 
     const startTimer = useCallback(() => {
         stopTimer();
         timer.current = window.setTimeout(hide, BALANCE_REVEAL_MS);
     }, [stopTimer, hide]);
 
-    useEffect(() => stopTimer, [stopTimer]);
+    useEffect(
+        () => () => {
+            stopTimer();
+            stopLeaving();
+        },
+        [stopTimer, stopLeaving],
+    );
 
     useEffect(() => {
-        if (state === 'hidden') {
+        if (!open) {
             return;
         }
 
@@ -77,15 +114,26 @@ export default function BalancePill({
                 hide();
             }
         };
+        const onPointer = (event: PointerEvent) => {
+            if (!box.current?.contains(event.target as Node)) {
+                hide();
+            }
+        };
 
         window.addEventListener('keydown', onKey);
+        document.addEventListener('pointerdown', onPointer);
 
-        return () => window.removeEventListener('keydown', onKey);
-    }, [state, hide]);
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            document.removeEventListener('pointerdown', onPointer);
+        };
+    }, [open, hide]);
 
     const reveal = async () => {
         const question = (asked.current += 1);
 
+        stopLeaving();
+        setLeaving(false);
         setState('loading');
 
         try {
@@ -125,7 +173,12 @@ export default function BalancePill({
         'bg-card inline-flex h-9 items-center rounded-full border shadow-xs';
 
     return (
-        <div className={cn('relative', className)} data-test="balance-pill">
+        <div
+            ref={box}
+            // Below `xl` the open pill is placed against the header bar itself.
+            className={cn('relative', compact && 'max-xl:static', className)}
+            data-test="balance-pill"
+        >
             <button
                 type="button"
                 onClick={reveal}
@@ -134,8 +187,12 @@ export default function BalancePill({
                     surface,
                     'hover:border-brand-border hover:bg-brand-subtle/40 focus-visible:ring-ring/50 group gap-2 p-1 pe-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
                     compact && 'max-xl:pe-1',
-                    // Kept in its place in the bar while the amount is beneath it.
-                    state !== 'hidden' && (compact ? 'xl:hidden' : 'hidden'),
+                    // Open, it gives way to the pill that grew from it: below
+                    // `xl` it keeps its room, so nothing in the bar moves.
+                    state !== 'hidden' &&
+                        (compact ? 'max-xl:invisible xl:hidden' : 'hidden'),
+                    returned &&
+                        'animate-in fade-in-0 zoom-in-95 ease-settle duration-200 motion-reduce:animate-none',
                 )}
             >
                 <span
@@ -158,18 +215,33 @@ export default function BalancePill({
                 <div
                     role="status"
                     aria-live="polite"
+                    aria-hidden={leaving || undefined}
                     onPointerEnter={stopTimer}
-                    onPointerLeave={startTimer}
+                    onPointerLeave={() => open && startTimer()}
                     onFocus={stopTimer}
-                    onBlur={startTimer}
+                    onBlur={() => open && startTimer()}
                     data-test="balance-open"
+                    data-state={open ? 'open' : 'closed'}
                     className={cn(
                         surface,
-                        'animate-in fade-in-0 gap-3 p-1 ps-4 duration-200',
+                        'gap-2 p-1 motion-reduce:animate-none',
+                        // Grows out of the pill and settles; leaves quicker.
+                        open
+                            ? 'animate-in fade-in-0 zoom-in-95 ease-settle duration-200'
+                            : 'animate-out fade-out-0 zoom-out-95 ease-leave fill-mode-forwards pointer-events-none duration-150',
+                        // Inside the bar, at its right edge (its own padding),
+                        // centred on the bar below the phone's status area.
                         compact &&
-                            'max-xl:absolute max-xl:top-full max-xl:right-0 max-xl:z-50 max-xl:mt-2 max-xl:shadow-md',
+                            'max-xl:absolute max-xl:end-3 max-xl:bottom-[calc((var(--header-height)-2.25rem)/2)] max-xl:z-50 max-xl:origin-right max-xl:shadow-md sm:max-xl:end-5 lg:max-xl:end-4',
+                        compact && open && 'max-xl:slide-in-from-right-2',
                     )}
                 >
+                    <span
+                        aria-hidden="true"
+                        className="bg-brand-subtle text-brand flex size-7 shrink-0 items-center justify-center rounded-full"
+                    >
+                        <Pointer className="size-4" />
+                    </span>
                     <span className="sr-only">{t('header.wallet.label')}</span>
                     {state === 'loading' && (
                         <Bar
@@ -188,7 +260,7 @@ export default function BalancePill({
                             type="button"
                             onClick={hide}
                             title={t('header.wallet.hide')}
-                            className="text-foreground rounded-sm text-sm font-semibold whitespace-nowrap"
+                            className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-200 motion-reduce:animate-none"
                         >
                             {balance.formatted}
                             <span className="sr-only">

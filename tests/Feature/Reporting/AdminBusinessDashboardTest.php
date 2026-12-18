@@ -84,6 +84,28 @@ it('turns a preset into Dhaka calendar days with an equal previous period', func
         ->and(dashboardFilters(['period' => 'custom', 'from' => '2026-12-10', 'to' => '2026-12-01'])->preset)->toBe('all_time');
 });
 
+it('offers 90 and 365 days, each compared with as many days before', function () {
+    $last90 = dashboardFilters(['period' => 'last_90_days']);
+    expect($last90->start->toDateString())->toBe('2026-09-17')
+        ->and($last90->previousStart->toDateString())->toBe('2026-06-19')
+        ->and($last90->previousEnd->toDateString())->toBe('2026-09-16');
+
+    $last365 = dashboardFilters(['period' => 'last_365_days']);
+    expect($last365->start->toDateString())->toBe('2025-12-16')
+        ->and($last365->previousEnd->toDateString())->toBe('2025-12-15');
+});
+
+it('gives the date picker today and every quick period\'s days, worked out on the server', function () {
+    $filters = dashboardFilters()->toArray();
+
+    expect($filters['today'])->toBe('2026-12-15')
+        ->and($filters['ranges']['yesterday'])->toBe(['from' => '2026-12-14', 'to' => '2026-12-14'])
+        ->and($filters['ranges']['last_30_days'])->toBe(['from' => '2026-11-16', 'to' => '2026-12-15'])
+        ->and($filters['ranges']['last_month'])->toBe(['from' => '2026-11-01', 'to' => '2026-11-30'])
+        ->and($filters['ranges']['all_time'])->toBe(['from' => null, 'to' => '2026-12-15'])
+        ->and($filters['ranges'])->not->toHaveKey('custom');
+});
+
 it('counts placed GMV without delivery or tax, and compares it with the previous period', function () {
     dashboardOrder('2026-12-14 10:00', '1000.00', ['discount' => Money::fromDecimal('100.00'), 'delivery' => Money::fromDecimal('60.00'), 'tax_included' => Money::fromDecimal('50.00')]);
     dashboardOrder('2026-12-13 10:00', '500.00');
@@ -214,6 +236,51 @@ it('shows money only to those allowed to see reports, and each area only to its 
                 ->has('panels.health')
                 ->has('panels.support')
                 ->has('lists.recent_orders', 1)));
+});
+
+it('shows today so far against yesterday by this time, whatever the period below', function () {
+    // It is 12:00 on 15 December.
+    dashboardDelivered(dashboardOrder('2026-12-15 09:00', '700.00'), '2026-12-15 11:00');
+    dashboardOrder('2026-12-14 10:00', '200.00');
+    // Yesterday after this time is not yet comparable, and earlier days are the period's.
+    dashboardOrder('2026-12-14 15:00', '5000.00');
+    dashboardOrder('2026-12-01 10:00', '9000.00');
+
+    $today = DashboardFilters::today();
+    expect($today->previousStart->toDateTimeString())->toBe('2026-12-14 00:00:00')
+        ->and($today->previousEnd->toDateTimeString())->toBe('2026-12-14 12:00:00');
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->get(route('admin.dashboard', ['period' => 'this_month']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('has_today', true)
+            ->missing('today')
+            ->loadDeferredProps(['today'], fn (Assert $loaded) => $loaded
+                ->where('today.gmv_placed.value.amount', '700.00')
+                ->where('today.gmv_placed.previous', '৳200.00')
+                ->where('today.gmv_placed.change.direction', 'up')
+                ->where('today.orders.value', 1)
+                ->where('today.orders.previous', '1')
+                ->where('today.gmv_delivered.value.amount', '700.00')
+                ->has('today.revenue.formatted')));
+
+    // Orders without the money, as in the overview below.
+    $this->actingAs(testPlatformStaff(PlatformRole::OrderManager))
+        ->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('has_today', true)
+            ->loadDeferredProps(['today'], fn (Assert $loaded) => $loaded
+                ->where('today.orders.value', 1)
+                ->missing('today.gmv_placed')
+                ->missing('today.revenue')));
+
+    // Nothing at all, not even the heading, for staff who may see neither.
+    $staff = User::factory()->staff()->create();
+    $staff->givePermissionTo(PermissionCatalogue::name(PermissionModule::LearningCenter, PermissionAction::View));
+    $this->actingAs($staff)
+        ->get(route('admin.dashboard'))
+        ->assertInertia(fn (Assert $page) => $page->where('has_today', false));
 });
 
 it('refuses a partner who opens the admin address', function () {

@@ -1,29 +1,17 @@
 import { router } from '@inertiajs/react';
-import { CalendarRange, RotateCcw, X } from 'lucide-react';
+import { RefreshCw, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
-import NativeSelect from '@/components/forms/native-select';
+import PeriodPicker from '@/components/admin-dashboard/period-picker';
 import SearchSelect from '@/components/forms/search-select';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/admin';
 import type {
     DashboardFilterState,
     DashboardOption,
 } from '@/types/admin-dashboard';
-
-/** The periods offered, most used first; a custom range comes last. */
-const PERIODS = [
-    'today',
-    'last_7_days',
-    'last_30_days',
-    'this_month',
-    'last_month',
-    'this_year',
-    'all_time',
-    'custom',
-] as const;
 
 const DEFAULT_PERIOD = 'all_time';
 
@@ -31,12 +19,10 @@ const DEFAULT_PERIOD = 'all_time';
  * The one set of filters every widget on the dashboard obeys: a period (in
  * Dhaka time), and optionally one partner and one of their websites.
  *
- * Made of the controls the rest of Banij filters with (2026-12-18: "banij
- * consistent UI"): the period is the dropdown Learning analytics chooses its
- * period with, the partner and website are the searchable pickers of the
- * forms, and a custom range asks for its two dates as the order lists do. One
- * row: what the figures cover on the left, the controls on the right; on a
- * phone they stack, each the full width.
+ * One row: what the figures cover on the left; on the right the period picker
+ * (the owner's reference, 2026-12-18: quick periods beside a two-month
+ * calendar), Refresh, and the searchable partner and website pickers of the
+ * forms. On a phone they stack, each the full width.
  */
 export default function DashboardFilterBar({
     filters,
@@ -51,21 +37,12 @@ export default function DashboardFilterBar({
     url?: string;
 }) {
     const { t, locale } = useTranslation();
-    const [from, setFrom] = useState(filters.from ?? '');
-    const [to, setTo] = useState(filters.to ?? '');
-    // Whether the two dates are being asked for. Closed again by Apply and by
-    // Cancel; a custom range already in force reopens them with "Change dates".
-    const [editing, setEditing] = useState(false);
-    const chosen = editing ? 'custom' : filters.period;
+    const [refreshing, setRefreshing] = useState(false);
 
-    /** Back to the dates in force, with the fields closed. */
-    const closeDates = () => {
-        setEditing(false);
-        setFrom(filters.from ?? '');
-        setTo(filters.to ?? '');
-    };
-
-    const visit = (changes: Record<string, string | undefined>) => {
+    const visit = (
+        changes: Record<string, string | undefined>,
+        onFinish?: () => void,
+    ) => {
         const next: Record<string, string | undefined> = {
             period: filters.period,
             // A partner's own dashboard is always their own business: nothing to say.
@@ -92,21 +69,8 @@ export default function DashboardFilterBar({
         router.get(url, query, {
             preserveScroll: true,
             preserveState: true,
+            onFinish,
         });
-    };
-
-    const pick = (period: string) => {
-        if (period === 'custom') {
-            // Starting from the dates being shown, to be changed from there.
-            setFrom(filters.from ?? '');
-            setTo(filters.to ?? '');
-            setEditing(true);
-
-            return;
-        }
-
-        setEditing(false);
-        visit({ period, from: undefined, to: undefined });
     };
 
     const date = (value: string | null) =>
@@ -144,7 +108,8 @@ export default function DashboardFilterBar({
     return (
         <section
             aria-label={t('dashboard.admin.filters.title')}
-            className="grid min-w-0 grid-cols-1 gap-3"
+            // The picker's panel opens under the whole row, at its right.
+            className="relative grid min-w-0 grid-cols-1 gap-3"
             data-test="dashboard-toolbar"
         >
             <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
@@ -168,34 +133,37 @@ export default function DashboardFilterBar({
                 </div>
 
                 <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:ms-auto lg:justify-end">
-                    <NativeSelect
-                        aria-label={t('dashboard.admin.filters.period')}
-                        value={chosen}
-                        onChange={(event) => pick(event.target.value)}
-                        className="sm:w-44"
-                    >
-                        {PERIODS.map((preset) => (
-                            <option key={preset} value={preset}>
-                                {t(`dashboard.admin.filters.presets.${preset}`)}
-                            </option>
-                        ))}
-                    </NativeSelect>
+                    <PeriodPicker
+                        filters={filters}
+                        onApply={(choice) =>
+                            visit({
+                                period: choice.period,
+                                from: choice.from,
+                                to: choice.to,
+                            })
+                        }
+                    />
 
-                    {filters.period === 'custom' && !editing && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            className="justify-self-start"
-                            aria-label={t(
-                                'dashboard.admin.filters.change_dates',
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="justify-self-start"
+                        disabled={refreshing}
+                        onClick={() => {
+                            setRefreshing(true);
+                            visit({}, () => setRefreshing(false));
+                        }}
+                        data-test="dashboard-refresh"
+                    >
+                        <RefreshCw
+                            className={cn(
+                                'size-4',
+                                refreshing && 'animate-spin',
                             )}
-                            title={t('dashboard.admin.filters.change_dates')}
-                            onClick={() => setEditing(true)}
-                        >
-                            <CalendarRange className="size-4" aria-hidden />
-                        </Button>
-                    )}
+                            aria-hidden
+                        />
+                        {t('dashboard.admin.filters.refresh')}
+                    </Button>
 
                     {partners.length > 0 && (
                         <ScopePicker
@@ -249,7 +217,6 @@ export default function DashboardFilterBar({
                             variant="ghost"
                             className="text-muted-foreground justify-self-start"
                             onClick={() => {
-                                setEditing(false);
                                 router.get(url, {}, { preserveScroll: true });
                             }}
                         >
@@ -259,51 +226,6 @@ export default function DashboardFilterBar({
                     )}
                 </div>
             </div>
-
-            {editing && (
-                <form
-                    className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap lg:justify-end"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        setEditing(false);
-                        visit({ period: 'custom', from, to: to || undefined });
-                    }}
-                >
-                    <div className="grid min-w-0 gap-1">
-                        <Label htmlFor="dashboard-from" className="text-xs">
-                            {t('dashboard.admin.filters.from')}
-                        </Label>
-                        <Input
-                            id="dashboard-from"
-                            type="date"
-                            value={from}
-                            max={to || undefined}
-                            onChange={(event) => setFrom(event.target.value)}
-                            required
-                            className="w-full min-w-0 sm:w-44"
-                        />
-                    </div>
-                    <div className="grid min-w-0 gap-1">
-                        <Label htmlFor="dashboard-to" className="text-xs">
-                            {t('dashboard.admin.filters.to')}
-                        </Label>
-                        <Input
-                            id="dashboard-to"
-                            type="date"
-                            value={to}
-                            min={from || undefined}
-                            onChange={(event) => setTo(event.target.value)}
-                            className="w-full min-w-0 sm:w-44"
-                        />
-                    </div>
-                    <Button type="submit" disabled={from === ''}>
-                        {t('dashboard.admin.filters.apply')}
-                    </Button>
-                    <Button type="button" variant="ghost" onClick={closeDates}>
-                        {t('common.actions.cancel')}
-                    </Button>
-                </form>
-            )}
         </section>
     );
 }

@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import PartnerOverview, {
     type PartnerKpis,
     type PartnerLists,
+    type PartnerToday,
 } from '@/components/admin-dashboard/partner-overview';
 import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import Notice from '@/components/notice';
@@ -10,7 +11,6 @@ import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
 import { dashboard } from '@/routes';
 import { create as kycCreate } from '@/routes/kyc';
 import type {
@@ -28,13 +28,13 @@ import type { LearningDashboard } from '@/types/learning';
 type Props = {
     greeting: DashboardGreeting;
     standing: DashboardStanding;
-    /** What this account could spend right now — the wallet page's own "usable" figure. Null when no wallet exists yet. */
-    walletUsable: Money | null;
     /** Deferred — undefined until the follow-up request lands. */
     spend?: DashboardSpend;
     filters: DashboardFilterState;
     websiteOptions: DashboardOption[];
     generatedAt: string;
+    /** Deferred: today so far, against yesterday by this time. */
+    today?: PartnerToday;
     /** Deferred: the business overview below the fold. */
     kpis?: PartnerKpis;
     charts?: DashboardCharts;
@@ -62,9 +62,9 @@ type Props = {
 export default function Dashboard({
     greeting,
     standing,
-    walletUsable,
     filters,
     websiteOptions,
+    today,
     kpis,
     charts,
     lists,
@@ -113,9 +113,9 @@ export default function Dashboard({
                 )}
 
                 <PartnerOverview
-                    walletUsable={walletUsable}
                     filters={filters}
                     websiteOptions={websiteOptions}
+                    today={today}
                     kpis={kpis}
                     charts={charts}
                     lists={lists}

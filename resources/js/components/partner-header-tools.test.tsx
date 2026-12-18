@@ -51,7 +51,8 @@ vi.mock('@/components/ui/tooltip', async () => {
 });
 
 const { default: PartnerHeaderTools } = await import('./partner-header-tools');
-const { BALANCE_REVEAL_MS } = await import('./wallet/balance-pill');
+const { BALANCE_LEAVE_MS, BALANCE_REVEAL_MS } =
+    await import('./wallet/balance-pill');
 
 const money = { amount: '800.00', currency: 'BDT', formatted: '৳800.00' };
 
@@ -161,7 +162,7 @@ describe('the balance pill', () => {
         ).toBeInTheDocument();
 
         await act(async () => {
-            vi.advanceTimersByTime(BALANCE_REVEAL_MS + 100);
+            vi.advanceTimersByTime(BALANCE_REVEAL_MS + BALANCE_LEAVE_MS + 100);
         });
 
         expect(screen.queryByText('৳800.00')).toBeNull();
@@ -183,6 +184,9 @@ describe('the balance pill', () => {
                 screen.getByRole('button', { name: /Hide balance/ }),
             );
         });
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_LEAVE_MS);
+        });
 
         expect(screen.queryByText('৳800.00')).toBeNull();
 
@@ -194,8 +198,62 @@ describe('the balance pill', () => {
         await act(async () => {
             fireEvent.keyDown(window, { key: 'Escape' });
         });
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_LEAVE_MS);
+        });
 
         expect(screen.queryByText('৳800.00')).toBeNull();
+    });
+
+    it('closes when the page is pressed anywhere else, and stays for a press on itself', async () => {
+        renderTools(account());
+
+        await act(async () => {
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Check balance' }),
+            );
+        });
+
+        fireEvent.pointerDown(
+            document.querySelector('[data-test="balance-open"]')!,
+        );
+        expect(screen.getByText('৳800.00')).toBeInTheDocument();
+
+        await act(async () => {
+            fireEvent.pointerDown(document.body);
+        });
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_LEAVE_MS);
+        });
+
+        expect(screen.queryByText('৳800.00')).toBeNull();
+    });
+
+    it('fades away before it goes, out of reach while it does', async () => {
+        renderTools(account());
+
+        await act(async () => {
+            fireEvent.click(
+                screen.getByRole('button', { name: 'Check balance' }),
+            );
+        });
+
+        const open = document.querySelector('[data-test="balance-open"]')!;
+        expect(open).toHaveAttribute('data-state', 'open');
+
+        await act(async () => {
+            fireEvent.keyDown(window, { key: 'Escape' });
+        });
+
+        // Still drawn while it fades, but no longer read out or pressed.
+        expect(open).toHaveAttribute('data-state', 'closed');
+        expect(open).toHaveAttribute('aria-hidden', 'true');
+
+        await act(async () => {
+            vi.advanceTimersByTime(BALANCE_LEAVE_MS);
+        });
+
+        expect(document.querySelector('[data-test="balance-open"]')).toBeNull();
     });
 
     it('stays while a pointer is on it, so Details is never taken from under a finger', async () => {
@@ -217,7 +275,7 @@ describe('the balance pill', () => {
 
         fireEvent.pointerLeave(open);
         await act(async () => {
-            vi.advanceTimersByTime(BALANCE_REVEAL_MS + 100);
+            vi.advanceTimersByTime(BALANCE_REVEAL_MS + BALANCE_LEAVE_MS + 100);
         });
         expect(screen.queryByText('৳800.00')).toBeNull();
     });

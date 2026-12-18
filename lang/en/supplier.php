@@ -129,6 +129,16 @@ return [
 
     'dashboard' => [
         'title' => 'Vendor dashboard',
+        'sales' => [
+            'title' => 'Your sales',
+            'description' => 'Every card follows the period you choose.',
+            'metrics' => [
+                'sales' => 'Sales (orders placed)',
+                'orders' => 'Orders',
+                'delivered' => 'Delivered',
+                'earnings' => 'Earnings after COD fees',
+            ],
+        ],
         'status' => 'Application status',
         'next_step' => 'What happens next',
         'open_kyc' => 'Open application',
