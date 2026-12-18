@@ -5,6 +5,7 @@ namespace App\Domain\Website\Actions;
 use App\Domain\Website\Api\WebhookSender;
 use App\Domain\Website\Api\WebhookSignature;
 use App\Domain\Website\Data\WebhookAnswer;
+use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
@@ -52,6 +53,26 @@ class TestWebhookEndpoint
 
         if ($answer->refusedSignature() && $previous !== null) {
             $answer = $this->sender->send($url ?? $endpoint->url, $previous, $body, $headers, $timestamp);
+        }
+
+        return $answer;
+    }
+
+    /**
+     * Send the test and, when the store acknowledges it, take what the last
+     * failures said back off the website: whatever needed a person has been
+     * put right (an update, a new secret, a firewall rule). The updates that
+     * waited are then sent at once by the recovery pass.
+     */
+    public function confirm(WebsiteWebhookEndpoint $endpoint): WebhookAnswer
+    {
+        $answer = $this->handle($endpoint);
+
+        if (self::acknowledged($answer)) {
+            Website::query()->whereKey($endpoint->website_id)->update([
+                'connection_problem' => null, 'connection_problem_since' => null, 'connection_problem_detail' => null,
+                'last_delivery_at' => CarbonImmutable::now(),
+            ]);
         }
 
         return $answer;

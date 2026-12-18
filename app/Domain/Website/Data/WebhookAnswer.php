@@ -32,6 +32,18 @@ final readonly class WebhookAnswer
     }
 
     /** The store says the signature is wrong: it holds another secret (or its clock is far out). */
+    /**
+     * Why the store said no, when it says (storefront 1.5.0 and later):
+     * `signature_mismatch`, `no_secret`, `stale_timestamp` or `missing_signature`.
+     */
+    public function storeReason(): ?string
+    {
+        $body = json_decode((string) $this->excerpt, true);
+        $reason = is_array($body) ? ($body['reason'] ?? null) : null;
+
+        return is_string($reason) && preg_match('/^[a-z_]{1,40}$/', $reason) === 1 ? $reason : null;
+    }
+
     public function refusedSignature(): bool
     {
         return $this->status === 401 && str_contains((string) $this->excerpt, 'invalid_signature');

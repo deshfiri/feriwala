@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Event;
  * repeat is one bell row. The website notice had no guard, so a repeat failed
  * on the duplicate id and the failed jobs filled System health. These hold that
  * a repeat keeps the one row without failing, and that a deploy emptying the
- * cache does not email staff about a website a second time the same day.
+ * cache does not email staff about a website a second time the same week.
  */
 
 beforeEach(function () {
@@ -50,8 +50,8 @@ it('does not email staff about a website again after a deploy empties the cache'
     expect($sent->sort()->values()->all())->toBe(['database', 'mail'])
         ->and($staff->notifications()->count())->toBe(1);
 
-    // The next day is a new notice.
-    $this->travel(1)->days();
+    // A week on, still failing, is a new notice (once a week, Project Owner: only a major issue).
+    $this->travel(NotifyStaffAboutWebsite::QUIET_DAYS)->days();
     app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
 
     expect($staff->notifications()->count())->toBe(2);

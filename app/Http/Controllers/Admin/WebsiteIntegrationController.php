@@ -43,18 +43,13 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
             return to_route('admin.websites.integration.show', $record->public_id);
         }
 
-        $answer = $test->handle($endpoint);
-
-        if (TestWebhookEndpoint::acknowledged($answer)) {
-            Website::query()->whereKey($record->id)->update([
-                'connection_problem' => null, 'connection_problem_since' => null, 'connection_problem_detail' => null,
-            ]);
-        }
+        $answer = $test->confirm($endpoint);
 
         Inertia::flash('toast', TestWebhookEndpoint::acknowledged($answer)
             ? ['type' => 'success', 'message' => __('website.connection.test.passed')]
             : ['type' => 'error', 'message' => __('website.connection.test.failed', [
-                'answer' => AttemptWebhookDelivery::describe($answer->status, $answer->error) ?? __('website.connection.test.not_a_store'),
+                'answer' => (AttemptWebhookDelivery::describe($answer->status, $answer->error) ?? __('website.connection.test.not_a_store'))
+                    .($answer->storeReason() !== null ? ' ('.$answer->storeReason().')' : ''),
             ])]);
 
         return to_route('admin.websites.integration.show', $record->public_id);

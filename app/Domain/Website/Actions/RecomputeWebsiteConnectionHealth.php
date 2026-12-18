@@ -90,16 +90,16 @@ class RecomputeWebsiteConnectionHealth
 
         if ($website->connection_health !== $health) {
             Website::query()->whereKey($websiteId)->update(['connection_health' => $health->value]);
-
-            if ($health === WebsiteConnectionHealth::Failing) {
-                $this->staff->handle($website, NotifyStaffAboutWebsite::FAILING);
-            }
         }
 
-        if ($health === WebsiteConnectionHealth::Degraded
+        // Staff hear only of a major problem (Project Owner, 2026-12-18): a
+        // store that has received nothing and been silent for a whole day,
+        // after every repair was tried. A store that is up but slow to take
+        // updates is shown on the Websites page, never sent.
+        if ($health === WebsiteConnectionHealth::Failing
             && ($lastDelivered === null || $lastDelivered->lessThan($now->subHours(self::NOT_RECEIVING_HOURS)))
             && $this->troubledSince($websiteId, $lastDelivered)?->lessThanOrEqualTo($now->subHours(self::NOT_RECEIVING_HOURS))) {
-            $this->staff->handle($website, NotifyStaffAboutWebsite::NOT_RECEIVING);
+            $this->staff->handle($website, NotifyStaffAboutWebsite::FAILING);
         }
 
         return $health;
