@@ -28,6 +28,12 @@ use InvalidArgumentException;
  */
 class StockController extends Controller
 {
+    /**
+     * Offers shown at a time (2026-12-18: every offer was its own card with
+     * its own form, in one column without end).
+     */
+    private const OFFERS_PER_PAGE = 10;
+
     public function index(Request $request): Response
     {
         /** @var Supplier $supplier */
@@ -36,8 +42,9 @@ class StockController extends Controller
         $offers = $supplier->offers()
             ->with(['product:id,public_id,name', 'variant:id,public_id', 'stock', 'stockUpdates' => fn ($q) => $q->limit(5)])
             ->orderBy('id')
-            ->get()
-            ->map(fn (SupplierOffer $offer) => [
+            ->paginate(self::OFFERS_PER_PAGE)
+            ->withQueryString()
+            ->through(fn (SupplierOffer $offer) => [
                 'id' => $offer->public_id,
                 'product_name' => $offer->product->name,
                 'variant' => $offer->variant?->public_id,

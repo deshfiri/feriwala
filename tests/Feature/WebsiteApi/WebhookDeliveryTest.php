@@ -477,7 +477,7 @@ describe('delivery', function () {
             ->get(route('websites.integration.show', $this->website->public_id))
             ->viewData('page');
 
-        expect($page['props']['failures'][0]['error'])->toBe(trans('website.integration.errors.unreachable', [], 'bn'))
+        expect($page['props']['failures']['data'][0]['error'])->toBe(trans('website.integration.errors.unreachable', [], 'bn'))
             ->and(json_encode($page['props']))->not->toContain('10.20.30.40')
             // The transport's own words stay where support can read them.
             ->and(WebhookLog::query()->latest('id')->value('error'))->toContain('10.20.30.40');

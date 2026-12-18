@@ -1,5 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { Boxes } from 'lucide-react';
+import TablePagination from '@/components/data-table/table-pagination';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
@@ -7,8 +8,10 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
+import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { store } from '@/routes/supplier/stock/updates';
+import type { Paginator } from '@/types';
 
 type Offer = {
     id: string;
@@ -28,8 +31,14 @@ type Offer = {
  * The Supplier's own availability. A submission only — the quantity changes
  * once staff approves it, and central warehouse stock is never shown here.
  */
-export default function SupplierStock({ offers }: { offers: Offer[] }) {
+export default function SupplierStock({
+    offers,
+}: {
+    /** Ten offers at a time. */
+    offers: Paginator<Offer>;
+}) {
     const { t, locale } = useTranslation();
+    const { goToPage } = useTableQuery({ only: ['offers'] });
 
     return (
         <>
@@ -41,7 +50,7 @@ export default function SupplierStock({ offers }: { offers: Offer[] }) {
                     description={t('supplier.stock.description')}
                 />
 
-                {offers.length === 0 && (
+                {offers.total === 0 && (
                     <EmptyState
                         icon={Boxes}
                         title={t('supplier.stock.empty_title')}
@@ -49,7 +58,7 @@ export default function SupplierStock({ offers }: { offers: Offer[] }) {
                     />
                 )}
 
-                {offers.map((offer) => (
+                {offers.data.map((offer) => (
                     <SectionCard key={offer.id} title={offer.product_name}>
                         <p className="text-sm">
                             {t('supplier.stock.current')}:{' '}
@@ -136,6 +145,8 @@ export default function SupplierStock({ offers }: { offers: Offer[] }) {
                         )}
                     </SectionCard>
                 ))}
+
+                <TablePagination paginator={offers} onPageChange={goToPage} />
             </PageContainer>
         </>
     );

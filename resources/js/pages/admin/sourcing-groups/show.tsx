@@ -15,6 +15,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
 import ReasonTextarea from '@/components/forms/reason-textarea';
+import PagedList from '@/components/paged-list';
 
 type VariantOption = { id: string; label: string };
 
@@ -571,27 +572,36 @@ export default function SourcingGroupShow({
                                 {t('sourcing.sources.no_offers')}
                             </p>
                         ) : (
-                            <ul className="divide-border divide-y text-sm">
-                                {offers.map((offer) => (
-                                    <li
-                                        key={offer.id}
-                                        className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
-                                    >
-                                        <span>
-                                            <span className="font-medium">
-                                                {offer.supplier}
-                                            </span>{' '}
-                                            · {offer.product}
-                                            {offer.variant
-                                                ? ` · ${offer.variant}`
-                                                : ''}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {offer.supply_mode} · {offer.status}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
+                            <PagedList
+                                items={offers}
+                                pageKey="offers_page"
+                                bleed
+                            >
+                                {(rows) => (
+                                    <ul className="divide-border divide-y text-sm">
+                                        {rows.map((offer) => (
+                                            <li
+                                                key={offer.id}
+                                                className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                            >
+                                                <span>
+                                                    <span className="font-medium">
+                                                        {offer.supplier}
+                                                    </span>{' '}
+                                                    · {offer.product}
+                                                    {offer.variant
+                                                        ? ` · ${offer.variant}`
+                                                        : ''}
+                                                </span>
+                                                <span className="text-muted-foreground">
+                                                    {offer.supply_mode} ·{' '}
+                                                    {offer.status}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
 
@@ -601,29 +611,36 @@ export default function SourcingGroupShow({
                                 {t('sourcing.sources.no_stock')}
                             </p>
                         ) : (
-                            <ul className="divide-border divide-y text-sm">
-                                {stock.map((item) => (
-                                    <li
-                                        key={item.id}
-                                        className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
-                                    >
-                                        <span>
-                                            <span className="font-medium">
-                                                {item.warehouse}
-                                            </span>{' '}
-                                            · {item.product}
-                                            {item.variant
-                                                ? ` · ${item.variant}`
-                                                : ''}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {t('sourcing.sources.available', {
-                                                count: item.available,
-                                            })}
-                                        </span>
-                                    </li>
-                                ))}
-                            </ul>
+                            <PagedList items={stock} pageKey="stock_page" bleed>
+                                {(rows) => (
+                                    <ul className="divide-border divide-y text-sm">
+                                        {rows.map((item) => (
+                                            <li
+                                                key={item.id}
+                                                className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                            >
+                                                <span>
+                                                    <span className="font-medium">
+                                                        {item.warehouse}
+                                                    </span>{' '}
+                                                    · {item.product}
+                                                    {item.variant
+                                                        ? ` · ${item.variant}`
+                                                        : ''}
+                                                </span>
+                                                <span className="text-muted-foreground">
+                                                    {t(
+                                                        'sourcing.sources.available',
+                                                        {
+                                                            count: item.available,
+                                                        },
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </SectionTabPanel>
@@ -635,37 +652,47 @@ export default function SourcingGroupShow({
                                 {t('sourcing.history.none')}
                             </p>
                         ) : (
-                            <ol className="divide-border divide-y text-sm">
-                                {history.map((entry) => (
-                                    <li
-                                        key={entry.id}
-                                        className="space-y-0.5 py-3 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="flex flex-wrap justify-between gap-2">
-                                            <span className="font-medium">
-                                                {t(
-                                                    `sourcing.history.actions.${entry.action.replace('sourcing_group.', '')}`,
+                            <PagedList
+                                items={history}
+                                pageKey="history_page"
+                                bleed
+                            >
+                                {(rows) => (
+                                    <ol className="divide-border divide-y text-sm">
+                                        {rows.map((entry) => (
+                                            <li
+                                                key={entry.id}
+                                                className="space-y-0.5 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <div className="flex flex-wrap justify-between gap-2">
+                                                    <span className="font-medium">
+                                                        {t(
+                                                            `sourcing.history.actions.${entry.action.replace('sourcing_group.', '')}`,
+                                                        )}
+                                                    </span>
+                                                    <span className="text-muted-foreground">
+                                                        {entry.at
+                                                            ? new Date(
+                                                                  entry.at,
+                                                              ).toLocaleString(
+                                                                  locale,
+                                                              )
+                                                            : ''}
+                                                        {entry.actor
+                                                            ? ` · ${t('sourcing.history.by', { name: entry.actor })}`
+                                                            : ''}
+                                                    </span>
+                                                </div>
+                                                {entry.reason && (
+                                                    <p className="text-muted-foreground">
+                                                        {entry.reason}
+                                                    </p>
                                                 )}
-                                            </span>
-                                            <span className="text-muted-foreground">
-                                                {entry.at
-                                                    ? new Date(
-                                                          entry.at,
-                                                      ).toLocaleString(locale)
-                                                    : ''}
-                                                {entry.actor
-                                                    ? ` · ${t('sourcing.history.by', { name: entry.actor })}`
-                                                    : ''}
-                                            </span>
-                                        </div>
-                                        {entry.reason && (
-                                            <p className="text-muted-foreground">
-                                                {entry.reason}
-                                            </p>
-                                        )}
-                                    </li>
-                                ))}
-                            </ol>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                )}
+                            </PagedList>
                         )}
                     </SectionCard>
                 </SectionTabPanel>
