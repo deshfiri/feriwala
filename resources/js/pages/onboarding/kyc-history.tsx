@@ -1,13 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { Check } from 'lucide-react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { create as kycForm } from '@/routes/kyc';
+import type { StatusTone } from '@/lib/status';
 import type { KycHistoryRound } from '@/types';
 
 /**
@@ -53,110 +52,39 @@ export default function KycHistory({ rounds }: { rounds: KycHistoryRound[] }) {
     );
 }
 
+/**
+ * One round, as the verifications it holds: a card each for identity and
+ * business (Project Owner, 2026-12-18 — "identity verification, business
+ * verification, not the single verification"). What was said to the
+ * applicant about the round as a whole sits under them.
+ */
 function RoundCard({ round }: { round: KycHistoryRound }) {
     const { t } = useTranslation();
 
     return (
-        <section className="bg-card space-y-4 rounded-xl border p-4">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <h2 className="font-medium">
-                        {t('kyc.history.entry')}
-                        {round.was_requested && (
-                            <span className="text-muted-foreground font-normal">
-                                {' — '}
-                                {t('kyc.history.requested')}
-                            </span>
-                        )}
-                    </h2>
-                    <Dates round={round} />
-                </div>
-
-                {/* Never colour alone (§33.9): the pill carries its label. */}
-                <StatusPill
-                    tone={round.status_tone}
-                    label={round.status_label}
-                />
-            </header>
-
-            {round.instructions && (
-                <p className="text-sm">{round.instructions}</p>
-            )}
-
-            <Deadline round={round} />
-
-            {round.requirements.length > 0 ? (
-                <div className="space-y-2">
-                    <h3 className="text-sm font-medium">
-                        {t(
-                            round.status === 'approved'
-                                ? 'kyc.history.verified_items'
-                                : 'kyc.history.requirements',
-                        )}
-                    </h3>
-
-                    {/* Each step, and the document given for it: which
-                        verification was done (Project Owner, 2026-12-18). */}
-                    <ul className="divide-border divide-y rounded-xl border text-sm">
-                        {round.requirements.map((requirement) => (
-                            <li
-                                key={requirement.key}
-                                className="flex items-start justify-between gap-3 p-3"
-                                data-test="kyc-history-step"
-                            >
-                                <div className="flex min-w-0 items-start gap-2">
-                                    {requirement.status === 'verified' && (
-                                        <Check
-                                            className="text-success mt-0.5 size-4 shrink-0"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    <div className="min-w-0">
-                                        <p className="font-medium">
-                                            {requirement.name}
-                                            {!requirement.is_required && (
-                                                <span className="text-muted-foreground font-normal">
-                                                    {' ('}
-                                                    {t('kyc.history.optional')}
-                                                    {')'}
-                                                </span>
-                                            )}
-                                        </p>
-                                        {requirement.detail && (
-                                            <p className="text-muted-foreground text-xs">
-                                                {requirement.detail}
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <span
-                                    className={cn(
-                                        'shrink-0 text-xs',
-                                        requirement.status === 'verified'
-                                            ? 'text-success font-medium'
-                                            : 'text-muted-foreground',
-                                    )}
-                                >
-                                    {t(
-                                        `kyc.history.status.${requirement.status}`,
-                                    )}
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            ) : (
-                round.status === 'approved' && (
-                    <p className="text-success flex items-center gap-1.5 text-sm">
-                        <Check className="size-4" aria-hidden="true" />
-                        {t('kyc.history.verified_by_team')}
+        <section className="space-y-3" data-test="kyc-history-round">
+            {round.was_requested && (
+                <div className="bg-card space-y-1 rounded-xl border p-4">
+                    <p className="text-sm font-medium">
+                        {t('kyc.submission.verify_again_title')}
                     </p>
-                )
+                    {round.instructions && (
+                        <p className="text-sm">{round.instructions}</p>
+                    )}
+                    <Deadline round={round} />
+                </div>
             )}
+
+            {round.verifications.map((verification) => (
+                <VerificationCard
+                    key={verification.key}
+                    round={round}
+                    verification={verification}
+                />
+            ))}
 
             {round.feedback.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-1 px-1">
                     <h3 className="text-sm font-medium">
                         {t('kyc.history.feedback')}
                     </h3>
@@ -177,6 +105,80 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
                 </Button>
             )}
         </section>
+    );
+}
+
+type Verification = KycHistoryRound['verifications'][number];
+
+/** Where one verification stands, in words and a tone (never colour alone, §33.9). */
+function useStanding(
+    round: KycHistoryRound,
+    verification: Verification,
+): { tone: StatusTone; label: string } {
+    const { t } = useTranslation();
+
+    switch (verification.status) {
+        case 'verified':
+        case 'accepted':
+            return {
+                tone: 'success',
+                label: t(`kyc.history.status.${verification.status}`),
+            };
+        case 'sent_back':
+            return {
+                tone: 'warning',
+                label: t('kyc.history.status.sent_back'),
+            };
+        case 'supplied':
+            // Given and waiting: the round says whether it is with the team,
+            // turned down, or not sent yet.
+            return round.status === 'submitted' ||
+                round.status === 'under_review' ||
+                round.status === 'rejected'
+                ? { tone: round.status_tone, label: round.status_label }
+                : { tone: 'neutral', label: t('kyc.history.status.supplied') };
+        default:
+            return {
+                tone: 'neutral',
+                label: t(`kyc.history.status.${verification.status}`),
+            };
+    }
+}
+
+function VerificationCard({
+    round,
+    verification,
+}: {
+    round: KycHistoryRound;
+    verification: Verification;
+}) {
+    const { t } = useTranslation();
+    const standing = useStanding(round, verification);
+
+    return (
+        <article
+            className="bg-card flex items-start justify-between gap-3 rounded-xl border p-4"
+            data-test="kyc-history-verification"
+        >
+            <div className="min-w-0 space-y-0.5">
+                <h2 className="font-medium">
+                    {verification.name}
+                    {!verification.is_required && (
+                        <span className="text-muted-foreground font-normal">
+                            {' ('}
+                            {t('kyc.history.optional')}
+                            {')'}
+                        </span>
+                    )}
+                </h2>
+                {verification.detail && (
+                    <p className="text-sm">{verification.detail}</p>
+                )}
+                <Dates round={round} />
+            </div>
+
+            <StatusPill tone={standing.tone} label={standing.label} />
+        </article>
     );
 }
 

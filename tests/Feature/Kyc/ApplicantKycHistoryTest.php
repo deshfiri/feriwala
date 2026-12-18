@@ -82,18 +82,29 @@ describe('what the applicant sees', function () {
             ->toBe('Your ID photo is too dark to read.');
     });
 
-    it('shows what was asked for and whether it was provided', function () {
+    it('shows an older round as one identity verification, still needed while its document is missing', function () {
         $account = historyTestAccount();
 
         $rounds = app(ApplicantKycHistory::class)->forAccount($account);
-        $requirements = collect($rounds)->first()['requirements'];
+        $verifications = collect($rounds)->first()['verifications'];
+
+        expect($verifications)->toHaveCount(1)
+            ->and($verifications[0]['name'])->toBe(__('kyc.batch_form.identity_step'))
+            ->and($verifications[0]['status'])->toBe('outstanding');
+    });
+
+    it('keeps the requirements list the mobile app reads, as it was', function () {
+        $account = historyTestAccount();
+
+        $requirements = app(ApplicantKycHistory::class)->forAccount($account)[0]['requirements'];
 
         expect($requirements)->toHaveCount(1)
+            ->and($requirements[0])->toHaveKeys(['key', 'name', 'instructions', 'is_required', 'status'])
             ->and($requirements[0]['name'])->toBe('National ID')
             ->and($requirements[0]['status'])->toBe('outstanding');
     });
 
-    it('lists what an older round holds when it kept no list, verified once approved', function () {
+    it('names the documents an older round holds when it kept no list, verified once approved', function () {
         $account = testBusinessAccount();
         $type = KycDocumentType::factory()->key('national_id')->create(['name' => 'National ID']);
 
@@ -106,11 +117,26 @@ describe('what the applicant sees', function () {
         ]);
         $submission->forceFill(['status' => KycStatus::Approved, 'reviewed_at' => now()])->save();
 
-        $requirements = app(ApplicantKycHistory::class)->forAccount($account->refresh())[0]['requirements'];
+        $verifications = app(ApplicantKycHistory::class)->forAccount($account->refresh())[0]['verifications'];
 
-        expect($requirements)->toHaveCount(1)
-            ->and($requirements[0]['name'])->toBe('National ID')
-            ->and($requirements[0]['status'])->toBe('verified');
+        expect($verifications)->toHaveCount(1)
+            ->and($verifications[0]['name'])->toBe(__('kyc.batch_form.identity_step'))
+            ->and($verifications[0]['detail'])->toBe('National ID')
+            ->and($verifications[0]['status'])->toBe('verified');
+    });
+
+    it('says our team verified an approved round with nothing on file', function () {
+        $account = testBusinessAccount();
+        KycDocumentType::factory()->create();
+
+        $submission = app(OpenKycDraft::class)->handle($account);
+        $submission->requirements()->delete();
+        $submission->forceFill(['status' => KycStatus::Approved, 'reviewed_at' => now()])->save();
+
+        $verification = app(ApplicantKycHistory::class)->forAccount($account->refresh())[0]['verifications'][0];
+
+        expect($verification['detail'])->toBe(__('kyc.history.verified_by_team'))
+            ->and($verification['status'])->toBe('verified');
     });
 
     it('shows the deadline and how long is left', function () {

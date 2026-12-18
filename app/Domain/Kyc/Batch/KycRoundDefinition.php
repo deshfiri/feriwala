@@ -115,6 +115,39 @@ final class KycRoundDefinition
     }
 
     /**
+     * The identity group: the first one the applicant chooses a single
+     * document from (National ID, passport or driving licence), as the form
+     * and {@see KycVerificationItems} treat it. Null when no group offers a
+     * choice.
+     */
+    public function identityGroupKey(): ?string
+    {
+        foreach ($this->groups() as $group) {
+            if ($group['rule'] === 'any') {
+                return (string) $group['key'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A group's name as the applicant reads it. The identity group is always
+     * "Identity Verification", whatever it was named when the batch was built
+     * (Project Owner, 2026-12-18: "there will be no personal information
+     * verification, that is identity verification"); every other group keeps
+     * its own name.
+     *
+     * @param  array<string, mixed>  $group
+     */
+    public function applicantGroupName(array $group): string
+    {
+        return $group['key'] === $this->identityGroupKey()
+            ? (string) __('kyc.batch_form.identity_step')
+            : self::localized($group, 'name');
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     public function group(string $key): ?array
