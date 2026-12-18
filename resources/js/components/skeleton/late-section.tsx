@@ -5,6 +5,7 @@ import {
     useRememberSection,
     type Shape,
 } from '@/components/skeleton/section-skeleton';
+import { useSectionArrival } from '@/hooks/use-page-arrival';
 import { cn } from '@/lib/utils';
 
 /**
@@ -39,6 +40,7 @@ export default function LateSection({
 
     // A section that could not be worked out is no look to remember.
     useRememberSection(section, name, arrived?.error ? null : arrived);
+    useSectionArrival(section, waiting);
 
     return (
         <div

@@ -4,6 +4,7 @@ import {
     useRememberSection,
     type Shape,
 } from '@/components/skeleton/section-skeleton';
+import { useSectionArrival } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 
 /**
@@ -34,6 +35,7 @@ export default function FetchedSection({
     const section = useRef<HTMLElement>(null);
 
     useRememberSection(section, name, content);
+    useSectionArrival(section, content === null || content === undefined);
 
     if (content === null || content === undefined) {
         return (
