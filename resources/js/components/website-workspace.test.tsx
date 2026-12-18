@@ -44,7 +44,7 @@ const menuLinks = () =>
 describe('the menu around a website’s pages', () => {
     it('gives staff every part of the website, each on the admin side', () => {
         render(
-            <WebsiteWorkspace website={website} scope="admin" current="billing">
+            <WebsiteWorkspace website={website} scope="admin" current="history">
                 <p>page</p>
             </WebsiteWorkspace>,
         );
@@ -53,8 +53,6 @@ describe('the menu around a website’s pages', () => {
 
         expect(links).toEqual(
             expect.arrayContaining([
-                '/admin/websites/01WEBSITE/domain-and-hosting',
-                '/admin/websites/01WEBSITE/store-connection',
                 '/admin/websites/01WEBSITE/integration',
                 '/admin/websites/01WEBSITE/status-and-history',
                 '/admin/websites/01WEBSITE/products',
@@ -75,7 +73,7 @@ describe('the menu around a website’s pages', () => {
             <WebsiteWorkspace
                 website={website}
                 scope="admin"
-                current="billing"
+                current="history"
                 canManage={false}
             >
                 <p>page</p>
@@ -83,14 +81,13 @@ describe('the menu around a website’s pages', () => {
         );
 
         expect(menuLinks()).toEqual([
-            '/admin/websites/01WEBSITE/domain-and-hosting',
             '/admin/websites/01WEBSITE/status-and-history',
         ]);
     });
 
     it('keeps a partner on their own pages, exactly as before', () => {
         render(
-            <WebsiteWorkspace website={website} current="billing">
+            <WebsiteWorkspace website={website} current="status">
                 <p>page</p>
             </WebsiteWorkspace>,
         );
@@ -103,9 +100,8 @@ describe('the menu around a website’s pages', () => {
             '/websites/01WEBSITE/settings/notifications',
             '/websites/01WEBSITE/settings/checkout',
             '/websites/01WEBSITE/marketing',
-            '/websites/01WEBSITE/domain-and-hosting',
-            '/websites/01WEBSITE/storefront-update',
             '/websites/01WEBSITE/integration',
+            '/websites/01WEBSITE/storefront-update',
         ]);
     });
 });

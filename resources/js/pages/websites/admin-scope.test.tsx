@@ -190,7 +190,7 @@ describe('a platform administrator editing a partner’s storefront', () => {
                 .some(
                     (link) =>
                         link.getAttribute('href') ===
-                        '/admin/websites/01WEBSITE/store-connection',
+                        '/admin/websites/01WEBSITE/integration',
                 ),
         ).toBe(true);
         expect(setLayoutProps).toHaveBeenCalledWith({

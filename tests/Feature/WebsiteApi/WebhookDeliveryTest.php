@@ -168,7 +168,7 @@ describe('endpoint', function () {
 
         expect($endpoint->refresh()->secret)->toBe($response->json('secret'));
 
-        $admin = $this->actingAs($this->superAdmin)->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']));
+        $admin = $this->actingAs($this->superAdmin)->get(route('admin.websites.integration.show', $this->website->public_id));
         $owner = $this->actingAs($this->account->owner)->get(route('websites.integration.show', $this->website->public_id));
 
         foreach ([$admin, $owner] as $page) {
@@ -312,7 +312,7 @@ describe('endpoint', function () {
         [$endpoint] = webhookTestEndpoint($this->website);
 
         $page = $this->actingAs(testPlatformStaff(PlatformRole::Admin))
-            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'store-connection']))
+            ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->assertOk();
 
         expect($page->viewData('page')['props']['webhook'])->toBeNull()

@@ -145,17 +145,20 @@ describe('how a website\'s store is connected', function () {
 });
 
 describe('the website\'s own page, in parts', function () {
-    it('opens each part, and sends the old overview address on to the store keys', function (string $part) {
-        $this->actingAs($this->admin)
-            ->get(route('admin.websites.section', [$this->website->public_id, $part]))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/websites/show'));
+    it('has two parts, the Banij Link and the status, and sends the older addresses on to the link (D88)', function (?string $part) {
+        $address = $part === null ? route('admin.websites.show', $this->website->public_id) : route('admin.websites.section', [$this->website->public_id, $part]);
+
+        // Staff who may manage the store's link go to it; the rest to the status.
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get($address)
+            ->assertRedirect(route('admin.websites.integration.show', $this->website->public_id));
+        $this->actingAs($this->admin)->get($address)
+            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'status-and-history']));
 
         $this->actingAs($this->admin)
-            ->get(route('admin.websites.show', $this->website->public_id))
-            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'store-connection']));
-    })->with(['domain-and-hosting', 'store-connection', 'status-and-history']);
+            ->get(route('admin.websites.section', [$this->website->public_id, 'status-and-history']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/websites/show'));
+    })->with(['the overview' => [null], 'the plan' => ['domain-and-hosting'], 'the keys' => ['store-connection']]);
 
     it('answers 404 for a part that does not exist', function () {
         $this->actingAs($this->admin)

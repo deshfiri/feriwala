@@ -59,6 +59,9 @@ use Inertia\Response;
  */
 class WebsiteController extends Controller
 {
+    /** The statuses staff move a website to by hand (owner, 2026-12-19). */
+    public const STAFF_MOVES = [WebsiteStatus::Active, WebsiteStatus::TemporarilyDisabled, WebsiteStatus::Suspended, WebsiteStatus::Maintenance];
+
     use ReturnsToWebsitePart;
 
     /** Staff must say why, at least this fully. */
@@ -215,56 +218,73 @@ class WebsiteController extends Controller
          */
         Gate::authorize('viewAny', Website::class);
 
-        // No overview any more (owner, 2026-12-19): staff open on the store's
-        // keys, or where they may only look, on its plan.
-        if ($request->route('section') === null) {
-            return to_route('admin.websites.section', [
-                'website' => $website->public_id,
-                'section' => ($request->user()?->can('administer', $website) ?? false) ? 'store-connection' : 'domain-and-hosting',
-            ]);
-        }
+        // Two parts only (owner, 2026-12-19): the Banij Link and the store's
+        // status. The old overview, keys and plan addresses go to the link,
+        // or for staff who may not manage it, to the status.
+        $section = $request->route('section');
 
-        $managesIntegration = $request->user()?->can('manageIntegration', $website) ?? false;
+        if ($section === null || in_array($section, ['store-connection', 'domain-and-hosting'], true)) {
+            return ($request->user()?->can('manageIntegration', $website) ?? false)
+                ? to_route('admin.websites.integration.show', $website->public_id)
+                : to_route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']);
+        }
 
         return Inertia::render('admin/websites/show', [
             'website' => $this->overview->detail($website, forStaff: true),
             'can' => [
                 'administer' => $request->user()?->can('administer', $website) ?? false,
-                'manage_integration' => $managesIntegration,
                 // The website's orders are the platform's order list, filtered to
                 // it, so they need the order permission and not only this one.
                 'view_orders' => $request->user()?->can('viewAny', Order::class) ?? false,
             ],
+            // Staff choose from four (owner, 2026-12-19): Active, Inactive,
+            // Suspended and Maintenance, of those the map allows from where it
+            // stands. Setup steps happen by themselves; deleting has its own card.
+            'transitions' => array_values(array_map(fn (WebsiteStatus $status) => [
+                'value' => $status->value,
+                'label' => __('website.statuses.'.$status->value),
+            ], array_filter(
+                $website->status->transitionsTo(),
+                fn (WebsiteStatus $status) => in_array($status, self::STAFF_MOVES, true),
+            ))),
+            'can_delete' => in_array(WebsiteStatus::Closed, $website->status->transitionsTo(), true),
+        ]);
+    }
 
-            // The storefront's API credentials (D32 §2), for those who may
-            // manage them and nobody else. Never a secret: the key id and its
-            // last four characters say which one it is.
-            'credentials' => $managesIntegration ? $this->credentialsOf($website) : [],
-            'webhook' => $managesIntegration ? $this->webhookOf($website) : null,
-            'credential_scopes' => $managesIntegration ? array_map(fn (CredentialScope $scope) => [
+    /**
+     * The store's keys, webhook and setup, for the Banij Link page: null for
+     * staff who may not manage them. Never a secret: the key id and its last
+     * four characters say which one it is (D32 §2).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function storeKeys(Request $request, Website $website): ?array
+    {
+        if (! ($request->user()?->can('manageIntegration', $website) ?? false)) {
+            return null;
+        }
+
+        return [
+            'credentials' => $this->credentialsOf($website),
+            'webhook' => $this->webhookOf($website),
+            'scopes' => array_map(fn (CredentialScope $scope) => [
                 'value' => $scope->value,
                 'label' => __('website.integration.scopes.'.$scope->value),
-            ], CredentialScope::cases()) : [],
-            'credential_presets' => $managesIntegration ? array_map(fn (CredentialPreset $preset) => [
+            ], CredentialScope::cases()),
+            'presets' => array_map(fn (CredentialPreset $preset) => [
                 'value' => $preset->value,
                 'label' => $preset->label(),
                 'scopes' => array_map(fn (CredentialScope $scope) => $scope->value, $preset->scopes()),
-            ], CredentialPreset::cases()) : [],
-            'storefront_connection' => $managesIntegration ? [
+            ], CredentialPreset::cases()),
+            'connection' => [
                 'erp_origin' => StorefrontEnvironmentBlock::origin((string) config('app.url')),
                 'origin_accepted' => StorefrontEnvironmentBlock::isAcceptedOrigin((string) config('app.url')),
                 // What the storefront keeps in its public site.config.json.
                 'website_id' => $website->public_id,
                 'primary_host' => app(WebsiteAddresses::class)->hosts($website)[0]
                     ?? $website->subdomain.'.'.config('website.storefront_domain'),
-            ] : null,
-            // Only the moves the map actually allows from where it stands, so
-            // the screen cannot offer one the action would refuse.
-            'transitions' => array_map(fn (WebsiteStatus $status) => [
-                'value' => $status->value,
-                'label' => __('website.statuses.'.$status->value),
-            ], $website->status->transitionsTo()),
-        ]);
+            ],
+        ];
     }
 
     /**
@@ -321,7 +341,7 @@ class WebsiteController extends Controller
         Gate::authorize('administer', $website);
 
         $validated = $request->validate([
-            'status' => ['required', Rule::enum(WebsiteStatus::class)],
+            'status' => ['required', Rule::enum(WebsiteStatus::class)->only(self::STAFF_MOVES)],
             'reason' => ['required', 'string', 'min:'.self::MINIMUM_REASON, 'max:500'],
             'internal_note' => ['nullable', 'string', 'max:1000'],
             'public_note' => ['nullable', 'string', 'max:1000'],

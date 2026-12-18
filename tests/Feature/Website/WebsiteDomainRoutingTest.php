@@ -193,13 +193,13 @@ describe('the admin screen', function () {
         $this->routing->issueVerification($this->domain, $this->staff);
 
         $this->actingAs($this->staff)
-            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('website.domains.0.routing_status', 'unverified')
                 ->where('website.domains.0.verification.record_name', '_banij-verify.karim.example'));
 
         $this->actingAs($this->website->businessAccount->owner)
-            ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'domain-and-hosting']))
+            ->get(route('websites.integration.show', $this->website->public_id))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('website.domains.0.verification', null)
                 ->where('website.domains.0.tls_authorized_at', null));

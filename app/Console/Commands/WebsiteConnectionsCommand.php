@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Domain\Website\Actions\MoveWebsiteStatus;
-use App\Domain\Website\Actions\SweepWebsiteLifecycle;
 use App\Domain\Website\Enums\WebhookDeliveryState;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteServiceStatus;
@@ -46,7 +45,7 @@ class WebsiteConnectionsCommand extends Command
 
     protected $description = 'Show how partner website connections stand; with --apply, switch back on the named websites an ended term took offline';
 
-    public function handle(MoveWebsiteStatus $move, SweepWebsiteLifecycle $sweep): int
+    public function handle(MoveWebsiteStatus $move): int
     {
         /** @var list<string> $ids */
         $ids = array_values(array_unique(array_filter(array_map(fn ($id) => trim((string) $id), (array) $this->option('website')))));
@@ -55,7 +54,7 @@ class WebsiteConnectionsCommand extends Command
             return $this->why($ids);
         }
 
-        return $this->option('apply') ? $this->apply($move, $sweep, $ids) : $this->report($ids);
+        return $this->option('apply') ? $this->apply($move, $ids) : $this->report($ids);
     }
 
     /**
@@ -211,7 +210,7 @@ class WebsiteConnectionsCommand extends Command
     /**
      * @param  list<string>  $ids
      */
-    protected function apply(MoveWebsiteStatus $move, SweepWebsiteLifecycle $sweep, array $ids): int
+    protected function apply(MoveWebsiteStatus $move, array $ids): int
     {
         if ($ids === []) {
             $this->components->error('Name each website to switch back on with --website. Nothing was changed.');
@@ -264,7 +263,6 @@ class WebsiteConnectionsCommand extends Command
                     ),
                 );
 
-                $sweep->flagEndedTerms($website);
                 $done++;
 
                 $this->components->info("{$id}: switched back on, now {$website->status->value}.");

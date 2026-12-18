@@ -12,6 +12,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useFullRows } from '@/hooks/use-full-rows';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -104,6 +105,8 @@ export default function PartnerProducts({
     const { search, setSearch, setFilter, goToPage } = useTableQuery({
         only: ['products', 'filters'],
     });
+    // 25 cards where five share a row, 24 elsewhere: never a half-empty row.
+    useFullRows(products.per_page);
     const [priceMin, setPriceMin] = useState(filters.price_min ?? '');
     const [priceMax, setPriceMax] = useState(filters.price_max ?? '');
 

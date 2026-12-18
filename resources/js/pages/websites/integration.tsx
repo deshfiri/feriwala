@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
 import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';
 import FoldCard from '@/components/fold-card';
@@ -10,7 +10,19 @@ import WebsiteCredentialList, {
     type CredentialRow,
 } from '@/components/website-credential-list';
 import StatusPill from '@/components/status-pill';
+import StoreVersionCard, {
+    type StoreVersion,
+} from '@/components/store-version-card';
 import WebsiteWorkspace from '@/components/website-workspace';
+import ConnectStore from '@/pages/admin/websites/connect-store';
+import DomainRouting from '@/pages/admin/websites/domain-routing';
+import StorefrontCredentials, {
+    type CredentialPresetOption,
+    type CredentialScopeOption,
+    type StorefrontConnection,
+} from '@/pages/admin/websites/storefront-credentials';
+import StorefrontWebhook from '@/pages/admin/websites/storefront-webhook';
+import WebsiteDetailsForm from '@/pages/admin/websites/website-details-form';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -20,7 +32,6 @@ import WebsiteConnectionCard, {
     type WebsiteConnectionState,
 } from '@/components/website-connection-card';
 import { websiteHealthTone } from '@/lib/website';
-import { adminUrl } from '@/lib/website-sections';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import { go as manageWebsiteGo } from '@/routes/websites';
 import type { Paginator } from '@/types';
@@ -68,7 +79,11 @@ type Props = {
     website: WebsiteDetail;
     /** Staff only: how the connection stands, in one word and a sentence. */
     connection?: WebsiteConnectionState;
-    can?: { manage_integration: boolean };
+    can?: {
+        manage_integration: boolean;
+        administer?: boolean;
+        edit_details?: boolean;
+    };
     /** Null for staff who may not manage the store's keys: not shown to them. */
     credentials: CredentialRow[] | null;
     recent_calls: ApiCallRow[];
@@ -77,6 +92,16 @@ type Props = {
     deliveries?: DeliveryRow[];
     /** Unresolved failures, ten at a time, newest first. */
     failures?: Paginator<FailureRow>;
+    /** The storefront version it runs, and the newest it may take (D51). */
+    store_version?: StoreVersion | null;
+    /** Staff who may manage them: the store's keys, webhook and setup. */
+    store_keys?: {
+        credentials: CredentialRow[];
+        webhook: WebhookRow | null;
+        scopes: CredentialScopeOption[];
+        presets: CredentialPresetOption[];
+        connection: StorefrontConnection;
+    } | null;
 };
 
 const NO_FAILURES: Paginator<FailureRow> = {
@@ -138,6 +163,8 @@ export default function WebsiteIntegration({
     webhook = null,
     deliveries = [],
     failures = NO_FAILURES,
+    store_version: storeVersion = null,
+    store_keys: storeKeys = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const when = (value: string | null) =>
@@ -173,15 +200,6 @@ export default function WebsiteIntegration({
                             ? 'website.connection.page'
                             : 'website.pages.integration',
                     )}
-                    actions={
-                        admin && can?.manage_integration ? (
-                            <Button size="sm" variant="outline" asChild>
-                                <Link href={adminUrl(website.id, 'setup')}>
-                                    {t('website.connection.setup')}
-                                </Link>
-                            </Button>
-                        ) : undefined
-                    }
                 />
 
                 {admin && (
@@ -230,7 +248,86 @@ export default function WebsiteIntegration({
                     </span>
                 </div>
 
-                {credentials !== null && (
+                {/* The partner's storefront version, with the link (owner, 2026-12-19). */}
+                {!admin && storeVersion && (
+                    <StoreVersionCard
+                        website={website.id}
+                        store={storeVersion}
+                        canManage
+                    />
+                )}
+
+                {/* Staff: setting the store up, its keys and webhook, here
+                    on the one page (owner, 2026-12-19). */}
+                {admin && storeKeys && (
+                    <>
+                        <ConnectStore
+                            websiteId={website.id}
+                            address={website.host}
+                            credentials={storeKeys.credentials}
+                            webhook={storeKeys.webhook}
+                        />
+                        <FoldCard
+                            title={t('website.connect.advanced')}
+                            description={t('website.connect.advanced_hint')}
+                        >
+                            <div className="space-y-6">
+                                <StorefrontCredentials
+                                    websiteId={website.id}
+                                    credentials={storeKeys.credentials}
+                                    scopes={storeKeys.scopes}
+                                    presets={storeKeys.presets}
+                                    connection={storeKeys.connection}
+                                />
+                                <StorefrontWebhook
+                                    websiteId={website.id}
+                                    webhook={storeKeys.webhook}
+                                />
+                            </div>
+                        </FoldCard>
+                    </>
+                )}
+
+                {/* Staff: the store's address and whether Banij may answer on it. */}
+                {admin && can?.administer && (
+                    <>
+                        {can.edit_details && (
+                            <WebsiteDetailsForm website={website} />
+                        )}
+                        {website.domains.some(
+                            (domain) => domain.routing_status,
+                        ) && (
+                            <FoldCard
+                                open
+                                title={t('website.admin.routing_title')}
+                            >
+                                <ul className="divide-y">
+                                    {website.domains
+                                        .filter(
+                                            (domain) => domain.routing_status,
+                                        )
+                                        .map((domain) => (
+                                            <li
+                                                key={domain.id}
+                                                className="space-y-2 py-3 first:pt-0 last:pb-0"
+                                            >
+                                                <div className="font-mono text-sm">
+                                                    {domain.domain}
+                                                </div>
+                                                <DomainRouting
+                                                    websiteId={website.id}
+                                                    domain={domain}
+                                                    canAdminister
+                                                />
+                                            </li>
+                                        ))}
+                                </ul>
+                            </FoldCard>
+                        )}
+                    </>
+                )}
+
+                {credentials !== null && !storeKeys && (
                     <FoldCard
                         title={t('website.integration.credentials')}
                         description={t(

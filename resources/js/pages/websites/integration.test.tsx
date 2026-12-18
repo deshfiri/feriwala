@@ -20,6 +20,14 @@ vi.mock('@inertiajs/react', async () => {
     return {
         Head: () => null,
         setLayoutProps: vi.fn(),
+        // The store setup (ConnectStore) asks Banij for its keys itself.
+        useHttp: (initial: Record<string, unknown> = {}) => ({
+            post: vi.fn(),
+            processing: false,
+            errors: {},
+            data: initial,
+            setData: vi.fn(),
+        }),
         Link: ({
             href,
             children,
@@ -388,7 +396,7 @@ describe('the same page for staff (D83)', () => {
         expect(screen.queryByText('website.connection.setup')).toBeNull();
     });
 
-    it('leads those who may change the keys to them', () => {
+    it("puts the store's keys and setup on this one page for those who may change them", () => {
         render(
             <WebsiteIntegration
                 scope="admin"
@@ -398,15 +406,26 @@ describe('the same page for staff (D83)', () => {
                 credentials={[]}
                 recent_calls={[]}
                 api_base="https://erp.test/api/storefront/v1"
+                store_keys={{
+                    credentials: [],
+                    webhook: null,
+                    scopes: [],
+                    presets: [],
+                    connection: {
+                        erp_origin: 'https://erp.test',
+                        origin_accepted: true,
+                        website_id: '01WEBSITE',
+                        primary_host: 'shop.test',
+                    },
+                }}
             />,
         );
 
+        // No separate setup page to go to any more (owner, 2026-12-19).
+        expect(screen.queryByText('website.connection.setup')).toBeNull();
         expect(
-            screen
-                .getByText('website.connection.setup')
-                .closest('a')
-                ?.getAttribute('href'),
-        ).toBe('/admin/websites/01WEBSITE/store-connection');
+            screen.getByText('website.connect.advanced'),
+        ).toBeInTheDocument();
     });
 
     it("does not show the store's keys to staff who may not manage them", () => {
