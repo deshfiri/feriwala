@@ -398,6 +398,57 @@ describe('DataTable from md up', () => {
     });
 });
 
+describe('DataTable column choices', () => {
+    beforeEach(() => {
+        phone = false;
+        sessionStorage.clear();
+    });
+
+    const table = () =>
+        render(
+            <DataTable
+                columns={columns}
+                paginator={paginator()}
+                rowKey={(row) => row.id}
+                caption="Payments"
+            />,
+        );
+
+    it('keeps the columns someone hid when the table is opened again', () => {
+        const { unmount } = table();
+
+        fireEvent.keyDown(screen.getByRole('button', { name: /columns/i }), {
+            key: 'Enter',
+        });
+        fireEvent.click(
+            screen.getByRole('menuitemcheckbox', { name: 'Account' }),
+        );
+
+        expect(
+            screen.queryByRole('columnheader', { name: 'Account' }),
+        ).not.toBeInTheDocument();
+
+        // Opened again — Back from a row, which mounts the list afresh.
+        unmount();
+        table();
+
+        expect(
+            screen.queryByRole('columnheader', { name: 'Account' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('columnheader', { name: 'Status' }),
+        ).toBeInTheDocument();
+    });
+
+    it('marks the box the table scrolls in, so Back restores it', () => {
+        table();
+
+        expect(
+            document.querySelector('[data-slot="data-table-scroll"]'),
+        ).toHaveAttribute('scroll-region');
+    });
+});
+
 describe('TablePagination', () => {
     it('says which page of how many, between previous and next', () => {
         const onPageChange = vi.fn();
