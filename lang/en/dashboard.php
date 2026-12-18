@@ -108,6 +108,7 @@ return [
             'from' => 'From',
             'to' => 'To',
             'apply' => 'Apply',
+            'change_dates' => 'Change dates',
             'partner' => 'Partner',
             'website' => 'Website',
             'all_partners' => 'All partners',

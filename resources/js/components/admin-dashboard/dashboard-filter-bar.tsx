@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { RotateCcw, X } from 'lucide-react';
+import { CalendarRange, RotateCcw, X } from 'lucide-react';
 import { useState } from 'react';
 import NativeSelect from '@/components/forms/native-select';
 import SearchSelect from '@/components/forms/search-select';
@@ -53,8 +53,17 @@ export default function DashboardFilterBar({
     const { t, locale } = useTranslation();
     const [from, setFrom] = useState(filters.from ?? '');
     const [to, setTo] = useState(filters.to ?? '');
-    const [custom, setCustom] = useState(filters.period === 'custom');
-    const chosen = custom ? 'custom' : filters.period;
+    // Whether the two dates are being asked for. Closed again by Apply and by
+    // Cancel; a custom range already in force reopens them with "Change dates".
+    const [editing, setEditing] = useState(false);
+    const chosen = editing ? 'custom' : filters.period;
+
+    /** Back to the dates in force, with the fields closed. */
+    const closeDates = () => {
+        setEditing(false);
+        setFrom(filters.from ?? '');
+        setTo(filters.to ?? '');
+    };
 
     const visit = (changes: Record<string, string | undefined>) => {
         const next: Record<string, string | undefined> = {
@@ -88,12 +97,15 @@ export default function DashboardFilterBar({
 
     const pick = (period: string) => {
         if (period === 'custom') {
-            setCustom(true);
+            // Starting from the dates being shown, to be changed from there.
+            setFrom(filters.from ?? '');
+            setTo(filters.to ?? '');
+            setEditing(true);
 
             return;
         }
 
-        setCustom(false);
+        setEditing(false);
         visit({ period, from: undefined, to: undefined });
     };
 
@@ -135,11 +147,11 @@ export default function DashboardFilterBar({
             className="grid min-w-0 grid-cols-1 gap-3"
             data-test="dashboard-toolbar"
         >
-            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
                 {/* What the figures cover, in plain words; what they are
                     compared with on a quiet line of its own. */}
                 <div
-                    className="min-w-0 space-y-0.5 text-sm"
+                    className="min-w-0 space-y-0.5 text-sm lg:whitespace-nowrap"
                     data-test="dashboard-period"
                 >
                     <p className="font-medium">{period}</p>
@@ -155,7 +167,7 @@ export default function DashboardFilterBar({
                     )}
                 </div>
 
-                <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:shrink-0 lg:justify-end">
+                <div className="grid min-w-0 grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center lg:ms-auto lg:justify-end">
                     <NativeSelect
                         aria-label={t('dashboard.admin.filters.period')}
                         value={chosen}
@@ -168,6 +180,22 @@ export default function DashboardFilterBar({
                             </option>
                         ))}
                     </NativeSelect>
+
+                    {filters.period === 'custom' && !editing && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            className="justify-self-start"
+                            aria-label={t(
+                                'dashboard.admin.filters.change_dates',
+                            )}
+                            title={t('dashboard.admin.filters.change_dates')}
+                            onClick={() => setEditing(true)}
+                        >
+                            <CalendarRange className="size-4" aria-hidden />
+                        </Button>
+                    )}
 
                     {partners.length > 0 && (
                         <ScopePicker
@@ -221,7 +249,7 @@ export default function DashboardFilterBar({
                             variant="ghost"
                             className="text-muted-foreground justify-self-start"
                             onClick={() => {
-                                setCustom(false);
+                                setEditing(false);
                                 router.get(url, {}, { preserveScroll: true });
                             }}
                         >
@@ -232,11 +260,12 @@ export default function DashboardFilterBar({
                 </div>
             </div>
 
-            {custom && (
+            {editing && (
                 <form
                     className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap lg:justify-end"
                     onSubmit={(event) => {
                         event.preventDefault();
+                        setEditing(false);
                         visit({ period: 'custom', from, to: to || undefined });
                     }}
                 >
@@ -270,11 +299,7 @@ export default function DashboardFilterBar({
                     <Button type="submit" disabled={from === ''}>
                         {t('dashboard.admin.filters.apply')}
                     </Button>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setCustom(filters.period === 'custom')}
-                    >
+                    <Button type="button" variant="ghost" onClick={closeDates}>
                         {t('common.actions.cancel')}
                     </Button>
                 </form>
