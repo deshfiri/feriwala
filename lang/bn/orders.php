@@ -855,6 +855,7 @@ return [
             'api' => 'এপিআই',
             'admin' => 'অ্যাডমিন',
             'external' => 'বাহ্যিক',
+            'exchange' => 'এক্সচেঞ্জ',
         ],
         'change_sources' => [
             'checkout' => 'চেকআউট',

@@ -1,4 +1,8 @@
-import { HttpCancelledError } from '@inertiajs/core';
+import {
+    getInitialPageFromDOM,
+    HttpCancelledError,
+    type Page,
+} from '@inertiajs/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
 import ErrorDialogHost from '@/components/errors/error-dialog-host';
@@ -18,12 +22,18 @@ import {
     stopIfLeft,
 } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
+import { keepLines, keepLinesOfResponse } from '@/lib/interface-lines';
 import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 router.on('success', (event) => syncDocumentLocale(event.detail.page.props));
+
+// The lines of the interface stay in one place, not in every page's props.
+http.onResponse(keepLinesOfResponse);
+
+const firstPage = getInitialPageFromDOM<Page>('app');
 
 // Every refused form, even when it is refused in the same words as before.
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
@@ -82,6 +92,7 @@ http.onRequest(async (config) => {
 const fullScreenPages = new Set(['welcome']);
 
 void createInertiaApp({
+    page: firstPage ? keepLines(firstPage) : undefined,
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name, page) => {
         switch (true) {
