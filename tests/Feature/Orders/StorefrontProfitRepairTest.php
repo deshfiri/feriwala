@@ -617,10 +617,12 @@ describe('ORD-261125-74K2ZD4X: ৳650 goods + ৳130 delivery = ৳780, base cos
             ->toThrow(InvalidArgumentException::class, 'above what');
         expect(DB::table('order_item_wholesale_backfills')->count())->toBe(0);
 
-        // Recorded anyway, wrongly: the profit goes below zero and waits for a person.
+        // Recorded anyway, wrongly: the profit goes below zero and would be owed
+        // when its 24 hours end (D86); put right before then, nothing is charged.
         $repair->backfill($order->reference, '1200.00', $why, 'FIN-1', apply: true, allowLoss: true);
         profitRepairRun();
-        expect(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::ReviewRequired);
+        expect(profitRepairOf($order)->status)->toBe(StorefrontProfitStatus::Holding)
+            ->and(profitRepairOf($order)->status_reason)->toBe('wholesale_shortfall');
 
         $done = $repair->backfill($order->reference, '480.00', 'The 1200.00 was a placeholder; 480.00 is the price list figure', 'FIN-2', apply: true);
         profitRepairRun();
