@@ -4,6 +4,9 @@ import type { SortDirection, TableSort } from '@/types';
 
 type QueryValue = string | number | undefined;
 
+/** What "clear all" leaves in the address: the tab and the open order. */
+const KEPT_ON_CLEAR = ['tab', 'view'];
+
 /**
  * Keeps search, sort, filters, and page in the URL, and asks the server for the
  * result.
@@ -157,17 +160,25 @@ export function useTableQuery({
 
     const goToPage = useCallback((page: number) => visit({ page }), [visit]);
 
+    /**
+     * Every filter, the search and the sort off, back to page one — on the
+     * same tab, with the same order still open beside the list: those say
+     * where someone is, not what they narrowed the list to.
+     */
     const clearAll = useCallback(() => {
         setSearch('');
         syncedSearch.current = '';
-        router.get(
-            window.location.pathname,
-            {},
-            {
-                preserveScroll: true,
-                replace: true,
-            },
+
+        const kept = Object.fromEntries(
+            Array.from(
+                new URLSearchParams(window.location.search).entries(),
+            ).filter(([key]) => KEPT_ON_CLEAR.includes(key)),
         );
+
+        router.get(window.location.pathname, kept, {
+            preserveScroll: true,
+            replace: true,
+        });
     }, []);
 
     return {

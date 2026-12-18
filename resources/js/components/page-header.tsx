@@ -1,6 +1,7 @@
-import { Link } from '@inertiajs/react';
+import type { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import BackLink from '@/components/back-link';
 import { cn } from '@/lib/utils';
 
 /**
@@ -16,7 +17,8 @@ import { cn } from '@/lib/utils';
  *
  * `back` is the way out to the list a detail screen was opened from. It sits
  * above the title rather than among the actions, where it would compete with
- * the one action the page actually exists for.
+ * the one action the page actually exists for. It returns to that list as it
+ * was left, scroll and all ({@see BackLink}).
  *
  * On a phone the actions are one row of their own under the title (mobile
  * redesign, 2026-12-15): the buttons share its width evenly, a single action
@@ -47,13 +49,13 @@ export default function PageHeader({
     return (
         <div data-stays={stays} className={cn('space-y-3', className)}>
             {back && (
-                <Link
+                <BackLink
                     href={back.href}
                     className="text-muted-foreground hover:text-foreground -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
                 >
                     <ArrowLeft aria-hidden="true" className="size-4" />
                     {back.label}
-                </Link>
+                </BackLink>
             )}
 
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">

@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import BackLink from '@/components/back-link';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -108,10 +109,10 @@ export default function WalletTransactionDetail({
                             asChild
                             className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
                         >
-                            <Link href={show()}>
+                            <BackLink href={show()}>
                                 <ArrowLeft aria-hidden="true" />
                                 {t('wallet.detail.back')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

@@ -1,4 +1,4 @@
-import { Head, Link, useForm, useHttp } from '@inertiajs/react';
+import { Head, useForm, useHttp } from '@inertiajs/react';
 import {
     ArrowLeft,
     Banknote,
@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import AreaPicker from '@/components/address-book/area-picker';
 import type { AddressPlace } from '@/components/address-book/area-picker';
+import BackLink from '@/components/back-link';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import QuantityStepper from '@/components/forms/quantity-stepper';
@@ -476,10 +477,10 @@ export default function NewStoreOrder({
                     actions={
                         <>
                             <Button asChild variant="outline" size="sm">
-                                <Link href={urls.back}>
+                                <BackLink href={urls.back}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('store_orders.create.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                             <Button
                                 type="button"

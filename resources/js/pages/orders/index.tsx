@@ -1,6 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlView } from '@/hooks/use-url-view';
 import { cn } from '@/lib/utils';
 import {
     exportMethod as ordersExport,
@@ -45,6 +46,9 @@ type Filters = {
 type Section = 'store' | 'wholesale';
 
 const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
+
+/** `?view=` names the order open in the drawer by its kind and id. */
+const ORDER_VIEW = /^(website|wholesale|external)\.[0-9A-Za-z]{26}$/;
 
 /** The kinds each section holds, as the server groups them. */
 const SECTION_SOURCES: Record<Section, string[]> = {
@@ -85,11 +89,12 @@ export default function OrdersIndex({
     create_urls,
 }: Props) {
     const { t, locale } = useTranslation();
-    // The order open in the "View" drawer beside the list.
-    const [viewing, setViewing] = useState<{
-        kind: BusinessOrderRow['kind'];
-        id: string;
-    } | null>(null);
+    // The order open in the "View" drawer beside the list, kept for Back.
+    const [drawer, setDrawer] = useUrlView(ORDER_VIEW);
+    const [drawerKind, drawerId] = drawer?.split('.') ?? [];
+    const viewing = drawer
+        ? { kind: drawerKind as BusinessOrderRow['kind'], id: drawerId }
+        : null;
     const { setFilter } = useTableQuery({
         only: ['orders', 'filters', 'section_counts'],
     });
@@ -186,7 +191,7 @@ export default function OrdersIndex({
             size="sm"
             variant="outline"
             className="whitespace-nowrap"
-            onClick={() => setViewing({ kind: row.kind, id: row.id })}
+            onClick={() => setDrawer(`${row.kind}.${row.id}`)}
             aria-label={t('orders.partner_view.open', {
                 reference: row.number,
             })}
@@ -603,7 +608,7 @@ export default function OrdersIndex({
 
             <PartnerOrderQuickView
                 order={viewing}
-                onClose={() => setViewing(null)}
+                onClose={() => setDrawer(null)}
             />
         </>
     );

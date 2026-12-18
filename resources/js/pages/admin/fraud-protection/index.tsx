@@ -68,7 +68,11 @@ export default function FraudProtection(props: FraudProtectionProps) {
                     )}
                     active={tab}
                     onChange={(key) =>
-                        router.get(index({ query: { tab: key } }))
+                        router.get(
+                            index({ query: { tab: key } }),
+                            {},
+                            { preserveScroll: true },
+                        )
                     }
                 />
 

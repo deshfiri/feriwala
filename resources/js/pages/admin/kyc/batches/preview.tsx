@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, Eye } from 'lucide-react';
+import BackLink from '@/components/back-link';
 import BatchKycForm from '@/components/kyc/batch-form';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -59,13 +60,13 @@ export default function BatchPreview({
                                 label={t('kyc.builder.preview_badge')}
                             />
                             <Button variant="outline" size="sm" asChild>
-                                <Link href={edit(batch.id)}>
+                                <BackLink href={edit(batch.id)}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('kyc.builder.back_to_builder')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         </>
                     }

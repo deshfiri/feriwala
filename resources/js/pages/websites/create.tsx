@@ -1,6 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
+import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -64,10 +65,10 @@ export default function RequestWebsite({
                             asChild
                             className="max-sm:border-input max-sm:bg-background max-sm:border max-sm:shadow-xs"
                         >
-                            <Link href={index()}>
+                            <BackLink href={index()}>
                                 <ArrowLeft aria-hidden="true" />
                                 {t('website.title')}
-                            </Link>
+                            </BackLink>
                         </Button>
                     }
                 />

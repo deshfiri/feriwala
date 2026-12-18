@@ -13,6 +13,7 @@ import StatusPill from '@/components/status-pill';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
 type VariantOption = { id: string; label: string };
@@ -68,6 +69,8 @@ type Props = {
     can: { update: boolean; toggle: boolean };
 };
 
+const SOURCING_TABS = ['products', 'variants', 'sources', 'history'] as const;
+
 const SELECT_CLASS =
     'border-input bg-background h-9 w-full rounded-md border px-2 text-sm';
 
@@ -88,7 +91,7 @@ export default function SourcingGroupShow({
     can,
 }: Props) {
     const { t, locale } = useTranslation();
-    const [tab, setTab] = useState('products');
+    const [tab, setTab] = useUrlTab(SOURCING_TABS, 'products');
 
     const groupId = group.id;
     const tabs = [

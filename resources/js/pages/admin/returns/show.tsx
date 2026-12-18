@@ -1,5 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 import QuantityStepper from '@/components/forms/quantity-stepper';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
@@ -155,13 +156,13 @@ export default function AdminReturn({
             <Head title={orderReturn.reference} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={index()}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('returns.admin.back')}
-                </Link>
+                </BackLink>
 
                 <PageHeader
                     title={orderReturn.reference}

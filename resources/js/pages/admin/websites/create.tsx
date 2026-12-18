@@ -1,5 +1,6 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
+import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -49,10 +50,10 @@ export default function AdminWebsiteCreate({ accounts }: Props) {
                     actions={
                         wide ? (
                             <Button variant="ghost" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft aria-hidden="true" />
                                     {t('website.admin_title')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         ) : undefined
                     }

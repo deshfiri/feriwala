@@ -1,10 +1,11 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import {
     BillingDocument,
     DocumentActions,
     type BillingDocumentData,
 } from '@/components/billing-document';
+import BackLink from '@/components/back-link';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import { Button } from '@/components/ui/button';
@@ -66,10 +67,10 @@ export default function Receipt({ receipt, document }: Props) {
             <PageContainer>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <Button asChild variant="ghost" size="sm" className="-ml-2">
-                        <Link href={receiptIndex()}>
+                        <BackLink href={receiptIndex()}>
                             <ArrowLeft aria-hidden="true" />
                             {t('package.receipts.back')}
-                        </Link>
+                        </BackLink>
                     </Button>
 
                     <DocumentActions

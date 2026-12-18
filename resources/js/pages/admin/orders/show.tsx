@@ -5,6 +5,7 @@ import OrderController from '@/actions/App/Http/Controllers/Admin/OrderControlle
 import AdminStorefrontProfitPanel, {
     type AdminStorefrontProfit,
 } from '@/components/admin-storefront-profit-panel';
+import BackLink from '@/components/back-link';
 import InputError from '@/components/input-error';
 import ExchangeOriginNotice from '@/components/cases/exchange-origin';
 import MoneyAmount from '@/components/money-amount';
@@ -352,13 +353,13 @@ export default function AdminOrder({
             <Head title={order.reference} />
 
             <PageContainer>
-                <Link
+                <BackLink
                     href={index()}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     {t('orders.admin.back')}
-                </Link>
+                </BackLink>
 
                 <PageHeader
                     title={order.reference}

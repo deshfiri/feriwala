@@ -1,6 +1,7 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import BackLink from '@/components/back-link';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
@@ -127,13 +128,13 @@ export default function SupplierFulfilmentShow({
                                 label={commitment.status_label}
                             />
                             <Button variant="outline" size="sm" asChild>
-                                <Link href={index()}>
+                                <BackLink href={index()}>
                                     <ArrowLeft
                                         className="size-4"
                                         aria-hidden="true"
                                     />
                                     {t('supplier.fulfilment.back')}
-                                </Link>
+                                </BackLink>
                             </Button>
                         </>
                     }
