@@ -177,10 +177,7 @@ export default function BankFields({
                             key={branch.routing_number}
                             value={branch.routing_number}
                         >
-                            {branch.name}
-                            {branch.branch_code
-                                ? ` (${branch.branch_code})`
-                                : ''}
+                            {`${branch.name} (${branch.branch_code ?? branch.routing_number})`}
                         </option>
                     ))}
                 </select>
