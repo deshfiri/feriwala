@@ -3267,3 +3267,11 @@ The Project Owner asked that, as elsewhere on the site, staff approving, rejecti
 - **Refunds and stock-hold overrides** keep their written reason: they move money or stock by hand.
 - **The verification form is plainer.** A document choice shows its name only; the line counting what was provided under a choice, the "choose one" instruction and the line under the issuing country are gone. The step's own status says where it stands.
 - **Partner menu.** Products → Browse Products, beside My Products and My Damages; the page carries the same name.
+
+## D81 — The verification history says what was verified; a file needs no paragraph (2026-12-18) — **amends D30**
+
+The Project Owner asked that the verification history show which verification was done, and that the long instructions under each upload on the KYC form go.
+
+- **History, one entry per verification.** A round shows a card for each verification it holds, never one card called "Verification": **Identity Verification** and, for each other group, its own name (e.g. **Business Verification**). Each card names the document given ("National ID", "Trade Licence · TIN"), the dates, and where it stands: Verified once the round is approved, Accepted or Sent back after review, Under review while with the team, Still needed when not given. An older round without groups is one Identity Verification naming the documents it holds; one approved with nothing on file says "Verified by our team." The requirement set's own name is still never shown to an applicant.
+- **The identity step is always "Identity Verification" to the applicant.** The group a document is chosen in (the first "any one" group) is called that on the form, in the review screens and in the history, whatever the builder named it ("Personal Information Verification" on live). The builder still shows the name typed there.
+- **No instructions under a file.** A file's label and its upload box say what it is, so the instructions written for a file are not shown on the form, for every requirement set and for rounds already begun. A typed answer keeps its hint, which says what to type, and an option keeps its own line. The builder offers instruction boxes for typed answers only; what was written for files stays stored, unshown.

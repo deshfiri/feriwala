@@ -81,7 +81,7 @@ final class KycRoundPresenter
 
             $groups[] = [
                 'key' => $group['key'],
-                'name' => KycRoundDefinition::localized($group, 'name'),
+                'name' => $definition->applicantGroupName($group),
                 'description' => KycRoundDefinition::localized($group, 'description') ?: null,
                 // The dropdown's label, when staff named it; the form has a default.
                 'selector_label' => KycRoundDefinition::localized($group, 'selector_label') ?: null,

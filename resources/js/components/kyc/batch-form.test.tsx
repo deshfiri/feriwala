@@ -259,6 +259,44 @@ describe('an "any one" group', () => {
         expect(view.textContent).not.toContain('"provided":1,"total":2');
     });
 
+    it("drops a file's instructions, and keeps a typed answer's", () => {
+        const withFile = nid({ chosen: true });
+        withFile.slots[0] = {
+            ...withFile.slots[0],
+            instructions:
+                'Upload a clear and readable photo of the front side.',
+        };
+        const typed = option('tin', 'TIN', [['number', 'TIN number']], {
+            chosen: true,
+        });
+        typed.slots[0] = {
+            ...typed.slots[0],
+            evidence: 'value',
+            instructions: 'The 12 digits on your certificate.',
+        };
+
+        // The form opens one step at a time: each is mounted on its own.
+        const files =
+            mount(batch([group('any', [withFile, passport()])])).textContent ??
+            '';
+        expect(files).toContain('Front side');
+        expect(files).not.toContain('Upload a clear and readable photo');
+
+        act(() => root.unmount());
+        container.remove();
+
+        const answers =
+            mount(
+                batch([
+                    group('all', [typed], {
+                        key: 'business',
+                        name: 'Business',
+                    }),
+                ]),
+            ).textContent ?? '';
+        expect(answers).toContain('The 12 digits on your certificate.');
+    });
+
     it('posts the choice straight away when nothing would be lost', () => {
         const view = mount(
             batch([
