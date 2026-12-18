@@ -4,6 +4,7 @@ namespace App\Domain\Website\Jobs;
 
 use App\Domain\Website\Actions\CarryOverWebsiteProducts;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Queries\WebsiteSuccession;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -11,13 +12,14 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * A new website taking the place of a closed one gets the products the closed
- * one had on sale (D81), off the request that opened it.
+ * A new website taking the place of a closed one gets what the closed one had
+ * on sale (D81), off the request that opened it: from every closed website it
+ * follows on from, the last one closed first, so one opened and closed again
+ * before it sold anything costs the partner nothing.
  *
  * In parts, one job after another: a shop may have had a thousand products, and
- * a queue worker gives a job a minute. A part run again because its worker was
- * stopped carries on where it was: nothing is added twice, and a product it
- * had chosen but not come to publish is finished.
+ * a queue worker gives a job a minute. A part with a product that broke is tried
+ * again a minute later and finishes what it chose; nothing is added twice.
  */
 class CarryOverReplacedWebsiteProducts implements ShouldQueue
 {
@@ -26,25 +28,42 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
     /** Products carried over by one job. */
     public const AT_A_TIME = 50;
 
+    /** How long a part with a product that broke waits before it is tried again. */
+    public const RETRY_AFTER_SECONDS = 60;
+
     public int $tries = 3;
 
     /**
-     * @param  list<int>|null  $rows  the closed website's rows still to carry; worked out by the first job
+     * @param  int|null  $closedId  the closed website this part carries from; worked out by the first job
+     * @param  list<int>|null  $rows  its rows still to carry; worked out by its first part
      */
     public function __construct(
         public readonly int $websiteId,
+        public readonly ?int $closedId = null,
         public readonly ?array $rows = null,
     ) {}
 
-    public function handle(CarryOverWebsiteProducts $carry): void
+    public function handle(CarryOverWebsiteProducts $carry, WebsiteSuccession $succession): void
     {
         /** @var Website|null $website */
         $website = Website::query()->find($this->websiteId);
 
-        /** @var Website|null $closed */
-        $closed = $website?->replaces_website_id === null ? null : Website::query()->find($website->replaces_website_id);
+        if ($website === null || $website->replaces_website_id === null) {
+            return;
+        }
 
-        if ($website === null || $closed === null) {
+        if ($this->closedId === null) {
+            foreach ($succession->before($website) as $closed) {
+                self::dispatch($website->id, $closed->id);
+            }
+
+            return;
+        }
+
+        /** @var Website|null $closed */
+        $closed = Website::query()->find($this->closedId);
+
+        if ($closed === null) {
             return;
         }
 
@@ -55,7 +74,7 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
             return;
         }
 
-        $carry->handle(
+        $outcomes = $carry->handle(
             $closed,
             $website,
             only: array_slice($rows, 0, self::AT_A_TIME),
@@ -64,8 +83,18 @@ class CarryOverReplacedWebsiteProducts implements ShouldQueue
 
         $left = array_slice($rows, self::AT_A_TIME);
 
-        if ($left !== []) {
-            self::dispatch($website->id, $left);
+        // The next part is queued once, by the first try of this one.
+        if ($left !== [] && $this->attempts() === 1) {
+            self::dispatch($website->id, $closed->id, $left);
+        }
+
+        // A product that broke is tried again a minute later, finishing what
+        // was chosen and not yet published; after the last try the activity
+        // log says which and why.
+        $broke = in_array(CarryOverWebsiteProducts::FAILED, array_column($outcomes, 'outcome'), true);
+
+        if ($broke && $this->attempts() < $this->tries) {
+            $this->release(self::RETRY_AFTER_SECONDS);
         }
     }
 }

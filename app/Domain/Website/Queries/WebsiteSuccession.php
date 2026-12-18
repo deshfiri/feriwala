@@ -4,6 +4,7 @@ namespace App\Domain\Website\Queries;
 
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Models\WebsiteStatusChange;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -17,7 +18,10 @@ use Illuminate\Support\Collection;
  * never had. What happens is that one shop is closed and the next is opened, so
  * a website takes the place of the account's last one to close before it was
  * opened — unless another website was opened in between, or has that place
- * already. Anything less clear than that takes nobody's place.
+ * already. A closed website that never had anything on sale and took nobody's
+ * place (a second website asked for and never paid for) is passed over: it
+ * had nothing to miss, and must not stand between a shop and the one that
+ * replaced it. Anything less clear than that takes nobody's place.
  *
  * Read from the account's whole history in order, so it answers the same for a
  * website opened long before this was written down. What was written down when
@@ -61,6 +65,31 @@ class WebsiteSuccession
     }
 
     /**
+     * Every closed website a website came in the place of, one after another,
+     * the last one closed first.
+     *
+     * @return Collection<int, Website>
+     */
+    public function before(Website $website): Collection
+    {
+        $pairs = $this->pairs($website->business_account_id);
+        $ids = [];
+        $id = $pairs[$website->id] ?? null;
+
+        while ($id !== null && ! in_array($id, $ids, true)) {
+            $ids[] = $id;
+            $id = $pairs[$id] ?? null;
+        }
+
+        $websites = Website::query()->whereKey($ids)->get()->keyBy('id');
+
+        return collect($ids)
+            ->map(fn (int $id): ?Website => $websites->get($id))
+            ->filter()
+            ->values();
+    }
+
+    /**
      * The open website in a closed one's place now, if there is one.
      */
     public function now(Website $closed): ?Website
@@ -82,6 +111,12 @@ class WebsiteSuccession
             ->get(['id', 'status', 'created_at', 'closed_at', 'replaces_website_id']);
 
         $closedAt = $this->closings($websites);
+        $stocked = WebsiteProduct::withTrashed()
+            ->whereIn('website_id', $websites->pluck('id'))
+            ->whereNotNull('published_at')
+            ->distinct()
+            ->pluck('website_id')
+            ->flip();
         $pairs = [];
 
         foreach ($websites as $index => $website) {
@@ -96,6 +131,7 @@ class WebsiteSuccession
             /** @var Website|null $last */
             $last = $earlier
                 ->filter(fn (Website $one): bool => isset($closedAt[$one->id])
+                    && ($stocked->has($one->id) || isset($pairs[$one->id]))
                     && $closedAt[$one->id]->lessThanOrEqualTo($website->created_at)
                     && ! in_array($one->id, $pairs, true))
                 ->sortBy(fn (Website $one): array => [$closedAt[$one->id]->getTimestamp(), $one->id])

@@ -9,7 +9,6 @@ use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Queries\WebsiteSuccession;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
@@ -25,16 +24,18 @@ use Illuminate\Console\Command;
  * websites named with `--closed`: there is no "all", because only a person can
  * tell a shop that was started again from one the partner had finished with.
  * Each one's products go to the website in its place now, through the same steps
- * a partner takes ({@see CarryOverWebsiteProducts}). It only ever adds: nothing
+ * a partner takes ({@see CarryOverWebsiteProducts}); where time cannot tell
+ * which website that is, staff name it with `--to`. It only ever adds: nothing
  * on either website is changed or removed, and a product any shop since has had
- * is left alone. Running it again adds nothing twice.
+ * is left alone. Running it again adds nothing twice, and finishes what an
+ * earlier run chose and did not come to publish.
  */
 class StrandedWebsiteProductsCommand extends Command
 {
     protected $signature = 'websites:stranded-products
         {--closed=* : Only these closed website ids}
         {--apply : Put back what the closed websites named with --closed had on sale}
-        {--as= : Email of the staff member doing it; left out, it is recorded as the system}';
+        {--to= : With one --closed: the open website to put them on, where time cannot tell}';
 
     protected $description = 'List products left on sale on closed websites and where they belong; with --apply, put back those of the closed websites named';
 
@@ -78,6 +79,10 @@ class StrandedWebsiteProductsCommand extends Command
                     $ready[] = $closed->public_id;
                 }
 
+                $open = $now === null
+                    ? Website::query()->open()->where('business_account_id', $closed->business_account_id)->pluck('public_id')->all()
+                    : [];
+
                 $rows[] = [
                     mb_strimwidth($account->name ?? '—', 0, 24, '…'),
                     $closed->public_id,
@@ -85,7 +90,7 @@ class StrandedWebsiteProductsCommand extends Command
                     $closed->closed_at?->toDateString() ?? 'not recorded',
                     $onSale,
                     $now === null
-                        ? 'no shop'
+                        ? ($open === [] ? 'no shop' : 'not clear: '.implode(', ', $open))
                         : sprintf('%s %s (%s, opened %s)', $now->public_id, mb_strimwidth($now->name, 0, 20, '…'), $now->status->value, $now->created_at->toDateString()),
                     $now === null ? '—' : $missing,
                     WebsiteProduct::query()->forAccount($account)->countingTowardPublishLimit()->count().' of '.($limit ?? 'unlimited'),
@@ -105,6 +110,8 @@ class StrandedWebsiteProductsCommand extends Command
             $this->line('To put them back, name the closed websites: --apply --closed='.implode(' --closed=', $ready));
         }
 
+        $this->line('Where the shop in its place is "not clear", a person decides: --apply --closed=<closed> --to=<open website>.');
+
         return self::SUCCESS;
     }
 
@@ -119,13 +126,14 @@ class StrandedWebsiteProductsCommand extends Command
             return self::FAILURE;
         }
 
-        $actor = null;
+        $to = trim((string) $this->option('to'));
+        $named = null;
 
-        if (trim((string) $this->option('as')) !== '') {
-            $actor = User::query()->where('email', trim((string) $this->option('as')))->first();
+        if ($to !== '') {
+            $named = Website::query()->open()->where('public_id', $to)->first();
 
-            if ($actor === null) {
-                $this->components->error('No user with that email. Nothing was changed.');
+            if (count($ids) !== 1 || $named === null) {
+                $this->components->error('--to names one open website, for one --closed. Nothing was changed.');
 
                 return self::FAILURE;
             }
@@ -137,16 +145,21 @@ class StrandedWebsiteProductsCommand extends Command
         foreach ($ids as $id) {
             /** @var Website|null $closed */
             $closed = Website::query()->where('status', WebsiteStatus::Closed->value)->where('public_id', $id)->first();
-            $now = $closed === null ? null : $succession->now($closed);
+            $now = $closed === null ? null : ($named ?? $succession->now($closed));
 
-            if ($closed === null || $now === null) {
-                $this->components->warn("{$id}: ".($closed === null ? 'no closed website with that id' : 'the partner has no open website in its place').'. Left as it was.');
+            if ($closed === null || $now === null || $now->business_account_id !== $closed->business_account_id) {
+                $this->components->warn("{$id}: ".match (true) {
+                    $closed === null => 'no closed website with that id',
+                    $now === null => 'the partner has no open website in its place; name one with --to',
+                    default => 'that website is another account\'s',
+                }.'. Left as it was.');
                 $wrong = true;
 
                 continue;
             }
 
-            $outcomes = $carry->handle($closed, $now, $actor);
+            // Run as the platform, so a run cut short is known by what it chose.
+            $outcomes = $carry->handle($closed, $now, null, again: true, named: $named !== null);
             $counts = array_count_values(array_column($outcomes, 'outcome'));
             $record[$id] = ['to' => $now->public_id, 'products' => $outcomes];
 

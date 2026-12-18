@@ -7,6 +7,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Package\Entitlements;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Enums\WebsiteProductStatus;
+use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
@@ -81,14 +82,28 @@ class CarryOverWebsiteProducts
     }
 
     /**
-     * What it had on sale that no shop in its place has ever had.
+     * What it had on sale that no shop in its place has ever had, nor the
+     * website it is going to.
+     *
+     * What the platform itself chose on a shop since closed, and never put on
+     * sale, was nobody's decision: it does not count as had.
      *
      * @return Collection<int, WebsiteProduct>
      */
-    public function missing(Website $closed): Collection
+    public function missing(Website $closed, ?Website $to = null): Collection
     {
+        $shops = $this->succession->after($closed);
+
+        if ($to !== null && ! $shops->contains(fn (Website $shop): bool => $shop->is($to))) {
+            $shops->push($to);
+        }
+
         $since = WebsiteProduct::withTrashed()
-            ->whereIn('website_id', $this->succession->after($closed)->pluck('id'))
+            ->whereIn('website_id', $shops->pluck('id'))
+            ->whereNot(fn ($query) => $query
+                ->whereNull('created_by')
+                ->whereNull('published_at')
+                ->whereIn('website_id', $shops->where('status', WebsiteStatus::Closed)->pluck('id')))
             ->pluck('product_id')
             ->flip();
 
@@ -99,12 +114,20 @@ class CarryOverWebsiteProducts
 
     /**
      * @param  list<int>|null  $only  the closed website's rows to carry, for a large shop done in parts; all of them when null
-     * @param  bool  $again  an earlier run of the same part was cut short: what it chose and never came to publish is finished
+     * @param  bool  $again  an earlier run was cut short: what it chose and never came to publish is finished
+     * @param  bool  $named  staff named the website it goes to, where time cannot tell
      * @return list<array{product: string, outcome: string, reason: string|null}>
      */
-    public function handle(Website $closed, Website $to, ?User $actor = null, ?array $only = null, bool $again = false): array
+    public function handle(Website $closed, Website $to, ?User $actor = null, ?array $only = null, bool $again = false, bool $named = false): array
     {
-        if ($this->succession->now($closed)?->is($to) !== true) {
+        $allowed = $named
+            ? $closed->status === WebsiteStatus::Closed
+                && ! $to->status->isTerminal()
+                && $closed->business_account_id === $to->business_account_id
+                && ! $closed->is($to)
+            : $this->succession->now($closed)?->is($to) === true;
+
+        if (! $allowed) {
             return [];
         }
 
@@ -116,7 +139,7 @@ class CarryOverWebsiteProducts
             }
         }
 
-        $rows = $this->missing($closed)
+        $rows = $this->missing($closed, $to)
             ->when($only !== null, fn (Collection $rows) => $rows->whereIn('id', $only ?? []));
 
         foreach ($rows as $old) {
