@@ -278,8 +278,13 @@ return [
         'due_with_days' => 'Due :date — :count days left',
         'overdue' => 'This was due on :date.',
         'requirements' => 'What we asked for',
+        'verified_items' => 'What was verified',
+        // Approved with nothing listed: staff confirmed it themselves.
+        'verified_by_team' => 'Verified by our team.',
+        'selfie' => 'Live selfie',
         'feedback' => 'What we told you',
         'status' => [
+            'verified' => 'Verified',
             'supplied' => 'Provided',
             'outstanding' => 'Still needed',
             'not_supplied' => 'Not provided',

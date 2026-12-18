@@ -300,8 +300,15 @@ export type KycBatchRule = {
     business_type?: string | null;
 };
 
-/** How far one requirement got in a round, for the applicant's history. */
-export type KycRequirementStatus = 'supplied' | 'outstanding' | 'not_supplied';
+/**
+ * How far one requirement got in a round, for the applicant's history:
+ * `verified` once the round was approved.
+ */
+export type KycRequirementStatus =
+    | 'verified'
+    | 'supplied'
+    | 'outstanding'
+    | 'not_supplied';
 
 /**
  * One round as the **applicant** sees it (§7.3, P1-27).
@@ -328,7 +335,8 @@ export type KycHistoryRound = {
     requirements: {
         key: string;
         name: string;
-        instructions: string | null;
+        /** The document given for the step, e.g. "National ID". */
+        detail: string | null;
         is_required: boolean;
         status: KycRequirementStatus;
     }[];

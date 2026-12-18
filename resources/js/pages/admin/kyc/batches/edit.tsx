@@ -58,6 +58,9 @@ type Options = {
 };
 
 /** The formats a slot of each kind may be limited to. */
+/** Kinds of evidence that are a file: their instructions are not shown (2026-12-18). */
+const FILE_EVIDENCE: KycBuilderSlot['evidence'][] = ['file', 'image', 'pdf'];
+
 const FORMATS: Record<string, { value: string; label: string }[]> = {
     image: [
         { value: 'image/jpeg', label: 'JPEG' },
@@ -1498,35 +1501,42 @@ function SlotEditor({
                         />
                     )}
                 </Field>
-                <Field label={t('kyc.builder.instructions')}>
-                    {(id) => (
-                        <Input
-                            id={id}
-                            value={slot.instructions ?? ''}
-                            maxLength={500}
-                            onChange={(event) =>
-                                mutate((s) => {
-                                    s.instructions = event.target.value;
-                                })
-                            }
-                        />
-                    )}
-                </Field>
-                <Field label={t('kyc.builder.instructions_bn')}>
-                    {(id) => (
-                        <Input
-                            id={id}
-                            lang="bn"
-                            value={slot.instructions_bn ?? ''}
-                            maxLength={500}
-                            onChange={(event) =>
-                                mutate((s) => {
-                                    s.instructions_bn = event.target.value;
-                                })
-                            }
-                        />
-                    )}
-                </Field>
+                {/* Shown to the applicant only under a typed answer: a file's
+                    name and upload box say enough (2026-12-18). */}
+                {!FILE_EVIDENCE.includes(slot.evidence) && (
+                    <>
+                        <Field label={t('kyc.builder.instructions')}>
+                            {(id) => (
+                                <Input
+                                    id={id}
+                                    value={slot.instructions ?? ''}
+                                    maxLength={500}
+                                    onChange={(event) =>
+                                        mutate((s) => {
+                                            s.instructions = event.target.value;
+                                        })
+                                    }
+                                />
+                            )}
+                        </Field>
+                        <Field label={t('kyc.builder.instructions_bn')}>
+                            {(id) => (
+                                <Input
+                                    id={id}
+                                    lang="bn"
+                                    value={slot.instructions_bn ?? ''}
+                                    maxLength={500}
+                                    onChange={(event) =>
+                                        mutate((s) => {
+                                            s.instructions_bn =
+                                                event.target.value;
+                                        })
+                                    }
+                                />
+                            )}
+                        </Field>
+                    </>
+                )}
                 <Field label={t('kyc.builder.slot_evidence')}>
                     {(id) => (
                         <NativeSelect

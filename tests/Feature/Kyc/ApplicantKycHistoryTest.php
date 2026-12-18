@@ -93,6 +93,26 @@ describe('what the applicant sees', function () {
             ->and($requirements[0]['status'])->toBe('outstanding');
     });
 
+    it('lists what an older round holds when it kept no list, verified once approved', function () {
+        $account = testBusinessAccount();
+        $type = KycDocumentType::factory()->key('national_id')->create(['name' => 'National ID']);
+
+        $submission = app(OpenKycDraft::class)->handle($account);
+        $submission->requirements()->delete();
+        $submission->documents()->create([
+            'kyc_document_type_id' => $type->id,
+            'disk' => 'local', 'path' => 'kyc/one.jpg', 'original_name' => 'one.jpg',
+            'mime_type' => 'image/jpeg', 'size_bytes' => 10, 'checksum' => str_repeat('a', 64),
+        ]);
+        $submission->forceFill(['status' => KycStatus::Approved, 'reviewed_at' => now()])->save();
+
+        $requirements = app(ApplicantKycHistory::class)->forAccount($account->refresh())[0]['requirements'];
+
+        expect($requirements)->toHaveCount(1)
+            ->and($requirements[0]['name'])->toBe('National ID')
+            ->and($requirements[0]['status'])->toBe('verified');
+    });
+
     it('shows the deadline and how long is left', function () {
         $account = testBusinessAccount();
         KycDocumentType::factory()->create();

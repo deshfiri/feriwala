@@ -6,8 +6,10 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\KycCompletion;
 use App\Domain\Kyc\Batch\KycRoundDefinition;
 use App\Domain\Kyc\Batch\PartnerKycRound;
+use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocument;
+use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycReview;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Models\KycSubmissionRequirement;
@@ -49,7 +51,7 @@ class ApplicantKycHistory
     {
         $submissions = KycSubmission::query()
             ->where('business_account_id', $account->id)
-            ->with(['requirements', 'documents', 'fields', 'reviews'])
+            ->with(['requirements', 'documents.documentType', 'fields.documentType', 'reviews'])
             ->orderByDesc('round')
             ->get();
 
@@ -88,16 +90,21 @@ class ApplicantKycHistory
             'was_requested' => $submission->wasRequested(),
             'instructions' => $submission->request_instructions,
 
-            'requirements' => $submission->kyc_batch_version_id !== null
-                ? $this->batchSteps($submission)
-                : $submission->requirements
+            // What this round verified, step by step, and the document given
+            // for each (Project Owner, 2026-12-18: "show which verification is
+            // done"). Once the round is approved, what was given is verified.
+            'requirements' => $this->verifiedOnceApproved($submission, match (true) {
+                $submission->kyc_batch_version_id !== null => $this->batchSteps($submission),
+                $submission->requirements->isNotEmpty() => array_values($submission->requirements
                     ->map(fn (KycSubmissionRequirement $requirement) => [
                         'key' => $requirement->key,
                         'name' => $requirement->name,
-                        'instructions' => $requirement->instructions,
+                        'detail' => null,
                         'is_required' => $requirement->is_required,
                         'status' => $this->requirementStatus($requirement, $documents, $fields),
-                    ])->values()->all(),
+                    ])->all()),
+                default => $this->givenDocuments($submission),
+            }),
 
             // Only what was written to them, newest first.
             'feedback' => $submission->reviews
@@ -110,6 +117,45 @@ class ApplicantKycHistory
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * @param  list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>  $steps
+     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     */
+    protected function verifiedOnceApproved(KycSubmission $submission, array $steps): array
+    {
+        if ($submission->status !== KycStatus::Approved) {
+            return $steps;
+        }
+
+        return array_map(
+            fn (array $step) => [...$step, 'status' => $step['status'] === 'supplied' ? 'verified' : $step['status']],
+            $steps,
+        );
+    }
+
+    /**
+     * An older round that kept no list of what it asked: the documents and
+     * details it holds, one line per kind.
+     *
+     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
+     */
+    protected function givenDocuments(KycSubmission $submission): array
+    {
+        $types = $submission->documents->whereNull('superseded_at')->pluck('documentType')
+            ->merge($submission->fields->filter(fn ($field) => filled($field->value))->pluck('documentType'))
+            ->filter()
+            ->unique('id')
+            ->sortBy('sort_order');
+
+        return array_values($types->map(fn (KycDocumentType $type) => [
+            'key' => $type->key,
+            'name' => $type->name,
+            'detail' => null,
+            'is_required' => $type->is_required,
+            'status' => 'supplied',
+        ])->all());
     }
 
     /**
@@ -148,7 +194,10 @@ class ApplicantKycHistory
      * documents of its own: its batch version is what it asked, narrowed to
      * what staff asked for again.
      *
-     * @return list<array{key: string, name: string, instructions: string|null, is_required: bool, status: string}>
+     * Each step names the document given for it — the National ID, say,
+     * where the step offered a choice — never the step's long description.
+     *
+     * @return list<array{key: string, name: string, detail: string|null, is_required: bool, status: string}>
      */
     protected function batchSteps(KycSubmission $submission): array
     {
@@ -163,14 +212,30 @@ class ApplicantKycHistory
         $steps = [];
 
         foreach ($definition->groups() as $index => $group) {
+            $given = array_values(array_filter(
+                $result->groups[$index]['options'],
+                fn (array $option) => $option['chosen'] && $option['complete'],
+            ));
+
             $steps[] = [
                 'key' => (string) $group['key'],
                 'name' => KycRoundDefinition::localized($group, 'name'),
-                'instructions' => KycRoundDefinition::localized($group, 'description') ?: null,
+                'detail' => implode(' · ', array_column($given, 'name')) ?: null,
                 'is_required' => (bool) $group['required'],
                 'status' => $result->groups[$index]['satisfied']
                     ? 'supplied'
                     : ($group['required'] ? 'outstanding' : 'not_supplied'),
+            ];
+        }
+
+        // The live selfie is a step of its own when it was asked.
+        if ($result->selfie !== null && $result->selfie['provided']) {
+            $steps[] = [
+                'key' => KycRoundDefinition::SELFIE_REQUIREMENT,
+                'name' => __('kyc.history.selfie'),
+                'detail' => null,
+                'is_required' => $result->selfie['required'],
+                'status' => 'supplied',
             ];
         }
 

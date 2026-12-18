@@ -1,10 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
+import { Check } from 'lucide-react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { create as kycForm } from '@/routes/kyc';
 import type { KycHistoryRound } from '@/types';
 
@@ -83,37 +85,59 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
 
             <Deadline round={round} />
 
-            {round.requirements.length > 0 && (
+            {round.requirements.length > 0 ? (
                 <div className="space-y-2">
                     <h3 className="text-sm font-medium">
-                        {t('kyc.history.requirements')}
+                        {t(
+                            round.status === 'approved'
+                                ? 'kyc.history.verified_items'
+                                : 'kyc.history.requirements',
+                        )}
                     </h3>
 
-                    <ul className="bg-card divide-border divide-y rounded-xl border text-sm">
+                    {/* Each step, and the document given for it: which
+                        verification was done (Project Owner, 2026-12-18). */}
+                    <ul className="divide-border divide-y rounded-xl border text-sm">
                         {round.requirements.map((requirement) => (
                             <li
                                 key={requirement.key}
-                                className="flex flex-wrap items-start justify-between gap-2 p-3"
+                                className="flex items-start justify-between gap-3 p-3"
+                                data-test="kyc-history-step"
                             >
-                                <div className="min-w-0">
-                                    <p>
-                                        {requirement.name}
-                                        {!requirement.is_required && (
-                                            <span className="text-muted-foreground">
-                                                {' ('}
-                                                {t('kyc.history.optional')}
-                                                {')'}
-                                            </span>
-                                        )}
-                                    </p>
-                                    {requirement.instructions && (
-                                        <p className="text-muted-foreground text-xs">
-                                            {requirement.instructions}
-                                        </p>
+                                <div className="flex min-w-0 items-start gap-2">
+                                    {requirement.status === 'verified' && (
+                                        <Check
+                                            className="text-success mt-0.5 size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />
                                     )}
+                                    <div className="min-w-0">
+                                        <p className="font-medium">
+                                            {requirement.name}
+                                            {!requirement.is_required && (
+                                                <span className="text-muted-foreground font-normal">
+                                                    {' ('}
+                                                    {t('kyc.history.optional')}
+                                                    {')'}
+                                                </span>
+                                            )}
+                                        </p>
+                                        {requirement.detail && (
+                                            <p className="text-muted-foreground text-xs">
+                                                {requirement.detail}
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
 
-                                <span className="text-muted-foreground shrink-0 text-xs">
+                                <span
+                                    className={cn(
+                                        'shrink-0 text-xs',
+                                        requirement.status === 'verified'
+                                            ? 'text-success font-medium'
+                                            : 'text-muted-foreground',
+                                    )}
+                                >
                                     {t(
                                         `kyc.history.status.${requirement.status}`,
                                     )}
@@ -122,6 +146,13 @@ function RoundCard({ round }: { round: KycHistoryRound }) {
                         ))}
                     </ul>
                 </div>
+            ) : (
+                round.status === 'approved' && (
+                    <p className="text-success flex items-center gap-1.5 text-sm">
+                        <Check className="size-4" aria-hidden="true" />
+                        {t('kyc.history.verified_by_team')}
+                    </p>
+                )
             )}
 
             {round.feedback.length > 0 && (
