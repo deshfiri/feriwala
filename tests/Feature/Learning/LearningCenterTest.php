@@ -610,7 +610,7 @@ describe('the Partner\'s Learning Center', function () {
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page
                 ->missing('learning')
-                ->loadDeferredProps('lists', fn (Assert $loaded) => $loaded
+                ->loadDeferredProps('learning', fn (Assert $loaded) => $loaded
                     ->has('learning.videos', 4)
                     ->where('learning.videos.0.title', 'Dash 1')));
     });

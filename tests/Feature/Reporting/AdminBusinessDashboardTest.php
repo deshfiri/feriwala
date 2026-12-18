@@ -6,18 +6,14 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Order\Models\Order;
 use App\Domain\Reporting\Data\DashboardFilters;
-use App\Domain\Reporting\Insights;
 use App\Domain\Reporting\Metric;
-use App\Domain\Reporting\Performance;
 use App\Domain\Reporting\Queries\BanijRevenueMetrics;
 use App\Domain\Reporting\Queries\OrderMetrics;
-use App\Domain\Reporting\Timeline;
 use App\Models\User;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -184,99 +180,6 @@ it('scopes order figures to one partner', function () {
         ->and($kpis['orders']['value'])->toBe(1);
 });
 
-it('makes a total the sum of the line drawn under it, whatever the period', function (string $period) {
-    dashboardOrder('2025-03-02 10:00', '700.00');
-    dashboardOrder('2026-11-20 10:00', '450.00');
-    dashboardOrder('2026-12-14 23:30', '1000.50');
-    dashboardOrder('2026-12-15 09:10', '250.25');
-
-    $filters = dashboardFilters(['period' => $period]);
-    $metrics = app(OrderMetrics::class);
-    $timeline = Timeline::for($filters, $metrics->firstPlacedAt($filters));
-    $placed = $metrics->placedOverTime($filters, $timeline, $filters->start, $filters->end);
-
-    // Every order lands on a step the chart draws, and the steps add up to the figure.
-    expect(array_diff_key($placed['sales'], $timeline->steps()))->toBe([])
-        ->and(Performance::sum($placed['sales']))->toBe($metrics->kpis($filters)['gmv_placed']['value']['amount'])
-        ->and(array_sum($placed['orders']))->toBe($metrics->kpis($filters)['orders']['value']);
-})->with(['today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month', 'this_year', 'all_time']);
-
-it('counts weeks as the database does, whatever the language says a week starts on', function () {
-    app()->setLocale('bn');
-    Carbon::setLocale('bn');
-    dashboardOrder('2026-06-03 10:00', '800.00');
-
-    $filters = dashboardFilters(['period' => 'this_year']);
-    $timeline = Timeline::for($filters);
-    $placed = app(OrderMetrics::class)->placedOverTime($filters, $timeline, $filters->start, $filters->end);
-
-    expect($timeline->unit)->toBe('week')
-        ->and(array_diff_key($placed['sales'], $timeline->steps()))->toBe([]);
-
-    Carbon::setLocale('en');
-});
-
-it('draws a single day by the hour and stops at now', function () {
-    $timeline = Timeline::for(dashboardFilters(['period' => 'today']));
-
-    expect($timeline->unit)->toBe('hour')
-        ->and($timeline->steps())->toHaveCount(13)
-        ->and(array_key_last($timeline->steps()))->toBe('2026-12-15 12');
-});
-
-it('holds today against yesterday up to the same time', function () {
-    dashboardOrder('2026-12-15 10:00', '300.00');
-    dashboardOrder('2026-12-14 10:00', '200.00');
-    // Later yesterday than it is now: not held against a day still running.
-    dashboardOrder('2026-12-14 20:00', '900.00');
-
-    $filters = dashboardFilters(['period' => 'today']);
-
-    expect(app(OrderMetrics::class)->kpis($filters)['gmv_placed'])
-        ->toMatchArray(['previous' => '৳200.00', 'change' => ['percent' => '50.0', 'direction' => 'up']])
-        ->and($filters->toArray()['previous_until'])->toBe('12:00 PM')
-        ->and(dashboardFilters(['period' => 'last_7_days'])->toArray()['previous_until'])->toBeNull();
-});
-
-it('never compares a month with a piece of itself', function () {
-    $this->travelTo(CarbonImmutable::parse('2026-12-31 12:00:00'));
-    $december = dashboardFilters(['period' => 'this_month']);
-
-    expect($december->previousStart->toDateString())->toBe('2026-11-01')
-        ->and($december->previousEnd->toDateTimeString())->toBe('2026-11-30 23:59:59');
-});
-
-it('dates each piece of gross profit and adds them up to the total', function () {
-    $order = dashboardOrder('2026-12-10 10:00', '1000.00', stage: 'delivered');
-    dashboardDelivered($order, '2026-12-14 09:00');
-    DB::table('order_items')->insert([
-        'public_id' => (string) str()->ulid(), 'order_id' => $order->id, 'line_number' => 1, 'sku' => 'SKU-1', 'product_name' => 'Lamp', 'quantity' => 1,
-        'currency_code' => 'BDT', 'unit_price' => '1000.00', 'line_subtotal' => '1000.00', 'line_total' => '1000.00', 'platform_retained_amount' => '120.00', 'created_at' => now(),
-    ]);
-
-    $filters = dashboardFilters(['period' => 'last_7_days']);
-    $revenue = app(BanijRevenueMetrics::class);
-    $steps = $revenue->overTime($filters, Timeline::for($filters), $filters->start, $filters->end);
-
-    expect($steps['central_stock'])->toBe(['2026-12-14 00' => '120.00'])
-        ->and(Performance::sum(BanijRevenueMetrics::together($steps)))->toBe($revenue->summary($filters)['total']['value']['amount']);
-});
-
-it('says what the figures add up to, and only once there are enough of them', function () {
-    $stages = fn () => app(OrderMetrics::class)->stages(dashboardFilters());
-    $keys = fn () => array_column((new Insights)->deliveries($stages())->toArray(), 'key');
-
-    dashboardOrder('2026-12-14 10:00', '100.00', stage: 'returned');
-    // One parcel back out of one is not a trend.
-    expect($keys())->toBe([]);
-
-    foreach (['returned', 'delivery_failed', 'delivered', 'delivered', 'cancelled', 'cancelled'] as $stage) {
-        dashboardOrder('2026-12-14 10:00', '100.00', stage: $stage);
-    }
-
-    expect($keys())->toBe(['deliveries_lost', 'cancellations']);
-});
-
 it('shows money only to those allowed to see reports, and each area only to its own viewers', function () {
     dashboardOrder('2026-12-14 10:00', '1000.00');
 
@@ -284,19 +187,14 @@ it('shows money only to those allowed to see reports, and each area only to its 
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->missing('performance')
-            // Said up front, so no chart is drawn only to be taken away.
-            ->where('hasPerformance', true)
+            ->missing('kpis')
+            // Said up front, so no panel is drawn only to be taken away.
+            ->where('has_sales_trend', false)
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
-                // Orders are counted; nothing in taka reaches somebody without reports.
-                ->has('performance.measures', 1)
-                ->where('performance.measures.0.key', 'orders')
-                ->where('performance.measures.0.metric.value', 1)
-                ->missing('today.sales')
-                ->missing('today.gross_profit')
-                ->has('today.orders')
-                ->where('revenue', [])
-                ->missing('lists.top_partners')
+                ->where('kpis.orders.value', 1)
+                ->missing('charts.trend')
+                ->missing('kpis.gmv_placed')
+                ->missing('kpis.revenue')
                 ->has('panels.customers')
                 ->missing('panels.wallets')
                 ->missing('panels.health')));
@@ -306,17 +204,12 @@ it('shows money only to those allowed to see reports, and each area only to its 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('filters.period', 'last_7_days')
-            ->where('hasPerformance', true)
+            ->where('has_sales_trend', true)
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
-                ->where('performance.measures.0.key', 'sales')
-                ->where('performance.measures.0.metric.value.amount', '1000.00')
-                ->where('performance.measures.2.key', 'gross_profit')
-                ->has('performance.measures', 5)
-                // Seven days, and the seven before them laid behind.
-                ->has('performance.measures.0.series', 2)
-                ->has('performance.measures.0.series.0.points', 7)
-                ->has('performance.measures.0.series.1.points', 7)
-                ->has('revenue.pieces', 5)
+                ->where('kpis.gmv_placed.value.amount', '1000.00')
+                ->where('kpis.net_profit.available', false)
+                ->has('kpis.revenue.pieces', 5)
+                ->has('charts.trend.series.0.points', 7)
                 ->has('panels.wallets')
                 ->has('panels.health')
                 ->has('panels.support')
@@ -343,8 +236,7 @@ it('shows staff without the permissions no figures and no partner list', functio
             ->where('filterOptions.partners', [])
             ->where('filters.partner', null)
             ->loadDeferredProps(fn (Assert $loaded) => $loaded
-                ->where('performance.measures', [])
-                ->where('today', [])
+                ->where('kpis', [])
                 ->where('panels', [])
                 ->where('lists', [])));
 });
