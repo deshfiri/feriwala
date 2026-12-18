@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\ChargeParty;
 use App\Domain\Order\Enums\DeliveryChargeStatus;
@@ -11,6 +12,7 @@ use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\ReturnCharge;
 use App\Domain\Wallet\Actions\PlanWalletTopUp;
 use App\Domain\Wallet\Models\Wallet;
+use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
@@ -54,6 +56,24 @@ class PartnerOwed
     }
 
     /**
+     * Everything owed now, for the dashboard and the wallet's "Owed to Banij"
+     * figure, with where "Pay now" goes: null when nothing is owed or this
+     * person may not pay (they need to manage the account, as for payables).
+     *
+     * @return array{amount: array<string, mixed>, pay_url: string|null}
+     */
+    public function forPayNow(BusinessAccount $account, ?User $user): array
+    {
+        $total = $this->total($account->id, Currency::base());
+        $mayPay = $user?->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false;
+
+        return [
+            'amount' => $total->jsonSerialize(),
+            'pay_url' => $total->isPositive() && $mayPay ? route('wallet.owed.pay') : null,
+        ];
+    }
+
+    /**
      * What to say on the wallet and the top-up page: what is owed, and how much
      * to add so that all of it is paid. Null when nothing is owed for sales.
      *
@@ -92,7 +112,8 @@ class PartnerOwed
      * How much to add so the wallet can pay all of it: what it cannot cover, what
      * its own deposit is short of first, and never less than a top-up may be.
      */
-    protected function topUpFor(Wallet $wallet, Money $owed): Money
+    /** How much to add so that all of what is owed is paid, at least the smallest top-up. */
+    public function topUpFor(Wallet $wallet, Money $owed): Money
     {
         $needed = $owed->minus($wallet->usableBalance())->plus($wallet->obligationShortfall());
         $minimum = $this->topUps->minimumFor($wallet);

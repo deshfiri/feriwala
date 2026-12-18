@@ -11,12 +11,10 @@ use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Learning\Queries\LearningLibrary;
-use App\Domain\Order\Queries\PartnerOwed;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
 use App\Models\User;
-use App\Support\Money\Currency;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
@@ -48,7 +46,7 @@ class DashboardController extends Controller
 {
     use ResolvesBusinessAccount;
 
-    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview, LearningLibrary $learning, PartnerOwed $owed): Response
+    public function __invoke(Request $request, AccountSpendSummary $spend, PartnerOverview $overview, LearningLibrary $learning): Response
     {
         $account = $this->businessAccountFor($request);
 
@@ -86,31 +84,7 @@ class DashboardController extends Controller
             ]), 'learning'),
             'generatedAt' => $overview->generatedAt(),
             'kycRequest' => $this->kycRequest($account),
-            'owed' => $this->owed($account, $owed),
         ]);
-    }
-
-    /**
-     * What this business owes Banij and has not paid yet: losses on its
-     * storefront sales (D72, D86) and the delivery and return charges its
-     * wallet could not carry. Said at the top while any is owed, with the way
-     * to pay it (Project Owner, 2026-12-18). Null when nothing is.
-     *
-     * @return array{amount: array<string, mixed>, url: string}|null
-     */
-    protected function owed(BusinessAccount $account, PartnerOwed $owed): ?array
-    {
-        $currency = Currency::base();
-        $total = $owed->total($account->id, $currency);
-
-        if (! $total->isPositive()) {
-            return null;
-        }
-
-        return [
-            'amount' => $total->jsonSerialize(),
-            'url' => $owed->payables($account->id, $currency)->isPositive() ? route('wallet.payables.index') : route('wallet.show'),
-        ];
     }
 
     /**

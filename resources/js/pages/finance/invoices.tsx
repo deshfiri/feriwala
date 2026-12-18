@@ -5,6 +5,7 @@ import DataTable from '@/components/data-table/data-table';
 import {
     DocumentDateRange,
     FinanceDocumentsFrame,
+    type BillingFigures,
     type DocumentFilters,
 } from '@/components/finance-documents';
 import NativeSelect from '@/components/forms/native-select';
@@ -37,6 +38,7 @@ export type InvoiceRow = {
 type Props = {
     invoices: Paginator<InvoiceRow>;
     filters: DocumentFilters;
+    figures: BillingFigures;
 };
 
 /**
@@ -47,7 +49,7 @@ type Props = {
  * the pill carries its own label. Whether an invoice has been paid comes from
  * its payment on the server, so the list cannot disagree with the money.
  */
-export default function Invoices({ invoices, filters }: Props) {
+export default function Invoices({ invoices, filters, figures }: Props) {
     const { t, locale } = useTranslation();
     const { setFilter } = useTableQuery({ only: ['invoices', 'filters'] });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
@@ -127,7 +129,7 @@ export default function Invoices({ invoices, filters }: Props) {
         <>
             <Head title={t('package.invoices.title')} />
 
-            <FinanceDocumentsFrame current="invoices">
+            <FinanceDocumentsFrame current="invoices" figures={figures}>
                 <DataTable
                     columns={columns}
                     paginator={invoices}

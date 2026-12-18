@@ -5,6 +5,7 @@ import DataTable from '@/components/data-table/data-table';
 import {
     DocumentDateRange,
     FinanceDocumentsFrame,
+    type BillingFigures,
     type DocumentFilters,
 } from '@/components/finance-documents';
 import NativeSelect from '@/components/forms/native-select';
@@ -34,6 +35,7 @@ export type ReceiptRow = {
 type Props = {
     receipts: Paginator<ReceiptRow>;
     filters: DocumentFilters;
+    figures: BillingFigures;
 };
 
 /**
@@ -44,7 +46,7 @@ type Props = {
  * pays; a receipt exists only because money arrived, which is why nothing
  * unsettled appears here at all.
  */
-export default function Receipts({ receipts, filters }: Props) {
+export default function Receipts({ receipts, filters, figures }: Props) {
     const { t, locale } = useTranslation();
     const { setFilter } = useTableQuery({ only: ['receipts', 'filters'] });
     const date = (value: string) => new Date(value).toLocaleDateString(locale);
@@ -134,7 +136,7 @@ export default function Receipts({ receipts, filters }: Props) {
         <>
             <Head title={t('package.receipts.title')} />
 
-            <FinanceDocumentsFrame current="receipts">
+            <FinanceDocumentsFrame current="receipts" figures={figures}>
                 <DataTable
                     columns={columns}
                     paginator={receipts}

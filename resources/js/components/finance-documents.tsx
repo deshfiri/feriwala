@@ -1,11 +1,20 @@
 import { Link } from '@inertiajs/react';
-import { Receipt, ReceiptText } from 'lucide-react';
+import {
+    CircleCheck,
+    Clock,
+    FileText,
+    Receipt,
+    ReceiptText,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
+import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { Input } from '@/components/ui/input';
 import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { index as invoices } from '@/routes/subscription/invoices';
 import { index as receipts } from '@/routes/subscription/receipts';
@@ -18,19 +27,29 @@ export type DocumentFilters = {
     to: string | null;
 };
 
+/** The figures at the top of both tabs, from the server. */
+export type BillingFigures = {
+    awaiting: Money;
+    paid: Money;
+    invoices: number;
+};
+
 /**
  * Invoices and receipts, one page (D68): what was billed, and proof of what
  * was paid, side by side as two tabs. Each tab keeps its own address, so a
- * link to either still opens it.
+ * link to either still opens it. Above the tabs, the same three figures on
+ * both, in Banij's figure cards (owner, 2026-12-18).
  */
 export function FinanceDocumentsFrame({
     current,
+    figures,
     children,
 }: {
     current: 'invoices' | 'receipts';
+    figures: BillingFigures;
     children: ReactNode;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const opening = useOpeningPath();
     const tabs = [
         { key: 'invoices', href: invoices.url(), icon: Receipt },
@@ -45,6 +64,29 @@ export function FinanceDocumentsFrame({
                 title={t('package.documents.title')}
                 description={t('package.documents.description')}
             />
+
+            <StatCardGrid className="lg:grid-cols-3">
+                <StatCard
+                    label={t('package.documents.figures.awaiting')}
+                    icon={Clock}
+                    tone="warning"
+                    value={
+                        <MoneyAmount amount={figures.awaiting} size="large" />
+                    }
+                />
+                <StatCard
+                    label={t('package.documents.figures.paid')}
+                    icon={CircleCheck}
+                    tone="success"
+                    value={<MoneyAmount amount={figures.paid} size="large" />}
+                />
+                <StatCard
+                    label={t('package.documents.figures.invoices')}
+                    icon={FileText}
+                    tone="info"
+                    value={figures.invoices.toLocaleString(locale)}
+                />
+            </StatCardGrid>
 
             <nav
                 data-stays="documents-tabs"

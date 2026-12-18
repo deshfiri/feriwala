@@ -46,6 +46,10 @@ Route::get('wallet/top-up', [WalletTopUpController::class, 'create'])
     ->name('wallet.top-up.create');
 Route::post('wallet/top-up', [WalletTopUpController::class, 'store'])
     ->name('wallet.top-up.store');
+// "Pay now" on everything owed: the wallet first, the rest online (2026-12-18).
+Route::post('wallet/owed/pay', [WalletTopUpController::class, 'payOwed'])
+    ->middleware('throttle:30,1')
+    ->name('wallet.owed.pay');
 // Where the gateway's return lands for a top-up: what happened to this
 // payment, read from the payment itself. Self-scoped in the controller.
 Route::get('wallet/top-up/{payment}', [WalletTopUpController::class, 'result'])
