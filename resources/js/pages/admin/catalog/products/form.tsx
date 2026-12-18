@@ -22,6 +22,7 @@ import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { useUrlTab } from '@/hooks/use-url-tab';
 import type {
     AccountMatch,
     AttributeOption,
@@ -233,7 +234,10 @@ export default function ProductForm({
         { key: 'seo', label: t('catalog.products.tabs.seo'), icon: Search },
     ];
 
-    const [activeTab, setActiveTab] = useState(TABS[0].key);
+    const [activeTab, setActiveTab] = useUrlTab(
+        TABS.map((tab) => tab.key),
+        TABS[0].key,
+    );
 
     // A validation error on a tab that is not open jumps there, so an error
     // raised from the always-visible Save action is never silently hidden

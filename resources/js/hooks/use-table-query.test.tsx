@@ -232,4 +232,22 @@ describe('useTableQuery', () => {
             expect.objectContaining({ only: undefined }),
         );
     });
+
+    it('clears the filters, search, sort and page but keeps the tab and the open order', () => {
+        window.history.replaceState(
+            {},
+            '',
+            '/admin/kyc?tab=open&view=01J0ORDER&status=paid&search=rahim&sort=total&direction=desc&page=3',
+        );
+        render();
+
+        act(() => api?.clearAll());
+
+        expect(routerGet).toHaveBeenCalledWith(
+            '/admin/kyc',
+            { tab: 'open', view: '01J0ORDER' },
+            expect.objectContaining({ preserveScroll: true, replace: true }),
+        );
+        expect(api?.search).toBe('');
+    });
 });

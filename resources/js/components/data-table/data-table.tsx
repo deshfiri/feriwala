@@ -16,6 +16,7 @@ import DataTableCard, {
 import DataTableFilters from '@/components/data-table/data-table-filters';
 import TablePagination from '@/components/data-table/table-pagination';
 import { useCardMode } from '@/components/data-table/use-card-mode';
+import { useHiddenColumns } from '@/components/data-table/use-hidden-columns';
 import Traced from '@/components/skeleton/traced';
 import EmptyState from '@/components/states/empty-state';
 import ErrorState from '@/components/states/error-state';
@@ -178,14 +179,7 @@ export default function DataTable<T>({
         only: onlyReload,
     });
 
-    const [hidden, setHidden] = useState<Set<string>>(
-        () =>
-            new Set(
-                columns
-                    .filter((column) => column.hiddenByDefault)
-                    .map((column) => column.key),
-            ),
-    );
+    const [hidden, toggleColumn] = useHiddenColumns(columns, caption);
 
     const [view, setView] = useState<'list' | 'tile'>(() => {
         if (!renderTile || !viewStorageKey) return 'list';
@@ -410,6 +404,8 @@ export default function DataTable<T>({
                 {showTable && (
                     <div
                         data-slot="data-table-scroll"
+                        // Inertia keeps where this box was scrolled, for Back.
+                        scroll-region=""
                         className={cn(
                             'hidden overflow-x-auto md:block',
                             // Sticky needs a scroll container with a height to stick
@@ -770,19 +766,7 @@ export default function DataTable<T>({
                                     className="max-md:hidden"
                                     columns={columns}
                                     hidden={hidden}
-                                    onToggle={(key) =>
-                                        setHidden((current) => {
-                                            const next = new Set(current);
-
-                                            if (next.has(key)) {
-                                                next.delete(key);
-                                            } else {
-                                                next.add(key);
-                                            }
-
-                                            return next;
-                                        })
-                                    }
+                                    onToggle={toggleColumn}
                                 />
                             )}
                         </div>
