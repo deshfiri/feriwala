@@ -15,12 +15,14 @@ use App\Domain\Settings\Branding;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Erp\WebsiteShortcutController;
 use App\Models\User;
+use App\Support\Localization\InterfaceLines;
 use App\Support\Localization\Locale;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\File;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Inertia\Support\SessionKey;
 
@@ -348,7 +350,14 @@ class HandleInertiaRequests extends Middleware
                 'direction' => Locale::parse(App::getLocale())->direction(),
                 'available' => Locale::options(),
             ],
-            'translations' => fn () => $this->translations(App::getLocale()),
+            /*
+             * Every line of the interface, sent once and kept by the browser from
+             * page to page: it was 99% of what each click brought, and most of the
+             * work of answering it (2026-12-18). Another language, or a release that
+             * changes a line, is another key, so it is sent again.
+             */
+            'translations' => Inertia::once(fn () => new InterfaceLines($this->translations(App::getLocale())))
+                ->as(InterfaceLines::key(App::getLocale())),
             'permissions' => fn () => $this->navigationPermissions($user),
 
             // Whether an order's "Check customer history" is offered (D47): always

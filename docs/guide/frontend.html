@@ -73,6 +73,15 @@
     <p>A page that does not arrive is never just ignored: <code>lib/page-loads.ts</code> follows every page somebody asks for, and <code>ErrorDialogHost</code> says so and tries <em>that</em> page again. Do not stop Inertia's <code>networkError</code> event anywhere else: a link whose fetch on hover failed would stay dead. Until Banij is running, <code>partials/page-not-loaded.blade.php</code> does the same in plain JavaScript.</p>
     <p>Inertia v3 features are all available (deferred props, prefetching, optimistic updates, <code>useHttp</code>, layout props). Put a deferred prop in a <code>LateSection</code> (see Skeletons above). Activate the <code>inertia-react-development</code> skill when working on client-side Inertia patterns.</p>
 
+    <h3>Motion</h3>
+    <p>One pace for everything that opens, shuts or arrives, set in <code>resources/css/motion.css</code> by the <code>data-slot</code> each primitive stamps: menus, lists, hints, windows and side panels come in quickly, settle softly and leave quicker than they came. A page that was opened, and a <code>LateSection</code> or <code>FetchedSection</code> whose data came, come up by <code>arrive()</code> in <code>hooks/use-page-arrival.ts</code>. Do not give a screen a pace of its own.</p>
+    <ul>
+        <li>Move only <code>opacity</code> and <code>transform</code>. A colour on hover is fine. A height, a width, a shadow or a custom property that many elements animate has the page worked out again for every frame: the skeleton's old breath, one colour per bar, ran at nine frames a second on a phone.</li>
+        <li>Never <code>transition-all</code>; name what moves. To slide something open to its own height, move a grid row from <code>0fr</code> to <code>1fr</code>.</li>
+        <li>Nothing may change a style every element inherits (on <code>body</code> or <code>html</code>) while something moves. That is why an open menu covers the page with a sheet of glass instead of the library's <code>pointer-events: none</code> on the body.</li>
+        <li><code>prefers-reduced-motion</code> is honoured for everything at once in <code>app.css</code>; <code>arrive()</code> checks it itself.</li>
+    </ul>
+
     <h2>Wayfinder (<code>@/actions</code>, <code>@/routes</code>)</h2>
     <p>Wayfinder generates typed functions from Laravel routes. Never hardcode a URL; import it.</p>
 <pre><code>import { show } from '@/routes/wallet';                       // by named route
@@ -116,6 +125,7 @@ import WalletTopUpController from '@/actions/App/Http/Controllers/Erp/WalletTopU
 
     <h2>Translations</h2>
     <p><code>hooks/use-translation.ts</code> returns <code>{ t, locale, direction, available }</code> from the shared <code>translations</code> and <code>locale</code> props.</p>
+    <p>The lines are sent to a browser once, not with every page (<code>InterfaceLines.php</code>, an Inertia once prop named after the language and the files' dates), and kept outside the page's props (<code>lib/interface-lines.ts</code>). Read them through <code>useTranslation()</code> or <code>linesOf()</code>, never from <code>page.props.translations</code>, which holds only a marker after the first page.</p>
 <pre><code>const { t } = useTranslation();
 t('common.actions.save');                       // lang/en/common.php  ->  ['actions' =&gt; ['save' =&gt; ...]]
 t('common.table.showing', { from: 1, to: 25, total: 25 })  // ":name" placeholders, same syntax as Laravel</code></pre>

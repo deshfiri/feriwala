@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import Traced from '@/components/skeleton/traced';
+import { usePageArrival } from '@/hooks/use-page-arrival';
 import { useOpeningScreen } from '@/hooks/use-opening-screen';
 import { useTraceScreens } from '@/hooks/use-trace-screens';
 import { useTranslation } from '@/hooks/use-translation';
@@ -38,6 +39,7 @@ export default function NavigationSkeleton({
     const opening = screen !== null;
 
     useTraceScreens(content);
+    usePageArrival(content);
 
     useBeforePaint(() => {
         if (screen && skeleton.current && content.current) {
