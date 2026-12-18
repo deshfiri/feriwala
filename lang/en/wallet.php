@@ -13,11 +13,11 @@ return [
         'details_title' => 'Balance details',
         'details_description' => 'What sits behind the figures above.',
         'profit_awaiting' => 'Profit awaiting payment',
-        'total' => 'Total Balance',
+        'total' => 'Total balance',
         'total_help' => 'Your total wallet balance.',
-        'usable' => 'Available Balance',
+        'usable' => 'Available balance',
         'usable_help' => 'Available to use for orders and fees.',
-        'withdrawable' => 'Withdrawable Balance',
+        'withdrawable' => 'Withdrawable balance',
         'withdrawable_help' => 'Available to withdraw to your bank or mobile wallet.',
         // The two kinds of money inside the total. Platform credit is spent
         // inside Banij and never withdrawn; the rest can be withdrawn.
@@ -35,7 +35,7 @@ return [
         'pending_help' => 'Credited, not yet cleared.',
         'hold' => 'On hold',
         'hold_help' => 'Frozen while something is reviewed.',
-        'cod_receivable' => 'COD Awaiting Settlement',
+        'cod_receivable' => 'COD awaiting settlement',
         'cod_receivable_help' => 'Collected by a courier, not yet settled to you.',
     ],
 

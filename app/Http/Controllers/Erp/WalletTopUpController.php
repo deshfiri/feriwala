@@ -29,7 +29,9 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -65,9 +67,16 @@ class WalletTopUpController extends Controller
     /**
      * The top-up screen: what is required, and what a payment would do.
      */
-    public function create(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response
+    public function create(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
     {
         $account = $this->businessAccountFor($request);
+
+        // No billing address yet: it is given in Settings, which comes back here
+        // once it is saved (owner, 2026-12-18: no address form on this page).
+        if ($payerAddress->isNeeded($account)) {
+            return $this->toBillingAddress('add_money');
+        }
+
         $wallet = $this->walletFor($account);
 
         return Inertia::render('wallet/top-up', [
@@ -91,9 +100,13 @@ class WalletTopUpController extends Controller
                 'fx' => $gateways->conversionNotice($gateway, Currency::base()),
             ], $gateways->availableFor(Currency::base())),
 
-            // A complete billing address is required before any payment: asked
-            // here when none is on file, and never again once it is.
-            'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
+            // One press puts an amount in (owner, 2026-12-18); the field starts empty.
+            // Whole Taka, so the buttons read "৳1,000" (the amount itself is exact).
+            'presets' => array_map(function (string $amount): array {
+                $money = Money::fromDecimal($amount, Currency::base())->jsonSerialize();
+
+                return [...$money, 'formatted' => Str::replaceLast('.00', '', $money['formatted'])];
+            }, self::PRESETS),
 
         ]);
     }
@@ -123,10 +136,10 @@ class WalletTopUpController extends Controller
     /**
      * "Pay now" on what is owed (owner, 2026-12-18): the wallet pays first, as
      * far as it can, and what is left goes straight to the online payment as a
-     * top-up, which is taken for what is owed the moment it arrives. The billing
-     * address comes with it the first time (asked in the Pay now box). Only
-     * where there is more than one way to pay does the Add money page open,
-     * with the amount filled in, to choose.
+     * top-up, which is taken for what is owed the moment it arrives. With no
+     * billing address yet, Settings opens to add it and comes back to the
+     * wallet. Only where there is more than one way to pay does the Add money
+     * page open, to choose.
      */
     public function payOwed(Request $request, RecoverOutstandingCharges $recover, PartnerOwed $owed, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): SymfonyResponse
     {
@@ -162,9 +175,11 @@ class WalletTopUpController extends Controller
             return to_route('wallet.top-up.create');
         }
 
-        // Every payment is made with a complete billing address: given once, in
-        // the Pay now box the first time, and kept (EPS opens no session without).
-        $payerAddress->requireFrom($account, $request);
+        // Every payment is made with a complete billing address (EPS opens no
+        // session without): given once in Settings, which comes back to the wallet.
+        if ($payerAddress->isNeeded($account)) {
+            return $this->toBillingAddress('wallet');
+        }
 
         return $this->begin($account, $wallet->refresh(), $owed->topUpFor($wallet, $left), $choices[0], $gateways);
     }
@@ -224,6 +239,17 @@ class WalletTopUpController extends Controller
 
         // Another origin: the browser goes there itself (§26.4).
         return GatewayNavigation::to($redirect->url, $gateway);
+    }
+
+    /** The amounts one press puts in on Add money (owner, 2026-12-18). */
+    public const PRESETS = ['1000.00', '3000.00', '5000.00', '10000.00', '30000.00', '50000.00'];
+
+    /** Settings → Billing address, coming back to `$then` once it is saved. */
+    protected function toBillingAddress(string $then): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'info', 'message' => __('common.settings.billing_address.needed')]);
+
+        return to_route('subscription.billing-address.edit', ['then' => $then]);
     }
 
     /** What the gateway's redirect may claim; display only, never a decision. */
