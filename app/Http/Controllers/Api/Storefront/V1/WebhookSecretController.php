@@ -31,17 +31,14 @@ class WebhookSecretController extends StorefrontController
             return StorefrontError::respond($request, 404, 'webhook_not_configured', 'No webhook address is set for this website yet.');
         }
 
-        $previousWorks = $endpoint->previous_secret !== null
-            && ($endpoint->store_on_previous_secret_since !== null
-                || $endpoint->previous_secret_expires_at === null
-                || $endpoint->previous_secret_expires_at->isFuture());
+        $previous = $endpoint->usablePreviousSecret();
 
         return new JsonResponse([
             'webhook' => [
                 'url' => $endpoint->url,
                 'secret' => $endpoint->secret,
-                'previous_secret' => $previousWorks ? $endpoint->previous_secret : null,
-                'previous_secret_expires_at' => $previousWorks ? $endpoint->previous_secret_expires_at?->toIso8601String() : null,
+                'previous_secret' => $previous,
+                'previous_secret_expires_at' => $previous === null ? null : $endpoint->previous_secret_expires_at?->toIso8601String(),
                 'active' => $endpoint->is_active,
             ],
         ], 200, ['Cache-Control' => 'no-store']);

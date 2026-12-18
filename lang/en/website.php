@@ -463,6 +463,9 @@ return [
         'credentials_hint' => 'The keys this store signs its calls with. They are issued and withdrawn under “Change address, token or webhook”.',
         'webhook_hint' => 'Where this store is told of changes. It is set and switched off under “Change address, token or webhook”.',
         'page' => 'What this store was sent, what did not arrive, and its last calls. Banij puts most trouble right by itself.',
+        'previous_retired' => 'The previous secret no longer signs anything. A store still on it needs the new one.',
+        'retire_previous' => 'Stop using the old secret now',
+        'retire_previous_hint' => 'Only if the old secret leaked: a store still using it stops receiving updates until it has the new one.',
         'test' => [
             'send' => 'Send a test',
             'passed' => 'The store took the test: its webhook works.',

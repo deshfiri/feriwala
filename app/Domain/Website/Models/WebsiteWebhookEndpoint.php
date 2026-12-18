@@ -65,4 +65,22 @@ class WebsiteWebhookEndpoint extends Model
     {
         return $this->belongsTo(Website::class);
     }
+
+    /**
+     * The previous secret, while updates may still be signed with it: before
+     * it expires, or while its store takes no other (D84). Null once staff
+     * retire it.
+     */
+    public function usablePreviousSecret(): ?string
+    {
+        if ($this->previous_secret === null) {
+            return null;
+        }
+
+        return $this->store_on_previous_secret_since !== null
+            || $this->previous_secret_expires_at === null
+            || $this->previous_secret_expires_at->isFuture()
+            ? $this->previous_secret
+            : null;
+    }
 }

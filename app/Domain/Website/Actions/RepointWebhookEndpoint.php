@@ -116,9 +116,25 @@ class RepointWebhookEndpoint
         }
 
         $current = strtolower((string) ($base['host'] ?? ''));
-        $twin = str_starts_with($current, 'www.') ? substr($current, 4) : 'www.'.$current;
-        $own = [...$this->addresses->hosts($endpoint->website), $current, $twin];
 
-        return in_array($host, $own, true) ? 'https://'.$host.$path : null;
+        return in_array($host, $this->ownHosts($endpoint), true) ? 'https://'.$host.$path : null;
+    }
+
+    /**
+     * The hosts this website's webhook may be at: its own, the one it was
+     * connected at, and the `www.`/bare twin of each.
+     *
+     * @return list<string>
+     */
+    public function ownHosts(WebsiteWebhookEndpoint $endpoint): array
+    {
+        $endpoint->loadMissing('website');
+        $hosts = [...$this->addresses->hosts($endpoint->website), strtolower((string) parse_url($endpoint->url, PHP_URL_HOST))];
+
+        foreach ($hosts as $host) {
+            $hosts[] = str_starts_with($host, 'www.') ? substr($host, 4) : 'www.'.$host;
+        }
+
+        return array_values(array_unique(array_filter($hosts)));
     }
 }

@@ -59,11 +59,12 @@ enum WebsiteConnectionProblem: string
             $status !== null && $status >= 300 && $status < 400 => self::Moved,
             $status === 404 || $status === 405 || $status === 410 => self::NotFound,
             $status === 503 && str_contains($text, 'try_again') && $event->concernsAnOrder() => self::StoreReadBack,
-            in_array($status, [403, 406, 429, 508], true)
+            // Refused on purpose; a host's own limits (429, 508) pass by themselves.
+            in_array($status, [403, 406], true)
                 || str_contains($text, 'mod_security') || str_contains($text, 'imunify')
-                || str_contains($text, 'access denied') || str_contains($text, 'cloudflare') => self::Blocked,
+                || str_contains($text, 'error code: 1020') => self::Blocked,
             $status === null && (str_contains($text, 'curl error 60') || str_contains($text, 'curl error 35')
-                || str_contains($text, 'curl error 51') || str_contains($text, 'ssl')) => self::Tls,
+                || str_contains($text, 'curl error 51')) => self::Tls,
             $status === null && (str_contains($text, 'curl error 28') || str_contains($text, 'timed out')) => self::Timeout,
             $status === null => self::Unreachable,
             $status >= 500 => self::ServerError,

@@ -48,8 +48,10 @@ class TestWebhookEndpoint
 
         $answer = $this->sender->send($url ?? $endpoint->url, $endpoint->secret, $body, $headers, $timestamp);
 
-        if ($answer->refusedSignature() && $endpoint->previous_secret !== null) {
-            $answer = $this->sender->send($url ?? $endpoint->url, $endpoint->previous_secret, $body, $headers, $timestamp);
+        $previous = $endpoint->usablePreviousSecret();
+
+        if ($answer->refusedSignature() && $previous !== null) {
+            $answer = $this->sender->send($url ?? $endpoint->url, $previous, $body, $headers, $timestamp);
         }
 
         return $answer;

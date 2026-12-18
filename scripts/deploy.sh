@@ -114,7 +114,7 @@ QUEUES="$(env_get PAYMENT_QUEUE payments),$(env_get SMS_QUEUE sms),$(env_get TRA
 # many as WEBSITE_WEBHOOK_WORKERS says, 4 by default.
 WEBHOOK_QUEUE="$(env_get WEBSITE_WEBHOOK_QUEUE webhooks)"
 WEBHOOK_WORKERS="$(env_get WEBSITE_WEBHOOK_WORKERS 4)"
-case "$WEBHOOK_WORKERS" in ''|*[!0-9]*) WEBHOOK_WORKERS=4 ;; esac
+case "$WEBHOOK_WORKERS" in ''|*[!0-9]*|0|0*) WEBHOOK_WORKERS=4 ;; esac
 if as_root supervisorctl version >/dev/null 2>&1 && [ -d /etc/supervisor/conf.d ]; then
     as_root tee /etc/supervisor/conf.d/banij-webhooks.conf >/dev/null <<CONF || echo "WARNING: could not write the Supervisor program for ${WEBHOOK_QUEUE}."
 [program:banij-webhooks]
