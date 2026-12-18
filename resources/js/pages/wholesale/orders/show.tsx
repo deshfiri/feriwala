@@ -17,6 +17,7 @@ import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import BackLink from '@/components/back-link';
+import { openedFrom, PARTNER_ORDER_LISTS } from '@/lib/back-navigation';
 import ConfirmDialog from '@/components/forms/confirm-dialog';
 import InputError from '@/components/input-error';
 import LineThumb from '@/components/line-thumb';
@@ -98,6 +99,11 @@ export default function WholesaleOrder({
     changes?: OrderChangeEntry[];
 }) {
     const { t, locale } = useTranslation();
+    // Back to the list this order was opened from (All Orders, My Products'
+    // sends…) as it was left; else the wholesale orders.
+    const [cameFrom] = useState(() => openedFrom(PARTNER_ORDER_LISTS));
+    const backLabel =
+        cameFrom === null ? t('orders.back') : t('common.actions.back');
     const title = t('orders.order_title', { reference: order.reference });
     const placed = [
         t('orders.placed_on', {
@@ -135,8 +141,8 @@ export default function WholesaleOrder({
                                     className="sm:hidden"
                                 >
                                     <BackLink
-                                        href={index()}
-                                        aria-label={t('orders.back')}
+                                        href={cameFrom ?? index()}
+                                        aria-label={backLabel}
                                     >
                                         <ArrowLeft aria-hidden="true" />
                                     </BackLink>
@@ -148,9 +154,9 @@ export default function WholesaleOrder({
                                 size="sm"
                                 className={cn(crowded && 'max-sm:hidden')}
                             >
-                                <BackLink href={index()}>
+                                <BackLink href={cameFrom ?? index()}>
                                     <ArrowLeft aria-hidden="true" />
-                                    {t('orders.back')}
+                                    {backLabel}
                                 </BackLink>
                             </Button>
                             {editor?.can_edit && (

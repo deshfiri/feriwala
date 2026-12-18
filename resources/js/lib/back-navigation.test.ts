@@ -26,6 +26,8 @@ vi.mock('@inertiajs/react', () => ({
 
 const {
     followBack,
+    openedFrom,
+    PARTNER_ORDER_LISTS,
     placeOf,
     previousStep,
     rememberPlace,
@@ -114,6 +116,24 @@ describe('back navigation', () => {
         expect(followBack('/admin/orders')).toBe(true);
         expect(back).toHaveBeenCalledTimes(1);
         expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('names the list an order was opened from, so its Back returns there', () => {
+        window.history.replaceState({}, '', '/orders?search=rumi&page=2');
+        open('/orders/storefront/01J0ORDER');
+
+        const from = openedFrom(PARTNER_ORDER_LISTS);
+
+        expect(from).toBe('/orders?search=rumi&page=2');
+        // The Back link then names that page, so it is a step back.
+        expect(followBack(from!)).toBe(true);
+        expect(back).toHaveBeenCalledTimes(1);
+
+        // From anywhere else, the order's own list is the way back.
+        window.history.replaceState({}, '', '/dashboard');
+        open('/orders/storefront/01J0OTHER');
+
+        expect(openedFrom(PARTNER_ORDER_LISTS)).toBeNull();
     });
 
     it('reads the step before from the browser where it keeps a list of them', () => {

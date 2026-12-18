@@ -1,7 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, FileText, Repeat } from 'lucide-react';
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import BackLink from '@/components/back-link';
+import { openedFrom, PARTNER_ORDER_LISTS } from '@/lib/back-navigation';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -149,6 +150,9 @@ export default function StoreOrderShow({
     payment,
 }: Props) {
     const { t, locale } = useTranslation();
+    // Back to the list this order was opened from — All Orders, a website's
+    // orders, a customer — as it was left; else Storefront Orders.
+    const [cameFrom] = useState(() => openedFrom(PARTNER_ORDER_LISTS));
     const actionForm = useForm({ note: '' });
     const codeForm = useForm({ code: '' });
     const cancelUrl = urls.cancel;
@@ -193,11 +197,13 @@ export default function StoreOrderShow({
 
             <PageContainer>
                 <BackLink
-                    href={urls.back}
+                    href={cameFrom ?? urls.back}
                     className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
                 >
                     <ArrowLeft className="size-4" aria-hidden="true" />
-                    {t('store_orders.back')}
+                    {cameFrom === null
+                        ? t('store_orders.back')
+                        : t('common.actions.back')}
                 </BackLink>
 
                 <PageHeader
