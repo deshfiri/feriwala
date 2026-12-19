@@ -111,38 +111,38 @@ First inspect the current staged and unstaged changes. Preserve verified work al
 
 ## 5. Bangladesh Bank and Branch Directory
 
-Authoritative files supplied by the user:
+Authoritative file supplied by the user (since 2026-12-19, #201):
 
-- `bangladesh_bank_branches_website.json`
-- `bangladesh_bank_branches_flat.json`
-- `bangladesh_bank_branches_audit.json`
+- `bdbanks.json` — 63 banks (61 payable), 11,426 branches, 64 districts; bundled byte-identical in `database/data/bangladesh-bank/`.
 
-Resolve them from the supplied attachments/download location. Do not assume attachments already exist in the repository.
+It replaced the three original files (`bangladesh_bank_branches_website.json`, `bangladesh_bank_branches_flat.json`, `bangladesh_bank_branches_audit.json`), which were removed from the repository. The ticks below were first earned against those three files; the notes say where the single file changed things. See the addendum at the end of this section.
 
 - [x] Copy validated authoritative files into a versioned directory such as `database/data/bangladesh-bank/`.
 - [x] Record source/provenance, import date, SHA-256 checksums, schema version, and audit summary. (`NOTICE.md`.)
-- [x] Validate JSON structure before importing. (`validate` mode plus a meta-agreement cross-check across all three files.)
+- [x] Validate JSON structure before importing. (`validate` mode; originally a meta-agreement cross-check across the three files, now a check that the file's own stated counts match what it holds.)
 - [x] Build normalized Bank and Branch records with stable source identifiers. (`bank_code`, `routing_number`.)
-- [x] Include bank, district, branch, routing number, address, active status, and available bilingual fields. (District is bilingual via the `bd_locations` FK, `name_en`/`name_bn`; the source itself has no Bengali bank/branch names to carry — nothing to translate that the source doesn't provide.)
+- [x] Include bank, district, branch, routing number, address, active status, and available bilingual fields. (`bdbanks.json` has no address, phone, SWIFT or branch-code fields, so since #201 those are empty and the branch picker shows the routing number instead. District is bilingual via the `bd_locations` FK, `name_en`/`name_bn`; the source itself has no Bengali bank/branch names to carry — nothing to translate that the source doesn't provide.)
 - [x] Map branch districts to the existing Bangladesh location directory deterministically.
 - [x] Report unmatched districts. Never guess.
 - [x] Support a reviewed explicit alias map for deterministic district matches. (`DistrictAliases`, 3 entries, documented in `NOTICE.md`.)
-- [x] Reject duplicate routing numbers, invalid routing formats, orphan branches, duplicate stable IDs, and malformed records. (All covered by `ImportBdBanksTest.php`.)
+- [x] Reject duplicate routing numbers, invalid routing formats, orphan branches, duplicate stable IDs, and malformed records. (All covered by `ImportBdBanksTest.php`; #201 added a check that each routing number starts with its bank's code.)
 - [x] Build dry-run, validate, and import modes.
 - [ ] Make import idempotent and report inserted, updated, unchanged, rejected, and unmatched counts. **Partial**: idempotent (verified — a second run against the real data reports zero deactivations), and reports banks/branches/deactivated/unmatched — but does not currently distinguish inserted vs. updated vs. unchanged as separate counts, only a combined per-run total. Real gap against the letter of this line; low priority since the counts that matter operationally (deactivated, unmatched) are already there.
 - [x] Never delete a Bank or Branch referenced by a payout method or withdrawal snapshot. (`restrictOnDelete` FKs + never-delete triggers; the in-progress `payout_methods` table FKs into `bd_banks`/`bd_bank_branches` the same way.)
 - [ ] Build small cached lookup endpoints for Bank -> District -> Branch. **Not done yet** — needed for the Payout Method bank-selection flow (unit 6), building it there.
 - [ ] Do not send the full directory with every page. (Depends on the lookup endpoints above.)
 - [ ] Add Admin/authorized directory visibility or management only where a real operational screen is needed. **Not done** — no screen has needed it yet; revisit if unit 6 doesn't end up requiring one either.
-- [ ] Run importer, relationship, duplicate, malformed JSON, idempotency, cache, permission, and lookup tests. **Partial**: importer/relationship/duplicate/idempotency covered by `ImportBdBanksTest.php` (13 tests, verified against both the recovering cluster and the fresh one); cache/permission/lookup tests don't exist yet since the endpoints don't.
+- [ ] Run importer, relationship, duplicate, malformed JSON, idempotency, cache, permission, and lookup tests. **Partial**: importer/relationship/duplicate/idempotency covered by `ImportBdBanksTest.php` (13 tests, verified against both the recovering cluster and the fresh one; 15 since #201); cache/permission/lookup tests don't exist yet since the endpoints don't.
 - [x] Commit the Bank Directory separately.
-- [x] Record the commit hash here: `cfe562b` (original import), `c3f615e` (SafeSeeder wiring).
+- [x] Record the commit hash here: `cfe562b` (original import), `c3f615e` (SafeSeeder wiring), `40ac61a9` (switch to `bdbanks.json`, #201).
 
 ### Addendum — wiring into `SafeSeeder`
 
 `SafeSeeder` predates this batch and did not call the bank importer, so a fresh `db:seed` never actually populated `bd_banks`/`bd_bank_branches` even though the importer itself worked. Added a `banks()` step (after `locations()`, since district resolution depends on it) mirroring the existing `locations()` method exactly. Re-verified against the newly created fresh database: `banks=59 branches=8649 deactivated_banks=0 deactivated_branches=0 unmatched_districts=0`.
 
-If the files are inaccessible, report the exact attachment-resolution problem once. Continue the independent payout schema/security work without inventing bank data.
+### Addendum — single source file `bdbanks.json` (2026-12-19, #201)
+
+The owner replaced the bank data with `bdbanks.json`. The importer now reads only that file; the three original files were removed. Nothing was deleted from the database: banks and branches missing from the new file are turned off (`is_active = false`), because saved payout methods may point at them. Fields the new file does not carry (branch codes, SWIFT, address, phone, email, fax, old bank aliases) were cleared. Bangladesh Bank and the Controller General of Accounts are marked not payable in the file and stay out of the bank picker; the file's reason, source link and check date are stored on each bank. Live import: `banks=63 branches=11426 deactivated_banks=1 deactivated_branches=14 unmatched_districts=0` (deploy `524d9b4c`).
 
 ## 6. Shared Client/Partner and Supplier Payout Methods
 
