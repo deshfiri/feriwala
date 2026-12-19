@@ -6,7 +6,9 @@ use App\Domain\Bank\Models\BdBankBranch;
 use App\Domain\Bank\Models\BdBankImport;
 use App\Domain\Location\Actions\ImportBdLocations;
 use App\Domain\Location\Models\BdLocation;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Event;
 
 /**
  * A minimal, valid `bdbanks.json`-shaped fixture — one bank, one branch —
@@ -264,6 +266,23 @@ it('is idempotent: importing the same batch twice writes the same rows, not dupl
         ->and($report->counts['deactivated_branches'])->toBe(0);
 
     expect(BdBank::query()->count())->toBe(1)
+        ->and(BdBankBranch::query()->count())->toBe(1);
+});
+
+it('writes every row inside its one transaction, with no savepoint per row', function () {
+    bdBankTestDistrict();
+    $source = bdBankTestFixture();
+    $transactionsBegun = 0;
+    Event::listen(TransactionBeginning::class, function () use (&$transactionsBegun): void {
+        $transactionsBegun++;
+    });
+
+    app(ImportBdBanks::class)->handleDecoded('import', $source);
+
+    // A savepoint per new row holds a Postgres lock until the outer commit;
+    // the bundled 11,426 branches ran the server out of shared memory.
+    expect($transactionsBegun)->toBe(1)
+        ->and(BdBank::query()->count())->toBe(1)
         ->and(BdBankBranch::query()->count())->toBe(1);
 });
 

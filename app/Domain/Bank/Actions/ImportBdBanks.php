@@ -331,6 +331,11 @@ class ImportBdBanks
     }
 
     /**
+     * Writes each row with `firstOrNew()` + `save()`, never `updateOrCreate()`:
+     * inside a transaction that wraps every new row in its own savepoint, and
+     * Postgres keeps each savepoint's lock until the outer commit — 11,426
+     * branches overran its lock table ("out of shared memory").
+     *
      * @param  list<array<string, mixed>>  $banks
      * @param  list<array<string, mixed>>  $branches
      * @return array<string, int>
@@ -341,22 +346,20 @@ class ImportBdBanks
         $seenBankIds = [];
 
         foreach ($banks as $bank) {
-            $model = BdBank::query()->updateOrCreate(
-                ['bank_code' => $bank['bank_code']],
-                [
-                    'name' => $bank['name'],
-                    'slug' => $bank['slug'],
-                    'aliases' => [],
-                    'payable' => $bank['payable'],
-                    'payable_reason' => $bank['payable_reason'],
-                    'available_in_selector' => $bank['available_in_selector'],
-                    'branch_count' => $bank['branch_count'],
-                    'source_url' => $bank['source_url'],
-                    'source_kind' => $bank['source_kind'],
-                    'source_checked_on' => $bank['source_checked_on'],
-                    'is_active' => true,
-                ],
-            );
+            $model = BdBank::query()->firstOrNew(['bank_code' => $bank['bank_code']]);
+            $model->fill([
+                'name' => $bank['name'],
+                'slug' => $bank['slug'],
+                'aliases' => [],
+                'payable' => $bank['payable'],
+                'payable_reason' => $bank['payable_reason'],
+                'available_in_selector' => $bank['available_in_selector'],
+                'branch_count' => $bank['branch_count'],
+                'source_url' => $bank['source_url'],
+                'source_kind' => $bank['source_kind'],
+                'source_checked_on' => $bank['source_checked_on'],
+                'is_active' => true,
+            ])->save();
 
             $bankIdsByCode[$bank['bank_code']] = $model->id;
             $seenBankIds[] = $model->id;
@@ -365,26 +368,24 @@ class ImportBdBanks
         $seenBranchIds = [];
 
         foreach ($branches as $branch) {
-            $model = BdBankBranch::query()->updateOrCreate(
-                ['routing_number' => $branch['routing_number']],
-                [
-                    'bank_id' => $bankIdsByCode[$branch['bank_code']],
-                    'name' => $branch['name'],
-                    'slug' => $branch['slug'],
-                    'district_location_id' => $branch['district_location_id'],
-                    'district_source_name' => $branch['district_source_name'],
-                    'branch_code' => null,
-                    'original_branch_code' => null,
-                    'swift_code' => null,
-                    'address' => null,
-                    'telephone' => null,
-                    'email' => null,
-                    'fax' => null,
-                    'source' => $branch['source'],
-                    'source_status' => 'checked',
-                    'is_active' => true,
-                ],
-            );
+            $model = BdBankBranch::query()->firstOrNew(['routing_number' => $branch['routing_number']]);
+            $model->fill([
+                'bank_id' => $bankIdsByCode[$branch['bank_code']],
+                'name' => $branch['name'],
+                'slug' => $branch['slug'],
+                'district_location_id' => $branch['district_location_id'],
+                'district_source_name' => $branch['district_source_name'],
+                'branch_code' => null,
+                'original_branch_code' => null,
+                'swift_code' => null,
+                'address' => null,
+                'telephone' => null,
+                'email' => null,
+                'fax' => null,
+                'source' => $branch['source'],
+                'source_status' => 'checked',
+                'is_active' => true,
+            ])->save();
 
             $seenBranchIds[] = $model->id;
         }
