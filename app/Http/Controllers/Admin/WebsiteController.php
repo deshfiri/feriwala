@@ -32,7 +32,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\StatusHistory\StatusChange;
 use Carbon\CarbonImmutable;
-use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -487,12 +486,13 @@ class WebsiteController extends Controller
     }
 
     /**
-     * Correct the website's own domain, term and maintenance note.
+     * Correct the website's own domain and maintenance note.
      *
      * The domain is the one address a person types: a real name, held by no
      * other website. The platform's generated subdomain label and the address the
-     * partner first asked for are internal and are not editable here. The dates
-     * are instants, typed by staff in their own time and sent with an offset.
+     * partner first asked for are internal and are not editable here. The term
+     * and grace dates are not taken from staff: whatever is sent, they keep
+     * what they hold (owner, 2026-12-19, D88).
      */
     public function updateDetails(Request $request, Website $website, ManageWebsiteRecords $records): RedirectResponse
     {
@@ -504,22 +504,10 @@ class WebsiteController extends Controller
 
         $validated = $request->validate([
             'domain' => ['nullable', 'string', 'max:253', self::DOMAIN_RULE],
-            'expires_at' => ['nullable', 'date'],
-            'grace_ends_at' => ['nullable', 'date', function (string $attribute, mixed $value, Closure $fail) use ($request): void {
-                $expires = $request->input('expires_at');
-
-                if (filled($value) && filled($expires) && CarbonImmutable::parse((string) $value)->lt(CarbonImmutable::parse((string) $expires))) {
-                    $fail(__('website.refused.grace_before_expiry'));
-                }
-            }],
             'maintenance_message' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $this->attemptRouting(fn () => $records->updateDetails($website, $this->person($request), [
-            ...$validated,
-            'expires_at' => $this->instant($validated['expires_at'] ?? null),
-            'grace_ends_at' => $this->instant($validated['grace_ends_at'] ?? null),
-        ]));
+        $this->attemptRouting(fn () => $records->updateDetails($website, $this->person($request), $validated));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.details_saved')]);
 

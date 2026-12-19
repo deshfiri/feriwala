@@ -154,11 +154,9 @@ describe('correcting a partner’s website, as an administrator', () => {
         expect(field(container, 'maintenance_message')?.value).toBe(
             'Back at noon.',
         );
-        expect(field(container, 'expires_at')?.value).toMatch(
-            /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/,
-        );
-        // Not recorded yet, so empty rather than a made-up date.
-        expect(field(container, 'grace_ends_at')?.value).toBe('');
+        // The term and grace dates are not typed by staff (D88).
+        expect(field(container, 'expires_at')).toBeNull();
+        expect(field(container, 'grace_ends_at')).toBeNull();
     });
 
     it('edits a registered domain on its own route, warning what a new name costs', () => {
