@@ -1,35 +1,34 @@
-import { ChevronDown } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Link } from '@inertiajs/react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
+import BackLink from '@/components/back-link';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { CONTENT_GROUPS, totalOf } from '@/lib/content-library';
+import { CONTENT_GROUPS, countsLine, totalOf } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
 import { ProductPhoto } from '@/pages/catalog/products';
 import type { ContentCounts } from '@/types/content-library';
 
-/** What an opened product's content is made of, for Partners and staff alike. */
+/** What the library's lists and a product's page are made of, for Partners and staff alike. */
 
-/** One product, once: its photo and name, what there is, and what opens it. */
+/** One product, once: its photo and name, what there is, and the way to its page. */
 export function ProductRow({
+    href,
     name,
     bpc,
     image,
-    open,
-    onToggle,
     detail,
     detailClassName,
     badges,
     aside,
     actions,
-    children,
 }: {
+    href: ComponentProps<typeof Link>['href'];
     name: string;
     bpc: string;
     image: string | null;
-    open: boolean;
-    onToggle: () => void;
     /** Under the name, after the BPC. */
     detail: string;
     detailClassName?: string;
@@ -37,75 +36,164 @@ export function ProductRow({
     aside?: ReactNode;
     /** Beside the row, outside what opens it. */
     actions?: ReactNode;
-    children: ReactNode;
 }) {
-    const { t } = useTranslation();
-
     return (
-        <li>
-            <div
-                className={cn(
-                    'hover:bg-muted/40 relative flex min-h-17 items-center gap-3 px-3 py-2.5 transition-colors sm:px-4',
-                    open && 'bg-muted/40',
-                )}
+        <li className="hover:bg-muted/40 relative flex min-h-17 items-center gap-3 px-3 py-2.5 transition-colors sm:px-4">
+            <span className="bg-muted size-12 shrink-0 overflow-hidden rounded-lg border">
+                <ProductPhoto url={image} compact label="" />
+            </span>
+            <Link
+                href={href}
+                // The whole row opens it; what else is on the row lies above.
+                className="focus-visible:ring-ring min-w-0 flex-1 rounded-md outline-none before:absolute before:inset-0 focus-visible:ring-2"
             >
-                <span className="bg-muted size-12 shrink-0 overflow-hidden rounded-lg border">
-                    <ProductPhoto url={image} compact label="" />
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="line-clamp-2 text-sm leading-5 font-medium">
+                        {name}
+                    </span>
+                    {badges}
                 </span>
-                <button
-                    type="button"
-                    aria-expanded={open}
-                    aria-label={t(
-                        open
-                            ? 'content_library.collapse'
-                            : 'content_library.expand',
-                        { name },
-                    )}
-                    onClick={onToggle}
-                    // The whole row opens it; what else is on the row lies above.
-                    className="focus-visible:ring-ring min-w-0 flex-1 rounded-md text-left outline-none before:absolute before:inset-0 focus-visible:ring-2"
-                >
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="line-clamp-2 text-sm leading-5 font-medium">
-                            {name}
+                <span className="text-muted-foreground block text-xs leading-5">
+                    <span className="font-mono">{bpc}</span>
+                    {detail !== '' && (
+                        <span className={detailClassName}>
+                            {' · '}
+                            {detail}
                         </span>
-                        {badges}
-                    </span>
-                    <span className="text-muted-foreground block text-xs leading-5">
-                        <span className="font-mono">{bpc}</span>
-                        {detail !== '' && (
-                            <span className={detailClassName}>
-                                {' · '}
-                                {detail}
-                            </span>
-                        )}
-                    </span>
-                </button>
-                {aside && (
-                    <span className="text-muted-foreground shrink-0 text-xs max-sm:hidden">
-                        {aside}
-                    </span>
-                )}
-                {actions && (
-                    <span className="relative flex shrink-0 items-center gap-1">
-                        {actions}
-                    </span>
-                )}
-                <ChevronDown
-                    aria-hidden="true"
-                    className={cn(
-                        'text-muted-foreground size-5 shrink-0 transition-transform duration-300',
-                        open && 'rotate-180',
                     )}
-                />
-            </div>
-            {open && (
-                <div className="animate-in fade-in-0 slide-in-from-top-1 bg-background border-t duration-300">
-                    {children}
-                </div>
+                </span>
+            </Link>
+            {aside && (
+                <span className="text-muted-foreground shrink-0 text-xs max-sm:hidden">
+                    {aside}
+                </span>
             )}
+            {actions && (
+                <span className="relative flex shrink-0 items-center gap-1">
+                    {actions}
+                </span>
+            )}
+            <ChevronRight
+                aria-hidden="true"
+                className="text-muted-foreground size-5 shrink-0"
+            />
         </li>
     );
+}
+
+/** The top of a product's page: the way back, its photo and name, what there is. */
+export function ProductHeader({
+    back,
+    name,
+    bpc,
+    image,
+    counts,
+    meta,
+    actions,
+}: {
+    back: ComponentProps<typeof Link>['href'];
+    name: string;
+    bpc: string;
+    image: string | null;
+    counts: ContentCounts;
+    meta?: ReactNode;
+    actions?: ReactNode;
+}) {
+    const { t } = useTranslation();
+    const detail = countsLine(counts, t);
+
+    return (
+        <div className="space-y-3">
+            <BackLink
+                href={back}
+                className="text-muted-foreground hover:text-foreground -ml-0.5 inline-flex items-center gap-1.5 rounded-md text-sm font-medium transition-colors"
+            >
+                <ArrowLeft aria-hidden="true" className="size-4" />
+                {t('content_library.title')}
+            </BackLink>
+            <div className="flex items-start gap-4">
+                <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border max-sm:hidden">
+                    <ProductPhoto url={image} compact label="" />
+                </span>
+                <PageHeader
+                    className="min-w-0 flex-1"
+                    title={name}
+                    description={detail === '' ? bpc : `${bpc} · ${detail}`}
+                    meta={meta}
+                    actions={actions}
+                />
+            </div>
+        </div>
+    );
+}
+
+/** One release: its number and date, what is in it, and its items under it. */
+export function ReleaseCard({
+    id,
+    name,
+    when,
+    about,
+    badges,
+    actions,
+    marked = false,
+    notes,
+    children,
+}: {
+    id: string;
+    name: string;
+    when: string;
+    /** What is in it, and whatever else is known. */
+    about: string;
+    badges?: ReactNode;
+    actions?: ReactNode;
+    /** The one a notification pointed at. */
+    marked?: boolean;
+    notes?: ReactNode;
+    children: ReactNode;
+}) {
+    return (
+        <section
+            id={`release-${id}`}
+            aria-label={name}
+            data-test="release"
+            className={cn(
+                'bg-card scroll-mt-24 overflow-hidden rounded-xl border shadow-xs',
+                marked && 'border-primary/50 ring-primary/15 ring-4',
+            )}
+        >
+            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4">
+                <div className="min-w-0 flex-1 basis-60">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h2 className="text-base font-semibold">{name}</h2>
+                        {badges}
+                    </div>
+                    <p className="text-muted-foreground text-xs leading-5">
+                        {[when, about].filter(Boolean).join(' · ')}
+                    </p>
+                    {notes}
+                </div>
+                {actions && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        {actions}
+                    </div>
+                )}
+            </header>
+            <ul className="divide-y border-t">{children}</ul>
+        </section>
+    );
+}
+
+/** The rows of each release together, in the order they came. */
+export function byRelease<TRow extends { release: string }>(
+    rows: TRow[],
+): [string, TRow[]][] {
+    const releases = new Map<string, TRow[]>();
+
+    for (const row of rows) {
+        releases.set(row.release, [...(releases.get(row.release) ?? []), row]);
+    }
+
+    return [...releases];
 }
 
 /** The types this product has, and how many of each. */
@@ -147,23 +235,6 @@ export function GroupTabs({
     );
 }
 
-export function RowsLoading() {
-    const { t } = useTranslation();
-
-    return (
-        <div className="divide-y" role="status">
-            <span className="sr-only">{t('common.states.loading')}</span>
-            {[0, 1, 2].map((row) => (
-                <div key={row} className="flex h-14 items-center gap-3 px-4">
-                    <Skeleton className="size-10" />
-                    <Skeleton className="h-3.5 w-40" />
-                    <Skeleton className="ml-auto h-3.5 w-24" />
-                </div>
-            ))}
-        </div>
-    );
-}
-
 export function RowsFailed({ onRetry }: { onRetry: () => void }) {
     const { t } = useTranslation();
 
@@ -190,7 +261,7 @@ export function LoadMore({
     const { t } = useTranslation();
 
     return (
-        <div className="flex justify-center border-t p-2">
+        <div className="flex justify-center">
             <Button variant="ghost" size="sm" disabled={busy} onClick={onClick}>
                 {busy && <Spinner />}
                 {t('content_library.load_more')}

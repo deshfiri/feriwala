@@ -40,13 +40,14 @@ vi.mock('@inertiajs/react', async () => {
     };
 });
 
-import { forgetContentPages } from '@/hooks/use-content-page';
 import type {
     ContentPage,
     ContentProduct,
     ContentRow,
 } from '@/types/content-library';
+import { takeLibraryChanged } from '@/lib/content-library';
 import ContentLibraryIndex from './index';
+import ContentLibraryProduct from './show';
 
 const product: ContentProduct = {
     slug: 'cotton-pants',
@@ -90,6 +91,15 @@ const contents: ContentPage = {
             is_new: false,
         }),
     ],
+    releases: {
+        r1: {
+            number: 7,
+            title: null,
+            at: '2026-12-20T10:00:00+06:00',
+            contents: '1 video and 1 ad copy',
+            latest: true,
+        },
+    },
     counts: product.counts,
     total: 2,
     next: null,
@@ -107,12 +117,7 @@ const paginator = (data: ContentProduct[]) => ({
 
 const show = (data: ContentProduct[], newCount = 1) =>
     render(
-        <ContentLibraryIndex
-            products={paginator(data)}
-            opened={{}}
-            focus={null}
-            new_count={newCount}
-        />,
+        <ContentLibraryIndex products={paginator(data)} new_count={newCount} />,
     );
 
 const answers = (body: unknown, status = 200) =>
@@ -120,7 +125,7 @@ const answers = (body: unknown, status = 200) =>
 
 beforeEach(() => {
     window.history.replaceState({}, '', '/content-library');
-    forgetContentPages();
+    takeLibraryChanged();
     vi.stubGlobal(
         'fetch',
         vi.fn(() => answers(contents)),
@@ -133,39 +138,52 @@ afterEach(() => {
 });
 
 describe('the partner’s Content Library', () => {
-    it('shows a product on one line and asks for its content only when it is opened', async () => {
+    it('shows a product on one line that leads to its own page', () => {
         show([product]);
 
-        expect(screen.getByText('Cotton Pants')).toBeTruthy();
-        expect(fetch).not.toHaveBeenCalled();
-
-        fireEvent.click(
-            screen.getByRole('button', { name: 'content_library.expand' }),
-        );
-
-        expect(await screen.findByText('Product Video 01')).toBeTruthy();
-        expect(vi.mocked(fetch).mock.calls[0][0]).toContain(
-            '/content-library/products/cotton-pants/items',
-        );
         expect(
             screen
-                .getByRole('button', { name: 'content_library.collapse' })
-                .getAttribute('aria-expanded'),
-        ).toBe('true');
+                .getByRole('link', { name: /Cotton Pants/ })
+                .getAttribute('href'),
+        ).toBe('/content-library/cotton-pants');
+        expect(fetch).not.toHaveBeenCalled();
     });
 
-    it('offers a file to save and a text to copy, and never a text to open as a link', async () => {
-        show([product]);
-        fireEvent.click(
-            screen.getByRole('button', { name: 'content_library.expand' }),
-        );
-        await screen.findByText('Ad Copy 01');
+    it('says when a search finds nothing, apart from a library with nothing yet', () => {
+        show([], 0);
+        expect(screen.getByText('content_library.partner.empty')).toBeTruthy();
+        cleanup();
 
-        const [video, text] = within(
-            document.querySelector(
-                '[data-test="content-collection"]',
-            ) as HTMLElement,
-        ).getAllByRole('listitem');
+        window.history.replaceState({}, '', '/content-library?search=zzz');
+        show([], 0);
+        expect(screen.getByText('content_library.no_matches')).toBeTruthy();
+    });
+});
+
+describe('a product’s own page', () => {
+    const open = () =>
+        render(<ContentLibraryProduct product={product} contents={contents} />);
+
+    it('shows each release by its number, with its items under it', () => {
+        open();
+
+        const release = document.querySelector(
+            '[data-test="release"]',
+        ) as HTMLElement;
+
+        expect(
+            within(release).getByText('content_library.release_name'),
+        ).toBeTruthy();
+        expect(
+            within(release).getByText('content_library.latest'),
+        ).toBeTruthy();
+        expect(within(release).getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('offers a file to save and a text to copy', () => {
+        open();
+
+        const [video, text] = screen.getAllByRole('listitem');
 
         expect(
             within(video).getByRole('button', {
@@ -179,16 +197,11 @@ describe('the partner’s Content Library', () => {
         ).toBeTruthy();
     });
 
-    it('is new until it is saved', async () => {
+    it('is new until it is saved, and the list is told', async () => {
         const click = vi
             .spyOn(HTMLAnchorElement.prototype, 'click')
             .mockImplementation(() => {});
-        show([product]);
-        fireEvent.click(
-            screen.getByRole('button', { name: 'content_library.expand' }),
-        );
-        await screen.findByText('content_library.new');
-
+        open();
         fireEvent.click(
             screen.getByRole('button', {
                 name: 'content_library.actions.download',
@@ -200,21 +213,11 @@ describe('the partner’s Content Library', () => {
         );
         expect(screen.queryByText('content_library.new_count')).toBeNull();
         expect(click).toHaveBeenCalledOnce();
+        expect(takeLibraryChanged()).toBe(true);
         click.mockRestore();
     });
 
-    it('asks for a ZIP of the ones chosen, and says why when there is none', async () => {
-        show([product]);
-        fireEvent.click(
-            screen.getByRole('button', { name: 'content_library.expand' }),
-        );
-        await screen.findByText('Product Video 01');
-        fireEvent.click(
-            screen.getByRole('checkbox', {
-                name: 'content_library.select_all',
-            }),
-        );
-
+    it('asks for a ZIP of one release, and says why when there is none', async () => {
         vi.mocked(fetch).mockImplementation(() =>
             answers({
                 id: 'z',
@@ -225,36 +228,29 @@ describe('the partner’s Content Library', () => {
                 failure: 'No room',
             }),
         );
+        open();
         fireEvent.click(
             screen.getByRole('button', {
-                name: 'content_library.partner.download_selected',
+                name: 'content_library.partner.download_release',
             }),
         );
 
         expect(await screen.findByText('No room')).toBeTruthy();
         expect(
             JSON.parse(vi.mocked(fetch).mock.lastCall?.[1]?.body as string),
-        ).toEqual({ ids: ['v1', 't1'] });
+        ).toEqual({ release: 'r1' });
     });
 
-    it('can be asked again when the content does not arrive', async () => {
+    it('can be asked again when one type of it does not arrive', async () => {
         vi.mocked(fetch).mockImplementationOnce(() => answers({}, 500));
-        show([product]);
+        open();
         fireEvent.click(
-            screen.getByRole('button', { name: 'content_library.expand' }),
+            screen.getByRole('button', {
+                name: /content_library\.groups\.videos/,
+            }),
         );
         fireEvent.click(await screen.findByText('content_library.try_again'));
 
         expect(await screen.findByText('Product Video 01')).toBeTruthy();
-    });
-
-    it('says when a search finds nothing, apart from a library with nothing yet', () => {
-        show([], 0);
-        expect(screen.getByText('content_library.partner.empty')).toBeTruthy();
-        cleanup();
-
-        window.history.replaceState({}, '', '/content-library?search=zzz');
-        show([], 0);
-        expect(screen.getByText('content_library.no_matches')).toBeTruthy();
     });
 });

@@ -44,6 +44,9 @@
     <h2>The form</h2>
     <p>One page: the products, the content, when it goes out. Products are chosen in the shared side panel. Several at once make a release for each (<code>SaveContentRelease::forProducts()</code>), all or none, pointing at the same files and sharing a <code>batch</code>, by which a partner is told once. A draft is one product's and is changed on its own. Content is added in blocks (<code>block-editor.tsx</code>): text, image, video, link. Several files chosen in one image or video block become a block each, of the type that block has (<code>putFiles()</code> in <code>use-content-uploads.ts</code>). A video block that is a link to one is published as an external link.</p>
 
+    <h2>The product's page</h2>
+    <p><code>admin.content-library.products.show</code> and <code>content-library.show</code>: the items grouped by release (<code>ReleaseCard</code>, <code>byRelease()</code>), 50 to a page. A release's own number is worked out, not stored (<code>ContentRelease::numbersFor()</code>): its place among all the product's releases that were ever out, so taking one down never renumbers the others. A bell notification opens this page at its release.</p>
+
     <h2>Numbers</h2>
     <p>Given when an item is published, never earlier: a draft shows the numbers it would get. A number is never given again, whatever happens to its item. Changing the type of a published item gives it the next number of the new type.</p>
 

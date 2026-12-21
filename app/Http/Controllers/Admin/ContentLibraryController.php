@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Enums\ContentGroup;
 use App\Domain\ContentLibrary\Enums\ContentStatus;
@@ -35,9 +36,6 @@ class ContentLibraryController extends Controller
 
     public const PER_PAGE = [25, 50, 100];
 
-    /** As many open rows as an address brings back at once. */
-    public const MOST_OPEN = 5;
-
     public function __construct(
         protected AdminContentLibrary $library,
         protected ManagedStorage $storage,
@@ -56,27 +54,32 @@ class ContentLibraryController extends Controller
                 in_array($perPage, self::PER_PAGE, true) ? $perPage : self::PER_PAGE[0],
                 $filters,
             ),
-            'opened' => $this->opened($request, $filters),
             'to_review' => $this->library->toReview(),
+            'can' => $this->abilities($actor),
+        ]);
+    }
+
+    /** One Product's content, release by release, and what can be done with it. */
+    public function show(Request $request, string $product): Response
+    {
+        $actor = $this->viewer($request);
+        $record = $this->product($product)->load(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)]);
+
+        return Inertia::render('admin/content-library/show', [
+            'product' => $this->library->summary($record),
+            'contents' => $this->library->items($record, $this->filters($request), 1),
             'types' => $this->typesByKind(),
             'accepts' => ContentFiles::types(),
             'can' => $this->abilities($actor),
         ]);
     }
 
-    /** A page of one Product's items, for a row opened in the list. */
+    /** More of one Product's items, or only some of them. */
     public function items(Request $request, string $product): JsonResponse
     {
         $this->viewer($request);
 
         return response()->json($this->library->items($this->product($product), $this->filters($request), $request->integer('page', 1)));
-    }
-
-    public function releases(Request $request, string $product): JsonResponse
-    {
-        $this->viewer($request);
-
-        return response()->json(['data' => $this->library->releases($this->product($product))]);
     }
 
     public function statistics(Request $request, string $product): JsonResponse
@@ -199,23 +202,5 @@ class ContentLibraryController extends Controller
             'to' => isset($validated['to']) ? CarbonImmutable::parse($validated['to'])->endOfDay() : null,
             'sort' => $validated['sort'] ?? 'latest',
         ];
-    }
-
-    /**
-     * The rows the address says are open, with their first page of items, so Back
-     * finds the list as tall as it was left.
-     *
-     * @param  array{group: ContentGroup|null, status: ContentStatus|null, review: bool, from: CarbonImmutable|null, to: CarbonImmutable|null, sort: string}  $filters
-     * @return array<string, mixed>|object
-     */
-    protected function opened(Request $request, array $filters): array|object
-    {
-        $ids = array_slice(array_filter(explode(',', $request->string('open')->toString())), 0, self::MOST_OPEN);
-
-        $opened = Product::query()->whereIn('public_id', $ids)->get()
-            ->mapWithKeys(fn (Product $product) => [$product->public_id => $this->library->items($product, $filters, 1)])
-            ->all();
-
-        return $opened === [] ? (object) [] : $opened;
     }
 }

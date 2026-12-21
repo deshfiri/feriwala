@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'release_name' => 'Release :number',
+    'latest' => 'Latest',
     'and_more_products' => '{1} :product and :count more product|[2,*] :product and :count more products',
     'title' => 'Content Library',
     'description' => 'Manage product videos, posters, images and marketing content.',
@@ -74,8 +76,6 @@ return [
     'today' => 'Today',
     'yesterday' => 'Yesterday',
     'updated' => 'Updated :when',
-    'expand' => 'Show the content of :name',
-    'collapse' => 'Hide the content of :name',
     'load_more' => 'Load more',
     'load_failed' => 'This could not be loaded.',
     'try_again' => 'Try again',
@@ -114,6 +114,10 @@ return [
         'downloads' => 'Downloads',
     ],
     'admin' => [
+        'draft_release' => 'Draft',
+        'scheduled_release' => 'Scheduled release',
+        'unpublished_release' => 'Unpublished release',
+        'published_release' => 'Published release',
         'upload' => 'Upload content',
         'add' => 'Add content',
         'empty' => 'No content uploaded yet',
@@ -130,7 +134,6 @@ return [
         'publish' => 'Publish',
         'unpublish' => 'Unpublish',
         'delete' => 'Delete',
-        'history' => 'Release history',
         'statistics' => 'Download statistics',
         'edit_release' => 'Edit release',
         'delete_confirm' => '{1} Delete ":name"? Partners stop seeing it at once, and its number is not used again.|[2,*] Delete these :count items? Partners stop seeing them at once, and their numbers are not used again.',
@@ -142,7 +145,6 @@ return [
         'by' => 'by :name',
         'goes_out' => 'Goes out :when',
         'notified' => 'Partners notified',
-        'no_releases' => 'No releases yet.',
         'no_downloads' => 'Nothing downloaded yet.',
         'stat_downloads' => 'Downloads',
         'stat_partners' => 'Partners',
@@ -211,6 +213,9 @@ return [
         'need_product' => 'Select a product.',
     ],
     'partner' => [
+        'download_release' => 'Download release',
+        'view_product' => 'View product',
+        'on_product' => '{1} :count item to preview and download.|[2,*] :count items to preview and download.',
         'description' => 'Find and download available marketing content for your products.',
         'search' => 'Search by product name or BPC',
         'empty' => 'No content available yet',
@@ -219,7 +224,7 @@ return [
         'download_all' => 'Download all',
         'download_group' => 'Download all :group',
         'download_selected' => 'Download selected',
-        'open_library' => 'Open content library',
+        'open_library' => 'View content',
     ],
     'preview' => [
         'previous' => 'Previous',

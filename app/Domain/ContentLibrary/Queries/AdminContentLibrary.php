@@ -99,10 +99,11 @@ class AdminContentLibrary
     }
 
     /**
-     * A page of one Product's items: what is waiting first, then the newest.
+     * A page of one Product's items, release by release: what is waiting first,
+     * then the newest.
      *
      * @param  Filters  $filters
-     * @return array{data: list<array<string, mixed>>, counts: array<string, int>, total: int, bytes: int, next: int|null}
+     * @return array{data: list<array<string, mixed>>, releases: array<string, array<string, mixed>>|object, counts: object, total: int, bytes: int, next: int|null}
      */
     public function items(Product $product, array $filters, int $page): array
     {
@@ -121,7 +122,8 @@ class AdminContentLibrary
 
         return [
             'data' => array_values($items->map(fn (ContentItem $item) => $this->row($item))->all()),
-            'counts' => $this->counts(collect([$product->id]))[$product->id]['groups'] ?? [],
+            'releases' => $this->releases($product, $items->pluck('content_release_id')),
+            'counts' => (object) ($this->counts(collect([$product->id]))[$product->id]['groups'] ?? []),
             'total' => $total,
             'bytes' => (int) $this->all()->where('product_id', $product->id)
                 ->join('stored_files', 'stored_files.id', '=', 'content_items.stored_file_id')->sum('stored_files.size_bytes'),
@@ -145,19 +147,16 @@ class AdminContentLibrary
     }
 
     /**
-     * Every release of a Product, the waiting ones first.
+     * What staff see of these releases of a Product, by id.
      *
-     * @return list<array<string, mixed>>
+     * @param  Collection<int, int>  $ids
+     * @return array<string, array<string, mixed>>|object
      */
-    public function releases(Product $product): array
+    protected function releases(Product $product, Collection $ids): array|object
     {
-        $releases = ContentRelease::query()
-            ->where('product_id', $product->id)
-            ->with('creator:id,name')
-            ->orderByRaw("status in ('draft', 'scheduled') desc")
-            ->orderByRaw('coalesce(published_at, scheduled_at, created_at) desc')
-            ->orderByDesc('id')
-            ->get();
+        $releases = ContentRelease::query()->whereIn('id', $ids->unique())->with('creator:id,name')->get();
+        $numbers = ContentRelease::numbersFor($product->id);
+        $latest = ContentRelease::query()->live()->where('product_id', $product->id)->orderByDesc('published_at')->orderByDesc('id')->value('id');
 
         $counts = $this->all()
             ->whereIn('content_release_id', $releases->pluck('id'))
@@ -166,23 +165,22 @@ class AdminContentLibrary
             ->get()
             ->groupBy('content_release_id');
 
-        return array_values($releases->map(function (ContentRelease $release) use ($counts): array {
-            $groups = ContentCounts::byGroup(($counts[$release->id] ?? collect())->pluck('items', 'type'));
+        $described = $releases->mapWithKeys(fn (ContentRelease $release) => [$release->public_id => [
+            'id' => $release->public_id,
+            'number' => $numbers[$release->id] ?? null,
+            'status' => $release->status->value,
+            'title' => $release->legacy_title,
+            'contents' => ContentCounts::phrase(ContentCounts::byGroup(($counts[$release->id] ?? collect())->pluck('items', 'type'))),
+            'at' => ($release->published_at ?? $release->scheduled_at ?? $release->created_at)->toIso8601String(),
+            'latest' => $release->id === $latest,
+            'by' => $release->creator?->name,
+            'notes' => $release->notes,
+            'internal_notes' => $release->internal_notes,
+            'notified' => $release->notified_at !== null,
+            'editable' => $release->status->isWaiting(),
+        ]])->all();
 
-            return [
-                'id' => $release->public_id,
-                'status' => $release->status->value,
-                'title' => $release->legacy_title,
-                'contents' => ContentCounts::phrase($groups),
-                'items' => array_sum($groups),
-                'at' => ($release->published_at ?? $release->scheduled_at ?? $release->created_at)->toIso8601String(),
-                'by' => $release->creator?->name,
-                'notes' => $release->notes,
-                'internal_notes' => $release->internal_notes,
-                'notified' => $release->notified_at !== null,
-                'editable' => $release->status->isWaiting(),
-            ];
-        })->all());
+        return $described === [] ? (object) [] : $described;
     }
 
     /**

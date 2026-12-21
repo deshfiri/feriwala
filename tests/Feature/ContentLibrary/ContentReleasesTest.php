@@ -244,7 +244,7 @@ describe('telling Partners', function () {
         $bell = app(RecentNotifications::class)->forUser($owner)[0];
 
         expect($bell->description)->toBe('2 videos and 1 poster have been released for Mini Sewing Machine.')
-            ->and($bell->href)->toContain('open='.$this->product->slug);
+            ->and($bell->href)->toContain('/content-library/'.$this->product->slug.'?release=');
 
         // Taken down and put back: no news.
         $release = ContentRelease::query()->latest('id')->first();
@@ -369,10 +369,18 @@ describe('the list', function () {
         $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], ['action' => 'draft']));
         $this->post(route('admin.content-library.releases.store'), contentRelease([['type' => 'ad_copy', 'body' => 'Warm']], ['product_ids' => [$this->other->public_id]]));
 
-        $this->get(route('admin.content-library.index', ['open' => $this->product->public_id]))->assertInertia(fn (Assert $page) => $page
-            ->component('admin/content-library/index')
-            ->has('products.data', 2)
-            ->has("opened.{$this->product->public_id}.data", 3));
+        $this->get(route('admin.content-library.index'))->assertInertia(fn (Assert $page) => $page
+            ->component('admin/content-library/index')->has('products.data', 2));
+
+        // Its own page: what waits first, then what is out, each with where it stands.
+        [$out, $draft] = ContentRelease::query()->where('product_id', $this->product->id)->orderBy('id')->get()->all();
+        $this->get(route('admin.content-library.products.show', $this->product->public_id))->assertInertia(fn (Assert $page) => $page
+            ->component('admin/content-library/show')
+            ->where('contents.data', fn ($rows) => collect($rows)->pluck('release')->all() === [$draft->public_id, $out->public_id, $out->public_id])
+            ->where("contents.releases.{$draft->public_id}.status", 'draft')
+            ->where("contents.releases.{$draft->public_id}.number", null)
+            ->where("contents.releases.{$out->public_id}.number", 1)
+            ->where("contents.releases.{$out->public_id}.contents", '1 video and 1 poster'));
 
         $rows = fn (array $query) => collect($this->get(route('admin.content-library.index', $query))->viewData('page')['props']['products']['data'])->pluck('bpc')->all();
 
@@ -383,8 +391,6 @@ describe('the list', function () {
             ->and($rows(['sort' => 'name']))->toBe(['BPC-SEW', 'BPC-HEAT'])
             ->and($rows(['search' => 'nothing']))->toBe([]);
 
-        $this->getJson(route('admin.content-library.products.releases', $this->product->public_id))
-            ->assertJsonCount(2, 'data')->assertJsonPath('data.0.status', 'draft')->assertJsonPath('data.1.contents', '1 video and 1 poster');
         $this->getJson(route('admin.content-library.products.statistics', $this->product->public_id))->assertOk()->assertJsonCount(2, 'items');
     });
 
@@ -403,6 +409,7 @@ it('is closed to staff without the permission and to business accounts', functio
 
     foreach ([testPlatformStaff(PlatformRole::SmsManager), testBusinessAccount(AccountStatus::Active)->owner] as $user) {
         $this->actingAs($user)->get(route('admin.content-library.index'))->assertForbidden();
+        $this->get(route('admin.content-library.products.show', $this->product->public_id))->assertForbidden();
         $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]))->assertForbidden();
         $this->postJson(route('admin.content-library.uploads.store'), [])->assertForbidden();
         $this->postJson(route('admin.content-library.uploads.large.begin'), [])->assertForbidden();

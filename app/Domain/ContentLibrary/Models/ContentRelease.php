@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 
 /**
  * One press of Publish: the items that went out for one Product together (D92).
@@ -101,6 +102,24 @@ class ContentRelease extends Model
     public function items(): HasMany
     {
         return $this->hasMany(ContentItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Each release's own number, counted for its Product in the order they went
+     * out: Release 01, 02, 03. One that was taken down or deleted keeps its number,
+     * so the others never change theirs.
+     *
+     * @return array<int, int> by release id; none for what has not been out
+     */
+    public static function numbersFor(int $productId): array
+    {
+        return DB::table('content_releases')
+            ->where('product_id', $productId)
+            ->whereNotNull('published_at')
+            ->selectRaw('id, row_number() over (order by published_at, id) as number')
+            ->pluck('number', 'id')
+            ->map(fn ($number) => (int) $number)
+            ->all();
     }
 
     /**

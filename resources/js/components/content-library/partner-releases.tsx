@@ -2,10 +2,11 @@ import { Copy, Download, ExternalLink, Eye, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
+    byRelease,
     GroupTabs,
     LoadMore,
+    ReleaseCard,
     RowsFailed,
-    RowsLoading,
 } from '@/components/content-library/collection-parts';
 import {
     ContentItemRow,
@@ -17,7 +18,15 @@ import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useContentPage } from '@/hooks/use-content-page';
 import { useTranslation } from '@/hooks/use-translation';
-import { askServer, Refused, startDownload } from '@/lib/content-library';
+import {
+    askServer,
+    libraryChanged,
+    momentLabel,
+    Refused,
+    serialOf,
+    startDownload,
+} from '@/lib/content-library';
+import { cn } from '@/lib/utils';
 import {
     download as archiveDownload,
     show as archiveState,
@@ -39,48 +48,68 @@ import type {
 /** How often a ZIP being prepared is asked after. */
 const ASK_AGAIN_MS = 1500;
 
+/** What a ZIP is asked for: everything, one type, one release, or the ones chosen. */
+type Wanted = { group?: string; release?: string; ids?: string[] };
+
 /**
- * Everything one product has, for a Partner: seen, saved, copied or opened from
- * its own row, one at a time or as a ZIP. What is used stops being new.
+ * Everything one product has, for a Partner, release by release: seen, saved,
+ * copied or opened from its own line, or together as a ZIP. What is used stops
+ * being new.
  */
-export default function PartnerCollection({
+export default function PartnerReleases({
     slug,
-    total,
-    initial,
+    contents,
     release,
     onSeen,
-    onArchived,
 }: {
     slug: string;
-    total: number;
-    initial?: ContentPage;
-    /** The release a notification pointed at: its rows are marked. */
-    release?: string | null;
-    /** Told when something new has been used. */
-    onSeen?: () => void;
-    /** Told when a ZIP is being saved: all that is in it has been used. */
-    onArchived?: () => void;
+    contents: ContentPage;
+    /** The release a notification pointed at. */
+    release: string | null;
+    /** Told how many new ones have just been used. */
+    onSeen: (many: number) => void;
 }) {
-    const { t } = useTranslation();
-    const { page, group, failed, loadingMore, choose, more, change, reload } =
-        useContentPage<ContentRow>({
-            url: (query) => productItems.url(slug, { query }),
-            initial,
-            total,
-        });
+    const { t, locale } = useTranslation();
+    const {
+        page,
+        group,
+        failed,
+        loading,
+        loadingMore,
+        choose,
+        more,
+        change,
+        reload,
+    } = useContentPage<ContentRow, ContentPage>({
+        url: (query) => productItems.url(slug, { query }),
+        initial: contents,
+    });
     const [chosen, setChosen] = useState<Set<string>>(new Set());
     const [previewing, setPreviewing] = useState<string | null>(null);
     const [, copy] = useClipboard();
-    const rows = page?.data ?? [];
-    const zip = useArchive(slug, ({ group: only, ids }) => {
-        rows.filter(
+    const rows = page.data;
+    const zip = useArchive(slug, (what) => {
+        const fresh = rows.filter(
             (row) =>
                 row.is_new &&
                 row.kind !== 'link' &&
-                (ids?.includes(row.id) ?? (only ?? row.group) === row.group),
-        ).forEach((row) => change(row.id, { is_new: false }));
-        onArchived?.();
+                (what.ids?.includes(row.id) ??
+                    ((what.release ?? row.release) === row.release &&
+                        (what.group ?? row.group) === row.group)),
+        );
+        fresh.forEach((row) => change(row.id, { is_new: false }));
+        libraryChanged();
+        onSeen(fresh.length);
     });
+
+    // A notification leads to its release, wherever it stands on the page.
+    useEffect(() => {
+        if (release !== null) {
+            document
+                .getElementById(`release-${release}`)
+                ?.scrollIntoView({ block: 'start' });
+        }
+    }, [release]);
 
     const savable = rows.filter((row) => row.kind !== 'link');
     const allChosen =
@@ -90,7 +119,8 @@ export default function PartnerCollection({
     const used = (id: string, tell = true) => {
         if (rows.find((row) => row.id === id)?.is_new) {
             change(id, { is_new: false });
-            onSeen?.();
+            libraryChanged();
+            onSeen(1);
         }
 
         if (tell) {
@@ -144,31 +174,33 @@ export default function PartnerCollection({
     const isFile = (kind: string) => !['', 'links'].includes(kind);
 
     return (
-        <div data-test="content-collection">
-            <ContentItemsBar
-                count={chosen.size}
-                all={allChosen}
-                onAll={
-                    savable.length === 0
-                        ? undefined
-                        : () =>
-                              setChosen(
-                                  allChosen
-                                      ? new Set()
-                                      : new Set(savable.map((row) => row.id)),
-                              )
-                }
-                onClear={
-                    <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setChosen(new Set())}
-                    >
-                        {t('content_library.clear_selection')}
-                    </Button>
-                }
-                tabs={
-                    page !== null && (
+        <div className="space-y-4" data-test="content-collection">
+            <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+                <ContentItemsBar
+                    count={chosen.size}
+                    all={allChosen}
+                    onAll={
+                        savable.length === 0
+                            ? undefined
+                            : () =>
+                                  setChosen(
+                                      allChosen
+                                          ? new Set()
+                                          : new Set(
+                                                savable.map((row) => row.id),
+                                            ),
+                                  )
+                    }
+                    onClear={
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setChosen(new Set())}
+                        >
+                            {t('content_library.clear_selection')}
+                        </Button>
+                    }
+                    tabs={
                         <GroupTabs
                             counts={page.counts}
                             group={group}
@@ -177,95 +209,153 @@ export default function PartnerCollection({
                                 choose(next);
                             }}
                         />
-                    )
-                }
-                actions={
-                    <Button size="sm" disabled={zip.busy} onClick={saveChosen}>
-                        <Download aria-hidden="true" />
-                        {t('content_library.partner.download_selected')}
-                    </Button>
-                }
-                aside={
-                    savable.length > 0 && (
+                    }
+                    actions={
                         <Button
                             size="sm"
-                            className="max-sm:w-full"
                             disabled={zip.busy}
-                            onClick={() =>
-                                void zip.ask(isFile(group) ? { group } : {})
-                            }
+                            onClick={saveChosen}
                         >
                             <Download aria-hidden="true" />
-                            {isFile(group)
-                                ? t('content_library.partner.download_group', {
-                                      group: t(
-                                          `content_library.groups.${group}`,
-                                      ).toLowerCase(),
-                                  })
-                                : t('content_library.partner.download_all')}
+                            {t('content_library.partner.download_selected')}
                         </Button>
-                    )
-                }
-            />
+                    }
+                    aside={
+                        savable.length > 0 && (
+                            <Button
+                                size="sm"
+                                className="max-sm:w-full"
+                                disabled={zip.busy}
+                                onClick={() =>
+                                    void zip.ask(isFile(group) ? { group } : {})
+                                }
+                            >
+                                <Download aria-hidden="true" />
+                                {isFile(group)
+                                    ? t(
+                                          'content_library.partner.download_group',
+                                          {
+                                              group: t(
+                                                  `content_library.groups.${group}`,
+                                              ).toLowerCase(),
+                                          },
+                                      )
+                                    : t('content_library.partner.download_all')}
+                            </Button>
+                        )
+                    }
+                />
 
-            <ArchiveLine zip={zip} />
+                <ArchiveLine zip={zip} />
+            </div>
 
-            {page === null ? (
-                failed ? (
-                    <RowsFailed onRetry={() => void reload()} />
-                ) : (
-                    <RowsLoading />
-                )
-            ) : rows.length === 0 ? (
-                <p className="text-muted-foreground border-t px-4 py-6 text-center text-sm">
-                    {t('content_library.none_of_type')}
-                </p>
+            {failed ? (
+                <RowsFailed onRetry={() => void reload()} />
             ) : (
-                <ul className="divide-y border-t">
-                    {rows.map((row) => (
-                        <ContentItemRow
-                            key={row.id}
-                            row={row}
-                            selected={chosen.has(row.id)}
-                            selectable={row.kind !== 'link'}
-                            onSelect={() => toggle(row.id)}
-                            onPreview={() => setPreviewing(row.id)}
-                            marked={release === row.release}
-                            badge={
-                                row.is_new && (
-                                    <StatusPill
-                                        tone="info"
-                                        label={t('content_library.new')}
-                                    />
-                                )
-                            }
-                        >
-                            <div className="flex shrink-0 justify-end gap-1 max-sm:w-full max-sm:*:h-9 max-sm:*:flex-1 sm:w-60">
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => setPreviewing(row.id)}
-                                >
-                                    <Eye aria-hidden="true" />
-                                    {t('content_library.actions.preview')}
-                                </Button>
-                                <RowAction
-                                    row={row}
-                                    onSave={() => save(row.id)}
-                                    onCopy={() => void copyText(row)}
-                                    onOpen={() => used(row.id)}
-                                />
-                            </div>
-                        </ContentItemRow>
-                    ))}
-                </ul>
-            )}
+                <div
+                    aria-busy={loading}
+                    className={cn(
+                        'space-y-4 transition-opacity',
+                        loading && 'opacity-60',
+                    )}
+                >
+                    {byRelease(rows).map(([id, items]) => {
+                        const info = page.releases[id];
 
-            {page !== null && failed && (
-                <RowsFailed onRetry={() => void more()} />
-            )}
-            {page?.next != null && !failed && (
-                <LoadMore busy={loadingMore} onClick={() => void more()} />
+                        return (
+                            <ReleaseCard
+                                key={id}
+                                id={id}
+                                marked={id === release}
+                                name={
+                                    info.title ??
+                                    t('content_library.release_name', {
+                                        number: serialOf(info.number),
+                                    })
+                                }
+                                when={momentLabel(info.at, locale)}
+                                about={info.contents}
+                                badges={
+                                    info.latest && (
+                                        <StatusPill
+                                            tone="success"
+                                            label={t('content_library.latest')}
+                                        />
+                                    )
+                                }
+                                actions={
+                                    items.some(
+                                        (row) => row.kind !== 'link',
+                                    ) && (
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            disabled={zip.busy}
+                                            onClick={() =>
+                                                void zip.ask({ release: id })
+                                            }
+                                        >
+                                            <Download aria-hidden="true" />
+                                            {t(
+                                                'content_library.partner.download_release',
+                                            )}
+                                        </Button>
+                                    )
+                                }
+                            >
+                                {items.map((row) => (
+                                    <ContentItemRow
+                                        key={row.id}
+                                        row={row}
+                                        selected={chosen.has(row.id)}
+                                        selectable={row.kind !== 'link'}
+                                        onSelect={() => toggle(row.id)}
+                                        onPreview={() => setPreviewing(row.id)}
+                                        badge={
+                                            row.is_new && (
+                                                <StatusPill
+                                                    tone="info"
+                                                    label={t(
+                                                        'content_library.new',
+                                                    )}
+                                                />
+                                            )
+                                        }
+                                    >
+                                        <div className="flex shrink-0 justify-end gap-1 max-sm:w-full max-sm:*:h-9 max-sm:*:flex-1 sm:w-60">
+                                            <Button
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    setPreviewing(row.id)
+                                                }
+                                            >
+                                                <Eye aria-hidden="true" />
+                                                {t(
+                                                    'content_library.actions.preview',
+                                                )}
+                                            </Button>
+                                            <RowAction
+                                                row={row}
+                                                onSave={() => save(row.id)}
+                                                onCopy={() =>
+                                                    void copyText(row)
+                                                }
+                                                onOpen={() => used(row.id)}
+                                            />
+                                        </div>
+                                    </ContentItemRow>
+                                ))}
+                            </ReleaseCard>
+                        );
+                    })}
+                    {page.next !== null && (
+                        <LoadMore
+                            busy={loadingMore}
+                            onClick={() => void more()}
+                        />
+                    )}
+                </div>
             )}
 
             <ContentPreviewDialog
@@ -344,14 +434,11 @@ function RowAction({
 }
 
 /** A ZIP asked for: followed until it is ready, then saved without being asked again. */
-function useArchive(
-    slug: string,
-    onSaving: (what: { group?: string; ids?: string[] }) => void,
-) {
+function useArchive(slug: string, onSaving: (what: Wanted) => void) {
     const { t } = useTranslation();
     const [state, setState] = useState<ContentArchive | null>(null);
     const [asking, setAsking] = useState(false);
-    const last = useRef<{ group?: string; ids?: string[] }>({});
+    const last = useRef<Wanted>({});
     const underway =
         state?.status === 'pending' || state?.status === 'preparing';
 
@@ -399,7 +486,7 @@ function useArchive(
         };
     }, [state, underway]);
 
-    const ask = async (what: { group?: string; ids?: string[] }) => {
+    const ask = async (what: Wanted) => {
         last.current = what;
         setAsking(true);
 

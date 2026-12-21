@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'release_name' => 'রিলিজ :number',
+    'latest' => 'সর্বশেষ',
     'and_more_products' => ':product ও আরও :countটি পণ্য',
     'title' => 'কনটেন্ট লাইব্রেরি',
     'description' => 'পণ্যের ভিডিও, পোস্টার, ছবি ও মার্কেটিং কনটেন্ট পরিচালনা করুন।',
@@ -74,8 +76,6 @@ return [
     'today' => 'আজ',
     'yesterday' => 'গতকাল',
     'updated' => ':when হালনাগাদ',
-    'expand' => ':name এর কনটেন্ট দেখুন',
-    'collapse' => ':name এর কনটেন্ট লুকান',
     'load_more' => 'আরও দেখুন',
     'load_failed' => 'লোড করা যায়নি।',
     'try_again' => 'আবার চেষ্টা করুন',
@@ -114,6 +114,10 @@ return [
         'downloads' => 'ডাউনলোড',
     ],
     'admin' => [
+        'draft_release' => 'ড্রাফট',
+        'scheduled_release' => 'নির্ধারিত রিলিজ',
+        'unpublished_release' => 'নামানো রিলিজ',
+        'published_release' => 'প্রকাশিত রিলিজ',
         'upload' => 'কনটেন্ট আপলোড',
         'add' => 'কনটেন্ট যোগ করুন',
         'empty' => 'এখনো কোনো কনটেন্ট আপলোড হয়নি',
@@ -130,7 +134,6 @@ return [
         'publish' => 'প্রকাশ করুন',
         'unpublish' => 'নামিয়ে নিন',
         'delete' => 'মুছুন',
-        'history' => 'রিলিজের ইতিহাস',
         'statistics' => 'ডাউনলোডের হিসাব',
         'edit_release' => 'রিলিজ সম্পাদনা',
         'delete_confirm' => '{1} ":name" মুছবেন? পার্টনাররা সঙ্গে সঙ্গে এটি আর দেখবেন না, আর এর নম্বর আবার ব্যবহার হবে না।|[2,*] এই :countটি আইটেম মুছবেন? পার্টনাররা সঙ্গে সঙ্গে এগুলো আর দেখবেন না, আর নম্বরগুলো আবার ব্যবহার হবে না।',
@@ -142,7 +145,6 @@ return [
         'by' => ':name',
         'goes_out' => ':when প্রকাশ হবে',
         'notified' => 'পার্টনারদের জানানো হয়েছে',
-        'no_releases' => 'এখনো কোনো রিলিজ নেই।',
         'no_downloads' => 'এখনো কিছু ডাউনলোড হয়নি।',
         'stat_downloads' => 'ডাউনলোড',
         'stat_partners' => 'পার্টনার',
@@ -211,6 +213,9 @@ return [
         'need_product' => 'একটি পণ্য বেছে নিন।',
     ],
     'partner' => [
+        'download_release' => 'রিলিজ ডাউনলোড',
+        'view_product' => 'পণ্য দেখুন',
+        'on_product' => 'প্রিভিউ ও ডাউনলোডের জন্য :countটি আইটেম আছে।',
         'description' => 'আপনার পণ্যের মার্কেটিং কনটেন্ট খুঁজুন ও ডাউনলোড করুন।',
         'search' => 'পণ্যের নাম বা BPC দিয়ে খুঁজুন',
         'empty' => 'এখনো কোনো কনটেন্ট নেই',
@@ -219,7 +224,7 @@ return [
         'download_all' => 'সব ডাউনলোড',
         'download_group' => 'সব :group ডাউনলোড',
         'download_selected' => 'বাছাইগুলো ডাউনলোড',
-        'open_library' => 'কনটেন্ট লাইব্রেরি খুলুন',
+        'open_library' => 'কনটেন্ট দেখুন',
     ],
     'preview' => [
         'previous' => 'আগেরটি',

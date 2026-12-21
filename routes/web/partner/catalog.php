@@ -64,7 +64,7 @@ Route::get('allocated-stock', [AllocatedStockController::class, 'index'])
 
 /*
  * The Partner's Content Library (D90, D92): the Products that have content, each
- * opened in place, and saving it, one item or a ZIP. Limits of its own, so many
+ * on a page of its own, and saving it, one item or a ZIP. Limits of its own, so many
  * downloads in a row never use up the ones other screens share.
  */
 Route::prefix('content-library')->name('content-library.')->group(function () {
@@ -87,6 +87,6 @@ Route::prefix('content-library')->name('content-library.')->group(function () {
         ->middleware('throttle:20,1,content-archives')
         ->name('products.archives.store');
 
-    // The address one Product's content had before D92.
+    // One Product's content, release by release; last, because any word fits here.
     Route::get('{product}', [PartnerContentLibraryController::class, 'show'])->name('show');
 });

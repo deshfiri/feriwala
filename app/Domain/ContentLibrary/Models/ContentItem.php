@@ -121,7 +121,7 @@ class ContentItem extends Model
 
     /**
      * Within one moment of publishing: the newer release first, then type by type
-     * with the highest number first. A release of before D92 keeps the order it was
+     * in the order of their numbers. A release of before D92 keeps the order it was
      * written in, where a text may explain the picture after it.
      *
      * @param  Builder<self>  $query
@@ -131,7 +131,7 @@ class ContentItem extends Model
         $query->orderByDesc('content_release_id')
             ->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM content_releases r WHERE r.id = content_items.content_release_id AND r.legacy_id IS NOT NULL) THEN sort_order END')
             ->orderByRaw('array_position(?::text[], type::text)', ['{'.implode(',', array_column(ContentType::cases(), 'value')).'}'])
-            ->orderByRaw('serial desc nulls last')
+            ->orderByRaw('serial asc nulls last')
             ->orderBy('sort_order')
             ->orderBy('id');
     }
