@@ -27,6 +27,7 @@ use App\Listeners\ReleasePartnerReceivablesOnWalletCredit;
 use App\Listeners\SecureAccountAfterPasswordReset;
 use App\Notifications\Queue\SendQueuedNotificationWithRetries;
 use App\Support\Errors\ErrorReference;
+use App\Support\Mail\OneWaitSmtpTransport;
 use App\Support\Mail\PacedTransport;
 use App\Support\Security\PasswordPolicy;
 use Carbon\CarbonImmutable;
@@ -137,11 +138,12 @@ class AppServiceProvider extends ServiceProvider
         /*
          * Every SMTP server is sent to no faster than it accepts (2026-12-18):
          * MAIL_PER_SECOND each second, counted per server account across all
-         * workers, waiting and trying again when it still says "too many".
+         * workers, waiting and trying again when it still says "too many". One
+         * that goes silent is waited for once (OneWaitSmtpTransport).
          */
         $this->callAfterResolving('mail.manager', function (MailManager $manager): void {
             $manager->extend('smtp', fn (array $config): TransportInterface => new PacedTransport(
-                (fn (array $config) => $this->createSmtpTransport($config))->call($manager, $config),
+                OneWaitSmtpTransport::from((fn (array $config) => $this->createSmtpTransport($config))->call($manager, $config)),
                 app(RateLimiter::class),
                 sha1(($config['url'] ?? '').'|'.($config['host'] ?? '').'|'.($config['username'] ?? '')),
                 (int) config('mail.per_second', 2),

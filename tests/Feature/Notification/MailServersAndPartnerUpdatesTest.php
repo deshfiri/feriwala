@@ -68,8 +68,8 @@ describe('two mail servers', function () {
             ->and(config('mail.mailers.smtp.host'))->toBe('smtp.platform.test')
             ->and(config('mail.mailers.storefront.host'))->toBe('smtp.shops.test')
             // Neither may wait for a silent server as long as the queue worker does.
-            ->and(config('mail.mailers.smtp.timeout'))->toBe(15)
-            ->and(config('mail.mailers.storefront.timeout'))->toBe(15)
+            ->and(config('mail.mailers.smtp.timeout'))->toBe(45)
+            ->and(config('mail.mailers.storefront.timeout'))->toBe(45)
             ->and(MailSettings::storefrontFromAddress())->toBe('orders@shops.test');
 
         $this->actingAs($this->admin)->get(route('admin.sms.index'))
