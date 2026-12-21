@@ -5,7 +5,7 @@ namespace App\Domain\Order\Enums;
 use App\Support\StateMachine\TransitionableState;
 
 /**
- * Where an order a shopper began and did not place stands with the shop (D98).
+ * Where an order a shopper began and did not place stands with the shop (D99).
  */
 enum UnfinishedOrderStatus: string implements TransitionableState
 {

@@ -3,6 +3,7 @@ import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Admin/BillingController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -256,10 +257,9 @@ export default function Billing({
                                                     'billing.fees.effective_from',
                                                 )}
                                             </Label>
-                                            <Input
+                                            <DateField
                                                 id="fee-from"
                                                 name="effective_from"
-                                                type="date"
                                                 required
                                             />
                                             <InputError
@@ -273,10 +273,9 @@ export default function Billing({
                                                     'billing.fees.effective_until',
                                                 )}
                                             </Label>
-                                            <Input
+                                            <DateField
                                                 id="fee-until"
                                                 name="effective_until"
-                                                type="date"
                                             />
                                             <p className="text-muted-foreground text-xs">
                                                 {t(

@@ -244,7 +244,7 @@ class PlaceWebsiteOrder
             $this->askForConfirmation($order, $submission);
         }
 
-        // Never a reason for a placed order to fail (D98).
+        // Never a reason for a placed order to fail (D99).
         rescue(fn () => $this->unfinished->handle($order));
 
         return $order;

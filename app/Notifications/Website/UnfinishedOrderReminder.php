@@ -11,7 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
 /**
- * A shop's word to somebody who left its checkout without ordering (D98): the
+ * A shop's word to somebody who left its checkout without ordering (D99): the
  * link that opens their basket again. By SMS only, charged to the shop's owner.
  */
 class UnfinishedOrderReminder extends Notification implements ShouldQueue

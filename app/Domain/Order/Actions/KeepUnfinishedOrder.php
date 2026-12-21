@@ -13,7 +13,7 @@ use App\Support\Localization\MobileNumber;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Keep what a shopper has typed at the checkout so far (D98), as the storefront
+ * Keep what a shopper has typed at the checkout so far (D99), as the storefront
  * passes it on. The same basket again is the same row, with what is new filled
  * in: a name typed earlier is never lost to an empty box later.
  *

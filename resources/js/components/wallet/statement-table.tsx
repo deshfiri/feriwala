@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { Receipt } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
@@ -15,9 +16,6 @@ import type {
 } from '@/types/wallet';
 
 const selectClass =
-    'border-input bg-background focus-visible:ring-ring rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
-
-const dateClass =
     'border-input bg-background focus-visible:ring-ring rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
@@ -278,14 +276,11 @@ export default function WalletStatementTable({
                         <span className="text-muted-foreground md:hidden">
                             {t('wallet.statement.from')}
                         </span>
-                        <input
-                            type="date"
+                        <DateField
                             aria-label={t('wallet.statement.from')}
-                            className={dateClass}
+                            className="w-full sm:w-40"
                             value={filters.from}
-                            onChange={(event) =>
-                                filter('from', event.target.value)
-                            }
+                            onChange={(value) => filter('from', value)}
                         />
                     </label>
 
@@ -293,14 +288,11 @@ export default function WalletStatementTable({
                         <span className="text-muted-foreground md:hidden">
                             {t('wallet.statement.to')}
                         </span>
-                        <input
-                            type="date"
+                        <DateField
                             aria-label={t('wallet.statement.to')}
-                            className={dateClass}
+                            className="w-full sm:w-40"
                             value={filters.to}
-                            onChange={(event) =>
-                                filter('to', event.target.value)
-                            }
+                            onChange={(value) => filter('to', value)}
                         />
                     </label>
                 </>

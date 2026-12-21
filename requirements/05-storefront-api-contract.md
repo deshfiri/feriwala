@@ -639,7 +639,7 @@ carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`
 `too_large`. More reasons may be added. `GET /site` says in `checkout.coupons` whether to show a coupon
 box at all; it never lists the codes.
 
-### 6.0.2 What a shopper typed and has not sent (additive, D98)
+### 6.0.2 What a shopper typed and has not sent (additive, D99)
 
 ```
 POST /checkout/unfinished          scope: orders:write   no Idempotency-Key

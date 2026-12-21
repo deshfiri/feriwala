@@ -25,7 +25,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Orders shoppers began at the partner's storefronts and did not place (D98), to
+ * Orders shoppers began at the partner's storefronts and did not place (D99), to
  * call, write to, or take the order for. Self-scoped: only of the websites of
  * this account that this person may run.
  */

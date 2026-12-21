@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Orders shoppers began at a storefront's checkout and did not place (D98), for
+ * Orders shoppers began at a storefront's checkout and did not place (D99), for
  * the shop to follow up, and each shop's two choices about them.
  *
  * Personal details, kept for a short time: a row is deleted with its order when

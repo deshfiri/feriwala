@@ -4,7 +4,7 @@ namespace App\Domain\Order\Actions;
 
 use App\Domain\Order\Models\UnfinishedOrder;
 
-/** Deletes what was kept of a shopper 30 days after they were last there (D98). */
+/** Deletes what was kept of a shopper 30 days after they were last there (D99). */
 class ForgetUnfinishedOrders
 {
     public function handle(): int

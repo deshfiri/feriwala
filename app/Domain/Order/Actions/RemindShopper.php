@@ -16,7 +16,7 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * One SMS to a shopper who left without ordering (D98), with the link that opens
+ * One SMS to a shopper who left without ordering (D99), with the link that opens
  * their basket again. Charged to the shop's owner like its other SMS (D42).
  *
  * Sent when the shop presses the button, or by itself once where the shop

@@ -403,8 +403,7 @@ function menu(
         href: adminUrl(id, place),
     });
 
-    // Staff: the shop, its dates, its store and its history in one group.
-    // Those who may only look see only what they can open.
+    // Staff who may only look see only what they can open: the status.
     if (admin && !canManage) {
         return [{ key: 'shop_admin', items: [staff('history', Activity)] }];
     }
@@ -413,14 +412,13 @@ function menu(
         return [
             {
                 key: 'shop_admin',
-                // Two parts (owner, 2026-12-19): the Banij Link, then the status.
+                // One part: the status is on the Banij Link (owner, 2026-12-21).
                 items: [
                     {
                         place: 'integration',
                         icon: Link2,
                         href: adminIntegration.url(id),
                     },
-                    staff('history', Activity),
                 ],
             },
             {

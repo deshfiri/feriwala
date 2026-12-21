@@ -19,7 +19,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * The orders shoppers left unfinished, for the shop's own people (D98): only of
+ * The orders shoppers left unfinished, for the shop's own people (D99): only of
  * the websites this person may run, and only once the shopper has left.
  */
 class UnfinishedOrderIndex

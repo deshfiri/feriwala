@@ -90,7 +90,7 @@ type Line = {
 };
 
 type Prefill = {
-    /** The order being repeated; null for one a shopper left unfinished (D98). */
+    /** The order being repeated; null for one a shopper left unfinished (D99). */
     from_reference: string | null;
     storefront: string;
     customer_name: string;

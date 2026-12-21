@@ -17,6 +17,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
+import DateField from '@/components/forms/date-field';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -555,13 +556,10 @@ function DocumentReview({
                             <span className="font-medium">
                                 {t('supplier.documents.expires_on')}
                             </span>
-                            <Input
-                                type="date"
+                            <DateField
                                 min={tomorrow}
                                 value={expiresOn}
-                                onChange={(event) =>
-                                    setExpiresOn(event.target.value)
-                                }
+                                onChange={(value) => setExpiresOn(value)}
                             />
                         </label>
                         <label className="grid gap-1 text-xs">

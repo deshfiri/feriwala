@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * What a shopper has typed at the checkout and not sent yet (D98, contract
+ * What a shopper has typed at the checkout and not sent yet (D99, contract
  * §6.0.2). A storefront passes it on as it is typed, once there is a mobile
  * number, and only while `site.checkout.unfinished_orders` says the shop wants
  * it. It is not an order: it reserves nothing and promises nothing.

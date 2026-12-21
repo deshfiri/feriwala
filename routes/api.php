@@ -109,7 +109,7 @@ Route::prefix('storefront/v1')
                 ->name('checkout.quote');
 
             /*
-             * What a shopper typed at the checkout and has not sent (D98,
+             * What a shopper typed at the checkout and has not sent (D99,
              * contract §6.0.2). Said again and again as they type, so the same
              * reference is the key, and it spends no budget an order needs.
              */

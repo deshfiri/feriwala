@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 use Throwable;
 
 /**
- * The one SMS that goes by itself (D98), for shops that switched it on: half an
+ * The one SMS that goes by itself (D99), for shops that switched it on: half an
  * hour after a shopper left, in the daytime. One who left at night hears in the
  * morning.
  *

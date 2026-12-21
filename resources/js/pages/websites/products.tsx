@@ -1,5 +1,5 @@
 import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
-import { PackageSearch, Trash2 } from 'lucide-react';
+import { PackageSearch, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
@@ -15,7 +15,6 @@ import WebsiteWorkspace from '@/components/website-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import WebsiteProductPicker from '@/components/website-product-picker';
-import type { ProductCandidate } from '@/components/website-product-picker';
 import WebsiteSelectionDialog from '@/components/website-selection-dialog';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -32,13 +31,10 @@ import type { WebsiteSelection, WebsiteSummary } from '@/types/website';
 type Props = {
     /**
      * Whose screen this is. Platform staff editing a partner's storefront get
-     * the same page on the admin routes, with a search for adding products in
+     * the same page on the admin routes, with a panel for adding products in
      * place of the partner's own catalogue pages.
      */
     scope?: 'partner' | 'admin';
-    /** The picker's search and its matches; only the admin side sends them. */
-    find?: string;
-    candidates?: ProductCandidate[];
     website: WebsiteSummary;
     selections: Paginator<WebsiteSelection>;
     filters: {
@@ -81,8 +77,6 @@ const syncTones: Record<string, 'success' | 'warning' | 'danger'> = {
  */
 export default function WebsiteProducts({
     scope = 'partner',
-    find = '',
-    candidates = [],
     website,
     selections,
     filters,
@@ -105,6 +99,7 @@ export default function WebsiteProducts({
     }
 
     const { setFilter } = useTableQuery({ only: ['selections', 'filters'] });
+    const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<string | null>(null);
     // Looked up by id on every render, so a row that has gone from the page
     // (another page, a filter) takes its dialog with it.
@@ -278,6 +273,18 @@ export default function WebsiteProducts({
         </div>
     );
 
+    const addButton = (
+        <Button
+            type="button"
+            size="sm"
+            onClick={() => setAdding(true)}
+            data-test="add-product"
+        >
+            <Plus aria-hidden="true" />
+            {t('website.products.picker_title')}
+        </Button>
+    );
+
     const columns: Column<WebsiteSelection>[] = [
         {
             key: 'product',
@@ -382,8 +389,10 @@ export default function WebsiteProducts({
                     description={allowance}
                     actions={
                         // The partner's own catalogue pages are theirs; staff
-                        // add products with the search below.
-                        admin ? undefined : (
+                        // add products from a panel.
+                        admin ? (
+                            addButton
+                        ) : (
                             <Button size="sm" asChild>
                                 <Link href={dropshippingCatalogue()}>
                                     {t('website.products.choose')}
@@ -392,16 +401,6 @@ export default function WebsiteProducts({
                         )
                     }
                 />
-
-                {admin && (
-                    <WebsiteProductPicker
-                        find={find}
-                        candidates={candidates}
-                        storeForm={AdminWebsiteProductController.store.form(
-                            website.id,
-                        )}
-                    />
-                )}
 
                 <DataTable
                     columns={columns}
@@ -462,7 +461,9 @@ export default function WebsiteProducts({
                             title={t('website.products.empty')}
                             description={t('website.products.empty_help')}
                             action={
-                                admin ? undefined : (
+                                admin ? (
+                                    addButton
+                                ) : (
                                     <Button asChild>
                                         <Link href={dropshippingCatalogue()}>
                                             {t('website.products.choose')}
@@ -473,6 +474,18 @@ export default function WebsiteProducts({
                         />
                     }
                 />
+
+                {admin && adding && (
+                    <WebsiteProductPicker
+                        searchUrl={AdminWebsiteProductController.available.url(
+                            website.id,
+                        )}
+                        storeUrl={AdminWebsiteProductController.store.url(
+                            website.id,
+                        )}
+                        onClose={() => setAdding(false)}
+                    />
+                )}
 
                 {editingRow && (
                     <WebsiteSelectionDialog

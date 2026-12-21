@@ -139,7 +139,7 @@ describe('what a partner may change', function () {
         }
 
         $this->actingAs($staff)
-            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->assertInertia(fn ($page) => $page
                 ->where('website.logo_url', fn ($url) => str_contains((string) $url, '/storage/websites/'))
                 ->where('website.banner_url', fn ($url) => str_contains((string) $url, '/storage/websites/')));
