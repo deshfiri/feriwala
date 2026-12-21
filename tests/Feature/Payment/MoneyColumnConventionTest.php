@@ -121,6 +121,8 @@ const MONEY_COLUMN_INVENTORY = [
     'supplier_wallets' => ['total', 'platform_credit', 'reserved', 'recovery', 'reserved_platform_credit'],
     'supplier_withdrawals' => ['amount'],
     'suppliers' => ['withdrawal_minimum_override', 'withdrawal_maximum_override'],
+    // What a shopper's basket came to at Banij's price (D99): shown, never charged.
+    'unfinished_orders' => ['goods_total'],
     'user_packages' => ['paid_fee'],
     'wallet_deposit_obligations' => ['required_deposit', 'minimum_balance', 'required_top_up', 'low_balance_threshold', 'critical_balance_threshold'],
     'wallet_transaction_events' => ['amount', 'bucket_before', 'bucket_after', 'total_before', 'total_after'],

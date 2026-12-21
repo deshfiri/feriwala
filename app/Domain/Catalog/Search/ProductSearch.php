@@ -61,7 +61,7 @@ class ProductSearch
 
         $vocabulary = $this->index->vocabulary();
         $groups = $this->index->groups();
-        $words = $this->asSaid(SearchText::typed($typed), $groups, $vocabulary);
+        $words = $this->asSaid(SearchText::typed($this->asCodes($typed, $vocabulary)), $groups, $vocabulary);
 
         return new ProductMatches(array_map(function (string $word) use ($vocabulary, $groups): array {
             $latin = SearchText::latin($word);
@@ -82,6 +82,31 @@ class ProductSearch
 
             return array_slice($found, 0, self::MOST_PER_WORD, true);
         }, $words), $words === [] ? trim($typed) : '');
+    }
+
+    /**
+     * A code typed in one piece is one word where a product's has it: "pc-pan"
+     * out of BPC-PANTS, "ket-red-9" out of a variation's code.
+     *
+     * @param  list<array{string, string, string}>  $vocabulary
+     */
+    protected function asCodes(string $typed, array $vocabulary): string
+    {
+        return (string) preg_replace_callback('/[\p{L}\p{N}]+(?:[-\/._][\p{L}\p{N}]+)+/u', function (array $code) use ($vocabulary): string {
+            $joined = SearchText::latin(SearchText::joined($code[0]));
+
+            if (strlen($joined) < 4) {
+                return $code[0];
+            }
+
+            foreach ($vocabulary as [, $said]) {
+                if (str_contains($said, $joined)) {
+                    return $joined;
+                }
+            }
+
+            return $code[0];
+        }, $typed);
     }
 
     /**

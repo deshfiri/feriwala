@@ -80,7 +80,7 @@ it('finds by brand, category, variation and code, and not by a variation switche
     ProductVariant::create(['product_id' => $product->id, 'sku' => 'KET-RED-9', 'combination_key' => 'ket-red-9', 'is_active' => true]);
     ProductVariant::create(['product_id' => $product->id, 'sku' => 'KET-OLD-7', 'combination_key' => 'ket-old-7', 'is_active' => false]);
 
-    foreach (['walton', 'BPC-4471', 'bpc4471', '4471', 'ket-red-9'] as $typed) {
+    foreach (['walton', 'BPC-4471', 'bpc4471', '4471', 'ket-red-9', 'c-44'] as $typed) {
         expect(searchNames($typed))->toBe(['Kettle'], $typed);
     }
 
