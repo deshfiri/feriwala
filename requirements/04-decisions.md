@@ -3386,6 +3386,14 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Store updates need no two-step code.** Pushing, releasing, carrying on, going back and trying again need a Super Admin whose password or passkey is confirmed; holding back and ending still need neither. Each says what will happen first.
 - **Signed out meanwhile:** signing in again returns to the page the person was on, not to the dashboard. The action itself is not repeated for them, since somebody else may be the one signing in.
 
+## D93 — A store whose hosting Banij cannot connect to is named, with a message for its host (2026-12-21) — **amends D85**
+
+**Approved by the Project Owner on 2026-12-21**, after four shops shown as timing out turned out to be running, on hosting that Banij and the shop could not reach each other through.
+
+- **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
+- **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
+- **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
+
 ## D94 — Maintenance is Banij's to switch, never the partner's (2026-12-21) — **amends §16.4, P5-15 and D88**
 
 **Instructed by the Project Owner on 2026-12-21:** "make the maintenance on of option remove from the partner side it will be totally managed by the admin".
