@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Erp\AllocatedStockController;
 use App\Http\Controllers\Erp\CatalogController as BusinessCatalogController;
+use App\Http\Controllers\Erp\ContentLibraryController as PartnerContentLibraryController;
 use App\Http\Controllers\Erp\MyProductsController;
 use App\Http\Controllers\Erp\MyProductWebsiteController;
 use App\Http\Controllers\Erp\WholesaleOrderController;
@@ -60,3 +61,12 @@ Route::get('catalog/dropshipping/{product}', fn (string $product) => redirect('/
  */
 Route::get('allocated-stock', [AllocatedStockController::class, 'index'])
     ->name('allocated-stock.index');
+
+/*
+ * The Partner's Content Library (D90): the Products that have content, newest
+ * release first, and one Product's releases. Read-only.
+ */
+Route::get('content-library', [PartnerContentLibraryController::class, 'index'])
+    ->name('content-library.index');
+Route::get('content-library/{product}', [PartnerContentLibraryController::class, 'show'])
+    ->name('content-library.show');
