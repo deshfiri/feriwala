@@ -1,0 +1,40 @@
+name: content-library-thumbnails
+
+# Actions → content-library-thumbnails → Run workflow. Waits for approval in the
+# `production` environment, then asks for a small picture for every image of the
+# Content Library that has none (D92), so a list never loads an original. The
+# pictures are made in the background by the `default` queue. Nothing that exists
+# is changed, and it is safe to run again.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  thumbnails:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask for the small pictures
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan content-library thumbnails --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
