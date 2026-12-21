@@ -138,15 +138,12 @@ describe('publishing', function () {
 describe('drafts and schedules', function () {
     it('keeps a draft to staff, unnumbered, until it is published', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()], ['action' => 'draft']))
-            ->assertRedirect(route('admin.content-library.releases.edit', ContentRelease::query()->sole()->public_id));
+            ->assertSessionHasNoErrors()->assertRedirect();
 
         $release = ContentRelease::query()->sole();
         [$first, $second] = $release->items->all();
 
         expect($first->serial)->toBeNull();
-
-        $this->get(route('admin.content-library.releases.edit', $release->public_id))
-            ->assertInertia(fn (Assert $page) => $page->component('admin/content-library/form')->has('release.items', 2));
 
         // The second first, the first left out, and a text added.
         $this->patch(route('admin.content-library.releases.update', $release->public_id), contentRelease([
@@ -160,8 +157,6 @@ describe('drafts and schedules', function () {
         // Never a draft again.
         expect(fn () => $release->transitionTo(ContentStatus::Draft))->toThrow(IllegalStateTransition::class);
 
-        // Out now: its form is closed.
-        $this->get(route('admin.content-library.releases.edit', $release->public_id))->assertNotFound();
         $this->patch(route('admin.content-library.releases.update', $release->public_id), contentRelease([contentFileItem()]))->assertSessionHasErrors('items');
     });
 
@@ -341,13 +336,6 @@ describe('the list', function () {
         $this->getJson(route('admin.content-library.products.releases', $this->product->public_id))
             ->assertJsonCount(2, 'data')->assertJsonPath('data.0.status', 'draft')->assertJsonPath('data.1.contents', '1 video and 1 poster');
         $this->getJson(route('admin.content-library.products.statistics', $this->product->public_id))->assertOk()->assertJsonCount(2, 'items');
-    });
-
-    it('finds products to upload for, with the last number of each type', function () {
-        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()]));
-
-        $this->getJson(route('admin.content-library.products', ['q' => 'sewing']))
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.existing', 2)->assertJsonPath('data.0.last.product_video', 2);
     });
 });
 

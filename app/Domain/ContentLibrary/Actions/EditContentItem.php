@@ -8,6 +8,7 @@ use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Enums\ContentType;
 use App\Domain\ContentLibrary\Jobs\MakeContentThumbnail;
 use App\Domain\ContentLibrary\Models\ContentItem;
+use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
 use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
@@ -104,8 +105,15 @@ class EditContentItem
 
     protected function lock(ContentItem $item): ContentItem
     {
-        /** @var ContentItem */
-        return ContentItem::query()->with('file')->lockForUpdate()->findOrFail($item->id);
+        /** @var ContentItem $locked */
+        $locked = ContentItem::query()->with(['file', 'release'])->lockForUpdate()->findOrFail($item->id);
+
+        // The form holds it too, and would put back what was there.
+        if ($locked->release->source !== ContentRelease::SOURCE_UPLOAD) {
+            throw new InvalidArgumentException((string) __('content_library.errors.edit_in_form'));
+        }
+
+        return $locked;
     }
 
     /**

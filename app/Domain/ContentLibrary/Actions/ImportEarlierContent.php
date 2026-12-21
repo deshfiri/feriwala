@@ -224,7 +224,7 @@ class ImportEarlierContent
      * @param  Collection<string, StoredFile>  $files
      * @return array<string, mixed>|null
      */
-    protected function itemOf(array $block, Collection $files): ?array
+    public function itemOf(array $block, Collection $files): ?array
     {
         if (filled($block['file_id'] ?? null)) {
             $file = $files->get((string) $block['file_id']);

@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read Product $product
  * @property-read User|null $creator
  * @property-read Collection<int, ContentItem> $items
+ * @property-read ContentLibraryItem|null $libraryItem
  */
 class ContentRelease extends Model
 {
@@ -48,10 +49,10 @@ class ContentRelease extends Model
     use HasStateMachine;
     use SoftDeletes;
 
-    /** Put together in the upload form. */
+    /** Put together file by file. */
     public const SOURCE_UPLOAD = 'upload';
 
-    /** Copied from a Content Library item of before D92. */
+    /** Written in the content form, or copied from a Content Library item of before D92. */
     public const SOURCE_LIBRARY = 'library';
 
     /** An update published on the Product's own page. */
@@ -90,6 +91,23 @@ class ContentRelease extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * What the content form saved, when this is a release of it: asked for only
+     * where `source` is {@see SOURCE_LIBRARY}.
+     *
+     * @return BelongsTo<ContentLibraryItem, $this>
+     */
+    public function libraryItem(): BelongsTo
+    {
+        return $this->belongsTo(ContentLibraryItem::class, 'legacy_id');
+    }
+
+    /** The form this release is edited in, or null when it is edited item by item. */
+    public function form(): ?string
+    {
+        return $this->source === self::SOURCE_LIBRARY ? $this->libraryItem?->public_id : null;
     }
 
     /**

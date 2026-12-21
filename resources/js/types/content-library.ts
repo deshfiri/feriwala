@@ -89,6 +89,8 @@ export type AdminContentRow = ContentRow & {
     review: string | null;
     downloads: number;
     original_name: string | null;
+    /** The form it is edited in, when it was written there. */
+    form: string | null;
     scheduled_at: string | null;
 };
 
@@ -116,7 +118,7 @@ export type ContentReleaseRow = {
     notes: string | null;
     internal_notes: string | null;
     notified: boolean;
-    editable: boolean;
+    form: string | null;
 };
 
 export type ContentAbilities = {
@@ -128,20 +130,62 @@ export type ContentAbilities = {
 /** The types an item can be, by what it is. */
 export type ContentTypes = Record<ContentKind, string[]>;
 
-/** A product as the upload form shows it. */
-export type UploadProduct = {
-    id: string;
-    name: string;
-    bpc: string;
-    image: string | null;
-    existing: number;
-    /** The last number given for each type. */
-    last: Record<string, number>;
-};
+/** A block as the content form holds it and the server stores it. */
+export type EditorBlock =
+    | { key: string; type: 'text'; text: string }
+    | {
+          key: string;
+          type: 'image';
+          file_id: string;
+          thumbnail_id: string | null;
+          url: string;
+          alt: string;
+          caption: string;
+      }
+    | {
+          key: string;
+          type: 'video';
+          /** Either an uploaded file (file_id and url) or a link. */
+          file_id: string;
+          thumbnail_id: string | null;
+          url: string;
+          source: 'upload' | 'link';
+          caption: string;
+      }
+    | {
+          key: string;
+          type: 'link';
+          url: string;
+          label: string;
+          description: string;
+      };
 
-export type UploadLimits = {
-    accepts: string[];
-    max_bytes: number;
+/** A block as the form's Preview renders it. */
+export type PresentedBlock =
+    | { type: 'text'; text: string }
+    | {
+          type: 'image';
+          url: string;
+          alt: string | null;
+          caption: string | null;
+      }
+    | {
+          type: 'video';
+          url: string;
+          embed_url?: string | null;
+          mime_type: string | null;
+          caption: string | null;
+      }
+    | {
+          type: 'link';
+          url: string;
+          label: string;
+          description: string | null;
+      };
+
+export type LibraryLimits = {
+    image_types: string[];
+    video_types: string[];
     /** From this size a file goes up in parts. */
     parts_from_bytes: number;
 };
