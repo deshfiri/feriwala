@@ -112,6 +112,18 @@ describe('when they order after all', function () {
         expect(UnfinishedOrder::query()->count())->toBe(0);
     });
 
+    it('does not take what arrives a moment after the order for a new unfinished one', function () {
+        unfinishedSay();
+        partnerCheckoutPlace('online', mobile: '+8801712345678');
+
+        unfinishedSay()->assertOk()->assertJsonPath('data.kept', false);
+        expect(UnfinishedOrder::query()->count())->toBe(0);
+
+        // Another basket, later, is one of its own.
+        $this->travel(3)->minutes();
+        unfinishedSay(['reference' => str_repeat('b2', 20)])->assertStatus(202);
+    });
+
     it('shows one the shop had on its list as ordered, with the order', function () {
         $left = unfinishedLeft();
         $order = partnerCheckoutPlace('online', mobile: '+8801712345678');
