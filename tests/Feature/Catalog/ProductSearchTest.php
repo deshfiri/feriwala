@@ -14,7 +14,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-/** D97: one search of products, that forgives how a word is written. */
+/** D98: one search of products, that forgives how a word is written. */
 beforeEach(function () {
     $this->category = Category::create(['name' => 'Things']);
 });

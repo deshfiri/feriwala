@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Finding products by what somebody typed (D97), the one search of every
+ * Finding products by what somebody typed (D98), the one search of every
  * storefront, panel and app.
  *
  * Each word typed is matched with the words products have: the same word or the

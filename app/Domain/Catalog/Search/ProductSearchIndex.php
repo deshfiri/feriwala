@@ -11,7 +11,7 @@ use stdClass;
 use Throwable;
 
 /**
- * The words each product is found by (D97), made from its name, BPCs, brand,
+ * The words each product is found by (D98), made from its name, BPCs, brand,
  * category and variations.
  *
  * Kept in step by looking, not by being told: a product changed since its words

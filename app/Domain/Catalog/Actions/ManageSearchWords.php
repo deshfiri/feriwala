@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Staff's words that mean the same to the product search (D97). A change is what
+ * Staff's words that mean the same to the product search (D98). A change is what
  * the next search reads.
  */
 class ManageSearchWords

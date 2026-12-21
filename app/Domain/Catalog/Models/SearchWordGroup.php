@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Words that find the same products (D97): shoe, juta, জুতা. Staff keep them.
+ * Words that find the same products (D98): shoe, juta, জুতা. Staff keep them.
  *
  * @property int $id
  * @property string $public_id

@@ -44,7 +44,11 @@ const menuLinks = () =>
 describe('the menu around a website’s pages', () => {
     it('gives staff every part of the website, each on the admin side', () => {
         render(
-            <WebsiteWorkspace website={website} scope="admin" current="history">
+            <WebsiteWorkspace
+                website={website}
+                scope="admin"
+                current="integration"
+            >
                 <p>page</p>
             </WebsiteWorkspace>,
         );
@@ -54,13 +58,16 @@ describe('the menu around a website’s pages', () => {
         expect(links).toEqual(
             expect.arrayContaining([
                 '/admin/websites/01WEBSITE/integration',
-                '/admin/websites/01WEBSITE/status-and-history',
                 '/admin/websites/01WEBSITE/products',
                 '/admin/websites/01WEBSITE/coupons',
                 '/admin/websites/01WEBSITE/messages',
                 '/admin/websites/01WEBSITE/marketing',
                 '/admin/websites/01WEBSITE/settings/design',
             ]),
+        );
+        // The status is on the Banij Link (owner, 2026-12-21).
+        expect(links).not.toContain(
+            '/admin/websites/01WEBSITE/status-and-history',
         );
         expect(links.every((href) => href?.startsWith('/admin/'))).toBe(true);
         expect(

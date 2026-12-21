@@ -10,9 +10,9 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Catalog\Search\ProductSearch;
-use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Erp\WebsiteProductController as PartnerWebsiteProductController;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
@@ -23,7 +23,7 @@ use Illuminate\Http\Request;
  * price is still held to the bounds an administrator set, and the publish limit
  * still counts — plus one thing the partner has no need of here: a way to find a
  * product to add. A partner picks from the catalogue's own pages; staff have no
- * such page for someone else's shop, so the products page carries a search.
+ * such page for someone else's shop, so the products page has a panel.
  * It offers only what the partner could have chosen themselves
  * ({@see ProductEligibility} and {@see PurchasedProducts}), so
  * staff cannot sell a partner something the partner is not entitled to.
@@ -32,32 +32,27 @@ class WebsiteProductController extends PartnerWebsiteProductController
 {
     use ResolvesWebsiteForStaff;
 
-    /** How many matches the picker lists. */
-    protected const CANDIDATES = 10;
+    /** How many products the panel lists at a time. */
+    protected const PER_PAGE = 20;
 
     /**
-     * @return array<string, mixed>
-     */
-    protected function extraIndexProps(Request $request, Website $website): array
-    {
-        $term = mb_substr(trim($request->string('find')->toString()), 0, 100);
-
-        return [
-            'find' => $term,
-            'candidates' => mb_strlen($term) < 2 ? [] : $this->candidates($website, $term),
-        ];
-    }
-
-    /**
-     * Eligible catalogue products matching the search, each marked when this
-     * storefront already sells it.
+     * The products the partner could choose, for the panel: those not on this
+     * storefront yet first, then by name, narrowed as the catalogue's search is.
      *
-     * @return list<array{id: string, name: string, sku: string|null, image: string|null, selected: bool}>
+     * `added` names what the panel has added since it opened. Those keep the
+     * place they had, or every one added would move the list up and the next
+     * page would miss a product.
      */
-    protected function candidates(Website $website, string $term): array
+    public function available(Request $request, string $website): JsonResponse
     {
+        $record = $this->websiteFor($request, $website);
+
+        $term = mb_substr(trim($request->string('q')->toString()), 0, 100);
+        $page = max(1, $request->integer('page', 1));
+        $added = array_values(array_filter($request->array('added'), is_string(...)));
+
         $selected = WebsiteProduct::query()
-            ->where('website_id', $website->id)
+            ->where('website_id', $record->id)
             ->pluck('product_id')
             ->all();
 
@@ -65,32 +60,41 @@ class WebsiteProductController extends PartnerWebsiteProductController
 
         // What the partner may sell: eligible in the channel, and — unless the
         // account sells straight from the catalogue — bought. The same two
-        // questions the add step asks, so every match here can be added.
+        // questions the add step asks, so every product here can be added.
         $sellable = app(PurchasedProducts::class)->onlySellable(
-            $this->eligibility->query($website->businessAccount, SalesChannel::Dropshipping),
-            $website->businessAccount,
+            $this->eligibility->query($record->businessAccount, SalesChannel::Dropshipping),
+            $record->businessAccount,
         );
 
-        $matches = app(ProductSearch::class)->apply($sellable, $term)
+        // Those not on the website yet first, then the best match.
+        $products = app(ProductSearch::class)->apply(
+            $sellable->orderByRaw(
+                'exists (select 1 from website_products where website_products.product_id = products.id and website_products.website_id = ?)'
+                    .($added === [] ? '' : ' and products.public_id not in ('.implode(', ', array_fill(0, count($added), '?')).')'),
+                [$record->id, ...$added],
+            ),
+            $term,
+        )
             ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
             ->orderBy('name')
-            ->limit(self::CANDIDATES)
+            ->orderBy('id')
+            ->offset(($page - 1) * self::PER_PAGE)
+            ->limit(self::PER_PAGE + 1)
             ->get();
 
-        $candidates = [];
+        return response()->json([
+            'data' => $products->take(self::PER_PAGE)->map(function (Product $product) use ($media, $selected) {
+                $image = $product->media->first();
 
-        foreach ($matches as $product) {
-            $image = $product->media->first();
-
-            $candidates[] = [
-                'id' => $product->public_id,
-                'name' => $product->name,
-                'sku' => $product->sku,
-                'image' => $image === null ? null : $media->url($image->path),
-                'selected' => in_array($product->id, $selected, true),
-            ];
-        }
-
-        return $candidates;
+                return [
+                    'id' => $product->public_id,
+                    'name' => $product->name,
+                    'sku' => $product->sku,
+                    'image' => $image === null ? null : $media->url($image->path),
+                    'selected' => in_array($product->id, $selected, true),
+                ];
+            })->values(),
+            'has_more' => $products->count() > self::PER_PAGE,
+        ]);
     }
 }

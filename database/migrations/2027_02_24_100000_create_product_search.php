@@ -7,7 +7,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * What the product search reads (D97): the words each product is found by, and
+ * What the product search reads (D98): the words each product is found by, and
  * the groups of words that mean the same, kept by staff.
  *
  * The words are worked out from the products and can be made again at any time;

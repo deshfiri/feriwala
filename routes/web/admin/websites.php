@@ -186,6 +186,9 @@ Route::delete('websites/{website}/settings/{asset}', [AdminWebsiteSettingsContro
 
 Route::get('websites/{website}/products', [AdminWebsiteProductController::class, 'index'])
     ->name('websites.products.index');
+// What the partner could choose, for the panel staff add products from.
+Route::get('websites/{website}/products/available', [AdminWebsiteProductController::class, 'available'])
+    ->name('websites.products.available');
 Route::post('websites/{website}/products', [AdminWebsiteProductController::class, 'store'])
     ->name('websites.products.store');
 Route::patch('websites/{website}/products/{selection}', [AdminWebsiteProductController::class, 'update'])

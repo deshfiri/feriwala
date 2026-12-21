@@ -22,7 +22,7 @@ type Props = {
 };
 
 /**
- * Which words find the same products (D97): shoe, juta, জুতা. One line each,
+ * Which words find the same products (D98): shoe, juta, জুতা. One line each,
  * read by the search of every shop, panel and the app.
  */
 export default function AdminSearchWords({ groups, can }: Props) {

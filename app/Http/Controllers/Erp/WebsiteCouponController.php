@@ -65,9 +65,12 @@ class WebsiteCouponController extends Controller
     {
         $record = $this->websiteFor($request, $website);
 
-        $validated = $request->validate(['q' => ['nullable', 'string', 'max:120']]);
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
 
-        return new JsonResponse(['data' => $this->coupons->searchProducts($record, (string) ($validated['q'] ?? ''))]);
+        return new JsonResponse($this->coupons->searchProducts($record, (string) ($validated['q'] ?? ''), (int) ($validated['page'] ?? 1)));
     }
 
     public function store(SaveWebsiteCouponRequest $request, string $website): RedirectResponse

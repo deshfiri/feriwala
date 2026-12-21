@@ -78,6 +78,8 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
                 'administer' => $administers,
                 'edit_details' => $administers && $website->status !== WebsiteStatus::Closed,
             ],
+            // Its status is changed here (owner, 2026-12-21).
+            ...app(WebsiteController::class)->statusMoves($website),
             // Keys, webhook and setup, once on this page (owner, 2026-12-19).
             'store_keys' => app(WebsiteController::class)->storeKeys($request, $website),
             // As on the website's own page: its keys, for those who may manage them.

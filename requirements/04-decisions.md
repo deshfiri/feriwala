@@ -3412,7 +3412,40 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
 - **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
 
-## D97 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
+## D94 — Maintenance is Banij's to switch, never the partner's (2026-12-21) — **amends §16.4, P5-15 and D88**
+
+**Instructed by the Project Owner on 2026-12-21:** "make the maintenance on of option remove from the partner side it will be totally managed by the admin".
+
+- **No switch on the partner's side.** The Maintenance mode card is gone from the status page and its web address no longer exists. The mobile app's request is refused with a message until the app drops its own switch.
+- **Staff switch it** where they change the website's status, and write there what customers read while the shop is closed. That message is cleared when the shop leaves maintenance.
+- **The partner is still told where the store stands:** its status card says _Maintenance_, and a notice shows what customers see.
+- **The four status cards are the slim ones** staff see on _Banij Link_. The "Update available" line is left out: the update card below them says it.
+- **The page is called _Website status_** (owner, the same day; it was _Store status_), on both sides.
+- **No history on the partner's page** (owner, the same day: "remove the history"). Every move is still recorded, and staff read it with its reasons.
+- **Updates stay in the partner's panel** (owner, the same day). The update card is always there for a linked store: _Update now_ when a version is waiting, and the switch for automatic updates.
+
+## D95 — For staff, a website's status is on its Banij Link (2026-12-21) — **amends D88**
+
+**Instructed by the Project Owner on 2026-12-21:** "make the website status into the Banij link", the status change "more smaller, just an option in the Banij link", "and maintain the consistency ui".
+
+- **One page.** The staff menu has _Banij Link_ only; the old status address leads there. A button in its header names the status and opens the moves allowed from it — Make active (or Go live), Make inactive, Maintenance, Suspend — and Delete. Each still asks for a reason first. The rules for who may move what have not changed.
+- **The history is a tab** of the Activity card, with who moved it and why.
+- **Staff who may only look** cannot open the Banij Link, so they keep a page with the status and its history, with nothing to change.
+- **The four cards look exactly like the partner's** (owner, the same day): the same thin card, with labels short enough for one line. Always four in one line on a computer ("there will be 4 in one line"): they tighten as the room shrinks, and only a phone has them two by two.
+- **No Orders button on the Banij Link** (owner, the same day). The order list keeps its website filter.
+- **Staff add products from a panel** (owner, the same day: "make it Banij consistent UI for add product from admin panel"). _Add a product_ on a website's Products page opens the same right-hand panel used elsewhere in Banij. It lists products straight away, those not on the website yet first, and stays open after each one is added. What may be added has not changed.
+- **The coupon form is redesigned** (owner, the same day), for partners and staff. It is laid out as New order and checkout are: the fields in two cards, _Discount_ and _Limits_, and a summary beside them with the on/off switch and the button. _Applies to_ is one list to pick from; products, categories and brands are then chosen in the right-hand panel and shown in rows. An empty limit says _No limit_ in its box, in place of the help lines. The rules are unchanged.
+
+## D96 — One date and time box, everywhere (2026-12-21)
+
+**Instructed by the Project Owner on 2026-12-21:** "make the date selection, date and time selection, make it consistent Banij UI for our entire Banij software".
+
+- **Every date, and date and time, is picked in Banij's own calendar**: the one the dashboards' period picker already had. No screen uses the browser's box, which each browser draws its own way.
+- **It opens under its box**, and at the bottom of the screen on a phone. The month and year can be picked directly. A date closes it; with a time it stays open until _Done_.
+- **What is saved has not changed.** It sends the same values, and the same dates are allowed.
+- **An end starts at 11:59 PM** when its day is picked before a time (a coupon, a promotion, a domain, a hosting plan); a coupon's or promotion's start at 12:00 AM.
+
+## D98 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
 
 **Asked for by the Project Owner on 2026-12-22**, who chose a built-in list of words that staff can add to.
 

@@ -83,7 +83,7 @@ class ProductController extends StorefrontController
             ]);
         }
 
-        // A search is answered best match first (D97), unless it asks for an order
+        // A search is answered best match first (D98), unless it asks for an order
         // or goes on from a cursor given before that.
         if (! isset($filters['q'])) {
             $sort = $sort === StorefrontProductListing::RELEVANCE ? null : $sort;

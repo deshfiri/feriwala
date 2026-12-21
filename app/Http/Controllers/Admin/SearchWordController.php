@@ -15,7 +15,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Admin → Catalogue → Search words (D97): which words find the same products,
+ * Admin → Catalogue → Search words (D98): which words find the same products,
  * in every shop, panel and the app. Read and changed by who may read and change
  * the catalogue.
  */
