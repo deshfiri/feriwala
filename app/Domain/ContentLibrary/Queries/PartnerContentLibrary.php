@@ -10,6 +10,7 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\ContentLibrary\ContentBlocks;
 use App\Domain\ContentLibrary\Models\ContentLibraryItem;
 use App\Domain\Storage\ManagedStorage;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -35,6 +36,9 @@ class PartnerContentLibrary
     ) {}
 
     /**
+     * Each Product carries its newest release as `latest_release_title` and
+     * `latest_release_at`, and how many it has as `releases_count`.
+     *
      * @return LengthAwarePaginator<int, Product>
      */
     public function products(BusinessAccount $account, string $search, int $perPage): LengthAwarePaginator
@@ -48,7 +52,7 @@ class PartnerContentLibrary
             ->selectRaw('count(*) as releases_count')
             ->groupBy('product_id');
 
-        return $this->eligibility->usableQuery($account)
+        $products = $this->eligibility->usableQuery($account)
             ->joinSub($released, 'released', 'released.product_id', '=', 'products.id')
             ->select(['products.*', 'released.latest_release_at', 'released.releases_count'])
             ->with([
@@ -62,6 +66,14 @@ class PartnerContentLibrary
             ->orderByDesc('products.id')
             ->paginate($perPage)
             ->withQueryString();
+
+        $titles = $this->latestTitles($products->getCollection()->pluck('id'));
+
+        $products->getCollection()->each(fn (Product $product) => $product
+            ->setAttribute('latest_release_title', $titles[$product->id] ?? '')
+            ->setAttribute('latest_release_at', CarbonImmutable::parse((string) $product->getAttribute('latest_release_at'))));
+
+        return $products;
     }
 
     /**
@@ -70,7 +82,7 @@ class PartnerContentLibrary
      * @param  Collection<int, int>  $productIds
      * @return array<int, string>
      */
-    public function latestTitles(Collection $productIds): array
+    protected function latestTitles(Collection $productIds): array
     {
         return DB::query()
             ->fromSub($this->releases(), 'releases')

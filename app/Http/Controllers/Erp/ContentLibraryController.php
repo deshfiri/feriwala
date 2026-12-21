@@ -7,7 +7,6 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
 use App\Http\Controllers\Controller;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -37,12 +36,10 @@ class ContentLibraryController extends Controller
             CatalogController::perPage($request),
         );
 
-        $titles = $this->library->latestTitles($products->getCollection()->pluck('id'));
-
         $products->through(fn (Product $product) => [
             ...$this->summary($product),
-            'latest_title' => $titles[$product->id] ?? '',
-            'latest_at' => CarbonImmutable::parse((string) $product->getAttribute('latest_release_at'))->toIso8601String(),
+            'latest_title' => $product->getAttribute('latest_release_title'),
+            'latest_at' => $product->getAttribute('latest_release_at')->toIso8601String(),
             'releases_count' => (int) $product->getAttribute('releases_count'),
         ]);
 
