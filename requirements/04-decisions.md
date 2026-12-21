@@ -3373,6 +3373,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Its own sidebar item**, for an account whose package lets it use products. The list has one card per product with content, the most recently released first; a product opens on everything released for it, newest first.
 - **Both kinds of content are one list:** Content Library items released to the product and updates published on the product itself. Both still show on the product's own page.
 - **Only products the account may use**, by the same rule as Browse Products; any other product is a 404. Partners read only; staff write content in the admin panel.
+- **The mobile app has it too** (owner, 2026-12-21: "add the content library to the mobile app too"): `GET /api/mobile/v1/content-library` and `/content-library/{product}`, from the same query as the web.
 
 ## D91 — Confirming who you are never loses what you were doing (2026-12-21) — **amends D49 and D51**
 
