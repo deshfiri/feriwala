@@ -53,8 +53,8 @@ function WarehouseCourierField({
 /**
  * Adding or editing one warehouse (§19).
  *
- * The code is asked for once, on creation, and shown read-only afterwards: it is
- * printed on labels and pick lists, and the server refuses a changed one.
+ * The code is printed on labels and pick lists. It may be edited (D89); labels
+ * already issued keep the code they printed.
  */
 export default function WarehouseDialog({
     open,
@@ -102,23 +102,15 @@ export default function WarehouseDialog({
                                     <Label htmlFor="warehouse-code">
                                         {t('inventory.warehouses.code')}
                                     </Label>
-                                    {editing ? (
-                                        <p
-                                            id="warehouse-code"
-                                            className="bg-muted rounded-lg border px-3 py-2 font-mono text-sm"
-                                        >
-                                            {warehouse.code}
-                                        </p>
-                                    ) : (
-                                        <Input
-                                            id="warehouse-code"
-                                            name="code"
-                                            required
-                                            maxLength={20}
-                                            autoCapitalize="characters"
-                                            className="font-mono uppercase"
-                                        />
-                                    )}
+                                    <Input
+                                        id="warehouse-code"
+                                        name="code"
+                                        required
+                                        maxLength={20}
+                                        autoCapitalize="characters"
+                                        className="font-mono uppercase"
+                                        defaultValue={warehouse?.code ?? ''}
+                                    />
                                     <InputError message={errors.code} />
                                 </div>
 

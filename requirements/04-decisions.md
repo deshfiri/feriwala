@@ -3355,3 +3355,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Staff choose from four statuses:** Active, Inactive (the former _Temporarily disabled_), Suspended and Maintenance, as far as the status map allows from where the website stands. The server refuses any other move. Setup steps still happen by themselves (charges settled → In development); deleting keeps its own card.
 - **No domain or hosting clock.** The daily sweep no longer looks at domain or hosting dates, sends no renewal reminders and never moves a website to _Domain renewal pending_ or _Hosting renewal pending_; a website still in either is let go live again on its next sweep. Package expiry and the wallet balance keep working as before. The records themselves are kept.
 - **No banner** (owner, 2026-12-19): the slider replaces it; the storefront API sends `branding.banner_url` and `banner_link_url` as `null` (keys kept in v1).
+
+## D89 — A warehouse's code can be edited (2026-12-21) — **amends P3-22**
+
+**Decided by the Project Owner on 2026-12-21:** "Let me Edit the existing Warehouse Code".
+
+- **Editable in the warehouse's Edit window**, by whoever may edit warehouses (`inventory.edit`). The same rules as a new code apply: upper-case letters, digits and dashes, at most 20 characters, unique among warehouses. A blank or taken code is refused; left out of a request, the code keeps its value.
+- **Audited.** The change is recorded in `inventory.warehouse_updated` with the code before and after.
+- **What already printed keeps the old code.** A shipment label holds the code it printed in its own column, and audit records keep theirs. Every screen that shows a warehouse reads its current code; nothing looks a warehouse up by its code.
+- **The database lets the code change.** Its locked-columns trigger now guards only `public_id`.
