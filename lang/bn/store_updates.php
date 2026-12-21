@@ -106,10 +106,6 @@ return [
     'arrived' => 'এসেছে',
     'on_stores' => 'যত স্টোরে আছে',
 
-    'code_title' => 'আপনার টু-স্টেপ কোড দিন',
-    'code_label' => 'অ্যাপের কোড',
-    'wrong_code' => 'কোডটি ঠিক নয়। অ্যাপ থেকে নতুন কোড দিন।',
-
     'release_statuses' => ['receiving' => 'আসছে', 'ready' => 'রিলিজ হয়নি', 'released' => 'রিলিজ হয়েছে', 'withdrawn' => 'প্রত্যাহার করা'],
 
     'rollout_statuses' => [

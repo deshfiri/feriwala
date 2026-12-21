@@ -3364,3 +3364,14 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Audited.** The change is recorded in `inventory.warehouse_updated` with the code before and after.
 - **What already printed keeps the old code.** A shipment label holds the code it printed in its own column, and audit records keep theirs. Every screen that shows a warehouse reads its current code; nothing looks a warehouse up by its code.
 - **The database lets the code change.** Its locked-columns trigger now guards only `public_id`.
+
+## D90 — Confirming who you are never loses what you were doing (2026-12-21) — **amends D49 and D51**
+
+**Instructed by the Project Owner on 2026-12-21:** after a successful password or passkey check, resume and complete the requested action "instead of redirecting to the default page or resetting the current state"; and for software updates, "remove the additional authentication code requirement".
+
+- **On the confirmation page people know, in all three panels** (owner, the same day: not a pop-up, "like a page where we can put the password or passkey"). It is drawn over the page they were on, which is kept underneath. Once confirmed, the very same request is sent again and finishes; nothing typed, chosen or scrolled to is lost. _Go back_, or the browser's Back, sends nothing and returns to the page as it was. The first try never reaches the action, so nothing happens twice.
+- **One place.** Every route that asks for a password does it this way without saying so, and so will a new one. The screens that used to hide a button behind "Confirm your password" (refunds, payments, referral commissions, storefront profits, vendor payables, both kinds of withdrawal, staff, the order editor) show the button itself.
+- **What is protected has not changed.** The same actions ask, for as long as before: a confirmation counts for three hours, five minutes for approving a change to a Super Admin, and a Vendor's is their own.
+- **A page opened directly in the browser** still gets the confirmation page, and then that page.
+- **Store updates need no two-step code.** Pushing, releasing, carrying on, going back and trying again need a Super Admin whose password or passkey is confirmed; holding back and ending still need neither. Each says what will happen first.
+- **Signed out meanwhile:** signing in again returns to the page the person was on, not to the dashboard. The action itself is not repeated for them, since somebody else may be the one signing in.

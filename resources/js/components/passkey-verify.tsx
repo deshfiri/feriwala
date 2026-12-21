@@ -5,9 +5,8 @@ import { KeyRound } from 'lucide-react';
 import { useSyncExternalStore } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
-import { useTranslation } from '@/hooks/use-translation';
+import { useTranslation, type Translate } from '@/hooks/use-translation';
 import { passkeyErrorMessage } from '@/lib/passkey-error';
 
 type Props = {
@@ -22,21 +21,36 @@ type Props = {
 
 const neverChanges = () => () => {};
 
-export default function PasskeyVerify({
+/** On a page of its own: once verified, on to where the person was going. */
+export default function PasskeyVerify(props: Props) {
+    const { t } = useTranslation();
+
+    return (
+        <PasskeyVerifyButton
+            {...props}
+            t={t}
+            onVerified={(redirect) => router.visit(redirect ?? '/dashboard')}
+        />
+    );
+}
+
+export function PasskeyVerifyButton({
     routes,
     label,
     loadingLabel,
     separator,
-}: Props) {
-    const { t } = useTranslation();
+    t,
+    onVerified,
+}: Props & {
+    t: Translate;
+    onVerified: (redirect: string | undefined) => void;
+}) {
     const { verify, isLoading, errorInstance, isSupported } = usePasskeyVerify({
         routes: {
             options: routes.options.url,
             submit: routes.submit.url,
         },
-        onSuccess: (response) => {
-            router.visit(response.redirect ?? '/dashboard');
-        },
+        onSuccess: (response) => onVerified(response.redirect),
     });
 
     // Shown until the browser has answered, since nearly all can. Arriving
@@ -71,15 +85,12 @@ export default function PasskeyVerify({
                 )}
             </div>
 
-            <div className="relative my-6">
-                <div className="absolute inset-0 flex items-center">
-                    <Separator className="w-full" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-background text-muted-foreground px-2">
-                        {separator}
-                    </span>
-                </div>
+            {/* Lines either side, not one behind the words: this is drawn on a
+                page and in a window, and neither's ground is the other's. */}
+            <div className="text-muted-foreground my-6 flex items-center gap-3 text-xs uppercase">
+                <span aria-hidden="true" className="bg-border h-px flex-1" />
+                {separator}
+                <span aria-hidden="true" className="bg-border h-px flex-1" />
             </div>
         </>
     );

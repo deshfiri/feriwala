@@ -30,7 +30,6 @@ import OrderAddressFields, {
     keyOf,
     OrderPhoneField,
 } from '@/components/orders/order-address-fields';
-import PasswordInput from '@/components/password-input';
 import ProductSearchSelect, {
     ProductThumb,
     type ProductOption,
@@ -277,7 +276,7 @@ export default function OrderEditorDialog({
         /** Where the product picker searches; null when nothing can be added. */
         products: string | null;
     };
-    /** Banij staff: the internal note, the password for a money change, Payment and Fulfilment. */
+    /** Banij staff: the internal note, Payment and Fulfilment. */
     staff?: boolean;
     description?: string;
     /** When given, the page opens the editor too; otherwise it opens itself. */
@@ -329,7 +328,6 @@ export default function OrderEditorDialog({
     const form = useForm({
         reason: '',
         internal_note: '',
-        password: '',
         idempotency_key: newKey(),
     });
     // The request body is the editor's payload, set just before each preview.
@@ -364,7 +362,6 @@ export default function OrderEditorDialog({
         form.setData({
             reason: '',
             internal_note: '',
-            password: '',
             idempotency_key: newKey(),
         });
         form.clearErrors();
@@ -405,17 +402,6 @@ export default function OrderEditorDialog({
         extraStart !== null &&
         (extra !== extraStart.amount ||
             extraLabel.trim() !== (extraStart.label ?? ''));
-    const pricesChanged =
-        extraChanged ||
-        (amend !== null &&
-            (discount !== amend.discount || delivery !== amend.delivery)) ||
-        lines.some((line) =>
-            line.id === null
-                ? line.priceTouched
-                : line.unitPrice !==
-                  amend?.lines.find((original) => original.id === line.id)
-                      ?.unit_price,
-        );
 
     const changes = {
         customer:
@@ -619,7 +605,6 @@ export default function OrderEditorDialog({
             ...more,
             reason: data.reason.trim(),
             internal_note: staff ? data.internal_note.trim() || null : null,
-            password: staff ? data.password || null : null,
             idempotency_key: data.idempotency_key,
         }));
         form.submit(url, {
@@ -635,7 +620,6 @@ export default function OrderEditorDialog({
                 }
 
                 if (
-                    failed.password ||
                     failed.discount ||
                     failed.delivery ||
                     failed.extra_charge ||
@@ -845,8 +829,7 @@ export default function OrderEditorDialog({
                           errors.discount ||
                           errors.delivery ||
                           errors.extra_charge ||
-                          errors.extra_charge_label ||
-                          errors.password,
+                          errors.extra_charge_label,
                       ),
                   },
               ] as const)
@@ -1364,29 +1347,6 @@ export default function OrderEditorDialog({
                                         }
                                     />
                                 </div>
-                                {staff &&
-                                    (pricesChanged || errors.password) && (
-                                        <div className="grid gap-1.5">
-                                            <Label htmlFor="amend-password">
-                                                {t('orders.amend.password')}
-                                            </Label>
-                                            <PasswordInput
-                                                id="amend-password"
-                                                value={form.data.password}
-                                                autoComplete="current-password"
-                                                disabled={form.processing}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'password',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                            />
-                                            <InputError
-                                                message={errors.password}
-                                            />
-                                        </div>
-                                    )}
                                 {staff && (
                                     <div className="grid gap-1.5 md:col-span-2">
                                         <Label htmlFor="amend-internal-note">

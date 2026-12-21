@@ -16,6 +16,7 @@ use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\ReadsOrderAmendment;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Security\ConfirmInPlace;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -125,6 +126,12 @@ class OrderRevisionController extends Controller
         try {
             $revision = ($record->source === OrderSource::ErpWholesale ? $wholesale : $amend)->handle($actor, $record, $amendment);
         } catch (OrderRevisionRefused $refused) {
+            // Money is changed only by somebody who confirmed it is them. Nothing
+            // was kept: once they have, the same change is sent again.
+            if ($refused->refusal === 'confirmation_required' && ! $amendment->passwordConfirmed) {
+                ConfirmInPlace::demand($request);
+            }
+
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
 
