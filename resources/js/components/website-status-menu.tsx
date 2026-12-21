@@ -1,9 +1,11 @@
 import { Form } from '@inertiajs/react';
 import {
     Ban,
+    ChevronDown,
     CirclePause,
     Plus,
     Rocket,
+    Trash2,
     Wrench,
     type LucideIcon,
 } from 'lucide-react';
@@ -12,8 +14,6 @@ import ConfirmButton from '@/components/confirm/confirm-button';
 import InputError from '@/components/input-error';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import Textarea from '@/components/forms/textarea';
-import SectionCard from '@/components/section-card';
-import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -23,6 +23,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -46,109 +53,138 @@ const MOVE_ICONS: Record<string, LucideIcon> = {
 };
 
 const MOVE_TONES: Record<string, string> = {
-    active: 'bg-success-subtle text-success',
-    temporarily_disabled: 'bg-neutral-status-subtle text-neutral-status',
-    suspended: 'bg-danger-subtle text-danger',
-    maintenance: 'bg-warning-subtle text-warning',
+    active: 'text-success',
+    temporarily_disabled: 'text-neutral-status',
+    suspended: 'text-danger',
+    maintenance: 'text-warning',
+};
+
+const DOT_TONES: Record<string, string> = {
+    success: 'bg-success',
+    warning: 'bg-warning',
+    danger: 'bg-danger',
+    info: 'bg-info',
+    neutral: 'bg-neutral-status',
 };
 
 /**
- * Where a partner storefront stands, and the moves staff may make from there,
- * each a tile (owner, 2026-12-21: "make the option more convenient"). A tile
- * opens one small window asking why; nothing on the page is an open field
- * until a move is chosen. The moves are the server's: nothing here decides
- * what is allowed.
+ * Where a partner storefront stands, as one small button in the page's header
+ * (owner, 2026-12-21: "just an option in the Banij Link"). It opens the moves
+ * staff may make from there, and deleting; each opens one small window asking
+ * why. The moves are the server's: nothing here decides what is allowed.
  */
-export default function WebsiteStatusMover({
+export default function WebsiteStatusMenu({
     websiteId,
     websiteName,
     status,
     statusLabel,
+    maintenanceMessage = null,
     moves,
+    canDelete = false,
 }: {
     websiteId: string;
     websiteName: string;
     status: string;
     statusLabel: string;
+    /** What customers were last told, to start the maintenance message from. */
+    maintenanceMessage?: string | null;
     moves: StatusMove[];
+    canDelete?: boolean;
 }) {
     const { t } = useTranslation();
     const [chosen, setChosen] = useState<StatusMove | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const settingUp = SETTING_UP.includes(status);
-    const titleOf = (move: StatusMove) =>
+    const wordOf = (move: StatusMove, word: 'title' | 'hint') =>
         t(
-            `website.admin.moves.${move.value === 'active' && settingUp ? 'go_live' : move.value}.title`,
-        );
-    const hintOf = (move: StatusMove) =>
-        t(
-            `website.admin.moves.${move.value === 'active' && settingUp ? 'go_live' : move.value}.hint`,
+            `website.admin.moves.${move.value === 'active' && settingUp ? 'go_live' : move.value}.${word}`,
         );
 
+    // A closed website goes nowhere; its status is beside its name.
+    if (moves.length === 0 && !canDelete) {
+        return null;
+    }
+
     return (
-        <SectionCard
-            title={t('website.admin.move_title')}
-            badge={
-                <StatusPill
-                    tone={websiteStatusTone(status)}
-                    label={statusLabel}
-                />
-            }
-        >
-            {moves.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
-                    {t('website.admin.no_moves')}
-                </p>
-            ) : (
-                <div
-                    className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]"
-                    data-test="status-moves"
-                >
+        <>
+            <DropdownMenu>
+                {/* The slot's name gives it the height of the buttons beside it. */}
+                <DropdownMenuTrigger asChild data-slot="button">
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        data-test="status-menu"
+                    >
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'size-2 shrink-0 rounded-full',
+                                DOT_TONES[websiteStatusTone(status)] ??
+                                    DOT_TONES.neutral,
+                            )}
+                        />
+                        {t('website.admin.status_now', { status: statusLabel })}
+                        <ChevronDown
+                            aria-hidden="true"
+                            className="text-muted-foreground"
+                        />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="min-w-48">
                     {moves.map((move) => {
                         const Icon = MOVE_ICONS[move.value] ?? CirclePause;
 
                         return (
-                            <button
+                            <DropdownMenuItem
                                 key={move.value}
-                                type="button"
-                                onClick={() => setChosen(move)}
+                                onSelect={() => setChosen(move)}
                                 data-test={`status-move-${move.value}`}
-                                className="bg-card hover:border-foreground/25 hover:bg-muted/40 focus-visible:ring-ring flex items-center gap-3 rounded-xl border p-4 text-start transition-colors duration-300 focus-visible:ring-2 focus-visible:outline-none"
                             >
-                                <span
+                                <Icon
                                     aria-hidden="true"
-                                    className={cn(
-                                        'flex size-10 shrink-0 items-center justify-center rounded-lg',
-                                        MOVE_TONES[move.value] ??
-                                            'bg-muted text-muted-foreground',
-                                    )}
-                                >
-                                    <Icon className="size-5" />
-                                </span>
-                                <span className="min-w-0">
-                                    <span className="block font-medium">
-                                        {titleOf(move)}
-                                    </span>
-                                    <span className="text-muted-foreground block text-sm">
-                                        {hintOf(move)}
-                                    </span>
-                                </span>
-                            </button>
+                                    className={MOVE_TONES[move.value]}
+                                />
+                                {wordOf(move, 'title')}
+                            </DropdownMenuItem>
                         );
                     })}
-                </div>
-            )}
+                    {canDelete && (
+                        <>
+                            {moves.length > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuItem
+                                variant="destructive"
+                                onSelect={() => setDeleting(true)}
+                                data-test="website-delete-open"
+                            >
+                                <Trash2 aria-hidden="true" />
+                                {t('website.admin.delete_submit')}
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
 
             {chosen && (
                 <MoveDialog
                     websiteId={websiteId}
                     websiteName={websiteName}
                     move={chosen}
-                    title={titleOf(chosen)}
-                    hint={hintOf(chosen)}
+                    title={wordOf(chosen, 'title')}
+                    hint={wordOf(chosen, 'hint')}
+                    maintenanceMessage={maintenanceMessage}
                     onClose={() => setChosen(null)}
                 />
             )}
-        </SectionCard>
+
+            {deleting && (
+                <DeleteWebsiteDialog
+                    websiteId={websiteId}
+                    websiteName={websiteName}
+                    onClose={() => setDeleting(false)}
+                />
+            )}
+        </>
     );
 }
 
@@ -159,6 +195,7 @@ function MoveDialog({
     move,
     title,
     hint,
+    maintenanceMessage,
     onClose,
 }: {
     websiteId: string;
@@ -166,6 +203,7 @@ function MoveDialog({
     move: StatusMove;
     title: string;
     hint: string;
+    maintenanceMessage: string | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -212,6 +250,24 @@ function MoveDialog({
                                 />
                                 <InputError message={errors.reason} />
                             </div>
+
+                            {move.value === 'maintenance' && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="website-maintenance-message">
+                                        {t('website.admin.move_maintenance')}
+                                    </Label>
+                                    <Textarea
+                                        id="website-maintenance-message"
+                                        name="maintenance_message"
+                                        rows={2}
+                                        maxLength={500}
+                                        defaultValue={maintenanceMessage ?? ''}
+                                    />
+                                    <InputError
+                                        message={errors.maintenance_message}
+                                    />
+                                </div>
+                            )}
 
                             {notes ||
                             errors.internal_note ||
@@ -310,6 +366,88 @@ function MoveDialog({
                                         {title}
                                     </Button>
                                 )}
+                            </DialogFooter>
+                        </>
+                    )}
+                </Form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * Deleting is closing: the website's records stay, its slot is freed. Asked
+ * for why, then once more before it goes.
+ */
+function DeleteWebsiteDialog({
+    websiteId,
+    websiteName,
+    onClose,
+}: {
+    websiteId: string;
+    websiteName: string;
+    onClose: () => void;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>{t('website.admin.delete_title')}</DialogTitle>
+                    <DialogDescription>
+                        {websiteName} · {t('website.admin.delete_hint')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <Form
+                    {...WebsiteController.destroy.form(websiteId)}
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <div className="grid gap-2">
+                                <Label htmlFor="website-delete-reason">
+                                    {t('website.admin.delete_reason')}
+                                </Label>
+                                <ReasonTextarea
+                                    context="website_delete"
+                                    id="website-delete-reason"
+                                    name="reason"
+                                    rows={2}
+                                    required
+                                    minLength={10}
+                                    maxLength={500}
+                                />
+                                <InputError message={errors.reason} />
+                            </div>
+
+                            <DialogFooter>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={onClose}
+                                    disabled={processing}
+                                >
+                                    {t('common.actions.cancel')}
+                                </Button>
+                                <ConfirmButton
+                                    type="submit"
+                                    variant="destructive"
+                                    disabled={processing}
+                                    data-test="website-delete-submit"
+                                    confirm={{
+                                        description: t(
+                                            'website.admin.delete_confirm',
+                                        ),
+                                        confirmLabel: t(
+                                            'website.admin.delete_submit',
+                                        ),
+                                    }}
+                                >
+                                    {processing && <Spinner />}
+                                    {t('website.admin.delete_submit')}
+                                </ConfirmButton>
                             </DialogFooter>
                         </>
                     )}

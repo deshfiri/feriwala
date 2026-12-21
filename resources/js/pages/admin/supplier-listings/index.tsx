@@ -1,12 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import { ClipboardList } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -168,17 +168,17 @@ export default function AdminSupplierListingsIndex({
                                 <span className="text-muted-foreground">
                                     {t('cases.filters.from')}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     aria-label={t(
                                         'supplier.admin.suppliers.submitted_from',
                                     )}
                                     value={getFilter('submitted_from') ?? ''}
-                                    onChange={(event) =>
+                                    onChange={(value) =>
                                         setFilter(
                                             'submitted_from',
-                                            event.target.value || undefined,
+                                            value || undefined,
                                         )
                                     }
                                 />

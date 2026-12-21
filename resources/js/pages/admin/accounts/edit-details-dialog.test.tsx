@@ -64,7 +64,9 @@ describe('the edit partner details dialog', () => {
         expect(field('email')).toHaveValue('rahim@example.com');
         expect(field('email')).toBeRequired();
         expect(field('mobile')).toHaveValue('1712-345678');
-        expect(field('date_of_birth')).toHaveValue('1990-05-17');
+        expect(document.querySelector('input[name=date_of_birth]')).toHaveValue(
+            '1990-05-17',
+        );
         expect(field('gender')).toHaveValue('male');
         expect(screen.getByText('+880')).toBeInTheDocument();
         expect(

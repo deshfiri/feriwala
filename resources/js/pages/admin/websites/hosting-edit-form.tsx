@@ -1,4 +1,5 @@
 import { Form } from '@inertiajs/react';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -78,10 +79,11 @@ export default function HostingEditForm({
                             required
                         >
                             {(field) => (
-                                <Input
+                                <DateField
                                     {...field}
                                     name="expires_at"
-                                    type="datetime-local"
+                                    defaultTime="23:59"
+                                    time
                                     defaultValue={toLocalInput(
                                         hosting.expires_at,
                                     )}

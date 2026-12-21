@@ -10,6 +10,7 @@ import {
     Users,
 } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DateField from '@/components/forms/date-field';
 import StatCard from '@/components/stat-card';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import DataTable from '@/components/data-table/data-table';
@@ -18,7 +19,6 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import PagedList from '@/components/paged-list';
 import {
     Select,
@@ -445,17 +445,17 @@ export default function AdminSuppliersIndex({
                                     <span className="text-muted-foreground">
                                         {t('cases.filters.from')}
                                     </span>
-                                    <Input
-                                        type="date"
-                                        className="h-8 w-full md:w-40"
+                                    <DateField
+                                        size="sm"
+                                        className="w-full md:w-40"
                                         aria-label={t(
                                             'supplier.dashboard_admin.registered_from',
                                         )}
                                         value={getFilter('created_from') ?? ''}
-                                        onChange={(event) =>
+                                        onChange={(value) =>
                                             setFilter(
                                                 'created_from',
-                                                event.target.value || undefined,
+                                                value || undefined,
                                             )
                                         }
                                     />
@@ -464,17 +464,17 @@ export default function AdminSuppliersIndex({
                                     <span className="text-muted-foreground">
                                         {t('cases.filters.to')}
                                     </span>
-                                    <Input
-                                        type="date"
-                                        className="h-8 w-full md:w-40"
+                                    <DateField
+                                        size="sm"
+                                        className="w-full md:w-40"
                                         aria-label={t(
                                             'supplier.dashboard_admin.registered_to',
                                         )}
                                         value={getFilter('created_to') ?? ''}
-                                        onChange={(event) =>
+                                        onChange={(value) =>
                                             setFilter(
                                                 'created_to',
-                                                event.target.value || undefined,
+                                                value || undefined,
                                             )
                                         }
                                     />

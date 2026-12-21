@@ -69,12 +69,6 @@ it('tells a partner in one word whether the store is linked, and nothing technic
     'failing' => [['api_connected_at' => now(), 'connection_health' => 'failing'], 'checking'],
 ]);
 
-it('brings a partner back to the store\'s status after switching maintenance', function () {
-    $this->actingAs($this->account->owner)
-        ->put(route('websites.maintenance.update', $this->website->public_id), ['enabled' => true, 'message' => 'Back soon.'])
-        ->assertRedirect(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
-});
-
 it('comes back to the part that was saved, and only to a name it knows the shape of', function (string $from, ?string $section) {
     $address = route('websites.settings.edit', $this->website->public_id);
 

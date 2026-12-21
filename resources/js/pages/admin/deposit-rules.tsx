@@ -3,6 +3,7 @@ import { Scale } from 'lucide-react';
 import { useState } from 'react';
 import DepositRuleController from '@/actions/App/Http/Controllers/Admin/DepositRuleController';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -406,10 +407,9 @@ export default function AdminDepositRules({
                                             <Label htmlFor="rule-from">
                                                 {t('wallet.rules.from')}
                                             </Label>
-                                            <Input
+                                            <DateField
                                                 id="rule-from"
                                                 name="effective_from"
-                                                type="date"
                                                 required
                                                 defaultValue={new Date()
                                                     .toISOString()
@@ -424,10 +424,9 @@ export default function AdminDepositRules({
                                             <Label htmlFor="rule-until">
                                                 {t('wallet.rules.until')}
                                             </Label>
-                                            <Input
+                                            <DateField
                                                 id="rule-until"
                                                 name="effective_until"
-                                                type="date"
                                             />
                                         </div>
                                     </div>

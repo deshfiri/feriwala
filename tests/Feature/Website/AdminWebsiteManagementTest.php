@@ -145,20 +145,29 @@ describe('how a website\'s store is connected', function () {
 });
 
 describe('the website\'s own page, in parts', function () {
-    it('has two parts, the Banij Link and the status, and sends the older addresses on to the link (D88)', function (?string $part) {
+    it('is the Banij Link, status and all; staff who may only look have the status alone (D95)', function (?string $part) {
         $address = $part === null ? route('admin.websites.show', $this->website->public_id) : route('admin.websites.section', [$this->website->public_id, $part]);
+        $link = route('admin.websites.integration.show', $this->website->public_id);
 
-        // Staff who may manage the store's link go to it; the rest to the status.
-        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get($address)
-            ->assertRedirect(route('admin.websites.integration.show', $this->website->public_id));
-        $this->actingAs($this->admin)->get($address)
-            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'status-and-history']));
+        $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->get($address)->assertRedirect($link);
+        $this->actingAs($this->admin)->get($address)->assertRedirect($link);
 
-        $this->actingAs($this->admin)
-            ->get(route('admin.websites.section', [$this->website->public_id, 'status-and-history']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('admin/websites/show'));
-    })->with(['the overview' => [null], 'the plan' => ['domain-and-hosting'], 'the keys' => ['store-connection']]);
+        $this->actingAs($this->admin)->get($link)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('websites/integration')->has('transitions')->has('can_delete')->has('website.history'));
+
+        $viewer = User::factory()->staff()->create();
+        $viewer->givePermissionTo('website.view');
+        $status = route('admin.websites.section', [$this->website->public_id, 'status-and-history']);
+
+        $this->actingAs($viewer)->get($link)->assertForbidden();
+
+        if ($part !== 'status-and-history') {
+            $this->actingAs($viewer)->get($address)->assertRedirect($status);
+        }
+
+        $this->actingAs($viewer)->get($status)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('admin/websites/show')->missing('transitions'));
+    })->with(['the overview' => [null], 'the plan' => ['domain-and-hosting'], 'the keys' => ['store-connection'], 'the old status page' => ['status-and-history']]);
 
     it('answers 404 for a part that does not exist', function () {
         $this->actingAs($this->admin)
@@ -166,15 +175,15 @@ describe('the website\'s own page, in parts', function () {
             ->assertNotFound();
     });
 
-    it('lands back on the part a save was made from, and on the overview from anywhere else', function () {
+    it('lands back on the Banij Link a status was changed from, and on the overview from anywhere else', function () {
         $this->actingAs($this->admin)
-            ->from(route('admin.websites.section', [$this->website->public_id, 'status-and-history']))
+            ->from(route('admin.websites.integration.show', $this->website->public_id))
             ->post(route('admin.websites.status.store', $this->website->public_id), [
                 'status' => WebsiteStatus::Maintenance->value, 'reason' => 'Changing the theme for Eid.',
             ])
-            ->assertRedirect(route('admin.websites.section', [$this->website->public_id, 'status-and-history']));
+            ->assertRedirect(route('admin.websites.integration.show', $this->website->public_id));
 
-        foreach ([route('admin.websites.integration.show', $this->website->public_id), 'https://elsewhere.example.com/admin/websites/X/domain-and-hosting-not'] as $from) {
+        foreach ([route('admin.websites.index'), 'https://elsewhere.example.com/admin/websites/X/domain-and-hosting-not'] as $from) {
             $this->actingAs($this->admin)
                 ->from($from)
                 ->post(route('admin.websites.status.store', $this->website->public_id), [

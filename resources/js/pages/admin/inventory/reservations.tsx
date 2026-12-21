@@ -3,6 +3,7 @@ import { CalendarClock, Lock, Unlock } from 'lucide-react';
 import { useState } from 'react';
 import ReservationController from '@/actions/App/Http/Controllers/Admin/ReservationController';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import PageContainer from '@/components/page-container';
@@ -571,10 +572,10 @@ export default function AdminReservations({
                                                     'inventory.reservations.expires_at',
                                                 )}
                                             </Label>
-                                            <Input
+                                            <DateField
                                                 id="override-until"
                                                 name="expires_at"
-                                                type="datetime-local"
+                                                time
                                                 required
                                             />
                                             <p className="text-muted-foreground text-xs">

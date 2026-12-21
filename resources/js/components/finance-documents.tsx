@@ -7,11 +7,11 @@ import {
     ReceiptText,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
-import { Input } from '@/components/ui/input';
 import { useOpeningPath } from '@/hooks/use-opening-path';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -139,13 +139,10 @@ export function DocumentDateRange({
                     <span className="text-muted-foreground">
                         {t(`package.documents.${key}`)}
                     </span>
-                    <Input
-                        type="date"
-                        className="h-9 w-full md:w-40"
+                    <DateField
+                        className="w-full md:w-40"
                         value={filters[key] ?? ''}
-                        onChange={(event) =>
-                            setFilter(key, event.target.value || undefined)
-                        }
+                        onChange={(value) => setFilter(key, value || undefined)}
                         data-test={`documents-${key}`}
                     />
                 </label>
