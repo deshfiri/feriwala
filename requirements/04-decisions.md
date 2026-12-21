@@ -3392,6 +3392,8 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 - **No switch on the partner's side.** The Maintenance mode card is gone from the status page and its web address no longer exists. The mobile app's request is refused with a message until the app drops its own switch.
 - **Staff switch it** from _Change status_ on the store's status page, and write there what customers read while the shop is closed. That message is cleared when the shop leaves maintenance.
-- **The partner is still told where the store stands:** its status card says _Maintenance_, a notice shows what customers see, and the history keeps every move.
+- **The partner is still told where the store stands:** its status card says _Maintenance_, and a notice shows what customers see.
 - **The four status cards are the slim ones** staff see on _Banij Link_. The "Update available" line is left out: the update card below them says it.
 - **The page is called _Website status_** (owner, the same day; it was _Store status_), on both sides.
+- **No history on the partner's page** (owner, the same day: "remove the history"). Every move is still recorded, and staff read it with its reasons.
+- **Updates stay in the partner's panel** (owner, the same day). The update card is always there for a linked store: _Update now_ when a version is waiting, and the switch for automatic updates.

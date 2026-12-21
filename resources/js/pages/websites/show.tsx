@@ -2,17 +2,14 @@ import { Head } from '@inertiajs/react';
 import { CalendarCheck, Link2, PackageCheck, Store } from 'lucide-react';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import StatCard, {
     StatCardGrid,
     type StatCardTone,
 } from '@/components/stat-card';
-import StatusPill from '@/components/status-pill';
 import StoreVersionCard, {
     type StoreVersion,
 } from '@/components/store-version-card';
 import WebsiteWorkspace from '@/components/website-workspace';
-import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteStatusTone } from '@/lib/website';
 import { OVERVIEW_SECTIONS, useSection } from '@/lib/website-sections';
@@ -43,8 +40,8 @@ const statusTones: Record<string, StatCardTone> = {
 
 /**
  * A partner's storefront, as its owner needs it (owner, 2026-12-21): whether
- * it is live and linked to Banij, its storefront version, and every move it
- * has made. Keys, webhooks, syncing and maintenance are Banij's and are not
+ * it is live and linked to Banij, its storefront version and its updates.
+ * The history of its moves is staff's to read (D94). Keys, webhooks, syncing and maintenance are Banij's and are not
  * on this side at all. What Banij wrote about it internally, and who
  * decided, never arrive in the props.
  */
@@ -70,8 +67,12 @@ export default function WebsiteShow({
         website.history.find((entry) => entry.new_status === 'active')
             ?.changed_at ??
         null;
-    const somethingToDo = Boolean(
-        storeVersion && (storeVersion.update_available || storeVersion.update),
+    // Always there for a linked store, up to date or not (owner, 2026-12-21).
+    const showsUpdates = Boolean(
+        storeVersion &&
+        (storeVersion.connected ||
+            storeVersion.update_available ||
+            storeVersion.update),
     );
 
     return (
@@ -151,71 +152,13 @@ export default function WebsiteShow({
                             />
                         </StatCardGrid>
 
-                        {somethingToDo && storeVersion && (
+                        {showsUpdates && storeVersion && (
                             <StoreVersionCard
                                 website={website.id}
                                 store={storeVersion}
                                 canManage={can.manage}
                             />
                         )}
-
-                        <SectionCard title={t('website.show.history')}>
-                            {website.history.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('website.show.no_history')}
-                                </p>
-                            ) : (
-                                <PagedList
-                                    items={[...website.history].reverse()}
-                                    pageKey="history_page"
-                                    bleed
-                                >
-                                    {(rows) => (
-                                        <ol className="before:bg-border relative space-y-4 ps-5 before:absolute before:start-[5px] before:top-1.5 before:bottom-1.5 before:w-px">
-                                            {rows.map((entry) => (
-                                                <li
-                                                    key={entry.id}
-                                                    className="relative space-y-1"
-                                                >
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="bg-background border-border absolute -start-5 top-1 size-[11px] rounded-full border-2"
-                                                    />
-                                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                                        <StatusPill
-                                                            tone={websiteStatusTone(
-                                                                entry.new_status,
-                                                            )}
-                                                            label={
-                                                                entry.new_status_label
-                                                            }
-                                                        />
-                                                        <span className="text-muted-foreground text-xs tabular-nums">
-                                                            {new Date(
-                                                                entry.changed_at,
-                                                            ).toLocaleString(
-                                                                locale,
-                                                                {
-                                                                    dateStyle:
-                                                                        'medium',
-                                                                    timeStyle:
-                                                                        'short',
-                                                                },
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    {entry.note && (
-                                                        <p className="text-sm">
-                                                            {entry.note}
-                                                        </p>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ol>
-                                    )}
-                                </PagedList>
-                            )}
-                        </SectionCard>
                     </>
                 )}
             </WebsiteWorkspace>
