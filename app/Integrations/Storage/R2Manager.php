@@ -273,6 +273,149 @@ class R2Manager
     }
 
     /**
+     * An address that saves one object under a name of its own for a while,
+     * whatever it is called in the bucket. R2 sends it, in whole or in part, and
+     * never through the server.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function downloadAddress(array $credentials, string $key, string $disposition, DateTimeInterface $until): string
+    {
+        $client = $this->client($credentials);
+
+        return (string) $client->createPresignedRequest($client->getCommand('GetObject', [
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'ResponseContentDisposition' => $disposition,
+        ]), $until)->getUri();
+    }
+
+    /**
+     * Begins a file that is sent in parts, for one too large to send again from
+     * the start when a connection drops.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return string what R2 calls this sending
+     */
+    public function beginParts(array $credentials, string $key, string $type): string
+    {
+        return (string) $this->client($credentials)->createMultipartUpload([
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'ContentType' => $type,
+            'ContentDisposition' => self::AS_DOWNLOAD,
+        ])->get('UploadId');
+    }
+
+    /**
+     * An address that takes one part, of this length and no other.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function partAddress(array $credentials, string $key, string $sending, int $number, int $bytes, DateTimeInterface $until): string
+    {
+        $client = $this->client($credentials, [
+            'signature_provider' => static fn (string $version, string $service, string $region) => new UploadSignature($service, $region),
+        ]);
+
+        return (string) $client->createPresignedRequest($client->getCommand('UploadPart', [
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'UploadId' => $sending,
+            'PartNumber' => $number,
+            'ContentLength' => $bytes,
+        ]), $until)->getUri();
+    }
+
+    /**
+     * The parts R2 has, as R2 says it: the browser is never asked.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return array<int, array{version: string, bytes: int}> by part number
+     */
+    public function partsThere(array $credentials, string $key, string $sending): array
+    {
+        $parts = [];
+
+        foreach ($this->client($credentials)->getPaginator('ListParts', ['Bucket' => (string) $credentials['bucket'], 'Key' => $key, 'UploadId' => $sending]) as $page) {
+            foreach ((array) $page->get('Parts') as $part) {
+                $parts[(int) $part['PartNumber']] = ['version' => (string) $part['ETag'], 'bytes' => (int) $part['Size']];
+            }
+        }
+
+        ksort($parts);
+
+        return $parts;
+    }
+
+    /**
+     * Makes one object of the parts, and says which version of it that is.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @param  array<int, array{version: string, bytes: int}>  $parts
+     */
+    public function joinParts(array $credentials, string $key, string $sending, array $parts): string
+    {
+        $this->client($credentials)->completeMultipartUpload([
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'UploadId' => $sending,
+            'MultipartUpload' => ['Parts' => array_map(
+                fn (int $number, array $part) => ['PartNumber' => $number, 'ETag' => $part['version']],
+                array_keys($parts),
+                array_values($parts),
+            )],
+        ]);
+
+        return $this->about($credentials, $key)['version'];
+    }
+
+    /**
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function dropParts(array $credentials, string $key, string $sending): void
+    {
+        $this->client($credentials)->abortMultipartUpload(['Bucket' => (string) $credentials['bucket'], 'Key' => $key, 'UploadId' => $sending]);
+    }
+
+    /**
+     * Files whose sending in parts began before a moment and never ended: their
+     * parts take room and show in no list of files.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return list<array{key: string, sending: string}>
+     */
+    public function partsLeft(array $credentials, string $folder, DateTimeInterface $before): array
+    {
+        $left = [];
+
+        foreach ($this->client($credentials)->getPaginator('ListMultipartUploads', ['Bucket' => (string) $credentials['bucket'], 'Prefix' => $folder.'/']) as $page) {
+            foreach ((array) $page->get('Uploads') as $upload) {
+                if ($upload['Initiated']->getTimestamp() < $before->getTimestamp()) {
+                    $left[] = ['key' => (string) $upload['Key'], 'sending' => (string) $upload['UploadId']];
+                }
+            }
+        }
+
+        return $left;
+    }
+
+    /**
+     * The start of an object: enough to say what kind of file it is.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function firstBytes(array $credentials, string $key, int $bytes): string
+    {
+        return (string) $this->client($credentials)->getObject([
+            'Bucket' => (string) $credentials['bucket'],
+            'Key' => $key,
+            'Range' => 'bytes=0-'.($bytes - 1),
+            '@http' => ['decode_content' => false],
+        ])->get('Body');
+    }
+
+    /**
      * The CORS rule that lets a site's pages send files to the bucket, and read
      * them back (a frame of a learning video is taken in the browser).
      *

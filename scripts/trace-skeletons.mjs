@@ -96,7 +96,6 @@ const OPENED = {
         ['/admin/orders', ['[aria-label^="Quick view of"]']],
         ['/admin/orders/:order', ['[data-test=customer-history]']],
         ['/admin/orders/:order', ['Assign source']],
-        ['/admin/content-library/create', ['Select products']],
         [
             '/admin/catalog/products/:product/edit',
             ['Vendors', 'Assign to Vendor', 'Choose vendor'],

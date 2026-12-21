@@ -5,7 +5,7 @@ import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/Wholesal
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import BackLink from '@/components/back-link';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
-import BlockView from '@/components/content-library/block-view';
+import PartnerCollection from '@/components/content-library/partner-collection';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
@@ -22,6 +22,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/catalog';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
+import { index as contentLibrary } from '@/routes/content-library';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { index as websiteProducts } from '@/routes/websites/products';
 import type {
@@ -30,7 +31,6 @@ import type {
     PartnerProductCard,
     SalesChannelName,
 } from '@/types';
-import type { LibraryContent } from '@/types/content-library';
 import { ProductTile } from './products';
 
 type Props = {
@@ -60,8 +60,8 @@ type Props = {
     product_id?: string;
     /** Updates published for this product, newest first (new feature). */
     content: ContentRow[];
-    /** Content Library items released to this product, newest first. */
-    library_content?: LibraryContent[];
+    /** How much the Content Library has for this product. */
+    library_count?: number;
     /** Whether stock can stop an order; when off, out-of-stock products can still be added. */
     stock_enforced?: boolean;
 };
@@ -82,7 +82,7 @@ export default function CatalogueProduct({
     can_publish: canPublish = false,
     product_id: productId,
     content,
-    library_content: libraryContent = [],
+    library_count: libraryCount = 0,
     stock_enforced: stockEnforced = true,
 }: Props) {
     const { t } = useTranslation();
@@ -319,17 +319,28 @@ export default function CatalogueProduct({
                     </SectionCard>
                 )}
 
-                {libraryContent.map((entry) => (
+                {libraryCount > 0 && (
                     <SectionCard
-                        key={entry.id}
-                        title={entry.title}
-                        description={new Date(
-                            entry.published_at,
-                        ).toLocaleDateString()}
+                        title={t('content_library.title')}
+                        contentClassName="p-0"
+                        actions={
+                            <Button variant="outline" size="sm" asChild>
+                                <Link
+                                    href={contentLibrary({
+                                        query: { open: product.slug },
+                                    })}
+                                >
+                                    {t('content_library.partner.open_library')}
+                                </Link>
+                            </Button>
+                        }
                     >
-                        <BlockView blocks={entry.blocks} />
+                        <PartnerCollection
+                            slug={product.slug}
+                            total={libraryCount}
+                        />
                     </SectionCard>
-                ))}
+                )}
 
                 {related.length > 0 && (
                     <SectionCard

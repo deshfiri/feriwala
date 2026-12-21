@@ -1,101 +1,155 @@
 /**
- * Content Library shapes. Content is an ordered list of blocks — structured
- * data the page renders itself, never HTML.
+ * Content Library shapes (D92): a product has releases, a release has items, and
+ * an item is one file, one text or one link. Everything is data, never HTML.
  */
 
-/** A block as the editor holds it and the server stores it. */
-export type EditorBlock =
-    | { key: string; type: 'text'; text: string }
-    | {
-          key: string;
-          type: 'image';
-          file_id: string;
-          url: string;
-          alt: string;
-          caption: string;
-      }
-    | {
-          key: string;
-          type: 'video';
-          /** Either an uploaded file (file_id and url) or a link. */
-          file_id: string;
-          url: string;
-          source: 'upload' | 'link';
-          caption: string;
-      }
-    | {
-          key: string;
-          type: 'link';
-          url: string;
-          label: string;
-          description: string;
-      };
+export type ContentKind = 'video' | 'image' | 'document' | 'text' | 'link';
 
-/** A block as a page renders it, with addresses already resolved. */
-export type PresentedBlock =
-    | { type: 'text'; text: string }
-    | {
-          type: 'image';
-          url: string;
-          alt: string | null;
-          caption: string | null;
-      }
-    | {
-          type: 'video';
-          url: string;
-          embed_url?: string | null;
-          mime_type: string | null;
-          caption: string | null;
-      }
-    | {
-          type: 'link';
-          url: string;
-          label: string;
-          description: string | null;
-      };
+export type ContentGroup =
+    | 'videos'
+    | 'posters'
+    | 'images'
+    | 'ad_copies'
+    | 'descriptions'
+    | 'documents'
+    | 'links'
+    | 'other';
 
-export type LibraryContent = {
+export type ContentCounts = Partial<Record<ContentGroup, number>>;
+
+/** One row of a list. Never carries the original's address. */
+export type ContentRow = {
     id: string;
-    title: string;
-    published_at: string;
-    blocks: PresentedBlock[];
+    release: string;
+    name: string;
+    type: string;
+    group: ContentGroup;
+    kind: ContentKind;
+    label: string | null;
+    excerpt: string | null;
+    format: string | null;
+    size: number | null;
+    thumbnail: string | null;
+    published_at: string | null;
+    is_new: boolean;
 };
 
-/** Library content on one Product's page in the admin, with what the viewer may do. */
-export type ProductLibraryContent = {
-    items: (LibraryContent & {
-        published_by: string | null;
-        products_count: number;
-    })[];
-    can: { publish: boolean; edit: boolean; delete: boolean };
-};
-
-export type LibraryLimits = {
-    image_types: string[];
-    video_types: string[];
-};
-
-export type LibraryRow = {
+/** One item opened. */
+export type ContentPreview = {
     id: string;
-    title: string;
-    block_counts: Record<string, number>;
-    products_count: number;
-    products: { id: string; name: string }[];
-    published_at: string;
-    published_by: string | null;
+    name: string;
+    product: string;
+    kind: ContentKind;
+    label: string | null;
+    format: string | null;
+    size: number | null;
+    mime: string | null;
+    url: string | null;
+    embed_url: string | null;
+    text: string | null;
+    description: string | null;
+    filename: string | null;
 };
 
-/** A product in the Partner's Content Library. */
+/** A page of one product's content. */
+export type ContentPage<TRow = ContentRow> = {
+    data: TRow[];
+    counts: ContentCounts;
+    total: number;
+    next: number | null;
+};
+
+/** A product in the Partner's list. */
 export type ContentProduct = {
     slug: string;
     name: string;
     bpc: string;
-    category: string;
     image: string | null;
+    counts: ContentCounts;
+    latest_at: string;
+    new_count: number;
 };
 
-export type ContentProductCard = ContentProduct & {
-    latest_title: string;
-    latest_at: string;
-    releases_count: number;
+/** A ZIP being prepared, or ready. */
+export type ContentArchive = {
+    id: string;
+    status: 'pending' | 'preparing' | 'ready' | 'failed';
+    percent: number;
+    files: number;
+    skipped: string[];
+    failure: string | null;
+};
+
+export type ContentStatus = 'draft' | 'scheduled' | 'published' | 'unpublished';
+
+export type AdminContentRow = ContentRow & {
+    status: ContentStatus;
+    review: string | null;
+    downloads: number;
+    original_name: string | null;
+    scheduled_at: string | null;
+};
+
+export type AdminContentPage = ContentPage<AdminContentRow> & { bytes: number };
+
+export type AdminContentProduct = {
+    id: string;
+    name: string;
+    bpc: string;
+    image: string | null;
+    counts: ContentCounts;
+    waiting: number;
+    total: number;
+    latest_at: string | null;
+};
+
+export type ContentReleaseRow = {
+    id: string;
+    status: ContentStatus;
+    title: string | null;
+    contents: string;
+    items: number;
+    at: string;
+    by: string | null;
+    notes: string | null;
+    internal_notes: string | null;
+    notified: boolean;
+    editable: boolean;
+};
+
+export type ContentAbilities = {
+    publish: boolean;
+    edit: boolean;
+    delete: boolean;
+};
+
+/** The types an item can be, by what it is. */
+export type ContentTypes = Record<ContentKind, string[]>;
+
+/** A product as the upload form shows it. */
+export type UploadProduct = {
+    id: string;
+    name: string;
+    bpc: string;
+    image: string | null;
+    existing: number;
+    /** The last number given for each type. */
+    last: Record<string, number>;
+};
+
+export type UploadLimits = {
+    accepts: string[];
+    max_bytes: number;
+    /** From this size a file goes up in parts. */
+    parts_from_bytes: number;
+};
+
+/** What the server says of a file it has kept. */
+export type KeptFile = {
+    id: string;
+    mime: string;
+    size: number;
+    url: string | null;
+    thumbnail_id: string | null;
+    same_as: string | null;
 };

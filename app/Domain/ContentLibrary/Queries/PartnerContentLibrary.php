@@ -4,157 +4,327 @@ namespace App\Domain\ContentLibrary\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Models\Product;
-use App\Domain\Catalog\Models\ProductContent;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
-use App\Domain\ContentLibrary\ContentBlocks;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
-use App\Domain\Storage\ManagedStorage;
+use App\Domain\ContentLibrary\ContentPresenter;
+use App\Domain\ContentLibrary\Enums\ContentGroup;
+use App\Domain\ContentLibrary\Enums\ContentStatus;
+use App\Domain\ContentLibrary\Models\ContentArchive;
+use App\Domain\ContentLibrary\Models\ContentItem;
+use App\Domain\ContentLibrary\Models\ContentRelease;
+use App\Domain\ContentLibrary\Support\ContentCounts;
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The Content Library as a Partner reads it (D90): every Product the account
- * may use that has content, the most recently released first, and one Product's
- * releases, newest first.
+ * The Content Library as a Partner reads it (D90, D92): every Product the account
+ * may use that has content, each once, and the content of one of them.
  *
- * Content reaches a Product two ways, a Content Library item released to it and
- * an update published on the Product itself. A Partner reads both as one list.
  * Which Products those are is {@see ProductEligibility}'s answer, the same as on
- * Browse Products, so content never shows a Product its account may not see.
+ * Browse Products, and it is asked for every item too: an item's id alone opens
+ * nothing. Only what is published is ever counted, listed or found here.
+ *
+ * @phpstan-type Filters array{group?: ContentGroup|null, sort?: string, only_new?: bool, from?: CarbonImmutable|null, to?: CarbonImmutable|null}
  */
 class PartnerContentLibrary
 {
+    public const SORTS = ['latest', 'oldest', 'name', 'name_desc', 'most'];
+
+    public const ITEMS_PER_PAGE = 20;
+
     public function __construct(
         protected ProductEligibility $eligibility,
-        protected ContentBlocks $blocks,
-        protected ManagedStorage $storage,
+        protected ContentPresenter $presenter,
     ) {}
 
     /**
+     * Each Product carries its newest release as `latest_release_title` and
+     * `latest_release_at`, how many it has as `releases_count`, how many items of
+     * each group as `content_counts`, and for a reader how many are new to them
+     * as `new_count`.
+     *
+     * @param  Filters  $filters
      * @return LengthAwarePaginator<int, Product>
      */
-    public function products(BusinessAccount $account, string $search, int $perPage): LengthAwarePaginator
+    public function products(BusinessAccount $account, string $search, int $perPage, array $filters = [], ?User $reader = null): LengthAwarePaginator
     {
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
+        $sort = $filters['sort'] ?? 'latest';
 
-        $released = DB::query()
-            ->fromSub($this->releases(), 'releases')
-            ->select('product_id')
-            ->selectRaw('max(published_at) as latest_release_at')
-            ->selectRaw('count(*) as releases_count')
-            ->groupBy('product_id');
-
-        return $this->eligibility->usableQuery($account)
-            ->joinSub($released, 'released', 'released.product_id', '=', 'products.id')
-            ->select(['products.*', 'released.latest_release_at', 'released.releases_count'])
-            ->with([
-                'category:id,name',
-                'media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE),
-            ])
-            ->when($search !== '', fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern),
-            ))
-            ->orderByDesc('released.latest_release_at')
+        $products = $this->withContent($account, $filters, $reader)
+            ->when($search !== '', function (Builder $query) use ($search): void {
+                $pattern = '%'.addcslashes($search, '%_\\').'%';
+                $query->where(fn (Builder $inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern));
+            })
+            ->when($sort === 'latest', fn (Builder $query) => $query->orderByDesc('released.latest_release_at'))
+            ->when($sort === 'oldest', fn (Builder $query) => $query->orderBy('released.latest_release_at'))
+            ->when($sort === 'name', fn (Builder $query) => $query->orderByRaw('lower(products.name)'))
+            ->when($sort === 'name_desc', fn (Builder $query) => $query->orderByRaw('lower(products.name) desc'))
+            ->when($sort === 'most', fn (Builder $query) => $query->orderByDesc('released.items_count'))
             ->orderByDesc('products.id')
             ->paginate($perPage)
             ->withQueryString();
-    }
 
-    /**
-     * The title of each Product's newest release, by Product id.
-     *
-     * @param  Collection<int, int>  $productIds
-     * @return array<int, string>
-     */
-    public function latestTitles(Collection $productIds): array
-    {
-        return DB::query()
-            ->fromSub($this->releases(), 'releases')
-            ->whereIn('product_id', $productIds)
-            ->selectRaw('distinct on (product_id) product_id, title')
-            ->orderBy('product_id')
-            ->orderByDesc('published_at')
-            ->pluck('title', 'product_id')
-            ->all();
+        $this->describe($products->getCollection(), $reader);
+
+        return $products;
     }
 
     /** One Product with content, or null when there is none this account may read. */
-    public function product(BusinessAccount $account, string $slug): ?Product
+    public function product(BusinessAccount $account, string $slug, ?User $reader = null): ?Product
     {
-        return $this->eligibility->usableQuery($account)
-            ->where('slug', $slug)
-            ->where(fn (Builder $query) => $query->whereHas('libraryContent')->orWhereHas('contents'))
-            ->with([
-                'category:id,name',
-                'media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE),
-                'libraryContent',
-                'contents.attachment',
-            ])
-            ->first();
+        $id = Product::query()->where('slug', $slug)->value('id');
+
+        // Only its own content is added up, not the whole library's.
+        $product = $id === null ? null : $this->withContent($account, [], $reader, (int) $id)->whereKey($id)->first();
+
+        if ($product !== null) {
+            $this->describe(collect([$product]), $reader);
+        }
+
+        return $product;
     }
 
     /**
-     * Everything released for a Product, newest first, all in the block shape
-     * the page already renders.
+     * A page of one Product's content, the newest first.
+     *
+     * @return array{data: list<array<string, mixed>>, counts: array<string, int>, total: int, next: int|null}
+     */
+    public function items(Product $product, ?ContentGroup $group, int $page, User $reader): array
+    {
+        $page = max(1, $page);
+        $counts = $this->counts([$product->id])[$product->id] ?? [];
+        $total = $group === null ? array_sum($counts) : ($counts[$group->value] ?? 0);
+
+        $items = ContentItem::query()->live()
+            ->where('product_id', $product->id)
+            ->when($group !== null, fn (Builder $query) => $query->whereIn('type', $group?->typeValues() ?? []))
+            ->with(['file', 'thumbnail', 'release'])
+            ->orderByDesc('published_at')
+            // Within a release as staff ordered it.
+            ->orderByDesc('content_release_id')->orderBy('sort_order')->orderBy('id')
+            ->offset(($page - 1) * self::ITEMS_PER_PAGE)
+            ->limit(self::ITEMS_PER_PAGE)
+            ->get();
+
+        $new = $this->newItems($reader)->whereIn('content_items.id', $items->pluck('id'))->pluck('content_items.id')->flip();
+
+        return [
+            'data' => array_values($items->map(fn (ContentItem $item) => $this->presenter->row($item, $new->has($item->id)))->all()),
+            'counts' => $counts,
+            'total' => $total,
+            'next' => $page * self::ITEMS_PER_PAGE < $total ? $page + 1 : null,
+        ];
+    }
+
+    /** One item, when it is out and this account may use its Product. */
+    public function item(BusinessAccount $account, string $publicId): ?ContentItem
+    {
+        $item = ContentItem::query()->live()->where('public_id', $publicId)->with(['file', 'thumbnail', 'release', 'product'])->first();
+
+        return $item !== null && $this->eligibility->usableQuery($account)->whereKey($item->product_id)->exists() ? $item : null;
+    }
+
+    /**
+     * What a ZIP asked for is made of: only what is out, of this Product.
+     *
+     * @param  list<string>|null  $publicIds  the ones chosen, or null for all
+     * @return EloquentCollection<int, ContentItem>
+     */
+    public function downloadable(Product $product, ?ContentGroup $group, ?array $publicIds): EloquentCollection
+    {
+        return ContentItem::query()->live()
+            ->where('product_id', $product->id)
+            ->whereNull('url')
+            ->when($group !== null, fn (Builder $query) => $query->whereIn('type', $group?->typeValues() ?? []))
+            ->when($publicIds !== null, fn (Builder $query) => $query->whereIn('public_id', $publicIds ?? []))
+            ->with('file')
+            ->get();
+    }
+
+    /**
+     * A ZIP this account may have: its Product is one it may use, and everything
+     * in it is still out.
+     */
+    public function archive(BusinessAccount $account, string $publicId): ?ContentArchive
+    {
+        $archive = ContentArchive::query()->with(['file', 'product'])->where('public_id', $publicId)->where('expires_at', '>', now())->first();
+
+        return $archive !== null
+            && $this->eligibility->usableQuery($account)->whereKey($archive->product_id)->exists()
+            && ContentItem::query()->live()->whereIn('id', $archive->item_ids)->count() === count($archive->item_ids)
+                ? $archive
+                : null;
+    }
+
+    /** How many items are new to this person, over every Product they may use. */
+    public function newCount(BusinessAccount $account, User $reader): int
+    {
+        return $this->newItems($reader)
+            ->whereIn('content_items.product_id', $this->eligibility->usableQuery($account)->select('products.id'))
+            ->count();
+    }
+
+    /**
+     * Everything released for a Product, newest first, in the block shape the
+     * mobile app renders. Without updates where the Product's own are shown beside
+     * them already.
      *
      * @return list<array{id: string, title: string, published_at: string, blocks: list<array<string, mixed>>}>
      */
-    public function releasesOf(Product $product): array
+    public function releasesOf(Product $product, bool $withUpdates = true): array
     {
-        $library = $product->libraryContent->toBase()->map(fn (ContentLibraryItem $item) => [
-            'id' => $item->public_id,
-            'title' => $item->title,
-            'published_at' => $item->published_at,
-            'blocks' => $this->blocks->present($item->blocks),
-        ]);
-
-        $updates = $product->contents->toBase()->map(fn (ProductContent $update) => [
-            'id' => $update->public_id,
-            'title' => $update->title,
-            'published_at' => $update->published_at,
-            'blocks' => $this->updateBlocks($update),
-        ]);
-
-        return array_values($library->concat($updates)
-            ->sortByDesc('published_at')
-            ->map(fn (array $release) => [
-                ...$release,
-                'published_at' => $release['published_at']->toIso8601String(),
+        return array_values(ContentRelease::query()->live()
+            ->where('product_id', $product->id)
+            ->when(! $withUpdates, fn (Builder $query) => $query->where('source', '!=', ContentRelease::SOURCE_PRODUCT_UPDATE))
+            ->with(['items' => fn ($items) => $items->where('status', ContentStatus::Published->value)->with('file')])
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (ContentRelease $release) => [
+                'id' => $release->public_id,
+                'title' => ContentPresenter::releaseTitle($release->legacy_title, ContentCounts::byGroup($release->items->countBy(fn (ContentItem $item) => $item->type->value))),
+                'published_at' => (string) $release->published_at?->toIso8601String(),
+                'blocks' => $this->presenter->blocks($release),
             ])
             ->all());
     }
 
     /**
-     * A Product's own update, its words and its one attachment, as blocks.
+     * The Products this account may use that have content, with what is known of
+     * all their content together.
      *
-     * @return list<array<string, mixed>>
+     * @param  Filters  $filters
+     * @return Builder<Product>
      */
-    protected function updateBlocks(ProductContent $update): array
+    protected function withContent(BusinessAccount $account, array $filters, ?User $reader, ?int $only = null): Builder
     {
-        $blocks = filled($update->body) ? [['type' => 'text', 'text' => (string) $update->body]] : [];
+        $released = $this->live()
+            ->when($only !== null, fn (QueryBuilder $items) => $items->where('product_id', $only))
+            ->select('product_id')
+            ->selectRaw('max(published_at) as latest_release_at')
+            ->selectRaw('count(*) as items_count')
+            ->selectRaw('count(distinct content_release_id) as releases_count')
+            ->groupBy('product_id');
 
-        $url = $update->attachment === null ? null : $this->storage->url($update->attachment);
+        $group = $filters['group'] ?? null;
+        $from = $filters['from'] ?? null;
+        $to = $filters['to'] ?? null;
 
-        if ($update->attachment !== null && $url !== null) {
-            $blocks[] = str_starts_with($update->attachment->mime_type, 'image/')
-                ? ['type' => 'image', 'url' => $url, 'alt' => null, 'caption' => null]
-                : ['type' => 'link', 'url' => $url, 'label' => (string) __('catalog.content.post_file'), 'description' => null];
-        }
-
-        return $blocks;
+        return $this->eligibility->usableQuery($account)
+            ->joinSub($released, 'released', 'released.product_id', '=', 'products.id')
+            ->select(['products.*', 'released.latest_release_at', 'released.releases_count', 'released.items_count'])
+            ->with([
+                'category:id,name',
+                'media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE),
+            ])
+            // One item that is all of what was asked for, not one for each.
+            ->when($group !== null || $from !== null || $to !== null, fn (Builder $query) => $query->whereIn('products.id', $this->live()
+                ->select('product_id')
+                ->when($group !== null, fn (QueryBuilder $items) => $items->whereIn('type', $group?->typeValues() ?? []))
+                ->when($from !== null, fn (QueryBuilder $items) => $items->where('published_at', '>=', $from))
+                ->when($to !== null, fn (QueryBuilder $items) => $items->where('published_at', '<=', $to))))
+            ->when(($filters['only_new'] ?? false) && $reader !== null, fn (Builder $query) => $query
+                ->whereIn('products.id', $reader === null ? [] : $this->newItems($reader)->select('content_items.product_id')));
     }
 
-    /** Every release of both kinds: the Product, its title and when. */
-    protected function releases(): QueryBuilder
+    /**
+     * @param  Collection<int, Product>  $products
+     */
+    protected function describe(Collection $products, ?User $reader): void
     {
-        return DB::table('content_library_items')
-            ->join('content_library_item_product', 'content_library_item_product.content_library_item_id', '=', 'content_library_items.id')
-            ->whereNull('content_library_items.deleted_at')
-            ->select(['content_library_item_product.product_id', 'content_library_items.title', 'content_library_items.published_at'])
-            ->unionAll(DB::table('product_contents')->select(['product_id', 'title', 'published_at']));
+        $ids = array_values($products->map(fn (Product $product) => $product->id)->all());
+        $counts = $this->counts($ids);
+        $titles = $this->latestTitles($ids);
+        $new = $reader === null || $ids === [] ? collect() : $this->newItems($reader)
+            ->whereIn('content_items.product_id', $ids)
+            ->selectRaw('content_items.product_id, count(*) as items')
+            ->groupBy('content_items.product_id')
+            ->toBase()
+            ->pluck('items', 'product_id');
+
+        $products->each(fn (Product $product) => $product
+            ->setAttribute('latest_release_title', $titles[$product->id] ?? '')
+            ->setAttribute('latest_release_at', CarbonImmutable::parse((string) $product->getAttribute('latest_release_at')))
+            ->setAttribute('content_counts', $counts[$product->id] ?? [])
+            ->setAttribute('new_count', (int) ($new[$product->id] ?? 0)));
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     * @return array<int, array<string, int>> by Product, then by content group
+     */
+    protected function counts(array $productIds): array
+    {
+        return $this->live()
+            ->whereIn('product_id', $productIds)
+            ->selectRaw('product_id, type, count(*) as items')
+            ->groupBy('product_id', 'type')
+            ->get()
+            ->groupBy('product_id')
+            ->map(fn (Collection $types) => ContentCounts::byGroup($types->pluck('items', 'type')))
+            ->all();
+    }
+
+    /**
+     * What each Product's newest release is called.
+     *
+     * @param  list<int>  $productIds
+     * @return array<int, string>
+     */
+    protected function latestTitles(array $productIds): array
+    {
+        $latest = ContentRelease::query()->live()
+            ->whereIn('product_id', $productIds)
+            ->selectRaw('distinct on (product_id) id, product_id, legacy_title')
+            ->orderBy('product_id')->orderByDesc('published_at')->orderByDesc('id')
+            ->toBase()
+            ->get();
+
+        $types = $this->live()
+            ->whereIn('content_release_id', $latest->whereNull('legacy_title')->pluck('id'))
+            ->selectRaw('content_release_id, type, count(*) as items')
+            ->groupBy('content_release_id', 'type')
+            ->get()
+            ->groupBy('content_release_id');
+
+        return $latest->mapWithKeys(fn (object $release) => [
+            $release->product_id => ContentPresenter::releaseTitle(
+                $release->legacy_title,
+                ContentCounts::byGroup(($types[$release->id] ?? collect())->pluck('items', 'type')),
+            ),
+        ])->all();
+    }
+
+    /** What is out, straight from its index. */
+    protected function live(): QueryBuilder
+    {
+        return DB::table('content_items')->where('status', ContentStatus::Published->value)->whereNull('deleted_at');
+    }
+
+    /**
+     * What this person has not seen of what came out since they joined, or since
+     * they last marked everything as read. Content of before D92 is never new.
+     *
+     * @return Builder<ContentItem>
+     */
+    protected function newItems(User $reader): Builder
+    {
+        $allRead = DB::table('content_readers')->where('user_id', $reader->id)->value('all_read_at');
+        $since = collect([$reader->created_at, $allRead === null ? null : CarbonImmutable::parse((string) $allRead)])->filter()->max();
+
+        return ContentItem::query()->live()
+            ->when($since !== null, fn (Builder $query) => $query->where('content_items.published_at', '>', $since))
+            ->whereExists(fn (QueryBuilder $releases) => $releases->selectRaw('1')->from('content_releases')
+                ->whereColumn('content_releases.id', 'content_items.content_release_id')
+                ->where('content_releases.source', ContentRelease::SOURCE_UPLOAD))
+            ->whereNotExists(fn (QueryBuilder $views) => $views->selectRaw('1')->from('content_views')
+                ->whereColumn('content_views.content_item_id', 'content_items.id')
+                ->where('content_views.user_id', $reader->id));
     }
 }
