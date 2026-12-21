@@ -380,6 +380,10 @@ return [
             'title' => 'No queue worker is running',
             'description' => 'Jobs are waiting and no worker is picking them up. Banij is draining the queues itself for now; restart the queue workers.',
         ],
+        'backup.late' => [
+            'title' => 'The database was not backed up',
+            'description' => 'There is no good copy from the last day. Open Backups to see why.',
+        ],
         'health.backlog' => [
             'title' => 'A queue is backing up',
             'description' => 'More jobs are waiting than the workers are getting through. Open System health to see which queue.',

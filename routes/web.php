@@ -242,6 +242,7 @@ Route::middleware(['auth', 'noindex', 'two-factor'])
         require __DIR__.'/web/admin/delivery.php';
         require __DIR__.'/web/admin/sourcing.php';
         require __DIR__.'/web/admin/storage.php';
+        require __DIR__.'/web/admin/backups.php';
         require __DIR__.'/web/admin/returns.php';
         require __DIR__.'/web/admin/support.php';
         require __DIR__.'/web/admin/cases.php';

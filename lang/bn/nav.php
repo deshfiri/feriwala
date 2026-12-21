@@ -116,6 +116,7 @@ return [
     'branding' => 'ব্র্যান্ডিং',
     'company_profile' => 'কোম্পানির তথ্য',
     'storage_settings' => 'স্টোরেজ (R2)',
+    'backups' => 'ব্যাকআপ',
     'account_verification_settings' => 'অ্যাকাউন্ট ভেরিফিকেশন',
     'product_deletion_settings' => 'পণ্য মুছে ফেলা',
     'activity_log_retention' => 'কার্যকলাপ লগ সংরক্ষণ',

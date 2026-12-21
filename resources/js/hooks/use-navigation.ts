@@ -18,6 +18,7 @@ import {
     Contact,
     Container,
     Coins,
+    DatabaseBackup,
     CreditCard,
     FolderTree,
     Gauge,
@@ -90,6 +91,7 @@ import { index as contentLibrary } from '@/routes/admin/content-library';
 import { index as partnerContentLibrary } from '@/routes/content-library';
 import { index as productDeletionSettings } from '@/routes/admin/product-deletion-settings';
 import { index as accountWithdrawals } from '@/routes/admin/account-withdrawals';
+import { index as backups } from '@/routes/admin/backups';
 import { edit as brandingSettings } from '@/routes/admin/branding';
 import { edit as companyProfileSettings } from '@/routes/admin/company-profile';
 import { index as systemHealth } from '@/routes/admin/system-health';
@@ -1245,6 +1247,7 @@ export function useNavigation(): {
                 permissions['courier.manage_integrations'] ||
                 permissions['system.manage_settings'] ||
                 permissions['integration.view'] ||
+                permissions['backup.view'] ||
                 permissions['audit.view_audit_logs'] ||
                 permissions['fraud_protection.view'] ||
                 permissions['order.view']
@@ -1497,6 +1500,15 @@ export function useNavigation(): {
                               title: t('nav.storage_settings'),
                               href: storageSettings(),
                               icon: HardDrive,
+                          },
+                      ]
+                    : []),
+                ...(permissions['backup.view']
+                    ? [
+                          {
+                              title: t('nav.backups'),
+                              href: backups(),
+                              icon: DatabaseBackup,
                           },
                       ]
                     : []),
