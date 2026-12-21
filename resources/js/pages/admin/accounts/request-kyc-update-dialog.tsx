@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import KycUpdateRequestController from '@/actions/App/Http/Controllers/Admin/KycUpdateRequestController';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
@@ -14,7 +15,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -201,12 +201,9 @@ export default function RequestKycUpdateDialog({
                                 <Label htmlFor="deadline">
                                     {t('account.kyc_update.deadline')}
                                 </Label>
-                                <Input
+                                <DateField
                                     id="deadline"
                                     name="deadline"
-                                    type="date"
-                                    // The server refuses a past date too; this
-                                    // stops the calendar offering one at all.
                                     min={new Date(Date.now() + 86400000)
                                         .toISOString()
                                         .slice(0, 10)}

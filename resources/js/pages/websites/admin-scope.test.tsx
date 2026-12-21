@@ -1,12 +1,21 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    act,
+    configure,
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+} from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openCards } from '@/test/open-cards';
 import type { WebsiteDetail, WebsiteSummary } from '@/types/website';
 
+configure({ testIdAttribute: 'data-test' });
+
 const setLayoutProps = vi.fn();
-const routerGet = vi.fn();
+const routerPost = vi.fn();
 
 vi.mock('@inertiajs/react', async () => {
     const { createElement } = await import('react');
@@ -47,7 +56,8 @@ vi.mock('@inertiajs/react', async () => {
             ),
         router: {
             reload: vi.fn(),
-            get: (...args: unknown[]) => routerGet(...args),
+            get: vi.fn(),
+            post: (...args: unknown[]) => routerPost(...args),
             visit: vi.fn(),
             on: vi.fn(() => () => {}),
         },
@@ -155,7 +165,7 @@ const formActions = (container: HTMLElement) =>
 
 beforeEach(() => {
     setLayoutProps.mockClear();
-    routerGet.mockClear();
+    routerPost.mockReset();
 });
 
 describe('a platform administrator editing a partner’s storefront', () => {
@@ -224,91 +234,97 @@ describe('a platform administrator editing a partner’s storefront', () => {
 });
 
 describe('adding products to a partner’s storefront', () => {
-    it('offers a search with the matches, and adds through the admin route', () => {
-        const { container } = render(
-            <WebsiteProducts
-                {...productProps}
-                scope="admin"
-                find="Cotton"
-                candidates={[candidate]}
-            />,
-        );
+    const listed = vi.fn();
 
-        expect(container.querySelector('[data-test="picker"]')).not.toBeNull();
-        expect(screen.getByText('Cotton panjabi')).toBeInTheDocument();
-        expect(formActions(container)).toContain(
-            '/admin/websites/01WEBSITE/products',
+    const openPanel = async (pages: unknown[]) => {
+        listed.mockReset();
+        pages.forEach((body) =>
+            listed.mockResolvedValueOnce({ ok: true, json: async () => body }),
         );
-        // The partner's own catalogue pages are theirs; staff use the search.
+        vi.stubGlobal('fetch', listed);
+        render(<WebsiteProducts {...productProps} scope="admin" />);
+        fireEvent.click(screen.getAllByTestId('add-product')[0]);
+        await waitFor(() => expect(listed).toHaveBeenCalled());
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('opens a panel already listing products, and adds one with the panel left open', async () => {
+        await openPanel([{ data: [candidate], has_more: false }]);
+
+        expect(await screen.findByText('Cotton panjabi')).toBeInTheDocument();
+        expect(listed.mock.calls[0][0]).toBe(
+            '/admin/websites/01WEBSITE/products/available?q=&page=1',
+        );
+        // The partner's own catalogue pages are theirs; staff use the panel.
         expect(screen.queryByText('website.products.choose')).toBeNull();
+
+        fireEvent.click(screen.getByTestId('picker-add'));
+
+        const [url, data, options] = routerPost.mock.calls[0] as [
+            string,
+            unknown,
+            { onSuccess: () => void },
+        ];
+
+        expect(url).toBe('/admin/websites/01WEBSITE/products');
+        expect(data).toEqual({ product: '01PRODUCT' });
+
+        act(() => options.onSuccess());
+
+        expect(screen.getByText('website.products.picker_added')).toBeVisible();
+        expect(screen.queryByTestId('picker-add')).toBeNull();
     });
 
-    it('says so when nothing the partner can sell matches', () => {
-        const { container } = render(
-            <WebsiteProducts
-                {...productProps}
-                scope="admin"
-                find="zzz"
-                candidates={[]}
-            />,
+    it('tells the next page what was added, so it follows on from this one', async () => {
+        await openPanel([
+            { data: [candidate], has_more: true },
+            {
+                data: [{ ...candidate, id: '02PRODUCT', name: 'Silk saree' }],
+                has_more: false,
+            },
+        ]);
+        fireEvent.click(await screen.findByTestId('picker-add'));
+        act(() =>
+            (
+                routerPost.mock.calls[0][2] as { onSuccess: () => void }
+            ).onSuccess(),
+        );
+        fireEvent.click(screen.getByText('content_library.picker.load_more'));
+
+        expect(await screen.findByText('Silk saree')).toBeInTheDocument();
+        expect(screen.getByText('Cotton panjabi')).toBeInTheDocument();
+        expect(decodeURIComponent(listed.mock.calls[1][0] as string)).toBe(
+            '/admin/websites/01WEBSITE/products/available?q=&page=2&added[]=01PRODUCT',
+        );
+    });
+
+    it('shows a refusal on the product it is about', async () => {
+        await openPanel([{ data: [candidate], has_more: false }]);
+        fireEvent.click(await screen.findByTestId('picker-add'));
+        act(() =>
+            (
+                routerPost.mock.calls[0][2] as {
+                    onError: (errors: Record<string, string>) => void;
+                }
+            ).onError({ product: 'The publish limit is reached.' }),
         );
 
         expect(
-            container.querySelector('[data-test="picker-none"]'),
-        ).not.toBeNull();
+            screen.getByText('The publish limit is reached.'),
+        ).toBeInTheDocument();
     });
 
-    it('does not offer to add what is already on the storefront', () => {
-        const { container } = render(
-            <WebsiteProducts
-                {...productProps}
-                scope="admin"
-                find="Cotton"
-                candidates={[{ ...candidate, selected: true }]}
-            />,
-        );
+    it('says so when nothing the partner can sell matches', async () => {
+        await openPanel([{ data: [], has_more: false }]);
 
-        expect(screen.getByText('website.products.picker_added')).toBeVisible();
-        expect(formActions(container)).not.toContain(
-            '/admin/websites/01WEBSITE/products',
-        );
-    });
-
-    it('searches by reloading only the picker and keeping the rest of the query', async () => {
-        window.history.replaceState(
-            {},
-            '',
-            '/admin/websites/01WEBSITE/products?status=published',
-        );
-
-        render(<WebsiteProducts {...productProps} scope="admin" />);
-
-        fireEvent.change(
-            screen.getByLabelText('website.products.picker_search'),
-            { target: { value: 'Cotton' } },
-        );
-
-        await act(async () => {
-            fireEvent.submit(screen.getByRole('search'));
-        });
-
-        expect(routerGet).toHaveBeenCalledTimes(1);
-
-        const [url, , options] = routerGet.mock.calls[0] as [
-            string,
-            unknown,
-            { only: string[] },
-        ];
-
-        expect(url).toContain('status=published');
-        expect(url).toContain('find=Cotton');
-        expect(options.only).toEqual(['find', 'candidates']);
+        expect(await screen.findByTestId('picker-none')).toBeInTheDocument();
     });
 
     it('shows the partner their own catalogue link and no picker', () => {
         const { container } = render(<WebsiteProducts {...productProps} />);
 
-        expect(container.querySelector('[data-test="picker"]')).toBeNull();
+        expect(container.querySelector('[data-test="add-product"]')).toBeNull();
         expect(
             screen.getAllByText('website.products.choose').length,
         ).toBeGreaterThan(0);

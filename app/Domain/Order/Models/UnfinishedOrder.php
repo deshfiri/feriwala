@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * An order a shopper began at a storefront's checkout and did not place (D98).
+ * An order a shopper began at a storefront's checkout and did not place (D99).
  *
  * @property int $id
  * @property string $public_id

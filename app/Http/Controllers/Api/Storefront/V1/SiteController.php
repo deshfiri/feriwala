@@ -129,7 +129,7 @@ class SiteController extends StorefrontController
                     // code: the platform's policy, else this shop's own choice.
                     'sms_verification_required' => $this->verification->requiredFor($website),
                     // Additive (v1): whether the shop keeps what a shopper typed and
-                    // did not send (D98). Only then may it be passed on, with the
+                    // did not send (D99). Only then may it be passed on, with the
                     // line that says so beside the mobile number.
                     'unfinished_orders' => $website->keeps_unfinished_orders,
                 ],

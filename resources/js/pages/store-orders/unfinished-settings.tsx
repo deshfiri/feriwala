@@ -31,7 +31,7 @@ const chosen = (storefronts: UnfinishedStorefront[]) =>
         reminds,
     }));
 
-/** Each shop's two choices about its unfinished orders (D98). */
+/** Each shop's two choices about its unfinished orders (D99). */
 export default function UnfinishedSettings({
     open,
     onClose,

@@ -16,6 +16,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import DateField from '@/components/forms/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -67,13 +68,22 @@ export default function EditDetailsDialog({
             <Label htmlFor={`details-${field}`}>
                 {t(`account.edit_details.fields.${field}`)}
             </Label>
-            <Input
-                id={`details-${field}`}
-                name={field}
-                type={type}
-                required={required}
-                defaultValue={(details[field] as string | null) ?? ''}
-            />
+            {type === 'date' ? (
+                <DateField
+                    id={`details-${field}`}
+                    name={field}
+                    required={required}
+                    defaultValue={(details[field] as string | null) ?? ''}
+                />
+            ) : (
+                <Input
+                    id={`details-${field}`}
+                    name={field}
+                    type={type}
+                    required={required}
+                    defaultValue={(details[field] as string | null) ?? ''}
+                />
+            )}
             <InputError message={error} />
         </div>
     );

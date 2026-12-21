@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import BackLink from '@/components/back-link';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import PageContainer from '@/components/page-container';
@@ -17,7 +18,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
@@ -256,14 +256,13 @@ export default function SupplierFulfilmentShow({
                                             'supplier.fulfilment.expected_ready_at',
                                         )}
                                     </Label>
-                                    <Input
+                                    <DateField
                                         id="expected-ready-at"
-                                        type="date"
                                         value={form.data.expected_ready_at}
-                                        onChange={(e) =>
+                                        onChange={(value) =>
                                             form.setData(
                                                 'expected_ready_at',
-                                                e.target.value,
+                                                value,
                                             )
                                         }
                                         required

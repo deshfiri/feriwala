@@ -5,7 +5,7 @@ namespace App\Domain\Order\Exceptions;
 use RuntimeException;
 
 /**
- * Something the shop asked of an unfinished order that cannot be done now (D98),
+ * Something the shop asked of an unfinished order that cannot be done now (D99),
  * in words for them.
  */
 class UnfinishedOrderRefused extends RuntimeException

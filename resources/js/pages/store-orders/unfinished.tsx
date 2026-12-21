@@ -100,7 +100,7 @@ const sayRefusal = (errors: Record<string, string>) => {
 };
 
 /**
- * Orders shoppers began at the partner's checkouts and did not place (D98): who
+ * Orders shoppers began at the partner's checkouts and did not place (D99): who
  * they are, what they wanted, and the ways to win them back — call, WhatsApp,
  * an SMS with their basket's link, or taking the order for them.
  */

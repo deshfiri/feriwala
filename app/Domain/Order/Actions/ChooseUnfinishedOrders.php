@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A shop's two choices (D98): whether unfinished orders are kept at all, and
+ * A shop's two choices (D99): whether unfinished orders are kept at all, and
  * whether one SMS goes by itself. Audited: the second is agreeing to pay for it.
  */
 class ChooseUnfinishedOrders

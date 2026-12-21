@@ -39,6 +39,25 @@ return [
         'select' => 'Select…',
     ],
 
+    'date_field' => [
+        'choose_date' => 'Choose date',
+        'choose_datetime' => 'Choose date and time',
+        'clear' => 'Clear',
+        'today' => 'Today',
+        'now' => 'Now',
+        'done' => 'Done',
+        'previous_month' => 'Previous month',
+        'next_month' => 'Next month',
+        'month' => 'Month',
+        'year' => 'Year',
+        'time' => 'Time',
+        'hour' => 'Hour',
+        'minute' => 'Minute',
+        'half' => 'AM or PM',
+        'am' => 'AM',
+        'pm' => 'PM',
+    ],
+
     'states' => [
         'loading' => 'Loading…',
         'empty_title' => 'Nothing here yet',

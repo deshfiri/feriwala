@@ -113,7 +113,7 @@ class LogStorefrontRequest
             $body['code'] = PaymentLogRedactor::REDACTED;
         }
 
-        // Somebody who has not ordered (D98): who and where they are is deleted
+        // Somebody who has not ordered (D99): who and where they are is deleted
         // after 30 days, so it is not written down here as well.
         if ($request->routeIs('*checkout.unfinished')) {
             $body = array_intersect_key($body, ['reference' => true, 'items' => true]);

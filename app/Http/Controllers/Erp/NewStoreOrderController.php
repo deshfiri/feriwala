@@ -72,7 +72,7 @@ class NewStoreOrderController extends Controller
             }, $storefronts),
             'payment_windows' => PartnerPaymentWindows::options(),
             'default_payment_window' => PartnerPaymentWindows::DEFAULT,
-            // "Repeat order", or an order a shopper left unfinished (D98), as the form's starting point.
+            // "Repeat order", or an order a shopper left unfinished (D99), as the form's starting point.
             'prefill' => $this->repeatOf($request, $account->id, array_column($storefronts, 'value'))
                 ?? $this->unfinished($request, $account->id, array_column($storefronts, 'value')),
             'urls' => [
@@ -184,7 +184,7 @@ class NewStoreOrderController extends Controller
     }
 
     /**
-     * What a shopper left at the checkout (D98), when `?unfinished=` names one of
+     * What a shopper left at the checkout (D99), when `?unfinished=` names one of
      * a storefront this person may use. The order placed from it is found again
      * by the shopper's number.
      *

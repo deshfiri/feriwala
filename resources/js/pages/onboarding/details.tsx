@@ -5,6 +5,7 @@ import AreaPicker, {
     type AddressPlace,
 } from '@/components/address-book/area-picker';
 import CountryPicker from '@/components/forms/country-picker';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
@@ -241,16 +242,12 @@ export default function OnboardingDetails({
                                 required
                             >
                                 {(props) => (
-                                    <Input
+                                    <DateField
                                         {...props}
-                                        type="date"
                                         name="date_of_birth"
                                         value={form.data.date_of_birth}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'date_of_birth',
-                                                event.target.value,
-                                            )
+                                        onChange={(value) =>
+                                            form.setData('date_of_birth', value)
                                         }
                                     />
                                 )}

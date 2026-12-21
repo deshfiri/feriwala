@@ -23,8 +23,8 @@ use App\Support\Status\HasTranslatedLabel;
  *     hour a renewal falls due punishes the customer for the partner's lapse
  *     (§24.3).
  *   - **Not serving** — temporarily disabled, package expired, suspended,
- *     maintenance. The credentials stop working; maintenance is the one the
- *     partner chooses.
+ *     maintenance. The credentials stop working; maintenance is
+ *     switched by Banij's staff, never by the partner (D94).
  *   - **Closed** — the end, and there is no way back out of it.
  */
 enum WebsiteStatus: string implements TransitionableState

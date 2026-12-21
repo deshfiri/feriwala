@@ -1,12 +1,12 @@
 import { Link } from '@inertiajs/react';
 import { CircleAlert, CircleCheck, Coins, FileText, Undo2 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -248,15 +248,12 @@ export default function PayablesTable({
                                 <span className="text-muted-foreground">
                                     {t(`payables.fields.${key}`)}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     value={filters[key] ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            key,
-                                            event.target.value || undefined,
-                                        )
+                                    onChange={(value) =>
+                                        setFilter(key, value || undefined)
                                     }
                                 />
                             </label>

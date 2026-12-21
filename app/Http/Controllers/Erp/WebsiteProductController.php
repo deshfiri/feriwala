@@ -108,20 +108,7 @@ class WebsiteProductController extends Controller
                     $published,
                 ),
             ],
-
-            ...$this->extraIndexProps($request, $record),
         ]);
-    }
-
-    /**
-     * Props only one side's page needs. The partner picks products from the
-     * catalogue's own pages, so there is nothing to add here.
-     *
-     * @return array<string, mixed>
-     */
-    protected function extraIndexProps(Request $request, Website $website): array
-    {
-        return [];
     }
 
     /**
@@ -150,7 +137,11 @@ class WebsiteProductController extends Controller
 
         $this->attempt(fn () => $select->handle($record, $product, $this->person($request)));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.product_selected')]);
+        // Staff add from a panel that marks the product itself; a message there
+        // would cover the next one to add.
+        if ($this->scope() === 'partner') {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.product_selected')]);
+        }
 
         return back();
     }

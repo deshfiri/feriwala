@@ -764,7 +764,7 @@ Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
     ->withoutOverlapping();
 
 /*
- * Orders shoppers left unfinished (D98): the one SMS a shop may have sent by
+ * Orders shoppers left unfinished (D99): the one SMS a shop may have sent by
  * itself, and what was kept of a shopper forgotten after 30 days.
  */
 Schedule::call(fn () => app(RemindShoppersByThemselves::class)->handle())
@@ -772,11 +772,11 @@ Schedule::call(fn () => app(RemindShoppersByThemselves::class)->handle())
     ->everyFiveMinutes()
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Remind shoppers who left without ordering, for shops that switched it on (D98)');
+    ->description('Remind shoppers who left without ordering, for shops that switched it on (D99)');
 
 Schedule::call(fn () => app(ForgetUnfinishedOrders::class)->handle())
     ->name('unfinished-orders-forget')
     ->dailyAt('03:25')
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Delete unfinished orders 30 days after their shopper left (D98)');
+    ->description('Delete unfinished orders 30 days after their shopper left (D99)');

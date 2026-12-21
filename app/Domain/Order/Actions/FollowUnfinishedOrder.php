@@ -10,7 +10,7 @@ use App\Domain\Order\Models\UnfinishedOrder;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
-/** The shop says how it went with an unfinished order: in touch, or not wanted (D98). */
+/** The shop says how it went with an unfinished order: in touch, or not wanted (D99). */
 class FollowUnfinishedOrder
 {
     public function __construct(protected RecordAuditLog $audit) {}
