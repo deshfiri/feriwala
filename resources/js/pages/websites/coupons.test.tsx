@@ -191,7 +191,15 @@ describe('website coupons', () => {
                 name: /website.coupons.scope.categories/,
             }),
         );
-        fireEvent.click(screen.getByLabelText('Kitchen'));
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'website.coupons.choose.categories',
+            }),
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Kitchen' }));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'content_library.picker.done' }),
+        );
         fireEvent.click(
             screen.getByRole('button', { name: 'website.coupons.create' }),
         );
@@ -205,15 +213,17 @@ describe('website coupons', () => {
         });
     });
 
-    it('lists the products on a click, and stays open to pick several', async () => {
+    it('lists the products in a panel, and stays open to pick several', async () => {
         vi.stubGlobal(
             'fetch',
             vi.fn().mockResolvedValue({
+                ok: true,
                 json: async () => ({
                     data: [
                         { id: 'RICE', name: 'Rice cooker', sku: 'FW-1' },
                         { id: 'PAN', name: 'Frying pan', sku: 'FW-2' },
                     ],
+                    has_more: false,
                 }),
             }),
         );
@@ -233,9 +243,9 @@ describe('website coupons', () => {
                 name: /website.coupons.scope.products/,
             }),
         );
-        fireEvent.focus(
-            screen.getByLabelText('website.coupons.field.search', {
-                selector: 'input',
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'website.coupons.choose.products',
             }),
         );
 
@@ -246,6 +256,9 @@ describe('website coupons', () => {
         // A second click takes one off again.
         fireEvent.click(screen.getByRole('button', { name: /Rice cooker/ }));
         fireEvent.click(
+            screen.getByRole('button', { name: 'content_library.picker.done' }),
+        );
+        fireEvent.click(
             screen.getByRole('button', { name: 'website.coupons.create' }),
         );
 
@@ -254,6 +267,81 @@ describe('website coupons', () => {
             products: ['PAN'],
         });
         vi.unstubAllGlobals();
+    });
+
+    it('narrows brands as one types, and selects all that are shown', () => {
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={{
+                    ...choices,
+                    brands: [
+                        { id: 'WALTON', name: 'Walton' },
+                        { id: 'RFL', name: 'RFL Home' },
+                        { id: 'RFL2', name: 'RFL Kitchen' },
+                    ],
+                }}
+                {...listProps}
+            />,
+        );
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        fireEvent.click(
+            screen.getByRole('radio', { name: /website.coupons.scope.brands/ }),
+        );
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'website.coupons.choose.brands',
+            }),
+        );
+        fireEvent.change(
+            screen.getByLabelText('website.coupons.search_in.brands'),
+            { target: { value: 'rfl' } },
+        );
+        fireEvent.click(
+            screen.getByRole('button', {
+                name: 'content_library.picker.select_all',
+            }),
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'content_library.picker.done' }),
+        );
+        fireEvent.click(
+            screen.getByRole('button', { name: 'website.coupons.create' }),
+        );
+
+        expect(post.mock.calls[0][1]).toMatchObject({
+            applies_to: 'brands',
+            brands: ['RFL', 'RFL2'],
+        });
+    });
+
+    it('keeps a long choice short until asked for all of it', () => {
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[
+                    {
+                        ...coupon,
+                        brands: Array.from({ length: 14 }, (_, index) => ({
+                            id: `B${index}`,
+                            name: `Brand ${index}`,
+                        })),
+                    },
+                ]}
+                choices={choices}
+                {...listProps}
+            />,
+        );
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.edit' })[0],
+        );
+
+        expect(screen.queryByText('Brand 13')).toBeNull();
+        fireEvent.click(screen.getByText('website.coupons.more_picked'));
+        expect(screen.getByText('Brand 13')).toBeInTheDocument();
     });
 
     it('changes a coupon, starting from what it is now', () => {
@@ -269,7 +357,11 @@ describe('website coupons', () => {
         fireEvent.click(
             screen.getAllByRole('button', { name: 'website.coupons.edit' })[0],
         );
-        expect(screen.getByLabelText('Walton')).toBeChecked();
+        // What it is limited to now, as a tag that can be taken off.
+        expect(
+            screen.getByRole('button', { name: 'website.coupons.remove_item' }),
+        ).toBeInTheDocument();
+        expect(screen.getByText('Walton')).toBeInTheDocument();
         fireEvent.click(
             screen.getByRole('button', { name: 'website.coupons.save' }),
         );

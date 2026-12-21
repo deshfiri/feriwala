@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Plus, Search } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import InputError from '@/components/input-error';
 import { ProductThumb } from '@/components/product-search-select';
 import FetchedSection from '@/components/skeleton/fetched-section';
@@ -17,6 +17,7 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { usePickerList } from '@/hooks/use-picker-list';
 import { useTranslation } from '@/hooks/use-translation';
 import productPickerShape from '@/skeletons/product-picker.json';
 
@@ -51,12 +52,6 @@ export default function WebsiteProductPicker({
     storeUrl: string;
 }) {
     const { t } = useTranslation();
-    const [query, setQuery] = useState('');
-    const [page, setPage] = useState(1);
-    const [products, setProducts] = useState<ProductCandidate[] | null>(null);
-    const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [failed, setFailed] = useState(false);
     const [adding, setAdding] = useState<string | null>(null);
     const [refused, setRefused] = useState<{
         id: string;
@@ -65,65 +60,18 @@ export default function WebsiteProductPicker({
     // Added since the panel opened. The server leaves these where they were in
     // the list, so the next page follows on from this one.
     const added = useRef<string[]>([]);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        // Typing waits a moment; the first list and "Load more" do not.
-        const timer = window.setTimeout(
-            async () => {
-                setFailed(false);
-                setLoading(true);
-
-                const params = new URLSearchParams({
-                    q: query.trim(),
-                    page: String(page),
-                });
-                added.current.forEach((id) => params.append('added[]', id));
-
-                try {
-                    const response = await fetch(
-                        `${searchUrl}?${params.toString()}`,
-                        {
-                            headers: {
-                                Accept: 'application/json',
-                                'X-Requested-With': 'XMLHttpRequest',
-                            },
-                            credentials: 'same-origin',
-                            signal: controller.signal,
-                        },
-                    );
-
-                    if (!response.ok) {
-                        throw new Error('listing failed');
-                    }
-
-                    const body = (await response.json()) as {
-                        data: ProductCandidate[];
-                        has_more: boolean;
-                    };
-
-                    setProducts((current) =>
-                        page === 1
-                            ? body.data
-                            : [...(current ?? []), ...body.data],
-                    );
-                    setHasMore(body.has_more);
-                    setLoading(false);
-                } catch (error) {
-                    if ((error as Error).name !== 'AbortError') {
-                        setFailed(true);
-                        setLoading(false);
-                    }
-                }
-            },
-            query === '' || page > 1 ? 0 : 300,
-        );
-
-        return () => {
-            window.clearTimeout(timer);
-            controller.abort();
-        };
-    }, [query, page, searchUrl]);
+    const {
+        query,
+        search,
+        items: products,
+        setItems: setProducts,
+        hasMore,
+        loading,
+        failed,
+        loadMore,
+    } = usePickerList<ProductCandidate>(searchUrl, () =>
+        added.current.map((id) => ['added[]', id]),
+    );
 
     const add = (product: ProductCandidate) =>
         router.post(
@@ -176,10 +124,7 @@ export default function WebsiteProductPicker({
                     <Input
                         type="search"
                         value={query}
-                        onChange={(event) => {
-                            setQuery(event.target.value);
-                            setPage(1);
-                        }}
+                        onChange={(event) => search(event.target.value)}
                         placeholder={t('website.products.picker_search')}
                         aria-label={t('website.products.picker_search')}
                         maxLength={100}
@@ -280,9 +225,7 @@ export default function WebsiteProductPicker({
                                 variant="outline"
                                 size="sm"
                                 disabled={loading}
-                                onClick={() =>
-                                    setPage((current) => current + 1)
-                                }
+                                onClick={loadMore}
                             >
                                 {loading && <Spinner />}
                                 {t('content_library.picker.load_more')}
