@@ -30,7 +30,9 @@ class SaveContentReleaseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'product_id' => ['required', 'string', Rule::exists('products', 'public_id')->withoutTrashed()],
+            // A draft is one Product's; new content may be for several at once.
+            'product_ids' => ['required', 'array', 'list', 'min:1', $this->isMethod('patch') ? 'max:1' : 'max:100'],
+            'product_ids.*' => ['required', 'string', 'distinct', Rule::exists('products', 'public_id')->withoutTrashed()],
             'action' => ['required', Rule::in([SaveContentRelease::DRAFT, SaveContentRelease::SCHEDULE, SaveContentRelease::PUBLISH])],
             'scheduled_at' => ['nullable', 'required_if:action,'.SaveContentRelease::SCHEDULE, 'date'],
             'request_key' => ['nullable', 'uuid'],
@@ -57,8 +59,9 @@ class SaveContentReleaseRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'product_id.required' => (string) __('content_library.errors.no_product'),
-            'product_id.exists' => (string) __('content_library.errors.no_product'),
+            'product_ids.required' => (string) __('content_library.errors.no_product'),
+            'product_ids.min' => (string) __('content_library.errors.no_product'),
+            'product_ids.*.exists' => (string) __('content_library.errors.no_product'),
             'items.required' => (string) __('content_library.errors.nothing_to_publish'),
             'scheduled_at.required_if' => (string) __('content_library.errors.schedule_past'),
         ];

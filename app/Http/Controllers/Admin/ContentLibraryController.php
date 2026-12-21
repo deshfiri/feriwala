@@ -11,10 +11,12 @@ use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
 use App\Domain\ContentLibrary\Queries\AdminContentLibrary;
 use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
+use App\Domain\Sourcing\Queries\ProductLinkSummaries;
 use App\Domain\Storage\ManagedStorage;
 use App\Http\Controllers\Admin\Concerns\AnswersForContent;
 use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -39,6 +41,7 @@ class ContentLibraryController extends Controller
     public function __construct(
         protected AdminContentLibrary $library,
         protected ManagedStorage $storage,
+        protected ProductLinkSummaries $summaries,
     ) {}
 
     public function index(Request $request): Response
@@ -83,16 +86,20 @@ class ContentLibraryController extends Controller
         return response()->json($this->library->statistics($this->product($product)));
     }
 
-    /** Products to put content on, by any part of their name or BPC. */
+    /** Every Product page by page, narrowed by BPC, title, SKU or barcode, for the side panel. */
     public function products(Request $request): JsonResponse
     {
         $actor = $this->actor($request);
 
         abort_unless(ContentLibraryPolicy::canPublish($actor) || ContentLibraryPolicy::canEdit($actor), 403);
 
-        $validated = $request->validate(['q' => ['nullable', 'string', 'max:200']]);
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:200'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $listing = $this->summaries->listing((string) ($validated['q'] ?? ''), (int) ($validated['page'] ?? 1));
 
-        return response()->json(['data' => $this->library->find(trim((string) ($validated['q'] ?? '')))]);
+        return response()->json([...$listing, 'data' => $this->library->withNumbers($listing['data'])]);
     }
 
     public function create(Request $request): Response
@@ -101,11 +108,8 @@ class ContentLibraryController extends Controller
 
         abort_unless(ContentLibraryPolicy::canPublish($actor), 403);
 
-        $product = $request->filled('product')
-            ? Product::query()->where('public_id', $request->string('product')->toString())->first()
-            : null;
-
-        return $this->form($request, null, $product);
+        // From a Product's own row: it is chosen already.
+        return $this->form($request, null, Product::query()->where('public_id', $request->string('product')->toString())->get());
     }
 
     public function edit(Request $request, string $release): Response
@@ -119,10 +123,13 @@ class ContentLibraryController extends Controller
         // One that is out is changed item by item, in the list.
         abort_unless($record->status->isWaiting(), 404);
 
-        return $this->form($request, $record, $record->product);
+        return $this->form($request, $record, new Collection([$record->product]));
     }
 
-    protected function form(Request $request, ?ContentRelease $release, ?Product $product): Response
+    /**
+     * @param  Collection<int, Product>  $products  chosen already
+     */
+    protected function form(Request $request, ?ContentRelease $release, Collection $products): Response
     {
         $done = $request->filled('done') ? ContentRelease::query()->where('public_id', $request->string('done')->toString())->withCount('items')->first() : null;
 
@@ -151,11 +158,16 @@ class ContentLibraryController extends Controller
                     'alt' => $item->alt,
                 ])->all(),
             ],
-            'product' => $product === null ? null : $this->library->forForm($product),
+            'products' => $this->library->withNumbers(array_values($this->summaries->for($products))),
             'done' => $done === null ? null : [
                 'status' => $done->status->value,
                 'items' => (int) $done->getAttribute('items_count'),
                 'scheduled_at' => $done->scheduled_at?->toIso8601String(),
+                // Every Product it went out to in the same press.
+                'products' => ContentRelease::query()->with('product:id,public_id,name')
+                    ->when($done->batch === null, fn ($releases) => $releases->whereKey($done->id), fn ($releases) => $releases->where('batch', $done->batch))
+                    ->orderBy('id')->get()
+                    ->map(fn (ContentRelease $one) => ['id' => $one->product->public_id, 'name' => $one->product->name])->all(),
             ],
             'types' => $this->typesByKind(),
             'limits' => [

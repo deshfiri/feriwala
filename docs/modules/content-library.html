@@ -17,7 +17,7 @@
     <table>
         <thead><tr><th>Table</th><th>Holds</th><th>Rules in the database</th></tr></thead>
         <tbody>
-        <tr><td><code>content_releases</code></td><td>One press of Publish: product, <code>status</code> (draft, scheduled, published, unpublished), notes, <code>notify_partners</code>, <code>notified_at</code>, <code>source</code>, <code>legacy_title</code></td><td>Unique <code>request_key</code> (one press, one release); a scheduled one has a time; unique per earlier row and product</td></tr>
+        <tr><td><code>content_releases</code></td><td>One press of Publish: product, <code>status</code> (draft, scheduled, published, unpublished), notes, <code>notify_partners</code>, <code>notified_at</code>, <code>source</code>, <code>legacy_title</code></td><td>Unique <code>request_key</code> (one press, one release for each product); a scheduled one has a time; unique per earlier row and product</td></tr>
         <tr><td><code>content_items</code></td><td>Type, serial, status, <code>stored_file_id</code> or <code>body</code> or <code>url</code>, thumbnail, order, <code>review_reason</code>, <code>downloads_count</code></td><td>Exactly one of file, text, link; published items are numbered; unique (product, type, serial), deleted items included. File metadata and storage keys stay in <code>stored_files</code></td></tr>
         <tr><td><code>content_sequences</code></td><td>The last serial given, by product and type</td><td>Primary key (product, type); raised by one upsert that locks the row</td></tr>
         <tr><td><code>content_views</code>, <code>content_readers</code></td><td>What each person has used; when they last marked all as read</td><td>Unique (user, item)</td></tr>
@@ -42,7 +42,7 @@
     </table>
 
     <h2>The form</h2>
-    <p>One page: the product, the content, when it goes out. Content is added in blocks (<code>block-editor.tsx</code>): text, image, video, link. Several files chosen in one image or video block become a block each, of the type that block has (<code>putFiles()</code> in <code>use-content-uploads.ts</code>). A video block that is a link to one is published as an external link.</p>
+    <p>One page: the products, the content, when it goes out. Products are chosen in the shared side panel. Several at once make a release for each (<code>SaveContentRelease::forProducts()</code>), all or none, pointing at the same files and sharing a <code>batch</code>, by which a partner is told once. A draft is one product's and is changed on its own. Content is added in blocks (<code>block-editor.tsx</code>): text, image, video, link. Several files chosen in one image or video block become a block each, of the type that block has (<code>putFiles()</code> in <code>use-content-uploads.ts</code>). A video block that is a link to one is published as an external link.</p>
 
     <h2>Numbers</h2>
     <p>Given when an item is published, never earlier: a draft shows the numbers it would get. A number is never given again, whatever happens to its item. Changing the type of a published item gives it the next number of the new type.</p>

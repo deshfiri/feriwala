@@ -3390,11 +3390,11 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 **Instructed by the Project Owner on 2026-12-21**, and settled the same day after seeing two versions: "the title will be the product title … why I need to upload the title?", everything as in their document, and "the text, image, video or link … in the previous UI, just it, nothing more."
 
-- **One row for each product.** Content is put out in releases, and every release of a product adds to the same row. A release is for one product.
+- **One row for each product.** Content is put out in releases, and every release of a product adds to the same row. Products are chosen in the side panel staff know ("Product selection make like previous UI"), one or several: each gets a release and numbers of its own, of the same files.
 - **No content title.** The product's own is used, as it is today, everywhere and in every download.
 - **Content is added in the blocks staff know:** Text, Image, Video and Link, with Write and Preview. Several pictures or videos chosen in one block become a block each, all of the type that block was given. A bulk upload list was tried and not wanted.
 - **Names and numbers are Banij's own:** the type and a serial, counted for each product and type ("Product Video 05"). A number is given when the item is published and never again.
-- **Published now, later, or saved as a draft.** Drafts and scheduled releases are never shown to a partner. Partners allowed to use the product get one bell notification for a whole release, never an email, and staff can leave it out.
+- **Published now, later, or saved as a draft.** Drafts and scheduled releases are never shown to a partner. Partners allowed to use the product get one bell notification for what was published together, however many products it was for, never an email, and staff can leave it out.
 - **Originals are kept as sent.** Pictures here are no longer made smaller (D66 still holds everywhere else), because partners print and post them. Files go straight to R2 (D73), large ones in parts.
 - **Partners** see small pictures in lists and an original only when they open or save it. Everything, one type or a selection comes as a ZIP, prepared in the background and kept for a day.
 - **Earlier content** was copied with its titles, dates and order; the earlier tables are kept as they were. Nobody was notified of it and none of it counts as new.
