@@ -91,7 +91,7 @@ export default function DomainEditForm({
                                 <DateField
                                     {...field}
                                     name="expires_at"
-                                    defaultTime="23:59"
+                                    end
                                     time
                                     defaultValue={toLocalInput(
                                         domain.expires_at,
