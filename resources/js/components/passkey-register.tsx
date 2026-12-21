@@ -1,3 +1,5 @@
+import { HttpCancelledError } from '@inertiajs/core';
+import { http } from '@inertiajs/react';
 import { usePasskeyRegister } from '@laravel/passkeys/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
@@ -6,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import { passkeyErrorMessage } from '@/lib/passkey-error';
+import { registrationOptions } from '@/routes/passkey';
 
 export type PasskeyRegistrationRoutes = { options: string; submit: string };
 
@@ -55,6 +58,20 @@ export default function PasskeyRegistration({ onSuccess, routes }: Props) {
 
         if (!name.trim()) {
             return;
+        }
+
+        // Confirmed too long ago, a person is asked again here: the library
+        // sends its own requests, and cannot ask over the page.
+        try {
+            await http.getClient().request({
+                method: 'get',
+                url: routes?.options ?? registrationOptions.url(),
+                headers: { Accept: 'application/json' },
+            });
+        } catch (failure) {
+            if (failure instanceof HttpCancelledError) {
+                return;
+            }
         }
 
         await register(name);

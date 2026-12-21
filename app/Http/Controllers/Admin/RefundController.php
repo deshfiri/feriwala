@@ -61,14 +61,6 @@ class RefundController extends Controller
         $mayGiveBack = ! self::movedOn($record)
             && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::ReverseTransaction));
 
-        $passwordConfirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        // Confirming the password brings the person back here, not to the endpoint,
-        // which only takes a submission.
-        if ($mayGiveBack && ! $passwordConfirmed) {
-            redirect()->setIntendedUrl($request->fullUrl());
-        }
-
         return Inertia::render('admin/refunds/show', [
             'refund' => $detail,
             'can' => [
@@ -81,7 +73,6 @@ class RefundController extends Controller
                 'record' => $mayGiveBack && (! $detail['sends_itself'] || $record->status === RefundStatus::Failed),
             ],
             'security' => [
-                'password_confirmed' => $passwordConfirmed,
                 'two_factor' => $actor->hasEnabledTwoFactorAuthentication(),
             ],
         ]);

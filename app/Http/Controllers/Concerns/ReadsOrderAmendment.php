@@ -10,7 +10,6 @@ use App\Domain\Order\Data\OrderDetailsRevision;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -71,21 +70,11 @@ trait ReadsOrderAmendment
                 ? ['required', 'string', 'min:'.ReviseOrderDetails::MINIMUM_REASON, 'max:1000']
                 : ['nullable', 'string', 'max:1000'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
-            'password' => ['nullable', 'string', 'max:255'],
             'base_revision' => ['required', 'integer', 'min:0'],
             'idempotency_key' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9-]+$/'],
         ]);
 
         $passwordConfirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        if (! $byAccount && ! $passwordConfirmed && $requireReason && filled($validated['password'] ?? null)) {
-            if (! Hash::check((string) $validated['password'], (string) $actor->getAuthPassword())) {
-                throw ValidationException::withMessages(['password' => __('auth.password')]);
-            }
-
-            $request->session()->put('auth.password_confirmed_at', time());
-            $passwordConfirmed = true;
-        }
 
         return new OrderAmendment(
             details: new OrderDetailsRevision(

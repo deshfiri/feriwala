@@ -12,16 +12,23 @@ type AppLogoIconProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'>;
  * height with its width following. The shipped `/logo.png` is used if the
  * contract is absent.
  */
-export default function AppLogoIcon({
+export default function AppLogoIcon(props: AppLogoIconProps) {
+    const { branding, name } = usePage().props;
+
+    return <LogoImage url={branding?.logo_url} name={name} {...props} />;
+}
+
+/** The same, for what is mounted beside the page and has no page to ask. */
+export function LogoImage({
+    url,
+    name,
     alt,
     className,
     ...props
-}: AppLogoIconProps) {
-    const { branding, name } = usePage().props;
-
+}: AppLogoIconProps & { url?: string | null; name?: string }) {
     return (
         <img
-            src={branding?.logo_url ?? '/logo.png'}
+            src={url ?? '/logo.png'}
             alt={alt ?? name ?? 'Banij'}
             decoding="async"
             className={cn('object-contain', className)}

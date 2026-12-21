@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { confirm as confirmPassword } from '@/routes/password';
 import PlatformStaffController from '@/actions/App/Http/Controllers/Admin/PlatformStaffController';
 import StaffChangeRequestController from '@/actions/App/Http/Controllers/Admin/StaffChangeRequestController';
 import { index as staffIndex } from '@/routes/admin/staff';
@@ -63,8 +62,6 @@ type Props = {
     needsApproval: boolean;
     protection: string | null;
     requests: ChangeRequest[];
-    password_confirmed: boolean;
-    approval_password_fresh: boolean;
 };
 
 type StatusAction = 'activate' | 'suspend' | 'deactivate';
@@ -96,8 +93,6 @@ export default function PlatformStaffShow({
     needsApproval,
     protection,
     requests,
-    password_confirmed: passwordConfirmed,
-    approval_password_fresh: approvalPasswordFresh,
 }: Props) {
     const { t } = useTranslation();
     const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
@@ -150,12 +145,7 @@ export default function PlatformStaffShow({
                     }
                 />
 
-                {requests.length > 0 && (
-                    <ChangeRequests
-                        requests={requests}
-                        approvalPasswordFresh={approvalPasswordFresh}
-                    />
-                )}
+                {requests.length > 0 && <ChangeRequests requests={requests} />}
 
                 {protection !== null && requests.length === 0 && (
                     <Notice tone="neutral">{protection}</Notice>
@@ -167,18 +157,7 @@ export default function PlatformStaffShow({
                     </Notice>
                 )}
 
-                {!passwordConfirmed &&
-                    (can.manageRoles || can.manageStatus) && (
-                        <SectionCard>
-                            <Button variant="outline" asChild>
-                                <Link href={confirmPassword()}>
-                                    {t('access.staff.confirm_password')}
-                                </Link>
-                            </Button>
-                        </SectionCard>
-                    )}
-
-                {can.manageStatus && passwordConfirmed && (
+                {can.manageStatus && (
                     <SectionCard title={t('access.staff.sign_in_status')}>
                         {statusAction === null ? (
                             <div className="flex flex-wrap gap-2 max-sm:*:flex-1">
@@ -291,7 +270,7 @@ export default function PlatformStaffShow({
                     </SectionCard>
                 )}
 
-                {can.manageRoles && passwordConfirmed && (
+                {can.manageRoles && (
                     <SectionCard title={t('access.staff.manage_roles')}>
                         <Form
                             {...PlatformStaffController.updateRoles.form(
@@ -392,13 +371,7 @@ function when(iso: string): string {
  * are about approves (with a freshly confirmed password) or rejects; the one
  * who asked may withdraw. Everyone else only sees that they are waiting.
  */
-function ChangeRequests({
-    requests,
-    approvalPasswordFresh,
-}: {
-    requests: ChangeRequest[];
-    approvalPasswordFresh: boolean;
-}) {
+function ChangeRequests({ requests }: { requests: ChangeRequest[] }) {
     const { t } = useTranslation();
 
     return (
@@ -449,57 +422,41 @@ function ChangeRequests({
                                 <p className="text-muted-foreground text-xs">
                                     {t('access.requests.approve_help')}
                                 </p>
-                                {approvalPasswordFresh ? (
-                                    <Form
-                                        {...StaffChangeRequestController.approve.form(
-                                            request.id,
-                                        )}
-                                        options={{ preserveScroll: true }}
-                                        className="grid gap-2"
-                                    >
-                                        {({ errors, processing }) => (
-                                            <>
-                                                <Label
-                                                    htmlFor={`approve-note-${request.id}`}
-                                                >
-                                                    {t('access.requests.note')}
-                                                </Label>
-                                                <textarea
-                                                    id={`approve-note-${request.id}`}
-                                                    name="note"
-                                                    rows={2}
-                                                    className={controlClass}
-                                                />
-                                                <InputError
-                                                    message={errors.request}
-                                                />
-                                                <Button
-                                                    type="submit"
-                                                    variant="destructive"
-                                                    disabled={processing}
-                                                    className="w-full sm:w-fit"
-                                                >
-                                                    {processing && <Spinner />}
-                                                    {t(
-                                                        'access.requests.approve',
-                                                    )}
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
-                                ) : (
-                                    <Button
-                                        variant="outline"
-                                        asChild
-                                        className="w-full sm:w-fit"
-                                    >
-                                        <Link href={confirmPassword()}>
-                                            {t(
-                                                'access.requests.confirm_password',
-                                            )}
-                                        </Link>
-                                    </Button>
-                                )}
+                                <Form
+                                    {...StaffChangeRequestController.approve.form(
+                                        request.id,
+                                    )}
+                                    options={{ preserveScroll: true }}
+                                    className="grid gap-2"
+                                >
+                                    {({ errors, processing }) => (
+                                        <>
+                                            <Label
+                                                htmlFor={`approve-note-${request.id}`}
+                                            >
+                                                {t('access.requests.note')}
+                                            </Label>
+                                            <textarea
+                                                id={`approve-note-${request.id}`}
+                                                name="note"
+                                                rows={2}
+                                                className={controlClass}
+                                            />
+                                            <InputError
+                                                message={errors.request}
+                                            />
+                                            <Button
+                                                type="submit"
+                                                variant="destructive"
+                                                disabled={processing}
+                                                className="w-full sm:w-fit"
+                                            >
+                                                {processing && <Spinner />}
+                                                {t('access.requests.approve')}
+                                            </Button>
+                                        </>
+                                    )}
+                                </Form>
                                 <ReasonForm
                                     form={StaffChangeRequestController.reject.form(
                                         request.id,

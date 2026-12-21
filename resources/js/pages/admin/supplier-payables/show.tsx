@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/SupplierPayableController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import MoneyAmount from '@/components/money-amount';
@@ -6,12 +6,10 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-payables';
-import { confirm as confirmPassword } from '@/routes/password';
 
 type Payable = {
     id: string;
@@ -52,11 +50,9 @@ type Payable = {
 export default function AdminSupplierPayableShow({
     payable,
     can,
-    password_confirmed: passwordConfirmed,
 }: {
     payable: Payable;
     can: { settle: boolean };
-    password_confirmed: boolean;
 }) {
     const { t, locale } = useTranslation();
 
@@ -84,74 +80,54 @@ export default function AdminSupplierPayableShow({
 
                 {payable.status === 'eligible' && can.settle && (
                     <SectionCard title={t('supplier.payables.settled_at')}>
-                        {passwordConfirmed ? (
-                            <Form
-                                {...SupplierPayableController.settle.form(
-                                    payable.id,
-                                )}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing, errors }) => (
-                                    <>
-                                        <p className="text-muted-foreground mb-3 text-sm">
-                                            {t(
-                                                'supplier.admin.payables.settle_confirm',
-                                            )}
-                                        </p>
-                                        <ConfirmButton
-                                            type="submit"
-                                            disabled={processing}
-                                            confirm={{
-                                                description: (
-                                                    <>
-                                                        {t(
-                                                            'supplier.admin.payables.settle_confirm',
-                                                        )}{' '}
-                                                        <span className="text-foreground font-medium">
-                                                            {payable.reference}{' '}
-                                                            ·{' '}
-                                                            <MoneyAmount
-                                                                amount={
-                                                                    payable.net_amount
-                                                                }
-                                                            />
-                                                        </span>
-                                                    </>
-                                                ),
-                                                confirmLabel: t(
-                                                    'supplier.admin.payables.settle',
-                                                ),
-                                            }}
-                                        >
-                                            {processing && <Spinner />}
-                                            {t(
-                                                'supplier.admin.payables.settle',
-                                            )}
-                                        </ConfirmButton>
-                                        {errors.settlement && (
-                                            <p className="text-destructive mt-2 text-sm">
-                                                {errors.settlement}
-                                            </p>
-                                        )}
-                                    </>
-                                )}
-                            </Form>
-                        ) : (
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                                <span>
-                                    {t(
-                                        'supplier.admin.payables.confirm_password_first',
-                                    )}
-                                </span>
-                                <Button size="sm" variant="outline" asChild>
-                                    <Link href={confirmPassword()}>
+                        <Form
+                            {...SupplierPayableController.settle.form(
+                                payable.id,
+                            )}
+                            options={{ preserveScroll: true }}
+                        >
+                            {({ processing, errors }) => (
+                                <>
+                                    <p className="text-muted-foreground mb-3 text-sm">
                                         {t(
-                                            'supplier.admin.payables.confirm_password',
+                                            'supplier.admin.payables.settle_confirm',
                                         )}
-                                    </Link>
-                                </Button>
-                            </div>
-                        )}
+                                    </p>
+                                    <ConfirmButton
+                                        type="submit"
+                                        disabled={processing}
+                                        confirm={{
+                                            description: (
+                                                <>
+                                                    {t(
+                                                        'supplier.admin.payables.settle_confirm',
+                                                    )}{' '}
+                                                    <span className="text-foreground font-medium">
+                                                        {payable.reference} ·{' '}
+                                                        <MoneyAmount
+                                                            amount={
+                                                                payable.net_amount
+                                                            }
+                                                        />
+                                                    </span>
+                                                </>
+                                            ),
+                                            confirmLabel: t(
+                                                'supplier.admin.payables.settle',
+                                            ),
+                                        }}
+                                    >
+                                        {processing && <Spinner />}
+                                        {t('supplier.admin.payables.settle')}
+                                    </ConfirmButton>
+                                    {errors.settlement && (
+                                        <p className="text-destructive mt-2 text-sm">
+                                            {errors.settlement}
+                                        </p>
+                                    )}
+                                </>
+                            )}
+                        </Form>
                     </SectionCard>
                 )}
 

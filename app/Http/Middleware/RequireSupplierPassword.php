@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\Security\ConfirmInPlace;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,10 @@ class RequireSupplierPassword
 
         if ($owesPassword || self::isConfirmed($request, $supplier)) {
             return $next($request);
+        }
+
+        if (ConfirmInPlace::offeredBy($request)) {
+            return ConfirmInPlace::ask(ConfirmInPlace::SUPPLIER);
         }
 
         return $request->expectsJson()

@@ -172,8 +172,6 @@ class PlatformStaffController extends Controller
             'needsApproval' => $statusDecision === StaffDecision::NeedsApproval,
             'protection' => $this->authority->refusal($actor, $user, StaffChange::Suspend),
             'requests' => $this->openRequests($user, $actor),
-            'password_confirmed' => $this->passwordRecentlyConfirmed($request),
-            'approval_password_fresh' => $this->passwordRecentlyConfirmed($request, self::APPROVAL_PASSWORD_SECONDS),
         ]);
     }
 
@@ -421,11 +419,6 @@ class PlatformStaffController extends Controller
     protected function abortIfNotPlatformStaff(User $user): void
     {
         abort_if($user->accountMembership()->exists(), 404);
-    }
-
-    protected function passwordRecentlyConfirmed(Request $request, ?int $withinSeconds = null): bool
-    {
-        return time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < ($withinSeconds ?? (int) config('auth.password_timeout', 10800));
     }
 
     protected function actor(Request $request): User

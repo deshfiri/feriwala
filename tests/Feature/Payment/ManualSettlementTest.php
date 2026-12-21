@@ -212,11 +212,8 @@ describe('who may do it', function () {
 describe('the payment screen', function () {
     it('offers the form to an admin on a failed payment and not on a paid one', function () {
         $this->actingAs($this->admin)
-            ->withSession(['auth.password_confirmed_at' => time()])
             ->get(route('admin.payments.show', $this->payment->public_id))
-            ->assertInertia(fn ($page) => $page
-                ->where('manual.available', true)
-                ->where('manual.password_confirmed', true));
+            ->assertInertia(fn ($page) => $page->where('manual.available', true));
 
         $paid = manualSettlementPayment(PaymentStatus::Paid);
 

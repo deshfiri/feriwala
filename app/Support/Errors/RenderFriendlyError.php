@@ -2,6 +2,7 @@
 
 namespace App\Support\Errors;
 
+use App\Support\Security\ConfirmInPlace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -18,8 +19,9 @@ use Throwable;
  *   - API and JSON callers keep their JSON, with the reference as a header.
  *
  * Left alone: redirects and validation (the form shows those beside its
- * fields), the maintenance page, and — when debugging locally — a server
- * error's own debug page.
+ * fields), being asked for a password or passkey ({@see ConfirmInPlace}), the
+ * maintenance page, and — when debugging locally — a server error's own debug
+ * page.
  */
 class RenderFriendlyError
 {
@@ -32,7 +34,7 @@ class RenderFriendlyError
     {
         $status = $response->getStatusCode();
 
-        if ($status < 400) {
+        if ($status < 400 || ConfirmInPlace::isAsking($response)) {
             return $response;
         }
 
@@ -61,6 +63,8 @@ class RenderFriendlyError
         }
 
         if ($request->hasHeader('X-Inertia')) {
+            $this->bringBackAfterSignIn($error['kind'], $request);
+
             return new JsonResponse(['banijError' => $error], $status, array_filter([
                 'X-Error-Reference' => $error['reference'],
                 'Vary' => 'X-Inertia',
@@ -70,5 +74,23 @@ class RenderFriendlyError
         return response()->view('errors.banij', ['error' => $error], $status, array_filter([
             'X-Error-Reference' => $error['reference'],
         ]));
+    }
+
+    /**
+     * Signed out while on a page: signing in again returns to that page, not to
+     * the dashboard.
+     */
+    protected function bringBackAfterSignIn(string $kind, Request $request): void
+    {
+        if ($kind !== ErrorKind::SessionExpired->value || ! $request->hasSession()
+            || $request->user() !== null || $request->user('supplier') !== null) {
+            return;
+        }
+
+        $page = url()->previous();
+
+        if (str_starts_with($page, $request->getSchemeAndHttpHost().'/')) {
+            redirect()->setIntendedUrl($page);
+        }
     }
 }

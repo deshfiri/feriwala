@@ -107,10 +107,6 @@ return [
     'arrived' => 'Arrived',
     'on_stores' => 'Stores on it',
 
-    'code_title' => 'Enter your two-step code',
-    'code_label' => 'Code from your app',
-    'wrong_code' => 'That code is not right. Use a new one from your app.',
-
     'release_statuses' => ['receiving' => 'Arriving', 'ready' => 'Not released', 'released' => 'Released', 'withdrawn' => 'Withdrawn'],
 
     'rollout_statuses' => [

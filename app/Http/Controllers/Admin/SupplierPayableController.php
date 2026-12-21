@@ -66,7 +66,6 @@ class SupplierPayableController extends Controller
                 // itself wraps.
                 'settle' => $user !== null && $user->can(PermissionCatalogue::name(PermissionModule::SupplierPayable, PermissionAction::Approve)),
             ],
-            'password_confirmed' => $this->passwordConfirmed($request),
         ]);
     }
 
@@ -99,7 +98,6 @@ class SupplierPayableController extends Controller
             'can' => [
                 'settle' => Gate::allows('settle', $payable),
             ],
-            'password_confirmed' => $this->passwordConfirmed($request),
         ]);
     }
 
@@ -160,11 +158,6 @@ class SupplierPayableController extends Controller
             'succeeded' => count($results) - count($refused),
             'refused' => array_map(fn (array $result) => ['reference' => $result['reference'], 'reason' => $result['message']], $refused),
         ]);
-    }
-
-    protected function passwordConfirmed(Request $request): bool
-    {
-        return time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
     }
 
     /**
