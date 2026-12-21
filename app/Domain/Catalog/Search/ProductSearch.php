@@ -35,7 +35,8 @@ class ProductSearch
     public function __construct(protected ProductSearchIndex $index) {}
 
     /**
-     * Narrow a query to what was typed, the best matches first.
+     * Narrow a query to what was typed, the best matches first. Nothing typed
+     * narrows nothing.
      *
      * @template TModel of Model
      *
@@ -44,6 +45,10 @@ class ProductSearch
      */
     public function apply(Builder $query, string $typed, string $column = 'products.id', bool $bestFirst = true): Builder
     {
+        if (trim($typed) === '') {
+            return $query;
+        }
+
         $matches = $this->for($typed);
         $matches->narrow($query, $column);
 

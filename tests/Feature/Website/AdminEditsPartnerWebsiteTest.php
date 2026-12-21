@@ -154,6 +154,8 @@ describe('products', function () {
 
         expect($names('COTTON'))->toBe(['Cotton panjabi'])
             ->and($names((string) $lungi->sku))->toBe(['Silk lungi'])
+            ->and($names('lungee'))->toBe(['Silk lungi'])
+            ->and($names('লুঙ্গি'))->toBe(['Silk lungi'])
             ->and($names('%'))->toBe([]);
     });
 

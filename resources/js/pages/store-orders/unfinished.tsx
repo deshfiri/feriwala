@@ -429,7 +429,12 @@ export default function UnfinishedOrders({
                     />
                     <StatCard
                         label={t('unfinished_orders.figures.ordered_total')}
-                        value={<MoneyAmount amount={figures.ordered_total} />}
+                        value={
+                            <MoneyAmount
+                                amount={figures.ordered_total}
+                                size="large"
+                            />
+                        }
                         icon={Wallet}
                         tone="brand"
                     />
