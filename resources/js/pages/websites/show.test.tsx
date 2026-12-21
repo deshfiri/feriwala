@@ -150,9 +150,10 @@ describe('a partner’s own website', () => {
             />,
         );
 
-        // The status card, the header's pill and the history; no bills, no
+        // The status card and the header's pill; no history, no bills, no
         // days left (2026-12-21: the status is one of four figure cards).
-        expect(screen.getAllByText('Setup pending')).toHaveLength(3);
+        expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+        expect(screen.queryByText('website.show.history')).toBeNull();
         expect(screen.queryByText('Website setup')).toBeNull();
         expect(screen.queryByText('website.home.todo_go')).toBeNull();
     });
@@ -225,6 +226,53 @@ describe('a partner’s own website', () => {
         expect(
             screen.getByText('Contact support to restore it.'),
         ).toBeInTheDocument();
+    });
+
+    it('keeps updates on the page for a linked store, and offers one that is waiting', () => {
+        const store = {
+            connected: true,
+            version: '1.5.0',
+            seen_at: null,
+            newest: { version: '1.5.0', notes: null, released_at: null },
+            update_available: false,
+            auto_update: true,
+            update: null,
+            can_update: false,
+        };
+        const page = (over: Partial<typeof store>) => (
+            <WebsiteShow
+                website={website({ status: 'active', status_label: 'Active' })}
+                store_version={{ ...store, ...over }}
+                can={{ pay: true, manage: true }}
+            />
+        );
+        const { rerender } = render(page({}));
+
+        expect(
+            screen.getByText('store_updates.partner.title'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('switch', {
+                name: 'store_updates.partner.auto_title',
+            }),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector('[data-test="store-update-now"]'),
+        ).toBeNull();
+
+        rerender(
+            page({
+                version: '1.4.8',
+                update_available: true,
+                can_update: true,
+            }),
+        );
+        expect(
+            document.querySelector('[data-test="store-update-now"]'),
+        ).not.toBeNull();
+
+        rerender(page({ connected: false }));
+        expect(screen.queryByText('store_updates.partner.title')).toBeNull();
     });
 
     it('says when the shop is under maintenance, and never offers to switch it (D94)', () => {
