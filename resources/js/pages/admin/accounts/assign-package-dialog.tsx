@@ -1,5 +1,6 @@
 import { Form } from '@inertiajs/react';
 import PackageAssignmentController from '@/actions/App/Http/Controllers/Admin/PackageAssignmentController';
+import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +11,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -93,10 +93,9 @@ export default function AssignPackageDialog({
                                     <Label htmlFor="assign-starts">
                                         {t('package.assign.starts_at')}
                                     </Label>
-                                    <Input
+                                    <DateField
                                         id="assign-starts"
                                         name="starts_at"
-                                        type="date"
                                         required
                                         defaultValue={today}
                                     />
@@ -107,10 +106,9 @@ export default function AssignPackageDialog({
                                     <Label htmlFor="assign-expires">
                                         {t('package.assign.expires_at')}
                                     </Label>
-                                    <Input
+                                    <DateField
                                         id="assign-expires"
                                         name="expires_at"
-                                        type="date"
                                     />
                                     <p className="text-muted-foreground text-xs">
                                         {t('package.assign.expires_help')}

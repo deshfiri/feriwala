@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { PackageSearch, Undo2 } from 'lucide-react';
 import { useRef } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -9,7 +10,6 @@ import { useKeepInView } from '@/components/section-tabs';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -403,26 +403,22 @@ export default function AdminCases({
                 <span className="text-muted-foreground">
                     {t('cases.filters.from')}
                 </span>
-                <Input
-                    type="date"
+                <DateField
                     value={filters.from ?? ''}
-                    onChange={(event) =>
-                        setFilter('from', event.target.value || undefined)
-                    }
-                    className="h-8 w-full md:w-36"
+                    onChange={(value) => setFilter('from', value || undefined)}
+                    size="sm"
+                    className="w-full md:w-40"
                 />
             </label>
             <label className="grid gap-1.5 text-xs md:flex md:items-center">
                 <span className="text-muted-foreground">
                     {t('cases.filters.to')}
                 </span>
-                <Input
-                    type="date"
+                <DateField
                     value={filters.to ?? ''}
-                    onChange={(event) =>
-                        setFilter('to', event.target.value || undefined)
-                    }
-                    className="h-8 w-full md:w-36"
+                    onChange={(value) => setFilter('to', value || undefined)}
+                    size="sm"
+                    className="w-full md:w-40"
                 />
             </label>
         </div>

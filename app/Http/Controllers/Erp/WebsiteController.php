@@ -8,12 +8,9 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
-use App\Domain\Website\Actions\MoveWebsiteStatus;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
 use App\Domain\Website\Enums\WebsiteConnectionHealth;
-use App\Domain\Website\Enums\WebsiteStatus;
-use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\LocalAddress;
 use App\Domain\Website\Models\Website;
@@ -26,7 +23,6 @@ use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
-use App\Support\StatusHistory\StatusChange;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -261,56 +257,6 @@ class WebsiteController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('website.flash.charge_paid')]);
 
         return $this->toSection($request, 'websites.show', $record->public_id);
-    }
-
-    /**
-     * Put the storefront into maintenance, or take it back out (§16.4, P5-15).
-     *
-     * The one §16.4 state the partner chooses for themselves. Everything else
-     * happens to a website; this is somebody deciding to work on their shop.
-     */
-    public function updateMaintenance(
-        Request $request,
-        string $website,
-        MoveWebsiteStatus $move,
-    ): RedirectResponse {
-        $record = $this->websiteFor($request, $website);
-
-        Gate::authorize('manage', $record);
-
-        $validated = $request->validate([
-            'enabled' => ['required', 'boolean'],
-            'message' => ['nullable', 'string', 'max:500'],
-        ]);
-
-        $enabled = (bool) $validated['enabled'];
-        $target = $enabled ? WebsiteStatus::Maintenance : WebsiteStatus::Active;
-
-        if (! $record->canTransitionTo($target)) {
-            throw ValidationException::withMessages(['status' => __('website.refused.status_does_not_allow')]);
-        }
-
-        $this->attempt(fn () => $move->handle(
-            $record,
-            $target,
-            WebsiteStatusChangeSource::Account,
-            new StatusChange(
-                actorId: $this->person($request)->id,
-                reason: $enabled ? 'maintenance_on' : 'maintenance_off',
-            ),
-            ['maintenance_message' => $enabled ? ($validated['message'] ?? null) : null],
-        ));
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => $enabled ? __('website.flash.maintenance_on') : __('website.flash.maintenance_off'),
-        ]);
-
-        // Back on the status page it was switched from: the website's own
-        // address opens Logo and colours since #206.
-        return $this->scope() === 'partner'
-            ? to_route('websites.section', ['website' => $record->public_id, 'section' => 'storefront-update'])
-            : $this->toSection($request, 'websites.show', $record->public_id);
     }
 
     /**

@@ -4,6 +4,7 @@ import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import { useCardMode } from '@/components/data-table/use-card-mode';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -756,26 +757,24 @@ export default function AdminOrders({
                     })),
                 )}
             </Field>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:contents">
                 <Field label={t('orders.admin.filters.from')}>
-                    <Input
-                        type="date"
-                        className="h-8 text-sm"
+                    <DateField
+                        size="sm"
                         value={filters.from ?? ''}
                         max={filters.to ?? undefined}
-                        onChange={(event) =>
-                            setFilter('from', event.target.value || undefined)
+                        onChange={(value) =>
+                            setFilter('from', value || undefined)
                         }
                     />
                 </Field>
                 <Field label={t('orders.admin.filters.to')}>
-                    <Input
-                        type="date"
-                        className="h-8 text-sm"
+                    <DateField
+                        size="sm"
                         value={filters.to ?? ''}
                         min={filters.from ?? undefined}
-                        onChange={(event) =>
-                            setFilter('to', event.target.value || undefined)
+                        onChange={(value) =>
+                            setFilter('to', value || undefined)
                         }
                     />
                 </Field>

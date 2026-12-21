@@ -131,9 +131,19 @@ describe('the notification form', () => {
         fireEvent.click(
             screen.getByText('announcements.when_options.schedule'),
         );
-        fireEvent.change(screen.getByLabelText('announcements.scheduled_at'), {
-            target: { value: '2027-01-05T09:30' },
-        });
+        fireEvent.click(screen.getByLabelText('announcements.scheduled_at'));
+        const choose = (label: string, value: string) =>
+            fireEvent.change(
+                screen.getByLabelText(`common.date_field.${label}`),
+                { target: { value } },
+            );
+        choose('year', '2027');
+        choose('month', '01');
+        fireEvent.click(document.querySelector('[data-day="2027-01-05"]')!);
+        choose('hour', '9');
+        choose('minute', '30');
+        fireEvent.click(screen.getByText('common.date_field.am'));
+        fireEvent.click(screen.getByText('common.date_field.done'));
         fireEvent.click(
             screen.getByRole('button', { name: 'announcements.save.schedule' }),
         );

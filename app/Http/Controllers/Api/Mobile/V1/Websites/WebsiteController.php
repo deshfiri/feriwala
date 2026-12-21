@@ -5,30 +5,24 @@ namespace App\Http\Controllers\Api\Mobile\V1\Websites;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
-use App\Domain\Website\Actions\MoveWebsiteStatus;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
 use App\Domain\Website\Actions\SubmitWebsiteRequest;
-use App\Domain\Website\Enums\WebsiteStatus;
-use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\Concerns\ResolvesOwnWebsite;
 use App\Http\Requests\Mobile\Websites\RequestWebsiteRequest;
-use App\Http\Requests\Mobile\Websites\UpdateMaintenanceRequest;
 use App\Http\Resources\Mobile\MoneyResource;
 use App\Http\Resources\Mobile\Websites\WebsiteAllocationResource;
 use App\Http\Resources\Mobile\Websites\WebsiteDetailResource;
 use App\Http\Resources\Mobile\Websites\WebsiteResource;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
-use App\Support\StatusHistory\StatusChange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 
 /**
  * The account's own dedicated websites (§16).
@@ -173,37 +167,21 @@ class WebsiteController extends MobileController
     /**
      * Set maintenance mode
      *
-     * Puts the storefront into maintenance, or takes it back out — the one lifecycle
-     * state a partner chooses for themselves. `403` without the right to manage the
-     * website; `422` when its current status does not allow the move.
+     * No longer a partner's to change (D94): Banij's own staff put a store into
+     * maintenance and take it back out. Always `403` with the code
+     * `maintenance_managed_by_banij` and a message to show. Remove the switch from
+     * the app; a website's `status` still says `maintenance` while it is on.
+     *
+     * @deprecated
      */
-    public function updateMaintenance(UpdateMaintenanceRequest $request, string $website, MoveWebsiteStatus $move): WebsiteDetailResource
+    public function updateMaintenance(Request $request, string $website): JsonResponse
     {
-        $record = $this->websiteFor($request, $website);
+        $this->websiteFor($request, $website);
 
-        Gate::authorize('manage', $record);
-
-        $validated = $request->validated();
-
-        $enabled = (bool) $validated['enabled'];
-        $target = $enabled ? WebsiteStatus::Maintenance : WebsiteStatus::Active;
-
-        if (! $record->canTransitionTo($target)) {
-            throw ValidationException::withMessages(['status' => __('website.refused.status_does_not_allow')]);
-        }
-
-        $this->attempt(fn () => $move->handle(
-            $record,
-            $target,
-            WebsiteStatusChangeSource::Account,
-            new StatusChange(
-                actorId: $this->person($request)->id,
-                reason: $enabled ? 'maintenance_on' : 'maintenance_off',
-            ),
-            ['maintenance_message' => $enabled ? ($validated['message'] ?? null) : null],
-        ));
-
-        return $this->detail($record);
+        return new JsonResponse([
+            'code' => 'maintenance_managed_by_banij',
+            'message' => __('website.refused.maintenance_managed_by_banij'),
+        ], 403);
     }
 
     protected function detail(Website $record): WebsiteDetailResource

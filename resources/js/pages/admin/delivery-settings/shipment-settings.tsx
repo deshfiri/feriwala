@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import DeliverySettingsController from '@/actions/App/Http/Controllers/Admin/DeliverySettingsController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import MoneyField from '@/components/forms/money-field';
 import SubmitButton from '@/components/forms/submit-button';
@@ -618,10 +619,10 @@ export default function ShipmentSettings({
                                     required
                                 >
                                     {(field) => (
-                                        <Input
+                                        <DateField
                                             {...field}
                                             name="effective_from"
-                                            type="datetime-local"
+                                            time
                                             defaultValue={new Date()
                                                 .toISOString()
                                                 .slice(0, 16)}

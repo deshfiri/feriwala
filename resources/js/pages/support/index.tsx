@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { LifeBuoy, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -13,7 +14,6 @@ import {
     useAgo,
 } from '@/components/support/support-ui';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { create, index, show } from '@/routes/support';
@@ -270,15 +270,11 @@ export default function SupportIndex({
                                     <span className="text-muted-foreground">
                                         {t(`support.${key}`)}
                                     </span>
-                                    <Input
-                                        type="date"
-                                        className="h-9 w-full md:w-40"
+                                    <DateField
+                                        className="w-full md:w-40"
                                         value={filters[key] ?? ''}
-                                        onChange={(event) =>
-                                            setFilter(
-                                                key,
-                                                event.target.value || undefined,
-                                            )
+                                        onChange={(value) =>
+                                            setFilter(key, value || undefined)
                                         }
                                         data-test={`support-filter-${key}`}
                                     />

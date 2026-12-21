@@ -14,6 +14,8 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Sanctum;
 
 /**
  * Asking for a website, paying for it, and who may (§16.2, §16.4, P5-8–P5-10).
@@ -353,36 +355,53 @@ describe('reading a website', function () {
 });
 
 describe('maintenance mode', function () {
-    it('is the partner\'s own switch, both ways', function () {
+    it('is not the partner\'s to change, on the web or in the app (D94)', function (WebsiteStatus $status, bool $enabled) {
         $account = websiteTestAccount();
-        $website = Website::factory()->forAccount($account)->active()->create();
+        $website = Website::factory()->forAccount($account)->create(['status' => $status, 'maintenance_message' => 'Back at noon.']);
+
+        expect(Route::has('websites.maintenance.update'))->toBeFalse();
 
         $this->actingAs($account->owner)
-            ->put(route('websites.maintenance.update', $website->public_id), [
-                'enabled' => true,
-                'message' => 'Back in an hour.',
+            ->put('/websites/'.$website->public_id.'/maintenance', ['enabled' => $enabled])
+            ->assertNotFound();
+
+        Sanctum::actingAs($account->owner);
+
+        $this->putJson(route('mobile.v1.websites.maintenance.update', $website->public_id), ['enabled' => $enabled])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'maintenance_managed_by_banij')
+            ->assertJsonPath('message', __('website.refused.maintenance_managed_by_banij'));
+
+        expect($website->refresh()->status)->toBe($status)
+            ->and($website->maintenance_message)->toBe('Back at noon.');
+    })->with([
+        'turning it on' => [WebsiteStatus::Active, true],
+        'turning it off' => [WebsiteStatus::Maintenance, false],
+    ]);
+
+    it('is switched by staff, with what customers read, which goes when the shop opens again', function () {
+        $website = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $this->actingAs($staff)
+            ->post(route('admin.websites.status.store', $website->public_id), [
+                'status' => WebsiteStatus::Maintenance->value,
+                'reason' => 'Planned maintenance on the shop.',
+                'maintenance_message' => 'Back in an hour.',
             ])
-            ->assertRedirect();
+            ->assertSessionHasNoErrors();
 
         expect($website->refresh()->status)->toBe(WebsiteStatus::Maintenance)
             ->and($website->maintenance_message)->toBe('Back in an hour.');
 
-        $this->actingAs($account->owner)
-            ->put(route('websites.maintenance.update', $website->public_id), ['enabled' => false]);
+        $this->actingAs($staff)
+            ->post(route('admin.websites.status.store', $website->public_id), [
+                'status' => WebsiteStatus::Active->value,
+                'reason' => 'The maintenance is finished.',
+            ])
+            ->assertSessionHasNoErrors();
 
         expect($website->refresh()->status)->toBe(WebsiteStatus::Active)
             ->and($website->maintenance_message)->toBeNull();
-    });
-
-    it('refuses a move the status map does not allow', function () {
-        $account = websiteTestAccount();
-        $website = Website::factory()->forAccount($account)->create(['status' => WebsiteStatus::SetupPending]);
-
-        $this->actingAs($account->owner)
-            ->from(route('websites.show', $website->public_id))
-            ->put(route('websites.maintenance.update', $website->public_id), ['enabled' => true])
-            ->assertSessionHasErrors('status');
-
-        expect($website->refresh()->status)->toBe(WebsiteStatus::SetupPending);
     });
 });
