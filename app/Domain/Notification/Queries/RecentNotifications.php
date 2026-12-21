@@ -5,6 +5,7 @@ namespace App\Domain\Notification\Queries;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\ContentLibrary\Support\ContentCounts;
 use App\Domain\Damage\Queries\MyDamages;
 use App\Domain\Notification\Data\HeaderNotification;
 use App\Domain\Notification\Enums\StaffQueue;
@@ -12,6 +13,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
+use App\Notifications\ContentLibrary\ContentReleased;
 use App\Notifications\Website\WebsiteNeedsAttention;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -103,6 +105,17 @@ class RecentNotifications
             }
         }
 
+        // New content says how much of what there is, in the reader's language.
+        if ($event === ContentReleased::EVENT && is_array($data['counts'] ?? null)) {
+            $counts = array_map(intval(...), $data['counts']);
+
+            return str_replace(
+                [':contents', ':product'],
+                [ContentCounts::phrase($counts), (string) ($data['product_name'] ?? '')],
+                (string) $this->line($event, array_sum($counts) === 1 ? 'description_one' : 'description'),
+            );
+        }
+
         // An event that carries an amount says it, where its wording has a line for it.
         $formatted = is_array($data['amount'] ?? null) ? ($data['amount']['formatted'] ?? null) : null;
         $withAmount = is_string($formatted) ? $this->line($event, 'description_amount') : null;
@@ -175,6 +188,11 @@ class RecentNotifications
             'learning.video_published' => is_string($data['video'] ?? null)
                 ? route('learning.show', $data['video'])
                 : route('learning.index'),
+
+            // New content opens its Product in the Content Library, at that release.
+            ContentReleased::EVENT => is_string($data['product'] ?? null)
+                ? route('content-library.index', ['open' => $data['product'], 'release' => $data['release'] ?? null])
+                : route('content-library.index'),
 
             // Straight to the stock in question, where it can be adjusted (§19).
             'inventory.stock_low',

@@ -4,7 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
-use App\Domain\ContentLibrary\ContentBlocks;
+use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Storage\Actions\CheckDirectUploads;
@@ -262,7 +262,7 @@ describe('an address to send a file to', function () {
 
         $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->postJson(route('uploads.store'), [
             'for' => route('admin.content-library.uploads.store'), 'method' => 'POST',
-            'files' => [['name' => 'clip.mp4', 'type' => 'video/mp4', 'size' => ContentBlocks::FILE_MAX_BYTES]],
+            'files' => [['name' => 'clip.mp4', 'type' => 'video/mp4', 'size' => ContentFiles::maxBytes()]],
         ])->assertJsonPath('direct', true);
     });
 

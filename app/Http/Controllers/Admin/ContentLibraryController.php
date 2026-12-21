@@ -3,79 +3,96 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Catalog\Models\Product;
-use App\Domain\ContentLibrary\Actions\DeleteContentLibraryItem;
-use App\Domain\ContentLibrary\Actions\SaveContentLibraryItem;
-use App\Domain\ContentLibrary\Actions\UploadContentLibraryFile;
-use App\Domain\ContentLibrary\ContentBlocks;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
+use App\Domain\ContentLibrary\ContentFiles;
+use App\Domain\ContentLibrary\Enums\ContentGroup;
+use App\Domain\ContentLibrary\Enums\ContentStatus;
+use App\Domain\ContentLibrary\Models\ContentItem;
+use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
-use App\Domain\Sourcing\Queries\ProductLinkSummaries;
-use App\Domain\Storage\Exceptions\UnacceptableFile;
+use App\Domain\ContentLibrary\Queries\AdminContentLibrary;
+use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
 use App\Domain\Storage\ManagedStorage;
+use App\Http\Controllers\Admin\Concerns\AnswersForContent;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ContentLibrary\SaveContentLibraryItemRequest;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use InvalidArgumentException;
 
 /**
- * The Content Library: content released to chosen Products from one place.
- *
- * Thin on purpose — every write is delegated to an action, and every action
- * asks {@see ContentLibraryPolicy} again, so this controller is not the only
- * thing standing between a request and the library.
+ * The Content Library as staff see it (D92): Products and what is in each, and
+ * the form that puts a release together. Everything here reads; what changes the
+ * library is in {@see ContentReleaseController}, {@see ContentItemController} and
+ * {@see ContentUploadController}, and every action asks {@see ContentLibraryPolicy}.
  */
 class ContentLibraryController extends Controller
 {
-    public const PER_PAGE = 20;
+    use AnswersForContent;
+
+    public const PER_PAGE = [25, 50, 100];
+
+    /** As many open rows as an address brings back at once. */
+    public const MOST_OPEN = 5;
 
     public function __construct(
-        protected SaveContentLibraryItem $save,
-        protected DeleteContentLibraryItem $remove,
-        protected UploadContentLibraryFile $upload,
-        protected ContentBlocks $blocks,
-        protected ProductLinkSummaries $summaries,
+        protected AdminContentLibrary $library,
+        protected ManagedStorage $storage,
     ) {}
 
     public function index(Request $request): Response
     {
-        $actor = $this->actor($request);
-
-        abort_unless(ContentLibraryPolicy::canView($actor), 403);
-
-        $search = trim($request->string('search')->toString());
-        $product = $request->string('product')->toString();
-
-        $items = ContentLibraryItem::query()
-            ->with(['creator:id,name', 'products:id,public_id,name'])
-            ->withCount('products')
-            ->when($search !== '', fn (Builder $query) => $query->where('title', 'ilike', '%'.addcslashes($search, '%_\\').'%'))
-            ->when($product !== '', fn (Builder $query) => $query->whereHas('products', fn (Builder $inner) => $inner->where('products.public_id', $product)))
-            ->orderByDesc('published_at')
-            ->paginate(self::PER_PAGE)
-            ->withQueryString()
-            ->through(fn (ContentLibraryItem $item) => [
-                'id' => $item->public_id,
-                'title' => $item->title,
-                'block_counts' => collect($item->blocks)->countBy('type')->all(),
-                'products_count' => (int) $item->getAttribute('products_count'),
-                'products' => $item->products->take(3)->map(fn (Product $related) => ['id' => $related->public_id, 'name' => $related->name])->values()->all(),
-                'published_at' => $item->published_at->toIso8601String(),
-                'published_by' => $item->creator?->name,
-            ]);
+        $actor = $this->viewer($request);
+        $filters = $this->filters($request);
+        $perPage = (int) $request->query('per_page', '25');
 
         return Inertia::render('admin/content-library/index', [
-            'items' => $items,
+            'products' => $this->library->products(
+                trim($request->string('search')->toString()),
+                in_array($perPage, self::PER_PAGE, true) ? $perPage : self::PER_PAGE[0],
+                $filters,
+            ),
+            'opened' => $this->opened($request, $filters),
+            'to_review' => $this->library->toReview(),
+            'types' => $this->typesByKind(),
+            'accepts' => ContentFiles::types(),
             'can' => $this->abilities($actor),
         ]);
+    }
+
+    /** A page of one Product's items, for a row opened in the list. */
+    public function items(Request $request, string $product): JsonResponse
+    {
+        $this->viewer($request);
+
+        return response()->json($this->library->items($this->product($product), $this->filters($request), $request->integer('page', 1)));
+    }
+
+    public function releases(Request $request, string $product): JsonResponse
+    {
+        $this->viewer($request);
+
+        return response()->json(['data' => $this->library->releases($this->product($product))]);
+    }
+
+    public function statistics(Request $request, string $product): JsonResponse
+    {
+        $this->viewer($request);
+
+        return response()->json($this->library->statistics($this->product($product)));
+    }
+
+    /** Products to put content on, by any part of their name or BPC. */
+    public function products(Request $request): JsonResponse
+    {
+        $actor = $this->actor($request);
+
+        abort_unless(ContentLibraryPolicy::canPublish($actor) || ContentLibraryPolicy::canEdit($actor), 403);
+
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:200']]);
+
+        return response()->json(['data' => $this->library->find(trim((string) ($validated['q'] ?? '')))]);
     }
 
     public function create(Request $request): Response
@@ -84,166 +101,108 @@ class ContentLibraryController extends Controller
 
         abort_unless(ContentLibraryPolicy::canPublish($actor), 403);
 
-        return Inertia::render('admin/content-library/form', [
-            'item' => null,
-            'limits' => $this->limits(),
-            'can' => $this->abilities($actor),
-        ]);
+        $product = $request->filled('product')
+            ? Product::query()->where('public_id', $request->string('product')->toString())->first()
+            : null;
+
+        return $this->form($request, null, $product);
     }
 
-    public function store(SaveContentLibraryItemRequest $request): RedirectResponse
+    public function edit(Request $request, string $release): Response
     {
         $actor = $this->actor($request);
 
-        $item = $this->persist($actor, null, $request);
+        abort_unless(ContentLibraryPolicy::canPublish($actor) || ContentLibraryPolicy::canEdit($actor), 403);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('content_library.published', ['title' => $item->title])]);
+        $record = $this->release($release);
 
-        return to_route('admin.content-library.index');
+        // One that is out is changed item by item, in the list.
+        abort_unless($record->status->isWaiting(), 404);
+
+        return $this->form($request, $record, $record->product);
     }
 
-    public function edit(Request $request, string $item): Response
+    protected function form(Request $request, ?ContentRelease $release, ?Product $product): Response
     {
-        $actor = $this->actor($request);
-
-        abort_unless(ContentLibraryPolicy::canView($actor), 403);
-
-        $record = $this->item($item);
-        $products = $record->products()->get();
-        $summaries = $this->summaries->for($products);
+        $done = $request->filled('done') ? ContentRelease::query()->where('public_id', $request->string('done')->toString())->withCount('items')->first() : null;
 
         return Inertia::render('admin/content-library/form', [
-            'item' => [
-                'id' => $record->public_id,
-                'title' => $record->title,
-                'blocks' => $this->blocks->forEditor($record->blocks),
-                'products' => array_values($summaries),
+            'release' => $release === null ? null : [
+                'id' => $release->public_id,
+                'status' => $release->status->value,
+                'scheduled_at' => $release->scheduled_at?->toIso8601String(),
+                'notes' => $release->notes,
+                'internal_notes' => $release->internal_notes,
+                'notify_partners' => $release->notify_partners,
+                'items' => $release->items()->with(['file', 'thumbnail'])->get()->map(fn (ContentItem $item) => [
+                    'id' => $item->public_id,
+                    'kind' => $item->kind(),
+                    'type' => $item->type->value,
+                    'file_id' => $item->file?->public_id,
+                    'thumbnail_id' => $item->thumbnail?->public_id,
+                    'thumbnail' => $item->thumbnail === null ? null : $this->storage->url($item->thumbnail),
+                    'url' => $item->file === null ? $item->url : $this->storage->url($item->file),
+                    'mime' => $item->file?->mime_type,
+                    'size' => $item->file?->size_bytes,
+                    'original_name' => $item->original_name,
+                    'body' => $item->body,
+                    'label' => $item->label,
+                    'description' => $item->description,
+                ])->all(),
             ],
-            'limits' => $this->limits(),
-            'can' => $this->abilities($actor),
+            'product' => $product === null ? null : $this->library->forForm($product),
+            'done' => $done === null ? null : [
+                'status' => $done->status->value,
+                'items' => (int) $done->getAttribute('items_count'),
+                'scheduled_at' => $done->scheduled_at?->toIso8601String(),
+            ],
+            'types' => $this->typesByKind(),
+            'limits' => [
+                'accepts' => ContentFiles::types(),
+                'max_bytes' => ContentFiles::maxBytes(),
+                'parts_from_bytes' => (int) config('content_library.parts.from_megabytes') * 1024 * 1024,
+            ],
+            'timezone' => (string) config('app.timezone'),
+            'can' => $this->abilities($this->actor($request)),
         ]);
     }
 
-    public function update(SaveContentLibraryItemRequest $request, string $item): RedirectResponse
-    {
-        $actor = $this->actor($request);
-
-        $record = $this->persist($actor, $this->item($item), $request);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('content_library.updated', ['title' => $record->title])]);
-
-        return to_route('admin.content-library.index');
-    }
-
-    public function destroy(Request $request, string $item): RedirectResponse
-    {
-        $actor = $this->actor($request);
-
-        abort_unless(ContentLibraryPolicy::canDelete($actor), 403);
-
-        $this->remove->handle($actor, $this->item($item));
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('content_library.removed')]);
-
-        return back();
-    }
-
     /**
-     * An image or video chosen in the editor, stored at once so the editor can
-     * preview it; it belongs to nothing until a saved item's block names it.
+     * @return array{group: ContentGroup|null, status: ContentStatus|null, review: bool, from: CarbonImmutable|null, to: CarbonImmutable|null, sort: string}
      */
-    public function upload(Request $request): JsonResponse
+    protected function filters(Request $request): array
     {
-        $actor = $this->actor($request);
-
-        abort_unless(ContentLibraryPolicy::canPublish($actor) || ContentLibraryPolicy::canEdit($actor), 403);
-
         $validated = $request->validate([
-            'kind' => ['required', Rule::in(['image', 'video'])],
-            'file' => ['required', 'file'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+            'sort' => ['nullable', Rule::in(PartnerContentLibrary::SORTS)],
         ]);
 
-        /** @var UploadedFile $file */
-        $file = $request->file('file');
-
-        try {
-            $stored = $this->upload->handle($actor, $file, $validated['kind']);
-        } catch (UnacceptableFile $refused) {
-            throw ValidationException::withMessages(['file' => $refused->getMessage()]);
-        }
-
-        return response()->json([
-            'id' => $stored->public_id,
-            'url' => app(ManagedStorage::class)->url($stored),
-            'mime_type' => $stored->mime_type,
-        ], 201);
-    }
-
-    /**
-     * Products to release content to: the same BPC, title, SKU and barcode
-     * search the Product links use, answered only to someone who may publish.
-     */
-    public function products(Request $request): JsonResponse
-    {
-        $actor = $this->actor($request);
-
-        abort_unless(ContentLibraryPolicy::canPublish($actor) || ContentLibraryPolicy::canEdit($actor), 403);
-
-        $validated = $request->validate([
-            'q' => ['nullable', 'string'],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ]);
-
-        // Every Product, page by page: the panel opens already listing them, a
-        // search narrows the list, and "load more" never runs out early.
-        return response()->json($this->summaries->listing((string) ($validated['q'] ?? ''), (int) ($validated['page'] ?? 1)));
-    }
-
-    protected function persist(User $actor, ?ContentLibraryItem $item, SaveContentLibraryItemRequest $request): ContentLibraryItem
-    {
-        $validated = $request->validated();
-
-        try {
-            return $this->save->handle($actor, $item, $validated['title'], $validated['blocks'], $validated['product_ids']);
-        } catch (InvalidArgumentException $refused) {
-            throw ValidationException::withMessages(['blocks' => $refused->getMessage()]);
-        }
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function limits(): array
-    {
         return [
-            'image_types' => ContentBlocks::IMAGE_TYPES,
-            'video_types' => ContentBlocks::VIDEO_TYPES,
+            'group' => ContentGroup::tryFrom($request->string('group')->toString()),
+            'status' => ContentStatus::tryFrom($request->string('status')->toString()),
+            'review' => $request->boolean('review'),
+            'from' => isset($validated['from']) ? CarbonImmutable::parse($validated['from'])->startOfDay() : null,
+            'to' => isset($validated['to']) ? CarbonImmutable::parse($validated['to'])->endOfDay() : null,
+            'sort' => $validated['sort'] ?? 'latest',
         ];
     }
 
     /**
-     * @return array<string, bool>
+     * The rows the address says are open, with their first page of items, so Back
+     * finds the list as tall as it was left.
+     *
+     * @param  array{group: ContentGroup|null, status: ContentStatus|null, review: bool, from: CarbonImmutable|null, to: CarbonImmutable|null, sort: string}  $filters
+     * @return array<string, mixed>|object
      */
-    protected function abilities(User $actor): array
+    protected function opened(Request $request, array $filters): array|object
     {
-        return [
-            'publish' => ContentLibraryPolicy::canPublish($actor),
-            'edit' => ContentLibraryPolicy::canEdit($actor),
-            'delete' => ContentLibraryPolicy::canDelete($actor),
-        ];
-    }
+        $ids = array_slice(array_filter(explode(',', $request->string('open')->toString())), 0, self::MOST_OPEN);
 
-    protected function item(string $publicId): ContentLibraryItem
-    {
-        return ContentLibraryItem::query()->where('public_id', $publicId)->firstOrFail();
-    }
+        $opened = Product::query()->whereIn('public_id', $ids)->get()
+            ->mapWithKeys(fn (Product $product) => [$product->public_id => $this->library->items($product, $filters, 1)])
+            ->all();
 
-    protected function actor(Request $request): User
-    {
-        $actor = $request->user();
-
-        abort_if(! $actor instanceof User, 403);
-
-        return $actor;
+        return $opened === [] ? (object) [] : $opened;
     }
 }

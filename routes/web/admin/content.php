@@ -1,6 +1,10 @@
 <?php
 
+use App\Domain\ContentLibrary\ContentFiles;
+use App\Http\Controllers\Admin\ContentItemController;
 use App\Http\Controllers\Admin\ContentLibraryController;
+use App\Http\Controllers\Admin\ContentReleaseController;
+use App\Http\Controllers\Admin\ContentUploadController;
 use App\Http\Controllers\Admin\LearningAnalyticsController;
 use App\Http\Controllers\Admin\LearningCategoryController;
 use App\Http\Controllers\Admin\LearningVideoController;
@@ -12,27 +16,46 @@ use Illuminate\Support\Facades\Route;
  */
 
 /*
- * The Content Library: content written once and released to chosen
- * Products. `content_library.view` to read, `.create` to release,
- * `.edit` to change, `.delete` to take down.
+ * The Content Library (D92): each Product's videos, posters, pictures and words,
+ * released together. `content_library.view` to read, `.create` to release, `.edit`
+ * to change, `.delete` to delete. Uploads and downloads have limits of their own,
+ * so a large batch never uses up the ones other screens share.
  */
-Route::get('content-library', [ContentLibraryController::class, 'index'])
-    ->name('content-library.index');
-Route::get('content-library/create', [ContentLibraryController::class, 'create'])
-    ->name('content-library.create');
-Route::post('content-library', [ContentLibraryController::class, 'store'])
-    ->name('content-library.store');
-Route::post('content-library/uploads', [ContentLibraryController::class, 'upload'])
-    ->middleware('direct-uploads:1024,1,file')
-    ->name('content-library.uploads.store');
-Route::get('content-library/products', [ContentLibraryController::class, 'products'])
-    ->name('content-library.products');
-Route::get('content-library/{item}/edit', [ContentLibraryController::class, 'edit'])
-    ->name('content-library.edit');
-Route::patch('content-library/{item}', [ContentLibraryController::class, 'update'])
-    ->name('content-library.update');
-Route::delete('content-library/{item}', [ContentLibraryController::class, 'destroy'])
-    ->name('content-library.destroy');
+Route::prefix('content-library')->name('content-library.')->group(function () {
+    Route::get('/', [ContentLibraryController::class, 'index'])->name('index');
+    Route::get('create', [ContentLibraryController::class, 'create'])->name('create');
+    Route::get('products', [ContentLibraryController::class, 'products'])->name('products');
+    Route::get('products/{product}/items', [ContentLibraryController::class, 'items'])->name('products.items');
+    Route::get('products/{product}/releases', [ContentLibraryController::class, 'releases'])->name('products.releases');
+    Route::get('products/{product}/statistics', [ContentLibraryController::class, 'statistics'])->name('products.statistics');
+
+    Route::middleware('throttle:600,1,content-uploads')->prefix('uploads')->name('uploads.')->group(function () {
+        Route::post('/', [ContentUploadController::class, 'store'])
+            ->middleware('direct-uploads:'.ContentFiles::onePieceMegabytes().',2,file,thumbnail')
+            ->name('store');
+        // A large file, in parts.
+        Route::post('large', [ContentUploadController::class, 'begin'])->name('large.begin');
+        Route::post('large/parts', [ContentUploadController::class, 'parts'])->name('large.parts');
+        Route::post('large/finish', [ContentUploadController::class, 'finish'])
+            ->middleware('direct-uploads:2,1,thumbnail')
+            ->name('large.finish');
+        Route::post('large/abandon', [ContentUploadController::class, 'abandon'])->name('large.abandon');
+    });
+
+    Route::post('releases', [ContentReleaseController::class, 'store'])->name('releases.store');
+    Route::get('releases/{release}/edit', [ContentLibraryController::class, 'edit'])->name('releases.edit');
+    Route::patch('releases/{release}', [ContentReleaseController::class, 'update'])->name('releases.update');
+    Route::post('releases/{release}/publish', [ContentReleaseController::class, 'publish'])->name('releases.publish');
+    Route::post('releases/{release}/unpublish', [ContentReleaseController::class, 'unpublish'])->name('releases.unpublish');
+    Route::delete('releases/{release}', [ContentReleaseController::class, 'destroy'])->name('releases.destroy');
+
+    Route::patch('items', [ContentItemController::class, 'many'])->name('items.many');
+    Route::get('items/{item}', [ContentItemController::class, 'show'])->name('items.show');
+    Route::patch('items/{item}', [ContentItemController::class, 'update'])->name('items.update');
+    Route::get('items/{item}/download', [ContentItemController::class, 'download'])
+        ->middleware('throttle:240,1,content-downloads')
+        ->name('items.download');
+});
 
 /*
  * The Learning Center (decided 2026-12-14): learning videos for every
