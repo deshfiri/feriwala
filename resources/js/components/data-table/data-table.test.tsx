@@ -36,7 +36,7 @@ vi.mock('@inertiajs/react', async () => {
                     common: {
                         actions: { filter: 'Filter' },
                         table: {
-                            showing: 'Showing :from–:to of :total',
+                            showing: 'Showing :from to :to of :total',
                             no_results: 'No results match your filters.',
                         },
                     },
@@ -327,7 +327,9 @@ describe('DataTable on a phone', () => {
         expect(
             within(sheet).getByRole('combobox', { name: 'Status' }),
         ).toBeInTheDocument();
-        expect(within(sheet).getByText('Showing 1–2 of 2')).toBeInTheDocument();
+        expect(
+            within(sheet).getByText('Showing 1 to 2 of 2'),
+        ).toBeInTheDocument();
     });
 
     it('builds no card when the screen draws its own', () => {
@@ -489,7 +491,7 @@ describe('TablePagination', () => {
 
         const nav = screen.getByRole('navigation', { name: 'Pagination' });
         expect(within(nav).getByText('Page 2 of 3')).toBeInTheDocument();
-        expect(screen.getByText('Showing 26–50 of 60')).toBeInTheDocument();
+        expect(screen.getByText('Showing 26 to 50 of 60')).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
         fireEvent.click(screen.getByRole('button', { name: 'Next page' }));

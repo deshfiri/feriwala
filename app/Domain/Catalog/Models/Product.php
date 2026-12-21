@@ -17,7 +17,7 @@ use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Enums\WholesalePricingMethod;
 use App\Domain\Catalog\Events\WholesalePriceChanged;
 use App\Domain\Catalog\ProductEligibility;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
+use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\Package\Models\Package;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -377,13 +377,12 @@ class Product extends Model
     }
 
     /**
-     * Content Library items released to this product, newest first.
+     * What the Content Library holds for this product, in any state (D92).
      *
-     * @return BelongsToMany<ContentLibraryItem, $this>
+     * @return HasMany<ContentItem, $this>
      */
-    public function libraryContent(): BelongsToMany
+    public function contentItems(): HasMany
     {
-        return $this->belongsToMany(ContentLibraryItem::class, 'content_library_item_product')
-            ->orderByDesc('content_library_items.published_at');
+        return $this->hasMany(ContentItem::class);
     }
 }

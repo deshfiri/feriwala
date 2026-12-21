@@ -21,6 +21,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class CompressUploadedImages
 {
+    /**
+     * Forms whose pictures are kept exactly as they were sent (D92, amends D66):
+     * Partners print and post the posters of the Content Library, so they get the
+     * original. By address, because this runs before the route is known.
+     */
+    public const KEPT_AS_SENT = ['admin/content-library/uploads'];
+
     public function __construct(
         protected ImageCompressor $compressor,
     ) {}
@@ -34,7 +41,7 @@ class CompressUploadedImages
 
         // A live KYC selfie is kept exactly as the camera took it: it is
         // evidence, and its recorded frame size describes those very pixels.
-        if ($files === [] || $request->boolean('captured_live')) {
+        if ($files === [] || $request->boolean('captured_live') || $request->is(...self::KEPT_AS_SENT)) {
             return $next($request);
         }
 

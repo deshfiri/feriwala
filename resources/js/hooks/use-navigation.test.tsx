@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { page } = vi.hoisted(() => ({
-    page: { props: {} as Record<string, unknown> },
+    page: { props: {} as Record<string, unknown>, url: '/dashboard' },
 }));
 
 vi.mock('@inertiajs/react', () => ({
@@ -150,6 +150,20 @@ describe('catalogue navigation', () => {
             account: { ...account, allowsDropshipping: false },
         });
         expect(listTitles).not.toContain('nav.content_library');
+    });
+
+    it('keeps the staff Content Library marked while a product in it is open (D92)', () => {
+        page.url = '/admin/content-library/products/12?status=draft';
+        renderFor({
+            permissions: { 'content_library.view': true },
+            account: null,
+        });
+        page.url = '/dashboard';
+
+        expect(
+            sidebarItems.find((item) => item.title === 'nav.content_library')
+                ?.isActive,
+        ).toBe(true);
     });
 
     it('drops the Products door when the package includes neither way of using them', () => {

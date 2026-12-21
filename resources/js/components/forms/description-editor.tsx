@@ -112,6 +112,7 @@ export default function DescriptionEditor({
     placeholder,
     invalid = false,
     describedBy,
+    onChange,
 }: {
     name: string;
     defaultValue?: string | null;
@@ -121,6 +122,8 @@ export default function DescriptionEditor({
     placeholder?: string;
     invalid?: boolean;
     describedBy?: string;
+    /** Told the HTML whenever it changes, for a form that is not a plain HTML form. */
+    onChange?: (html: string) => void;
 }) {
     const [html, setHtml] = useState(defaultValue ?? '');
 
@@ -158,7 +161,10 @@ export default function DescriptionEditor({
                 ...(invalid ? { 'aria-invalid': 'true' } : {}),
             },
         },
-        onUpdate: ({ editor: current }) => setHtml(contentOf(current)),
+        onUpdate: ({ editor: current }) => {
+            setHtml(contentOf(current));
+            onChange?.(contentOf(current));
+        },
     });
 
     return (

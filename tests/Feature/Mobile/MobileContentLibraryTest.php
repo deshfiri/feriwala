@@ -3,6 +3,7 @@
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Catalog\Enums\PackageScope;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\ContentLibrary\Actions\ImportEarlierContent;
 use App\Domain\ContentLibrary\Models\ContentLibraryItem;
 use App\Domain\Package\Enums\PackageFeature;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -36,10 +37,19 @@ function mobileContentRelease(string $title, int $daysAgo, Product ...$products)
         ],
         'published_at' => now()->subDays($daysAgo),
     ])->products()->attach(array_map(fn (Product $product) => $product->id, $products));
+
+    // The library reads releases; content of before D92 is copied into them.
+    app(ImportEarlierContent::class)->handle();
+}
+
+function mobileContentUpdate(Product $product): void
+{
+    $product->contents()->create(['title' => 'New colours', 'body' => 'Blue is in.', 'published_at' => now()->subDay()]);
+    app(ImportEarlierContent::class)->handle();
 }
 
 test('lists the products with content, newest release first, and finds one by name or BPC', function () {
-    $this->pants->contents()->create(['title' => 'New colours', 'body' => 'Blue is in.', 'published_at' => now()->subDay()]);
+    mobileContentUpdate($this->pants);
 
     Sanctum::actingAs($this->account->owner);
 
@@ -62,7 +72,7 @@ test('lists the products with content, newest release first, and finds one by na
 });
 
 test('shows one product\'s releases, newest first, as blocks', function () {
-    $this->pants->contents()->create(['title' => 'New colours', 'body' => 'Blue is in.', 'published_at' => now()->subDay()]);
+    mobileContentUpdate($this->pants);
 
     Sanctum::actingAs($this->account->owner);
 

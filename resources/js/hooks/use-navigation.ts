@@ -999,6 +999,12 @@ export function useNavigation(): {
                               title: t('nav.content_library'),
                               href: contentLibrary(),
                               icon: Library,
+                              // A product and the upload form open beneath it.
+                              isActive:
+                                  currentPath === contentLibrary().url ||
+                                  currentPath.startsWith(
+                                      `${contentLibrary().url}/`,
+                                  ),
                           },
                       ]
                     : []),
