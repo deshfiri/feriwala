@@ -22,8 +22,9 @@ final class ProductMatches
     public function __construct(private readonly array $words, private readonly string $signs = '') {}
 
     /**
-     * Keep the products having the most of the words, and at least half of them:
-     * "red cotton shirt" finds cotton shirts where there is no red one.
+     * Keep the products having the most of the words, and more than half of them:
+     * "red cotton shirt" finds cotton shirts where there is no red one, while
+     * two words, or the two parts of a code, are both meant.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
@@ -57,7 +58,7 @@ final class ProductMatches
             ->whereIn('search.search_product_id', (clone $within)->toBase()->reorder()->select($column))
             ->max('search.search_words');
 
-        if ($most < (int) ceil(count($this->words) / 2)) {
+        if ($most * 2 <= count($this->words)) {
             return null;
         }
 

@@ -87,12 +87,23 @@ it('finds by brand, category, variation and code, and not by a variation switche
     expect(searchNames('old'))->toBe([]);
 });
 
+it('takes both of two words, and every part of a code, as meant', function () {
+    searchProduct('Pressure Cooker', ['sku' => 'FW-KEEP']);
+    searchProduct('Red Kettle', ['sku' => 'FW-KET']);
+
+    foreach (['steel cooker', 'FW-GONE', 'fw gone'] as $typed) {
+        expect(searchNames($typed))->toBe([], $typed);
+    }
+
+    expect(searchNames('FW-KEEP'))->toBe(['Pressure Cooker']);
+});
+
 it('never finds more than the query it narrows', function () {
-    $kept = searchProduct('Blue Shirt');
-    searchProduct('Red Shirt');
+    $kept = searchProduct('Blue Cotton Shirt');
+    searchProduct('Red Cotton Shirt');
 
     // No red one here: the best there is among these, not among all.
-    expect(app(ProductSearch::class)->apply(Product::query()->whereKey($kept->id), 'red shirt')->pluck('name')->all())->toBe(['Blue Shirt']);
+    expect(app(ProductSearch::class)->apply(Product::query()->whereKey($kept->id), 'red cotton shirt')->pluck('name')->all())->toBe(['Blue Cotton Shirt']);
 });
 
 describe('staying in step', function () {
