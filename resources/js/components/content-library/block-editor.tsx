@@ -25,6 +25,7 @@ import {
     type BlockKind,
     type Entry,
 } from '@/hooks/use-content-uploads';
+import { arriving } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatBytes } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
@@ -117,6 +118,7 @@ export default function BlockEditor({
                 {entries.map((entry, index) => (
                     <li
                         key={entry.key}
+                        ref={arriving}
                         data-test="block"
                         className="bg-card space-y-3 rounded-lg border p-3"
                     >
@@ -396,7 +398,7 @@ function About({
     }
 
     return (
-        <div className="space-y-3">
+        <div ref={arriving} className="space-y-3">
             <div className="grid gap-1.5">
                 <Label htmlFor={`title-${entry.key}`}>
                     {t('content_library.form.item_title')}
