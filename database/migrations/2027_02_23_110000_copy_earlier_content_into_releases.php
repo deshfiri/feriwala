@@ -9,7 +9,7 @@ use Illuminate\Database\Migrations\Migration;
  *
  * Only adds rows: the earlier tables, their files and their dates stay as they
  * are, nobody is notified and nothing is marked new. Safe to run again
- * (`content-library:import`), and undone by dropping what it filled.
+ * (`php artisan content-library import`), and undone by dropping what it filled.
  */
 return new class extends Migration
 {
