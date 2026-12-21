@@ -76,19 +76,6 @@ export const ADMIN_SLUGS: Record<AdminSection, string> = {
     history: 'status-and-history',
 };
 
-/** The part of the staff page named in the address, or the overview. */
-export function useAdminSection(): AdminSection {
-    const { url } = usePage();
-    const last =
-        (url ?? '').split('?')[0].replace(/\/+$/, '').split('/').pop() ?? '';
-
-    return (
-        (Object.entries(ADMIN_SLUGS).find(([, slug]) => slug === last)?.[0] as
-            | AdminSection
-            | undefined) ?? 'history'
-    );
-}
-
 /** The address of a part of the staff page. */
 export function adminUrl(website: string, part: AdminSection): string {
     return adminSection.url({ website, section: ADMIN_SLUGS[part] });

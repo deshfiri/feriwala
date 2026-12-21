@@ -3391,9 +3391,18 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 **Instructed by the Project Owner on 2026-12-21:** "make the maintenance on of option remove from the partner side it will be totally managed by the admin".
 
 - **No switch on the partner's side.** The Maintenance mode card is gone from the status page and its web address no longer exists. The mobile app's request is refused with a message until the app drops its own switch.
-- **Staff switch it** from _Change status_ on the store's status page, and write there what customers read while the shop is closed. That message is cleared when the shop leaves maintenance.
+- **Staff switch it** where they change the website's status, and write there what customers read while the shop is closed. That message is cleared when the shop leaves maintenance.
 - **The partner is still told where the store stands:** its status card says _Maintenance_, and a notice shows what customers see.
 - **The four status cards are the slim ones** staff see on _Banij Link_. The "Update available" line is left out: the update card below them says it.
 - **The page is called _Website status_** (owner, the same day; it was _Store status_), on both sides.
 - **No history on the partner's page** (owner, the same day: "remove the history"). Every move is still recorded, and staff read it with its reasons.
 - **Updates stay in the partner's panel** (owner, the same day). The update card is always there for a linked store: _Update now_ when a version is waiting, and the switch for automatic updates.
+
+## D95 — For staff, a website's status is on its Banij Link (2026-12-21) — **amends D88**
+
+**Instructed by the Project Owner on 2026-12-21:** "make the website status into the Banij link", the status change "more smaller, just an option in the Banij link", "and maintain the consistency ui".
+
+- **One page.** The staff menu has _Banij Link_ only; the old status address leads there. A button in its header names the status and opens the moves allowed from it — Make active (or Go live), Make inactive, Maintenance, Suspend — and Delete. Each still asks for a reason first. The rules for who may move what have not changed.
+- **The history is a tab** of the Activity card, with who moved it and why.
+- **Staff who may only look** cannot open the Banij Link, so they keep a page with the status and its history, with nothing to change.
+- **The four cards look exactly like the partner's** (owner, the same day): the same thin card, with labels short enough for one line. Both pages go to two a row where four do not fit.

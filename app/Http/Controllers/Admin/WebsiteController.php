@@ -224,35 +224,44 @@ class WebsiteController extends Controller
          */
         Gate::authorize('viewAny', Website::class);
 
-        // Two parts only (owner, 2026-12-19): the Banij Link and the store's
-        // status. The old overview, keys and plan addresses go to the link,
-        // or for staff who may not manage it, to the status.
-        $section = $request->route('section');
+        // One part (owner, 2026-12-21): the status, its moves and its history
+        // are on the Banij Link, for everybody who may open that. This page is
+        // for staff who may only look.
+        if ($request->user()?->can('administer', $website) ?? false) {
+            return to_route('admin.websites.integration.show', $website->public_id);
+        }
 
-        if ($section === null || in_array($section, ['store-connection', 'domain-and-hosting'], true)) {
-            return ($request->user()?->can('manageIntegration', $website) ?? false)
-                ? to_route('admin.websites.integration.show', $website->public_id)
-                : to_route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']);
+        if ($request->route('section') !== 'status-and-history') {
+            return to_route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']);
         }
 
         return Inertia::render('admin/websites/show', [
             'website' => $this->overview->detail($website, forStaff: true),
             'can' => [
-                'administer' => $request->user()?->can('administer', $website) ?? false,
                 // The website's orders are the platform's order list, filtered to
                 // it, so they need the order permission and not only this one.
                 'view_orders' => $request->user()?->can('viewAny', Order::class) ?? false,
             ],
-            // Staff choose from four (owner, 2026-12-19): Active, Inactive,
-            // Suspended and Maintenance, of those the map allows from where it
-            // stands, and Active for one still being set up (2026-12-21).
-            // Deleting has its own card.
+        ]);
+    }
+
+    /**
+     * The moves the Banij Link offers. Staff choose from four (owner,
+     * 2026-12-19): Active, Inactive, Suspended and Maintenance, of those the
+     * map allows from where it stands, and Active for one still being set up
+     * (2026-12-21). Deleting is asked for apart.
+     *
+     * @return array{transitions: list<array{value: string, label: string}>, can_delete: bool}
+     */
+    public function statusMoves(Website $website): array
+    {
+        return [
             'transitions' => array_map(fn (WebsiteStatus $status) => [
                 'value' => $status->value,
                 'label' => __('website.statuses.'.$status->value),
             ], $this->staffMoves($website->status)),
             'can_delete' => in_array(WebsiteStatus::Closed, $website->status->transitionsTo(), true),
-        ]);
+        ];
     }
 
     /**

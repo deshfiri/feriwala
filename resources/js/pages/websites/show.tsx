@@ -110,7 +110,7 @@ export default function WebsiteShow({
 
                 {section === 'status' && (
                     <>
-                        <StatCardGrid className="lg:grid-cols-2 xl:grid-cols-4">
+                        <StatCardGrid className="min-[1400px]:grid-cols-4 lg:grid-cols-2">
                             <StatCard
                                 size="compact"
                                 label={t('website.partner_status.store')}
