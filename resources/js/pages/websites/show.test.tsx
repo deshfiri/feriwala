@@ -157,6 +157,35 @@ describe('a partner’s own website', () => {
         expect(screen.queryByText('website.home.todo_go')).toBeNull();
     });
 
+    it('says since when an older store is live from its history, when the date was never kept', () => {
+        const older = website();
+        render(
+            <WebsiteShow
+                website={{
+                    ...older,
+                    lifecycle: { ...older.lifecycle, activated_at: null },
+                    history: [
+                        ...older.history,
+                        {
+                            ...older.history[0],
+                            id: 2,
+                            new_status: 'active',
+                            new_status_label: 'Active',
+                            changed_at: '2026-10-02T10:00:00+06:00',
+                        },
+                    ],
+                }}
+                can={{ pay: true, manage: true }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en'),
+            ),
+        ).toBeInTheDocument();
+    });
+
     it('shows somebody who may not change the shop no way to change it', () => {
         render(
             <WebsiteShow

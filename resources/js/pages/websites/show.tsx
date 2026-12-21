@@ -83,6 +83,12 @@ export default function WebsiteShow({
         value ? new Date(value).toLocaleDateString(locale) : '—';
 
     const inMaintenance = website.status === 'maintenance';
+    // Older stores went live before the date was kept: their history has it.
+    const liveSince =
+        website.lifecycle.activated_at ??
+        website.history.find((entry) => entry.new_status === 'active')
+            ?.changed_at ??
+        null;
     const somethingToDo = Boolean(
         storeVersion && (storeVersion.update_available || storeVersion.update),
     );
@@ -156,7 +162,7 @@ export default function WebsiteShow({
                             />
                             <StatCard
                                 label={t('website.partner_status.live_since')}
-                                value={date(website.lifecycle.activated_at)}
+                                value={date(liveSince)}
                                 icon={CalendarCheck}
                                 tone="info"
                             />
