@@ -187,12 +187,6 @@ class StorefrontProfitController extends Controller
             && $record->status->isUnsettled()
             && $record->status !== StorefrontProfitStatus::ReportedOnly;
 
-        $confirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        if ($canCorrect && ! $confirmed) {
-            redirect()->setIntendedUrl($request->fullUrl());
-        }
-
         return Inertia::render('admin/storefront-profits/show', [
             'profit' => [
                 ...$this->row($record),
@@ -242,7 +236,6 @@ class StorefrontProfitController extends Controller
             'review_hold' => $record->review_hold,
             'can_clear_hold' => $record->review_hold !== null && $user->can(PermissionCatalogue::name(PermissionModule::Wallet, PermissionAction::AdjustWallet)),
             'can_correct' => $canCorrect,
-            'password_confirmed' => $confirmed,
             'preview' => $canCorrect ? $this->preview($request, $record, $corrections) : null,
         ]);
     }

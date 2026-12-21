@@ -17,6 +17,7 @@ use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Security\ConfirmInPlace;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -27,12 +28,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 /**
  * Admin → Websites → Store updates (D49, D51). Read by staff who read websites.
- * Changed by a Super Admin, with a fresh code from their two-step app for
- * everything that sets stores working.
+ * Changed by a Super Admin, who confirms their password or passkey for everything
+ * that sets stores working (D91).
  */
 class StoreUpdateController extends Controller
 {
@@ -123,7 +123,7 @@ class StoreUpdateController extends Controller
     public function change(Request $request, string $rollout): RedirectResponse
     {
         $action = (string) $request->validate(['action' => ['required', Rule::in(['pause', 'resume', 'end', 'go_back'])]])['action'];
-        // Holding back needs to be quick; setting stores working needs the code.
+        // Holding back needs to be quick; setting stores working is confirmed first.
         $actor = in_array($action, ['pause', 'end'], true) ? $this->manager($request) : $this->confirmed($request);
         /** @var StoreRollout $found */
         $found = StoreRollout::query()->with('release')->where('public_id', $rollout)->firstOrFail();
@@ -386,16 +386,12 @@ class StoreUpdateController extends Controller
         return $user;
     }
 
-    /** The Super Admin, with a code from their two-step app entered just now. */
+    /** The Super Admin, their password or passkey confirmed lately. */
     protected function confirmed(Request $request): User
     {
         $user = $this->manager($request);
-        $code = $request->validate(['code' => ['required', 'string', 'max:20']])['code'];
 
-        if ($user->two_factor_secret === null || ! $user->hasEnabledTwoFactorAuthentication()
-            || ! app(TwoFactorAuthenticationProvider::class)->verify(decrypt($user->two_factor_secret), preg_replace('/\s+/', '', $code) ?? '')) {
-            throw ValidationException::withMessages(['code' => __('store_updates.wrong_code')]);
-        }
+        ConfirmInPlace::demand($request);
 
         return $user;
     }

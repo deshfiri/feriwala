@@ -104,8 +104,6 @@ return [
     ],
 
     'security' => [
-        'password' => 'Confirm your password first. You come straight back here.',
-        'password_button' => 'Confirm password',
         'two_factor' => 'Giving money back needs two-factor sign-in on your account.',
         'two_factor_button' => 'Turn on two-factor',
     ],

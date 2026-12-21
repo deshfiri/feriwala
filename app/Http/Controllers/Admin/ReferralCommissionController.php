@@ -71,18 +71,10 @@ class ReferralCommissionController extends Controller
         Gate::authorize($this->view());
 
         $canReverse = $request->user()?->can(PermissionCatalogue::name(PermissionModule::Referral, PermissionAction::ReverseTransaction)) ?? false;
-        $confirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        // Confirming the password brings the person back here, to the forms —
-        // not to the reversal endpoint, which only takes a submission.
-        if ($canReverse && ! $confirmed) {
-            redirect()->setIntendedUrl($request->fullUrl());
-        }
 
         return Inertia::render('admin/referral-commissions/event', [
             'event' => $this->records->event($this->findEvent($event)),
             'can_reverse' => $canReverse,
-            'password_confirmed' => $confirmed,
             'causes' => array_map(fn (ReversalCause $cause) => [
                 'value' => $cause->value,
                 'label' => __('referral.causes.'.$cause->value),

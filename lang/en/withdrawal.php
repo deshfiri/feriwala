@@ -69,8 +69,6 @@ return [
         'mark_failed' => 'Mark failed',
         'failed_reason' => 'Reason for failure',
         'external_reference' => 'External transaction reference',
-        'confirm_password_first' => 'Confirm your password before marking a withdrawal paid.',
-        'confirm_password' => 'Confirm password',
         'approved' => 'Withdrawal approved.',
         'rejected' => 'Withdrawal rejected.',
         'processing' => 'Withdrawal is now processing.',

@@ -1,9 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import PasswordInput from '@/components/password-input';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import ConfirmPasswordFields from '@/components/confirm/confirm-password-fields';
 import { useTranslation } from '@/hooks/use-translation';
 import { signInPortals } from '@/lib/sign-in-portal';
 import type { SignInPortal } from '@/lib/sign-in-portal';
@@ -30,33 +26,11 @@ export default function ConfirmPassword({
 
             <Form {...pages.confirmPassword()} resetOnSuccess={['password']}>
                 {({ processing, errors }) => (
-                    <div className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="password">
-                                {t('auth.confirm.password')}
-                            </Label>
-                            <PasswordInput
-                                id="password"
-                                name="password"
-                                placeholder={t('auth.confirm.password')}
-                                autoComplete="current-password"
-                                autoFocus
-                            />
-
-                            <InputError message={errors.password} />
-                        </div>
-
-                        <div className="flex items-center">
-                            <Button
-                                className="w-full"
-                                disabled={processing}
-                                data-test="confirm-password-button"
-                            >
-                                {processing && <Spinner />}
-                                {t('auth.confirm.submit')}
-                            </Button>
-                        </div>
-                    </div>
+                    <ConfirmPasswordFields
+                        t={t}
+                        error={errors.password}
+                        processing={processing}
+                    />
                 )}
             </Form>
         </>

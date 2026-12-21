@@ -15,7 +15,6 @@ import ReferralCommissionController from '@/actions/App/Http/Controllers/Admin/R
 import type { Money } from '@/lib/money';
 import { commissionStatusTone, describeRule } from '@/lib/referral';
 import { show as chains } from '@/routes/admin/referral-chains';
-import { confirm as confirmPassword } from '@/routes/password';
 import { index } from '@/routes/admin/referral-commissions';
 import type { AccountRef, CommissionRow } from '@/types/referral';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -43,7 +42,6 @@ export type EventDetail = {
 type Props = {
     event: EventDetail;
     can_reverse: boolean;
-    password_confirmed?: boolean;
     causes: { value: string; label: string }[];
 };
 
@@ -60,13 +58,9 @@ const selectClass =
  */
 export default function ReferralEvent({
     event,
-    can_reverse: mayReverse,
-    password_confirmed: passwordConfirmed = false,
+    can_reverse: canReverse,
     causes,
 }: Props) {
-    // The forms appear once the password was confirmed; until then, the way
-    // to confirm it, which brings the person back here (§32.2).
-    const canReverse = mayReverse && passwordConfirmed;
     const { t, locale } = useTranslation();
     const when = (value: string) => new Date(value).toLocaleString(locale);
 
@@ -127,19 +121,6 @@ export default function ReferralEvent({
                         </Button>
                     }
                 />
-
-                {mayReverse && !passwordConfirmed && (
-                    <SectionCard
-                        title={t('referral.event.reverse_title')}
-                        description={t('referral.event.confirm_first')}
-                    >
-                        <Button size="sm" variant="outline" asChild>
-                            <Link href={confirmPassword()}>
-                                {t('referral.event.confirm')}
-                            </Link>
-                        </Button>
-                    </SectionCard>
-                )}
 
                 {event.status === 'reversed' && (
                     <p
