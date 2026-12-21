@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
 import {
     Activity,
     CircleAlert,
@@ -6,7 +6,6 @@ import {
     Link2,
     RefreshCw,
     Send,
-    ShoppingBag,
 } from 'lucide-react';
 import { useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
@@ -16,10 +15,8 @@ import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import SectionTabs from '@/components/section-tabs';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import StatCard, { type StatCardTone } from '@/components/stat-card';
+import WebsiteStatCards from '@/components/website-stat-cards';
 import WebsiteWebhookSummary, {
     type WebhookRow,
 } from '@/components/website-webhook-summary';
@@ -48,7 +45,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import AdminWebsiteIntegrationController from '@/actions/App/Http/Controllers/Admin/WebsiteIntegrationController';
 import { type WebsiteConnectionState } from '@/components/website-connection-card';
-import { index as adminOrders } from '@/routes/admin/orders';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import type { Paginator } from '@/types';
 import type { WebsiteDetail } from '@/types/website';
@@ -99,7 +95,6 @@ type Props = {
         manage_integration: boolean;
         administer?: boolean;
         edit_details?: boolean;
-        view_orders?: boolean;
     };
     /** Where staff may move the website from here, and whether it may go. */
     transitions?: StatusMove[];
@@ -223,21 +218,6 @@ export default function WebsiteIntegration({
                     title={t('website.menu.integration')}
                     actions={
                         <div className="flex flex-wrap gap-2">
-                            {can?.view_orders && (
-                                <Button size="sm" variant="outline" asChild>
-                                    <Link
-                                        href={adminOrders({
-                                            query: {
-                                                website: website.id,
-                                                source: 'website',
-                                            },
-                                        })}
-                                    >
-                                        <ShoppingBag aria-hidden="true" />
-                                        {t('website.admin.manage_orders')}
-                                    </Link>
-                                </Button>
-                            )}
                             <Form
                                 {...api.testWebhook.form(website.id)}
                                 options={{ preserveScroll: true }}
@@ -309,7 +289,7 @@ export default function WebsiteIntegration({
                         data-test="website-connection"
                         className="space-y-4"
                     >
-                        <StatCardGrid className="min-[1400px]:grid-cols-4 lg:grid-cols-2">
+                        <WebsiteStatCards>
                             <StatCard
                                 size="compact"
                                 label={t('website.connection.title')}
@@ -341,7 +321,7 @@ export default function WebsiteIntegration({
                                 icon={CircleAlert}
                                 tone={failures.total > 0 ? 'danger' : 'success'}
                             />
-                        </StatCardGrid>
+                        </WebsiteStatCards>
 
                         {!CALM.includes(connection.status) && (
                             <Notice

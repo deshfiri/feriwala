@@ -2,10 +2,8 @@ import { Head } from '@inertiajs/react';
 import { CalendarCheck, Link2, PackageCheck, Store } from 'lucide-react';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import StatCard, { type StatCardTone } from '@/components/stat-card';
+import WebsiteStatCards from '@/components/website-stat-cards';
 import StoreVersionCard, {
     type StoreVersion,
 } from '@/components/store-version-card';
@@ -110,7 +108,7 @@ export default function WebsiteShow({
 
                 {section === 'status' && (
                     <>
-                        <StatCardGrid className="min-[1400px]:grid-cols-4 lg:grid-cols-2">
+                        <WebsiteStatCards>
                             <StatCard
                                 size="compact"
                                 label={t('website.partner_status.store')}
@@ -150,7 +148,7 @@ export default function WebsiteShow({
                                 icon={CalendarCheck}
                                 tone="info"
                             />
-                        </StatCardGrid>
+                        </WebsiteStatCards>
 
                         {showsUpdates && storeVersion && (
                             <StoreVersionCard

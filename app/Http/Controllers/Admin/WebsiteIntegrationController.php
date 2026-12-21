@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Concerns\ResolvesWebsiteForStaff;
-use App\Domain\Order\Models\Order;
 use App\Domain\Website\Actions\AttemptWebhookDelivery;
 use App\Domain\Website\Actions\TestWebhookEndpoint;
 use App\Domain\Website\Enums\WebsiteStatus;
@@ -75,7 +74,6 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
                 // The store's address and domain verification, on this one page.
                 'administer' => $administers,
                 'edit_details' => $administers && $website->status !== WebsiteStatus::Closed,
-                'view_orders' => $request->user()?->can('viewAny', Order::class) ?? false,
             ],
             // Its status is changed here (owner, 2026-12-21).
             ...app(WebsiteController::class)->statusMoves($website),

@@ -3405,4 +3405,6 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One page.** The staff menu has _Banij Link_ only; the old status address leads there. A button in its header names the status and opens the moves allowed from it — Make active (or Go live), Make inactive, Maintenance, Suspend — and Delete. Each still asks for a reason first. The rules for who may move what have not changed.
 - **The history is a tab** of the Activity card, with who moved it and why.
 - **Staff who may only look** cannot open the Banij Link, so they keep a page with the status and its history, with nothing to change.
-- **The four cards look exactly like the partner's** (owner, the same day): the same thin card, with labels short enough for one line. Both pages go to two a row where four do not fit.
+- **The four cards look exactly like the partner's** (owner, the same day): the same thin card, with labels short enough for one line. Always four in one line on a computer ("there will be 4 in one line"): they tighten as the room shrinks, and only a phone has them two by two.
+- **No Orders button on the Banij Link** (owner, the same day). The order list keeps its website filter.
+- **Staff add products from a panel** (owner, the same day: "make it Banij consistent UI for add product from admin panel"). _Add a product_ on a website's Products page opens the same right-hand panel used elsewhere in Banij. It lists products straight away, those not on the website yet first, and stays open after each one is added. What may be added has not changed.
