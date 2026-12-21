@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import BlockEditor from '@/components/content-library/block-editor';
 import BlockView from '@/components/content-library/block-view';
 import ProductPickerSheet from '@/components/content-library/product-picker-sheet';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import Textarea from '@/components/forms/textarea';
 import PageContainer from '@/components/page-container';
@@ -25,7 +26,6 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
-import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import {
@@ -696,13 +696,11 @@ function Editor({
                             className="max-w-xs"
                         >
                             {(field) => (
-                                <Input
+                                <DateField
                                     {...field}
-                                    type="datetime-local"
+                                    time
                                     value={at}
-                                    onChange={(event) =>
-                                        setAt(event.target.value)
-                                    }
+                                    onChange={(value) => setAt(value)}
                                 />
                             )}
                         </FormField>

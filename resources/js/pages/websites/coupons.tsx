@@ -243,7 +243,6 @@ export default function WebsiteCoupons({
                                 ? 'website.coupons.add'
                                 : 'website.coupons.edit',
                         )}
-                        description={t('website.coupons.form_help')}
                         actions={
                             <Button
                                 size="sm"

@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Eye, Store } from 'lucide-react';
 import CustomerHistoryButton from '@/components/customer-history/customer-history-button';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
 import EmptyState from '@/components/states/empty-state';
@@ -338,26 +339,21 @@ export default function StoreOrderList({
                                     ),
                                 })),
                             )}
-                        <input
-                            type="date"
+                        <DateField
                             aria-label={t('store_orders.filters.from')}
                             value={filters.from ?? ''}
-                            onChange={(event) =>
-                                setFilter(
-                                    'from',
-                                    event.target.value || undefined,
-                                )
+                            onChange={(value) =>
+                                setFilter('from', value || undefined)
                             }
-                            className={selectClass}
+                            className="w-full sm:w-40"
                         />
-                        <input
-                            type="date"
+                        <DateField
                             aria-label={t('store_orders.filters.to')}
                             value={filters.to ?? ''}
-                            onChange={(event) =>
-                                setFilter('to', event.target.value || undefined)
+                            onChange={(value) =>
+                                setFilter('to', value || undefined)
                             }
-                            className={selectClass}
+                            className="w-full sm:w-40"
                         />
                     </>
                 }

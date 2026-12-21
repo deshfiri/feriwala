@@ -18,10 +18,8 @@ import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import SectionTabs from '@/components/section-tabs';
-import StatCard, {
-    StatCardGrid,
-    type StatCardTone,
-} from '@/components/stat-card';
+import StatCard, { type StatCardTone } from '@/components/stat-card';
+import WebsiteStatCards from '@/components/website-stat-cards';
 import WebsiteWebhookSummary, {
     type WebhookRow,
 } from '@/components/website-webhook-summary';
@@ -30,6 +28,10 @@ import WebsiteCredentialList, {
 } from '@/components/website-credential-list';
 import StatusPill from '@/components/status-pill';
 import { type StoreVersion } from '@/components/store-version-card';
+import WebsiteStatusHistory from '@/components/website-status-history';
+import WebsiteStatusMenu, {
+    type StatusMove,
+} from '@/components/website-status-menu';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { timeAgo } from '@/components/learning/format';
 import ConnectStore from '@/pages/admin/websites/connect-store';
@@ -99,6 +101,9 @@ type Props = {
         administer?: boolean;
         edit_details?: boolean;
     };
+    /** Where staff may move the website from here, and whether it may go. */
+    transitions?: StatusMove[];
+    can_delete?: boolean;
     /** Null for staff who may not manage the store's keys: not shown to them. */
     credentials: CredentialRow[] | null;
     recent_calls: ApiCallRow[];
@@ -170,7 +175,7 @@ const SAID_BY_HOSTING = ['failing', 'never_called', 'retrying', 'degraded'];
 
 /**
  * A partner storefront's link to the Banij hub, for staff (D83, D88): how it
- * stands at a glance, setting the store up, its keys and webhook, its address,
+ * stands at a glance, its status and the moves from it, setting the store up, its keys and webhook, its address,
  * and what was sent, failed or called, in one card of tabs. Partners do not
  * open this page any more (owner, 2026-12-21): they see only whether the store
  * is linked and live, on its status page.
@@ -190,6 +195,8 @@ export default function WebsiteIntegration({
     deliveries = [],
     failures = NO_FAILURES,
     store_keys: storeKeys = null,
+    transitions = [],
+    can_delete: canDelete = false,
 }: Props) {
     const { t, locale } = useTranslation();
     const [tab, setTab] = useState(failures.total > 0 ? 'failed' : 'sent');
@@ -268,6 +275,19 @@ export default function WebsiteIntegration({
                                     )}
                                 </Form>
                             )}
+                            {can?.administer && (
+                                <WebsiteStatusMenu
+                                    websiteId={website.id}
+                                    websiteName={website.name}
+                                    status={website.status}
+                                    statusLabel={website.status_label}
+                                    maintenanceMessage={
+                                        website.lifecycle.maintenance_message
+                                    }
+                                    moves={transitions}
+                                    canDelete={canDelete}
+                                />
+                            )}
                         </div>
                     }
                 />
@@ -278,7 +298,7 @@ export default function WebsiteIntegration({
                         data-test="website-connection"
                         className="space-y-4"
                     >
-                        <StatCardGrid>
+                        <WebsiteStatCards>
                             <StatCard
                                 size="compact"
                                 label={t('website.connection.title')}
@@ -310,7 +330,7 @@ export default function WebsiteIntegration({
                                 icon={CircleAlert}
                                 tone={failures.total > 0 ? 'danger' : 'success'}
                             />
-                        </StatCardGrid>
+                        </WebsiteStatCards>
 
                         {hostingTrouble && (
                             <HostingTroubleNotice trouble={hostingTrouble} />
@@ -449,6 +469,10 @@ export default function WebsiteIntegration({
                             {
                                 key: 'calls',
                                 label: t('website.integration.tabs.calls'),
+                            },
+                            {
+                                key: 'history',
+                                label: t('website.integration.tabs.history'),
                             },
                         ]}
                     />
@@ -673,6 +697,10 @@ export default function WebsiteIntegration({
                                 </table>
                             </div>
                         ))}
+
+                    {tab === 'history' && (
+                        <WebsiteStatusHistory history={website.history} />
+                    )}
                 </SectionCard>
             </WebsiteWorkspace>
         </>

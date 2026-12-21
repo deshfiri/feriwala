@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Network } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -255,34 +256,28 @@ export default function ReferralCommissions({
                                 <span className="text-muted-foreground md:hidden">
                                     {t('referral.commissions.from')}
                                 </span>
-                                <input
-                                    type="date"
+                                <DateField
                                     aria-label={t('referral.commissions.from')}
-                                    defaultValue={filters.from ?? ''}
-                                    onChange={(e) =>
-                                        setFilter(
-                                            'from',
-                                            e.target.value || undefined,
-                                        )
+                                    value={filters.from ?? ''}
+                                    onChange={(value) =>
+                                        setFilter('from', value || undefined)
                                     }
-                                    className={`${controlClass} w-36`}
+                                    size="sm"
+                                    className="w-full md:w-40"
                                 />
                             </label>
                             <label className="grid gap-1.5 text-sm md:flex md:items-center md:gap-1">
                                 <span className="text-muted-foreground md:hidden">
                                     {t('referral.commissions.to')}
                                 </span>
-                                <input
-                                    type="date"
+                                <DateField
                                     aria-label={t('referral.commissions.to')}
-                                    defaultValue={filters.to ?? ''}
-                                    onChange={(e) =>
-                                        setFilter(
-                                            'to',
-                                            e.target.value || undefined,
-                                        )
+                                    value={filters.to ?? ''}
+                                    onChange={(value) =>
+                                        setFilter('to', value || undefined)
                                     }
-                                    className={`${controlClass} w-36`}
+                                    size="sm"
+                                    className="w-full md:w-40"
                                 />
                             </label>
                         </div>

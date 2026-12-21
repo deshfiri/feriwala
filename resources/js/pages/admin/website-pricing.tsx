@@ -3,6 +3,7 @@ import { Form, Head } from '@inertiajs/react';
 import { Scale } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -281,10 +282,9 @@ export default function WebsitePricing({
                                         required
                                     >
                                         {(field) => (
-                                            <Input
+                                            <DateField
                                                 {...field}
                                                 name="effective_from"
-                                                type="date"
                                                 required
                                             />
                                         )}

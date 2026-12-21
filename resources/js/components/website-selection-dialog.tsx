@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { ImageOff } from 'lucide-react';
 import { useRef, useState } from 'react';
+import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import MoneyField from '@/components/forms/money-field';
 import { Button } from '@/components/ui/button';
@@ -318,16 +319,18 @@ export default function WebsiteSelectionDialog({
                                         <Label htmlFor={id}>
                                             {t(`website.products.${field}`)}
                                         </Label>
-                                        <Input
+                                        <DateField
                                             id={id}
                                             name={field}
-                                            type="datetime-local"
+                                            time
+                                            defaultTime={
+                                                field === 'promotion_ends_at'
+                                                    ? '23:59'
+                                                    : '00:00'
+                                            }
                                             value={form.data[field]}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    field,
-                                                    event.target.value,
-                                                )
+                                            onChange={(value) =>
+                                                form.setData(field, value)
                                             }
                                             disabled={promotionLocked}
                                         />
