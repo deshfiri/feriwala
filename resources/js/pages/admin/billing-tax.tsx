@@ -2,6 +2,7 @@ import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import BillingController from '@/actions/App/Http/Controllers/Admin/BillingController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DateField from '@/components/forms/date-field';
 import InputError from '@/components/input-error';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -235,10 +236,9 @@ export default function BillingTax({
                                         <Label htmlFor="tax-rate-from">
                                             {t('billing.tax.effective_from')}
                                         </Label>
-                                        <Input
+                                        <DateField
                                             id="tax-rate-from"
                                             name="effective_from"
-                                            type="date"
                                             required
                                         />
                                         <InputError
@@ -250,10 +250,9 @@ export default function BillingTax({
                                         <Label htmlFor="tax-rate-until">
                                             {t('billing.tax.effective_until')}
                                         </Label>
-                                        <Input
+                                        <DateField
                                             id="tax-rate-until"
                                             name="effective_until"
-                                            type="date"
                                         />
                                         <p className="text-muted-foreground text-xs">
                                             {t(
@@ -505,10 +504,9 @@ export default function BillingTax({
                                         <Label htmlFor="tax-rule-from">
                                             {t('billing.tax.effective_from')}
                                         </Label>
-                                        <Input
+                                        <DateField
                                             id="tax-rule-from"
                                             name="effective_from"
-                                            type="date"
                                             required
                                         />
                                         <InputError
@@ -520,10 +518,9 @@ export default function BillingTax({
                                         <Label htmlFor="tax-rule-until">
                                             {t('billing.tax.effective_until')}
                                         </Label>
-                                        <Input
+                                        <DateField
                                             id="tax-rule-until"
                                             name="effective_until"
-                                            type="date"
                                         />
                                         <InputError
                                             message={errors.effective_until}

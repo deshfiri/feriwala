@@ -9,6 +9,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCoupon;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
+use App\Domain\Website\Queries\WebsiteCouponList;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\DB;
@@ -194,6 +195,21 @@ it('searches only the products this website sells', function () {
         ->assertJsonPath('data.0.id', $this->product->public_id);
 
     $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'q' => '%']))->assertJsonCount(0, 'data');
+});
+
+it('lists every product the website sells, a page at a time', function () {
+    foreach (range(1, WebsiteCouponList::SEARCH_LIMIT) as $number) {
+        WebsiteProduct::query()->firstOrFail()->replicate(['public_id'])
+            ->fill(['product_id' => websiteTestProduct(['name' => sprintf('Attar %02d', $number)])->id])
+            ->save();
+    }
+
+    $page = fn (int $number) => $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'page' => $number]))->assertOk();
+
+    $first = $page(1)->assertJsonCount(WebsiteCouponList::SEARCH_LIMIT, 'data')->assertJsonPath('has_more', true);
+    $second = $page(2)->assertJsonCount(1, 'data')->assertJsonPath('has_more', false);
+
+    expect(array_unique([...$first->json('data.*.id'), ...$second->json('data.*.id')]))->toHaveCount(WebsiteCouponList::SEARCH_LIMIT + 1);
 });
 
 it('shows each product with its photo in the coupon\'s product search', function () {
