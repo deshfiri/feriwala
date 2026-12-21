@@ -1,5 +1,11 @@
 import { Form, Head } from '@inertiajs/react';
-import { CalendarCheck, Link2, PackageCheck, Store, Wrench } from 'lucide-react';
+import {
+    CalendarCheck,
+    Link2,
+    PackageCheck,
+    Store,
+    Wrench,
+} from 'lucide-react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
@@ -323,7 +329,9 @@ function MaintenanceDialog({
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader>
-                    <DialogTitle>{t('website.show.maintenance_on')}</DialogTitle>
+                    <DialogTitle>
+                        {t('website.show.maintenance_on')}
+                    </DialogTitle>
                     <DialogDescription>
                         {t('website.show.maintenance_hint')}
                     </DialogDescription>
