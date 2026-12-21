@@ -70,6 +70,7 @@ const row = (values: Partial<ContentRow>): ContentRow => ({
     format: 'MP4',
     size: 44040192,
     thumbnail: null,
+    link: null,
     published_at: '2026-12-20T10:00:00+06:00',
     is_new: true,
     ...values,

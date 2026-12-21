@@ -17,7 +17,7 @@ export type ContentGroup =
 
 export type ContentCounts = Partial<Record<ContentGroup, number>>;
 
-/** One row of a list. Never carries the original's address. */
+/** One row of a list. Never carries a file's own address. */
 export type ContentRow = {
     id: string;
     release: string;
@@ -30,6 +30,8 @@ export type ContentRow = {
     format: string | null;
     size: number | null;
     thumbnail: string | null;
+    /** Where a link leads; null for anything else. */
+    link: string | null;
     published_at: string | null;
     is_new: boolean;
 };

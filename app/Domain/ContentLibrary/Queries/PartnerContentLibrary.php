@@ -106,8 +106,7 @@ class PartnerContentLibrary
             ->when($group !== null, fn (Builder $query) => $query->whereIn('type', $group?->typeValues() ?? []))
             ->with(['file', 'thumbnail', 'release'])
             ->orderByDesc('published_at')
-            // Within a release as staff ordered it.
-            ->orderByDesc('content_release_id')->orderBy('sort_order')->orderBy('id')
+            ->tap(ContentItem::inListOrder(...))
             ->offset(($page - 1) * self::ITEMS_PER_PAGE)
             ->limit(self::ITEMS_PER_PAGE)
             ->get();

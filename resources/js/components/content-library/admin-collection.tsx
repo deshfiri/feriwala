@@ -488,6 +488,17 @@ export default function AdminCollection({
                                         </p>
                                     )
                                 )}
+                                <p className="text-muted-foreground text-xs sm:hidden">
+                                    {[
+                                        t(
+                                            `content_library.status.${row.status}`,
+                                        ),
+                                        row.format,
+                                        row.size && formatBytes(row.size),
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </p>
                             </div>
                             <span className="text-muted-foreground w-28 shrink-0 text-right text-xs tabular-nums max-md:hidden">
                                 {[row.format, row.size && formatBytes(row.size)]
@@ -515,7 +526,7 @@ export default function AdminCollection({
                                         locale,
                                     )}
                             </span>
-                            <span className="flex w-28 shrink-0 justify-end max-sm:w-auto">
+                            <span className="flex w-28 shrink-0 justify-end max-sm:hidden">
                                 <StatusPill
                                     tone={STATUS_TONES[row.status]}
                                     label={t(
