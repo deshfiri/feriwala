@@ -130,6 +130,28 @@ describe('catalogue navigation', () => {
         ADMIN_CATALOGUE.forEach((title) => expect(titles).not.toContain(title));
     });
 
+    it('gives a partner who may use products a Content Library of its own, outside Products (D90)', () => {
+        const account = {
+            status: 'active',
+            allowsWholesale: false,
+            allowsDropshipping: true,
+            managesStaff: false,
+        };
+
+        renderFor({ permissions: {}, account });
+        expect(listTitles).toContain('nav.content_library');
+        expect(
+            sidebarItems.find((item) => item.title === 'nav.content_library')
+                ?.href,
+        ).toMatchObject({ url: '/content-library' });
+
+        renderFor({
+            permissions: {},
+            account: { ...account, allowsDropshipping: false },
+        });
+        expect(listTitles).not.toContain('nav.content_library');
+    });
+
     it('drops the Products door when the package includes neither way of using them', () => {
         renderFor({
             permissions: {},

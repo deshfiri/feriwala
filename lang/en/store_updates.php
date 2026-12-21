@@ -7,6 +7,7 @@ return [
     'needs' => [
         'sodium' => 'the PHP sodium extension',
         'zip' => 'the PHP zip extension',
+        'dom' => 'the PHP dom extension',
         'not_writable' => 'write access to :folder',
     ],
     'title' => 'Store updates',
