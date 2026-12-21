@@ -2,6 +2,7 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { CalendarClock, Save, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ChoiceGroup from '@/components/forms/choice-group';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import RichTextEditor from '@/components/forms/rich-text-editor';
 import Textarea from '@/components/forms/textarea';
@@ -534,13 +535,11 @@ export default function NotificationForm({
                                 <Label htmlFor="notification-at">
                                     {t('announcements.scheduled_at')}
                                 </Label>
-                                <Input
+                                <DateField
                                     id="notification-at"
-                                    type="datetime-local"
+                                    time
                                     value={scheduledAt}
-                                    onChange={(event) =>
-                                        setScheduledAt(event.target.value)
-                                    }
+                                    onChange={(value) => setScheduledAt(value)}
                                     aria-invalid={
                                         errors.scheduled_at ? true : undefined
                                     }

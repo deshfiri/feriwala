@@ -3417,3 +3417,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **No Orders button on the Banij Link** (owner, the same day). The order list keeps its website filter.
 - **Staff add products from a panel** (owner, the same day: "make it Banij consistent UI for add product from admin panel"). _Add a product_ on a website's Products page opens the same right-hand panel used elsewhere in Banij. It lists products straight away, those not on the website yet first, and stays open after each one is added. What may be added has not changed.
 - **The coupon form is redesigned** (owner, the same day), for partners and staff. It is laid out as New order and checkout are: the fields in two cards, _Discount_ and _Limits_, and a summary beside them with the on/off switch and the button. _Applies to_ is one list to pick from; products, categories and brands are then chosen in the right-hand panel and shown in rows. An empty limit says _No limit_ in its box, in place of the help lines. The rules are unchanged.
+
+## D96 — One date and time box, everywhere (2026-12-21)
+
+**Instructed by the Project Owner on 2026-12-21:** "make the date selection, date and time selection, make it consistent Banij UI for our entire Banij software".
+
+- **Every date, and date and time, is picked in Banij's own calendar**: the one the dashboards' period picker already had. No screen uses the browser's box, which each browser draws its own way.
+- **It opens under its box**, and at the bottom of the screen on a phone. The month and year can be picked directly. A date closes it; with a time it stays open until _Done_.
+- **What is saved has not changed.** It sends the same values, and the same dates are allowed.
+- **An end starts at 11:59 PM** when its day is picked before a time (a coupon, a promotion, a domain, a hosting plan); a coupon's or promotion's start at 12:00 AM.

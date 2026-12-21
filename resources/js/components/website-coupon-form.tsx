@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import type { ComponentProps, FormEvent, ReactNode } from 'react';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
@@ -35,8 +36,8 @@ const SCOPES: WebsiteCouponScope[] = [
 ];
 
 /**
- * The browser's date box will not go under some 235px, so where two would not
- * fit side by side each takes the whole line.
+ * A date with its time needs some 235px to be read whole, so where two would
+ * not fit side by side each takes the whole line.
  */
 const DATE_FIELD =
     '@max-[33rem]:sm:col-span-2 @min-[44rem]:@max-[51rem]:col-span-2';
@@ -284,22 +285,40 @@ export default function WebsiteCouponForm({
                         }
                         contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"
                     >
-                        <TextField
+                        <FormField
                             label={t('website.coupons.field.starts_at')}
                             error={errors.starts_at}
-                            type="datetime-local"
-                            fieldClassName={DATE_FIELD}
-                            value={data.starts_at}
-                            onValue={(value) => setData('starts_at', value)}
-                        />
-                        <TextField
+                            className={cn('min-w-0', DATE_FIELD)}
+                        >
+                            {(props) => (
+                                <DateField
+                                    {...props}
+                                    time
+                                    defaultTime="00:00"
+                                    value={data.starts_at}
+                                    onChange={(value) =>
+                                        setData('starts_at', value)
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <FormField
                             label={t('website.coupons.field.expires_at')}
                             error={errors.expires_at}
-                            type="datetime-local"
-                            fieldClassName={DATE_FIELD}
-                            value={data.expires_at}
-                            onValue={(value) => setData('expires_at', value)}
-                        />
+                            className={cn('min-w-0', DATE_FIELD)}
+                        >
+                            {(props) => (
+                                <DateField
+                                    {...props}
+                                    time
+                                    defaultTime="23:59"
+                                    value={data.expires_at}
+                                    onChange={(value) =>
+                                        setData('expires_at', value)
+                                    }
+                                />
+                            )}
+                        </FormField>
                         <TextField
                             label={t('website.coupons.field.usage_limit')}
                             error={errors.usage_limit}
@@ -503,22 +522,19 @@ function TextField({
     unit,
     onValue,
     className,
-    fieldClassName,
     ...input
 }: Omit<ComponentProps<typeof Input>, 'onChange'> & {
     label: string;
     error?: string;
     unit?: '%' | '৳';
     onValue: (value: string) => void;
-    /** For the whole field, label and all, rather than the box. */
-    fieldClassName?: string;
 }) {
     return (
         <FormField
             label={label}
             error={error}
             required={required}
-            className={cn('min-w-0', fieldClassName)}
+            className="min-w-0"
         >
             {(props) => (
                 <div className="relative min-w-0">

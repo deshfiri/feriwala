@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Banknote } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -168,14 +169,14 @@ export default function AdminAccountWithdrawalsIndex({
                                 <span className="text-muted-foreground">
                                     {t('cases.filters.from')}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     value={getFilter('date_from') ?? ''}
-                                    onChange={(event) =>
+                                    onChange={(value) =>
                                         setFilter(
                                             'date_from',
-                                            event.target.value || undefined,
+                                            value || undefined,
                                         )
                                     }
                                 />
@@ -184,15 +185,12 @@ export default function AdminAccountWithdrawalsIndex({
                                 <span className="text-muted-foreground">
                                     {t('cases.filters.to')}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     value={getFilter('date_to') ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'date_to',
-                                            event.target.value || undefined,
-                                        )
+                                    onChange={(value) =>
+                                        setFilter('date_to', value || undefined)
                                     }
                                 />
                             </label>

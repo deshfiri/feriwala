@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import { ImageIcon, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
@@ -648,14 +649,12 @@ export default function LearningVideoForm({
                                             error={errors.published_at}
                                         >
                                             {(field) => (
-                                                <Input
+                                                <DateField
                                                     {...field}
-                                                    type="datetime-local"
+                                                    time
                                                     value={publishedAt}
-                                                    onChange={(event) =>
-                                                        setPublishedAt(
-                                                            event.target.value,
-                                                        )
+                                                    onChange={(value) =>
+                                                        setPublishedAt(value)
                                                     }
                                                 />
                                             )}

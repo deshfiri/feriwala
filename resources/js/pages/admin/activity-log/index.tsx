@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
+import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import { useKeepInView } from '@/components/section-tabs';
@@ -330,17 +331,13 @@ export default function AdminActivityLog({
                         </select>
 
                         <div className="flex items-center gap-1.5 max-sm:w-full">
-                            <Input
-                                type="date"
+                            <DateField
                                 aria-label={t('audit.from')}
                                 value={filters.from ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'from',
-                                        event.target.value || undefined,
-                                    )
+                                onChange={(value) =>
+                                    setFilter('from', value || undefined)
                                 }
-                                className="h-9 w-37 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+                                className="w-40 max-sm:w-auto max-sm:flex-1"
                             />
                             <span
                                 className="text-muted-foreground text-sm"
@@ -348,17 +345,13 @@ export default function AdminActivityLog({
                             >
                                 →
                             </span>
-                            <Input
-                                type="date"
+                            <DateField
                                 aria-label={t('audit.to')}
                                 value={filters.to ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'to',
-                                        event.target.value || undefined,
-                                    )
+                                onChange={(value) =>
+                                    setFilter('to', value || undefined)
                                 }
-                                className="h-9 w-37 max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"
+                                className="w-40 max-sm:w-auto max-sm:flex-1"
                             />
                         </div>
 
