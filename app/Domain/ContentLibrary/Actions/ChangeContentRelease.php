@@ -63,7 +63,6 @@ class ChangeContentRelease
                 return;
             }
 
-            SyncLibraryReleases::detach($locked);
             ContentItem::query()->where('content_release_id', $locked->id)->delete();
             $locked->delete();
         });

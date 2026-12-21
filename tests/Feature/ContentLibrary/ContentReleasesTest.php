@@ -71,7 +71,7 @@ function contentNames(Product $product): array
 describe('publishing', function () {
     it('publishes files, words and links as one release, named by type and number, with no title asked', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([
-            contentFileItem(), contentFileItem(), contentFileItem('product_poster', 'image/webp'),
+            contentFileItem(), contentFileItem(), [...contentFileItem('product_poster', 'image/webp'), 'alt' => 'A red poster', 'description' => 'Print it'],
             ['type' => 'ad_copy', 'body' => "আজই কিনুন।\nFree delivery."],
             ['type' => 'external_link', 'url' => 'https://example.com/guide'],
         ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -80,6 +80,7 @@ describe('publishing', function () {
 
         expect($release->status)->toBe(ContentStatus::Published)
             ->and(contentNames($this->product))->toBe(['Ad Copy 01', 'External Link 01', 'Product Poster 01', 'Product Video 01', 'Product Video 02'])
+            ->and(ContentItem::query()->where('type', 'product_poster')->sole()->only(['alt', 'description']))->toBe(['alt' => 'A red poster', 'description' => 'Print it'])
             ->and(ContentItem::query()->where('type', 'ad_copy')->value('body'))->toBe("আজই কিনুন।\nFree delivery.");
     });
 
@@ -138,12 +139,15 @@ describe('publishing', function () {
 describe('drafts and schedules', function () {
     it('keeps a draft to staff, unnumbered, until it is published', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()], ['action' => 'draft']))
-            ->assertSessionHasNoErrors()->assertRedirect();
+            ->assertRedirect(route('admin.content-library.releases.edit', ContentRelease::query()->sole()->public_id));
 
         $release = ContentRelease::query()->sole();
         [$first, $second] = $release->items->all();
 
         expect($first->serial)->toBeNull();
+
+        $this->get(route('admin.content-library.releases.edit', $release->public_id))
+            ->assertInertia(fn (Assert $page) => $page->component('admin/content-library/form')->has('release.items', 2));
 
         // The second first, the first left out, and a text added.
         $this->patch(route('admin.content-library.releases.update', $release->public_id), contentRelease([
@@ -157,6 +161,8 @@ describe('drafts and schedules', function () {
         // Never a draft again.
         expect(fn () => $release->transitionTo(ContentStatus::Draft))->toThrow(IllegalStateTransition::class);
 
+        // Out now: its form is closed.
+        $this->get(route('admin.content-library.releases.edit', $release->public_id))->assertNotFound();
         $this->patch(route('admin.content-library.releases.update', $release->public_id), contentRelease([contentFileItem()]))->assertSessionHasErrors('items');
     });
 
@@ -336,6 +342,13 @@ describe('the list', function () {
         $this->getJson(route('admin.content-library.products.releases', $this->product->public_id))
             ->assertJsonCount(2, 'data')->assertJsonPath('data.0.status', 'draft')->assertJsonPath('data.1.contents', '1 video and 1 poster');
         $this->getJson(route('admin.content-library.products.statistics', $this->product->public_id))->assertOk()->assertJsonCount(2, 'items');
+    });
+
+    it('finds products to upload for, with the last number of each type', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()]));
+
+        $this->getJson(route('admin.content-library.products', ['q' => 'sewing']))
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.existing', 2)->assertJsonPath('data.0.last.product_video', 2);
     });
 });
 

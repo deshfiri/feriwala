@@ -1,14 +1,14 @@
-import { Link } from '@inertiajs/react';
 import {
     Download,
     Eye,
     EyeOff,
     MoreHorizontal,
     Pencil,
+    RefreshCw,
     Send,
     Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     GroupTabs,
@@ -21,6 +21,9 @@ import {
     ContentItemsBar,
 } from '@/components/content-library/content-item-row';
 import ContentPreviewDialog from '@/components/content-library/content-preview';
+import WrittenDialog, {
+    type Written,
+} from '@/components/content-library/written-dialog';
 import NativeSelect from '@/components/forms/native-select';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -35,12 +38,14 @@ import { useConfirm } from '@/hooks/use-confirm';
 import { forgetContentPages, useContentPage } from '@/hooks/use-content-page';
 import { useTranslation } from '@/hooks/use-translation';
 import { askServer, Refused, startDownload } from '@/lib/content-library';
+import { thumbnailOf } from '@/lib/content-thumbnail';
+import { uploadContentFile } from '@/lib/content-upload';
 import type { StatusTone } from '@/lib/status';
-import { edit } from '@/routes/admin/content-library';
 import {
     download as itemDownload,
     many,
     show as itemShow,
+    update as itemUpdate,
 } from '@/routes/admin/content-library/items';
 import { items as productItems } from '@/routes/admin/content-library/products';
 import type {
@@ -62,6 +67,9 @@ export const STATUS_TONES: Record<ContentStatus, StatusTone> = {
 /** The filters of the list that also narrow what an opened product shows. */
 const CARRIED = ['status', 'review', 'from', 'to'];
 
+/** From this size a replacement file goes in parts. */
+const PARTS_FROM = 48 * 1024 * 1024;
+
 /**
  * Everything one product has, for staff: each item changed from its own row, and
  * any number of them at once.
@@ -72,6 +80,7 @@ export default function AdminCollection({
     total,
     initial,
     types,
+    accepts,
     can,
     onChanged,
 }: {
@@ -80,13 +89,14 @@ export default function AdminCollection({
     total: number;
     initial?: AdminContentPage;
     types: ContentTypes;
+    accepts: string[];
     can: ContentAbilities;
     /** Told after anything was changed: the row's own counts are old. */
     onChanged: () => void;
 }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
-    const { page, group, failed, loadingMore, choose, more, reload } =
+    const { page, group, failed, loadingMore, choose, more, change, reload } =
         useContentPage<AdminContentRow>({
             url: (query) => {
                 const now = new URLSearchParams(
@@ -110,7 +120,17 @@ export default function AdminCollection({
         });
     const [picked, setPicked] = useState<Set<string>>(new Set());
     const [previewing, setPreviewing] = useState<string | null>(null);
+    const [editing, setEditing] = useState<{
+        row: AdminContentRow;
+        value: Written;
+    } | null>(null);
     const [busy, setBusy] = useState(false);
+    const [replacing, setReplacing] = useState<{
+        id: string;
+        percent: number;
+    } | null>(null);
+    const picker = useRef<HTMLInputElement>(null);
+    const target = useRef<AdminContentRow | null>(null);
 
     const rows = page?.data ?? [];
     const chosen = rows.filter((row) => picked.has(row.id));
@@ -176,6 +196,109 @@ export default function AdminCollection({
             told(failure);
         } finally {
             setBusy(false);
+        }
+    };
+
+    const edit = async (row: AdminContentRow) => {
+        try {
+            const item = await askServer<ContentPreview>(itemShow.url(row.id));
+            setEditing({
+                row,
+                value: {
+                    kind: row.kind as Written['kind'],
+                    type: row.type,
+                    body: item.text ?? '',
+                    url: item.url ?? '',
+                    label: item.label ?? '',
+                    description: item.description ?? '',
+                },
+            });
+        } catch (failure) {
+            told(failure);
+        }
+    };
+
+    const saveEdit = async (written: Written) => {
+        if (editing === null) {
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            const { item, message } = await askServer<{
+                item: AdminContentRow;
+                message: string;
+            }>(itemUpdate.url(editing.row.id), {
+                method: 'PATCH',
+                body:
+                    written.kind === 'text'
+                        ? { body: written.body }
+                        : {
+                              url: written.url,
+                              label: written.label,
+                              description: written.description,
+                          },
+            });
+            change(item.id, item);
+            toast.success(message);
+            setEditing(null);
+        } catch (failure) {
+            told(failure);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const replace = async (file: File) => {
+        const row = target.current;
+
+        if (
+            row === null ||
+            !(await confirm({
+                description: t('content_library.admin.replace_confirm', {
+                    name: row.name,
+                }),
+                confirmLabel: t('content_library.admin.replace'),
+            }))
+        ) {
+            return;
+        }
+
+        setReplacing({ id: row.id, percent: 0 });
+
+        try {
+            const kept = await uploadContentFile(file, {
+                product: null,
+                thumbnail: await thumbnailOf(file),
+                partsFrom: PARTS_FROM,
+                onProgress: (sent) =>
+                    setReplacing({
+                        id: row.id,
+                        percent: Math.min(
+                            99,
+                            Math.floor((sent / file.size) * 100),
+                        ),
+                    }),
+                signal: new AbortController().signal,
+            });
+            const { item, message } = await askServer<{
+                item: AdminContentRow;
+                message: string;
+            }>(itemUpdate.url(row.id), {
+                method: 'PATCH',
+                body: {
+                    file_id: kept.id,
+                    thumbnail_id: kept.thumbnail_id,
+                    original_name: file.name,
+                },
+            });
+            change(item.id, item);
+            toast.success(message);
+        } catch (failure) {
+            told(failure);
+        } finally {
+            setReplacing(null);
         }
     };
 
@@ -308,11 +431,17 @@ export default function AdminCollection({
                             onPreview={() => setPreviewing(row.id)}
                             status={t(`content_library.status.${row.status}`)}
                             note={
-                                row.review !== null && (
-                                    <span className="text-warning">
-                                        {t('content_library.admin.review_flag')}
-                                    </span>
-                                )
+                                replacing?.id === row.id
+                                    ? t('content_library.admin.replacing', {
+                                          percent: replacing.percent,
+                                      })
+                                    : row.review !== null && (
+                                          <span className="text-warning">
+                                              {t(
+                                                  'content_library.admin.review_flag',
+                                              )}
+                                          </span>
+                                      )
                             }
                         >
                             <span
@@ -339,8 +468,13 @@ export default function AdminCollection({
                             <RowMenu
                                 row={row}
                                 can={can}
-                                disabled={busy}
+                                disabled={busy || replacing !== null}
                                 onPreview={() => setPreviewing(row.id)}
+                                onEdit={() => void edit(row)}
+                                onReplace={() => {
+                                    target.current = row;
+                                    picker.current?.click();
+                                }}
                                 onAct={(doing) => void act(doing, [row])}
                             />
                         </ContentItemRow>
@@ -355,6 +489,30 @@ export default function AdminCollection({
                 <LoadMore busy={loadingMore} onClick={() => void more()} />
             )}
 
+            <input
+                ref={picker}
+                type="file"
+                accept={accepts.join(',')}
+                className="sr-only"
+                tabIndex={-1}
+                aria-label={t('content_library.admin.replace')}
+                onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+
+                    if (file) {
+                        void replace(file);
+                    }
+                }}
+            />
+            <WrittenDialog
+                value={editing?.value ?? null}
+                types={[]}
+                editing
+                busy={busy}
+                onSave={(written) => void saveEdit(written)}
+                onClose={() => setEditing(null)}
+            />
             <ContentPreviewDialog
                 ids={rows.map((row) => row.id)}
                 open={previewing}
@@ -374,15 +532,20 @@ function RowMenu({
     can,
     disabled,
     onPreview,
+    onEdit,
+    onReplace,
     onAct,
 }: {
     row: AdminContentRow;
     can: ContentAbilities;
     disabled: boolean;
     onPreview: () => void;
+    onEdit: () => void;
+    onReplace: () => void;
     onAct: (doing: 'publish' | 'unpublish' | 'delete') => void;
 }) {
     const { t } = useTranslation();
+    const written = row.kind === 'text' || row.kind === 'link';
 
     return (
         <DropdownMenu>
@@ -410,12 +573,16 @@ function RowMenu({
                         {t('content_library.actions.download')}
                     </DropdownMenuItem>
                 )}
-                {can.edit && row.form !== null && (
-                    <DropdownMenuItem asChild>
-                        <Link href={edit(row.form)}>
-                            <Pencil aria-hidden="true" />
-                            {t('content_library.admin.edit_content')}
-                        </Link>
+                {can.edit && written && (
+                    <DropdownMenuItem onSelect={onEdit}>
+                        <Pencil aria-hidden="true" />
+                        {t(`content_library.admin.edit_${row.kind}`)}
+                    </DropdownMenuItem>
+                )}
+                {can.edit && !written && (
+                    <DropdownMenuItem onSelect={onReplace}>
+                        <RefreshCw aria-hidden="true" />
+                        {t('content_library.admin.replace')}
                     </DropdownMenuItem>
                 )}
                 {can.edit && row.status === 'published' && (

@@ -2,6 +2,7 @@ import { xsrfToken } from '@/lib/xsrf';
 import type {
     ContentCounts,
     ContentGroup,
+    ContentKind,
     ContentPreview,
 } from '@/types/content-library';
 
@@ -53,6 +54,29 @@ export function countsLine(counts: ContentCounts, t: Translate): string {
 export const totalOf = (counts: ContentCounts): number =>
     Object.values(counts).reduce((sum, count) => sum + (count ?? 0), 0);
 
+/** 1 is 01, and 100 is 100. */
+export const serialOf = (serial: number): string =>
+    String(serial).padStart(2, '0');
+
+/**
+ * What each item will be called when it is published: its type, and the number
+ * after the last one the product has of that type. Only a preview: the server
+ * gives the numbers, when the items are really published.
+ */
+export function namesFor(
+    types: string[],
+    last: Record<string, number>,
+    t: Translate,
+): string[] {
+    const reached: Record<string, number> = { ...last };
+
+    return types.map((type) => {
+        reached[type] = (reached[type] ?? 0) + 1;
+
+        return `${t(`content_library.types.${type}`)} ${serialOf(reached[type])}`;
+    });
+}
+
 /** Today, Yesterday, else the date. */
 export function whenLabel(iso: string, locale: string, t: Translate): string {
     const date = new Date(iso);
@@ -73,6 +97,14 @@ export function whenLabel(iso: string, locale: string, t: Translate): string {
 
 export const dateLabel = (date: Date | string, locale: string): string =>
     new Date(date).toLocaleDateString(locale, { dateStyle: 'medium' });
+
+export function kindOf(mime: string): ContentKind {
+    if (mime.startsWith('video/')) {
+        return 'video';
+    }
+
+    return mime.startsWith('image/') ? 'image' : 'document';
+}
 
 /** A request the server refused, in the words it gave. */
 export class Refused extends Error {

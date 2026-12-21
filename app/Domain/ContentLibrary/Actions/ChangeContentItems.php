@@ -143,7 +143,6 @@ class ChangeContentItems
         $statuses = ContentItem::query()->where('content_release_id', $release->id)->distinct()->pluck('status');
 
         if ($statuses->isEmpty()) {
-            SyncLibraryReleases::detach($release);
             $release->delete();
 
             return;

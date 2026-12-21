@@ -1,496 +1,286 @@
 import {
+    AlertCircle,
     ArrowDown,
     ArrowUp,
     Image as ImageIcon,
     Link2,
+    RotateCw,
     Trash2,
     Type,
     Video,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import type { BlockKind, Entry } from '@/hooks/use-content-uploads';
 import { useTranslation } from '@/hooks/use-translation';
-import { Refused } from '@/lib/content-library';
-import { thumbnailOf } from '@/lib/content-thumbnail';
-import { uploadContentFile } from '@/lib/content-upload';
+import { formatBytes } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
-import type { EditorBlock, LibraryLimits } from '@/types/content-library';
+import type { ContentTypes, UploadLimits } from '@/types/content-library';
 
-type Props = {
-    blocks: EditorBlock[];
-    onChange: (next: EditorBlock[]) => void;
-    limits: LibraryLimits;
-    /** One more file on its way, or one fewer. */
-    onBusy: (by: 1 | -1) => void;
-    error?: string;
+const ICONS = {
+    text: Type,
+    image: ImageIcon,
+    video: Video,
+    link: Link2,
+    document: ImageIcon,
 };
 
-const newKey = () => Math.random().toString(36).slice(2, 10);
+const ADDED: BlockKind[] = ['text', 'image', 'video', 'link'];
+
+type Props = {
+    entries: Entry[];
+    /** What each will be called, in the same order. */
+    names: string[];
+    types: ContentTypes;
+    limits: UploadLimits;
+    onAdd: (kind: BlockKind) => void;
+    onChange: (key: string, values: Partial<Entry>) => void;
+    /** Files for a block: the first is its own, each other gets a block after it. */
+    onFiles: (key: string, files: File[]) => void;
+    onRemove: (key: string) => void;
+    onRetry: (key: string) => void;
+    onMove: (key: string, to: number) => void;
+};
 
 /**
- * The content editor: an ordered stack of blocks — text, image, video, link —
- * added from one toolbar, reordered with the arrows and removed in place.
+ * The content of a release: an ordered stack of blocks — text, image, video,
+ * link — added from one toolbar, reordered with the arrows and removed in place.
  *
- * Blocks are data, not HTML. What is typed here is stored and shown as plain
- * text, an image or video is an uploaded managed file (stored the moment it is
- * chosen, so it previews straight away), and a link is a full http(s) address.
+ * Nobody types a name: each block is called by its type and the number it will
+ * get. Several pictures or videos chosen in one block become a block each.
  */
 export default function BlockEditor({
-    blocks,
-    onChange,
+    entries,
+    names,
+    types,
     limits,
-    onBusy,
-    error,
+    onAdd,
+    onChange,
+    onFiles,
+    onRemove,
+    onRetry,
+    onMove,
 }: Props) {
     const { t } = useTranslation();
-    const [uploading, setUploading] = useState<Record<string, number>>({});
-    const [uploadErrors, setUploadErrors] = useState<Record<string, string>>(
-        {},
-    );
-
-    const add = (type: EditorBlock['type']) => {
-        const key = newKey();
-
-        const block: EditorBlock =
-            type === 'text'
-                ? { key, type, text: '' }
-                : type === 'image'
-                  ? {
-                        key,
-                        type,
-                        file_id: '',
-                        thumbnail_id: null,
-                        url: '',
-                        alt: '',
-                        caption: '',
-                    }
-                  : type === 'video'
-                    ? {
-                          key,
-                          type,
-                          file_id: '',
-                          thumbnail_id: null,
-                          url: '',
-                          source: 'upload',
-                          caption: '',
-                      }
-                    : { key, type, url: '', label: '', description: '' };
-
-        onChange([...blocks, block]);
-    };
-
-    const patch = (key: string, changes: Partial<EditorBlock>) =>
-        onChange(
-            blocks.map((block) =>
-                block.key === key
-                    ? ({ ...block, ...changes } as EditorBlock)
-                    : block,
-            ),
-        );
-
-    // An upload ends long after it began: it changes the blocks as they are then,
-    // not as they were when the file was chosen.
-    const latest = useRef(patch);
-
-    useEffect(() => {
-        latest.current = patch;
-    });
-
-    const move = (index: number, direction: -1 | 1) => {
-        const target = index + direction;
-
-        if (target < 0 || target >= blocks.length) {
-            return;
-        }
-
-        const next = [...blocks];
-        [next[index], next[target]] = [next[target], next[index]];
-        onChange(next);
-    };
-
-    const upload = async (
-        key: string,
-        kind: 'image' | 'video',
-        file: File | undefined,
-    ) => {
-        if (!file) {
-            return;
-        }
-
-        setUploading((current) => ({ ...current, [key]: 0 }));
-        setUploadErrors(({ [key]: _dropped, ...rest }) => rest);
-        onBusy(1);
-
-        try {
-            const small = await thumbnailOf(file);
-            // Straight to Cloudflare R2 (D73), as it is: partners get the original.
-            const kept = await uploadContentFile(file, {
-                product: null,
-                thumbnail: small,
-                partsFrom: limits.parts_from_bytes,
-                onProgress: (sent) =>
-                    setUploading((current) => ({
-                        ...current,
-                        [key]: Math.min(
-                            99,
-                            Math.floor((sent / file.size) * 100),
-                        ),
-                    })),
-                signal: new AbortController().signal,
-            });
-
-            latest.current(key, {
-                file_id: kept.id,
-                thumbnail_id: kept.thumbnail_id,
-                url: kept.url ?? '',
-            });
-        } catch (failure) {
-            setUploadErrors((current) => ({
-                ...current,
-                [key]:
-                    (failure instanceof Refused && failure.message) ||
-                    t('content_library.editor.upload_failed'),
-            }));
-        } finally {
-            setUploading(({ [key]: _done, ...rest }) => rest);
-            onBusy(-1);
-        }
-    };
 
     return (
         <div className="space-y-3">
             <div
                 role="toolbar"
                 aria-label={t('content_library.editor.toolbar')}
-                className="bg-muted/40 flex items-center gap-2 overflow-x-auto rounded-lg border p-2 max-sm:scrollbar-none sm:flex-wrap sm:overflow-visible lg:sticky lg:top-0 lg:z-10 [&>*]:shrink-0"
+                className="bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg border px-2 py-2"
             >
-                <span className="text-muted-foreground px-1 text-xs font-medium">
+                <span className="text-muted-foreground px-1 text-xs">
                     {t('content_library.editor.add')}
                 </span>
-                {(
-                    [
-                        ['text', Type],
-                        ['image', ImageIcon],
-                        ['video', Video],
-                        ['link', Link2],
-                    ] as const
-                ).map(([type, Icon]) => (
-                    <Button
-                        key={type}
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => add(type)}
-                    >
-                        <Icon className="size-4" aria-hidden="true" />
-                        {t(`content_library.editor.type.${type}`)}
-                    </Button>
-                ))}
+                {ADDED.map((kind) => {
+                    const Icon = ICONS[kind];
+
+                    return (
+                        <Button
+                            key={kind}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onAdd(kind)}
+                        >
+                            <Icon aria-hidden="true" />
+                            {t(`content_library.editor.type.${kind}`)}
+                        </Button>
+                    );
+                })}
                 <span className="text-muted-foreground ms-auto px-1 text-xs tabular-nums">
-                    {blocks.length}
+                    {entries.length}
                 </span>
             </div>
 
-            {error && (
-                <p role="alert" className="text-danger text-sm">
-                    {error}
-                </p>
-            )}
-
-            {blocks.length === 0 && (
+            {entries.length === 0 && (
                 <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
                     {t('content_library.editor.empty')}
                 </p>
             )}
 
             <ol className="space-y-3">
-                {blocks.map((block, index) => (
+                {entries.map((entry, index) => (
                     <li
-                        key={block.key}
+                        key={entry.key}
+                        data-test="block"
                         className="bg-card space-y-3 rounded-lg border p-3"
                     >
-                        <div className="flex items-center justify-between gap-2">
-                            <span className="flex items-center gap-2 text-sm font-medium">
-                                <BlockIcon type={block.type} />
-                                {index + 1}.{' '}
-                                {t(`content_library.editor.type.${block.type}`)}
-                            </span>
-                            <span className="flex items-center gap-1">
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                    disabled={index === 0}
-                                    onClick={() => move(index, -1)}
-                                    aria-label={t(
-                                        'content_library.editor.move_up',
-                                    )}
-                                >
-                                    <ArrowUp className="size-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                    disabled={index === blocks.length - 1}
-                                    onClick={() => move(index, 1)}
-                                    aria-label={t(
-                                        'content_library.editor.move_down',
-                                    )}
-                                >
-                                    <ArrowDown className="size-4" />
-                                </Button>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                    onClick={() =>
-                                        onChange(
-                                            blocks.filter(
-                                                (candidate) =>
-                                                    candidate.key !== block.key,
-                                            ),
-                                        )
-                                    }
-                                    aria-label={t(
-                                        'content_library.editor.remove',
-                                    )}
-                                >
-                                    <Trash2 className="size-4" />
-                                </Button>
-                            </span>
-                        </div>
+                        <Heading
+                            entry={entry}
+                            name={names[index]}
+                            types={types}
+                            onType={(type) => onChange(entry.key, { type })}
+                        >
+                            <Tool
+                                label={t('content_library.editor.move_up')}
+                                name={names[index]}
+                                disabled={index === 0}
+                                onClick={() => onMove(entry.key, index - 1)}
+                                icon={ArrowUp}
+                            />
+                            <Tool
+                                label={t('content_library.editor.move_down')}
+                                name={names[index]}
+                                disabled={index === entries.length - 1}
+                                onClick={() => onMove(entry.key, index + 1)}
+                                icon={ArrowDown}
+                            />
+                            <Tool
+                                label={t('content_library.editor.remove')}
+                                name={names[index]}
+                                onClick={() => onRemove(entry.key)}
+                                icon={Trash2}
+                            />
+                        </Heading>
 
-                        {block.type === 'text' && (
-                            <div className="grid gap-1.5">
-                                <Textarea
-                                    value={block.text}
-                                    onChange={(event) =>
-                                        patch(block.key, {
-                                            text: event.target.value,
-                                        })
+                        {entry.kind === 'text' && (
+                            <Textarea
+                                value={entry.body ?? ''}
+                                onChange={(event) =>
+                                    onChange(entry.key, {
+                                        body: event.target.value,
+                                    })
+                                }
+                                rows={5}
+                                placeholder={t(
+                                    'content_library.editor.text_placeholder',
+                                )}
+                                aria-label={names[index]}
+                                className="leading-6"
+                            />
+                        )}
+
+                        {entry.kind === 'video' && (
+                            <div
+                                role="radiogroup"
+                                aria-label={names[index]}
+                                className="flex flex-wrap gap-4 text-sm"
+                            >
+                                {(['upload', 'link'] as const).map((way) => (
+                                    <label
+                                        key={way}
+                                        className="flex items-center gap-2"
+                                    >
+                                        <input
+                                            type="radio"
+                                            name={`way-${entry.key}`}
+                                            checked={
+                                                (entry.linked ?? false) ===
+                                                (way === 'link')
+                                            }
+                                            onChange={() =>
+                                                onChange(entry.key, {
+                                                    linked: way === 'link',
+                                                })
+                                            }
+                                            className="accent-brand"
+                                        />
+                                        {t(
+                                            `content_library.editor.video_${way}`,
+                                        )}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+
+                        {entry.kind === 'video' && entry.linked && (
+                            <Field
+                                id={`video-${entry.key}`}
+                                label={t('content_library.editor.video_url')}
+                                hint={t(
+                                    'content_library.editor.video_url_hint',
+                                )}
+                                url
+                                value={entry.link}
+                                onChange={(link) =>
+                                    onChange(entry.key, { link })
+                                }
+                            />
+                        )}
+
+                        {(entry.kind === 'image' ||
+                            entry.kind === 'document' ||
+                            (entry.kind === 'video' && !entry.linked)) && (
+                            <MediaPicker
+                                entry={entry}
+                                limits={limits}
+                                onFiles={(files) => onFiles(entry.key, files)}
+                                onRetry={() => onRetry(entry.key)}
+                            />
+                        )}
+
+                        {(entry.kind === 'image' || entry.kind === 'video') && (
+                            <div
+                                className={cn(
+                                    'grid gap-3',
+                                    entry.kind === 'image' && 'sm:grid-cols-2',
+                                )}
+                            >
+                                {entry.kind === 'image' && (
+                                    <Field
+                                        id={`alt-${entry.key}`}
+                                        label={t('content_library.editor.alt')}
+                                        value={entry.alt}
+                                        onChange={(alt) =>
+                                            onChange(entry.key, { alt })
+                                        }
+                                    />
+                                )}
+                                <Field
+                                    id={`caption-${entry.key}`}
+                                    label={t('content_library.editor.caption')}
+                                    value={entry.description}
+                                    onChange={(description) =>
+                                        onChange(entry.key, { description })
                                     }
-                                    rows={5}
-                                    placeholder={t(
-                                        'content_library.editor.text_placeholder',
-                                    )}
-                                    aria-label={t(
-                                        'content_library.editor.type.text',
-                                    )}
-                                    className="leading-6"
                                 />
                             </div>
                         )}
 
-                        {block.type === 'image' && (
-                            <div className="space-y-3">
-                                <MediaPicker
-                                    kind="image"
-                                    url={block.url}
-                                    busy={uploading[block.key] !== undefined}
-                                    percent={uploading[block.key] ?? 0}
-                                    error={uploadErrors[block.key]}
-                                    accept={limits.image_types.join(',')}
-                                    hint={t(
-                                        'content_library.editor.image_hint',
-                                    )}
-                                    onFile={(file) =>
-                                        void upload(block.key, 'image', file)
+                        {entry.kind === 'link' && (
+                            <>
+                                <Field
+                                    id={`url-${entry.key}`}
+                                    label={t('content_library.editor.link_url')}
+                                    url
+                                    value={entry.link}
+                                    onChange={(link) =>
+                                        onChange(entry.key, { link })
                                     }
                                 />
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor={`alt-${block.key}`}>
-                                            {t('content_library.editor.alt')}
-                                        </Label>
-                                        <Input
-                                            id={`alt-${block.key}`}
-                                            value={block.alt}
-                                            onChange={(event) =>
-                                                patch(block.key, {
-                                                    alt: event.target.value,
-                                                })
-                                            }
-                                        />
-                                    </div>
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor={`cap-${block.key}`}>
-                                            {t(
-                                                'content_library.editor.caption',
-                                            )}
-                                        </Label>
-                                        <Input
-                                            id={`cap-${block.key}`}
-                                            value={block.caption}
-                                            onChange={(event) =>
-                                                patch(block.key, {
-                                                    caption: event.target.value,
-                                                })
-                                            }
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        {block.type === 'video' && (
-                            <div className="space-y-3">
-                                <div
-                                    role="radiogroup"
-                                    className="flex flex-wrap gap-4 text-sm"
-                                >
-                                    {(['upload', 'link'] as const).map(
-                                        (source) => (
-                                            <label
-                                                key={source}
-                                                className="flex items-center gap-2"
-                                            >
-                                                <input
-                                                    type="radio"
-                                                    name={`source-${block.key}`}
-                                                    checked={
-                                                        block.source === source
-                                                    }
-                                                    onChange={() =>
-                                                        patch(block.key, {
-                                                            source,
-                                                            file_id: '',
-                                                            thumbnail_id: null,
-                                                            url: '',
-                                                        })
-                                                    }
-                                                    className="accent-brand"
-                                                />
-                                                {t(
-                                                    `content_library.editor.video_${source}`,
-                                                )}
-                                            </label>
-                                        ),
-                                    )}
-                                </div>
-
-                                {block.source === 'upload' ? (
-                                    <MediaPicker
-                                        kind="video"
-                                        url={block.url}
-                                        busy={
-                                            uploading[block.key] !== undefined
-                                        }
-                                        percent={uploading[block.key] ?? 0}
-                                        error={uploadErrors[block.key]}
-                                        accept={limits.video_types.join(',')}
-                                        hint={t(
-                                            'content_library.editor.video_hint',
+                                    <Field
+                                        id={`label-${entry.key}`}
+                                        label={t(
+                                            'content_library.form.link_label',
                                         )}
-                                        onFile={(file) =>
-                                            void upload(
-                                                block.key,
-                                                'video',
-                                                file,
-                                            )
+                                        value={entry.label}
+                                        onChange={(label) =>
+                                            onChange(entry.key, { label })
                                         }
                                     />
-                                ) : (
-                                    <div className="grid gap-1.5">
-                                        <Label htmlFor={`vurl-${block.key}`}>
-                                            {t(
-                                                'content_library.editor.video_url',
-                                            )}
-                                        </Label>
-                                        <Input
-                                            id={`vurl-${block.key}`}
-                                            type="url"
-                                            inputMode="url"
-                                            placeholder="https://www.youtube.com/watch?v=…"
-                                            value={block.url}
-                                            onChange={(event) =>
-                                                patch(block.key, {
-                                                    url: event.target.value,
-                                                })
-                                            }
-                                        />
-                                        <p className="text-muted-foreground text-xs">
-                                            {t(
-                                                'content_library.editor.video_url_hint',
-                                            )}
-                                        </p>
-                                    </div>
-                                )}
-
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor={`vcap-${block.key}`}>
-                                        {t('content_library.editor.caption')}
-                                    </Label>
-                                    <Input
-                                        id={`vcap-${block.key}`}
-                                        value={block.caption}
-                                        onChange={(event) =>
-                                            patch(block.key, {
-                                                caption: event.target.value,
-                                            })
-                                        }
-                                    />
-                                </div>
-                            </div>
-                        )}
-
-                        {block.type === 'link' && (
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                <div className="grid gap-1.5 sm:col-span-2">
-                                    <Label htmlFor={`url-${block.key}`}>
-                                        {t('content_library.editor.link_url')}
-                                    </Label>
-                                    <Input
-                                        id={`url-${block.key}`}
-                                        type="url"
-                                        inputMode="url"
-                                        placeholder="https://"
-                                        value={block.url}
-                                        onChange={(event) =>
-                                            patch(block.key, {
-                                                url: event.target.value,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor={`label-${block.key}`}>
-                                        {t('content_library.editor.link_label')}
-                                    </Label>
-                                    <Input
-                                        id={`label-${block.key}`}
-                                        value={block.label}
-                                        onChange={(event) =>
-                                            patch(block.key, {
-                                                label: event.target.value,
-                                            })
-                                        }
-                                    />
-                                </div>
-                                <div className="grid gap-1.5">
-                                    <Label htmlFor={`desc-${block.key}`}>
-                                        {t(
+                                    <Field
+                                        id={`note-${entry.key}`}
+                                        label={t(
                                             'content_library.editor.link_description',
                                         )}
-                                    </Label>
-                                    <Input
-                                        id={`desc-${block.key}`}
-                                        value={block.description}
-                                        onChange={(event) =>
-                                            patch(block.key, {
-                                                description: event.target.value,
+                                        value={entry.description}
+                                        onChange={(description) =>
+                                            onChange(entry.key, {
+                                                description,
                                             })
                                         }
                                     />
                                 </div>
-                            </div>
+                            </>
                         )}
                     </li>
                 ))}
@@ -499,60 +289,154 @@ export default function BlockEditor({
     );
 }
 
-const BLOCK_ICONS = {
-    text: Type,
-    image: ImageIcon,
-    video: Video,
-    link: Link2,
-};
+/** What the block will be called, what it is for, and its place in the stack. */
+function Heading({
+    entry,
+    name,
+    types,
+    onType,
+    children,
+}: {
+    entry: Entry;
+    name: string;
+    types: ContentTypes;
+    onType: (type: string) => void;
+    children: ReactNode;
+}) {
+    const { t } = useTranslation();
+    const Icon = ICONS[entry.kind];
+    const choices = entry.linked ? [] : types[entry.kind];
 
-function BlockIcon({ type }: { type: EditorBlock['type'] }) {
-    const Icon = BLOCK_ICONS[type];
-
-    return <Icon className="text-muted-foreground size-4" aria-hidden="true" />;
+    return (
+        <div className="flex flex-wrap items-center gap-2">
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+                <Icon
+                    className="text-muted-foreground size-4 shrink-0"
+                    aria-hidden="true"
+                />
+                <span className="truncate">{name}</span>
+            </span>
+            {choices.length > 1 && (
+                <NativeSelect
+                    size="sm"
+                    className="max-sm:order-last sm:w-44!"
+                    value={entry.type}
+                    onChange={(event) => onType(event.target.value)}
+                    aria-label={`${t('content_library.columns.type')}: ${name}`}
+                >
+                    {choices.map((type) => (
+                        <option key={type} value={type}>
+                            {t(`content_library.types.${type}`)}
+                        </option>
+                    ))}
+                </NativeSelect>
+            )}
+            <span className="flex items-center gap-1">{children}</span>
+        </div>
+    );
 }
 
-/** A file chosen or dropped, shown once it is there; another takes its place. */
-function MediaPicker({
-    kind,
-    url,
-    busy,
-    percent,
-    error,
-    accept,
-    hint,
-    onFile,
+function Tool({
+    label,
+    name,
+    icon: Icon,
+    ...button
 }: {
-    kind: 'image' | 'video';
-    url: string;
-    busy: boolean;
-    percent: number;
-    error?: string;
-    accept: string;
-    hint: string;
-    onFile: (file: File | undefined) => void;
+    label: string;
+    name: string;
+    icon: typeof ArrowUp;
+    disabled?: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8"
+            aria-label={`${label}: ${name}`}
+            title={label}
+            {...button}
+        >
+            <Icon aria-hidden="true" />
+        </Button>
+    );
+}
+
+function Field({
+    id,
+    label,
+    hint,
+    url = false,
+    value,
+    onChange,
+}: {
+    id: string;
+    label: string;
+    hint?: string;
+    url?: boolean;
+    value?: string;
+    onChange: (value: string) => void;
+}) {
+    return (
+        <div className="grid content-start gap-1.5">
+            <Label htmlFor={id}>{label}</Label>
+            <Input
+                id={id}
+                type={url ? 'url' : 'text'}
+                inputMode={url ? 'url' : undefined}
+                placeholder={url ? 'https://' : undefined}
+                value={value ?? ''}
+                onChange={(event) => onChange(event.target.value)}
+            />
+            {hint && <p className="text-muted-foreground text-xs">{hint}</p>}
+        </div>
+    );
+}
+
+/** Files chosen or dropped, shown once they are there; others take their place. */
+function MediaPicker({
+    entry,
+    limits,
+    onFiles,
+    onRetry,
+}: {
+    entry: Entry;
+    limits: UploadLimits;
+    onFiles: (files: File[]) => void;
+    onRetry: () => void;
 }) {
     const { t } = useTranslation();
     const input = useRef<HTMLInputElement>(null);
     const [over, setOver] = useState(false);
-    const Icon = kind === 'image' ? ImageIcon : Video;
+    const kind = entry.kind === 'video' ? 'video' : 'image';
+    const Icon = ICONS[kind];
+    const busy = entry.state === 'waiting' || entry.state === 'uploading';
+    const filled = entry.source !== undefined;
+    const percent =
+        entry.size > 0
+            ? Math.min(99, Math.floor((entry.sent / entry.size) * 100))
+            : 0;
 
     return (
         <div className="space-y-2">
-            {url !== '' && (
+            {filled && entry.kind !== 'document' && (
                 <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border">
                     {kind === 'image' ? (
                         <img
-                            src={url}
+                            // The small picture where there is one: a page of
+                            // originals would be slow to open.
+                            src={entry.picture ?? entry.source}
                             alt=""
-                            className="max-h-64 object-contain"
+                            className="max-h-56 object-contain"
                         />
                     ) : (
                         <video
-                            src={url}
+                            src={entry.source}
+                            poster={entry.picture}
                             controls
-                            preload="metadata"
-                            className="max-h-64 bg-black"
+                            preload="none"
+                            className="max-h-56 bg-black"
                         />
                     )}
                 </div>
@@ -561,16 +445,13 @@ function MediaPicker({
             <div
                 onDragOver={(event) => {
                     event.preventDefault();
-                    setOver(!busy);
+                    setOver(true);
                 }}
                 onDragLeave={() => setOver(false)}
                 onDrop={(event) => {
                     event.preventDefault();
                     setOver(false);
-
-                    if (!busy) {
-                        onFile(event.dataTransfer.files[0]);
-                    }
+                    onFiles(Array.from(event.dataTransfer.files));
                 }}
                 className={cn(
                     'flex items-center gap-3 rounded-lg border border-dashed px-3 py-3 max-sm:flex-wrap',
@@ -580,35 +461,77 @@ function MediaPicker({
                 <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md">
                     {busy ? (
                         <Spinner className="size-4" />
+                    ) : entry.state === 'failed' ? (
+                        <AlertCircle
+                            className="text-danger size-4"
+                            aria-hidden="true"
+                        />
                     ) : (
                         <Icon className="size-4" aria-hidden="true" />
                     )}
                 </span>
-                <span className="min-w-0 flex-1" aria-live="polite">
-                    <span className="block text-sm font-medium">
-                        {busy
-                            ? `${t('content_library.editor.uploading')} ${percent}%`
+                <span
+                    className="min-w-0 flex-1 max-sm:basis-48"
+                    aria-live="polite"
+                >
+                    <span className="block truncate text-sm font-medium">
+                        {entry.name !== ''
+                            ? entry.name
                             : t(
-                                  url === ''
-                                      ? `content_library.editor.choose_${kind}`
-                                      : `content_library.editor.change_${kind}`,
+                                  filled
+                                      ? `content_library.editor.change_${kind}`
+                                      : `content_library.editor.choose_${kind}`,
                               )}
                     </span>
                     {busy ? (
-                        <span className="bg-muted mt-2 block h-1 overflow-hidden rounded-full">
-                            <span
-                                className="bg-primary block h-full origin-left transition-transform"
-                                style={{
-                                    transform: `scaleX(${percent / 100})`,
-                                }}
-                            />
+                        <span
+                            role="progressbar"
+                            aria-label={t('content_library.editor.uploading')}
+                            aria-valuenow={percent}
+                            className="mt-1 flex items-center gap-2 text-xs tabular-nums"
+                        >
+                            <span className="bg-muted h-1 flex-1 overflow-hidden rounded-full">
+                                <span
+                                    className="bg-primary block h-full origin-left transition-transform"
+                                    style={{
+                                        transform: `scaleX(${percent / 100})`,
+                                    }}
+                                />
+                            </span>
+                            {percent}%
                         </span>
                     ) : (
-                        <span className="text-muted-foreground block text-xs">
-                            {hint}
+                        <span
+                            className={cn(
+                                'text-muted-foreground block text-xs',
+                                entry.error && 'text-danger',
+                                entry.same_as && 'text-warning',
+                            )}
+                        >
+                            {entry.error ??
+                                (entry.same_as
+                                    ? t('content_library.form.same_as', {
+                                          name: entry.same_as,
+                                      })
+                                    : filled
+                                      ? formatBytes(entry.size)
+                                      : t(
+                                            `content_library.editor.${kind}_hint`,
+                                            {
+                                                size: formatBytes(
+                                                    limits.max_bytes,
+                                                ),
+                                            },
+                                        ))}
                         </span>
                     )}
                 </span>
+                {entry.state === 'failed' && (
+                    <Button type="button" size="sm" onClick={onRetry}>
+                        <RotateCw aria-hidden="true" />
+                        {t('content_library.form.retry')}
+                    </Button>
+                )}
                 <Button
                     type="button"
                     size="sm"
@@ -617,28 +540,28 @@ function MediaPicker({
                     disabled={busy}
                     onClick={() => input.current?.click()}
                 >
-                    {t('content_library.editor.browse')}
+                    {t(
+                        filled
+                            ? `content_library.editor.change_${kind}`
+                            : 'content_library.editor.browse',
+                    )}
                 </Button>
             </div>
             <input
                 ref={input}
                 type="file"
-                accept={accept}
-                disabled={busy}
+                multiple
+                accept={limits.accepts
+                    .filter((mime) => mime.startsWith(`${kind}/`))
+                    .join(',')}
                 className="sr-only"
                 tabIndex={-1}
                 aria-label={t(`content_library.editor.choose_${kind}`)}
                 onChange={(event) => {
-                    onFile(event.target.files?.[0]);
+                    onFiles(Array.from(event.target.files ?? []));
                     event.target.value = '';
                 }}
             />
-
-            {error && (
-                <p role="alert" className="text-danger text-sm">
-                    {error}
-                </p>
-            )}
         </div>
     );
 }

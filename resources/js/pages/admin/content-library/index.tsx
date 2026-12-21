@@ -49,6 +49,7 @@ type Props = {
     /** Pictures of before D92 nobody has said are posters or not. */
     to_review: number;
     types: ContentTypes;
+    accepts: string[];
     can: ContentAbilities;
 };
 
@@ -67,6 +68,7 @@ export default function ContentLibraryIndex({
     opened,
     to_review: toReview,
     types,
+    accepts,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -325,6 +327,7 @@ export default function ContentLibraryIndex({
                                                     : undefined
                                             }
                                             types={types}
+                                            accepts={accepts}
                                             can={can}
                                             onChanged={refresh}
                                         />

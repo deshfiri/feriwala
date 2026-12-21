@@ -13,7 +13,7 @@
     <p class="lead">Each product's videos, posters, pictures, documents, texts and links, released together by staff and found, previewed and saved by partners (D90, D92).</p>
 
     <h2>Shape</h2>
-    <p>A <strong>product</strong> has <strong>releases</strong>; a release has <strong>items</strong>; an item is exactly one file, one text or one link. Staff write in one form: a title, blocks and one or more products (<code>content_library_items</code>). <code>SyncLibraryReleases</code> turns each save into one release for each product and one item for each block. An item is called by its type and serial ("Product Video 05"), with the form's title under it, and the product's name is read from the product each time, so a renamed product is renamed here and in every download.</p>
+    <p>A <strong>product</strong> has <strong>releases</strong>; a release has <strong>items</strong>; an item is exactly one file, one text or one link. Nothing has a typed title: an item is called by its type and serial ("Product Video 05"), and the product's name is read from the product each time, so a renamed product is renamed here and in every download.</p>
     <table>
         <thead><tr><th>Table</th><th>Holds</th><th>Rules in the database</th></tr></thead>
         <tbody>
@@ -30,22 +30,25 @@
     <table>
         <thead><tr><th>Path</th><th>Role</th></tr></thead>
         <tbody>
-        <tr><td><code>app/Domain/ContentLibrary/Actions/</code></td><td><code>SaveContentLibraryItem</code> (the form), <code>SyncLibraryReleases</code> (its releases and items), <code>SaveContentRelease</code> and <code>PublishContentRelease</code> (releases put together file by file, as drafts or for later: working and tested, with no screen since the owner chose the form), <code>PublishDueReleases</code>, <code>ChangeContentItems</code> (many at once), <code>EditContentItem</code> (replace a file, rewrite), <code>ChangeContentRelease</code>, <code>RequestContentArchive</code>, <code>NotifyPartnersOfRelease</code>, <code>ClearUnusedContentFiles</code>, <code>ImportEarlierContent</code></td></tr>
+        <tr><td><code>app/Domain/ContentLibrary/Actions/</code></td><td><code>SaveContentRelease</code> (the form), <code>PublishContentRelease</code> (the only place serials are given and items go out), <code>PublishDueReleases</code>, <code>ChangeContentItems</code> (many at once), <code>EditContentItem</code> (replace a file, rewrite), <code>ChangeContentRelease</code>, <code>RequestContentArchive</code>, <code>NotifyPartnersOfRelease</code>, <code>ClearUnusedContentFiles</code>, <code>ImportEarlierContent</code></td></tr>
         <tr><td><code>app/Domain/ContentLibrary/Queries/</code></td><td><code>PartnerContentLibrary</code> (web and mobile), <code>AdminContentLibrary</code></td></tr>
         <tr><td><code>app/Domain/ContentLibrary/Support/</code></td><td><code>ContentNumbers</code>, <code>ContentFileNames</code>, <code>ContentCounts</code>, <code>ContentDownload</code></td></tr>
         <tr><td><code>app/Domain/ContentLibrary/Jobs/</code></td><td><code>BuildContentArchive</code>, <code>MakeContentThumbnail</code>, <code>DeliverContentReleaseNotification</code></td></tr>
         <tr><td><code>app/Domain/Storage/LargeUploads.php</code>, <code>app/Support/Files/StoredZip.php</code></td><td>Files sent to R2 in parts; a ZIP written as it is read</td></tr>
         <tr><td><code>resources/js/pages/admin/content-library/</code>, <code>resources/js/pages/content-library/</code>, <code>resources/js/components/content-library/</code></td><td>Screens</td></tr>
-        <tr><td><code>resources/js/lib/content-upload.ts</code></td><td>One file's way to R2, in parts when it is large</td></tr>
+        <tr><td><code>resources/js/hooks/use-content-uploads.ts</code>, <code>resources/js/lib/content-upload.ts</code></td><td>The upload queue, and one file's way to R2</td></tr>
         <tr><td><code>config/content_library.php</code></td><td>Limits and how long things are kept</td></tr>
         </tbody>
     </table>
 
+    <h2>The form</h2>
+    <p>One page: the product, the content, when it goes out. Content is added in blocks (<code>block-editor.tsx</code>): text, image, video, link. Several files chosen in one image or video block become a block each, of the type that block has (<code>putFiles()</code> in <code>use-content-uploads.ts</code>). A video block that is a link to one is published as an external link.</p>
+
     <h2>Numbers</h2>
-    <p>Given when an item is published, never earlier. Saved again, a block keeps its item and number, also with another file or other words in it; what staff took down or deleted in the list stays so. A number is never given again, whatever happens to its item. Changing the type of a published item gives it the next number of the new type.</p>
+    <p>Given when an item is published, never earlier: a draft shows the numbers it would get. A number is never given again, whatever happens to its item. Changing the type of a published item gives it the next number of the new type.</p>
 
     <h2>Uploads</h2>
-    <p>Each file is sent as soon as it is chosen, straight to Cloudflare R2 (D73). From 48 MB it goes in 16 MB parts, each tried again by itself; a file cut off goes on from its parts when it is chosen again within six hours. Files are kept exactly as sent (this amends D66, which shrinks every other picture over 2 MB) and judged by their own bytes. The browser draws the small picture of an image or a video; <code>MakeContentThumbnail</code> does it for images it could not. An upload no release names is deleted after 48 hours.</p>
+    <p>Each file is sent by itself as soon as it is chosen, three at a time, straight to Cloudflare R2 (D73). From 48 MB it goes in 16 MB parts, each tried again by itself; a file cut off goes on from its parts when it is chosen again within six hours. Files are kept exactly as sent (this amends D66, which shrinks every other picture over 2 MB) and judged by their own bytes. The browser draws the small picture of an image or a video; <code>MakeContentThumbnail</code> does it for images it could not. An upload no release names is deleted after 48 hours.</p>
 
     <h2>What partners get</h2>
     <p>Only published items of products <code>ProductEligibility::usableQuery()</code> allows, asked again for every list, preview, download and ZIP. A list row never carries an original's address. A download answers with an R2 address good for 15 minutes that saves the file under the product's name; the bytes do not pass through the server. A ZIP is put together in the background, half a minute at a time so payments and SMS never wait for it, kept 24 hours and shared by everybody who asks for the same files.</p>
@@ -65,7 +68,7 @@ php artisan content-library undo            # takes the copies back</code></pre>
     <ul>
         <li><strong>Content is data, never HTML.</strong> Links are http(s) only.</li>
         <li><strong>Library files are public files with names nobody can guess</strong>, as product pictures are (D73). Do not put private material here.</li>
-        <li>Never give a serial outside <code>SyncLibraryReleases</code>, <code>PublishContentRelease</code>, <code>ChangeContentItems::setType()</code> and the import.</li>
+        <li>Never give a serial outside <code>PublishContentRelease</code>, <code>ChangeContentItems::setType()</code> and the import.</li>
         <li>A new content type needs a case in <code>ContentType</code> (with its group) and a line in <code>lang/*/content_library.php</code> under <code>types</code>.</li>
         <li><code>PartnerContentLibrary::releasesOf()</code> is what the mobile app reads, in the block shape it had before D92.</li>
     </ul>

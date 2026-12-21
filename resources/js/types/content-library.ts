@@ -89,8 +89,6 @@ export type AdminContentRow = ContentRow & {
     review: string | null;
     downloads: number;
     original_name: string | null;
-    /** The form it is edited in, when it was written there. */
-    form: string | null;
     scheduled_at: string | null;
 };
 
@@ -118,7 +116,7 @@ export type ContentReleaseRow = {
     notes: string | null;
     internal_notes: string | null;
     notified: boolean;
-    form: string | null;
+    editable: boolean;
 };
 
 export type ContentAbilities = {
@@ -130,35 +128,33 @@ export type ContentAbilities = {
 /** The types an item can be, by what it is. */
 export type ContentTypes = Record<ContentKind, string[]>;
 
-/** A block as the content form holds it and the server stores it. */
-export type EditorBlock =
-    | { key: string; type: 'text'; text: string }
-    | {
-          key: string;
-          type: 'image';
-          file_id: string;
-          thumbnail_id: string | null;
-          url: string;
-          alt: string;
-          caption: string;
-      }
-    | {
-          key: string;
-          type: 'video';
-          /** Either an uploaded file (file_id and url) or a link. */
-          file_id: string;
-          thumbnail_id: string | null;
-          url: string;
-          source: 'upload' | 'link';
-          caption: string;
-      }
-    | {
-          key: string;
-          type: 'link';
-          url: string;
-          label: string;
-          description: string;
-      };
+/** A product as the upload form shows it. */
+export type UploadProduct = {
+    id: string;
+    name: string;
+    bpc: string;
+    image: string | null;
+    existing: number;
+    /** The last number given for each type. */
+    last: Record<string, number>;
+};
+
+export type UploadLimits = {
+    accepts: string[];
+    max_bytes: number;
+    /** From this size a file goes up in parts. */
+    parts_from_bytes: number;
+};
+
+/** What the server says of a file it has kept. */
+export type KeptFile = {
+    id: string;
+    mime: string;
+    size: number;
+    url: string | null;
+    thumbnail_id: string | null;
+    same_as: string | null;
+};
 
 /** A block as the form's Preview renders it. */
 export type PresentedBlock =
@@ -182,20 +178,3 @@ export type PresentedBlock =
           label: string;
           description: string | null;
       };
-
-export type LibraryLimits = {
-    image_types: string[];
-    video_types: string[];
-    /** From this size a file goes up in parts. */
-    parts_from_bytes: number;
-};
-
-/** What the server says of a file it has kept. */
-export type KeptFile = {
-    id: string;
-    mime: string;
-    size: number;
-    url: string | null;
-    thumbnail_id: string | null;
-    same_as: string | null;
-};
