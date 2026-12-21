@@ -23,8 +23,8 @@ class HearFromStore
     /** The version a store runs. Written when it changes, else at most hourly. */
     /**
      * What the store's hosting lacks for it to update itself, as it says each
-     * time it asks for updates: `sodium`, `zip`, `not_writable:/public`, or
-     * `none`. A store too old to say sends nothing, and what is known stays as it was.
+     * time it asks for updates: `sodium`, `zip`, `dom`, `not_writable:/public`,
+     * or `none`. A store too old to say sends nothing, and what is known stays as it was.
      */
     public function needs(Website $website, ?string $needs): void
     {
