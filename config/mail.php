@@ -30,6 +30,14 @@ return [
     'per_second' => (int) env('MAIL_PER_SECOND', 2),
 
     /*
+     * Each SMTP mailer below also has a `timeout`: how many seconds to wait
+     * for an answer from the mail server (MAIL_TIMEOUT, 15 by default). Keep it
+     * well under the queue worker's own 60 seconds. With PHP's default, also
+     * 60, a silent server got the worker stopped first: the failed job said
+     * only "has timed out", and its tries ran with no wait between them.
+     */
+
+    /*
     |--------------------------------------------------------------------------
     | Mailer Configurations
     |--------------------------------------------------------------------------
@@ -64,7 +72,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => (int) env('MAIL_TIMEOUT') ?: 15,
         ],
 
         'smtp' => [
@@ -75,7 +83,7 @@ return [
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            'timeout' => (int) env('MAIL_TIMEOUT') ?: 15,
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
