@@ -10,97 +10,77 @@
 <body>
 <main id="doc">
     <h1>Content Library module</h1>
-    <p class="lead">Content written once (text, images, videos, links) and released to one or more products, shown to partners on each product's page. Staff author it; partners only read it.</p>
+    <p class="lead">Each product's videos, posters, pictures, documents, texts and links, released together by staff and found, previewed and saved by partners (D90, D92).</p>
 
-    <h2>Purpose</h2>
-    <p>Staff (Content Manager, Product Manager, Admin) write marketing and instruction content once and release it to chosen products instead of repeating it per product. Released items appear in the partner catalogue product detail (<code>Erp\CatalogController</code> and the mobile catalogue controller load <code>libraryContent</code> and render it through <code>ContentBlocks::present()</code>). Related to, but separate from, the per-product update feed (<code>ProductContent</code>) in <a href="catalog.html">Catalog</a>. Reflects §12 (partners never author catalogue content).</p>
+    <h2>Shape</h2>
+    <p>A <strong>product</strong> has <strong>releases</strong>; a release has <strong>items</strong>; an item is exactly one file, one text or one link. Nothing has a typed title: an item is called by its type and serial ("Product Video 05"), and the product's name is read from the product each time, so a renamed product is renamed here and in every download.</p>
+    <table>
+        <thead><tr><th>Table</th><th>Holds</th><th>Rules in the database</th></tr></thead>
+        <tbody>
+        <tr><td><code>content_releases</code></td><td>One press of Publish: product, <code>status</code> (draft, scheduled, published, unpublished), notes, <code>notify_partners</code>, <code>notified_at</code>, <code>source</code>, <code>legacy_title</code></td><td>Unique <code>request_key</code> (one press, one release for each product); a scheduled one has a time; unique per earlier row and product</td></tr>
+        <tr><td><code>content_items</code></td><td>Type, serial, status, <code>stored_file_id</code> or <code>body</code> or <code>url</code>, thumbnail, order, <code>review_reason</code>, <code>downloads_count</code></td><td>Exactly one of file, text, link; published items are numbered; unique (product, type, serial), deleted items included. File metadata and storage keys stay in <code>stored_files</code></td></tr>
+        <tr><td><code>content_sequences</code></td><td>The last serial given, by product and type</td><td>Primary key (product, type); raised by one upsert that locks the row</td></tr>
+        <tr><td><code>content_views</code>, <code>content_readers</code></td><td>What each person has used; when they last marked all as read</td><td>Unique (user, item)</td></tr>
+        <tr><td><code>content_downloads</code></td><td>Every partner download, single or in a ZIP</td><td></td></tr>
+        <tr><td><code>content_archives</code></td><td>ZIPs: files, progress, expiry</td><td>One live ZIP for one set of files (<code>fingerprint</code>)</td></tr>
+        </tbody>
+    </table>
 
     <h2>Where it lives</h2>
     <table>
         <thead><tr><th>Path</th><th>Role</th></tr></thead>
         <tbody>
-        <tr><td><code>app/Domain/ContentLibrary/Models/ContentLibraryItem.php</code></td><td>The item (<code>HasPublicId</code>, <code>SoftDeletes</code>)</td></tr>
-        <tr><td><code>app/Domain/ContentLibrary/ContentBlocks.php</code></td><td>Block vocabulary; editor and page presentation; embed URL logic</td></tr>
-        <tr><td><code>app/Domain/ContentLibrary/Actions/</code></td><td><code>SaveContentLibraryItem</code>, <code>UploadContentLibraryFile</code>, <code>DeleteContentLibraryItem</code></td></tr>
-        <tr><td><code>app/Domain/ContentLibrary/Policies/ContentLibraryPolicy.php</code></td><td>Static permission checks</td></tr>
-        <tr><td><code>app/Http/Controllers/Admin/ContentLibraryController.php</code>, <code>app/Http/Requests/ContentLibrary/SaveContentLibraryItemRequest.php</code></td><td>Admin controller and validation</td></tr>
-        <tr><td><code>resources/js/pages/admin/content-library/</code> (<code>index.tsx</code>, <code>form.tsx</code>)</td><td>Screens</td></tr>
-        <tr><td><code>lang/en/content_library.php</code>, <code>lang/bn/content_library.php</code></td><td>Strings</td></tr>
-        <tr><td>Migrations <code>2026_10_30_130000_create_content_library.php</code>, <code>2026_10_30_140000_remove_content_library_title_limit.php</code></td><td>Schema</td></tr>
-        <tr><td><code>tests/Feature/ContentLibrary/ContentLibraryTest.php</code></td><td>Tests</td></tr>
+        <tr><td><code>app/Domain/ContentLibrary/Actions/</code></td><td><code>SaveContentRelease</code> (the form), <code>PublishContentRelease</code> (the only place serials are given and items go out), <code>PublishDueReleases</code>, <code>ChangeContentItems</code> (many at once), <code>EditContentItem</code> (replace a file, rewrite), <code>ChangeContentRelease</code>, <code>RequestContentArchive</code>, <code>NotifyPartnersOfRelease</code>, <code>ClearUnusedContentFiles</code>, <code>ImportEarlierContent</code></td></tr>
+        <tr><td><code>app/Domain/ContentLibrary/Queries/</code></td><td><code>PartnerContentLibrary</code> (web and mobile), <code>AdminContentLibrary</code></td></tr>
+        <tr><td><code>app/Domain/ContentLibrary/Support/</code></td><td><code>ContentNumbers</code>, <code>ContentFileNames</code>, <code>ContentCounts</code>, <code>ContentDownload</code></td></tr>
+        <tr><td><code>app/Domain/ContentLibrary/Jobs/</code></td><td><code>BuildContentArchive</code>, <code>MakeContentThumbnail</code>, <code>DeliverContentReleaseNotification</code></td></tr>
+        <tr><td><code>app/Domain/Storage/LargeUploads.php</code>, <code>app/Support/Files/StoredZip.php</code></td><td>Files sent to R2 in parts; a ZIP written as it is read</td></tr>
+        <tr><td><code>resources/js/pages/admin/content-library/</code>, <code>resources/js/pages/content-library/</code>, <code>resources/js/components/content-library/</code></td><td>Screens</td></tr>
+        <tr><td><code>resources/js/hooks/use-content-uploads.ts</code>, <code>resources/js/lib/content-upload.ts</code></td><td>The upload queue, and one file's way to R2</td></tr>
+        <tr><td><code>config/content_library.php</code></td><td>Limits and how long things are kept</td></tr>
         </tbody>
     </table>
 
-    <h2>Key terms</h2>
-    <dl>
-        <dt>Item</dt><dd>A title plus an ordered list of blocks, released to a set of products.</dd>
-        <dt>Block</dt><dd>One of <code>text</code>, <code>image</code>, <code>video</code>, <code>link</code>. Structured data, never HTML.</dd>
-        <dt>Release</dt><dd>Creating an item publishes it at once to every chosen product; there is no draft.</dd>
-        <dt>Library upload</dt><dd>A <code>StoredFile</code> with purpose <code>content-library</code>, public visibility.</dd>
-    </dl>
+    <h2>The form</h2>
+    <p>One page: the products, the content, when it goes out. Opened from a product it is for that product, which stays; from the top of the library, products are chosen in the shared side panel. Several at once make a release for each (<code>SaveContentRelease::forProducts()</code>), all or none, pointing at the same files and sharing a <code>batch</code>, by which a partner is told once. A draft is one product's and is changed on its own. Content is added in blocks (<code>block-editor.tsx</code>): text, image, video, link. Several files chosen in one image or video block become a block each, of the type that block has (<code>putFiles()</code> in <code>use-content-uploads.ts</code>). A video block starts on a link, which is released as a video (<code>ContentType::forLink()</code>). A photo, a video and a link can have a title (<code>label</code>) and a description.</p>
 
-    <h2>Data model</h2>
-    <table>
-        <thead><tr><th>Table</th><th>Columns</th><th>Constraints</th></tr></thead>
-        <tbody>
-        <tr><td><code>content_library_items</code></td><td><code>public_id</code>, <code>title</code>, <code>blocks</code> (jsonb, cast to array), <code>created_by</code>, <code>updated_by</code> (nullable, null on user delete), <code>published_at</code>, timestamps, <code>deleted_at</code></td><td>CHECK title not blank; CHECK <code>blocks</code> is a JSON array. Title length limit removed by a later migration. Soft-deleted.</td></tr>
-        <tr><td><code>content_library_item_product</code></td><td><code>content_library_item_id</code>, <code>product_id</code>, timestamps</td><td>Unique per pair; cascades on delete of item or product. <code>Product::libraryContent()</code> reads it, newest <code>published_at</code> first.</td></tr>
-        </tbody>
-    </table>
-    <p>Block shapes: text <code>{text}</code>; image <code>{file_id, alt?, caption?}</code>; video either <code>{file_id}</code> (uploaded) or <code>{url}</code> (https link), plus optional <code>caption</code>; link <code>{url, label, description?}</code>. Image types: jpeg, png, webp, gif, avif; video types: mp4, webm, ogg, quicktime (SVG deliberately excluded because it can carry script).</p>
+    <h2>The product's page</h2>
+    <p><code>admin.content-library.products.show</code> and <code>content-library.show</code>: the items grouped by release (<code>ReleaseCard</code>, <code>byRelease()</code>), 50 to a page. A release's own number is worked out, not stored (<code>ContentRelease::numbersFor()</code>): its place among all the product's releases that were ever out, so taking one down never renumbers the others. A bell notification opens this page at its release.</p>
 
-    <h2>States &amp; lifecycle</h2>
-    <p>No status enum. An item is live from creation (<code>published_at = now()</code>) until soft-deleted. Editing changes what partners see immediately.</p>
+    <h2>Numbers</h2>
+    <p>Given when an item is published, never earlier: a draft shows the numbers it would get. A number is never given again, whatever happens to its item. Changing the type of a published item gives it the next number of the new type.</p>
 
-    <h2>Actions &amp; workflows</h2>
+    <h2>Uploads</h2>
+    <p>Each file is sent by itself as soon as it is chosen, three at a time, straight to Cloudflare R2 (D73). From 48 MB it goes in 16 MB parts, each tried again by itself; a file cut off goes on from its parts when it is chosen again within six hours. The kinds taken are in <code>ContentFiles</code>, up to 5 GB each (<code>CONTENT_LIBRARY_MAX_FILE_MB</code>). Files are kept exactly as sent (this amends D66, which shrinks every other picture over 2 MB) and judged by their own bytes. The browser draws the small picture of an image or a video; <code>MakeContentThumbnail</code> does it for images it could not. An upload no release names is deleted after 48 hours.</p>
+
+    <h2>What partners get</h2>
+    <p>Only published items of products <code>ProductEligibility::usableQuery()</code> allows, asked again for every list, preview, download and ZIP. A list row never carries an original's address. A download answers with an R2 address good for 15 minutes that saves the file under the product's name; the bytes do not pass through the server. A ZIP is put together in the background, half a minute at a time so payments and SMS never wait for it, kept 24 hours and shared by everybody who asks for the same files.</p>
+    <p>An item is new to a person until they preview, save, copy or open it, or mark everything as read. Content from before D92 is never new.</p>
+
+    <h2>Earlier content</h2>
+    <p>The second migration copies <code>content_library_items</code> and <code>product_contents</code> into releases (<code>ImportEarlierContent</code>): one release for each product, items in the order of the blocks, files pointed at and not copied, dates and titles kept, nobody notified. The earlier tables are not changed. Pictures are flagged <code>review_reason = poster_or_image</code> for staff to check. An update published on a product's own page still appears here, while it is there.</p>
+    <pre><code>php artisan content-library check --files   # compares both sides, changes nothing
+php artisan content-library import          # copies what is not copied yet
+php artisan content-library thumbnails      # small pictures for images without one
+php artisan content-library undo            # takes the copies back</code></pre>
+
+    <h2>Permissions</h2>
+    <p>Module <code>content_library</code>: <code>view</code>, <code>create</code> (publish, schedule, publish again), <code>edit</code> (types, files, words, unpublish), <code>delete</code> (only what is not published). <code>ContentLibraryPolicy</code> refuses anyone with a business account, whatever their role. Every action asks it, not only the controllers.</p>
+
+    <h2>Rules to keep</h2>
     <ul>
-        <li><code>SaveContentLibraryItem::handle($actor, ?$item, $title, $blocks, $productIds)</code>: creating needs <code>content_library.create</code>, editing needs <code>.edit</code>. Requires a non-empty title, at least one block, and one or more existing products (all public ids must resolve). Blocks are rebuilt from allowed keys per type, unknown types throw; every <code>file_id</code> must be a <code>content-library</code> upload of the right mime kind; links must be full http/https URLs; a video block needs exactly one of file or URL. In a transaction it creates/updates the item and <code>sync()</code>s the products, then audits <code>content_library.published</code> or <code>content_library.updated</code> (before/after title, products, block count).</li>
-        <li><code>UploadContentLibraryFile</code>: for image or video chosen in the editor before the item is saved; needs create or edit; stores via <code>StoreManagedFile</code> (public, no size cap set by the app; the web server limit still applies). Uploaded files are not deleted when an item is.</li>
-        <li><code>DeleteContentLibraryItem</code>: needs <code>.delete</code>; audits <code>content_library.removed</code> with title and products, then soft-deletes.</li>
-    </ul>
-    <p>Presentation: <code>ContentBlocks::forEditor()</code> returns stored blocks plus preview URL and mime; <code>present()</code> resolves files to URLs, drops missing files, and turns YouTube/Vimeo links into embed URLs (<code>youtube-nocookie.com</code>, <code>player.vimeo.com</code>); other video links are shown as plain links.</p>
-
-    <h2>Entry points</h2>
-    <table>
-        <thead><tr><th>Route name (admin.)</th><th>Method and URL</th><th>Controller@method</th><th>Check</th></tr></thead>
-        <tbody>
-        <tr><td><code>content-library.index</code></td><td>GET <code>/admin/content-library</code></td><td><code>index</code></td><td>view</td></tr>
-        <tr><td><code>content-library.create</code> / <code>.store</code></td><td>GET / POST <code>/admin/content-library[/create]</code></td><td><code>create</code>, <code>store</code></td><td>publish (create)</td></tr>
-        <tr><td><code>content-library.edit</code> / <code>.update</code></td><td>GET / PATCH <code>/admin/content-library/{item}[/edit]</code></td><td><code>edit</code>, <code>update</code></td><td>view / edit</td></tr>
-        <tr><td><code>content-library.destroy</code></td><td>DELETE <code>/admin/content-library/{item}</code></td><td><code>destroy</code></td><td>delete</td></tr>
-        <tr><td><code>content-library.uploads.store</code></td><td>POST <code>/admin/content-library/uploads</code></td><td><code>upload</code> (JSON)</td><td>create or edit</td></tr>
-        <tr><td><code>content-library.products</code></td><td>GET <code>/admin/content-library/products</code></td><td><code>products</code> (JSON picker)</td><td>create or edit</td></tr>
-        </tbody>
-    </table>
-    <p>No mobile or storefront endpoint of its own; partners see the content inside catalogue product detail responses.</p>
-
-    <h2>Permissions &amp; scoping</h2>
-    <p>Module <code>content_library</code>: <code>view</code>, <code>create</code> (release), <code>edit</code>, <code>delete</code>. Held by Admin, Content Manager and Product Manager. <code>ContentLibraryPolicy::allows()</code> refuses anyone with an account membership, whatever role they hold. Partners reach content only through the product page, which is itself gated by catalogue eligibility. The product page loads library content only when the viewer passes <code>ContentLibraryPolicy::canView()</code> in the admin editor (<code>ProductController</code> shows it with can-flags).</p>
-
-    <h2>Money, ledger &amp; audit effects</h2>
-    <p>No money. Audit actions (module <code>content_library</code>): <code>content_library.published</code>, <code>.updated</code>, <code>.removed</code>.</p>
-
-    <h2>Configuration</h2>
-    <p>None specific. File storage follows the managed-storage configuration (<a href="storage.html">Storage</a>).</p>
-
-    <h2>Rules, invariants &amp; gotchas</h2>
-    <ul>
-        <li><strong>Content is data, never HTML.</strong> Never render a block as markup; add new block types to <code>ContentBlocks::TYPES</code>, <code>SaveContentLibraryItem::clean()</code> and <code>present()</code> together.</li>
-        <li>There is deliberately no limit on blocks or text length. One file may be up to 1 GB (<code>ContentBlocks::FILE_MAX_BYTES</code>, the same number as the upload route's <code>direct-uploads</code> middleware); a longer video is better linked.</li>
-        <li>No draft step: an accidental save is public immediately.</li>
-        <li>Public files: uploaded images/videos are public; do not put private material in the library.</li>
-        <li>An item must always target at least one existing product.</li>
+        <li><strong>Content is data, never HTML.</strong> Links are http(s) only.</li>
+        <li><strong>Library files are public files with names nobody can guess</strong>, as product pictures are (D73). Do not put private material here.</li>
+        <li>Never give a serial outside <code>PublishContentRelease</code>, <code>ChangeContentItems::setType()</code> and the import.</li>
+        <li>A new content type needs a case in <code>ContentType</code> (with its group) and a line in <code>lang/*/content_library.php</code> under <code>types</code>.</li>
+        <li><code>PartnerContentLibrary::releasesOf()</code> is what the mobile app reads, in the block shape it had before D92.</li>
     </ul>
 
-    <h2>How to&hellip;</h2>
-    <ol>
-        <li><strong>Add a block type:</strong> extend <code>ContentBlocks</code> (<code>TYPES</code>, <code>present()</code>), the <code>match</code> in <code>SaveContentLibraryItem::clean()</code>, the editor (<code>pages/admin/content-library/form.tsx</code>), the product detail renderers, and add tests.</li>
-        <li><strong>Allow another image type:</strong> add to <code>ContentBlocks::IMAGE_TYPES</code> (never SVG).</li>
-        <li><strong>Add an embed provider:</strong> extend <code>ContentBlocks::embedUrl()</code> with a strict host and id pattern.</li>
-    </ol>
+    <h2>Background work</h2>
+    <p>Scheduler: <code>content-library-publish-due</code> (each minute), <code>content-library-clear-unused</code> (hourly). Queue: <code>default</code>.</p>
 
     <h2>Testing</h2>
-    <p><code>vendor/bin/pest tests/Feature/ContentLibrary</code> (single file <code>ContentLibraryTest.php</code>), in its own schema. Seed roles with <code>RolesAndPermissionsSeeder</code>; use <code>testPlatformStaff()</code>. No factory exists for <code>ContentLibraryItem</code>.</p>
+    <p><code>vendor/bin/pest tests/Feature/ContentLibrary</code> and <code>tests/Feature/Concurrency/ContentNumberConcurrencyTest.php</code>; <code>npx vp test run resources/js/pages/content-library resources/js/lib/content-upload.test.ts</code>.</p>
 
     <h2>Related modules</h2>
     <ul><li><a href="catalog.html">Catalog</a>, <a href="storage.html">Storage</a>, <a href="access.html">Access</a>, <a href="audit.html">Audit</a></li></ul>

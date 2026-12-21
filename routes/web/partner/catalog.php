@@ -63,10 +63,30 @@ Route::get('allocated-stock', [AllocatedStockController::class, 'index'])
     ->name('allocated-stock.index');
 
 /*
- * The Partner's Content Library (D90): the Products that have content, newest
- * release first, and one Product's releases. Read-only.
+ * The Partner's Content Library (D90, D92): the Products that have content, each
+ * on a page of its own, and saving it, one item or a ZIP. Limits of its own, so many
+ * downloads in a row never use up the ones other screens share.
  */
-Route::get('content-library', [PartnerContentLibraryController::class, 'index'])
-    ->name('content-library.index');
-Route::get('content-library/{product}', [PartnerContentLibraryController::class, 'show'])
-    ->name('content-library.show');
+Route::prefix('content-library')->name('content-library.')->group(function () {
+    Route::get('/', [PartnerContentLibraryController::class, 'index'])->name('index');
+    Route::post('read-all', [PartnerContentLibraryController::class, 'readAll'])->name('read-all');
+
+    Route::get('items/{item}', [PartnerContentLibraryController::class, 'item'])->name('items.show');
+    Route::post('items/{item}/seen', [PartnerContentLibraryController::class, 'seen'])->name('items.seen');
+    Route::get('items/{item}/download', [PartnerContentLibraryController::class, 'download'])
+        ->middleware('throttle:120,1,content-downloads')
+        ->name('items.download');
+
+    Route::get('archives/{archive}', [PartnerContentLibraryController::class, 'archiveState'])->name('archives.show');
+    Route::get('archives/{archive}/download', [PartnerContentLibraryController::class, 'archiveDownload'])
+        ->middleware('throttle:60,1,content-downloads')
+        ->name('archives.download');
+
+    Route::get('products/{product}/items', [PartnerContentLibraryController::class, 'items'])->name('products.items');
+    Route::post('products/{product}/archives', [PartnerContentLibraryController::class, 'archive'])
+        ->middleware('throttle:20,1,content-archives')
+        ->name('products.archives.store');
+
+    // One Product's content, release by release; last, because any word fits here.
+    Route::get('{product}', [PartnerContentLibraryController::class, 'show'])->name('show');
+});

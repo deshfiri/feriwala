@@ -15,6 +15,7 @@ return [
      * words say what to do, this line only says what happened.
      */
     'events' => [
+        'content_library.released' => ['title' => 'New content available', 'description' => ':contents have been released for :product.', 'description_one' => ':contents has been released for :product.'],
         'learning.video_published' => ['title' => 'New learning video', 'description' => 'A new video is in the Learning Center.'],
         'wallet.payable_raised' => [
             'title' => 'A sale came to less than the wholesale price',

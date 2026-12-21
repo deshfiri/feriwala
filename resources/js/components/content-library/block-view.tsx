@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react';
+import ContentAbout from '@/components/content-library/content-about';
 import { useTranslation } from '@/hooks/use-translation';
 import type { PresentedBlock } from '@/types/content-library';
 
@@ -35,11 +36,7 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                     loading="lazy"
                                     className="max-h-[28rem] max-w-full rounded-md border object-contain"
                                 />
-                                {block.caption && (
-                                    <figcaption className="text-muted-foreground text-xs">
-                                        {block.caption}
-                                    </figcaption>
-                                )}
+                                <ContentAbout {...block.about} />
                             </figure>
                         );
 
@@ -57,7 +54,7 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                     <iframe
                                         src={block.embed_url}
                                         title={
-                                            block.caption ??
+                                            block.about.title ??
                                             t('content_library.video')
                                         }
                                         loading="lazy"
@@ -79,38 +76,31 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                         {t('content_library.watch_video')}
                                     </a>
                                 )}
-                                {block.caption && (
-                                    <figcaption className="text-muted-foreground text-xs">
-                                        {block.caption}
-                                    </figcaption>
-                                )}
+                                <ContentAbout {...block.about} />
                             </figure>
                         );
 
                     case 'link':
                         return (
-                            <a
-                                key={index}
-                                href={block.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="bg-muted/50 hover:bg-muted flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
-                            >
-                                <ExternalLink
-                                    className="text-primary mt-0.5 size-4 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span className="min-w-0">
-                                    <span className="text-primary block font-medium underline">
-                                        {block.label}
-                                    </span>
-                                    {block.description && (
-                                        <span className="text-muted-foreground block text-xs">
-                                            {block.description}
+                            <div key={index} className="space-y-1.5">
+                                <a
+                                    href={block.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="bg-muted/50 hover:bg-muted flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
+                                >
+                                    <ExternalLink
+                                        className="text-primary mt-0.5 size-4 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span className="min-w-0">
+                                        <span className="text-primary block font-medium break-all underline">
+                                            {block.url}
                                         </span>
-                                    )}
-                                </span>
-                            </a>
+                                    </span>
+                                </a>
+                                <ContentAbout {...block.about} />
+                            </div>
                         );
                 }
             })}

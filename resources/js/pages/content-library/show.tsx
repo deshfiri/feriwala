@@ -1,77 +1,56 @@
-import { Head, Link } from '@inertiajs/react';
-import BlockView from '@/components/content-library/block-view';
+import { Head } from '@inertiajs/react';
+import { useState } from 'react';
+import { ProductHeader } from '@/components/content-library/collection-parts';
+import PartnerReleases from '@/components/content-library/partner-releases';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
-import PagedList from '@/components/paged-list';
-import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { show as productShow } from '@/routes/catalog';
 import { index as contentLibrary } from '@/routes/content-library';
-import type { ContentProduct, LibraryContent } from '@/types/content-library';
+import type { ContentPage, ContentProduct } from '@/types/content-library';
 
-/** One product's content, the newest release first and marked as such. */
+/** One product's content for a Partner, release by release, the newest first. */
 export default function ContentLibraryProduct({
     product,
-    releases,
+    contents,
 }: {
     product: ContentProduct;
-    releases: LibraryContent[];
+    contents: ContentPage;
 }) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
+    const [left, setLeft] = useState(product.new_count);
+    const [release] = useState(() =>
+        typeof window === 'undefined'
+            ? null
+            : new URLSearchParams(window.location.search).get('release'),
+    );
 
     return (
         <>
             <Head title={product.name} />
 
             <PageContainer>
-                <PageHeader
-                    title={product.name}
-                    description={`${product.bpc} · ${product.category}`}
-                    back={{
-                        href: contentLibrary(),
-                        label: t('content_library.title'),
-                    }}
-                    actions={
-                        <Button asChild variant="outline">
-                            <Link href={productShow(product.slug)}>
-                                {t('partner_products.actions.view')}
-                            </Link>
-                        </Button>
+                <ProductHeader
+                    back={contentLibrary()}
+                    name={product.name}
+                    bpc={product.bpc}
+                    image={product.image}
+                    meta={
+                        left > 0 && (
+                            <StatusPill
+                                tone="info"
+                                label={t('content_library.new_count', {
+                                    count: left,
+                                })}
+                            />
+                        )
                     }
                 />
-
-                <PagedList items={releases} pageKey="releases_page">
-                    {(shown) => (
-                        <div className="space-y-4" data-test="releases">
-                            {shown.map((release) => (
-                                <SectionCard
-                                    key={release.id}
-                                    title={release.title}
-                                    description={new Date(
-                                        release.published_at,
-                                    ).toLocaleString(locale, {
-                                        dateStyle: 'medium',
-                                        timeStyle: 'short',
-                                    })}
-                                    badge={
-                                        release.id === releases[0].id ? (
-                                            <StatusPill
-                                                tone="success"
-                                                label={t(
-                                                    'content_library.partner.latest',
-                                                )}
-                                            />
-                                        ) : undefined
-                                    }
-                                >
-                                    <BlockView blocks={release.blocks} />
-                                </SectionCard>
-                            ))}
-                        </div>
-                    )}
-                </PagedList>
+                <PartnerReleases
+                    slug={product.slug}
+                    contents={contents}
+                    release={release}
+                    onSeen={(many) => setLeft((now) => Math.max(0, now - many))}
+                />
             </PageContainer>
         </>
     );
