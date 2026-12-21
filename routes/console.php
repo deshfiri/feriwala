@@ -20,9 +20,11 @@ use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\FinishWholesaleChange;
+use App\Domain\Order\Actions\ForgetUnfinishedOrders;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
+use App\Domain\Order\Actions\RemindShoppersByThemselves;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
@@ -760,3 +762,21 @@ Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
     ->name('supplier-documents:expiry-reminders')
     ->onOneServer()
     ->withoutOverlapping();
+
+/*
+ * Orders shoppers left unfinished (D98): the one SMS a shop may have sent by
+ * itself, and what was kept of a shopper forgotten after 30 days.
+ */
+Schedule::call(fn () => app(RemindShoppersByThemselves::class)->handle())
+    ->name('unfinished-orders-remind')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Remind shoppers who left without ordering, for shops that switched it on (D98)');
+
+Schedule::call(fn () => app(ForgetUnfinishedOrders::class)->handle())
+    ->name('unfinished-orders-forget')
+    ->dailyAt('03:25')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Delete unfinished orders 30 days after their shopper left (D98)');

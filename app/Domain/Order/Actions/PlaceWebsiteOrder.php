@@ -113,6 +113,7 @@ class PlaceWebsiteOrder
         protected PartnerLotWarehouseScope $lotScope,
         protected ProtectWebsiteOrder $protection,
         protected ResolvePayerAddress $payerAddress,
+        protected FinishUnfinishedOrder $unfinished,
     ) {}
 
     /**
@@ -242,6 +243,9 @@ class PlaceWebsiteOrder
         } else {
             $this->askForConfirmation($order, $submission);
         }
+
+        // Never a reason for a placed order to fail (D98).
+        rescue(fn () => $this->unfinished->handle($order));
 
         return $order;
     }

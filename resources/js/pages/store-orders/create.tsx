@@ -90,7 +90,8 @@ type Line = {
 };
 
 type Prefill = {
-    from_reference: string;
+    /** The order being repeated; null for one a shopper left unfinished (D98). */
+    from_reference: string | null;
     storefront: string;
     customer_name: string;
     customer_phone: string;
@@ -516,9 +517,17 @@ export default function NewStoreOrder({
                             {prefill && (
                                 <div data-test="repeating-order">
                                     <Notice tone="info" icon={History}>
-                                        {t('store_orders.create.repeating', {
-                                            reference: prefill.from_reference,
-                                        })}
+                                        {prefill.from_reference === null
+                                            ? t(
+                                                  'store_orders.create.unfinished',
+                                              )
+                                            : t(
+                                                  'store_orders.create.repeating',
+                                                  {
+                                                      reference:
+                                                          prefill.from_reference,
+                                                  },
+                                              )}
                                     </Notice>
                                 </div>
                             )}

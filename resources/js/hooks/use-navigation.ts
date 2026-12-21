@@ -1,4 +1,5 @@
 import { index as storeOrders } from '@/routes/store-orders';
+import { index as unfinishedOrders } from '@/routes/store-orders/unfinished';
 import { index as partnerSupport } from '@/routes/support';
 import { index as adminSupport } from '@/routes/admin/support';
 import { index as adminSupportSettings } from '@/routes/admin/support/settings';
@@ -54,6 +55,7 @@ import {
     Share2,
     ShieldCheck,
     ShoppingBag,
+    ShoppingCart,
     SlidersHorizontal,
     Split,
     Factory,
@@ -362,6 +364,13 @@ export function useNavigation(): {
                                                               isActive:
                                                                   onStoreOrders,
                                                           },
+                                                          {
+                                                              title: t(
+                                                                  'nav.unfinished_orders',
+                                                              ),
+                                                              href: unfinishedOrders(),
+                                                              icon: ShoppingCart,
+                                                          },
                                                       ]
                                                     : []),
                                                 ...(account.allowsWholesale ||
@@ -411,6 +420,13 @@ export function useNavigation(): {
                                                               ),
                                                               href: storeOrders(),
                                                               icon: Store,
+                                                          },
+                                                          {
+                                                              title: t(
+                                                                  'nav.unfinished_orders',
+                                                              ),
+                                                              href: unfinishedOrders(),
+                                                              icon: ShoppingCart,
                                                           },
                                                       ]
                                                     : []),

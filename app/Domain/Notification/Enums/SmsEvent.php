@@ -37,6 +37,9 @@ enum SmsEvent: string
     /** A website's customer sent the link to pay an order the partner took for them (D68) — charged to the shop owner. */
     case WebsitePaymentLink = 'website_payment_link';
 
+    /** A shopper who left a website's checkout without ordering (D98) — charged to the shop owner. */
+    case UnfinishedOrderReminder = 'unfinished_order_reminder';
+
     /** A notification Banij sends its partners from Admin → Notifications → Partner Notifications. */
     case PartnerAnnouncement = 'partner_announcement';
 

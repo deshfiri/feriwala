@@ -639,6 +639,39 @@ carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`
 `too_large`. More reasons may be added. `GET /site` says in `checkout.coupons` whether to show a coupon
 box at all; it never lists the codes.
 
+### 6.0.2 What a shopper typed and has not sent (additive, D98)
+
+```
+POST /checkout/unfinished          scope: orders:write   no Idempotency-Key
+```
+
+```json
+{
+    "reference": "9f2c…",
+    "customer": { "mobile": "01712345678", "name": "Karim", "email": null },
+    "delivery": { "area_id": "area:…", "line1": "House 12, Road 5" },
+    "items": [{ "sku": "BPC-1", "quantity": 2 }],
+    "resume_url": "https://shop.example.com/c/Ab12Cd34Ef",
+    "locale": "bn"
+}
+```
+
+Only while `site.checkout.unfinished_orders` is `true`, and only where the checkout says, beside the
+mobile number, that the shop may contact the shopper about the order. A storefront sends it as the
+shopper types, once there is a mobile number; everything but `reference`, `customer.mobile` and `items`
+may be missing. `reference` is the storefront's own opaque name for the basket (16 to 64 letters,
+digits, `-` or `_`): the same one again fills in the same unfinished order. `resume_url` opens that
+basket again on the shopper's own device, at this website's address; it must show no personal details,
+because it may be passed on.
+
+`202 {"data": {"kept": true}}`, or `200 {"data": {"kept": false}}` when the shop keeps none or this one
+was ordered already. `422` with `invalid_mobile_number`, `url_not_this_website` or `validation_failed`,
+or a quote's own refusal when the goods are not on sale. It spends the `tracking` budget, so it never
+holds up an order, and a storefront never shows the shopper an error from it.
+
+It is not an order: no price is promised and nothing is reserved. An order from the same number
+finishes it. What is kept is deleted 30 days after the shopper was last there.
+
 ### 6.1 Submit an order
 
 ```

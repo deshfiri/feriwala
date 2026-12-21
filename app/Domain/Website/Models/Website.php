@@ -56,6 +56,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $banner_link_url
  * @property bool $sms_verification_enabled
  * @property bool $store_auto_update whether new storefront versions are installed once released (D51)
+ * @property bool $keeps_unfinished_orders
+ * @property bool $reminds_unfinished_orders
  * @property bool $lists_whole_catalogue legacy: the retired whole-catalogue listing's switch. Unused by the application
  *                                       and always false after 2026_11_19_100000_retire_whole_catalogue_listing;
  *                                       kept for one deployment for migration/history compatibility, to be dropped by a later cleanup migration
@@ -124,6 +126,8 @@ class Website extends Model
             'minimum_balance' => MoneyCast::class,
             'sms_verification_enabled' => 'boolean',
             'store_auto_update' => 'boolean',
+            'keeps_unfinished_orders' => 'boolean',
+            'reminds_unfinished_orders' => 'boolean',
             'lists_whole_catalogue' => 'boolean',
             'social_links' => 'array',
             'tracking_options' => 'array',

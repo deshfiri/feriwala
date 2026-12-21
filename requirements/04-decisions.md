@@ -3411,3 +3411,14 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
 - **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
 - **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
+
+## D98 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
+
+**Asked for by the Project Owner on 2026-12-22**, who chose the SMS button with an optional automatic SMS, on for every shop, and 30 days.
+
+- **What is kept.** Once a shopper types a mobile number at a shop's checkout, the storefront (1.6.0 and later) passes on what they typed: number, name, email, address and basket. The checkout says so in a line under the phone box. The value shown is Banij's own price for the goods.
+- **Who sees it.** The partner, and those of their staff who may run that shop, under Orders → Unfinished orders, once the shopper has been gone for 30 minutes. They can call, open WhatsApp with the words ready, send an SMS, or open the order form filled in.
+- **SMS** is charged to the shop's owner like its other SMS (D42), with a link that opens the basket again and shows no personal details. By the button: at most three for one shopper, ten minutes apart. By itself: off until the shop switches it on, once, about 30 minutes after the shopper left, between 9 am and 9 pm Bangladesh time, once a week for a number and at most 100 a day for a shop, because anybody can type any number.
+- **When they order after all**, the one the shop followed up shows as ordered with its order. One who never left is deleted at once.
+- **Kept for 30 days** after the shopper was last there, then deleted, whatever came of it. Who they are is not written in the API request log.
+- **A partner can switch it off for a shop.** Nothing more is kept then, and the line under the phone box goes.

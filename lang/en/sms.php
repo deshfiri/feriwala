@@ -105,6 +105,10 @@ return [
             'title' => 'Cash on delivery confirmation code',
             'description' => 'The one-time code a buyer enters to confirm a cash-on-delivery order.',
         ],
+        'unfinished_order_reminder' => [
+            'title' => 'Unfinished order reminder',
+            'description' => 'Sent to a shopper who left a website\'s checkout without ordering, by the partner or by itself. Charged to the shop owner\'s wallet.',
+        ],
         'website_payment_link' => [
             'title' => 'Payment links for partner orders',
             'description' => 'The link a customer pays from when a partner takes an order for them to be paid online. Sent when the order is placed and whenever the partner sends it again. Charged to the shop owner\'s wallet.',
