@@ -5,9 +5,11 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Order\Data\WebsiteOrderLine;
 use App\Domain\Order\Enums\UnfinishedOrderStatus;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\UnfinishedOrder;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Website\Models\Website;
+use App\Support\Localization\MobileNumber;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 class KeepUnfinishedOrder
 {
-    public function __construct(protected PriceWebsiteOrder $pricing) {}
+    /** What was typed just before the order may still arrive just after it. */
+    private const LATE_MINUTES = 2;
+
+    public function __construct(protected PriceWebsiteOrder $pricing, protected MobileNumber $mobiles) {}
 
     /**
      * @param  array{reference: string, mobile: string, name: string|null, email: string|null, address: array<string, string>, items: list<array{sku: string, quantity: int}>, resume_url: string|null, language: string|null}  $typed
@@ -28,7 +33,7 @@ class KeepUnfinishedOrder
      */
     public function handle(Website $website, array $typed): ?UnfinishedOrder
     {
-        if (! $website->keeps_unfinished_orders) {
+        if (! $website->keeps_unfinished_orders || $this->orderedJustNow($website, $typed['mobile'])) {
             return null;
         }
 
@@ -74,6 +79,15 @@ class KeepUnfinishedOrder
 
             return $row->refresh();
         });
+    }
+
+    protected function orderedJustNow(Website $website, string $mobile): bool
+    {
+        return Order::query()
+            ->where('website_id', $website->id)
+            ->where('created_at', '>=', now()->subMinutes(self::LATE_MINUTES))
+            ->get(['id', 'customer'])
+            ->contains(fn (Order $order): bool => $this->mobiles->normalise((string) ($order->customer['mobile'] ?? ($order->customer['phone'] ?? ''))) === $mobile);
     }
 
     protected function label(WebsiteOrderLine $line): string
