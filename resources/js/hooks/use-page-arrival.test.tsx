@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     arrive,
+    arriving,
     partsThatArrive,
     usePageArrival,
     useSectionArrival,
@@ -141,6 +142,18 @@ describe('a section that comes after its page', () => {
         render(<Section waiting={false} />);
 
         expect(animate).not.toHaveBeenCalled();
+    });
+
+    it('brings up a part that is put there later, once', () => {
+        const page = (added: boolean) => (
+            <div>{added && <p ref={arriving} />}</div>
+        );
+        const { rerender } = render(page(false));
+        expect(animate).not.toHaveBeenCalled();
+
+        rerender(page(true));
+        rerender(page(true));
+        expect(animate).toHaveBeenCalledTimes(1);
     });
 
     it('ignores a part that is not there', () => {

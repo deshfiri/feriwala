@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useContentPage } from '@/hooks/use-content-page';
+import { useSectionArrival } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     askServer,
@@ -51,7 +52,6 @@ import {
 import { thumbnailOf } from '@/lib/content-thumbnail';
 import { uploadContentFile } from '@/lib/content-upload';
 import type { StatusTone } from '@/lib/status';
-import { cn } from '@/lib/utils';
 import {
     download as itemDownload,
     many,
@@ -151,6 +151,10 @@ export default function AdminReleases({
     const target = useRef<AdminContentRow | null>(null);
 
     const rows = page.data;
+    const list = useRef<HTMLDivElement>(null);
+
+    // Another type, or what was just changed, comes up as every section does.
+    useSectionArrival(list, loading);
     const chosen = rows.filter((row) => picked.has(row.id));
     const all = rows.length > 0 && chosen.length === rows.length;
     const shared =
@@ -467,13 +471,7 @@ export default function AdminReleases({
             {failed ? (
                 <RowsFailed onRetry={() => void reload()} />
             ) : (
-                <div
-                    aria-busy={loading}
-                    className={cn(
-                        'transition-opacity',
-                        loading && 'opacity-60',
-                    )}
-                >
+                <div ref={list} aria-busy={loading}>
                     {byRelease(rows).map(([id, items]) => {
                         const info = page.releases[id];
 

@@ -26,6 +26,7 @@ import {
     useContentUploads,
     type Entry,
 } from '@/hooks/use-content-uploads';
+import { arriving } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatBytes, libraryChanged, namesFor } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
@@ -562,7 +563,10 @@ function Editor({
                             onMove={move}
                         />
                     ) : (
-                        <div className="space-y-4 rounded-lg border p-4">
+                        <div
+                            ref={arriving}
+                            className="space-y-4 rounded-lg border p-4"
+                        >
                             {products.length > 0 && (
                                 <p className="font-medium">
                                     {products.map((one) => one.name).join(', ')}
