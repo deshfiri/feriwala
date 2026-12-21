@@ -205,6 +205,57 @@ describe('website coupons', () => {
         });
     });
 
+    it('lists the products on a click, and stays open to pick several', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValue({
+                json: async () => ({
+                    data: [
+                        { id: 'RICE', name: 'Rice cooker', sku: 'FW-1' },
+                        { id: 'PAN', name: 'Frying pan', sku: 'FW-2' },
+                    ],
+                }),
+            }),
+        );
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={choices}
+                {...listProps}
+            />,
+        );
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        fireEvent.click(
+            screen.getByRole('radio', {
+                name: /website.coupons.scope.products/,
+            }),
+        );
+        fireEvent.focus(
+            screen.getByLabelText('website.coupons.field.search', {
+                selector: 'input',
+            }),
+        );
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: /Rice cooker/ }),
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Frying pan/ }));
+        // A second click takes one off again.
+        fireEvent.click(screen.getByRole('button', { name: /Rice cooker/ }));
+        fireEvent.click(
+            screen.getByRole('button', { name: 'website.coupons.create' }),
+        );
+
+        expect(post.mock.calls[0][1]).toMatchObject({
+            applies_to: 'products',
+            products: ['PAN'],
+        });
+        vi.unstubAllGlobals();
+    });
+
     it('changes a coupon, starting from what it is now', () => {
         render(
             <WebsiteCoupons

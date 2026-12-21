@@ -20,6 +20,7 @@ export default function ChoiceGroup<T extends string>({
     choices,
     value,
     onChange,
+    labelHidden = false,
     columns = 2,
     disabled = false,
     className,
@@ -30,20 +31,39 @@ export default function ChoiceGroup<T extends string>({
     choices: Choice<T>[];
     value: T | '';
     onChange: (value: T) => void;
-    /** 1 stacks the cards; 2 sets them side by side from a small screen up. */
-    columns?: 1 | 2;
+    /** Read out only, for a card whose own title already asks the question. */
+    labelHidden?: boolean;
+    /**
+     * 1 stacks the cards; 2 sets them side by side from a small screen up; 4
+     * puts short labels in one line, two by two where that has no room.
+     */
+    columns?: 1 | 2 | 4;
     disabled?: boolean;
     className?: string;
 }) {
     return (
-        <fieldset className={cn('grid gap-2', className)}>
-            <legend className="mb-2 text-sm font-medium">{label}</legend>
+        <fieldset
+            className={cn(
+                'grid gap-2',
+                columns === 4 && '@container',
+                className,
+            )}
+        >
+            <legend
+                className={cn(
+                    'mb-2 text-sm font-medium',
+                    labelHidden && 'sr-only',
+                )}
+            >
+                {label}
+            </legend>
             <div
                 role="radiogroup"
                 aria-label={label}
                 className={cn(
                     'grid auto-rows-fr gap-2',
                     columns === 2 && 'sm:grid-cols-2',
+                    columns === 4 && 'grid-cols-2 @min-[30rem]:grid-cols-4',
                 )}
             >
                 {choices.map((choice) => {
@@ -54,6 +74,8 @@ export default function ChoiceGroup<T extends string>({
                             key={choice.value}
                             className={cn(
                                 'flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                                columns === 4 &&
+                                    '@min-[30rem]:@max-[36rem]:gap-1.5 @min-[30rem]:@max-[36rem]:px-2 @min-[30rem]:@max-[36rem]:text-[13px]',
                                 'has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
                                 selected
                                     ? 'border-brand bg-brand-subtle'
