@@ -25,8 +25,8 @@ Route::prefix('content-library')->name('content-library.')->group(function () {
     Route::get('/', [ContentLibraryController::class, 'index'])->name('index');
     Route::get('create', [ContentLibraryController::class, 'create'])->name('create');
     Route::get('products', [ContentLibraryController::class, 'products'])->name('products');
+    Route::get('products/{product}', [ContentLibraryController::class, 'show'])->name('products.show');
     Route::get('products/{product}/items', [ContentLibraryController::class, 'items'])->name('products.items');
-    Route::get('products/{product}/releases', [ContentLibraryController::class, 'releases'])->name('products.releases');
     Route::get('products/{product}/statistics', [ContentLibraryController::class, 'statistics'])->name('products.statistics');
 
     Route::middleware('throttle:600,1,content-uploads')->prefix('uploads')->name('uploads.')->group(function () {

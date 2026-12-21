@@ -36,7 +36,7 @@ class PartnerContentLibrary
 {
     public const SORTS = ['latest', 'oldest', 'name', 'name_desc', 'most'];
 
-    public const ITEMS_PER_PAGE = 20;
+    public const ITEMS_PER_PAGE = 50;
 
     public function __construct(
         protected ProductEligibility $eligibility,
@@ -91,9 +91,10 @@ class PartnerContentLibrary
     }
 
     /**
-     * A page of one Product's content, the newest first.
+     * A page of one Product's content, release by release and the newest first,
+     * with what is known of each release it touches.
      *
-     * @return array{data: list<array<string, mixed>>, counts: array<string, int>, total: int, next: int|null}
+     * @return array{data: list<array<string, mixed>>, releases: array<string, array<string, mixed>>|object, counts: array<string, int>, total: int, next: int|null}
      */
     public function items(Product $product, ?ContentGroup $group, int $page, User $reader): array
     {
@@ -115,10 +116,41 @@ class PartnerContentLibrary
 
         return [
             'data' => array_values($items->map(fn (ContentItem $item) => $this->presenter->row($item, $new->has($item->id)))->all()),
+            'releases' => $this->releasesIn($product, $items),
             'counts' => $counts,
             'total' => $total,
             'next' => $page * self::ITEMS_PER_PAGE < $total ? $page + 1 : null,
         ];
+    }
+
+    /**
+     * The releases these items are of, by id.
+     *
+     * @param  EloquentCollection<int, ContentItem>  $items  with their `release`
+     * @return array<string, array{number: int, title: string|null, at: string, contents: string, latest: bool}>|object
+     */
+    protected function releasesIn(Product $product, EloquentCollection $items): array|object
+    {
+        $releases = $items->pluck('release')->unique('id');
+        $numbers = ContentRelease::numbersFor($product->id);
+        $latest = ContentRelease::query()->live()->where('product_id', $product->id)->orderByDesc('published_at')->orderByDesc('id')->value('id');
+
+        $types = $this->live()
+            ->whereIn('content_release_id', $releases->pluck('id'))
+            ->selectRaw('content_release_id, type, count(*) as items')
+            ->groupBy('content_release_id', 'type')
+            ->get()
+            ->groupBy('content_release_id');
+
+        $described = $releases->mapWithKeys(fn (ContentRelease $release) => [$release->public_id => [
+            'number' => $numbers[$release->id],
+            'title' => $release->legacy_title,
+            'at' => (string) $release->published_at?->toIso8601String(),
+            'contents' => ContentCounts::phrase(ContentCounts::byGroup(($types[$release->id] ?? collect())->pluck('items', 'type'))),
+            'latest' => $release->id === $latest,
+        ]])->all();
+
+        return $described === [] ? (object) [] : $described;
     }
 
     /** One item, when it is out and this account may use its Product. */
@@ -133,14 +165,16 @@ class PartnerContentLibrary
      * What a ZIP asked for is made of: only what is out, of this Product.
      *
      * @param  list<string>|null  $publicIds  the ones chosen, or null for all
+     * @param  string|null  $release  only what is of this release
      * @return EloquentCollection<int, ContentItem>
      */
-    public function downloadable(Product $product, ?ContentGroup $group, ?array $publicIds): EloquentCollection
+    public function downloadable(Product $product, ?ContentGroup $group, ?array $publicIds, ?string $release = null): EloquentCollection
     {
         return ContentItem::query()->live()
             ->where('product_id', $product->id)
             ->whereNull('url')
             ->when($group !== null, fn (Builder $query) => $query->whereIn('type', $group?->typeValues() ?? []))
+            ->when($release !== null, fn (Builder $query) => $query->whereHas('release', fn (Builder $of) => $of->where('public_id', $release)))
             ->when($publicIds !== null, fn (Builder $query) => $query->whereIn('public_id', $publicIds ?? []))
             ->with('file')
             ->get();

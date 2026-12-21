@@ -3391,6 +3391,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 **Instructed by the Project Owner on 2026-12-21**, and settled the same day after seeing two versions: "the title will be the product title … why I need to upload the title?", everything as in their document, and "the text, image, video or link … in the previous UI, just it, nothing more."
 
 - **One row for each product.** Content is put out in releases, and every release of a product adds to the same row. Products are chosen in the side panel staff know ("Product selection make like previous UI"), one or several: each gets a release and numbers of its own, of the same files.
+- **A product opens on a page of its own** ("not in a drop down menu … like in the releases"), for staff and partners alike: Release 01, 02, 03, counted for the product and never changing, the newest first, each with its items in the order of their numbers. Staff publish, take down and delete a release there; a partner can save one release as a ZIP.
 - **No content title.** The product's own is used, as it is today, everywhere and in every download.
 - **Content is added in the blocks staff know:** Text, Image, Video and Link, with Write and Preview. Several pictures or videos chosen in one block become a block each, all of the type that block was given. A bulk upload list was tried and not wanted.
 - **Names and numbers are Banij's own:** the type and a serial, counted for each product and type ("Product Video 05"). A number is given when the item is published and never again.

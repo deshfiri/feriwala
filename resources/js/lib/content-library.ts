@@ -95,6 +95,13 @@ export function whenLabel(iso: string, locale: string, t: Translate): string {
         : dateLabel(date, locale);
 }
 
+/** A date with its time, for when a release went out. */
+export const momentLabel = (iso: string, locale: string): string =>
+    new Date(iso).toLocaleString(locale, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    });
+
 export const dateLabel = (date: Date | string, locale: string): string =>
     new Date(date).toLocaleDateString(locale, { dateStyle: 'medium' });
 
@@ -190,3 +197,18 @@ export function startDownload(url: string): void {
 
 /** Where a preview comes from: the server, or a file still on this computer. */
 export type LoadPreview = (id: string) => Promise<ContentPreview>;
+
+let changed = false;
+
+/** Something was used or changed on a product's page: the list is behind. */
+export function libraryChanged(): void {
+    changed = true;
+}
+
+/** Whether the list is behind, asked once: it is about to catch up. */
+export function takeLibraryChanged(): boolean {
+    const was = changed;
+    changed = false;
+
+    return was;
+}

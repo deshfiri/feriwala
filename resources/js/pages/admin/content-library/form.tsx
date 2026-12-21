@@ -27,7 +27,6 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
-import { forgetContentPages } from '@/hooks/use-content-page';
 import { useConfirm } from '@/hooks/use-confirm';
 import {
     isFilled,
@@ -36,7 +35,7 @@ import {
     type Entry,
 } from '@/hooks/use-content-uploads';
 import { useTranslation } from '@/hooks/use-translation';
-import { formatBytes, namesFor } from '@/lib/content-library';
+import { formatBytes, libraryChanged, namesFor } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
 import { ProductPhoto } from '@/pages/catalog/products';
@@ -45,6 +44,7 @@ import {
     index,
     products as findProducts,
 } from '@/routes/admin/content-library';
+import { show } from '@/routes/admin/content-library/products';
 import { store, update } from '@/routes/admin/content-library/releases';
 import type {
     ContentAbilities,
@@ -243,8 +243,8 @@ function Done({
 }) {
     const { t, locale } = useTranslation();
 
-    // The library has more than it had when its rows were last looked at.
-    useEffect(forgetContentPages, []);
+    // The library has more than it had when its list was last looked at.
+    useEffect(libraryChanged, []);
 
     return (
         <SectionCard>
@@ -279,14 +279,11 @@ function Done({
                 <div className="flex flex-wrap justify-center gap-2">
                     <Button asChild>
                         <Link
-                            href={index({
-                                query: {
-                                    open: done.products
-                                        .slice(0, 5)
-                                        .map((product) => product.id)
-                                        .join(','),
-                                },
-                            })}
+                            href={
+                                done.products.length === 1
+                                    ? show(done.products[0].id)
+                                    : index()
+                            }
                         >
                             {t('content_library.form.view')}
                         </Link>

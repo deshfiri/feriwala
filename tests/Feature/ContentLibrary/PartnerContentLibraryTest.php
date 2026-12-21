@@ -110,30 +110,38 @@ it('finds, narrows and sorts', function () use ($video, $poster) {
         ->and($rows(['from' => now()->subDays(2)->format('Y-m-d')]))->toBe(['BPC-JACKET']);
 });
 
-it('opens a product in place: the newest content first, a page at a time, no original\'s address', function () use ($video, $poster) {
-    partnerRelease($this->pants, 5, array_fill(0, 22, $video));
+it('opens a product on a page of its own, release by release, each in the order of its numbers', function () use ($video, $poster) {
+    partnerRelease($this->pants, 5, [$video, $video]);
+    $second = partnerRelease($this->pants, 1, [$poster, $video, $poster]);
+
+    $this->actingAs($this->account->owner)->get(route('content-library.show', $this->pants->slug))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('content-library/show')
+        ->where('product.bpc', 'BPC-PANTS')
+        ->where('product.new_count', 5)
+        ->where('contents.data', fn ($rows) => collect($rows)->pluck('name')->all() === ['Product Video 03', 'Product Poster 01', 'Product Poster 02', 'Product Video 01', 'Product Video 02'])
+        ->where("contents.releases.{$second->public_id}.number", 2)
+        ->where("contents.releases.{$second->public_id}.contents", '1 video and 2 posters')
+        ->where("contents.releases.{$second->public_id}.latest", true)
+        ->has('contents.releases', 2)
+        ->missing('contents.data.0.url'));
+});
+
+it('sends more of a long page, and one type of it', function () use ($video, $poster) {
+    partnerRelease($this->pants, 5, array_fill(0, 52, $video));
     partnerRelease($this->pants, 1, [$poster]);
     $this->actingAs($this->account->owner);
 
-    $first = $this->getJson(route('content-library.products.items', $this->pants->slug))->assertOk()
-        ->assertJsonCount(20, 'data')->assertJsonPath('data.0.name', 'Product Poster 01')->assertJsonPath('data.1.name', 'Product Video 22')->assertJsonPath('total', 23)->assertJsonPath('next', 2)->json('data.0');
-
-    expect($first)->not->toHaveKey('url');
-
+    $this->getJson(route('content-library.products.items', $this->pants->slug))->assertJsonCount(50, 'data')->assertJsonPath('total', 53)->assertJsonPath('next', 2);
     $this->getJson(route('content-library.products.items', [$this->pants->slug, 'page' => 2]))->assertJsonCount(3, 'data')->assertJsonPath('next', null);
-    $this->getJson(route('content-library.products.items', [$this->pants->slug, 'group' => 'posters']))->assertJsonCount(1, 'data');
-
-    // The address keeps what was open, and the old address of a product leads here.
-    $this->get(route('content-library.index', ['open' => $this->pants->slug]))->assertInertia(fn (Assert $page) => $page->has("opened.{$this->pants->slug}.data", 20));
-    $this->get(route('content-library.show', $this->pants->slug))->assertRedirect(route('content-library.index', ['open' => $this->pants->slug, 'release' => 'latest']));
+    $this->getJson(route('content-library.products.items', [$this->pants->slug, 'group' => 'posters']))->assertJsonCount(1, 'data')->assertJsonCount(1, 'releases');
 });
 
-it('puts the product a notification points at on the page, wherever it stands', function () use ($video) {
-    partnerRelease($this->pants, 100, [$video]);
-    partnerRelease($this->jacket, 1, [$video]);
+it('keeps a release\'s number when one before it is taken down', function () use ($video) {
+    partnerRelease($this->pants, 5, [$video], ContentStatus::Unpublished);
+    $second = partnerRelease($this->pants, 1, [$video]);
 
-    $this->actingAs($this->account->owner)->get(route('content-library.index', ['open' => $this->pants->slug, 'release' => 'x', 'search' => 'denim']))
-        ->assertInertia(fn (Assert $page) => $page->where('focus.bpc', 'BPC-PANTS')->has('products.data', 1));
+    $this->actingAs($this->account->owner)->get(route('content-library.show', $this->pants->slug))
+        ->assertInertia(fn (Assert $page) => $page->has('contents.releases', 1)->where("contents.releases.{$second->public_id}.number", 2));
 });
 
 it('shows nothing that is not out', function (ContentStatus $status) use ($video) {
@@ -168,7 +176,7 @@ it('gives nothing of a product the account may not use, whatever id is asked for
 it('counts an item as seen when it is opened, saved or copied, and not before', function () use ($video, $text) {
     [$first, $second, $third, $fourth] = partnerRelease($this->pants, 1, [$video, $video, $text, $video])->items->all();
     $this->actingAs($this->account->owner);
-    $new = fn () => $this->get(route('content-library.index', ['open' => $this->pants->slug]))->viewData('page')['props']['new_count'];
+    $new = fn () => $this->get(route('content-library.index'))->viewData('page')['props']['new_count'];
 
     expect($new())->toBe(4);
     $this->getJson(route('content-library.items.show', $first->public_id))->assertOk()->assertJsonPath('filename', 'Cotton-Pants-Product-Video-01.mp4');
@@ -244,6 +252,15 @@ describe('a ZIP', function () use ($video, $poster, $text) {
         // Another product's item is not in it, though its id was sent.
         $this->postJson(route('content-library.products.archives.store', $this->pants->slug), ['ids' => [$first->public_id, $elsewhere->public_id]])->assertJsonPath('files', 1);
         $this->postJson(route('content-library.products.archives.store', $this->pants->slug), ['group' => 'documents'])->assertUnprocessable();
+    });
+
+    it('holds one release', function () use ($video, $poster) {
+        partnerRelease($this->pants, 5, [$video]);
+        $release = partnerRelease($this->pants, 1, [$video, $poster]);
+        $this->actingAs($this->account->owner);
+
+        $this->postJson(route('content-library.products.archives.store', $this->pants->slug), ['release' => $release->public_id])->assertJsonPath('files', 2);
+        $this->postJson(route('content-library.products.archives.store', $this->pants->slug), ['release' => 'nothing'])->assertUnprocessable();
     });
 
     it('names a file it had to leave out, and is swept when its time is up', function () use ($video) {

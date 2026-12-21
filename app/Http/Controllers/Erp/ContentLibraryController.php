@@ -16,7 +16,6 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -36,8 +35,6 @@ class ContentLibraryController extends Controller
     use ResolvesBusinessAccount;
 
     public const PER_PAGE = [25, 50, 100];
-
-    public const MOST_OPEN = 5;
 
     public function __construct(
         protected PartnerContentLibrary $library,
@@ -72,44 +69,25 @@ class ContentLibraryController extends Controller
             $reader,
         );
 
-        $listed = $products->getCollection()->pluck('slug');
-        $opened = [];
-        $focus = null;
-
-        // The rows the address says are open come with their content, so Back
-        // finds the list as it was left. One a notification points at that is not
-        // on this page is put at the top of it.
-        foreach (array_slice(array_filter(explode(',', $request->string('open')->toString())), 0, self::MOST_OPEN) as $slug) {
-            $product = $this->library->product($account, $slug, $reader);
-
-            if ($product === null) {
-                continue;
-            }
-
-            $opened[$slug] = $this->library->items($product, null, 1, $reader);
-
-            if ($request->filled('release') && ! $listed->contains($slug)) {
-                $focus = $this->row($product);
-            }
-        }
-
         return Inertia::render('content-library/index', [
             'products' => $products->through($this->row(...)),
-            'opened' => $opened === [] ? (object) [] : $opened,
-            'focus' => $focus,
             'new_count' => $this->library->newCount($account, $reader),
         ]);
     }
 
-    /** The address a Product's content had of its own (D90): now a row of the list, opened. */
-    public function show(Request $request, string $product): RedirectResponse
+    /** One Product's content, release by release. */
+    public function show(Request $request, string $product): Response
     {
-        abort_if($this->library->product($this->businessAccountFor($request), $product) === null, 404);
+        $reader = $this->reader($request);
+        $record = $this->library->product($this->businessAccountFor($request), $product, $reader) ?? abort(404);
 
-        return to_route('content-library.index', ['open' => $product, 'release' => 'latest']);
+        return Inertia::render('content-library/show', [
+            'product' => $this->row($record),
+            'contents' => $this->library->items($record, null, 1, $reader),
+        ]);
     }
 
-    /** A page of one Product's content, for a row opened in the list. */
+    /** More of one Product's content, or only one type of it. */
     public function items(Request $request, string $product): JsonResponse
     {
         return response()->json($this->library->items(
@@ -160,7 +138,7 @@ class ContentLibraryController extends Controller
         return $answer;
     }
 
-    /** Asks for a ZIP: everything, one kind, or the ones chosen. */
+    /** Asks for a ZIP: everything, one kind, one release, or the ones chosen. */
     public function archive(Request $request, RequestContentArchive $archives, string $product): JsonResponse
     {
         $record = $this->productFor($request, $product);
@@ -169,12 +147,13 @@ class ContentLibraryController extends Controller
             'group' => ['nullable', Rule::enum(ContentGroup::class)],
             'ids' => ['nullable', 'array', 'list', 'min:1', 'max:500'],
             'ids.*' => ['string'],
+            'release' => ['nullable', 'string'],
         ]);
 
         $group = isset($validated['group']) ? ContentGroup::from($validated['group']) : null;
 
         try {
-            $archive = $archives->handle($this->reader($request), $record, $this->library->downloadable($record, $group, $validated['ids'] ?? null), $group);
+            $archive = $archives->handle($this->reader($request), $record, $this->library->downloadable($record, $group, $validated['ids'] ?? null, $validated['release'] ?? null), $group);
         } catch (InvalidArgumentException $refused) {
             throw ValidationException::withMessages(['archive' => $refused->getMessage()]);
         }

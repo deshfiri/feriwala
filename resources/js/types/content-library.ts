@@ -55,9 +55,22 @@ export type ContentPreview = {
     filename: string | null;
 };
 
+/** A release as a Partner reads it. */
+export type ContentReleaseInfo = {
+    /** Counted for the product, in the order they went out. */
+    number: number;
+    /** What staff called it before titles were gone. */
+    title: string | null;
+    at: string;
+    contents: string;
+    latest: boolean;
+};
+
 /** A page of one product's content. */
-export type ContentPage<TRow = ContentRow> = {
+export type ContentPage<TRow = ContentRow, TRelease = ContentReleaseInfo> = {
     data: TRow[];
+    /** The releases those rows are of, by id. */
+    releases: Record<string, TRelease>;
     counts: ContentCounts;
     total: number;
     next: number | null;
@@ -94,7 +107,10 @@ export type AdminContentRow = ContentRow & {
     scheduled_at: string | null;
 };
 
-export type AdminContentPage = ContentPage<AdminContentRow> & { bytes: number };
+export type AdminContentPage = ContentPage<
+    AdminContentRow,
+    AdminReleaseInfo
+> & { bytes: number };
 
 export type AdminContentProduct = {
     id: string;
@@ -107,13 +123,11 @@ export type AdminContentProduct = {
     latest_at: string | null;
 };
 
-export type ContentReleaseRow = {
+/** A release as staff see it: a number only once it has been out. */
+export type AdminReleaseInfo = Omit<ContentReleaseInfo, 'number'> & {
     id: string;
+    number: number | null;
     status: ContentStatus;
-    title: string | null;
-    contents: string;
-    items: number;
-    at: string;
     by: string | null;
     notes: string | null;
     internal_notes: string | null;

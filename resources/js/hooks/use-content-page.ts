@@ -1,64 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { askServer } from '@/lib/content-library';
 import type { ContentPage, ContentRow } from '@/types/content-library';
 
-/** What was shown last, so stepping back to a list finds its rows as tall as they were. */
-const seen = new Map<string, ContentPage<ContentRow>>();
-
-/** Something changed on the server: what is remembered is no longer so. */
-export function forgetContentPages(): void {
-    seen.clear();
-}
-
 /**
- * One product's content, a page at a time. Asked for when its row is opened, and
- * not before; `total` is what the row says there is, so what is remembered is
- * only used while it is still all there is.
+ * One product's content, a page at a time. The first page comes with the screen;
+ * another type, or more, is asked for in place.
  */
-export function useContentPage<TRow extends ContentRow>({
+export function useContentPage<
+    TRow extends ContentRow,
+    TPage extends ContentPage<TRow, unknown>,
+>({
     url,
     initial,
-    total,
 }: {
     /** The address of a page, for a group and a page number. */
     url: (query: Record<string, string | number>) => string;
-    initial?: ContentPage<TRow>;
-    total: number;
+    initial: TPage;
 }) {
     const [group, setGroup] = useState('');
-    const key = url({ group });
-    const [page, setPage] = useState<ContentPage<TRow> | null>(() => {
-        const known = seen.get(key) as ContentPage<TRow> | undefined;
-
-        return known !== undefined && known.total === total
-            ? known
-            : (initial ?? null);
-    });
+    const [page, setPage] = useState(initial);
     const [failed, setFailed] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
-    const address = useRef(url);
+    // Only the last one asked for is shown.
     const wanted = useRef(0);
 
-    useEffect(() => {
-        address.current = url;
-    });
-
-    useEffect(() => {
-        if (page !== null) {
-            seen.set(key, page as ContentPage<ContentRow>);
-        }
-        // `key` belongs to the page shown, not the one being asked for.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [page]);
-
-    const load = useCallback(async (of: string) => {
+    const load = async (of: string) => {
         const turn = ++wanted.current;
         setFailed(false);
+        setLoading(true);
 
         try {
-            const answer = await askServer<ContentPage<TRow>>(
-                address.current({ group: of }),
-            );
+            const answer = await askServer<TPage>(url({ group: of }));
 
             if (turn === wanted.current) {
                 setPage(answer);
@@ -67,33 +40,23 @@ export function useContentPage<TRow extends ContentRow>({
             if (turn === wanted.current) {
                 setFailed(true);
             }
+        } finally {
+            if (turn === wanted.current) {
+                setLoading(false);
+            }
         }
-    }, []);
-
-    useEffect(() => {
-        if (page === null) {
-            void load('');
-        }
-        // Once, when the row opens.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
-
-    const choose = (next: string) => {
-        setGroup(next);
-        void load(next);
     };
 
     const more = async () => {
-        if (page?.next == null || loadingMore) {
+        if (page.next === null || loadingMore) {
             return;
         }
 
         const turn = wanted.current;
         setLoadingMore(true);
-        setFailed(false);
 
         try {
-            const answer = await askServer<ContentPage<TRow>>(
+            const answer = await askServer<TPage>(
                 url({ group, page: page.next }),
             );
 
@@ -101,6 +64,7 @@ export function useContentPage<TRow extends ContentRow>({
                 const have = new Set(page.data.map((row) => row.id));
                 setPage({
                     ...answer,
+                    releases: { ...page.releases, ...answer.releases },
                     data: [
                         ...page.data,
                         ...answer.data.filter((row) => !have.has(row.id)),
@@ -108,7 +72,7 @@ export function useContentPage<TRow extends ContentRow>({
                 });
             }
         } catch {
-            setFailed(true);
+            // The button is there to be pressed again.
         } finally {
             setLoadingMore(false);
         }
@@ -116,15 +80,12 @@ export function useContentPage<TRow extends ContentRow>({
 
     const change = useCallback(
         (id: string, values: Partial<TRow>) =>
-            setPage(
-                (now) =>
-                    now && {
-                        ...now,
-                        data: now.data.map((row) =>
-                            row.id === id ? { ...row, ...values } : row,
-                        ),
-                    },
-            ),
+            setPage((now) => ({
+                ...now,
+                data: now.data.map((row) =>
+                    row.id === id ? { ...row, ...values } : row,
+                ),
+            })),
         [],
     );
 
@@ -132,8 +93,12 @@ export function useContentPage<TRow extends ContentRow>({
         page,
         group,
         failed,
+        loading,
         loadingMore,
-        choose,
+        choose: (next: string) => {
+            setGroup(next);
+            void load(next);
+        },
         more,
         change,
         reload: () => load(group),

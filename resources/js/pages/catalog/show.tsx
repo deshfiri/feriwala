@@ -5,7 +5,6 @@ import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/Wholesal
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import BackLink from '@/components/back-link';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
-import PartnerCollection from '@/components/content-library/partner-collection';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
@@ -22,7 +21,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/catalog';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
-import { index as contentLibrary } from '@/routes/content-library';
+import { show as contentShow } from '@/routes/content-library';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { index as websiteProducts } from '@/routes/websites/products';
 import type {
@@ -320,25 +319,19 @@ export default function CatalogueProduct({
                 )}
 
                 {libraryCount > 0 && (
-                    <SectionCard
-                        title={t('content_library.title')}
-                        contentClassName="p-0"
-                        actions={
+                    <SectionCard title={t('content_library.title')}>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="text-sm">
+                                {t('content_library.partner.on_product', {
+                                    count: libraryCount,
+                                })}
+                            </p>
                             <Button variant="outline" size="sm" asChild>
-                                <Link
-                                    href={contentLibrary({
-                                        query: { open: product.slug },
-                                    })}
-                                >
+                                <Link href={contentShow(product.slug)}>
                                     {t('content_library.partner.open_library')}
                                 </Link>
                             </Button>
-                        }
-                    >
-                        <PartnerCollection
-                            slug={product.slug}
-                            total={libraryCount}
-                        />
+                        </div>
                     </SectionCard>
                 )}
 

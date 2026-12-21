@@ -197,7 +197,7 @@ class RecentNotifications
 
             // New content opens its Product in the Content Library, at that release.
             ContentReleased::EVENT => is_string($data['product'] ?? null)
-                ? route('content-library.index', ['open' => $data['product'], 'release' => $data['release'] ?? null])
+                ? route('content-library.show', ['product' => $data['product'], 'release' => $data['release'] ?? null])
                 : route('content-library.index'),
 
             // Straight to the stock in question, where it can be adjusted (§19).

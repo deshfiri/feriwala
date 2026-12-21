@@ -3,11 +3,10 @@ import ContentThumb from '@/components/content-library/content-thumb';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useTranslation } from '@/hooks/use-translation';
 import { dateLabel, formatBytes } from '@/lib/content-library';
-import { cn } from '@/lib/utils';
 import type { ContentRow } from '@/types/content-library';
 
 /**
- * One item of an opened product, the same line for staff and Partners: what it
+ * One item of a release, the same line for staff and Partners: what it
  * is, its format, size and date in the same columns, and at the end whatever
  * this side does with it. Pressing the picture or the name opens it.
  */
@@ -20,7 +19,6 @@ export function ContentItemRow({
     badge,
     note,
     status,
-    marked = false,
     children,
 }: {
     row: ContentRow;
@@ -36,8 +34,6 @@ export function ContentItemRow({
     note?: ReactNode;
     /** Where it stands, for the one line a phone has room for. */
     status?: string;
-    /** The release a notification pointed at. */
-    marked?: boolean;
     /** What is done with it, at the end of the line. */
     children: ReactNode;
 }) {
@@ -48,12 +44,7 @@ export function ContentItemRow({
     const under = note || (row.excerpt ?? row.label);
 
     return (
-        <li
-            className={cn(
-                'hover:bg-muted/30 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 transition-colors sm:min-h-14 sm:flex-nowrap sm:px-4',
-                marked && 'bg-primary/5',
-            )}
-        >
+        <li className="hover:bg-muted/30 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 transition-colors sm:min-h-14 sm:flex-nowrap sm:px-4">
             {onSelect && (
                 <Checkbox
                     checked={selected}

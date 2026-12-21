@@ -1,20 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    BarChart3,
-    History,
-    Library,
-    MoreHorizontal,
-    Plus,
-    Upload,
-} from 'lucide-react';
-import { useState } from 'react';
-import AdminCollection from '@/components/content-library/admin-collection';
+import { Library, Plus, Upload } from 'lucide-react';
+import { useEffect } from 'react';
 import { ProductRow } from '@/components/content-library/collection-parts';
 import LibraryToolbar from '@/components/content-library/library-toolbar';
-import {
-    DownloadStatistics,
-    ReleaseHistory,
-} from '@/components/content-library/product-sheets';
 import TablePagination from '@/components/data-table/table-pagination';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
@@ -22,37 +10,29 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { forgetContentPages } from '@/hooks/use-content-page';
-import { useOpenRows } from '@/hooks/use-open-rows';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { countsLine, whenLabel } from '@/lib/content-library';
+import {
+    countsLine,
+    takeLibraryChanged,
+    whenLabel,
+} from '@/lib/content-library';
 import { create } from '@/routes/admin/content-library';
+import { show } from '@/routes/admin/content-library/products';
 import type { Paginator } from '@/types';
 import type {
-    AdminContentPage,
     AdminContentProduct,
     ContentAbilities,
-    ContentTypes,
 } from '@/types/content-library';
 
 type Props = {
     products: Paginator<AdminContentProduct>;
-    /** The first page of each product the address says is open. */
-    opened: Record<string, AdminContentPage>;
     /** Pictures of before D92 nobody has said are posters or not. */
     to_review: number;
-    types: ContentTypes;
-    accepts: string[];
     can: ContentAbilities;
 };
 
+const CARRIED = ['status', 'review', 'from', 'to'];
 const NARROWING = ['group', 'status', 'review', 'from', 'to'];
 
 /** Figures from `xl` up; below it the line under the name says the same. */
@@ -61,31 +41,36 @@ const FIGURES =
 
 /**
  * The Content Library as staff manage it (D92): every product that has content on
- * one line, whatever stands in it, opened in place.
+ * one line, whatever stands in it. Each opens on a page of its own.
  */
 export default function ContentLibraryIndex({
     products,
-    opened,
     to_review: toReview,
-    types,
-    accepts,
     can,
 }: Props) {
     const { t, locale } = useTranslation();
-    const query = useTableQuery({ only: ['products', 'opened', 'to_review'] });
-    const [open, toggle] = useOpenRows();
-    const [history, setHistory] = useState<AdminContentProduct | null>(null);
-    const [numbers, setNumbers] = useState<AdminContentProduct | null>(null);
-    // An opened product asks for its content again when a filter changes, or when
-    // its releases were changed beside it.
-    const [turn, setTurn] = useState(0);
+    const query = useTableQuery({ only: ['products', 'to_review'] });
+
+    // Back from a product where something was changed: the figures are behind.
+    useEffect(() => {
+        if (takeLibraryChanged()) {
+            router.reload({ only: ['products', 'to_review'] });
+        }
+    }, []);
+
     const narrowing = NARROWING.map((key) => query.getFilter(key) ?? '').join(
         '|',
     );
     const narrowed = query.search !== '' || narrowing !== '||||';
 
-    const refresh = () =>
-        router.reload({ only: ['products', 'opened', 'to_review'] });
+    // What the list is narrowed to holds on the product's page too.
+    const carried = Object.fromEntries(
+        CARRIED.flatMap((key) => {
+            const value = query.getFilter(key);
+
+            return value === undefined ? [] : [[key, value]];
+        }),
+    );
 
     return (
         <>
@@ -177,7 +162,7 @@ export default function ContentLibraryIndex({
                             <span className="w-28 text-right">
                                 {t('content_library.columns.latest')}
                             </span>
-                            <span className="w-50" />
+                            <span className={can.publish ? 'w-41' : 'w-5'} />
                         </div>
                         <ul className="divide-y" data-test="content-products">
                             {products.data.map((product) => {
@@ -190,11 +175,12 @@ export default function ContentLibraryIndex({
                                 return (
                                     <ProductRow
                                         key={product.id}
+                                        href={show(product.id, {
+                                            query: carried,
+                                        })}
                                         name={product.name}
                                         bpc={product.bpc}
                                         image={product.image}
-                                        open={open.has(product.id)}
-                                        onToggle={() => toggle(product.id)}
                                         detail={countsLine(product.counts, t)}
                                         // The figures beside it say the same there.
                                         detailClassName="xl:hidden"
@@ -247,91 +233,33 @@ export default function ContentLibraryIndex({
                                             </span>
                                         }
                                         actions={
-                                            <>
-                                                {can.publish && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="xl:w-33"
-                                                        asChild
+                                            can.publish && (
+                                                <Button
+                                                    size="sm"
+                                                    variant="outline"
+                                                    className="xl:w-33"
+                                                    asChild
+                                                >
+                                                    <Link
+                                                        href={create({
+                                                            query: {
+                                                                product:
+                                                                    product.id,
+                                                            },
+                                                        })}
+                                                        aria-label={`${t('content_library.admin.add')}: ${product.name}`}
                                                     >
-                                                        <Link
-                                                            href={create({
-                                                                query: {
-                                                                    product:
-                                                                        product.id,
-                                                                },
-                                                            })}
-                                                            aria-label={`${t('content_library.admin.add')}: ${product.name}`}
-                                                        >
-                                                            <Plus aria-hidden="true" />
-                                                            <span className="max-sm:sr-only">
-                                                                {t(
-                                                                    'content_library.admin.add',
-                                                                )}
-                                                            </span>
-                                                        </Link>
-                                                    </Button>
-                                                )}
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger
-                                                        asChild
-                                                    >
-                                                        <Button
-                                                            size="icon"
-                                                            variant="ghost"
-                                                            className="size-8"
-                                                            aria-label={`${t('content_library.actions.more')}: ${product.name}`}
-                                                        >
-                                                            <MoreHorizontal />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end">
-                                                        <DropdownMenuItem
-                                                            onSelect={() =>
-                                                                setHistory(
-                                                                    product,
-                                                                )
-                                                            }
-                                                        >
-                                                            <History aria-hidden="true" />
+                                                        <Plus aria-hidden="true" />
+                                                        <span className="max-sm:sr-only">
                                                             {t(
-                                                                'content_library.admin.history',
+                                                                'content_library.admin.add',
                                                             )}
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onSelect={() =>
-                                                                setNumbers(
-                                                                    product,
-                                                                )
-                                                            }
-                                                        >
-                                                            <BarChart3 aria-hidden="true" />
-                                                            {t(
-                                                                'content_library.admin.statistics',
-                                                            )}
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                            </>
+                                                        </span>
+                                                    </Link>
+                                                </Button>
+                                            )
                                         }
-                                    >
-                                        <AdminCollection
-                                            key={`${narrowing}:${turn}`}
-                                            productId={product.id}
-                                            productName={product.name}
-                                            total={product.total}
-                                            initial={
-                                                turn === 0
-                                                    ? opened[product.id]
-                                                    : undefined
-                                            }
-                                            types={types}
-                                            accepts={accepts}
-                                            can={can}
-                                            onChanged={refresh}
-                                        />
-                                    </ProductRow>
+                                    />
                                 );
                             })}
                         </ul>
@@ -342,21 +270,6 @@ export default function ContentLibraryIndex({
                     </div>
                 )}
             </PageContainer>
-
-            <ReleaseHistory
-                product={history}
-                can={can}
-                onClose={() => setHistory(null)}
-                onChanged={() => {
-                    forgetContentPages();
-                    setTurn((now) => now + 1);
-                    refresh();
-                }}
-            />
-            <DownloadStatistics
-                product={numbers}
-                onClose={() => setNumbers(null)}
-            />
         </>
     );
 }
