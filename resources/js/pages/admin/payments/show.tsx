@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import PaymentManualSettlementController from '@/actions/App/Http/Controllers/Admin/PaymentManualSettlementController';
 import BackLink from '@/components/back-link';
@@ -16,7 +16,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/payments';
-import { confirm as confirmPassword } from '@/routes/password';
 import type { PaymentRow } from './index';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import PagedList from '@/components/paged-list';
@@ -42,7 +41,6 @@ type LogEntry = {
 
 type Manual = {
     available: boolean;
-    password_confirmed: boolean;
     can_override: boolean;
 };
 
@@ -212,20 +210,7 @@ export default function AdminPaymentShow({ payment, logs, manual }: Props) {
                     </dl>
                 </SectionCard>
 
-                {manual.available && !manual.password_confirmed && (
-                    <SectionCard
-                        title={t('payments.manual.title')}
-                        description={t('payments.manual.confirm_first')}
-                    >
-                        <Button size="sm" variant="outline" asChild>
-                            <Link href={confirmPassword()}>
-                                {t('payments.manual.confirm')}
-                            </Link>
-                        </Button>
-                    </SectionCard>
-                )}
-
-                {manual.available && manual.password_confirmed && (
+                {manual.available && (
                     <SectionCard
                         title={t('payments.manual.title')}
                         description={t('payments.manual.help')}

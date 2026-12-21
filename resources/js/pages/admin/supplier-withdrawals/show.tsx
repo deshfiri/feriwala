@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import SupplierWithdrawalController from '@/actions/App/Http/Controllers/Admin/SupplierWithdrawalController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -23,7 +23,6 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-withdrawals';
-import { confirm as confirmPassword } from '@/routes/password';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import type { ReasonContext } from '@/lib/reasons';
 
@@ -64,7 +63,6 @@ type Withdrawal = {
 type Props = {
     withdrawal: Withdrawal;
     can: { decide: boolean; reject: boolean; release_payment: boolean };
-    password_confirmed: boolean;
 };
 
 /**
@@ -77,7 +75,6 @@ type Props = {
 export default function AdminSupplierWithdrawalShow({
     withdrawal,
     can,
-    password_confirmed: passwordConfirmed,
 }: Props) {
     const { t, locale } = useTranslation();
     const [rejecting, setRejecting] = useState(false);
@@ -268,21 +265,12 @@ export default function AdminSupplierWithdrawalShow({
                             )}
 
                             {can.release_payment &&
-                                withdrawal.status === 'processing' &&
-                                (passwordConfirmed ? (
+                                withdrawal.status === 'processing' && (
                                     <MarkPaidForm
                                         withdrawalId={withdrawal.id}
                                         confirmDescription={confirmDescription}
                                     />
-                                ) : (
-                                    <Button variant="outline" asChild>
-                                        <Link href={confirmPassword()}>
-                                            {t(
-                                                'supplier.admin.withdrawals.confirm_password',
-                                            )}
-                                        </Link>
-                                    </Button>
-                                ))}
+                                )}
 
                             {can.reject &&
                                 withdrawal.status === 'processing' && (

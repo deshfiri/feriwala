@@ -653,8 +653,6 @@ describe('who may', function () {
         $this->flushSession();
         $this->actingAs($this->manager)->post(route('admin.refunds.record', $refund->public_id), ['how' => 'Sent by bKash to the customer.'])
             ->assertRedirect(route('password.confirm'));
-        $this->actingAs($this->manager)->get(route('admin.refunds.show', $refund->public_id))
-            ->assertInertia(fn (Assert $page) => $page->where('security.password_confirmed', false));
 
         refundScreenRecord($refund, ['how' => 'bKash'])->assertSessionHasErrors('how');
         expect($refund->refresh()->status)->toBe(RefundStatus::Approved);

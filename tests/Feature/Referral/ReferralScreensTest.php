@@ -119,21 +119,11 @@ describe('reversal by a person', function () {
             ->and(AuditLog::query()->where('action', 'referral.commission_reversed')->where('actor_id', $reverser->id)->exists())->toBeTrue();
     });
 
-    it('sends a person to confirm their password and back to the event, not to the endpoint', function () {
-        $reverser = referralScreensReverser();
-        $url = route('admin.referral-events.show', $this->event->public_id);
-
-        $this->actingAs($reverser)
-            ->get($url)
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('can_reverse', true)
-                ->where('password_confirmed', false))
-            ->assertSessionHas('url.intended', $url);
-
-        $this->actingAs($reverser)
-            ->withSession(['auth.password_confirmed_at' => time()])
-            ->get($url)
-            ->assertInertia(fn (Assert $page) => $page->where('password_confirmed', true));
+    it('offers the forms before the password is confirmed, and asks when one is sent', function () {
+        $this->actingAs(referralScreensReverser())
+            ->get(route('admin.referral-events.show', $this->event->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('can_reverse', true)->missing('password_confirmed'))
+            ->assertSessionMissing('url.intended');
     });
 
     it('refuses a reversal without the permission, without a second factor, or without a reason', function () {

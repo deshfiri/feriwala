@@ -158,7 +158,6 @@ return [
         'roles' => 'Roles',
         'reason' => 'Reason',
         'reason_help' => 'Recorded in the audit trail. Not shown to the person.',
-        'confirm_password' => 'Confirm your password',
         'submit' => 'Save',
         'first_role' => 'Roles saved. This is their first staff role, so they have been signed out and now sign in at :address.',
         'roles_updated' => 'Roles updated.',
@@ -197,7 +196,6 @@ return [
         'reject_reason' => 'Why are you rejecting it?',
         'withdraw_reason' => 'Why are you withdrawing it?',
         'approve_help' => 'Approving makes the change straight away. You will be asked for your password first.',
-        'confirm_password' => 'Confirm your password to approve',
         'change' => [
             'suspend' => 'Suspend your sign-in',
             'deactivate' => 'Permanently close your sign-in',

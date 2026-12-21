@@ -52,8 +52,6 @@ return [
     'manual' => [
         'title' => 'Mark as paid',
         'help' => 'Use this when the customer paid at the gateway but the payment still reads failed, cancelled or stuck here. The gateway is asked to confirm the transaction first. Everything the payment unlocks then happens exactly as if the gateway had confirmed it, and your name and reason are recorded.',
-        'confirm_first' => 'Marking a payment as paid needs your password again. Confirm it, and you will come back here.',
-        'confirm' => 'Confirm your password',
         'reference' => 'Gateway transaction ID',
         'reference_hint' => 'The provider\'s own transaction or validation ID, from the gateway dashboard or the customer\'s receipt.',
         'reason' => 'Why you are marking it paid',
