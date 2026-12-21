@@ -155,3 +155,35 @@ it('does not pace at all when set to 0', function () {
     Sleep::assertNeverSlept();
     expect($server->received)->toHaveCount(5);
 });
+
+it('waits 15 seconds for a mail server to answer, well under the queue worker\'s 60', function () {
+    foreach (['smtp', 'storefront'] as $mailer) {
+        config(["mail.mailers.{$mailer}" => [...config('mail.mailers.smtp'), 'host' => "{$mailer}.example.com"]]);
+        Mail::forgetMailers();
+
+        $smtp = (fn () => $this->transport)->call(Mail::mailer($mailer)->getSymfonyTransport());
+
+        expect($smtp->getStream()->getTimeout())->toBe(15.0);
+    }
+});
+
+/*
+ * A server that takes the connection and never says a word. With no limit of
+ * its own the send outlived the queue worker, which was stopped first: the
+ * failed job said only "has timed out", never that the mail server was silent
+ * (two sign-in emails, 2026-12-20).
+ */
+it('says the mail server timed out when it never answers', function () {
+    $silent = stream_socket_server('tcp://127.0.0.1:0');
+    $port = (int) substr(strrchr(stream_socket_get_name($silent, false), ':'), 1);
+
+    config(['mail.mailers.smtp' => [...config('mail.mailers.smtp'), 'scheme' => 'smtp', 'url' => null, 'host' => '127.0.0.1', 'port' => $port, 'timeout' => 1]]);
+    Mail::forgetMailers();
+
+    try {
+        expect(fn () => Mail::mailer('smtp')->getSymfonyTransport()->send(mailPacingEmail()))
+            ->toThrow(TransportException::class, 'timed out');
+    } finally {
+        fclose($silent);
+    }
+});
