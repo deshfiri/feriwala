@@ -24,6 +24,8 @@ class ContentReleased extends Notification
         public readonly string $productSlug,
         public readonly string $productName,
         public readonly array $counts,
+        /** Products it was released for beside this one. */
+        public readonly int $others = 0,
     ) {}
 
     /**
@@ -45,6 +47,7 @@ class ContentReleased extends Notification
             'product' => $this->productSlug,
             'product_name' => $this->productName,
             'counts' => $this->counts,
+            'others' => $this->others,
         ];
     }
 }

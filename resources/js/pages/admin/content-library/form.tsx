@@ -1,12 +1,18 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { CheckCircle2, ChevronDown, Eye, PenLine, Send } from 'lucide-react';
+import {
+    CheckCircle2,
+    ChevronDown,
+    Eye,
+    PenLine,
+    Send,
+    Plus,
+    X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import BlockEditor from '@/components/content-library/block-editor';
 import BlockView from '@/components/content-library/block-view';
-import ProductSelect, {
-    ProductLine,
-} from '@/components/content-library/product-select';
+import ProductPickerSheet from '@/components/content-library/product-picker-sheet';
 import FormField from '@/components/forms/form-field';
 import Textarea from '@/components/forms/textarea';
 import PageContainer from '@/components/page-container';
@@ -33,7 +39,12 @@ import { useTranslation } from '@/hooks/use-translation';
 import { formatBytes, namesFor } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
-import { create, index } from '@/routes/admin/content-library';
+import { ProductPhoto } from '@/pages/catalog/products';
+import {
+    create,
+    index,
+    products as findProducts,
+} from '@/routes/admin/content-library';
 import { store, update } from '@/routes/admin/content-library/releases';
 import type {
     ContentAbilities,
@@ -72,9 +83,15 @@ type Props = {
         notify_partners: boolean;
         items: SavedItem[];
     } | null;
-    product: UploadProduct | null;
+    /** Chosen already: a draft's own, or the one the form was opened from. */
+    products: UploadProduct[];
     /** What was just published or scheduled here. */
-    done: { status: string; items: number; scheduled_at: string | null } | null;
+    done: {
+        status: string;
+        items: number;
+        scheduled_at: string | null;
+        products: { id: string; name: string }[];
+    } | null;
     types: ContentTypes;
     limits: UploadLimits;
     timezone: string;
@@ -184,7 +201,7 @@ function clockAt(instant: string, timeZone: string): string {
  */
 export default function ContentLibraryForm(props: Props) {
     const { t } = useTranslation();
-    const { release, done, product } = props;
+    const { release, done } = props;
 
     return (
         <>
@@ -207,12 +224,8 @@ export default function ContentLibraryForm(props: Props) {
                         label: t('content_library.form.back'),
                     }}
                 />
-                {done !== null && product !== null ? (
-                    <Done
-                        done={done}
-                        product={product}
-                        timezone={props.timezone}
-                    />
+                {done !== null ? (
+                    <Done done={done} timezone={props.timezone} />
                 ) : (
                     <Editor {...props} />
                 )}
@@ -223,11 +236,9 @@ export default function ContentLibraryForm(props: Props) {
 
 function Done({
     done,
-    product,
     timezone,
 }: {
     done: NonNullable<Props['done']>;
-    product: UploadProduct;
     timezone: string;
 }) {
     const { t, locale } = useTranslation();
@@ -262,15 +273,33 @@ function Done({
                               ),
                           })}
                 </p>
-                <p className="text-muted-foreground text-sm">{product.name}</p>
+                <p className="text-muted-foreground max-w-xl text-sm">
+                    {done.products.map((product) => product.name).join(', ')}
+                </p>
                 <div className="flex flex-wrap justify-center gap-2">
                     <Button asChild>
-                        <Link href={index({ query: { open: product.id } })}>
+                        <Link
+                            href={index({
+                                query: {
+                                    open: done.products
+                                        .slice(0, 5)
+                                        .map((product) => product.id)
+                                        .join(','),
+                                },
+                            })}
+                        >
                             {t('content_library.form.view')}
                         </Link>
                     </Button>
                     <Button variant="outline" asChild>
-                        <Link href={create({ query: { product: product.id } })}>
+                        <Link
+                            href={create({
+                                query:
+                                    done.products.length === 1
+                                        ? { product: done.products[0].id }
+                                        : {},
+                            })}
+                        >
                             {t('content_library.form.upload_more')}
                         </Link>
                     </Button>
@@ -282,16 +311,16 @@ function Done({
 
 function Editor({
     release,
-    product: chosen,
+    products: chosen,
     types,
     limits,
     timezone,
     can,
 }: Props) {
     const { t } = useTranslation();
-    const confirm = useConfirm();
-    const [product, setProduct] = useState(chosen);
-    const [choosing, setChoosing] = useState(false);
+    const [products, setProducts] = useState(chosen);
+    const [searching, setSearching] = useState(false);
+    const product = products[0] ?? null;
     const [tab, setTab] = useState<'write' | 'preview'>('write');
     const [when, setWhen] = useState<'now' | 'schedule'>(
         release?.status === 'scheduled' ? 'schedule' : 'now',
@@ -315,9 +344,15 @@ function Editor({
             failedMessage: t('content_library.form.upload_failed'),
         });
 
-    const last = product?.last;
+    // Each product counts for itself: with several, a number would be true of one.
+    const last = products.length > 1 ? null : product?.last;
     const names = useMemo(
-        () => namesFor(entries.map(typeOf), last ?? {}, t),
+        () =>
+            last === null
+                ? entries.map((entry) =>
+                      t(`content_library.types.${typeOf(entry)}`),
+                  )
+                : namesFor(entries.map(typeOf), last ?? {}, t),
         // `t` is new on every render and says the same.
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [entries, last],
@@ -396,7 +431,7 @@ function Editor({
             onFinish: () => setSaving(null),
         };
         const data = {
-            product_id: product.id,
+            product_ids: products.map((one) => one.id),
             action: then,
             scheduled_at: then === 'schedule' ? at : null,
             notes,
@@ -438,26 +473,6 @@ function Editor({
         );
     };
 
-    const choose = async (next: UploadProduct) => {
-        if (
-            product !== null &&
-            next.id !== product.id &&
-            entries.length > 0 &&
-            !(await confirm({
-                description: t('content_library.form.change_confirm', {
-                    count: entries.length,
-                }),
-                confirmLabel: t('content_library.form.change_confirm_label'),
-                destructive: false,
-            }))
-        ) {
-            return;
-        }
-
-        setProduct(next);
-        setChoosing(false);
-    };
-
     const count = entries.length;
     const preview = tab === 'preview' ? toPreview(entries) : [];
     const kinds = {
@@ -472,24 +487,73 @@ function Editor({
 
     return (
         <>
-            <SectionCard title={t('content_library.form.select_product')}>
-                {product === null || choosing ? (
-                    <ProductSelect
-                        onSelect={(next) => void choose(next)}
-                        onCancel={() => setChoosing(false)}
-                        autoFocus={choosing}
-                    />
+            <SectionCard
+                title={t('content_library.form.products')}
+                actions={
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setSearching(true)}
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        {t(
+                            release === null
+                                ? 'content_library.form.select_products'
+                                : 'content_library.form.change_product',
+                        )}
+                    </Button>
+                }
+            >
+                {products.length === 0 ? (
+                    <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
+                        {t('content_library.form.no_products')}
+                    </p>
                 ) : (
-                    <div className="flex flex-wrap items-center gap-3">
-                        <ProductLine product={product} />
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setChoosing(true)}
-                        >
-                            {t('content_library.form.change_product')}
-                        </Button>
-                    </div>
+                    <ul className="divide-border divide-y rounded-lg border">
+                        {products.map((product) => (
+                            <li
+                                key={product.id}
+                                className="flex items-center gap-3 px-3 py-2"
+                            >
+                                <span className="bg-muted size-11 shrink-0 overflow-hidden rounded-lg border">
+                                    <ProductPhoto
+                                        url={product.image_url}
+                                        compact
+                                        label=""
+                                    />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="line-clamp-2 text-sm leading-5 font-medium">
+                                        {product.name}
+                                    </span>
+                                    <span className="text-muted-foreground block font-mono text-xs leading-5">
+                                        {product.bpc}
+                                    </span>
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-8"
+                                    onClick={() =>
+                                        setProducts(
+                                            products.filter(
+                                                (candidate) =>
+                                                    candidate.id !== product.id,
+                                            ),
+                                        )
+                                    }
+                                    aria-label={t(
+                                        'content_library.form.remove_product',
+                                        { name: product.name },
+                                    )}
+                                >
+                                    <X className="size-4" />
+                                </Button>
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </SectionCard>
 
@@ -570,8 +634,10 @@ function Editor({
                         />
                     ) : (
                         <div className="space-y-4 rounded-lg border p-4">
-                            {product !== null && (
-                                <p className="font-medium">{product.name}</p>
+                            {products.length > 0 && (
+                                <p className="font-medium">
+                                    {products.map((one) => one.name).join(', ')}
+                                </p>
                             )}
                             {preview.length === 0 ? (
                                 <p className="text-muted-foreground text-sm">
@@ -681,6 +747,13 @@ function Editor({
             </SectionCard>
 
             <div className="bg-background/95 sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 backdrop-blur sm:bottom-4 sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+                {products.length > 1 && (
+                    <p className="text-muted-foreground min-w-0 flex-1 text-sm max-sm:basis-full">
+                        {t('content_library.form.goes_to', {
+                            count: products.length,
+                        })}
+                    </p>
+                )}
                 <Button variant="ghost" asChild className="max-sm:flex-1">
                     <Link href={index()}>
                         {t('content_library.form.cancel')}
@@ -722,6 +795,17 @@ function Editor({
                     )}
                 </Button>
             </div>
+
+            <ProductPickerSheet
+                open={searching}
+                onOpenChange={setSearching}
+                selected={products}
+                // What the panel hands back is what this address answered.
+                onChange={(next) => setProducts(next as UploadProduct[])}
+                searchUrl={findProducts.url()}
+                // A draft is one product's already.
+                single={release !== null}
+            />
         </>
     );
 }

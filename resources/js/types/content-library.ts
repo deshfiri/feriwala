@@ -1,3 +1,5 @@
+import type { ProductLinkSummary } from '@/types';
+
 /**
  * Content Library shapes (D92): a product has releases, a release has items, and
  * an item is one file, one text or one link. Everything is data, never HTML.
@@ -128,14 +130,8 @@ export type ContentAbilities = {
 /** The types an item can be, by what it is. */
 export type ContentTypes = Record<ContentKind, string[]>;
 
-/** A product as the upload form shows it. */
-export type UploadProduct = {
-    id: string;
-    name: string;
-    bpc: string;
-    image: string | null;
-    existing: number;
-    /** The last number given for each type. */
+/** A product as the picker lists it, with the last number given for each type. */
+export type UploadProduct = ProductLinkSummary & {
     last: Record<string, number>;
 };
 

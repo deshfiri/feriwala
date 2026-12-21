@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Catalog\Models\Product;
 use App\Domain\ContentLibrary\Actions\ChangeContentRelease;
 use App\Domain\ContentLibrary\Actions\PublishContentRelease;
 use App\Domain\ContentLibrary\Actions\SaveContentRelease;
@@ -60,18 +61,25 @@ class ContentReleaseController extends Controller
     protected function persist(SaveContentReleaseRequest $request, ?ContentRelease $release): RedirectResponse
     {
         $validated = $request->validated();
-        $product = $this->product($validated['product_id']);
+        // In the order they were chosen.
+        $products = Product::query()->whereIn('public_id', $validated['product_ids'])->get()
+            ->sortBy(fn (Product $product) => array_search($product->public_id, $validated['product_ids'], true))
+            ->values()
+            ->toBase();
 
-        $saved = $this->orSayWhy('items', fn () => $this->save->handle(
-            $this->actor($request), $release, $product, $validated['action'], $validated['items'], $request->settings(),
-        ));
+        $saved = $this->orSayWhy('items', fn () => $release === null
+            ? $this->save->forProducts($this->actor($request), $products, $validated['action'], $validated['items'], $request->settings())
+            : collect([$this->save->handle($this->actor($request), $release, $products->firstOrFail(), $validated['action'], $validated['items'], $request->settings())]));
+        $first = $saved->firstOrFail();
 
         if ($validated['action'] === SaveContentRelease::DRAFT) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('content_library.said.draft_saved')]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('content_library.said.draft_saved', $saved->count())]);
 
-            return to_route('admin.content-library.releases.edit', $saved->public_id);
+            return $saved->count() === 1
+                ? to_route('admin.content-library.releases.edit', $first->public_id)
+                : to_route('admin.content-library.index', ['status' => 'draft']);
         }
 
-        return to_route('admin.content-library.create', ['product' => $product->public_id, 'done' => $saved->public_id]);
+        return to_route('admin.content-library.create', ['done' => $first->public_id]);
     }
 }

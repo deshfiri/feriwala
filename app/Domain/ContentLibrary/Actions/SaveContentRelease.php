@@ -20,7 +20,9 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Ramsey\Uuid\Uuid;
 
 /**
  * Puts a release together from the upload form (D92): saved as a draft, set to go
@@ -48,12 +50,13 @@ class SaveContentRelease
     /**
      * @param  'draft'|'schedule'|'publish'  $then
      * @param  list<array<string, mixed>>  $items  in the order they are to be shown
-     * @param  array{scheduled_at?: CarbonImmutable|null, notes?: string|null, internal_notes?: string|null, notify_partners?: bool, request_key?: string|null}  $settings
+     * @param  array{scheduled_at?: CarbonImmutable|null, notes?: string|null, internal_notes?: string|null, notify_partners?: bool, request_key?: string|null, batch?: string|null}  $settings
+     * @param  list<int>  $together  releases saved in the same press, which hold the same files
      *
      * @throws AuthorizationException
      * @throws InvalidArgumentException
      */
-    public function handle(User $actor, ?ContentRelease $release, Product $product, string $then, array $items, array $settings = []): ContentRelease
+    public function handle(User $actor, ?ContentRelease $release, Product $product, string $then, array $items, array $settings = [], array $together = []): ContentRelease
     {
         ContentLibraryPolicy::authorize(
             ContentLibraryPolicy::canPublish($actor) || ($release !== null && $then === self::DRAFT && ContentLibraryPolicy::canEdit($actor)),
@@ -78,11 +81,11 @@ class SaveContentRelease
         }
 
         try {
-            return $this->database->transaction(function () use ($actor, $release, $product, $then, $items, $settings, $key, $scheduledAt): ContentRelease {
+            return $this->database->transaction(function () use ($actor, $release, $product, $then, $items, $settings, $key, $scheduledAt, $together): ContentRelease {
                 $status = $then === self::SCHEDULE ? ContentStatus::Scheduled : ContentStatus::Draft;
 
                 if ($release === null) {
-                    $release = new ContentRelease(['request_key' => $key, 'created_by' => $actor->id, 'status' => $status]);
+                    $release = new ContentRelease(['request_key' => $key, 'batch' => $settings['batch'] ?? null, 'created_by' => $actor->id, 'status' => $status]);
                 } else {
                     /** @var ContentRelease $release */
                     $release = ContentRelease::query()->lockForUpdate()->findOrFail($release->id);
@@ -105,7 +108,7 @@ class SaveContentRelease
                     'updated_by' => $actor->id,
                 ])->save();
 
-                $this->putItems($actor, $release, $items, $status);
+                $this->putItems($actor, $release, $items, $status, $together);
 
                 if ($then === self::PUBLISH) {
                     return $this->publish->handle($actor, $release);
@@ -130,6 +133,40 @@ class SaveContentRelease
         }
     }
 
+    /**
+     * The same content for several Products in one press: a release for each,
+     * with its own numbers, all of them or none.
+     *
+     * @param  Collection<int, Product>  $products
+     * @param  'draft'|'schedule'|'publish'  $then
+     * @param  list<array<string, mixed>>  $items
+     * @param  array{scheduled_at?: CarbonImmutable|null, notes?: string|null, internal_notes?: string|null, notify_partners?: bool, request_key?: string|null}  $settings
+     * @return Collection<int, ContentRelease>
+     *
+     * @throws AuthorizationException
+     * @throws InvalidArgumentException
+     */
+    public function forProducts(User $actor, Collection $products, string $then, array $items, array $settings = []): Collection
+    {
+        $key = $settings['request_key'] ?? null;
+        $batch = $products->count() > 1 ? ($key ?? (string) Str::uuid()) : null;
+
+        return $this->database->transaction(function () use ($actor, $products, $then, $items, $settings, $key, $batch): Collection {
+            $releases = collect();
+
+            foreach ($products as $product) {
+                $releases->push($this->handle($actor, null, $product, $then, $items, [
+                    ...$settings,
+                    'batch' => $batch,
+                    // Its own for each Product, and the same when the press is sent again.
+                    'request_key' => $key === null ? null : Uuid::uuid5(Uuid::NAMESPACE_URL, "banij:content:{$key}:{$product->public_id}")->toString(),
+                ], array_values($releases->map(fn (ContentRelease $release) => $release->id)->all())));
+            }
+
+            return $releases;
+        });
+    }
+
     protected function madeBy(User $actor, string $key): ?ContentRelease
     {
         return ContentRelease::query()->where('request_key', $key)->where('created_by', $actor->id)->first();
@@ -137,11 +174,12 @@ class SaveContentRelease
 
     /**
      * @param  list<array<string, mixed>>  $items
+     * @param  list<int>  $together
      */
-    protected function putItems(User $actor, ContentRelease $release, array $items, ContentStatus $status): void
+    protected function putItems(User $actor, ContentRelease $release, array $items, ContentStatus $status, array $together): void
     {
         $kept = $release->items()->with('file')->get()->keyBy('public_id');
-        $files = $this->files($items, $release);
+        $files = $this->files($items, $release, $together);
         $stays = [];
 
         foreach ($items as $place => $given) {
@@ -173,9 +211,10 @@ class SaveContentRelease
      * The uploads the items name, by their public id.
      *
      * @param  list<array<string, mixed>>  $items
+     * @param  list<int>  $together
      * @return Collection<string, StoredFile>
      */
-    protected function files(array $items, ContentRelease $release): Collection
+    protected function files(array $items, ContentRelease $release, array $together): Collection
     {
         $named = array_values(array_filter(array_map(fn (array $item) => (string) ($item['file_id'] ?? ''), $items)));
 
@@ -190,9 +229,12 @@ class SaveContentRelease
             ->lockForUpdate()
             ->get();
 
+        // One it holds already may be shared with the releases it was saved with.
+        $own = $release->items()->whereNotNull('stored_file_id')->pluck('stored_file_id');
+
         $taken = ContentItem::withTrashed()
-            ->whereIn('stored_file_id', $files->pluck('id'))
-            ->where('content_release_id', '!=', $release->id)
+            ->whereIn('stored_file_id', $files->pluck('id')->diff($own))
+            ->whereNotIn('content_release_id', [$release->id, ...$together])
             ->exists();
 
         if ($files->count() !== count($named) || $taken) {

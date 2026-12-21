@@ -59,7 +59,7 @@ function contentFileItem(string $type = 'product_video', string $mime = 'video/m
 /** @param list<array<string, mixed>> $items */
 function contentRelease(array $items, array $overrides = []): array
 {
-    return ['product_id' => test()->product->public_id, 'action' => 'publish', 'items' => $items, ...$overrides];
+    return ['product_ids' => [test()->product->public_id], 'action' => 'publish', 'items' => $items, ...$overrides];
 }
 
 /** @return list<string> */
@@ -88,7 +88,7 @@ describe('publishing', function () {
         $post = fn (array $items, array $more = []) => $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease($items, $more))->assertSessionHasNoErrors();
 
         $post([contentFileItem(), contentFileItem(), contentFileItem()]);
-        $post([contentFileItem()], ['product_id' => $this->other->public_id]);
+        $post([contentFileItem()], ['product_ids' => [$this->other->public_id]]);
         $post([contentFileItem(), contentFileItem('promotional_video')]);
 
         expect(contentNames($this->product))->toBe(['Product Video 01', 'Product Video 02', 'Product Video 03', 'Product Video 04', 'Promotional Video 01'])
@@ -120,7 +120,7 @@ describe('publishing', function () {
 
         expect(ContentRelease::query()->count())->toBe(0);
     })->with([
-        'no product' => [fn () => contentRelease([contentFileItem()], ['product_id' => null]), 'product_id'],
+        'no product' => [fn () => contentRelease([contentFileItem()], ['product_ids' => []]), 'product_ids'],
         'nothing in it' => [fn () => contentRelease([]), 'items'],
         'a script for a link' => [fn () => contentRelease([['type' => 'external_link', 'url' => 'javascript:alert(1)']]), 'items'],
         'a video called a poster' => [fn () => contentRelease([contentFileItem('product_poster')]), 'items'],
@@ -133,6 +133,50 @@ describe('publishing', function () {
 
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([$item]))->assertSessionHasNoErrors();
         $this->post(route('admin.content-library.releases.store'), contentRelease([$item]))->assertSessionHasErrors('items');
+    });
+});
+
+describe('several products at once', function () {
+    beforeEach(fn () => $this->both = ['product_ids' => [$this->product->public_id, $this->other->public_id]]);
+
+    it('gives each its own release and its own numbers, of the same files, once a press', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]));
+        $payload = contentRelease([contentFileItem(), ['type' => 'ad_copy', 'body' => 'Buy']], [...$this->both, 'request_key' => (string) Str::uuid()]);
+
+        $this->post(route('admin.content-library.releases.store'), $payload)->assertSessionHasNoErrors();
+        $this->post(route('admin.content-library.releases.store'), $payload)->assertSessionHasNoErrors();
+
+        expect(contentNames($this->product))->toBe(['Ad Copy 01', 'Product Video 01', 'Product Video 02'])
+            ->and(contentNames($this->other))->toBe(['Ad Copy 01', 'Product Video 01'])
+            ->and(StoredFile::query()->count())->toBe(2);
+    });
+
+    it('saves none when one of them cannot be', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], ['product_ids' => [$this->product->public_id, 'gone']]))
+            ->assertSessionHasErrors();
+
+        expect(ContentRelease::query()->count())->toBe(0);
+    });
+
+    it('keeps a draft for each, changed and published on its own', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], [...$this->both, 'action' => 'draft']))->assertSessionHasNoErrors();
+        [$first, $second] = ContentRelease::query()->orderBy('id')->get()->all();
+        $item = $first->items->sole();
+
+        $this->patch(route('admin.content-library.releases.update', $first->public_id), contentRelease([
+            ['id' => $item->public_id, 'type' => 'promotional_video', 'file_id' => $item->file->public_id],
+        ]))->assertSessionHasNoErrors();
+
+        expect(contentNames($this->product))->toBe(['Promotional Video 01'])
+            ->and($second->refresh()->status)->toBe(ContentStatus::Draft);
+    });
+
+    it('tells an owner once, and how many more products there are', function () {
+        $owner = websiteTestAccount(1, true, [PackageFeature::DropshippingEnabled->value => '1'])->owner;
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], $this->both));
+
+        expect($owner->notifications()->count())->toBe(1)
+            ->and(app(RecentNotifications::class)->forUser($owner)[0]->description)->toBe('1 video has been released for Mini Sewing Machine and 1 more product.');
     });
 });
 
@@ -323,7 +367,7 @@ describe('the list', function () {
     it('has each product once, with what is in it, and finds and narrows', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem('product_poster', 'image/png')]));
         $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], ['action' => 'draft']));
-        $this->post(route('admin.content-library.releases.store'), contentRelease([['type' => 'ad_copy', 'body' => 'Warm']], ['product_id' => $this->other->public_id]));
+        $this->post(route('admin.content-library.releases.store'), contentRelease([['type' => 'ad_copy', 'body' => 'Warm']], ['product_ids' => [$this->other->public_id]]));
 
         $this->get(route('admin.content-library.index', ['open' => $this->product->public_id]))->assertInertia(fn (Assert $page) => $page
             ->component('admin/content-library/index')
@@ -344,11 +388,12 @@ describe('the list', function () {
         $this->getJson(route('admin.content-library.products.statistics', $this->product->public_id))->assertOk()->assertJsonCount(2, 'items');
     });
 
-    it('finds products to upload for, with the last number of each type', function () {
+    it('lists every product for the side panel, with the last number of each type', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()]));
 
+        $this->getJson(route('admin.content-library.products'))->assertJsonCount(2, 'data')->assertJsonPath('has_more', false);
         $this->getJson(route('admin.content-library.products', ['q' => 'sewing']))
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.existing', 2)->assertJsonPath('data.0.last.product_video', 2);
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.bpc', 'BPC-SEW')->assertJsonPath('data.0.last.product_video', 2);
     });
 });
 

@@ -10,7 +10,7 @@ use App\Domain\ContentLibrary\Enums\ContentStatus;
 use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Support\ContentCounts;
-use App\Domain\ContentLibrary\Support\ContentNumbers;
+use App\Domain\Sourcing\Queries\ProductLinkSummaries;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -28,11 +28,8 @@ class AdminContentLibrary
 {
     public const ITEMS_PER_PAGE = 50;
 
-    public const PRODUCTS_FOUND = 20;
-
     public function __construct(
         protected ContentPresenter $presenter,
-        protected ContentNumbers $numbers,
     ) {}
 
     /**
@@ -81,34 +78,24 @@ class AdminContentLibrary
     }
 
     /**
-     * Products to put content on, found by any part of their name or BPC, each
-     * with how much it has already.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function find(string $search): array
-    {
-        $products = Product::query()
-            ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)])
-            ->tap(fn (Builder $query) => $this->search($query, $search))
-            ->orderByRaw('lower(name)')->orderBy('id')
-            ->limit(self::PRODUCTS_FOUND)
-            ->get();
-
-        return $this->chosen($products);
-    }
-
-    /**
-     * A Product as the upload form shows it, with the last number given for each
+     * Products as the picker lists them, each with the last number given for each
      * type, so what is about to be published can be called by its name.
      *
-     * @return array<string, mixed>
+     * @param  list<array<string, mixed>>  $summaries  as {@see ProductLinkSummaries} describes them
+     * @return list<array<string, mixed>>
      */
-    public function forForm(Product $product): array
+    public function withNumbers(array $summaries): array
     {
-        $product->load(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)]);
+        $last = DB::table('content_sequences')
+            ->join('products', 'products.id', '=', 'content_sequences.product_id')
+            ->whereIn('products.public_id', array_column($summaries, 'id'))
+            ->get(['products.public_id', 'content_sequences.type', 'content_sequences.last_serial'])
+            ->groupBy('public_id');
 
-        return $this->chosen(collect([$product]))[0];
+        return array_map(fn (array $summary) => [
+            ...$summary,
+            'last' => (object) ($last[$summary['id']] ?? collect())->pluck('last_serial', 'type')->all(),
+        ], $summaries);
     }
 
     /**
@@ -252,24 +239,6 @@ class AdminContentLibrary
             'bpc' => $product->sku,
             'image' => $this->presenter->picture($product),
         ];
-    }
-
-    /**
-     * @param  Collection<int, Product>  $products
-     * @return list<array<string, mixed>>
-     */
-    protected function chosen(Collection $products): array
-    {
-        $totals = $this->all()
-            ->whereIn('product_id', $products->pluck('id'))
-            ->selectRaw('product_id, count(*) as items')->groupBy('product_id')
-            ->pluck('items', 'product_id');
-
-        return array_values($products->map(fn (Product $product) => [
-            ...$this->summary($product),
-            'existing' => (int) ($totals[$product->id] ?? 0),
-            'last' => (object) $this->numbers->last($product->id),
-        ])->all());
     }
 
     /**

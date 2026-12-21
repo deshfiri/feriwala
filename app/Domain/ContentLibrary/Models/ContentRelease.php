@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $internal_notes
  * @property bool $notify_partners
  * @property string|null $request_key
+ * @property string|null $batch
  * @property CarbonImmutable|null $scheduled_at
  * @property CarbonImmutable|null $published_at
  * @property CarbonImmutable|null $notified_at

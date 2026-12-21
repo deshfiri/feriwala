@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'and_more_products' => '{1} :product and :count more product|[2,*] :product and :count more products',
     'title' => 'Content Library',
     'description' => 'Manage product videos, posters, images and marketing content.',
     'and' => 'and',
@@ -152,13 +153,6 @@ return [
         'title' => 'Upload content',
         'edit_title' => 'Edit release',
         'back' => 'Back to library',
-        'select_product' => 'Select product',
-        'search' => 'Search by product name or BPC',
-        'searching' => 'Searching…',
-        'change_product' => 'Change product',
-        'no_product_found' => 'No product found.',
-        'change_confirm' => '{1} Move the file you added to another product?|[2,*] Move the :count items you added to another product?',
-        'change_confirm_label' => 'Change product',
         'add_text' => 'Add text',
         'add_link' => 'Add link',
         'content' => 'Content',
@@ -197,7 +191,6 @@ return [
         'save_draft' => 'Save draft',
         'publish' => '{0} Publish|{1} Publish :count item|[2,*] Publish :count items',
         'schedule_items' => '{0} Schedule|{1} Schedule :count item|[2,*] Schedule :count items',
-        'need_product' => 'Select a product.',
         'need_content' => 'Add at least one file, text or link.',
         'need_uploads' => 'Wait for the uploads to finish.',
         'need_failed' => 'Retry or remove the files that failed.',
@@ -209,6 +202,13 @@ return [
         'view' => 'View content',
         'upload_more' => 'Upload more',
         'need_blocks' => 'Finish or remove the empty blocks.',
+        'products' => 'Products',
+        'select_products' => 'Select products',
+        'change_product' => 'Select product',
+        'no_products' => 'No products chosen yet. Select at least one.',
+        'remove_product' => 'Remove :name',
+        'goes_to' => '{1} Goes out to :count product.|[2,*] Goes out to :count products.',
+        'need_product' => 'Select a product.',
     ],
     'partner' => [
         'description' => 'Find and download available marketing content for your products.',
@@ -245,7 +245,7 @@ return [
     ],
     'said' => [
         'published' => '{1} :count content item published.|[2,*] :count content items published.',
-        'draft_saved' => 'Draft saved.',
+        'draft_saved' => '{1} Draft saved.|[2,*] A draft was saved for each of the :count products.',
         'release_unpublished' => 'The release was taken down.',
         'release_deleted' => 'The release was deleted.',
         'type' => '{0} Nothing to change.|{1} Type changed.|[2,*] Type changed for :count items.',

@@ -46,14 +46,22 @@ import ContentLibraryForm from './form';
 
 const props = {
     release: null,
-    product: {
-        id: 'p1',
-        name: 'Mini Sewing Machine',
-        bpc: 'BPC-1',
-        image: null,
-        existing: 3,
-        last: { product_image: 3 },
-    },
+    products: [
+        {
+            id: 'p1',
+            name: 'Mini Sewing Machine',
+            bpc: 'BPC-1',
+            sku: 'BPC-1',
+            barcode: null,
+            status: 'active',
+            image_url: null,
+            variant_count: 0,
+            variant_labels: [],
+            supplier_sources: 0,
+            warehouse_sources: 0,
+            last: { product_image: 3 },
+        },
+    ],
     done: null,
     types: {
         video: ['product_video', 'promotional_video', 'other'],
@@ -133,6 +141,29 @@ describe('the content form', () => {
         ]);
     });
 
+    it('names blocks without a number when several products are chosen', () => {
+        render(
+            <ContentLibraryForm
+                {...props}
+                products={[
+                    props.products[0],
+                    { ...props.products[0], id: 'p2', name: 'Room Heater' },
+                ]}
+            />,
+        );
+        add('image');
+
+        // Each product counts for itself.
+        expect(names()).toEqual(['content_library.types.product_image']);
+
+        fireEvent.click(
+            screen.getAllByRole('button', {
+                name: 'content_library.form.remove_product',
+            })[1],
+        );
+        expect(names()).toEqual(['content_library.types.product_image 04']);
+    });
+
     it('makes a block of each picture chosen at once, all for what the first is for', async () => {
         render(<ContentLibraryForm {...props} />);
         add('image');
@@ -189,7 +220,7 @@ describe('the content form', () => {
         fireEvent.click(publish());
 
         const [, sent] = post.mock.calls[0];
-        expect(sent).toMatchObject({ product_id: 'p1', action: 'publish' });
+        expect(sent).toMatchObject({ product_ids: ['p1'], action: 'publish' });
         expect(sent).not.toHaveProperty('title');
         expect(sent.items).toEqual([
             expect.objectContaining({
