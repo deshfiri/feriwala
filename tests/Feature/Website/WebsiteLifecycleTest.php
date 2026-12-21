@@ -7,6 +7,7 @@ use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
 use App\Domain\Wallet\WalletService;
 use App\Domain\Website\Actions\SweepWebsiteLifecycle;
+use App\Domain\Website\Enums\WebsiteChargeStatus;
 use App\Domain\Website\Enums\WebsiteServiceStatus;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
@@ -286,9 +287,53 @@ describe('the platform moving a website by hand', function () {
         $this->actingAs($staff)
             ->from(route('admin.websites.show', $website->public_id))
             ->post(route('admin.websites.status.store', $website->public_id), [
-                'status' => WebsiteStatus::Active->value,
-                'reason' => 'Trying to skip the build entirely.',
+                'status' => WebsiteStatus::Maintenance->value,
+                'reason' => 'Nothing is built yet to be under maintenance.',
             ])
+            ->assertSessionHasErrors('status');
+
+        expect($website->refresh()->status)->toBe(WebsiteStatus::SetupPending);
+    });
+
+    it('lets staff take a website still being set up live, through In development, telling the partner once (2026-12-21)', function (WebsiteStatus $from) {
+        $account = websiteTestAccount();
+        $website = Website::factory()->forAccount($account)->create(['status' => $from]);
+        $charge = WebsiteCharge::factory()->create(['website_id' => $website->id]);
+        $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+
+        $offered = collect($this->actingAs($staff)
+            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
+            ->viewData('page')['props']['transitions'])->pluck('value')->all();
+
+        expect($offered)->toContain(WebsiteStatus::Active->value);
+
+        $this->actingAs($staff)
+            ->post(route('admin.websites.status.store', $website->public_id), [
+                'status' => WebsiteStatus::Active->value,
+                'reason' => 'Store is built and checked; going live.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $website->refresh();
+
+        expect($website->status)->toBe(WebsiteStatus::Active)
+            ->and($website->activated_at)->not->toBeNull()
+            ->and($website->statusHistory()->get()->map(fn ($change) => $change->new_status)->take(-2)->values()->all())
+            ->toBe([WebsiteStatus::Development, WebsiteStatus::Active])
+            ->and($charge->refresh()->status)->toBe(WebsiteChargeStatus::Due);
+
+        Notification::assertSentToTimes($account->owner, WebsiteStatusChanged::class, 1);
+    })->with([
+        'setup pending' => WebsiteStatus::SetupPending,
+        'deposit pending' => WebsiteStatus::DepositPending,
+    ]);
+
+    it('never lets a partner take a website still being set up live with their own maintenance switch', function () {
+        $account = websiteTestAccount();
+        $website = Website::factory()->forAccount($account)->create(['status' => WebsiteStatus::SetupPending]);
+
+        $this->actingAs($account->owner)
+            ->put(route('websites.maintenance.update', $website->public_id), ['enabled' => false])
             ->assertSessionHasErrors('status');
 
         expect($website->refresh()->status)->toBe(WebsiteStatus::SetupPending);
