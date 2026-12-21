@@ -168,8 +168,6 @@ return [
         'commissions' => 'Commissions',
         'rule' => 'Rule applied',
         'reversed' => 'Reversed',
-        'confirm_first' => 'Taking commission back needs your password again. Confirm it, and you will come back here.',
-        'confirm' => 'Confirm your password',
         'reverse_title' => 'Take commission back',
         'reverse_hint' => 'A paid commission is taken back by a compensating ledger entry; one not yet paid is cancelled. You will be asked for your password.',
         'cause' => 'Why',

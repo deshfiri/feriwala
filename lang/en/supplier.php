@@ -728,8 +728,6 @@ return [
             'settle_selected' => 'Settle selected',
             'bulk_confirm' => 'Settle :count selected payables? Each is processed on its own — one refusal will not affect the others.',
             'settled' => 'Payable settled.',
-            'confirm_password_first' => 'Confirm your password before settling a payable.',
-            'confirm_password' => 'Confirm password',
             'bulk_settled' => [
                 'done' => '{0} No payables settled|{1} 1 payable settled|[2,*] :count payables settled',
                 'unchanged' => ':count already settled',
@@ -795,8 +793,6 @@ return [
             'mark_failed' => 'Mark failed',
             'failed_reason' => 'Reason for failure',
             'external_reference' => 'External transaction reference',
-            'confirm_password_first' => 'Confirm your password before marking a withdrawal paid.',
-            'confirm_password' => 'Confirm password',
             'approved' => 'Withdrawal approved.',
             'rejected' => 'Withdrawal rejected.',
             'processing' => 'Withdrawal is now processing.',

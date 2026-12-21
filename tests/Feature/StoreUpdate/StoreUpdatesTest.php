@@ -23,7 +23,6 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 /**
  * D49, D51: a genuine storefront version arrives; a Super Admin pushes it to the
@@ -42,10 +41,8 @@ beforeEach(function () {
     $this->private = sodium_crypto_sign_secretkey($pair);
     config(['store_updates.public_keys' => [base64_encode(sodium_crypto_sign_publickey($pair))]]);
     $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
-
-    $provider = Mockery::mock(TwoFactorAuthenticationProvider::class)->shouldIgnoreMissing();
-    $provider->shouldReceive('verify')->andReturnUsing(fn ($secret, $code) => $code === '123456');
-    $this->app->instance(TwoFactorAuthenticationProvider::class, $provider);
+    // Their password or passkey, confirmed a moment ago (D90).
+    $this->withSession(['auth.password_confirmed_at' => time()]);
 });
 
 /** @return array{manifest: string, signature: string, pieces: list<string>} */
@@ -102,20 +99,20 @@ function storeUpdateCall(Website $website, string $path, array $query = [], ?arr
 }
 
 /**
- * The Super Admin pushes a version to these stores, with a fresh code.
+ * The Super Admin pushes a version to these stores.
  *
  * @param  list<Website>  $websites
  */
 function storeUpdatePush(StoreRelease $release, array $websites): TestResponse
 {
     return test()->actingAs(test()->admin)->post(route('admin.store-updates.push', $release->public_id), [
-        'scope' => 'chosen', 'websites' => array_map(fn (Website $website) => $website->public_id, $websites), 'code' => '123456',
+        'scope' => 'chosen', 'websites' => array_map(fn (Website $website) => $website->public_id, $websites),
     ]);
 }
 
 function storeUpdateRelease(StoreRelease $release): TestResponse
 {
-    return test()->actingAs(test()->admin)->post(route('admin.store-updates.release', $release->public_id), ['code' => '123456']);
+    return test()->actingAs(test()->admin)->post(route('admin.store-updates.release', $release->public_id));
 }
 
 /** A version that has worked at a test store, released. */
@@ -384,19 +381,25 @@ describe('pushing a version', function () {
         storeUpdateCall($website, 'updates', ['version' => '1.2.0'])->assertExactJson(['data' => null]);
     });
 
-    it('is for a Super Admin with a fresh code', function () {
+    it('is for a Super Admin who confirmed their password or passkey, and asks for no code', function () {
         $release = storeUpdateArrive('1.2.0');
         $website = storeUpdateStore();
         $url = route('admin.store-updates.push', $release->public_id);
         $body = ['scope' => 'chosen', 'websites' => [$website->public_id]];
 
-        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post($url, [...$body, 'code' => '123456'])->assertForbidden();
-        $this->actingAs($website->businessAccount->owner)->post($url, [...$body, 'code' => '123456'])->assertForbidden();
-        $this->actingAs($this->admin)->post($url, $body)->assertSessionHasErrors('code');
-        $this->post($url, [...$body, 'code' => '000000'])->assertSessionHasErrors('code');
-        $this->post($url, ['scope' => 'chosen', 'code' => '123456'])->assertSessionHasErrors('websites');
+        $this->actingAs(testPlatformStaff(PlatformRole::Admin))->post($url, $body)->assertForbidden();
+        $this->actingAs($website->businessAccount->owner)->post($url, $body)->assertForbidden();
+        $this->actingAs($this->admin)->post($url, ['scope' => 'chosen'])->assertSessionHasErrors('websites');
+
+        // Not confirmed: asked over the page, or on the confirmation page where that cannot be.
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+        $this->post($url, $body, ['X-Inertia' => 'true', 'X-Confirm-In-Place' => '1'])
+            ->assertStatus(423)
+            ->assertHeader('X-Confirm-In-Place', 'user');
+        $this->post($url, $body)->assertRedirect(route('password.confirm'));
         expect(StoreRollout::query()->count())->toBe(0);
 
+        $this->withSession(['auth.password_confirmed_at' => time()]);
         storeUpdatePush($release, [$website])->assertSessionHasNoErrors();
         expect(AuditLog::query()->where('action', 'store_update.pushed')->count())->toBe(1);
     });
@@ -429,7 +432,7 @@ describe('pushing a version', function () {
         $release = storeUpdateArrive('1.2.0');
         $stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore('1.2.0')];
 
-        $this->actingAs($this->admin)->post(route('admin.store-updates.push', $release->public_id), ['scope' => 'behind', 'code' => '123456'])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(route('admin.store-updates.push', $release->public_id), ['scope' => 'behind'])->assertSessionHasNoErrors();
 
         expect(StoreUpdate::query()->pluck('website_id')->sort()->values()->all())->toBe([$stores[0]->id, $stores[1]->id]);
     });
@@ -456,7 +459,7 @@ describe('pushing a version', function () {
             ->and(storeUpdateOf($stores[5])->status)->toBe(StoreUpdateStatus::Asked);
     });
 
-    it('carries a stopped push on only with a code, and counts trouble afresh', function () {
+    it('carries a stopped push on only once confirmed, and counts trouble afresh', function () {
         $stores = [storeUpdateStore(), storeUpdateStore(), storeUpdateStore(), storeUpdateStore()];
         storeUpdatePush(storeUpdateArrive('1.2.0'), $stores);
         $rollout = StoreRollout::query()->sole();
@@ -471,8 +474,11 @@ describe('pushing a version', function () {
         expect(storeUpdateOf($stores[3])->status)->toBe(StoreUpdateStatus::Waiting);
 
         $url = route('admin.store-updates.change', $rollout->public_id);
-        $this->post($url, ['action' => 'resume'])->assertSessionHasErrors('code');
-        $this->post($url, ['action' => 'resume', 'code' => '123456'])->assertSessionHasNoErrors();
+        // Confirmed five hours ago is too long ago to set stores working, never to hold them back.
+        $this->post($url, ['action' => 'resume'])->assertRedirect(route('password.confirm'));
+        expect($rollout->refresh()->status)->toBe(RolloutStatus::Stopped);
+        $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
+        $this->post($url, ['action' => 'resume'])->assertSessionHasNoErrors();
 
         expect($rollout->refresh()->status)->toBe(RolloutStatus::Running)
             ->and(storeUpdateOf($stores[3])->status)->toBe(StoreUpdateStatus::Asked);
@@ -526,15 +532,14 @@ describe('pushing a version', function () {
         expect($rollout->refresh()->status)->toBe(RolloutStatus::Done);
 
         $one = storeUpdateOf($first);
-        $this->post(route('admin.store-updates.store', $one->id), ['action' => 'go_back'])->assertSessionHasErrors('code');
-        $this->post(route('admin.store-updates.store', $one->id), ['action' => 'go_back', 'code' => '123456'])->assertSessionHasNoErrors();
+        $this->post(route('admin.store-updates.store', $one->id), ['action' => 'go_back'])->assertSessionHasNoErrors();
         storeUpdateCall($first, 'updates', ['version' => '1.2.0'])->assertJsonPath('data', ['action' => 'rollback', 'version' => '1.1.0']);
         storeUpdateCall($first, 'updates/report', body: ['version' => '1.1.0', 'state' => 'rolled_back', 'reason' => 'asked'])->assertOk();
         expect($one->refresh())->status->toBe(StoreUpdateStatus::RolledBack)->reason->toBe('asked')
             // Going back on request is not trouble.
             ->and($rollout->refresh()->status)->toBe(RolloutStatus::Done);
 
-        $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'go_back', 'code' => '123456'])->assertSessionHasNoErrors();
+        $this->post(route('admin.store-updates.change', $rollout->public_id), ['action' => 'go_back'])->assertSessionHasNoErrors();
         expect($rollout->refresh()->status)->toBe(RolloutStatus::GoingBack);
 
         storeUpdateCall($second, 'updates', ['version' => '1.2.0'])->assertJsonPath('data.action', 'rollback');
@@ -548,7 +553,7 @@ describe('pushing a version', function () {
         storeUpdatePush(storeUpdateArrive('1.2.0'), [$website]);
         storeUpdateSays($website, 'failed', ['reason' => 'fault']);
         $update = storeUpdateOf($website);
-        $this->post(route('admin.store-updates.store', $update->id), ['action' => 'try_again', 'code' => '123456'])->assertSessionHasNoErrors();
+        $this->post(route('admin.store-updates.store', $update->id), ['action' => 'try_again'])->assertSessionHasNoErrors();
 
         expect($update->refresh())->attempt->toBe(2)->reason->toBeNull()->status->toBe(StoreUpdateStatus::Asked);
         storeUpdateCall($website, 'updates/report', body: ['version' => '1.1.0', 'target' => '1.2.0', 'attempt' => $update->id.'-1', 'state' => 'failed']);
@@ -578,7 +583,6 @@ describe('releasing a version', function () {
         $release = storeUpdateArrive('1.2.0');
         storeUpdateStore();
 
-        $this->actingAs($this->admin)->post(route('admin.store-updates.release', $release->public_id))->assertSessionHasErrors('code');
         storeUpdateRelease($release)->assertSessionHasErrors('action');
         expect($release->refresh()->released_at)->toBeNull();
     });

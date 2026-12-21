@@ -119,6 +119,7 @@ return [
         'separator' => 'Or confirm with password',
         'password' => 'Password',
         'submit' => 'Confirm password',
+        'go_back' => 'Go back',
     ],
 
     'two_factor' => [

@@ -80,7 +80,6 @@ type Props = {
     review_hold: string | null;
     can_clear_hold: boolean;
     can_correct: boolean;
-    password_confirmed: boolean;
     preview: {
         line: string;
         cost?: Money;
@@ -101,7 +100,6 @@ export default function StorefrontProfitShow({
     review_hold,
     can_clear_hold,
     can_correct,
-    password_confirmed,
     preview,
 }: Props) {
     const { t, locale } = useTranslation();
@@ -318,7 +316,6 @@ export default function StorefrontProfitShow({
                                                 ? preview
                                                 : null
                                         }
-                                        passwordConfirmed={password_confirmed}
                                     />
                                 )}
                             </SectionCard>
@@ -491,12 +488,10 @@ function CorrectionForm({
     profitId,
     line,
     preview,
-    passwordConfirmed,
 }: {
     profitId: string;
     line: Line;
     preview: Props['preview'];
-    passwordConfirmed: boolean;
 }) {
     const { t, locale } = useTranslation();
     const [units, setUnits] = useState<Record<string, string>>({});
@@ -671,12 +666,6 @@ function CorrectionForm({
             >
                 {t('storefront_profit.actions.correct')}
             </ConfirmButton>
-
-            {!passwordConfirmed && (
-                <p className="text-muted-foreground text-xs">
-                    {t('common.confirm.description')}
-                </p>
-            )}
         </form>
     );
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Supplier\Auth;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -28,7 +29,7 @@ class ConfirmSupplierPasswordController extends Controller
         return Inertia::render('auth/confirm-password', ['portal' => 'supplier']);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $supplier = $this->supplier($request);
 
@@ -39,7 +40,10 @@ class ConfirmSupplierPasswordController extends Controller
 
         RequireSupplierPassword::confirm($request, $supplier);
 
-        return redirect()->intended(route('supplier.security.edit'));
+        // Asked over a page: it carries on with what was being done there.
+        return $request->wantsJson()
+            ? new JsonResponse('', 201)
+            : redirect()->intended(route('supplier.security.edit'));
     }
 
     private function supplier(Request $request): Supplier

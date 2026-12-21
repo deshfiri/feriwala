@@ -82,7 +82,6 @@ class SupplierWithdrawalController extends Controller
                 'reject' => Gate::allows('reject', $withdrawal),
                 'release_payment' => Gate::allows('releasePayment', $withdrawal),
             ],
-            'password_confirmed' => time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800),
         ]);
     }
 

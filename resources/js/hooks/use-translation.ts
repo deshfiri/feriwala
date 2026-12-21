@@ -127,15 +127,14 @@ export function chooseForm(
     return plain[count === 1 ? 0 : 1] ?? plain[0];
 }
 
-export function useTranslation() {
-    const page = usePage<TranslationProps>();
-    const translations = linesOf(page.props);
-    const locale = page.props.locale;
+export type Translate = (
+    key: string,
+    replacements?: Record<string, string | number>,
+) => string;
 
-    const t = (
-        key: string,
-        replacements: Record<string, string | number> = {},
-    ): string => {
+/** For what is mounted beside the page, where there is no page to ask. */
+export function translatorOf(translations: TranslationTree): Translate {
+    return (key, replacements = {}) => {
         const line = lookup(translations, key);
 
         if (line === undefined) {
@@ -144,9 +143,14 @@ export function useTranslation() {
 
         return interpolate(chooseForm(line, replacements), replacements);
     };
+}
+
+export function useTranslation() {
+    const page = usePage<TranslationProps>();
+    const locale = page.props.locale;
 
     return {
-        t,
+        t: translatorOf(linesOf(page.props)),
         locale: locale?.current ?? 'en',
         direction: locale?.direction ?? 'ltr',
         available: locale?.available ?? [],

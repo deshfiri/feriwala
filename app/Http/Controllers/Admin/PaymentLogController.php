@@ -150,14 +150,6 @@ class PaymentLogController extends Controller
         $mayMarkPaid = $record->canBeSettledManually()
             && $actor->can(PermissionCatalogue::name(PermissionModule::Payment, PermissionAction::SettleManually));
 
-        $passwordConfirmed = time() - (int) $request->session()->get('auth.password_confirmed_at', 0) < (int) config('auth.password_timeout', 10800);
-
-        // Confirming the password brings the person back here, to the form —
-        // not to the endpoint, which only takes a submission.
-        if ($mayMarkPaid && ! $passwordConfirmed) {
-            redirect()->setIntendedUrl($request->fullUrl());
-        }
-
         return Inertia::render('admin/payments/show', [
             'payment' => array_merge($this->summary($record), [
                 'purpose_label' => $record->purpose->label(),
@@ -176,7 +168,6 @@ class PaymentLogController extends Controller
             // the route and the action enforce the permission again.
             'manual' => [
                 'available' => $mayMarkPaid,
-                'password_confirmed' => $passwordConfirmed,
                 'can_override' => (bool) $request->session()->get('can_override', false),
             ],
             'logs' => $logs,

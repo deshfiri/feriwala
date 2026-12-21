@@ -4,6 +4,7 @@ import {
     type Page,
 } from '@inertiajs/core';
 import { createInertiaApp, http, router } from '@inertiajs/react';
+import ConfirmIdentityHost from '@/components/confirm/confirm-identity-host';
 import { ConfirmProvider } from '@/components/confirm/confirm-provider';
 import ErrorDialogHost from '@/components/errors/error-dialog-host';
 import { Toaster } from '@/components/ui/sonner';
@@ -17,6 +18,7 @@ import SupplierLayout from '@/layouts/supplier-layout';
 import { authHeading } from '@/lib/auth-heading';
 import type { AuthPageProps } from '@/lib/auth-heading';
 import { startBackNavigation } from '@/lib/back-navigation';
+import { startConfirmingInPlace } from '@/lib/confirm-in-place';
 import {
     forgetSentFiles,
     sendFilesStraight,
@@ -26,6 +28,8 @@ import { compressFormData } from '@/lib/image-compression';
 import { keepLines, keepLinesOfResponse } from '@/lib/interface-lines';
 import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
+import { edit as security } from '@/routes/security';
+import { edit as supplierSecurity } from '@/routes/supplier/security';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -38,6 +42,11 @@ const firstPage = getInitialPageFromDOM<Page>('app');
 
 // Every refused form, even when it is refused in the same words as before.
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
+
+// Asked for a password or passkey, a person's page is kept while they answer,
+// and what they were doing carries on by itself (D90).
+// Before anything else that listens for Back.
+startConfirmingInPlace([security.url(), supplierSecurity.url()]);
 
 // Back, the browser's or a screen's own, returns to a list as it was left.
 startBackNavigation();
@@ -133,6 +142,8 @@ void createInertiaApp({
                     </div>
                     {/* Every failed request, explained in one pop-up. */}
                     <ErrorDialogHost />
+                    {/* The confirmation page, over whatever page asked for it. */}
+                    <ConfirmIdentityHost />
                 </ConfirmProvider>
             </TooltipProvider>
         );

@@ -15,6 +15,7 @@ use App\Domain\Order\Actions\SyncReturnRefund;
 use App\Domain\Order\Actions\SyncUndeliveredRefund;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Events\WalletCredited;
+use App\Http\Middleware\RequirePasswordInPlace;
 use App\Listeners\AnnounceSteadfastReview;
 use App\Listeners\CollectPartnerReceivableOnVerifiedPayment;
 use App\Listeners\CollectSmsChargesOnWalletCredit;
@@ -31,7 +32,11 @@ use App\Support\Security\PasswordPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Cache\RateLimiter;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Routing\ResponseFactory;
+use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Mail\MailManager;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Notifications\SendQueuedNotifications;
@@ -71,6 +76,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Every queued notification waits and tries again before it counts as failed.
         $this->app->bind(SendQueuedNotifications::class, SendQueuedNotificationWithRetries::class);
+
+        // Every "confirm your password" is asked over the page the person is on,
+        // and what they were doing then carries on (D90).
+        $this->app->bind(RequirePassword::class, fn (Application $app) => new RequirePasswordInPlace(
+            $app->make(ResponseFactory::class),
+            $app->make(UrlGenerator::class),
+            $app->make('config')->get('auth.password_timeout'),
+        ));
     }
 
     /**
