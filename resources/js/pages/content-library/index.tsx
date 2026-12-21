@@ -3,6 +3,8 @@ import { CheckCheck, Library } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import {
+    CountFigures,
+    hasOther,
     LibraryCard,
     ListHead,
     ProductRow,
@@ -30,6 +32,9 @@ import {
 import type { Paginator } from '@/types';
 import type { ContentProduct } from '@/types/content-library';
 
+/** How much there is of each kind, across the middle; under the name where it is narrow. */
+const FIGURES = 'w-1/2 @4xl:grid';
+
 /**
  * The Partner's Content Library (D90, D92): every product with content on one
  * line, the most recently released first. Each opens on a page of its own.
@@ -51,6 +56,7 @@ export default function ContentLibraryIndex({
         }
     }, []);
 
+    const other = hasOther(products.data.map((product) => product.counts));
     const narrowed =
         query.search !== '' ||
         ['group', 'from', 'to', 'new'].some((key) => query.getFilter(key));
@@ -124,7 +130,11 @@ export default function ContentLibraryIndex({
                                 <span className="flex-1">
                                     {t('content_library.columns.product')}
                                 </span>
-                                <span>
+                                <CountFigures
+                                    other={other}
+                                    className={FIGURES}
+                                />
+                                <span className="w-28 text-right">
                                     {t('content_library.columns.latest')}
                                 </span>
                                 <span className="w-5" />
@@ -141,6 +151,15 @@ export default function ContentLibraryIndex({
                                         bpc={product.bpc}
                                         image={product.image}
                                         detail={countsLine(product.counts, t)}
+                                        // The figures beside it say the same there.
+                                        detailClassName="@4xl:hidden"
+                                        figures={
+                                            <CountFigures
+                                                counts={product.counts}
+                                                other={other}
+                                                className={FIGURES}
+                                            />
+                                        }
                                         badges={
                                             product.new_count > 0 && (
                                                 <StatusPill
@@ -155,7 +174,10 @@ export default function ContentLibraryIndex({
                                             )
                                         }
                                         aside={
-                                            <time dateTime={product.latest_at}>
+                                            <time
+                                                dateTime={product.latest_at}
+                                                className="block text-right md:w-28"
+                                            >
                                                 {whenLabel(
                                                     product.latest_at,
                                                     locale,

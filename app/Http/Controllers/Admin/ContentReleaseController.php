@@ -80,6 +80,20 @@ class ContentReleaseController extends Controller
                 : to_route('admin.content-library.index', ['status' => 'draft']);
         }
 
-        return to_route('admin.content-library.create', ['done' => $first->public_id]);
+        $items = count($validated['items']);
+        $message = match (true) {
+            $first->scheduled_at !== null && $validated['action'] === SaveContentRelease::SCHEDULE => trans_choice('content_library.said.scheduled', $items, [
+                'when' => $first->scheduled_at->timezone(config('app.timezone'))->isoFormat('D MMM YYYY, h:mm A'),
+            ]),
+            $saved->count() > 1 => __('content_library.said.published_many', ['count' => $saved->count()]),
+            default => trans_choice('content_library.said.published', $items),
+        };
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        // To the Product, where the release it just got is pointed at; several
+        // Products are together at the top of the list.
+        return $saved->count() === 1
+            ? to_route('admin.content-library.products.show', ['product' => $first->product->public_id, 'release' => $first->public_id])
+            : to_route('admin.content-library.index');
     }
 }

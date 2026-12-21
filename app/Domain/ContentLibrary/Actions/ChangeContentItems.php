@@ -19,9 +19,9 @@ use InvalidArgumentException;
  * One thing done to one or many items that are already in the library (D92):
  * their type changed, unpublished, published again, or deleted.
  *
- * A changed type gives the next number of the new type; the old number stays
- * used. What goes back up keeps the number and date it had. A deleted item stops
- * showing at once and stays as the record, as before D92.
+ * A changed type gives the next number of the new type. What goes back up keeps
+ * the number and date it had. What is deleted, or leaves its type, leaves no gap:
+ * those after it move up. A deleted item stays as the record, as before D92.
  */
 class ChangeContentItems
 {
@@ -117,6 +117,9 @@ class ChangeContentItems
     protected function change(User $actor, array $publicIds, string $action, callable $work, array $after = []): int
     {
         return $this->database->transaction(function () use ($actor, $publicIds, $action, $work, $after): int {
+            $products = ContentItem::query()->whereIn('public_id', $publicIds)->distinct()->orderBy('product_id')->pluck('product_id')->map(fn ($id) => (int) $id)->all();
+            $this->numbers->hold(array_values($products));
+
             // The releases first and always in one order, as publishing takes them.
             $releases = ContentRelease::query()
                 ->whereIn('id', ContentItem::query()->whereIn('public_id', $publicIds)->select('content_release_id'))
@@ -127,7 +130,16 @@ class ChangeContentItems
             $items = ContentItem::query()->with('file')->whereIn('public_id', $publicIds)->orderBy('id')->lockForUpdate()->get();
             $names = $items->mapWithKeys(fn (ContentItem $item) => [$item->id => "{$item->type->value} {$item->serial}"]);
 
+            $had = $items->whereNotNull('serial')->groupBy('product_id')->map(fn (Collection $of) => $of->map(fn (ContentItem $item) => $item->type->value)->all());
+
             $changed = $work($items);
+
+            // Nothing is left out of the count where nothing left it.
+            if (in_array($action, ['content_library.removed', 'content_library.type_changed'], true)) {
+                foreach ($had as $productId => $types) {
+                    $this->numbers->close((int) $productId, array_values($types));
+                }
+            }
 
             $releases->each(fn (ContentRelease $release) => $this->settle($release));
 
