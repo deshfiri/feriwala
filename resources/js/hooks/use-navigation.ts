@@ -87,6 +87,7 @@ import { index as accountDirectory } from '@/routes/admin/accounts';
 import { index as activationQueue } from '@/routes/admin/activations';
 import { index as accountVerificationSettings } from '@/routes/admin/account-verification-settings';
 import { index as contentLibrary } from '@/routes/admin/content-library';
+import { index as partnerContentLibrary } from '@/routes/content-library';
 import { index as productDeletionSettings } from '@/routes/admin/product-deletion-settings';
 import { index as accountWithdrawals } from '@/routes/admin/account-withdrawals';
 import { edit as brandingSettings } from '@/routes/admin/branding';
@@ -318,6 +319,19 @@ export function useNavigation(): {
                                     ]
                                   : []),
                           ]),
+                          // What Banij released for the products it may use (D90).
+                          ...(buys
+                              ? [
+                                    {
+                                        title: t('nav.content_library'),
+                                        href: partnerContentLibrary(),
+                                        icon: Library,
+                                        isActive: onPartnerList(
+                                            partnerContentLibrary().url,
+                                        ),
+                                    },
+                                ]
+                              : []),
                           ...section(
                               t('nav.groups.orders'),
                               ClipboardList,

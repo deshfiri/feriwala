@@ -2,7 +2,7 @@
 
 return [
     'title' => 'Content library',
-    'description' => 'Content written once and released to the Products it is for. Partners see it on each Product\'s page.',
+    'description' => 'Content written once and released to the Products it is for. Partners see it in their Content library and on each Product\'s page.',
     'release' => 'Release content',
     'search' => 'Search by title',
     'empty' => 'Nothing released yet',
@@ -98,5 +98,16 @@ return [
         'link_url' => 'Address',
         'link_label' => 'Link text',
         'link_description' => 'Short note (optional)',
+    ],
+
+    'partner' => [
+        'description' => 'Pictures, videos and details for your products, newest first.',
+        'search' => 'Search by product name or BPC',
+        'empty' => 'No content yet',
+        'empty_help' => 'New content for your products will show here.',
+        'no_matches_help' => 'Try another product name or BPC.',
+        'one_release' => '1 release',
+        'releases' => ':count releases',
+        'latest' => 'Latest',
     ],
 ];
