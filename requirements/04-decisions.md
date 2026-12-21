@@ -3403,3 +3403,11 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Originals are kept as sent.** Pictures here are no longer made smaller (D66 still holds everywhere else), because partners print and post them. Files go straight to R2 (D73), large ones in parts.
 - **Partners** see small pictures in lists and an original only when they open or save it. Everything, one type or a selection comes as a ZIP, prepared in the background and kept for a day.
 - **Earlier content** was copied with its titles, dates and order; the earlier tables are kept as they were. Nobody was notified of it and none of it counts as new.
+
+## D93 — A store whose hosting Banij cannot connect to is named, with a message for its host (2026-12-21) — **amends D85**
+
+**Approved by the Project Owner on 2026-12-21**, after four shops shown as timing out turned out to be running, on hosting that Banij and the shop could not reach each other through.
+
+- **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
+- **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
+- **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.

@@ -395,6 +395,37 @@ describe('the page for staff (D83; partners do not open it since 2026-12-21)', (
         expect(screen.queryByText('website.connection.setup')).toBeNull();
     });
 
+    it('says the hosting cannot be reached in place of the general reason, and beside a named problem', () => {
+        const page = (state: string) => (
+            <WebsiteIntegration
+                scope="admin"
+                connection={{ ...connection, state }}
+                hosting_trouble={{
+                    since: '2026-12-18T10:00:00+06:00',
+                    silent: true,
+                    message: 'Hello host',
+                }}
+                can={{ manage_integration: false }}
+                website={website}
+                credentials={[]}
+                recent_calls={[]}
+                api_base="https://erp.test/api/storefront/v1"
+            />
+        );
+        const { rerender } = render(page('failing'));
+
+        expect(
+            screen.getByText('website.connection.hosting.title'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Updates did not arrive.')).toBeNull();
+
+        rerender(page('secret_mismatch'));
+        expect(
+            screen.getByText('website.connection.hosting.title'),
+        ).toBeInTheDocument();
+        expect(screen.getByText('Updates did not arrive.')).toBeInTheDocument();
+    });
+
     it("puts the store's keys and setup on this one page for those who may change them", () => {
         render(
             <WebsiteIntegration
