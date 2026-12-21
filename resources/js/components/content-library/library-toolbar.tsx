@@ -1,5 +1,6 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
@@ -164,12 +165,11 @@ export default function LibraryToolbar({
                                     <Label htmlFor={`content-${edge}`}>
                                         {t(`content_library.filters.${edge}`)}
                                     </Label>
-                                    <Input
+                                    <DateField
                                         id={`content-${edge}`}
-                                        type="date"
                                         value={getFilter(edge) ?? ''}
-                                        onChange={(event) =>
-                                            setFilter(edge, event.target.value)
+                                        onChange={(value) =>
+                                            setFilter(edge, value)
                                         }
                                     />
                                 </div>

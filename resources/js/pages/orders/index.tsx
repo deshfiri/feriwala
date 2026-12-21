@@ -2,6 +2,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Download, Eye, PackageOpen, Plus, ShoppingBag } from 'lucide-react';
 import { useRef } from 'react';
 import DataTable from '@/components/data-table/data-table';
+import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import MoneyAmount from '@/components/money-amount';
 import PartnerOrderQuickView from '@/components/orders/partner-order-quick-view';
@@ -13,7 +14,6 @@ import PaymentCell from '@/components/orders/payment-cell';
 import SuccessRateCell from '@/components/orders/success-rate-cell';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlView } from '@/hooks/use-url-view';
@@ -506,15 +506,12 @@ export default function OrdersIndex({
                                 <span className="text-muted-foreground">
                                     {t('orders.unified.from')}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     value={filters.from ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'from',
-                                            event.target.value || undefined,
-                                        )
+                                    onChange={(value) =>
+                                        setFilter('from', value || undefined)
                                     }
                                 />
                             </label>
@@ -522,15 +519,12 @@ export default function OrdersIndex({
                                 <span className="text-muted-foreground">
                                     {t('orders.unified.to')}
                                 </span>
-                                <Input
-                                    type="date"
-                                    className="h-8 w-full md:w-40"
+                                <DateField
+                                    size="sm"
+                                    className="w-full md:w-40"
                                     value={filters.to ?? ''}
-                                    onChange={(event) =>
-                                        setFilter(
-                                            'to',
-                                            event.target.value || undefined,
-                                        )
+                                    onChange={(value) =>
+                                        setFilter('to', value || undefined)
                                     }
                                 />
                             </label>

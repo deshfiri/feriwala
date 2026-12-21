@@ -47,10 +47,6 @@ Route::get('websites/{website}/{section}', [WebsiteController::class, 'show'])
 Route::post('websites/{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])
     ->name('websites.charges.pay');
 
-// The one §16.4 state a partner chooses for themselves (P5-15).
-Route::put('websites/{website}/maintenance', [WebsiteController::class, 'updateMaintenance'])
-    ->name('websites.maintenance.update');
-
 // New storefront versions for the partner's own store (D51).
 Route::post('websites/{website}/store-update', [WebsiteStoreUpdateController::class, 'update'])
     ->middleware('throttle:'.config('store_updates.partner_per_hour', 6).',60')
