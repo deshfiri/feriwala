@@ -83,7 +83,7 @@ class ContentItemController extends Controller
             'body' => ['nullable', 'string'],
             'url' => ['nullable', 'string', 'max:2048'],
             'label' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:20000'],
         ]);
 
         $record = $this->item($item);

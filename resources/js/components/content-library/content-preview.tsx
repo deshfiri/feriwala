@@ -11,6 +11,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, TouchEvent } from 'react';
 import { toast } from 'sonner';
+import ContentAbout from '@/components/content-library/content-about';
 import ContentThumb from '@/components/content-library/content-thumb';
 import NativeSelect from '@/components/forms/native-select';
 import { Button } from '@/components/ui/button';
@@ -33,9 +34,34 @@ import type { ContentPreview as Preview } from '@/types/content-library';
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 const ZOOMS = [1, 1.5, 2, 3];
 
-/** The title and description staff gave it, as a Partner copies them. */
+/** The words a post is made of, as a social network takes them. */
 const about = (item: Preview) =>
-    [item.title, item.description].filter(Boolean).join('\n\n');
+    [item.title, item.description_text].filter(Boolean).join('\n\n');
+
+/**
+ * Copied twice over: plain for a social network, which has no headings or tables,
+ * and laid out for an email or a document. False where the browser cannot.
+ */
+async function copyLaidOut(
+    text: string,
+    { title, description }: Preview,
+): Promise<boolean> {
+    try {
+        const heading = document.createElement('p');
+        heading.textContent = title ?? '';
+        const html = (title ? heading.outerHTML : '') + (description ?? '');
+        await navigator.clipboard.write([
+            new ClipboardItem({
+                'text/plain': new Blob([text], { type: 'text/plain' }),
+                'text/html': new Blob([html], { type: 'text/html' }),
+            }),
+        ]);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
 
 /** How far a finger goes before it means the next one. */
 const SWIPE = 60;
@@ -148,8 +174,11 @@ export default function ContentPreviewDialog({
         },
     };
 
-    const say = async (text: string, message: string) => {
-        if (await copy(text)) {
+    const say = async (text: string, message: string, laidOut?: Preview) => {
+        if (
+            (laidOut !== undefined && (await copyLaidOut(text, laidOut))) ||
+            (await copy(text))
+        ) {
             toast.success(message);
 
             if (open !== null) {
@@ -232,19 +261,15 @@ export default function ContentPreviewDialog({
                 </div>
 
                 <footer className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-                    {item !== null && about(item) !== '' && (
+                    {item !== null && (item.title || item.description) && (
                         <div
                             tabIndex={0}
-                            className="max-h-36 w-full space-y-1 overflow-y-auto text-sm break-words outline-none"
+                            className="max-h-[30dvh] w-full overflow-y-auto outline-none"
                         >
-                            {item.title && (
-                                <p className="font-medium">{item.title}</p>
-                            )}
-                            {item.description && (
-                                <p className="text-muted-foreground whitespace-pre-line">
-                                    {item.description}
-                                </p>
-                            )}
+                            <ContentAbout
+                                title={item.title}
+                                html={item.description}
+                            />
                         </div>
                     )}
                     {item?.kind === 'image' && (
@@ -324,6 +349,7 @@ export default function ContentPreviewDialog({
                                         void say(
                                             about(item),
                                             t('content_library.actions.copied'),
+                                            item,
                                         )
                                     }
                                 >

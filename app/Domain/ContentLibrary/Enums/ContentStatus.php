@@ -13,7 +13,7 @@ enum ContentStatus: string implements TransitionableState
     case Unpublished = 'unpublished';
 
     /**
-     * What has been out is taken down and put back, and never a draft again: it
+     * What has been out is unpublished and published again, and never a draft again: it
      * has its number and its date.
      *
      * @return array<int, self>

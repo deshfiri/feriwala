@@ -1,7 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Library, Plus } from 'lucide-react';
 import { useEffect } from 'react';
-import { ProductRow } from '@/components/content-library/collection-parts';
+import {
+    LibraryCard,
+    ListHead,
+    ProductRow,
+} from '@/components/content-library/collection-parts';
 import LibraryToolbar from '@/components/content-library/library-toolbar';
 import TablePagination from '@/components/data-table/table-pagination';
 import Notice from '@/components/notice';
@@ -109,166 +113,195 @@ export default function ContentLibraryIndex({
                     </Notice>
                 )}
 
-                <LibraryToolbar query={query} staff />
-
-                {products.data.length === 0 ? (
-                    <EmptyState
-                        icon={Library}
-                        title={t(
-                            narrowed
-                                ? 'content_library.no_matches'
-                                : 'content_library.admin.empty',
-                        )}
-                        description={t(
-                            narrowed
-                                ? 'content_library.no_matches_help'
-                                : can.publish
-                                  ? 'content_library.admin.empty_help'
-                                  : 'content_library.admin.empty_read_only',
-                        )}
-                        action={
-                            !narrowed && can.publish ? (
-                                <Button asChild>
-                                    <Link href={create()}>
-                                        <Plus aria-hidden="true" />
-                                        {t('content_library.admin.add')}
-                                    </Link>
-                                </Button>
-                            ) : undefined
-                        }
-                    />
-                ) : (
-                    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-                        <div
-                            aria-hidden="true"
-                            className="text-muted-foreground hidden items-center gap-3 border-b px-4 py-2 text-xs font-medium xl:flex"
-                        >
-                            <span className="flex-1">
-                                {t('content_library.columns.product')}
-                            </span>
-                            <span className={FIGURES.replace('text-sm', '')}>
-                                {[
-                                    'videos',
-                                    'posters',
-                                    'images',
-                                    'other',
-                                    'total',
-                                ].map((column) => (
-                                    <span key={column}>
-                                        {t(`content_library.columns.${column}`)}
-                                    </span>
-                                ))}
-                            </span>
-                            <span className="w-28 text-right">
-                                {t('content_library.columns.latest')}
-                            </span>
-                            <span className={can.publish ? 'w-41' : 'w-5'} />
-                        </div>
-                        <ul className="divide-y" data-test="content-products">
-                            {products.data.map((product) => {
-                                const {
-                                    videos = 0,
-                                    posters = 0,
-                                    images = 0,
-                                } = product.counts;
-
-                                return (
-                                    <ProductRow
-                                        key={product.id}
-                                        href={show(product.id, {
-                                            query: carried,
-                                        })}
-                                        name={product.name}
-                                        bpc={product.bpc}
-                                        image={product.image}
-                                        detail={countsLine(product.counts, t)}
-                                        // The figures beside it say the same there.
-                                        detailClassName="xl:hidden"
-                                        badges={
-                                            product.waiting > 0 && (
-                                                <StatusPill
-                                                    tone="neutral"
-                                                    label={t(
-                                                        'content_library.admin.waiting',
-                                                        {
-                                                            count: product.waiting,
-                                                        },
-                                                    )}
-                                                />
-                                            )
-                                        }
-                                        aside={
-                                            <span className="flex items-center gap-3">
-                                                <span className={FIGURES}>
-                                                    {[
-                                                        videos,
-                                                        posters,
-                                                        images,
-                                                        product.total -
-                                                            videos -
-                                                            posters -
-                                                            images,
-                                                        product.total,
-                                                    ].map((figure, column) => (
-                                                        <span
-                                                            key={column}
-                                                            className={
-                                                                column === 4
-                                                                    ? 'text-foreground font-medium'
-                                                                    : undefined
-                                                            }
-                                                        >
-                                                            {figure}
-                                                        </span>
-                                                    ))}
-                                                </span>
-                                                <span className="text-right max-md:hidden xl:w-28">
-                                                    {product.latest_at &&
-                                                        whenLabel(
-                                                            product.latest_at,
-                                                            locale,
-                                                            t,
-                                                        )}
-                                                </span>
-                                            </span>
-                                        }
-                                        actions={
-                                            can.publish && (
-                                                <Button
-                                                    size="sm"
-                                                    variant="outline"
-                                                    className="xl:w-33"
-                                                    asChild
-                                                >
-                                                    <Link
-                                                        href={create({
-                                                            query: {
-                                                                product:
-                                                                    product.id,
-                                                            },
-                                                        })}
-                                                        aria-label={`${t('content_library.admin.add')}: ${product.name}`}
-                                                    >
-                                                        <Plus aria-hidden="true" />
-                                                        <span className="max-sm:sr-only">
-                                                            {t(
-                                                                'content_library.admin.add',
-                                                            )}
-                                                        </span>
-                                                    </Link>
-                                                </Button>
-                                            )
-                                        }
-                                    />
-                                );
-                            })}
-                        </ul>
-                        <TablePagination
-                            paginator={products}
-                            onPageChange={query.goToPage}
-                        />
+                <LibraryCard>
+                    <div className="border-b p-3 sm:px-4">
+                        <LibraryToolbar query={query} staff />
                     </div>
-                )}
+                    {products.data.length === 0 ? (
+                        <EmptyState
+                            icon={Library}
+                            title={t(
+                                narrowed
+                                    ? 'content_library.no_matches'
+                                    : 'content_library.admin.empty',
+                            )}
+                            description={t(
+                                narrowed
+                                    ? 'content_library.no_matches_help'
+                                    : can.publish
+                                      ? 'content_library.admin.empty_help'
+                                      : 'content_library.admin.empty_read_only',
+                            )}
+                            action={
+                                !narrowed && can.publish ? (
+                                    <Button asChild>
+                                        <Link href={create()}>
+                                            <Plus aria-hidden="true" />
+                                            {t('content_library.admin.add')}
+                                        </Link>
+                                    </Button>
+                                ) : undefined
+                            }
+                        />
+                    ) : (
+                        <>
+                            <ListHead>
+                                <span className="flex-1">
+                                    {t('content_library.columns.product')}
+                                </span>
+                                <span
+                                    className={FIGURES.replace('text-sm', '')}
+                                >
+                                    {[
+                                        'videos',
+                                        'posters',
+                                        'images',
+                                        'other',
+                                        'total',
+                                    ].map((column) => (
+                                        <span key={column}>
+                                            {t(
+                                                `content_library.columns.${column}`,
+                                            )}
+                                        </span>
+                                    ))}
+                                </span>
+                                <span className="text-right xl:w-28">
+                                    {t('content_library.columns.latest')}
+                                </span>
+                                {/* As wide as the button and arrow of a row, in any language. */}
+                                {can.publish && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="invisible h-0 tracking-normal normal-case"
+                                        asChild
+                                    >
+                                        <span>
+                                            <Plus />
+                                            {t('content_library.admin.add')}
+                                        </span>
+                                    </Button>
+                                )}
+                                <span className="w-5 shrink-0" />
+                            </ListHead>
+                            <ul
+                                className="divide-y"
+                                data-test="content-products"
+                            >
+                                {products.data.map((product) => {
+                                    const {
+                                        videos = 0,
+                                        posters = 0,
+                                        images = 0,
+                                    } = product.counts;
+
+                                    return (
+                                        <ProductRow
+                                            key={product.id}
+                                            href={show(product.id, {
+                                                query: carried,
+                                            })}
+                                            name={product.name}
+                                            bpc={product.bpc}
+                                            image={product.image}
+                                            detail={countsLine(
+                                                product.counts,
+                                                t,
+                                            )}
+                                            // The figures beside it say the same there.
+                                            detailClassName="xl:hidden"
+                                            badges={
+                                                product.waiting > 0 && (
+                                                    <StatusPill
+                                                        tone="neutral"
+                                                        label={t(
+                                                            'content_library.admin.waiting',
+                                                            {
+                                                                count: product.waiting,
+                                                            },
+                                                        )}
+                                                    />
+                                                )
+                                            }
+                                            aside={
+                                                <span className="flex items-center gap-3">
+                                                    <span className={FIGURES}>
+                                                        {[
+                                                            videos,
+                                                            posters,
+                                                            images,
+                                                            product.total -
+                                                                videos -
+                                                                posters -
+                                                                images,
+                                                            product.total,
+                                                        ].map(
+                                                            (
+                                                                figure,
+                                                                column,
+                                                            ) => (
+                                                                <span
+                                                                    key={column}
+                                                                    className={
+                                                                        column ===
+                                                                        4
+                                                                            ? 'text-foreground font-medium'
+                                                                            : undefined
+                                                                    }
+                                                                >
+                                                                    {figure}
+                                                                </span>
+                                                            ),
+                                                        )}
+                                                    </span>
+                                                    <span className="text-right max-md:hidden xl:w-28">
+                                                        {product.latest_at &&
+                                                            whenLabel(
+                                                                product.latest_at,
+                                                                locale,
+                                                                t,
+                                                            )}
+                                                    </span>
+                                                </span>
+                                            }
+                                            actions={
+                                                can.publish && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        asChild
+                                                    >
+                                                        <Link
+                                                            href={create({
+                                                                query: {
+                                                                    product:
+                                                                        product.id,
+                                                                },
+                                                            })}
+                                                            aria-label={`${t('content_library.admin.add')}: ${product.name}`}
+                                                        >
+                                                            <Plus aria-hidden="true" />
+                                                            <span className="max-sm:sr-only">
+                                                                {t(
+                                                                    'content_library.admin.add',
+                                                                )}
+                                                            </span>
+                                                        </Link>
+                                                    </Button>
+                                                )
+                                            }
+                                        />
+                                    );
+                                })}
+                            </ul>
+                            <TablePagination
+                                paginator={products}
+                                onPageChange={query.goToPage}
+                            />
+                        </>
+                    )}
+                </LibraryCard>
             </PageContainer>
         </>
     );

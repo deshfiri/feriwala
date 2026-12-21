@@ -5,6 +5,7 @@ namespace App\Domain\ContentLibrary\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Enums\ContentStatus;
 use App\Domain\ContentLibrary\Enums\ContentType;
@@ -281,9 +282,15 @@ class SaveContentRelease
             'body' => $file === null && $body !== '' ? $body : null,
             'url' => $file === null && $body === '' ? self::link($given['url']) : null,
             'label' => $this->optional($given['label'] ?? null),
-            'description' => $this->optional($given['description'] ?? null),
+            'description' => self::words($given['description'] ?? null),
             'alt' => $this->optional($given['alt'] ?? null),
         ];
+    }
+
+    /** A description as the editor sends it, cleaned the way a product's own is. */
+    public static function words(mixed $value): ?string
+    {
+        return ProductDescription::forStorage(is_string($value) ? $value : null);
     }
 
     /** Text as typed, line breaks kept; it is data, and shown as text wherever it is shown. */

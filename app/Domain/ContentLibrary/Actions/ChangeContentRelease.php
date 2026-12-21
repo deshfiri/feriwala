@@ -10,8 +10,9 @@ use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
+use InvalidArgumentException;
 
-/** A whole release at once (D92): taken down, or deleted. */
+/** A whole release at once (D92): unpublished, or deleted once it is. */
 class ChangeContentRelease
 {
     public function __construct(
@@ -41,7 +42,7 @@ class ChangeContentRelease
     }
 
     /**
-     * A draft was never seen and goes altogether, so its uploads can be cleared;
+     * Never while Partners see it. A draft was never seen and goes altogether, so its uploads can be cleared;
      * what has been out is kept as the record.
      */
     public function delete(User $actor, ContentRelease $release): void
@@ -54,6 +55,10 @@ class ChangeContentRelease
         $this->database->transaction(function () use ($actor, $release): void {
             /** @var ContentRelease $locked */
             $locked = ContentRelease::query()->lockForUpdate()->findOrFail($release->id);
+
+            if ($locked->status === ContentStatus::Published) {
+                throw new InvalidArgumentException((string) __('content_library.errors.unpublish_first'));
+            }
 
             $this->record($actor, $locked, 'content_library.release_removed');
 

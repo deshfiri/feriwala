@@ -2,7 +2,11 @@ import { Head, router } from '@inertiajs/react';
 import { CheckCheck, Library } from 'lucide-react';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import { ProductRow } from '@/components/content-library/collection-parts';
+import {
+    LibraryCard,
+    ListHead,
+    ProductRow,
+} from '@/components/content-library/collection-parts';
 import LibraryToolbar from '@/components/content-library/library-toolbar';
 import TablePagination from '@/components/data-table/table-pagination';
 import PageContainer from '@/components/page-container';
@@ -96,64 +100,79 @@ export default function ContentLibraryIndex({
                     }
                 />
 
-                <LibraryToolbar query={query} />
-
-                {products.data.length === 0 ? (
-                    <EmptyState
-                        icon={Library}
-                        title={t(
-                            narrowed
-                                ? 'content_library.no_matches'
-                                : 'content_library.partner.empty',
-                        )}
-                        description={t(
-                            narrowed
-                                ? 'content_library.no_matches_help'
-                                : 'content_library.partner.empty_help',
-                        )}
-                    />
-                ) : (
-                    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-                        <ul className="divide-y" data-test="content-products">
-                            {products.data.map((product) => (
-                                <ProductRow
-                                    key={product.slug}
-                                    href={show(product.slug)}
-                                    name={product.name}
-                                    bpc={product.bpc}
-                                    image={product.image}
-                                    detail={countsLine(product.counts, t)}
-                                    badges={
-                                        product.new_count > 0 && (
-                                            <StatusPill
-                                                tone="info"
-                                                label={t(
-                                                    'content_library.new_count',
-                                                    {
-                                                        count: product.new_count,
-                                                    },
-                                                )}
-                                            />
-                                        )
-                                    }
-                                    aside={
-                                        <time dateTime={product.latest_at}>
-                                            {whenLabel(
-                                                product.latest_at,
-                                                locale,
-                                                t,
-                                            )}
-                                        </time>
-                                    }
-                                />
-                            ))}
-                        </ul>
-                        <TablePagination
-                            paginator={products}
-                            onPageChange={query.goToPage}
-                        />
+                <LibraryCard>
+                    <div className="border-b p-3 sm:px-4">
+                        <LibraryToolbar query={query} />
                     </div>
-                )}
+                    {products.data.length === 0 ? (
+                        <EmptyState
+                            icon={Library}
+                            title={t(
+                                narrowed
+                                    ? 'content_library.no_matches'
+                                    : 'content_library.partner.empty',
+                            )}
+                            description={t(
+                                narrowed
+                                    ? 'content_library.no_matches_help'
+                                    : 'content_library.partner.empty_help',
+                            )}
+                        />
+                    ) : (
+                        <>
+                            <ListHead>
+                                <span className="flex-1">
+                                    {t('content_library.columns.product')}
+                                </span>
+                                <span>
+                                    {t('content_library.columns.latest')}
+                                </span>
+                                <span className="w-5" />
+                            </ListHead>
+                            <ul
+                                className="divide-y"
+                                data-test="content-products"
+                            >
+                                {products.data.map((product) => (
+                                    <ProductRow
+                                        key={product.slug}
+                                        href={show(product.slug)}
+                                        name={product.name}
+                                        bpc={product.bpc}
+                                        image={product.image}
+                                        detail={countsLine(product.counts, t)}
+                                        badges={
+                                            product.new_count > 0 && (
+                                                <StatusPill
+                                                    tone="info"
+                                                    label={t(
+                                                        'content_library.new_count',
+                                                        {
+                                                            count: product.new_count,
+                                                        },
+                                                    )}
+                                                />
+                                            )
+                                        }
+                                        aside={
+                                            <time dateTime={product.latest_at}>
+                                                {whenLabel(
+                                                    product.latest_at,
+                                                    locale,
+                                                    t,
+                                                )}
+                                            </time>
+                                        }
+                                    />
+                                ))}
+                            </ul>
+                            <TablePagination
+                                paginator={products}
+                                onPageChange={query.goToPage}
+                            />
+                        </>
+                    )}
+                </LibraryCard>
             </PageContainer>
         </>
     );

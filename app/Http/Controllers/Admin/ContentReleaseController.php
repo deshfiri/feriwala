@@ -15,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-/** Releases of the Content Library (D92): put together, published, taken down, deleted. */
+/** Releases of the Content Library (D92): put together, published, unpublished, deleted. */
 class ContentReleaseController extends Controller
 {
     use AnswersForContent;
@@ -53,7 +53,7 @@ class ContentReleaseController extends Controller
 
     public function destroy(Request $request, string $release): JsonResponse
     {
-        $this->change->delete($this->actor($request), $this->release($release));
+        $this->orSayWhy('release', fn () => $this->change->delete($this->actor($request), $this->release($release)));
 
         return response()->json(['message' => __('content_library.said.release_deleted')]);
     }

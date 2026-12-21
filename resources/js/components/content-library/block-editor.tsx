@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import DescriptionEditor from '@/components/forms/description-editor';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
@@ -363,7 +364,7 @@ function Field({
 }
 
 /**
- * A title and a description for the product, for those who want to give them:
+ * What a Partner may post it with on social media, for those who want to give it:
  * one button until then, the same on a photo, a video and a link.
  */
 function About({
@@ -373,7 +374,7 @@ function About({
 }: {
     entry: Entry;
     name: string;
-    onChange: (values: Pick<Entry, 'label' | 'description'>) => void;
+    onChange: (values: Partial<Entry>) => void;
 }) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(!!(entry.label || entry.description));
@@ -406,29 +407,19 @@ function About({
                     maxLength={255}
                     value={entry.label ?? ''}
                     onChange={(event) =>
-                        onChange({
-                            label: event.target.value,
-                            description: entry.description,
-                        })
+                        onChange({ label: event.target.value })
                     }
                 />
             </div>
-            <div className="grid gap-1.5">
-                <Label htmlFor={`description-${entry.key}`}>
+            <div className="grid min-w-0 gap-1.5">
+                <span className="text-sm leading-none font-medium">
                     {t('content_library.form.item_description')}
-                </Label>
-                <Textarea
-                    id={`description-${entry.key}`}
-                    rows={4}
-                    maxLength={5000}
-                    className="leading-6"
-                    value={entry.description ?? ''}
-                    onChange={(event) =>
-                        onChange({
-                            label: entry.label,
-                            description: event.target.value,
-                        })
-                    }
+                </span>
+                <DescriptionEditor
+                    name={`description-${entry.key}`}
+                    label={t('content_library.form.item_description')}
+                    defaultValue={entry.description}
+                    onChange={(description) => onChange({ description })}
                 />
             </div>
         </div>

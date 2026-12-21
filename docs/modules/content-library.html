@@ -65,7 +65,7 @@ php artisan content-library thumbnails      # small pictures for images without 
 php artisan content-library undo            # takes the copies back</code></pre>
 
     <h2>Permissions</h2>
-    <p>Module <code>content_library</code>: <code>view</code>, <code>create</code> (publish, schedule, put back), <code>edit</code> (types, files, words, take down), <code>delete</code>. <code>ContentLibraryPolicy</code> refuses anyone with a business account, whatever their role. Every action asks it, not only the controllers.</p>
+    <p>Module <code>content_library</code>: <code>view</code>, <code>create</code> (publish, schedule, publish again), <code>edit</code> (types, files, words, unpublish), <code>delete</code> (only what is not published). <code>ContentLibraryPolicy</code> refuses anyone with a business account, whatever their role. Every action asks it, not only the controllers.</p>
 
     <h2>Rules to keep</h2>
     <ul>
