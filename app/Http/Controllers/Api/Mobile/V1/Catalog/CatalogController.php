@@ -15,6 +15,7 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
 use App\Domain\Inventory\Queries\PartnerStockSummary;
@@ -65,6 +66,7 @@ class CatalogController extends MobileController
         protected ManagedStorage $storage,
         protected StockEnforcement $enforcement,
         protected PartnerContentLibrary $contentLibrary,
+        protected ProductSearch $search,
     ) {}
 
     /**
@@ -238,7 +240,6 @@ class CatalogController extends MobileController
     protected function page(CatalogBrowseRequest $request, BusinessAccount $account, EloquentBuilder $query, bool $wholesaleFilters): array
     {
         $search = trim($request->string('search')->toString());
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
 
         $category = $request->filled('category')
             ? Category::query()->with('children')->where('public_id', $request->string('category')->toString())->first()
@@ -263,14 +264,12 @@ class CatalogController extends MobileController
             ])
             ->withExists('priceTiers')
             ->withCount('variants')
-            ->when($search !== '', fn (EloquentBuilder $builder) => $builder->where(
-                fn (EloquentBuilder $inner) => $inner->where('name', 'ilike', $pattern)->orWhere('sku', 'ilike', $pattern),
-            ))
             // A parent category means its subcategories too.
             ->when($category !== null, fn (EloquentBuilder $builder) => $builder->whereIn('category_id', $category?->descendantIds() ?? []))
             ->when($brand !== null, fn (EloquentBuilder $builder) => $builder->where('brand_id', $brand?->id))
             ->when($priceMin !== null, fn (EloquentBuilder $builder) => $builder->where('wholesale_price', '>=', $priceMin))
             ->when($priceMax !== null, fn (EloquentBuilder $builder) => $builder->where('wholesale_price', '<=', $priceMax))
+            ->when($search !== '', fn (EloquentBuilder $builder) => $this->search->apply($builder, $search))
             ->orderByDesc('is_featured')
             ->orderByDesc('featured_at')
             ->orderByDesc('created_at')

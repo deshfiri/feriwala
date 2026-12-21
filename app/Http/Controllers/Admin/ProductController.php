@@ -30,6 +30,7 @@ use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\ProductSeo;
 use App\Domain\Catalog\Rules\MarkupPercentageRule;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Catalog\WholesalePriceCalculator;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Actions\SyncProductStockStatus;
@@ -85,6 +86,7 @@ class ProductController extends Controller
         protected ProductSeo $seo,
         protected ManagedStorage $storage,
         protected ProductDeletionRule $deletionRule,
+        protected ProductSearch $search,
     ) {}
 
     public function index(Request $request, StockAvailability $availability): Response
@@ -95,6 +97,7 @@ class ProductController extends Controller
 
         $filters = $this->listFilters($request);
         $pattern = '%'.addcslashes($filters['search'], '%_\\').'%';
+        $matches = $filters['search'] === '' ? null : $this->search->for($filters['search']);
 
         $sort = $request->string('sort')->toString();
         $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
@@ -112,12 +115,14 @@ class ProductController extends Controller
                 // Only the SKUs, to ask central stock about each stockable unit.
                 'variants:id,product_id,sku',
             ])
-            ->when($filters['search'] !== '', fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner
-                    ->where('name', 'ilike', $pattern)
-                    ->orWhere('sku', 'ilike', $pattern)
-                    ->orWhere('barcode', 'ilike', $pattern),
-            ))
+            ->when($filters['search'] !== '', function (Builder $query) use ($pattern, $matches) {
+                $found = $matches?->found($query);
+
+                // A barcode is scanned or copied, so it is matched as it is.
+                $query->where(fn (Builder $inner) => $inner
+                    ->when($found !== null, fn (Builder $products) => $products->whereIn('products.id', $found))
+                    ->orWhere('barcode', 'ilike', $pattern));
+            })
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
 
             // A category includes its subcategories, as it does for partners.
@@ -136,7 +141,7 @@ class ProductController extends Controller
             ->when(
                 in_array($sort, self::SORTABLE, true),
                 fn (Builder $query) => $query->orderBy($sort, $direction),
-                fn (Builder $query) => $query->orderByDesc('updated_at'),
+                fn (Builder $query) => ($matches?->rank($query) ?? $query)->orderByDesc('updated_at'),
             )
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -869,11 +874,7 @@ class ProductController extends Controller
             return [];
         }
 
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
-
-        return Product::query()
-            ->whereKeyNot($product->id)
-            ->where(fn (Builder $query) => $query->where('name', 'ilike', $pattern)->orWhere('sku', 'ilike', $pattern))
+        return $this->search->apply(Product::query()->whereKeyNot($product->id), $search)
             ->orderBy('name')
             ->limit(10)
             ->get(['public_id', 'name', 'sku', 'status'])
