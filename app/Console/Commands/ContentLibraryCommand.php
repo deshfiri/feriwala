@@ -56,8 +56,8 @@ class ContentLibraryCommand extends Command
         $copied = ContentRelease::withTrashed()->where('source', '!=', ContentRelease::SOURCE_UPLOAD)->get(['source', 'legacy_id', 'product_id', 'published_at']);
         $have = $copied->keyBy(fn (ContentRelease $release) => "{$release->source}:{$release->legacy_id}:{$release->product_id}");
         $missing = $waiting->reject(fn (object $row) => $have->has("{$row->source}:{$row->id}:{$row->product_id}"));
-        $twice = DB::table('content_items')->selectRaw('product_id, type, serial')->whereNotNull('serial')
-            ->groupBy('product_id', 'type', 'serial')->havingRaw('count(*) > 1')->get()->count();
+        $twice = DB::query()->fromSub(DB::table('content_items')->selectRaw('product_id, type, serial')->whereNotNull('serial')
+            ->groupBy('product_id', 'type', 'serial')->havingRaw('count(*) > 1'), 'twice')->count();
         $astray = DB::table('content_items')->join('content_releases', 'content_releases.id', '=', 'content_items.content_release_id')
             ->whereColumn('content_items.product_id', '!=', 'content_releases.product_id')->count();
         $told = ContentRelease::query()->where('source', '!=', ContentRelease::SOURCE_UPLOAD)->whereNotNull('notified_at')->count();
