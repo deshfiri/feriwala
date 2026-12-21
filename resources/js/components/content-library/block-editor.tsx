@@ -8,13 +8,16 @@ import {
     Video,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { Refused } from '@/lib/content-library';
 import { thumbnailOf } from '@/lib/content-thumbnail';
 import { uploadContentFile } from '@/lib/content-upload';
+import { cn } from '@/lib/utils';
 import type { EditorBlock, LibraryLimits } from '@/types/content-library';
 
 type Props = {
@@ -25,9 +28,6 @@ type Props = {
     onBusy: (by: 1 | -1) => void;
     error?: string;
 };
-
-const textareaClass =
-    'border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 const newKey = () => Math.random().toString(36).slice(2, 10);
 
@@ -47,7 +47,7 @@ export default function BlockEditor({
     error,
 }: Props) {
     const { t } = useTranslation();
-    const [uploading, setUploading] = useState<Record<string, boolean>>({});
+    const [uploading, setUploading] = useState<Record<string, number>>({});
     const [uploadErrors, setUploadErrors] = useState<Record<string, string>>(
         {},
     );
@@ -121,7 +121,7 @@ export default function BlockEditor({
             return;
         }
 
-        setUploading((current) => ({ ...current, [key]: true }));
+        setUploading((current) => ({ ...current, [key]: 0 }));
         setUploadErrors(({ [key]: _dropped, ...rest }) => rest);
         onBusy(1);
 
@@ -132,7 +132,14 @@ export default function BlockEditor({
                 product: null,
                 thumbnail: small,
                 partsFrom: limits.parts_from_bytes,
-                onProgress: () => {},
+                onProgress: (sent) =>
+                    setUploading((current) => ({
+                        ...current,
+                        [key]: Math.min(
+                            99,
+                            Math.floor((sent / file.size) * 100),
+                        ),
+                    })),
                 signal: new AbortController().signal,
             });
 
@@ -149,7 +156,7 @@ export default function BlockEditor({
                     t('content_library.editor.upload_failed'),
             }));
         } finally {
-            setUploading((current) => ({ ...current, [key]: false }));
+            setUploading(({ [key]: _done, ...rest }) => rest);
             onBusy(-1);
         }
     };
@@ -207,7 +214,8 @@ export default function BlockEditor({
                         className="bg-card space-y-3 rounded-lg border p-3"
                     >
                         <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-medium">
+                            <span className="flex items-center gap-2 text-sm font-medium">
+                                <BlockIcon type={block.type} />
                                 {index + 1}.{' '}
                                 {t(`content_library.editor.type.${block.type}`)}
                             </span>
@@ -216,7 +224,7 @@ export default function BlockEditor({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="size-7"
+                                    className="size-8"
                                     disabled={index === 0}
                                     onClick={() => move(index, -1)}
                                     aria-label={t(
@@ -229,7 +237,7 @@ export default function BlockEditor({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="size-7"
+                                    className="size-8"
                                     disabled={index === blocks.length - 1}
                                     onClick={() => move(index, 1)}
                                     aria-label={t(
@@ -242,7 +250,7 @@ export default function BlockEditor({
                                     type="button"
                                     variant="ghost"
                                     size="icon"
-                                    className="size-7"
+                                    className="size-8"
                                     onClick={() =>
                                         onChange(
                                             blocks.filter(
@@ -262,7 +270,7 @@ export default function BlockEditor({
 
                         {block.type === 'text' && (
                             <div className="grid gap-1.5">
-                                <textarea
+                                <Textarea
                                     value={block.text}
                                     onChange={(event) =>
                                         patch(block.key, {
@@ -276,7 +284,7 @@ export default function BlockEditor({
                                     aria-label={t(
                                         'content_library.editor.type.text',
                                     )}
-                                    className={textareaClass}
+                                    className="leading-6"
                                 />
                             </div>
                         )}
@@ -286,7 +294,8 @@ export default function BlockEditor({
                                 <MediaPicker
                                     kind="image"
                                     url={block.url}
-                                    busy={uploading[block.key] === true}
+                                    busy={uploading[block.key] !== undefined}
+                                    percent={uploading[block.key] ?? 0}
                                     error={uploadErrors[block.key]}
                                     accept={limits.image_types.join(',')}
                                     hint={t(
@@ -371,7 +380,10 @@ export default function BlockEditor({
                                     <MediaPicker
                                         kind="video"
                                         url={block.url}
-                                        busy={uploading[block.key] === true}
+                                        busy={
+                                            uploading[block.key] !== undefined
+                                        }
+                                        percent={uploading[block.key] ?? 0}
                                         error={uploadErrors[block.key]}
                                         accept={limits.video_types.join(',')}
                                         hint={t(
@@ -487,10 +499,25 @@ export default function BlockEditor({
     );
 }
 
+const BLOCK_ICONS = {
+    text: Type,
+    image: ImageIcon,
+    video: Video,
+    link: Link2,
+};
+
+function BlockIcon({ type }: { type: EditorBlock['type'] }) {
+    const Icon = BLOCK_ICONS[type];
+
+    return <Icon className="text-muted-foreground size-4" aria-hidden="true" />;
+}
+
+/** A file chosen or dropped, shown once it is there; another takes its place. */
 function MediaPicker({
     kind,
     url,
     busy,
+    percent,
     error,
     accept,
     hint,
@@ -499,45 +526,113 @@ function MediaPicker({
     kind: 'image' | 'video';
     url: string;
     busy: boolean;
+    percent: number;
     error?: string;
     accept: string;
     hint: string;
     onFile: (file: File | undefined) => void;
 }) {
     const { t } = useTranslation();
+    const input = useRef<HTMLInputElement>(null);
+    const [over, setOver] = useState(false);
+    const Icon = kind === 'image' ? ImageIcon : Video;
 
     return (
         <div className="space-y-2">
-            {url !== '' &&
-                (kind === 'image' ? (
-                    <img
-                        src={url}
-                        alt=""
-                        className="max-h-56 rounded-md border object-contain"
-                    />
-                ) : (
-                    <video
-                        src={url}
-                        controls
-                        preload="metadata"
-                        className="max-h-56 rounded-md border bg-black"
-                    />
-                ))}
+            {url !== '' && (
+                <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border">
+                    {kind === 'image' ? (
+                        <img
+                            src={url}
+                            alt=""
+                            className="max-h-64 object-contain"
+                        />
+                    ) : (
+                        <video
+                            src={url}
+                            controls
+                            preload="metadata"
+                            className="max-h-64 bg-black"
+                        />
+                    )}
+                </div>
+            )}
 
-            <Input
+            <div
+                onDragOver={(event) => {
+                    event.preventDefault();
+                    setOver(!busy);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(event) => {
+                    event.preventDefault();
+                    setOver(false);
+
+                    if (!busy) {
+                        onFile(event.dataTransfer.files[0]);
+                    }
+                }}
+                className={cn(
+                    'flex items-center gap-3 rounded-lg border border-dashed px-3 py-3 max-sm:flex-wrap',
+                    over && 'border-primary bg-primary/5',
+                )}
+            >
+                <span className="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center rounded-md">
+                    {busy ? (
+                        <Spinner className="size-4" />
+                    ) : (
+                        <Icon className="size-4" aria-hidden="true" />
+                    )}
+                </span>
+                <span className="min-w-0 flex-1" aria-live="polite">
+                    <span className="block text-sm font-medium">
+                        {busy
+                            ? `${t('content_library.editor.uploading')} ${percent}%`
+                            : t(
+                                  url === ''
+                                      ? `content_library.editor.choose_${kind}`
+                                      : `content_library.editor.change_${kind}`,
+                              )}
+                    </span>
+                    {busy ? (
+                        <span className="bg-muted mt-2 block h-1 overflow-hidden rounded-full">
+                            <span
+                                className="bg-primary block h-full origin-left transition-transform"
+                                style={{
+                                    transform: `scaleX(${percent / 100})`,
+                                }}
+                            />
+                        </span>
+                    ) : (
+                        <span className="text-muted-foreground block text-xs">
+                            {hint}
+                        </span>
+                    )}
+                </span>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="max-sm:w-full"
+                    disabled={busy}
+                    onClick={() => input.current?.click()}
+                >
+                    {t('content_library.editor.browse')}
+                </Button>
+            </div>
+            <input
+                ref={input}
                 type="file"
                 accept={accept}
                 disabled={busy}
+                className="sr-only"
+                tabIndex={-1}
                 aria-label={t(`content_library.editor.choose_${kind}`)}
                 onChange={(event) => {
                     onFile(event.target.files?.[0]);
                     event.target.value = '';
                 }}
             />
-
-            <p className="text-muted-foreground text-xs" aria-live="polite">
-                {busy ? t('content_library.editor.uploading') : hint}
-            </p>
 
             {error && (
                 <p role="alert" className="text-danger text-sm">

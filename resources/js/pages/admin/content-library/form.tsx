@@ -9,13 +9,13 @@ import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import ProductPickerSheet from '@/components/content-library/product-picker-sheet';
-import ProductSummary from '@/components/product-links/product-summary';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { forgetContentPages } from '@/hooks/use-content-page';
 import { useTranslation } from '@/hooks/use-translation';
-import { useWideScreen } from '@/hooks/use-wide-screen';
+import { ProductPhoto } from '@/pages/catalog/products';
 import { index } from '@/routes/admin/content-library';
 import type { ProductLinkSummary } from '@/types';
 import type {
@@ -166,7 +166,6 @@ export default function ContentLibraryForm({
     can,
 }: Props) {
     const { t } = useTranslation();
-    const wide = useWideScreen();
     const editing = item !== null;
 
     const [title, setTitle] = useState(item?.title ?? '');
@@ -241,24 +240,10 @@ export default function ContentLibraryForm({
                             ? t('content_library.edit_title')
                             : t('content_library.release_title')
                     }
-                    description={t('content_library.form_description')}
-                    back={
-                        wide
-                            ? undefined
-                            : {
-                                  href: index(),
-                                  label: t('content_library.back'),
-                              }
-                    }
-                    actions={
-                        wide ? (
-                            <Button variant="ghost" size="sm" asChild>
-                                <BackLink href={index()}>
-                                    {t('content_library.back')}
-                                </BackLink>
-                            </Button>
-                        ) : undefined
-                    }
+                    back={{
+                        href: index(),
+                        label: t('content_library.back'),
+                    }}
                 />
 
                 <SectionCard title={t('content_library.sections.content')}>
@@ -339,7 +324,6 @@ export default function ContentLibraryForm({
 
                 <SectionCard
                     title={t('content_library.sections.products')}
-                    description={t('content_library.products_help')}
                     actions={
                         <Button
                             type="button"
@@ -359,58 +343,81 @@ export default function ContentLibraryForm({
                     )}
 
                     {products.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
+                        <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
                             {t('content_library.no_products')}
                         </p>
                     ) : (
-                        <ul className="divide-border divide-y rounded-md border">
+                        <ul className="divide-border divide-y rounded-lg border">
                             {products.map((product) => (
-                                <li key={product.id} className="p-3">
-                                    <ProductSummary
-                                        product={product}
-                                        action={
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon"
-                                                className="size-7"
-                                                onClick={() =>
-                                                    setProducts(
-                                                        products.filter(
-                                                            (candidate) =>
-                                                                candidate.id !==
-                                                                product.id,
-                                                        ),
-                                                    )
-                                                }
-                                                aria-label={t(
-                                                    'content_library.remove_product',
-                                                    { name: product.name },
-                                                )}
-                                            >
-                                                <X className="size-4" />
-                                            </Button>
+                                <li
+                                    key={product.id}
+                                    className="flex items-center gap-3 px-3 py-2"
+                                >
+                                    <span className="bg-muted size-11 shrink-0 overflow-hidden rounded-lg border">
+                                        <ProductPhoto
+                                            url={product.image_url}
+                                            compact
+                                            label=""
+                                        />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="line-clamp-2 text-sm leading-5 font-medium">
+                                            {product.name}
+                                        </span>
+                                        <span className="text-muted-foreground block font-mono text-xs leading-5">
+                                            {product.bpc}
+                                        </span>
+                                    </span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-8"
+                                        onClick={() =>
+                                            setProducts(
+                                                products.filter(
+                                                    (candidate) =>
+                                                        candidate.id !==
+                                                        product.id,
+                                                ),
+                                            )
                                         }
-                                    />
+                                        aria-label={t(
+                                            'content_library.remove_product',
+                                            { name: product.name },
+                                        )}
+                                    >
+                                        <X className="size-4" />
+                                    </Button>
                                 </li>
                             ))}
                         </ul>
                     )}
                 </SectionCard>
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                    <p className="text-muted-foreground text-xs">
-                        {t('content_library.publish_note', {
-                            count: products.length,
-                        })}
+                <div className="bg-background/95 sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center gap-2 border-t px-4 py-3 backdrop-blur sm:bottom-4 sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+                    <p className="text-muted-foreground min-w-0 flex-1 basis-full text-sm sm:basis-0">
+                        {products.length > 0 &&
+                            t('content_library.publish_note', {
+                                count: products.length,
+                            })}
                     </p>
+                    <Button variant="outline" className="max-sm:flex-1" asChild>
+                        <BackLink href={index()}>
+                            {t('content_library.form.cancel')}
+                        </BackLink>
+                    </Button>
                     <Button
                         type="button"
-                        className="w-full sm:w-auto"
+                        className="max-sm:flex-1"
                         disabled={!canSave || !ready || processing}
                         onClick={submit}
                     >
-                        <Send className="size-4" aria-hidden="true" />
+                        {processing ? (
+                            <Spinner />
+                        ) : (
+                            <Send className="size-4" aria-hidden="true" />
+                        )}
                         {editing
                             ? t('content_library.save')
                             : t('content_library.publish')}
@@ -432,6 +439,6 @@ export default function ContentLibraryForm({
 ContentLibraryForm.layout = {
     breadcrumbs: [
         { title: 'nav.content_library', href: index() },
-        { title: 'content_library.release_title' },
+        { title: 'content_library.sections.content' },
     ],
 };

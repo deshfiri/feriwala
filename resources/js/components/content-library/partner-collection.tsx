@@ -7,22 +7,17 @@ import {
     RowsFailed,
     RowsLoading,
 } from '@/components/content-library/collection-parts';
+import {
+    ContentItemRow,
+    ContentItemsBar,
+} from '@/components/content-library/content-item-row';
 import ContentPreviewDialog from '@/components/content-library/content-preview';
-import ContentThumb from '@/components/content-library/content-thumb';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useContentPage } from '@/hooks/use-content-page';
 import { useTranslation } from '@/hooks/use-translation';
-import {
-    askServer,
-    dateLabel,
-    formatBytes,
-    Refused,
-    startDownload,
-} from '@/lib/content-library';
-import { cn } from '@/lib/utils';
+import { askServer, Refused, startDownload } from '@/lib/content-library';
 import {
     download as archiveDownload,
     show as archiveState,
@@ -66,7 +61,7 @@ export default function PartnerCollection({
     /** Told when a ZIP is being saved: all that is in it has been used. */
     onArchived?: () => void;
 }) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
     const { page, group, failed, loadingMore, choose, more, change, reload } =
         useContentPage<ContentRow>({
             url: (query) => productItems.url(slug, { query }),
@@ -150,81 +145,68 @@ export default function PartnerCollection({
 
     return (
         <div data-test="content-collection">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-4">
-                {chosen.size > 0 ? (
-                    <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <span className="font-medium">
-                            {t('content_library.selected', {
-                                count: chosen.size,
-                            })}
-                        </span>
+            <ContentItemsBar
+                count={chosen.size}
+                all={allChosen}
+                onAll={
+                    savable.length === 0
+                        ? undefined
+                        : () =>
+                              setChosen(
+                                  allChosen
+                                      ? new Set()
+                                      : new Set(savable.map((row) => row.id)),
+                              )
+                }
+                onClear={
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setChosen(new Set())}
+                    >
+                        {t('content_library.clear_selection')}
+                    </Button>
+                }
+                tabs={
+                    page !== null && (
+                        <GroupTabs
+                            counts={page.counts}
+                            group={group}
+                            onChoose={(next) => {
+                                setChosen(new Set());
+                                choose(next);
+                            }}
+                        />
+                    )
+                }
+                actions={
+                    <Button size="sm" disabled={zip.busy} onClick={saveChosen}>
+                        <Download aria-hidden="true" />
+                        {t('content_library.partner.download_selected')}
+                    </Button>
+                }
+                aside={
+                    savable.length > 0 && (
                         <Button
                             size="sm"
+                            className="max-sm:w-full"
                             disabled={zip.busy}
-                            onClick={saveChosen}
+                            onClick={() =>
+                                void zip.ask(isFile(group) ? { group } : {})
+                            }
                         >
                             <Download aria-hidden="true" />
-                            {t('content_library.partner.download_selected')}
+                            {isFile(group)
+                                ? t('content_library.partner.download_group', {
+                                      group: t(
+                                          `content_library.groups.${group}`,
+                                      ).toLowerCase(),
+                                  })
+                                : t('content_library.partner.download_all')}
                         </Button>
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setChosen(new Set())}
-                        >
-                            {t('content_library.clear_selection')}
-                        </Button>
-                    </div>
-                ) : page === null ? (
-                    <span />
-                ) : (
-                    <GroupTabs
-                        counts={page.counts}
-                        group={group}
-                        onChoose={choose}
-                    />
-                )}
-                {savable.length > 0 && (
-                    <div className="flex items-center gap-3 max-sm:w-full max-sm:justify-between">
-                        <label className="flex items-center gap-2 text-xs">
-                            <Checkbox
-                                checked={allChosen}
-                                onCheckedChange={() =>
-                                    setChosen(
-                                        allChosen
-                                            ? new Set()
-                                            : new Set(
-                                                  savable.map((row) => row.id),
-                                              ),
-                                    )
-                                }
-                            />
-                            {t('content_library.select_all')}
-                        </label>
-                        {group !== 'links' && (
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={zip.busy}
-                                onClick={() =>
-                                    void zip.ask(isFile(group) ? { group } : {})
-                                }
-                            >
-                                <Download aria-hidden="true" />
-                                {isFile(group)
-                                    ? t(
-                                          'content_library.partner.download_group',
-                                          {
-                                              group: t(
-                                                  `content_library.groups.${group}`,
-                                              ).toLowerCase(),
-                                          },
-                                      )
-                                    : t('content_library.partner.download_all')}
-                            </Button>
-                        )}
-                    </div>
-                )}
-            </div>
+                    )
+                }
+            />
 
             <ArchiveLine zip={zip} />
 
@@ -241,72 +223,23 @@ export default function PartnerCollection({
             ) : (
                 <ul className="divide-y border-t">
                     {rows.map((row) => (
-                        <li
+                        <ContentItemRow
                             key={row.id}
-                            className={cn(
-                                'flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:min-h-14 sm:flex-nowrap sm:px-4',
-                                release === row.release && 'bg-primary/5',
-                            )}
+                            row={row}
+                            selected={chosen.has(row.id)}
+                            selectable={row.kind !== 'link'}
+                            onSelect={() => toggle(row.id)}
+                            onPreview={() => setPreviewing(row.id)}
+                            marked={release === row.release}
+                            badge={
+                                row.is_new && (
+                                    <StatusPill
+                                        tone="info"
+                                        label={t('content_library.new')}
+                                    />
+                                )
+                            }
                         >
-                            <Checkbox
-                                checked={chosen.has(row.id)}
-                                disabled={row.kind === 'link'}
-                                onCheckedChange={() => toggle(row.id)}
-                                aria-label={t('content_library.select', {
-                                    name: row.name,
-                                })}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setPreviewing(row.id)}
-                                aria-label={`${t('content_library.actions.preview')}: ${row.name}`}
-                                className="focus-visible:ring-ring rounded-md outline-none focus-visible:ring-2"
-                            >
-                                <ContentThumb
-                                    kind={row.kind}
-                                    src={row.thumbnail}
-                                />
-                            </button>
-                            <div className="min-w-0 flex-1">
-                                <p className="flex items-center gap-2 text-sm font-medium">
-                                    <span className="truncate">{row.name}</span>
-                                    {row.is_new && (
-                                        <StatusPill
-                                            tone="info"
-                                            label={t('content_library.new')}
-                                        />
-                                    )}
-                                </p>
-                                {(row.excerpt ?? row.label) && (
-                                    <p className="text-muted-foreground truncate text-xs">
-                                        {row.excerpt ?? row.label}
-                                    </p>
-                                )}
-                                <p className="text-muted-foreground text-xs sm:hidden">
-                                    {[
-                                        row.format,
-                                        row.size && formatBytes(row.size),
-                                        row.published_at &&
-                                            dateLabel(row.published_at, locale),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                            </div>
-                            <span className="w-14 shrink-0 max-sm:hidden">
-                                {row.format && (
-                                    <span className="text-muted-foreground bg-muted rounded px-1.5 py-0.5 text-xs font-medium">
-                                        {row.format}
-                                    </span>
-                                )}
-                            </span>
-                            <span className="text-muted-foreground w-18 shrink-0 text-right text-xs tabular-nums max-sm:hidden">
-                                {row.size && formatBytes(row.size)}
-                            </span>
-                            <span className="text-muted-foreground w-24 shrink-0 text-right text-xs max-md:hidden">
-                                {row.published_at &&
-                                    dateLabel(row.published_at, locale)}
-                            </span>
                             <div className="flex shrink-0 justify-end gap-1 max-sm:w-full max-sm:*:h-9 max-sm:*:flex-1 sm:w-60">
                                 <Button
                                     size="sm"
@@ -323,7 +256,7 @@ export default function PartnerCollection({
                                     onOpen={() => used(row.id)}
                                 />
                             </div>
-                        </li>
+                        </ContentItemRow>
                     ))}
                 </ul>
             )}
@@ -369,7 +302,7 @@ function RowAction({
 
     if (row.link !== null) {
         return (
-            <Button size="sm" variant="outline" asChild>
+            <Button size="sm" variant="outline" className="sm:w-29" asChild>
                 <a
                     href={row.link}
                     target="_blank"
@@ -385,7 +318,12 @@ function RowAction({
 
     if (row.kind === 'text') {
         return (
-            <Button size="sm" variant="outline" onClick={onCopy}>
+            <Button
+                size="sm"
+                variant="outline"
+                className="sm:w-29"
+                onClick={onCopy}
+            >
                 <Copy aria-hidden="true" />
                 {t('content_library.actions.copy')}
             </Button>
@@ -393,7 +331,12 @@ function RowAction({
     }
 
     return (
-        <Button size="sm" variant="outline" onClick={onSave}>
+        <Button
+            size="sm"
+            variant="outline"
+            className="sm:w-29"
+            onClick={onSave}
+        >
             <Download aria-hidden="true" />
             {t('content_library.actions.download')}
         </Button>
