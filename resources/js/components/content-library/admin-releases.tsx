@@ -249,11 +249,14 @@ export default function AdminReleases({
             setEditing({
                 row,
                 value: {
-                    kind: row.kind as Written['kind'],
+                    kind:
+                        row.kind === 'text' || row.kind === 'link'
+                            ? row.kind
+                            : 'file',
                     type: row.type,
                     body: item.text ?? '',
                     url: item.url ?? '',
-                    label: item.label ?? '',
+                    label: item.title ?? '',
                     description: item.description ?? '',
                 },
             });
@@ -279,7 +282,9 @@ export default function AdminReleases({
                     written.kind === 'text'
                         ? { body: written.body }
                         : {
-                              url: written.url,
+                              ...(written.kind === 'link' && {
+                                  url: written.url,
+                              }),
                               label: written.label,
                               description: written.description,
                           },
@@ -673,8 +678,6 @@ export default function AdminReleases({
             />
             <WrittenDialog
                 value={editing?.value ?? null}
-                types={[]}
-                editing
                 busy={busy}
                 onSave={(written) => void saveEdit(written)}
                 onClose={() => setEditing(null)}
@@ -829,6 +832,12 @@ function RowMenu({
                     <DropdownMenuItem onSelect={onEdit}>
                         <Pencil aria-hidden="true" />
                         {t(`content_library.admin.edit_${row.kind}`)}
+                    </DropdownMenuItem>
+                )}
+                {can.edit && !written && (
+                    <DropdownMenuItem onSelect={onEdit}>
+                        <Pencil aria-hidden="true" />
+                        {t('content_library.admin.edit_about')}
                     </DropdownMenuItem>
                 )}
                 {can.edit && !written && (

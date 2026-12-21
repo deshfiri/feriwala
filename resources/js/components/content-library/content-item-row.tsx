@@ -61,7 +61,14 @@ export function ContentItemRow({
                 aria-label={`${t('content_library.actions.preview')}: ${row.name}`}
                 className="focus-visible:ring-ring group flex min-w-0 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-2"
             >
-                <ContentThumb kind={row.kind} src={row.thumbnail} />
+                <ContentThumb
+                    kind={
+                        row.kind === 'link' && row.group === 'videos'
+                            ? 'video'
+                            : row.kind
+                    }
+                    src={row.thumbnail}
+                />
                 <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-sm font-medium">
                         <span className="truncate underline-offset-4 group-hover:underline">

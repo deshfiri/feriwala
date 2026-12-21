@@ -75,10 +75,6 @@ class EditContentItem
         return $this->database->transaction(function () use ($actor, $item, $words): ContentItem {
             $locked = $this->lock($item);
 
-            if ($locked->stored_file_id !== null) {
-                throw new InvalidArgumentException((string) __('content_library.errors.wrong_kind_of_file'));
-            }
-
             $before = $locked->only(['body', 'url', 'label', 'description']);
 
             if ($locked->body !== null) {
@@ -90,7 +86,10 @@ class EditContentItem
 
                 $locked->body = $body;
             } else {
-                $locked->url = SaveContentRelease::link($words['url'] ?? null);
+                if ($locked->stored_file_id === null) {
+                    $locked->url = SaveContentRelease::link($words['url'] ?? null);
+                }
+
                 $locked->label = SaveContentRelease::text($words['label'] ?? null) ?: null;
                 $locked->description = SaveContentRelease::text($words['description'] ?? null) ?: null;
             }

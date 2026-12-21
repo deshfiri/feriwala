@@ -1,5 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { Library, Plus, Upload } from 'lucide-react';
+import { Library, Plus } from 'lucide-react';
 import { useEffect } from 'react';
 import { ProductRow } from '@/components/content-library/collection-parts';
 import LibraryToolbar from '@/components/content-library/library-toolbar';
@@ -84,8 +84,8 @@ export default function ContentLibraryIndex({
                         can.publish && (
                             <Button size="sm" asChild>
                                 <Link href={create()}>
-                                    <Upload aria-hidden="true" />
-                                    {t('content_library.admin.upload')}
+                                    <Plus aria-hidden="true" />
+                                    {t('content_library.admin.add')}
                                 </Link>
                             </Button>
                         )
@@ -130,8 +130,8 @@ export default function ContentLibraryIndex({
                             !narrowed && can.publish ? (
                                 <Button asChild>
                                     <Link href={create()}>
-                                        <Upload aria-hidden="true" />
-                                        {t('content_library.admin.upload')}
+                                        <Plus aria-hidden="true" />
+                                        {t('content_library.admin.add')}
                                     </Link>
                                 </Button>
                             ) : undefined

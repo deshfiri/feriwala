@@ -6,7 +6,7 @@ import {
     PenLine,
     Send,
     Plus,
-    X,
+    RefreshCw,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -101,7 +101,12 @@ type Props = {
 const toEntry = (item: SavedItem): Entry => ({
     key: item.id,
     id: item.id,
-    kind: item.kind,
+    // A video that is a link goes back in the block it came from.
+    kind:
+        item.kind === 'link' && item.type !== 'external_link'
+            ? 'video'
+            : item.kind,
+    linked: item.kind === 'link' && item.type !== 'external_link',
     type: item.type,
     name: item.original_name ?? '',
     mime: item.mime ?? '',
@@ -124,15 +129,16 @@ function toPayload(entry: Entry) {
     const about = {
         id: entry.id,
         type: typeOf(entry),
+        label: entry.label,
         description: entry.description,
     };
 
     if (entry.kind === 'text') {
-        return { ...about, description: undefined, body: entry.body };
+        return { id: about.id, type: about.type, body: entry.body };
     }
 
     return entry.kind === 'link' || entry.linked
-        ? { ...about, url: entry.link?.trim(), label: entry.label }
+        ? { ...about, url: entry.link?.trim() }
         : {
               ...about,
               file_id: entry.file_id,
@@ -145,7 +151,8 @@ function toPayload(entry: Entry) {
 /** The blocks as a Partner would see them, for the Preview tab. */
 function toPreview(entries: Entry[]): PresentedBlock[] {
     return entries.filter(isFilled).flatMap((entry): PresentedBlock[] => {
-        const caption = entry.description || null;
+        const caption =
+            [entry.label, entry.description].filter(Boolean).join('\n') || null;
 
         if (entry.kind === 'text') {
             return [{ type: 'text', text: entry.body ?? '' }];
@@ -157,7 +164,7 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
                     type: 'link',
                     url: entry.link ?? '',
                     label: entry.label || (entry.link ?? ''),
-                    description: caption,
+                    description: entry.description || null,
                 },
             ];
         }
@@ -177,7 +184,7 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
                     {
                         type: 'image',
                         url: entry.source,
-                        alt: entry.alt || null,
+                        alt: entry.alt || entry.label || null,
                         caption,
                     },
                 ];
@@ -317,6 +324,8 @@ function Editor({
     const { t } = useTranslation();
     const [products, setProducts] = useState(chosen);
     const [searching, setSearching] = useState(false);
+    // Opened from a product: it is for that one, and cannot be lost by a slip.
+    const fixed = release === null && chosen.length > 0;
     const product = products[0] ?? null;
     const [tab, setTab] = useState<'write' | 'preview'>('write');
     const [when, setWhen] = useState<'now' | 'schedule'>(
@@ -470,6 +479,24 @@ function Editor({
         );
     };
 
+    const confirm = useConfirm();
+    // An empty block goes at once; one with something in it is asked about.
+    const removeBlock = async (key: string) => {
+        const place = entries.findIndex((entry) => entry.key === key);
+
+        if (
+            !isFilled(entries[place]) ||
+            (await confirm({
+                description: t('content_library.editor.remove_confirm', {
+                    name: names[place],
+                }),
+                confirmLabel: t('content_library.editor.remove'),
+            }))
+        ) {
+            remove([key]);
+        }
+    };
+
     const count = entries.length;
     const preview = tab === 'preview' ? toPreview(entries) : [];
     const kinds = {
@@ -485,21 +512,33 @@ function Editor({
     return (
         <>
             <SectionCard
-                title={t('content_library.form.products')}
+                title={t(
+                    fixed || release !== null
+                        ? 'content_library.form.product'
+                        : 'content_library.form.products',
+                )}
                 actions={
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSearching(true)}
-                    >
-                        <Plus className="size-4" aria-hidden="true" />
-                        {t(
-                            release === null
-                                ? 'content_library.form.select_products'
-                                : 'content_library.form.change_product',
-                        )}
-                    </Button>
+                    fixed ? undefined : (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSearching(true)}
+                        >
+                            {products.length === 0 ? (
+                                <Plus aria-hidden="true" />
+                            ) : (
+                                <RefreshCw aria-hidden="true" />
+                            )}
+                            {t(
+                                release !== null
+                                    ? 'content_library.form.change_product'
+                                    : products.length === 0
+                                      ? 'content_library.form.select_products'
+                                      : 'content_library.form.change_products',
+                            )}
+                        </Button>
+                    )
                 }
             >
                 {products.length === 0 ? (
@@ -528,26 +567,6 @@ function Editor({
                                         {product.bpc}
                                     </span>
                                 </span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="size-8"
-                                    onClick={() =>
-                                        setProducts(
-                                            products.filter(
-                                                (candidate) =>
-                                                    candidate.id !== product.id,
-                                            ),
-                                        )
-                                    }
-                                    aria-label={t(
-                                        'content_library.form.remove_product',
-                                        { name: product.name },
-                                    )}
-                                >
-                                    <X className="size-4" />
-                                </Button>
                             </li>
                         ))}
                     </ul>
@@ -625,7 +644,7 @@ function Editor({
                             onAdd={addBlock}
                             onChange={change}
                             onFiles={add}
-                            onRemove={(key) => remove([key])}
+                            onRemove={(key) => void removeBlock(key)}
                             onRetry={(key) => retry([key])}
                             onMove={move}
                         />

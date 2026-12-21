@@ -4,6 +4,7 @@ import {
     ArrowUp,
     Image as ImageIcon,
     Link2,
+    Plus,
     RotateCw,
     Trash2,
     Type,
@@ -17,7 +18,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import type { BlockKind, Entry } from '@/hooks/use-content-uploads';
+import {
+    acceptFor,
+    typeOf,
+    type BlockKind,
+    type Entry,
+} from '@/hooks/use-content-uploads';
 import { useTranslation } from '@/hooks/use-translation';
 import { formatBytes } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
@@ -164,7 +170,7 @@ export default function BlockEditor({
                                 aria-label={names[index]}
                                 className="flex flex-wrap gap-4 text-sm"
                             >
-                                {(['upload', 'link'] as const).map((way) => (
+                                {(['link', 'upload'] as const).map((way) => (
                                     <label
                                         key={way}
                                         className="flex items-center gap-2"
@@ -217,70 +223,26 @@ export default function BlockEditor({
                             />
                         )}
 
-                        {(entry.kind === 'image' || entry.kind === 'video') && (
-                            <div
-                                className={cn(
-                                    'grid gap-3',
-                                    entry.kind === 'image' && 'sm:grid-cols-2',
-                                )}
-                            >
-                                {entry.kind === 'image' && (
-                                    <Field
-                                        id={`alt-${entry.key}`}
-                                        label={t('content_library.editor.alt')}
-                                        value={entry.alt}
-                                        onChange={(alt) =>
-                                            onChange(entry.key, { alt })
-                                        }
-                                    />
-                                )}
-                                <Field
-                                    id={`caption-${entry.key}`}
-                                    label={t('content_library.editor.caption')}
-                                    value={entry.description}
-                                    onChange={(description) =>
-                                        onChange(entry.key, { description })
-                                    }
-                                />
-                            </div>
+                        {entry.kind === 'link' && (
+                            <Field
+                                id={`url-${entry.key}`}
+                                label={t('content_library.editor.link_url')}
+                                url
+                                value={entry.link}
+                                onChange={(link) =>
+                                    onChange(entry.key, { link })
+                                }
+                            />
                         )}
 
-                        {entry.kind === 'link' && (
-                            <>
-                                <Field
-                                    id={`url-${entry.key}`}
-                                    label={t('content_library.editor.link_url')}
-                                    url
-                                    value={entry.link}
-                                    onChange={(link) =>
-                                        onChange(entry.key, { link })
-                                    }
-                                />
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <Field
-                                        id={`label-${entry.key}`}
-                                        label={t(
-                                            'content_library.form.link_label',
-                                        )}
-                                        value={entry.label}
-                                        onChange={(label) =>
-                                            onChange(entry.key, { label })
-                                        }
-                                    />
-                                    <Field
-                                        id={`note-${entry.key}`}
-                                        label={t(
-                                            'content_library.editor.link_description',
-                                        )}
-                                        value={entry.description}
-                                        onChange={(description) =>
-                                            onChange(entry.key, {
-                                                description,
-                                            })
-                                        }
-                                    />
-                                </div>
-                            </>
+                        {entry.kind !== 'text' && (
+                            <About
+                                entry={entry}
+                                name={names[index]}
+                                onChange={(values) =>
+                                    onChange(entry.key, values)
+                                }
+                            />
                         )}
                     </li>
                 ))}
@@ -305,7 +267,13 @@ function Heading({
 }) {
     const { t } = useTranslation();
     const Icon = ICONS[entry.kind];
-    const choices = entry.linked ? [] : types[entry.kind];
+    // A link is what it is; a video is a video, linked to or not.
+    const choices =
+        entry.kind === 'link'
+            ? []
+            : entry.linked
+              ? types.video.filter((type) => types.link.includes(type))
+              : types[entry.kind];
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -320,7 +288,7 @@ function Heading({
                 <NativeSelect
                     size="sm"
                     className="max-sm:order-last sm:w-44!"
-                    value={entry.type}
+                    value={typeOf(entry)}
                     onChange={(event) => onType(event.target.value)}
                     aria-label={`${t('content_library.columns.type')}: ${name}`}
                 >
@@ -394,6 +362,79 @@ function Field({
     );
 }
 
+/**
+ * A title and a description for the product, for those who want to give them:
+ * one button until then, the same on a photo, a video and a link.
+ */
+function About({
+    entry,
+    name,
+    onChange,
+}: {
+    entry: Entry;
+    name: string;
+    onChange: (values: Pick<Entry, 'label' | 'description'>) => void;
+}) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(!!(entry.label || entry.description));
+
+    if (!open) {
+        return (
+            <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="max-sm:w-full"
+                onClick={() => setOpen(true)}
+                aria-label={`${t('content_library.form.about')}: ${name}`}
+            >
+                <Plus aria-hidden="true" />
+                {t('content_library.form.about')}
+            </Button>
+        );
+    }
+
+    return (
+        <div className="space-y-3">
+            <div className="grid gap-1.5">
+                <Label htmlFor={`title-${entry.key}`}>
+                    {t('content_library.form.item_title')}
+                </Label>
+                <Input
+                    id={`title-${entry.key}`}
+                    autoFocus={!entry.label}
+                    maxLength={255}
+                    value={entry.label ?? ''}
+                    onChange={(event) =>
+                        onChange({
+                            label: event.target.value,
+                            description: entry.description,
+                        })
+                    }
+                />
+            </div>
+            <div className="grid gap-1.5">
+                <Label htmlFor={`description-${entry.key}`}>
+                    {t('content_library.form.item_description')}
+                </Label>
+                <Textarea
+                    id={`description-${entry.key}`}
+                    rows={4}
+                    maxLength={5000}
+                    className="leading-6"
+                    value={entry.description ?? ''}
+                    onChange={(event) =>
+                        onChange({
+                            label: entry.label,
+                            description: event.target.value,
+                        })
+                    }
+                />
+            </div>
+        </div>
+    );
+}
+
 /** Files chosen or dropped, shown once they are there; others take their place. */
 function MediaPicker({
     entry,
@@ -409,6 +450,8 @@ function MediaPicker({
     const { t } = useTranslation();
     const input = useRef<HTMLInputElement>(null);
     const [over, setOver] = useState(false);
+    // Kept and downloaded as it is, though this browser cannot show it.
+    const [unseen, setUnseen] = useState<string>();
     const kind = entry.kind === 'video' ? 'video' : 'image';
     const Icon = ICONS[kind];
     const busy = entry.state === 'waiting' || entry.state === 'uploading';
@@ -420,27 +463,35 @@ function MediaPicker({
 
     return (
         <div className="space-y-2">
-            {filled && entry.kind !== 'document' && (
-                <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border">
-                    {kind === 'image' ? (
-                        <img
-                            // The small picture where there is one: a page of
-                            // originals would be slow to open.
-                            src={entry.picture ?? entry.source}
-                            alt=""
-                            className="max-h-56 object-contain"
-                        />
-                    ) : (
-                        <video
-                            src={entry.source}
-                            poster={entry.picture}
-                            controls
-                            preload="none"
-                            className="max-h-56 bg-black"
-                        />
-                    )}
-                </div>
-            )}
+            {filled &&
+                entry.kind !== 'document' &&
+                (entry.picture ?? entry.source) !== unseen && (
+                    <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border">
+                        {kind === 'image' ? (
+                            <img
+                                // The small picture where there is one: a page of
+                                // originals would be slow to open.
+                                src={entry.picture ?? entry.source}
+                                alt=""
+                                onError={() =>
+                                    setUnseen(entry.picture ?? entry.source)
+                                }
+                                className="max-h-56 object-contain"
+                            />
+                        ) : (
+                            <video
+                                src={entry.source}
+                                poster={entry.picture}
+                                controls
+                                preload="none"
+                                onError={() =>
+                                    setUnseen(entry.picture ?? entry.source)
+                                }
+                                className="max-h-56 bg-black"
+                            />
+                        )}
+                    </div>
+                )}
 
             <div
                 onDragOver={(event) => {
@@ -551,9 +602,7 @@ function MediaPicker({
                 ref={input}
                 type="file"
                 multiple
-                accept={limits.accepts
-                    .filter((mime) => mime.startsWith(`${kind}/`))
-                    .join(',')}
+                accept={acceptFor(kind, limits.accepts)}
                 className="sr-only"
                 tabIndex={-1}
                 aria-label={t(`content_library.editor.choose_${kind}`)}

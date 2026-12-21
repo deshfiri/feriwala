@@ -38,6 +38,7 @@ class StoreContentFile
             allowedMimeTypes: ContentFiles::types(),
             maxBytes: ContentFiles::maxBytes(),
             createdBy: $actor->id,
+            extensionsByMime: ContentFiles::EXTENSIONS,
         );
     }
 

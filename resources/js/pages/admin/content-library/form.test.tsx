@@ -68,7 +68,7 @@ const props = {
         image: ['product_image', 'product_poster', 'other'],
         document: ['document', 'other'],
         text: ['ad_copy', 'product_description'],
-        link: ['external_link'],
+        link: ['external_link', 'product_video', 'promotional_video'],
     },
     limits: {
         accepts: ['image/png', 'video/mp4', 'application/pdf'],
@@ -155,13 +155,97 @@ describe('the content form', () => {
 
         // Each product counts for itself.
         expect(names()).toEqual(['content_library.types.product_image']);
+    });
+
+    it('keeps the product it was opened from, and asks before a filled block goes', async () => {
+        const asked = vi.fn(() => false);
+        vi.stubGlobal('confirm', asked);
+        render(<ContentLibraryForm {...props} />);
+
+        expect(
+            screen.queryByRole('button', { name: /form\.(select|change)_/ }),
+        ).toBeNull();
+
+        const drop = () =>
+            fireEvent.click(
+                within(blocks()[0]).getByRole('button', {
+                    name: /editor\.remove/,
+                }),
+            );
+        add('text');
+        fireEvent.change(within(blocks()[0]).getByRole('textbox'), {
+            target: { value: 'Buy now' },
+        });
+        drop();
+        await waitFor(() => expect(asked).toHaveBeenCalledOnce());
+        expect(blocks()).toHaveLength(1);
+
+        asked.mockReturnValue(true);
+        drop();
+        await waitFor(() => expect(blocks()).toHaveLength(0));
+
+        // Opened from the top of the library: any products, through the panel.
+        cleanup();
+        render(<ContentLibraryForm {...props} products={[]} />);
+        expect(
+            screen.getByRole('button', {
+                name: 'content_library.form.select_products',
+            }),
+        ).toBeTruthy();
+    });
+
+    it('takes a title and a description for a video or a photo, when asked to', () => {
+        render(<ContentLibraryForm {...props} />);
+        add('video');
+        const block = within(blocks()[0]);
+        fireEvent.change(
+            block.getByLabelText('content_library.editor.video_url'),
+            { target: { value: 'https://youtu.be/abcdefghijk' } },
+        );
+        expect(
+            block.queryByLabelText('content_library.form.item_title'),
+        ).toBeNull();
 
         fireEvent.click(
-            screen.getAllByRole('button', {
-                name: 'content_library.form.remove_product',
-            })[1],
+            block.getByRole('button', { name: /content_library.form.about/ }),
         );
-        expect(names()).toEqual(['content_library.types.product_image 04']);
+        fireEvent.change(
+            block.getByLabelText('content_library.form.item_title'),
+            { target: { value: 'Sew at home' } },
+        );
+        fireEvent.change(
+            block.getByLabelText('content_library.form.item_description'),
+            { target: { value: 'Small and strong.' } },
+        );
+        fireEvent.click(publish());
+
+        expect(post.mock.calls[0][1].items).toEqual([
+            expect.objectContaining({
+                label: 'Sew at home',
+                description: 'Small and strong.',
+            }),
+        ]);
+    });
+
+    it('takes what a phone or a camera makes, named by the browser or not', async () => {
+        render(
+            <ContentLibraryForm
+                {...props}
+                limits={{
+                    ...props.limits,
+                    accepts: ['image/heic', 'video/x-msvideo'],
+                }}
+            />,
+        );
+        add('image');
+        choose(
+            blocks()[0],
+            new File(['x'], 'IMG_1.HEIC', { type: '' }),
+            new File(['x'], 'old.avi', { type: 'video/avi' }),
+        );
+
+        expect(blocks()).toHaveLength(2);
+        await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
     });
 
     it('makes a block of each picture chosen at once, all for what the first is for', async () => {
@@ -201,11 +285,7 @@ describe('the content form', () => {
         fireEvent.change(within(blocks()[0]).getByRole('textbox'), {
             target: { value: 'Buy now' },
         });
-        fireEvent.click(
-            within(blocks()[1]).getByLabelText(
-                'content_library.editor.video_link',
-            ),
-        );
+        // A video starts as a link to one.
         fireEvent.change(
             within(blocks()[1]).getByLabelText(
                 'content_library.editor.video_url',
@@ -224,7 +304,7 @@ describe('the content form', () => {
         expect(sent).not.toHaveProperty('title');
         expect(sent.items).toEqual([
             expect.objectContaining({
-                type: 'external_link',
+                type: 'product_video',
                 url: 'https://youtu.be/abcdefghijk',
             }),
             expect.objectContaining({ type: 'ad_copy', body: 'Buy now' }),

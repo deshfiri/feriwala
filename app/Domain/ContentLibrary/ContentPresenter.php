@@ -65,6 +65,8 @@ class ContentPresenter
             'url' => $item->file === null ? $item->url : $this->storage->url($item->file),
             'embed_url' => $item->url === null ? null : ContentFiles::embedUrl($item->url),
             'text' => $item->body,
+            // The optional title of the item itself, not that of an earlier release.
+            'title' => $item->label,
             'description' => $item->description,
             'alt' => $item->alt,
             'filename' => $item->isDownloadable() ? ContentFileNames::of($item, $product) : null,
@@ -99,8 +101,8 @@ class ContentPresenter
             $block = match (true) {
                 $item->body !== null => ['type' => 'text', 'text' => $item->body],
                 $url === null => null,
-                $item->kind() === 'image' => ['type' => 'image', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt, 'caption' => $item->description],
-                $item->kind() === 'video' => ['type' => 'video', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt, 'caption' => $item->description],
+                $item->kind() === 'image' => ['type' => 'image', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt ?? $item->label, 'caption' => $item->description ?? $item->label],
+                $item->kind() === 'video' => ['type' => 'video', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt ?? $item->label, 'caption' => $item->description ?? $item->label],
                 $embed !== null => ['type' => 'video', 'url' => $url, 'embed_url' => $embed, 'mime_type' => null, 'caption' => $item->label ?? $item->description],
                 default => ['type' => 'link', 'url' => $url, 'label' => $item->label ?? ($item->file === null ? $url : $item->name()), 'description' => $item->description],
             };

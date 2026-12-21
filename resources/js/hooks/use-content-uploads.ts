@@ -49,16 +49,28 @@ const AT_ONCE = 3;
 /** The endings a browser may not know the type of. */
 const BY_ENDING: Record<string, string> = {
     mp4: 'video/mp4',
-    m4v: 'video/mp4',
+    m4v: 'video/x-m4v',
     mov: 'video/quicktime',
     webm: 'video/webm',
     ogv: 'video/ogg',
+    mkv: 'video/x-matroska',
+    avi: 'video/x-msvideo',
+    wmv: 'video/x-ms-wmv',
+    '3gp': 'video/3gpp',
+    '3g2': 'video/3gpp2',
+    mpg: 'video/mpeg',
+    mpeg: 'video/mpeg',
     jpg: 'image/jpeg',
     jpeg: 'image/jpeg',
     png: 'image/png',
     webp: 'image/webp',
     gif: 'image/gif',
     avif: 'image/avif',
+    heic: 'image/heic',
+    heif: 'image/heif',
+    bmp: 'image/bmp',
+    tif: 'image/tiff',
+    tiff: 'image/tiff',
     pdf: 'application/pdf',
     doc: 'application/msword',
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -68,13 +80,30 @@ const BY_ENDING: Record<string, string> = {
 
 const newKey = () => Math.random().toString(36).slice(2, 12);
 
-/** What a file is, by what the browser says and else by its ending. */
+const KNOWN = new Set(Object.values(BY_ENDING));
+
+/**
+ * What a file is, by what the browser says and else by its ending: browsers have
+ * names of their own for some kinds (`video/avi`), or none at all.
+ */
 export function mimeOf(file: File): string {
-    return (
-        file.type ||
-        BY_ENDING[file.name.split('.').pop()?.toLowerCase() ?? ''] ||
-        ''
-    );
+    return KNOWN.has(file.type)
+        ? file.type
+        : (BY_ENDING[file.name.split('.').pop()?.toLowerCase() ?? ''] ??
+              file.type);
+}
+
+/** What the file chooser offers for a kind: endings too, for kinds a computer has no name for. */
+export function acceptFor(kind: 'image' | 'video', accepts: string[]): string {
+    return [
+        ...accepts.filter((mime) => mime.startsWith(`${kind}/`)),
+        ...Object.entries(BY_ENDING)
+            .filter(
+                ([, mime]) =>
+                    mime.startsWith(`${kind}/`) && accepts.includes(mime),
+            )
+            .map(([ending]) => `.${ending}`),
+    ].join(',');
 }
 
 /**
@@ -254,6 +283,8 @@ export function useContentUploads({
                     name: '',
                     mime: '',
                     size: 0,
+                    // Most videos are a link; a file is one press away.
+                    linked: kind === 'video',
                     state:
                         kind === 'image' || kind === 'video'
                             ? 'empty'
@@ -416,9 +447,9 @@ export function useContentUploads({
     return { entries, addBlock, putFiles, change, remove, retry, move };
 }
 
-/** What it is published as: a video that is only a link is a link. */
+/** What it is released as: a video is a video, a link to one too. */
 export const typeOf = (entry: Entry): string =>
-    entry.linked ? 'external_link' : entry.type;
+    entry.linked && entry.type === 'other' ? 'product_video' : entry.type;
 
 export function isAddress(value: string | undefined): boolean {
     try {

@@ -257,12 +257,12 @@ describe('an address to send a file to', function () {
         'a document, for anybody else' => ['prices.xls', 'application/vnd.ms-excel', null],
     ]);
 
-    it('takes a library video as large as the library does', function () {
+    it('takes a library video in one piece up to a gigabyte, a larger one goes in parts', function () {
         directUploadsR2();
 
         $this->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))->postJson(route('uploads.store'), [
             'for' => route('admin.content-library.uploads.store'), 'method' => 'POST',
-            'files' => [['name' => 'clip.mp4', 'type' => 'video/mp4', 'size' => ContentFiles::maxBytes()]],
+            'files' => [['name' => 'clip.mp4', 'type' => 'video/mp4', 'size' => ContentFiles::onePieceMegabytes() * 1024 * 1024]],
         ])->assertJsonPath('direct', true);
     });
 

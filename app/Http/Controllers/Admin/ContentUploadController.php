@@ -121,7 +121,7 @@ class ContentUploadController extends Controller
 
         $stored = $this->orSayWhy('file', fn () => $this->large->finish(
             $validated['ticket'], ReceiveDirectUploads::sessionOf($request),
-            ContentFiles::PURPOSE, ContentFiles::types(), ContentFiles::maxBytes(), $actor->id,
+            ContentFiles::PURPOSE, ContentFiles::types(), ContentFiles::maxBytes(), $actor->id, ContentFiles::EXTENSIONS,
         ));
 
         return $this->kept($request, $actor, $stored, $validated['name']);
