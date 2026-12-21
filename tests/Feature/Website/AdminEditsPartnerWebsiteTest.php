@@ -211,7 +211,7 @@ describe('orders', function () {
 
     it('offers the link only to staff who may see orders', function () {
         $this->actingAs($this->admin)
-            ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->assertInertia(fn ($page) => $page
                 ->where('can.administer', true)
                 ->where('can.view_orders', true));
@@ -222,7 +222,7 @@ describe('orders', function () {
         $this->actingAs($viewer)
             ->get(route('admin.websites.section', ['website' => $this->website->public_id, 'section' => 'status-and-history']))
             ->assertInertia(fn ($page) => $page
-                ->where('can.administer', false)
+                ->component('admin/websites/show')
                 ->where('can.view_orders', false));
     });
 });

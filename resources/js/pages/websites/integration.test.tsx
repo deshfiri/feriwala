@@ -427,6 +427,49 @@ describe('the page for staff (D83; partners do not open it since 2026-12-21)', (
         ).toBeInTheDocument();
     });
 
+    it('changes the status and keeps its history on this page (owner, 2026-12-21)', () => {
+        const page = (administer: boolean) => (
+            <WebsiteIntegration
+                scope="admin"
+                connection={connection}
+                can={{ manage_integration: false, administer }}
+                website={{
+                    ...website,
+                    history: [
+                        {
+                            id: 1,
+                            previous_status: null,
+                            new_status: 'active',
+                            new_status_label: 'Went live',
+                            changed_at: '2026-12-05T10:00:00+06:00',
+                            note: null,
+                            source: 'staff',
+                            reason: 'The store is ready.',
+                            internal_note: null,
+                            changed_by: 'Rafi',
+                        },
+                    ],
+                }}
+                credentials={null}
+                recent_calls={[]}
+                api_base="https://erp.test/api/storefront/v1"
+                transitions={[{ value: 'suspended', label: 'Suspended' }]}
+            />
+        );
+        const { rerender } = render(page(true));
+
+        expect(
+            document.querySelector('[data-test="status-menu"]'),
+        ).not.toBeNull();
+        expect(screen.queryByText('The store is ready.')).toBeNull();
+
+        fireEvent.click(screen.getByText('website.integration.tabs.history'));
+        expect(screen.getByText('The store is ready.')).toBeInTheDocument();
+
+        rerender(page(false));
+        expect(document.querySelector('[data-test="status-menu"]')).toBeNull();
+    });
+
     it("does not show the store's keys to staff who may not manage them", () => {
         render(
             <WebsiteIntegration

@@ -26,17 +26,24 @@ vi.mock('@inertiajs/react', async () => {
     };
 });
 
-const { default: WebsiteStatusMover } = await import('./website-status-mover');
+const { default: WebsiteStatusMenu } = await import('./website-status-menu');
 
 const moves = [
     { value: 'active', label: 'Active' },
     { value: 'suspended', label: 'Suspended' },
 ];
 
+/** Radix opens its menu on a key as on a press; jsdom has no real press. */
+const openMenu = () =>
+    fireEvent.keyDown(
+        document.querySelector('[data-test="status-menu"]') as HTMLElement,
+        { key: 'Enter' },
+    );
+
 describe('moving a partner storefront (owner, 2026-12-21)', () => {
-    it('offers each move the server allows as a tile, and nothing else', () => {
+    it('is one button naming the status, opening the moves the server allows and nothing else', () => {
         render(
-            <WebsiteStatusMover
+            <WebsiteStatusMenu
                 websiteId="01WEBSITE"
                 websiteName="Nasrin Fashion"
                 status="temporarily_disabled"
@@ -45,6 +52,12 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
             />,
         );
 
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+        expect(screen.queryByRole('menuitem')).toBeNull();
+
+        openMenu();
+
+        expect(screen.getAllByRole('menuitem')).toHaveLength(2);
         expect(
             screen.getByText('website.admin.moves.active.title'),
         ).toBeInTheDocument();
@@ -60,7 +73,7 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
 
     it('calls Active "Go live" for a store still being set up, and asks why before it moves', () => {
         render(
-            <WebsiteStatusMover
+            <WebsiteStatusMenu
                 websiteId="01WEBSITE"
                 websiteName="Nasrin Fashion"
                 status="setup_pending"
@@ -69,6 +82,7 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
             />,
         );
 
+        openMenu();
         fireEvent.click(screen.getByText('website.admin.moves.go_live.title'));
 
         const dialog = screen.getByRole('dialog');
@@ -86,7 +100,7 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
 
     it('asks what customers should read, for maintenance only', () => {
         render(
-            <WebsiteStatusMover
+            <WebsiteStatusMenu
                 websiteId="01WEBSITE"
                 websiteName="Nasrin Fashion"
                 status="active"
@@ -99,6 +113,7 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
             />,
         );
 
+        openMenu();
         fireEvent.click(
             screen.getByText('website.admin.moves.maintenance.title'),
         );
@@ -111,6 +126,7 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
         ).toBe('Back at noon.');
 
         fireEvent.click(screen.getByText('common.actions.cancel'));
+        openMenu();
         fireEvent.click(
             screen.getByText('website.admin.moves.suspended.title'),
         );
@@ -119,9 +135,29 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
         ).toBeNull();
     });
 
-    it('says when nothing moves the website any more', () => {
-        render(
-            <WebsiteStatusMover
+    it('asks why before deleting, and is not there at all for a closed website', () => {
+        const { unmount } = render(
+            <WebsiteStatusMenu
+                websiteId="01WEBSITE"
+                websiteName="Nasrin Fashion"
+                status="active"
+                statusLabel="Active"
+                moves={moves}
+                canDelete
+            />,
+        );
+
+        openMenu();
+        fireEvent.click(screen.getByText('website.admin.delete_submit'));
+
+        expect(
+            screen.getByRole('dialog').querySelector('#website-delete-reason'),
+        ).not.toBeNull();
+
+        unmount();
+
+        const { container } = render(
+            <WebsiteStatusMenu
                 websiteId="01WEBSITE"
                 websiteName="Nasrin Fashion"
                 status="closed"
@@ -130,6 +166,6 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
             />,
         );
 
-        expect(screen.getByText('website.admin.no_moves')).toBeInTheDocument();
+        expect(container).toBeEmptyDOMElement();
     });
 });

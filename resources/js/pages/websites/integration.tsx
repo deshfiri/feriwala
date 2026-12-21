@@ -1,4 +1,4 @@
-import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
+import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import {
     Activity,
     CircleAlert,
@@ -6,6 +6,7 @@ import {
     Link2,
     RefreshCw,
     Send,
+    ShoppingBag,
 } from 'lucide-react';
 import { useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
@@ -27,6 +28,10 @@ import WebsiteCredentialList, {
 } from '@/components/website-credential-list';
 import StatusPill from '@/components/status-pill';
 import { type StoreVersion } from '@/components/store-version-card';
+import WebsiteStatusHistory from '@/components/website-status-history';
+import WebsiteStatusMenu, {
+    type StatusMove,
+} from '@/components/website-status-menu';
 import WebsiteWorkspace from '@/components/website-workspace';
 import { timeAgo } from '@/components/learning/format';
 import ConnectStore from '@/pages/admin/websites/connect-store';
@@ -43,6 +48,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import AdminWebsiteIntegrationController from '@/actions/App/Http/Controllers/Admin/WebsiteIntegrationController';
 import { type WebsiteConnectionState } from '@/components/website-connection-card';
+import { index as adminOrders } from '@/routes/admin/orders';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
 import type { Paginator } from '@/types';
 import type { WebsiteDetail } from '@/types/website';
@@ -93,7 +99,11 @@ type Props = {
         manage_integration: boolean;
         administer?: boolean;
         edit_details?: boolean;
+        view_orders?: boolean;
     };
+    /** Where staff may move the website from here, and whether it may go. */
+    transitions?: StatusMove[];
+    can_delete?: boolean;
     /** Null for staff who may not manage the store's keys: not shown to them. */
     credentials: CredentialRow[] | null;
     recent_calls: ApiCallRow[];
@@ -162,7 +172,7 @@ const CALM = ['connected', 'synchronizing', 'not_connected'];
 
 /**
  * A partner storefront's link to the Banij hub, for staff (D83, D88): how it
- * stands at a glance, setting the store up, its keys and webhook, its address,
+ * stands at a glance, its status and the moves from it, setting the store up, its keys and webhook, its address,
  * and what was sent, failed or called, in one card of tabs. Partners do not
  * open this page any more (owner, 2026-12-21): they see only whether the store
  * is linked and live, on its status page.
@@ -181,6 +191,8 @@ export default function WebsiteIntegration({
     deliveries = [],
     failures = NO_FAILURES,
     store_keys: storeKeys = null,
+    transitions = [],
+    can_delete: canDelete = false,
 }: Props) {
     const { t, locale } = useTranslation();
     const [tab, setTab] = useState(failures.total > 0 ? 'failed' : 'sent');
@@ -211,6 +223,21 @@ export default function WebsiteIntegration({
                     title={t('website.menu.integration')}
                     actions={
                         <div className="flex flex-wrap gap-2">
+                            {can?.view_orders && (
+                                <Button size="sm" variant="outline" asChild>
+                                    <Link
+                                        href={adminOrders({
+                                            query: {
+                                                website: website.id,
+                                                source: 'website',
+                                            },
+                                        })}
+                                    >
+                                        <ShoppingBag aria-hidden="true" />
+                                        {t('website.admin.manage_orders')}
+                                    </Link>
+                                </Button>
+                            )}
                             <Form
                                 {...api.testWebhook.form(website.id)}
                                 options={{ preserveScroll: true }}
@@ -259,6 +286,19 @@ export default function WebsiteIntegration({
                                     )}
                                 </Form>
                             )}
+                            {can?.administer && (
+                                <WebsiteStatusMenu
+                                    websiteId={website.id}
+                                    websiteName={website.name}
+                                    status={website.status}
+                                    statusLabel={website.status_label}
+                                    maintenanceMessage={
+                                        website.lifecycle.maintenance_message
+                                    }
+                                    moves={transitions}
+                                    canDelete={canDelete}
+                                />
+                            )}
                         </div>
                     }
                 />
@@ -269,7 +309,7 @@ export default function WebsiteIntegration({
                         data-test="website-connection"
                         className="space-y-4"
                     >
-                        <StatCardGrid className="lg:grid-cols-2 xl:grid-cols-4">
+                        <StatCardGrid className="min-[1400px]:grid-cols-4 lg:grid-cols-2">
                             <StatCard
                                 size="compact"
                                 label={t('website.connection.title')}
@@ -432,6 +472,10 @@ export default function WebsiteIntegration({
                             {
                                 key: 'calls',
                                 label: t('website.integration.tabs.calls'),
+                            },
+                            {
+                                key: 'history',
+                                label: t('website.integration.tabs.history'),
                             },
                         ]}
                     />
@@ -656,6 +700,10 @@ export default function WebsiteIntegration({
                                 </table>
                             </div>
                         ))}
+
+                    {tab === 'history' && (
+                        <WebsiteStatusHistory history={website.history} />
+                    )}
                 </SectionCard>
             </WebsiteWorkspace>
         </>

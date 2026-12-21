@@ -228,7 +228,7 @@ describe('the platform moving a website by hand', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $offered = collect($this->actingAs($staff)
-            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $website->public_id))
             ->viewData('page')['props']['transitions'])->pluck('value')->all();
 
         expect($offered)->toEqualCanonicalizing(['temporarily_disabled', 'maintenance', 'suspended']);
@@ -302,7 +302,7 @@ describe('the platform moving a website by hand', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $offered = collect($this->actingAs($staff)
-            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $website->public_id))
             ->viewData('page')['props']['transitions'])->pluck('value')->all();
 
         expect($offered)->toContain(WebsiteStatus::Active->value);
