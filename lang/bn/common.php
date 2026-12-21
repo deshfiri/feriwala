@@ -39,6 +39,25 @@ return [
         'select' => 'নির্বাচন করুন…',
     ],
 
+    'date_field' => [
+        'choose_date' => 'তারিখ বেছে নিন',
+        'choose_datetime' => 'তারিখ ও সময় বেছে নিন',
+        'clear' => 'মুছুন',
+        'today' => 'আজ',
+        'now' => 'এখন',
+        'done' => 'সম্পন্ন',
+        'previous_month' => 'আগের মাস',
+        'next_month' => 'পরের মাস',
+        'month' => 'মাস',
+        'year' => 'বছর',
+        'time' => 'সময়',
+        'hour' => 'ঘণ্টা',
+        'minute' => 'মিনিট',
+        'half' => 'AM বা PM',
+        'am' => 'AM',
+        'pm' => 'PM',
+    ],
+
     'states' => [
         'loading' => 'লোড হচ্ছে…',
         'empty_title' => 'এখনও কিছু নেই',

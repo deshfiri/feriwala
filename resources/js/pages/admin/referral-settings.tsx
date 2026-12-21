@@ -3,6 +3,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { Network } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -687,10 +688,10 @@ export default function ReferralSettings({
                                             required
                                         >
                                             {(field) => (
-                                                <Input
+                                                <DateField
                                                     {...field}
                                                     name="effective_from"
-                                                    type="datetime-local"
+                                                    time
                                                     defaultValue={soon()}
                                                     required
                                                 />
