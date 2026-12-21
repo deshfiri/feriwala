@@ -147,6 +147,38 @@ class ImageCompressor
         }
     }
 
+    /**
+     * A small WebP copy of a photo in a file, upright, its longest side at most
+     * `$side`; null when it cannot be opened within the memory there is.
+     */
+    public function thumbnail(string $path, string $mime, int $side): ?string
+    {
+        $size = $this->isAvailable() ? @getimagesize($path) : false;
+
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            return null;
+        }
+
+        $previousLimit = ini_get('memory_limit');
+
+        try {
+            $image = $this->makeRoomFor($size[0], $size[1]) ? $this->open($path, $mime) : null;
+
+            if (! $image instanceof GdImage) {
+                return null;
+            }
+
+            $scale = min(1.0, $side / max($size[0], $size[1]));
+            $small = $this->resized($image, (int) round($size[0] * $scale), (int) round($size[1] * $scale), 'image/webp');
+
+            imagepalettetotruecolor($small);
+
+            return $this->encode($this->upright($small, $mime === 'image/jpeg' ? $this->orientation($path) : 1), 'image/webp', 80);
+        } finally {
+            ini_set('memory_limit', (string) $previousLimit);
+        }
+    }
+
     /** What opening and shrinking a photo of this size takes, about. */
     public function memoryNeeded(int $width, int $height): int
     {

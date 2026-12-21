@@ -18,8 +18,6 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Catalog\WholesalePriceResolver;
-use App\Domain\ContentLibrary\ContentBlocks;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
 use App\Domain\Inventory\Queries\PartnerStockSummary;
 use App\Domain\Inventory\Queries\StockAvailability;
 use App\Domain\Inventory\StockEnforcement;
@@ -30,7 +28,7 @@ use App\Domain\Website\WebsiteImageStore;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
-use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -406,9 +404,9 @@ class CatalogController extends Controller
      * What the account may see: one channel's products, or — with no channel —
      * every product on any channel its package includes.
      *
-     * @return \Illuminate\Database\Eloquent\Builder<Product>
+     * @return Builder<Product>
      */
-    protected function visibleQuery(BusinessAccount $account, ?SalesChannel $channel): \Illuminate\Database\Eloquent\Builder
+    protected function visibleQuery(BusinessAccount $account, ?SalesChannel $channel): Builder
     {
         return $channel === null
             ? $this->eligibility->usableQuery($account)
@@ -425,7 +423,6 @@ class CatalogController extends Controller
             ->where('slug', $slug)
             ->with(['category.parent', 'brand', 'media', 'variants.values.attribute', 'variants.product'])
             ->with(['contents' => fn ($query) => $query->with('attachment')])
-            ->with('libraryContent')
             ->first();
 
         abort_if($product === null, 404);
@@ -577,18 +574,6 @@ class CatalogController extends Controller
                         'mime_type' => $content->attachment->mime_type,
                         'is_image' => str_starts_with($content->attachment->mime_type, 'image/'),
                     ],
-                ])
-                ->all(),
-
-            // Content Library items released to this product, newest first.
-            // Structured blocks the page renders itself, never HTML; removed
-            // items are soft-deleted and so never reach here.
-            'library_content' => $product->libraryContent
-                ->map(fn (ContentLibraryItem $item) => [
-                    'id' => $item->public_id,
-                    'title' => $item->title,
-                    'published_at' => $item->published_at->toIso8601String(),
-                    'blocks' => app(ContentBlocks::class)->present($item->blocks),
                 ])
                 ->all(),
         ]);

@@ -50,6 +50,7 @@ use App\Http\Controllers\Api\Storefront\V1\ReturnController as StorefrontReturnC
 use App\Http\Controllers\Api\Storefront\V1\TrackingController as StorefrontTrackingController;
 use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
 use App\Http\Controllers\Api\StoreReleaseController;
+use App\Http\Controllers\Erp\ContentLibraryController as PartnerContentLibraryController;
 use App\Http\Controllers\Erp\WebsiteHomeController;
 use App\Http\Controllers\Erp\WebsiteProductController;
 use App\Models\User;
@@ -157,6 +158,8 @@ function catalogueApiOtherWriteRoutes(): array
         'admin.learning-center.categories.destroy' => LearningCategoryController::class,
         'admin.learning-center.categories.move' => LearningCategoryController::class,
         'admin.learning-center.categories.toggle' => LearningCategoryController::class,
+        // Asks for a ZIP of what the Content Library has for a product (D92): it reads the product.
+        'content-library.products.archives.store' => PartnerContentLibraryController::class,
         // A storefront app's own release package, uploaded for shops to update to.
         'store-releases.store' => StoreReleaseController::class,
         'store-releases.chunk' => StoreReleaseController::class,

@@ -75,7 +75,7 @@ return [
         'columns' => 'কলাম',
         'rows_selected' => ':count টি নির্বাচিত',
         'no_results' => 'আপনার ফিল্টারের সাথে কোনো ফলাফল মেলেনি।',
-        'showing' => ':total টির মধ্যে :from–:to দেখানো হচ্ছে',
+        'showing' => ':total টির মধ্যে :from থেকে :to দেখানো হচ্ছে',
         'per_page' => 'প্রতি পৃষ্ঠায়',
         'loading' => 'লোড হচ্ছে',
         'view' => 'ভিউ',

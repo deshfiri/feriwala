@@ -16,8 +16,7 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Catalog\WholesalePriceResolver;
-use App\Domain\ContentLibrary\ContentBlocks;
-use App\Domain\ContentLibrary\Models\ContentLibraryItem;
+use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
 use App\Domain\Inventory\Queries\PartnerStockSummary;
 use App\Domain\Inventory\Queries\StockAvailability;
 use App\Domain\Inventory\StockEnforcement;
@@ -65,6 +64,7 @@ class CatalogController extends MobileController
         protected StockAvailability $stock,
         protected ManagedStorage $storage,
         protected StockEnforcement $enforcement,
+        protected PartnerContentLibrary $contentLibrary,
     ) {}
 
     /**
@@ -345,7 +345,6 @@ class CatalogController extends MobileController
             ->where('slug', $slug)
             ->with(['category.parent', 'brand', 'media', 'variants.values.attribute', 'variants.product'])
             ->with(['contents' => fn ($query) => $query->with('attachment')])
-            ->with('libraryContent')
             ->first();
 
         abort_if($product === null, 404);
@@ -417,14 +416,7 @@ class CatalogController extends MobileController
                     ],
                 ])
                 ->all()),
-            'library_content' => array_values($product->libraryContent
-                ->map(fn (ContentLibraryItem $item) => [
-                    'id' => $item->public_id,
-                    'title' => $item->title,
-                    'published_at' => $item->published_at->toIso8601String(),
-                    'blocks' => app(ContentBlocks::class)->present($item->blocks),
-                ])
-                ->all()),
+            'library_content' => $this->contentLibrary->releasesOf($product, withUpdates: false),
             'related' => array_values($related->all()),
         ]);
     }

@@ -2,6 +2,7 @@
 
 return [
     'events' => [
+        'content_library.released' => ['title' => 'নতুন কনটেন্ট এসেছে', 'description' => ':product এর জন্য :contents প্রকাশিত হয়েছে।', 'description_one' => ':product এর জন্য :contents প্রকাশিত হয়েছে।'],
         'learning.video_published' => ['title' => 'নতুন লার্নিং ভিডিও', 'description' => 'লার্নিং সেন্টারে একটি নতুন ভিডিও এসেছে।'],
         'wallet.payable_raised' => [
             'title' => 'একটি বিক্রি হোলসেল দামের কমে হয়েছে',
