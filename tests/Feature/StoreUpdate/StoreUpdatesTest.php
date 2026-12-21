@@ -215,15 +215,15 @@ describe('what stores run', function () {
     it('keeps what a store says its hosting lacks, and shows it to staff and to the partner', function () {
         $website = storeUpdateStore();
 
-        storeUpdateCall($website, 'updates', ['version' => '1.1.0', 'php' => '8.3.4', 'needs' => 'sodium,not_writable:/public,<b>bad</b>'])->assertOk();
+        storeUpdateCall($website, 'updates', ['version' => '1.1.0', 'php' => '8.3.4', 'needs' => 'sodium,dom,not_writable:/public,<b>bad</b>'])->assertOk();
 
         $installed = StoreInstallation::query()->where('website_id', $website->id)->sole();
-        expect($installed->needs)->toBe(['sodium', 'not_writable:/public'])
+        expect($installed->needs)->toBe(['sodium', 'dom', 'not_writable:/public'])
             ->and($installed->php)->toBe('8.3.4')
-            ->and($installed->needsInWords())->toBe('the PHP sodium extension, write access to /public');
+            ->and($installed->needsInWords())->toBe('the PHP sodium extension, the PHP dom extension, write access to /public');
 
         $this->actingAs($this->admin)->get(route('admin.store-updates.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('stores.data.0.needs', 'the PHP sodium extension, write access to /public'));
+            ->assertInertia(fn (Assert $page) => $page->where('stores.data.0.needs', 'the PHP sodium extension, the PHP dom extension, write access to /public'));
 
         // Fixed at the hosting: the next ask says so, and the warning goes.
         storeUpdateCall($website, 'updates', ['version' => '1.1.0', 'needs' => 'none'])->assertOk();
