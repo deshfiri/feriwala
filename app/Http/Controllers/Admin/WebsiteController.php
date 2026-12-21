@@ -61,6 +61,13 @@ class WebsiteController extends Controller
     /** The statuses staff move a website to by hand (owner, 2026-12-19). */
     public const STAFF_MOVES = [WebsiteStatus::Active, WebsiteStatus::TemporarilyDisabled, WebsiteStatus::Suspended, WebsiteStatus::Maintenance];
 
+    /**
+     * Still being set up: staff may take one of these straight to Active
+     * (owner, 2026-12-21). It passes through In development on the way, so the
+     * status map stays as it is and a partner's own switch cannot do the same.
+     */
+    public const TAKEN_LIVE_FROM_SETUP = [WebsiteStatus::SetupPending, WebsiteStatus::DepositPending];
+
     use ReturnsToWebsitePart;
 
     /** Staff must say why, at least this fully. */
@@ -238,16 +245,33 @@ class WebsiteController extends Controller
             ],
             // Staff choose from four (owner, 2026-12-19): Active, Inactive,
             // Suspended and Maintenance, of those the map allows from where it
-            // stands. Setup steps happen by themselves; deleting has its own card.
-            'transitions' => array_values(array_map(fn (WebsiteStatus $status) => [
+            // stands, and Active for one still being set up (2026-12-21).
+            // Deleting has its own card.
+            'transitions' => array_map(fn (WebsiteStatus $status) => [
                 'value' => $status->value,
                 'label' => __('website.statuses.'.$status->value),
-            ], array_filter(
-                $website->status->transitionsTo(),
-                fn (WebsiteStatus $status) => in_array($status, self::STAFF_MOVES, true),
-            ))),
+            ], $this->staffMoves($website->status)),
             'can_delete' => in_array(WebsiteStatus::Closed, $website->status->transitionsTo(), true),
         ]);
+    }
+
+    /**
+     * Where staff may move a website from where it stands.
+     *
+     * @return list<WebsiteStatus>
+     */
+    protected function staffMoves(WebsiteStatus $from): array
+    {
+        $moves = array_values(array_filter(
+            $from->transitionsTo(),
+            fn (WebsiteStatus $status) => in_array($status, self::STAFF_MOVES, true),
+        ));
+
+        if (in_array($from, self::TAKEN_LIVE_FROM_SETUP, true)) {
+            $moves[] = WebsiteStatus::Active;
+        }
+
+        return $moves;
     }
 
     /**
@@ -349,6 +373,10 @@ class WebsiteController extends Controller
         $target = WebsiteStatus::from($validated['status']);
         $now = CarbonImmutable::now();
 
+        if (! in_array($target, $this->staffMoves($website->status), true)) {
+            throw ValidationException::withMessages(['status' => __('website.refused.status_does_not_allow')]);
+        }
+
         $columns = match ($target) {
             WebsiteStatus::Active => ['activated_at' => $website->activated_at ?? $now, 'suspended_at' => null, 'suspension_reason' => null],
             WebsiteStatus::Suspended => ['suspended_at' => $now, 'suspension_reason' => $validated['reason']],
@@ -356,19 +384,22 @@ class WebsiteController extends Controller
             default => [],
         };
 
+        $change = new StatusChange(
+            actorId: $this->person($request)->id,
+            reason: $validated['reason'],
+            internalNote: $validated['internal_note'] ?? null,
+            publicNote: $validated['public_note'] ?? null,
+        );
+
         try {
-            $move->handle(
-                $website,
-                $target,
-                WebsiteStatusChangeSource::Staff,
-                new StatusChange(
-                    actorId: $this->person($request)->id,
-                    reason: $validated['reason'],
-                    internalNote: $validated['internal_note'] ?? null,
-                    publicNote: $validated['public_note'] ?? null,
-                ),
-                $columns,
-            );
+            // Taken live while still being set up: through In development, as
+            // the map has it. That step tells nobody; going live tells the
+            // partner once. Charges still due stay due.
+            if ($target === WebsiteStatus::Active && in_array($website->status, self::TAKEN_LIVE_FROM_SETUP, true)) {
+                $move->handle($website, WebsiteStatus::Development, WebsiteStatusChangeSource::Staff, $change);
+            }
+
+            $move->handle($website, $target, WebsiteStatusChangeSource::Staff, $change, $columns);
         } catch (WebsiteRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
