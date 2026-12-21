@@ -109,15 +109,9 @@ class RecentNotifications
         if ($event === ContentReleased::EVENT && is_array($data['counts'] ?? null)) {
             $counts = array_map(intval(...), $data['counts']);
 
-            $others = (int) ($data['others'] ?? 0);
-            $product = (string) ($data['product_name'] ?? '');
-
             return str_replace(
                 [':contents', ':product'],
-                [
-                    ContentCounts::phrase($counts),
-                    $others > 0 ? trans_choice('content_library.and_more_products', $others, ['product' => $product]) : $product,
-                ],
+                [ContentCounts::phrase($counts), (string) ($data['product_name'] ?? '')],
                 (string) $this->line($event, array_sum($counts) === 1 ? 'description_one' : 'description'),
             );
         }

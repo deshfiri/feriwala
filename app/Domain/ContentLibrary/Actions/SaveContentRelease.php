@@ -240,6 +240,7 @@ class SaveContentRelease
             'url' => $file === null && $body === '' ? self::link($given['url']) : null,
             'label' => $this->optional($given['label'] ?? null),
             'description' => $this->optional($given['description'] ?? null),
+            'alt' => $this->optional($given['alt'] ?? null),
         ];
     }
 

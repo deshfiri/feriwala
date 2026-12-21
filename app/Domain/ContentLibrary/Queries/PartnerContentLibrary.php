@@ -308,7 +308,7 @@ class PartnerContentLibrary
 
     /**
      * What this person has not seen of what came out since they joined, or since
-     * they last marked everything as read. Content copied from before D92 is never new.
+     * they last marked everything as read. Content of before D92 is never new.
      *
      * @return Builder<ContentItem>
      */
@@ -321,7 +321,7 @@ class PartnerContentLibrary
             ->when($since !== null, fn (Builder $query) => $query->where('content_items.published_at', '>', $since))
             ->whereExists(fn (QueryBuilder $releases) => $releases->selectRaw('1')->from('content_releases')
                 ->whereColumn('content_releases.id', 'content_items.content_release_id')
-                ->where(fn (QueryBuilder $told) => $told->where('content_releases.source', ContentRelease::SOURCE_UPLOAD)->orWhere('content_releases.notify_partners', true)))
+                ->where('content_releases.source', ContentRelease::SOURCE_UPLOAD))
             ->whereNotExists(fn (QueryBuilder $views) => $views->selectRaw('1')->from('content_views')
                 ->whereColumn('content_views.content_item_id', 'content_items.id')
                 ->where('content_views.user_id', $reader->id));

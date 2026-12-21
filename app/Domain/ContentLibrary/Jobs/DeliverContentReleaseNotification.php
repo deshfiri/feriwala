@@ -53,28 +53,14 @@ class DeliverContentReleaseNotification implements ShouldQueue
             return;
         }
 
-        // What the form released to several Products at once is one piece of news:
-        // each owner hears of the first Product they may use, and how many more.
-        $releases = $release->source === ContentRelease::SOURCE_LIBRARY
-            ? ContentRelease::query()->live()->with('product')->where('source', $release->source)->where('legacy_id', $release->legacy_id)->orderBy('id')->get()
-            : collect([$release]);
-
         foreach (BusinessAccount::query()->with('owner')->whereIn('id', $this->accountIds)->get() as $account) {
             $owner = $account->owner;
 
-            if (! $owner instanceof User) {
+            if (! $owner instanceof User || ! $eligibility->usableQuery($account)->whereKey($release->product_id)->exists()) {
                 continue;
             }
 
-            $usable = $eligibility->usableQuery($account)->whereKey($releases->pluck('product_id'))->pluck('id');
-            $theirs = $releases->whereIn('product_id', $usable);
-            $first = $theirs->first();
-
-            if ($first === null) {
-                continue;
-            }
-
-            $notification = new ContentReleased($first->public_id, $first->product->slug, $first->product->name, $counts, $theirs->count() - 1);
+            $notification = new ContentReleased($release->public_id, $release->product->slug, $release->product->name, $counts);
             $notification->id = Uuid::uuid5(Uuid::NAMESPACE_URL, "banij:content-release:{$release->public_id}:{$owner->public_id}")->toString();
 
             if (DatabaseNotification::query()->whereKey($notification->id)->exists()) {

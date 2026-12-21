@@ -62,14 +62,16 @@ class ContentReleaseController extends Controller
         $validated = $request->validated();
         $product = $this->product($validated['product_id']);
 
-        $this->orSayWhy('items', fn () => $this->save->handle(
+        $saved = $this->orSayWhy('items', fn () => $this->save->handle(
             $this->actor($request), $release, $product, $validated['action'], $validated['items'], $request->settings(),
         ));
 
         if ($validated['action'] === SaveContentRelease::DRAFT) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('content_library.said.draft_saved')]);
+
+            return to_route('admin.content-library.releases.edit', $saved->public_id);
         }
 
-        return to_route('admin.content-library.index', ['open' => $product->public_id]);
+        return to_route('admin.content-library.create', ['product' => $product->public_id, 'done' => $saved->public_id]);
     }
 }
