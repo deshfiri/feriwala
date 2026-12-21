@@ -7,6 +7,7 @@ return [
     'needs' => [
         'sodium' => 'PHP-র sodium এক্সটেনশন',
         'zip' => 'PHP-র zip এক্সটেনশন',
+        'dom' => 'PHP-র dom এক্সটেনশন',
         'not_writable' => ':folder ফোল্ডারে লেখার অনুমতি',
     ],
     'title' => 'স্টোর আপডেট',
