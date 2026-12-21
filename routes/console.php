@@ -6,6 +6,7 @@ use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
+use App\Domain\Catalog\Search\ProductSearchIndex;
 use App\Domain\ContentLibrary\Actions\ClearUnusedContentFiles;
 use App\Domain\ContentLibrary\Actions\PublishDueReleases;
 use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
@@ -760,3 +761,22 @@ Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
     ->name('supplier-documents:expiry-reminders')
     ->onOneServer()
     ->withoutOverlapping();
+
+/*
+ * The words products are found by (D97): what changed is made again every minute,
+ * so a search has nothing to wait for, and everything each night, for what no
+ * product can tell (a category moved under another, a renamed variation).
+ */
+Schedule::call(fn () => app(ProductSearchIndex::class)->refresh())
+    ->name('product-search-refresh')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Keep the product search in step with the products (D97)');
+
+Schedule::call(fn () => app(ProductSearchIndex::class)->rebuild())
+    ->name('product-search-rebuild')
+    ->dailyAt('04:10')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Make the whole product search again (D97)');

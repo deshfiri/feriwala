@@ -7,6 +7,7 @@ use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Queries\StockAvailability;
 
@@ -25,6 +26,7 @@ class WholesaleProductOptions
         protected WholesalePriceResolver $prices,
         protected StockAvailability $stock,
         protected StorefrontProductOptions $storefront,
+        protected ProductSearch $search,
     ) {}
 
     /**
@@ -33,13 +35,9 @@ class WholesaleProductOptions
     public function search(BusinessAccount $account, string $search): array
     {
         $search = trim($search);
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
         $products = $this->eligibility->query($account, SalesChannel::Wholesale)
-            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
-                ->where('name', 'ilike', $like)
-                ->orWhere('sku', 'ilike', $like)
-                ->orWhereHas('variants', fn ($variants) => $variants->where('sku', 'ilike', $like))))
+            ->when($search !== '', fn ($query) => $this->search->apply($query, $search))
             ->with([
                 'variants' => fn ($variants) => $variants->where('is_active', true)->with('values'),
                 'media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'),

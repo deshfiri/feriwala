@@ -17,6 +17,7 @@ use App\Domain\Catalog\ProductDescription;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Catalog\WholesalePriceResolver;
 use App\Domain\Inventory\Queries\PartnerStockSummary;
 use App\Domain\Inventory\Queries\StockAvailability;
@@ -81,6 +82,7 @@ class CatalogController extends Controller
         protected StockAvailability $stock,
         protected ManagedStorage $storage,
         protected StockEnforcement $enforcement,
+        protected ProductSearch $search,
     ) {}
 
     public function wholesale(Request $request): Response
@@ -120,7 +122,6 @@ class CatalogController extends Controller
         $wholesaleAllowed = in_array(SalesChannel::Wholesale, $channels, true);
 
         $search = trim($request->string('search')->toString());
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
 
         $category = $request->filled('category')
             ? Category::query()->with('children')->where('public_id', $request->string('category')->toString())->first()
@@ -165,13 +166,11 @@ class CatalogController extends Controller
             ])
             ->withExists('priceTiers')
             ->withCount('variants')
-            ->when($search !== '', fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->where('name', 'ilike', $pattern)->orWhere('sku', 'ilike', $pattern),
-            ))
             ->when($category !== null, fn (Builder $query) => $query->whereIn('category_id', $category?->descendantIds() ?? []))
             ->when($brand !== null, fn (Builder $query) => $query->where('brand_id', $brand?->id))
             ->when($priceMin !== null, fn (Builder $query) => $query->where('wholesale_price', '>=', $priceMin))
             ->when($priceMax !== null, fn (Builder $query) => $query->where('wholesale_price', '<=', $priceMax))
+            ->when($search !== '', fn (Builder $query) => $this->search->apply($query, $search))
             ->orderByDesc('is_featured')
             ->orderByDesc('featured_at')
             // Newest first: a product added today is the first one a Partner sees.
@@ -300,7 +299,6 @@ class CatalogController extends Controller
         $account = $this->businessAccountFor($request);
 
         $search = trim($request->string('search')->toString());
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
 
         $category = $request->filled('category')
             ? Category::query()->with('children')->where('public_id', $request->string('category')->toString())->first()
@@ -332,9 +330,6 @@ class CatalogController extends Controller
                 'media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE),
             ])
             ->withExists('priceTiers')
-            ->when($search !== '', fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->where('name', 'ilike', $pattern)->orWhere('sku', 'ilike', $pattern),
-            ))
             // A parent category means its subcategories too — that is what a
             // buyer means by choosing it.
             ->when($category !== null, fn (Builder $query) => $query->whereIn('category_id', $category?->descendantIds() ?? []))
@@ -342,7 +337,8 @@ class CatalogController extends Controller
             // The product's own wholesale price, the figure the card shows.
             ->when($priceMin !== null, fn (Builder $query) => $query->where('wholesale_price', '>=', $priceMin))
             ->when($priceMax !== null, fn (Builder $query) => $query->where('wholesale_price', '<=', $priceMax))
-            // Featured first (§11.1), newest featured first among them.
+            // A search is best match first; then featured (§11.1), newest featured first among them.
+            ->when($search !== '', fn (Builder $query) => $this->search->apply($query, $search))
             ->orderByDesc('is_featured')
             ->orderByDesc('featured_at')
             // Newest first: a product added today is the first one a Partner sees.

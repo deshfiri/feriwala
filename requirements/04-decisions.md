@@ -3411,3 +3411,13 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
 - **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
 - **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
+
+## D97 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
+
+**Asked for by the Project Owner on 2026-12-22**, who chose a built-in list of words that staff can add to.
+
+- **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
+- **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
+- **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
+- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.

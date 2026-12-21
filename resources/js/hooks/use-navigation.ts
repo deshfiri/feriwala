@@ -60,6 +60,7 @@ import {
     Store,
     TicketPercent,
     Tag,
+    TextSearch,
     Truck,
     Undo2,
     UserCog,
@@ -96,6 +97,7 @@ import { index as systemHealth } from '@/routes/admin/system-health';
 import { index as billingRules } from '@/routes/admin/billing';
 import { index as productAttributes } from '@/routes/admin/catalog/attributes';
 import { index as productBrands } from '@/routes/admin/catalog/brands';
+import { index as searchWords } from '@/routes/admin/catalog/search-words';
 import { index as productCategories } from '@/routes/admin/catalog/categories';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
 import { index as deliverySettings } from '@/routes/admin/delivery-settings';
@@ -943,6 +945,11 @@ export function useNavigation(): {
                                       title: t('nav.attributes'),
                                       href: productAttributes(),
                                       icon: SlidersHorizontal,
+                                  },
+                                  {
+                                      title: t('nav.search_words'),
+                                      href: searchWords(),
+                                      icon: TextSearch,
                                   },
                               ],
                           },

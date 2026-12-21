@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Erp\WebsiteProductController as PartnerWebsiteProductController;
@@ -70,10 +71,7 @@ class WebsiteProductController extends PartnerWebsiteProductController
             $website->businessAccount,
         );
 
-        $matches = $sellable
-            ->where(fn ($query) => $query
-                ->where('name', 'ilike', "%{$term}%")
-                ->orWhere('sku', 'ilike', "%{$term}%"))
+        $matches = app(ProductSearch::class)->apply($sellable, $term)
             ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
             ->orderBy('name')
             ->limit(self::CANDIDATES)
