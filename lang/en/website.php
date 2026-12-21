@@ -347,6 +347,12 @@ return [
 
     'integration' => [
         'title' => 'Integration',
+        'activity' => 'Activity',
+        'tabs' => [
+            'failed' => 'Failed (:count)',
+            'sent' => 'Updates sent',
+            'calls' => 'Store calls',
+        ],
         'connected_at' => 'First connected',
         'never' => 'Never',
         'secret_once' => 'Copy this secret now. It will not be shown again — if it is lost, rotate the credential.',
@@ -780,6 +786,28 @@ return [
         'save_hosting' => 'Save hosting',
     ],
 
+    /*
+     * What a partner sees of their store (owner, 2026-12-21): live and linked,
+     * in a word. The technical side is Banij's.
+     */
+    'partner_link' => [
+        'setting_up' => 'Being set up',
+        'connected' => 'Connected',
+        'checking' => 'Banij is checking',
+    ],
+    'partner_status' => [
+        'store' => 'Store',
+        'link' => 'Link to Banij',
+        'version' => 'Storefront version',
+        'up_to_date' => 'Up to date',
+        'update_available' => 'Update available',
+        'live_since' => 'Live since',
+        'maintenance_on' => 'On',
+        'maintenance_off' => 'Off',
+        'open_now' => 'Your shop is open to customers.',
+        'closed_now' => 'Customers see a maintenance page.',
+    ],
+
     'admin' => [
         'search' => 'Search by name or address',
         'status_filter' => 'Status',
@@ -793,7 +821,14 @@ return [
         'manage_orders' => 'Orders',
         'now' => 'Now',
         'add_notes' => 'Add a note (optional)',
-        'move_title' => 'Move this website',
+        'moves' => [
+            'go_live' => ['title' => 'Go live', 'hint' => 'Open the shop to customers.'],
+            'active' => ['title' => 'Make active', 'hint' => 'Customers can shop again.'],
+            'temporarily_disabled' => ['title' => 'Make inactive', 'hint' => 'Close the shop for now.'],
+            'suspended' => ['title' => 'Suspend', 'hint' => 'Stop the shop; the partner is told why.'],
+            'maintenance' => ['title' => 'Maintenance', 'hint' => 'Customers see a maintenance page.'],
+        ],
+        'move_title' => 'Change status',
         'move_hint' => 'Choose the next status for this website.',
         'move_status' => 'New status',
         'move_reason' => 'Reason',
@@ -901,6 +936,7 @@ return [
         'disconnect_submit' => 'Disconnect',
         'disconnected' => 'The store was disconnected.',
         'advanced' => 'Advanced',
+        'keys_title' => 'Keys and webhook',
         'advanced_hint' => 'credentials, scopes and webhook',
         'title' => 'Connect the store',
         'hint' => 'Give the storefront\'s address. You get a Store ID and a token; put them, with the ERP address, in the storefront\'s .env and it is connected.',

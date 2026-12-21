@@ -42,8 +42,38 @@ it('frames every page with the shop, its state and its unread messages', functio
 })->with([
     'websites.products.index', 'websites.orders.index',
     'websites.coupons.index', 'websites.settings.edit', 'websites.messages.index', 'websites.marketing.index',
-    'websites.integration.show',
 ]);
+
+it('leads a partner from the Banij Link to the store\'s status: the link itself is staff\'s (2026-12-21)', function () {
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.integration.show', $this->website->public_id))
+        ->assertRedirect(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
+});
+
+it('tells a partner in one word whether the store is linked, and nothing technical (2026-12-21)', function (array $state, string $link) {
+    $this->website->forceFill($state)->save();
+
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('websites/show')
+            ->where('link.state', $link)
+            ->where('link.label', __('website.partner_link.'.$link))
+            ->has('store_version')
+            ->missing('credentials')
+            ->missing('webhook'));
+})->with([
+    'not set up yet' => [['api_connected_at' => null], 'setting_up'],
+    'connected' => [['api_connected_at' => now(), 'connection_health' => 'degraded'], 'connected'],
+    'failing' => [['api_connected_at' => now(), 'connection_health' => 'failing'], 'checking'],
+]);
+
+it('brings a partner back to the store\'s status after switching maintenance', function () {
+    $this->actingAs($this->account->owner)
+        ->put(route('websites.maintenance.update', $this->website->public_id), ['enabled' => true, 'message' => 'Back soon.'])
+        ->assertRedirect(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
+});
 
 it('comes back to the part that was saved, and only to a name it knows the shape of', function (string $from, ?string $section) {
     $address = route('websites.settings.edit', $this->website->public_id);

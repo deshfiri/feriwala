@@ -198,8 +198,9 @@ describe('the admin screen', function () {
                 ->where('website.domains.0.routing_status', 'unverified')
                 ->where('website.domains.0.verification.record_name', '_banij-verify.karim.example'));
 
+        // The partner's own pages: the store's status since 2026-12-21.
         $this->actingAs($this->website->businessAccount->owner)
-            ->get(route('websites.integration.show', $this->website->public_id))
+            ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('website.domains.0.verification', null)
                 ->where('website.domains.0.tls_authorized_at', null));

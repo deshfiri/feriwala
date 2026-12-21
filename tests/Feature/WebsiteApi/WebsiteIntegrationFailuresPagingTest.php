@@ -1,14 +1,17 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Models\SyncQueueFailure;
 use App\Domain\Website\Models\Website;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
  * A website's dead-letter queue on its Integration screen: ten unresolved
  * failures at a time, newest first, on a page of their own in the address
  * (2026-12-18: a storefront down for a week left thousands in one column).
+ * Staff's screen only since 2026-12-21: a partner sees no technical detail.
  */
 
 beforeEach(function () {
@@ -18,6 +21,9 @@ beforeEach(function () {
     ]);
 
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
+
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->staff = testPlatformStaff(PlatformRole::SuperAdmin);
 });
 
 function integrationFailuresPagingFailure(Website $website, string $error, bool $resolved = false): SyncQueueFailure
@@ -38,8 +44,8 @@ it('shows the unresolved failures ten at a time, newest first', function () {
 
     integrationFailuresPagingFailure($this->website, 'Put right already', resolved: true);
 
-    $this->actingAs($this->account->owner)
-        ->get(route('websites.integration.show', $this->website->public_id))
+    $this->actingAs($this->staff)
+        ->get(route('admin.websites.integration.show', $this->website->public_id))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('websites/integration')
@@ -48,8 +54,8 @@ it('shows the unresolved failures ten at a time, newest first', function () {
             ->where('failures.last_page', 2)
             ->where('failures.data.0.id', $failures->last()->public_id));
 
-    $this->actingAs($this->account->owner)
-        ->get(route('websites.integration.show', [$this->website->public_id, 'failures_page' => 2]))
+    $this->actingAs($this->staff)
+        ->get(route('admin.websites.integration.show', [$this->website->public_id, 'failures_page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('failures.data', 2)
             ->where('failures.current_page', 2)
@@ -65,8 +71,8 @@ it('shows a website only its own failures, whichever page is asked for', functio
 
     integrationFailuresPagingFailure($this->website, 'Ours');
 
-    $this->actingAs($this->account->owner)
-        ->get(route('websites.integration.show', [$this->website->public_id, 'failures_page' => 2]))
+    $this->actingAs($this->staff)
+        ->get(route('admin.websites.integration.show', [$this->website->public_id, 'failures_page' => 2]))
         ->assertInertia(fn (Assert $page) => $page
             ->has('failures.data', 0)
             ->where('failures.total', 1));

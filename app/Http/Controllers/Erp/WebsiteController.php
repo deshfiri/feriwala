@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Erp;
 use App\Concerns\ResolvesBusinessAccount;
 use App\Concerns\ScopesWebsiteRoutes;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\MoveWebsiteStatus;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
+use App\Domain\Website\Enums\WebsiteConnectionHealth;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Enums\WebsiteStatusChangeSource;
 use App\Domain\Website\Exceptions\WebsiteRefused;
@@ -204,11 +206,33 @@ class WebsiteController extends Controller
 
         return Inertia::render('websites/show', [
             'website' => $this->overview->detail($record),
+            // A partner sees whether the store is linked and live, and its
+            // storefront version; keys, webhook and syncing are Banij's
+            // (owner, 2026-12-21).
+            'link' => $this->linkOf($record),
+            'store_version' => app(StoreUpdateView::class)->forWebsite($record),
             'can' => [
                 'pay' => $person->can('pay', $record),
                 'manage' => $person->can('manage', $record),
             ],
         ]);
+    }
+
+    /**
+     * How the store is linked to Banij, in one word a partner can use: set up
+     * yet, connected, or being looked at by Banij. Never the technical detail.
+     *
+     * @return array{state: string, label: string}
+     */
+    protected function linkOf(Website $website): array
+    {
+        $state = match (true) {
+            $website->api_connected_at === null => 'setting_up',
+            $website->connection_health === WebsiteConnectionHealth::Failing => 'checking',
+            default => 'connected',
+        };
+
+        return ['state' => $state, 'label' => __('website.partner_link.'.$state)];
     }
 
     /**
@@ -282,7 +306,11 @@ class WebsiteController extends Controller
             'message' => $enabled ? __('website.flash.maintenance_on') : __('website.flash.maintenance_off'),
         ]);
 
-        return $this->toSection($request, 'websites.show', $record->public_id);
+        // Back on the status page it was switched from: the website's own
+        // address opens Logo and colours since #206.
+        return $this->scope() === 'partner'
+            ? to_route('websites.section', ['website' => $record->public_id, 'section' => 'storefront-update'])
+            : $this->toSection($request, 'websites.show', $record->public_id);
     }
 
     /**
