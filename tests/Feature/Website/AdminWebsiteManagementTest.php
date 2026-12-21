@@ -274,10 +274,17 @@ describe('the partner\'s connection, for staff', function () {
             ->get(route('admin.websites.integration.show', $id))
             ->assertInertia(fn (Assert $page) => $page->where('can.manage_integration', true));
 
-        // The partner's own page says nothing of the staff side.
+        // The partner's own page says nothing of the staff side: only whether
+        // the store is linked, in a word (2026-12-21).
         $this->actingAs($this->account->owner)
-            ->get(route('websites.integration.show', $id))
-            ->assertInertia(fn (Assert $page) => $page->where('scope', 'partner')->missing('connection')->missing('can'));
+            ->get(route('websites.section', ['website' => $id, 'section' => 'storefront-update']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('websites/show')
+                ->missing('connection')
+                ->missing('deliveries')
+                ->missing('failures')
+                ->missing('recent_calls')
+                ->where('link.state', 'connected'));
     });
 
     it('sends a failed update again and synchronises now, landing back on the admin page', function () {

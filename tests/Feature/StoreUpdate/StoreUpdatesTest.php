@@ -605,8 +605,8 @@ describe('releasing a version', function () {
             ->and(AuditLog::query()->where('action', 'store_update.released')->count())->toBe(1);
 
         // The partner who chose to update by hand sees it offered, on the
-        // Banij Link page (D88: the version sits with the link).
-        $this->actingAs($manual->businessAccount->owner)->get(route('websites.integration.show', $manual->public_id))->assertOk()
+        // store's status page (2026-12-21: the Banij Link is staff's).
+        $this->actingAs($manual->businessAccount->owner)->get(route('websites.section', ['website' => $manual->public_id, 'section' => 'storefront-update']))->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('store_version.version', '1.1.0')->where('store_version.newest.version', '1.2.0')
                 ->where('store_version.update_available', true)->where('store_version.can_update', true)
