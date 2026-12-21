@@ -1,16 +1,18 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import ChoiceGroup from '@/components/forms/choice-group';
+import type { ComponentProps, FormEvent, ReactNode } from 'react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
 import SectionCard from '@/components/section-card';
+import StatusPill from '@/components/status-pill';
+import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import WebsiteCouponPicker from '@/components/website-coupon-picker';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import AdminWebsiteCouponController from '@/actions/App/Http/Controllers/Admin/WebsiteCouponController';
 import WebsiteCouponController from '@/actions/App/Http/Controllers/Erp/WebsiteCouponController';
 
@@ -32,6 +34,13 @@ const SCOPES: WebsiteCouponScope[] = [
     'brands',
 ];
 
+/**
+ * The browser's date box will not go under some 235px, so where two would not
+ * fit side by side each takes the whole line.
+ */
+const DATE_FIELD =
+    '@max-[33rem]:sm:col-span-2 @min-[44rem]:@max-[51rem]:col-span-2';
+
 type Props = {
     websiteId: string;
     /** Whose routes it saves through: the partner's, unless staff are editing. */
@@ -43,9 +52,11 @@ type Props = {
 };
 
 /**
- * A coupon's form (D44), in three parts: what it takes off, what it applies
- * to, and its dates and limits. The server checks everything again, and keeps
- * only what the website sells.
+ * A coupon's form (D44), laid out as New order and checkout are (owner,
+ * 2026-12-21): plain fields on the left, and on the right a summary that says
+ * the coupon back as it is typed, with its switch and its button. An empty
+ * limit says so in its own box, so no line of help is needed under it. The
+ * server checks everything again, and keeps only what the website sells.
  */
 export default function WebsiteCouponForm({
     websiteId,
@@ -91,6 +102,7 @@ export default function WebsiteCouponForm({
     });
     const { data, setData, errors, processing } = form;
     const percent = data.type === 'percent';
+    const scope = data.applies_to;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -125,330 +137,437 @@ export default function WebsiteCouponForm({
     };
 
     return (
-        <form onSubmit={submit} className="space-y-4">
-            <SectionCard
-                title={t('website.coupons.section.basics')}
-                contentClassName="space-y-4"
-            >
-                <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <FormField
-                        label={t('website.coupons.field.code')}
-                        hint={t('website.coupons.field.code_help')}
-                        error={errors.code}
-                        required
+        <form onSubmit={submit} className="@container">
+            <div className="grid grid-cols-1 items-start gap-4 @min-[44rem]:grid-cols-[minmax(0,1fr)_16rem] @min-[50rem]:grid-cols-[minmax(0,1fr)_17rem] @min-[62rem]:grid-cols-[minmax(0,1fr)_21rem] @min-[62rem]:gap-6">
+                <div className="min-w-0 space-y-4 @min-[62rem]:space-y-6">
+                    <SectionCard
+                        title={t('website.coupons.section.discount')}
+                        contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"
                     >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                value={data.code}
-                                maxLength={40}
-                                autoComplete="off"
-                                className="font-mono uppercase"
-                                onChange={(event) =>
-                                    setData(
-                                        'code',
-                                        event.target.value.toUpperCase(),
-                                    )
-                                }
-                            />
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t('website.coupons.field.description')}
-                        error={errors.description}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                value={data.description}
-                                maxLength={255}
-                                onChange={(event) =>
-                                    setData('description', event.target.value)
-                                }
-                            />
-                        )}
-                    </FormField>
-                </div>
-                <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <FormField
-                        label={t('website.coupons.field.type')}
-                        error={errors.type}
-                    >
-                        {(props) => (
-                            <NativeSelect
-                                {...props}
-                                value={data.type}
-                                onChange={(event) =>
-                                    setData(
-                                        'type',
-                                        event.target.value as
-                                            | 'percent'
-                                            | 'fixed',
-                                    )
-                                }
-                            >
-                                <option value="percent">
-                                    {t('website.coupons.type.percent')}
-                                </option>
-                                <option value="fixed">
-                                    {t('website.coupons.type.fixed')}
-                                </option>
-                            </NativeSelect>
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t(
-                            percent
-                                ? 'website.coupons.field.value_percent'
-                                : 'website.coupons.field.value_fixed',
-                        )}
-                        error={errors.value}
-                        required
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                inputMode="decimal"
-                                value={data.value}
-                                onChange={(event) =>
-                                    setData('value', event.target.value)
-                                }
-                            />
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t('website.coupons.field.min_order')}
-                        hint={t('website.coupons.field.min_order_help')}
-                        error={errors.min_order_amount}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                inputMode="decimal"
-                                value={data.min_order_amount}
-                                onChange={(event) =>
-                                    setData(
-                                        'min_order_amount',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                        )}
-                    </FormField>
-                    {percent && (
+                        <TextField
+                            label={t('website.coupons.field.code')}
+                            error={errors.code}
+                            required
+                            value={data.code}
+                            onValue={(value) =>
+                                setData('code', value.toUpperCase())
+                            }
+                            placeholder="EID10"
+                            maxLength={40}
+                            autoComplete="off"
+                            className="font-mono uppercase"
+                        />
+                        <TextField
+                            label={t('website.coupons.field.description')}
+                            error={errors.description}
+                            value={data.description}
+                            onValue={(value) => setData('description', value)}
+                            placeholder={t('website.coupons.optional')}
+                            maxLength={255}
+                        />
                         <FormField
-                            label={t('website.coupons.field.max_discount')}
-                            hint={t('website.coupons.field.max_discount_help')}
-                            error={errors.max_discount_amount}
+                            label={t('website.coupons.field.type')}
+                            error={errors.type}
                         >
                             {(props) => (
-                                <Input
+                                <NativeSelect
                                     {...props}
-                                    inputMode="decimal"
-                                    value={data.max_discount_amount}
+                                    value={data.type}
                                     onChange={(event) =>
                                         setData(
-                                            'max_discount_amount',
-                                            event.target.value,
+                                            'type',
+                                            event.target.value as
+                                                | 'percent'
+                                                | 'fixed',
                                         )
                                     }
-                                />
+                                >
+                                    <option value="percent">
+                                        {t('website.coupons.type.percent')}
+                                    </option>
+                                    <option value="fixed">
+                                        {t('website.coupons.type.fixed')}
+                                    </option>
+                                </NativeSelect>
                             )}
                         </FormField>
-                    )}
-                </div>
-            </SectionCard>
-
-            <SectionCard
-                title={t('website.coupons.section.scope')}
-                contentClassName="space-y-4"
-            >
-                <ChoiceGroup<WebsiteCouponScope>
-                    name="applies_to"
-                    label={t('website.coupons.section.scope')}
-                    labelHidden
-                    columns={4}
-                    choices={SCOPES.map((scope) => ({
-                        value: scope,
-                        label: t(`website.coupons.scope.${scope}`),
-                    }))}
-                    value={data.applies_to}
-                    onChange={(scope) => setData('applies_to', scope)}
-                />
-
-                {data.applies_to !== 'all' && (
-                    <>
-                        <WebsiteCouponPicker
-                            // Each kind opens and searches on its own.
-                            key={data.applies_to}
-                            kind={data.applies_to}
-                            picked={picked[data.applies_to]}
-                            onChange={pick}
-                            {...(data.applies_to === 'products'
-                                ? { searchUrl: api.products.url(websiteId) }
-                                : { options: choices[data.applies_to] })}
+                        <TextField
+                            label={t(
+                                percent
+                                    ? 'website.coupons.field.value_percent'
+                                    : 'website.coupons.field.value_fixed',
+                            )}
+                            error={errors.value}
+                            required
+                            unit={percent ? '%' : '৳'}
+                            value={data.value}
+                            onValue={(value) => setData('value', value)}
+                            inputMode="decimal"
                         />
-                        {data.applies_to === 'categories' &&
-                            choices.categories.length > 0 && (
-                                <Check
-                                    label={t(
-                                        'website.coupons.field.include_subcategories',
-                                    )}
-                                    checked={data.include_subcategories}
-                                    onChange={(checked) =>
+                        <FormField
+                            label={t('website.coupons.field.applies_to')}
+                            error={errors.applies_to}
+                        >
+                            {(props) => (
+                                <NativeSelect
+                                    {...props}
+                                    value={scope}
+                                    onChange={(event) =>
                                         setData(
-                                            'include_subcategories',
-                                            checked,
+                                            'applies_to',
+                                            event.target
+                                                .value as WebsiteCouponScope,
                                         )
                                     }
-                                />
+                                >
+                                    {SCOPES.map((option) => (
+                                        <option key={option} value={option}>
+                                            {t(
+                                                `website.coupons.scope.${option}`,
+                                            )}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
                             )}
-                        <InputError message={errors[data.applies_to]} />
-                    </>
-                )}
+                        </FormField>
+                        {scope !== 'all' && (
+                            <>
+                                <WebsiteCouponPicker
+                                    // Each kind opens and searches on its own.
+                                    key={scope}
+                                    kind={scope}
+                                    picked={picked[scope]}
+                                    onChange={pick}
+                                    {...(scope === 'products'
+                                        ? {
+                                              searchUrl:
+                                                  api.products.url(websiteId),
+                                          }
+                                        : { options: choices[scope] })}
+                                />
+                                {scope === 'categories' &&
+                                    choices.categories.length > 0 && (
+                                        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm sm:col-span-2">
+                                            <input
+                                                type="checkbox"
+                                                className="accent-brand size-4"
+                                                checked={
+                                                    data.include_subcategories
+                                                }
+                                                onChange={(event) =>
+                                                    setData(
+                                                        'include_subcategories',
+                                                        event.target.checked,
+                                                    )
+                                                }
+                                            />
+                                            {t(
+                                                'website.coupons.field.include_subcategories',
+                                            )}
+                                        </label>
+                                    )}
+                                <InputError
+                                    message={errors[scope]}
+                                    className="sm:col-span-2"
+                                />
+                            </>
+                        )}
+                    </SectionCard>
 
-                {data.applies_to !== 'all' && (
-                    <FormField
-                        label={t('website.coupons.field.eligible_quantity')}
-                        hint={t('website.coupons.field.eligible_quantity_help')}
-                        error={errors.eligible_quantity}
-                        className="sm:max-w-xs"
+                    <SectionCard
+                        title={t('website.coupons.section.limits')}
+                        badge={
+                            <StatusPill
+                                tone="neutral"
+                                label={t('website.coupons.optional')}
+                            />
+                        }
+                        contentClassName="grid grid-cols-1 items-start gap-4 sm:grid-cols-2"
                     >
-                        {(props) => (
-                            <Input
-                                {...props}
+                        <TextField
+                            label={t('website.coupons.field.starts_at')}
+                            error={errors.starts_at}
+                            type="datetime-local"
+                            fieldClassName={DATE_FIELD}
+                            value={data.starts_at}
+                            onValue={(value) => setData('starts_at', value)}
+                        />
+                        <TextField
+                            label={t('website.coupons.field.expires_at')}
+                            error={errors.expires_at}
+                            type="datetime-local"
+                            fieldClassName={DATE_FIELD}
+                            value={data.expires_at}
+                            onValue={(value) => setData('expires_at', value)}
+                        />
+                        <TextField
+                            label={t('website.coupons.field.usage_limit')}
+                            error={errors.usage_limit}
+                            type="number"
+                            min={1}
+                            value={data.usage_limit}
+                            onValue={(value) => setData('usage_limit', value)}
+                            placeholder={t('website.coupons.empty_limit.uses')}
+                        />
+                        <TextField
+                            label={t('website.coupons.field.per_customer')}
+                            error={errors.usage_limit_per_customer}
+                            type="number"
+                            min={1}
+                            value={data.usage_limit_per_customer}
+                            onValue={(value) =>
+                                setData('usage_limit_per_customer', value)
+                            }
+                            placeholder={t('website.coupons.empty_limit.uses')}
+                        />
+                        <TextField
+                            label={t('website.coupons.field.min_order')}
+                            error={errors.min_order_amount}
+                            unit="৳"
+                            value={data.min_order_amount}
+                            onValue={(value) =>
+                                setData('min_order_amount', value)
+                            }
+                            inputMode="decimal"
+                            placeholder={t(
+                                'website.coupons.empty_limit.minimum',
+                            )}
+                        />
+                        {percent && (
+                            <TextField
+                                label={t('website.coupons.field.max_discount')}
+                                error={errors.max_discount_amount}
+                                unit="৳"
+                                value={data.max_discount_amount}
+                                onValue={(value) =>
+                                    setData('max_discount_amount', value)
+                                }
+                                inputMode="decimal"
+                                placeholder={t(
+                                    'website.coupons.empty_limit.maximum',
+                                )}
+                            />
+                        )}
+                        {scope !== 'all' && (
+                            <TextField
+                                label={t(
+                                    'website.coupons.field.eligible_quantity',
+                                )}
+                                error={errors.eligible_quantity}
                                 type="number"
                                 min={1}
                                 value={data.eligible_quantity}
-                                onChange={(event) =>
-                                    setData(
-                                        'eligible_quantity',
-                                        event.target.value,
-                                    )
+                                onValue={(value) =>
+                                    setData('eligible_quantity', value)
                                 }
+                                placeholder={t(
+                                    'website.coupons.empty_limit.pieces',
+                                )}
                             />
                         )}
-                    </FormField>
-                )}
-            </SectionCard>
-
-            <SectionCard
-                title={t('website.coupons.section.usage')}
-                contentClassName="space-y-4"
-            >
-                <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <FormField
-                        label={t('website.coupons.field.starts_at')}
-                        error={errors.starts_at}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                type="datetime-local"
-                                value={data.starts_at}
-                                onChange={(event) =>
-                                    setData('starts_at', event.target.value)
-                                }
-                            />
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t('website.coupons.field.expires_at')}
-                        error={errors.expires_at}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                type="datetime-local"
-                                value={data.expires_at}
-                                onChange={(event) =>
-                                    setData('expires_at', event.target.value)
-                                }
-                            />
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t('website.coupons.field.usage_limit')}
-                        hint={t('website.coupons.field.usage_limit_help')}
-                        error={errors.usage_limit}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                type="number"
-                                min={1}
-                                value={data.usage_limit}
-                                onChange={(event) =>
-                                    setData('usage_limit', event.target.value)
-                                }
-                            />
-                        )}
-                    </FormField>
-                    <FormField
-                        label={t('website.coupons.field.per_customer')}
-                        hint={t('website.coupons.field.per_customer_help')}
-                        error={errors.usage_limit_per_customer}
-                    >
-                        {(props) => (
-                            <Input
-                                {...props}
-                                type="number"
-                                min={1}
-                                value={data.usage_limit_per_customer}
-                                onChange={(event) =>
-                                    setData(
-                                        'usage_limit_per_customer',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                        )}
-                    </FormField>
+                    </SectionCard>
                 </div>
-                <Check
-                    label={t('website.coupons.field.active')}
-                    checked={data.is_active}
-                    onChange={(checked) => setData('is_active', checked)}
-                />
-            </SectionCard>
 
-            <InputError message={(errors as Record<string, string>).website} />
+                <aside className="min-w-0 @min-[44rem]:sticky @min-[44rem]:top-20">
+                    <SectionCard
+                        title={t('website.coupons.section.summary')}
+                        contentClassName="space-y-4"
+                    >
+                        <div
+                            className="border-brand/40 bg-brand-subtle rounded-lg border border-dashed px-4 py-4 text-center"
+                            data-test="coupon-ticket"
+                        >
+                            <p
+                                className={cn(
+                                    'truncate text-lg',
+                                    data.code === ''
+                                        ? 'text-muted-foreground'
+                                        : 'font-mono font-semibold tracking-wide',
+                                )}
+                            >
+                                {data.code || t('website.coupons.your_code')}
+                            </p>
+                            {data.value !== '' && (
+                                <p className="text-brand mt-0.5 text-sm font-medium">
+                                    {t(
+                                        percent
+                                            ? 'website.coupons.off_percent'
+                                            : 'website.coupons.off_amount',
+                                        { value: data.value },
+                                    )}
+                                </p>
+                            )}
+                        </div>
 
-            <div className="flex flex-row-reverse justify-end gap-2 max-sm:*:flex-1">
-                <Button type="button" variant="outline" onClick={onDone}>
-                    {t('website.coupons.cancel')}
-                </Button>
-                <Button type="submit" disabled={processing}>
-                    {processing && <Spinner />}
-                    {t(
-                        coupon
-                            ? 'website.coupons.save'
-                            : 'website.coupons.create',
-                    )}
-                </Button>
+                        <dl className="space-y-2.5 text-sm">
+                            <SummaryRow
+                                label={t('website.coupons.field.applies_to')}
+                            >
+                                {t(`website.coupons.scope.${scope}`)}
+                                {scope !== 'all' && ` (${data[scope].length})`}
+                            </SummaryRow>
+                            {data.min_order_amount !== '' && (
+                                <SummaryRow
+                                    label={t('website.coupons.field.min_order')}
+                                >
+                                    ৳{data.min_order_amount}
+                                </SummaryRow>
+                            )}
+                            {percent && data.max_discount_amount !== '' && (
+                                <SummaryRow
+                                    label={t(
+                                        'website.coupons.field.max_discount',
+                                    )}
+                                >
+                                    ৳{data.max_discount_amount}
+                                </SummaryRow>
+                            )}
+                            {data.usage_limit !== '' && (
+                                <SummaryRow
+                                    label={t(
+                                        'website.coupons.field.usage_limit',
+                                    )}
+                                >
+                                    {data.usage_limit}
+                                </SummaryRow>
+                            )}
+                            {data.usage_limit_per_customer !== '' && (
+                                <SummaryRow
+                                    label={t(
+                                        'website.coupons.field.per_customer',
+                                    )}
+                                >
+                                    {data.usage_limit_per_customer}
+                                </SummaryRow>
+                            )}
+                            {data.starts_at !== '' && (
+                                <SummaryRow
+                                    label={t('website.coupons.field.starts_at')}
+                                >
+                                    {moment(data.starts_at)}
+                                </SummaryRow>
+                            )}
+                            <SummaryRow
+                                label={t('website.coupons.field.expires_at')}
+                            >
+                                {data.expires_at === ''
+                                    ? t('website.coupons.empty_limit.end')
+                                    : moment(data.expires_at)}
+                            </SummaryRow>
+                        </dl>
+
+                        <div className="flex items-center justify-between gap-3 border-t pt-4 text-sm font-medium">
+                            {t('website.coupons.field.active')}
+                            <ToggleSwitch
+                                checked={data.is_active}
+                                label={t('website.coupons.field.active')}
+                                onCheckedChange={(checked) =>
+                                    setData('is_active', checked)
+                                }
+                            />
+                        </div>
+
+                        <InputError
+                            message={(errors as Record<string, string>).website}
+                        />
+
+                        <div className="grid gap-2">
+                            <Button type="submit" disabled={processing}>
+                                {processing && <Spinner />}
+                                {t(
+                                    coupon
+                                        ? 'website.coupons.save'
+                                        : 'website.coupons.create',
+                                )}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={onDone}
+                            >
+                                {t('website.coupons.cancel')}
+                            </Button>
+                        </div>
+                    </SectionCard>
+                </aside>
             </div>
         </form>
     );
 }
 
-function Check({
+/** A labelled box to type in, with the unit it is in shown inside it. */
+function TextField({
     label,
-    checked,
-    onChange,
-}: {
+    error,
+    required,
+    unit,
+    onValue,
+    className,
+    fieldClassName,
+    ...input
+}: Omit<ComponentProps<typeof Input>, 'onChange'> & {
     label: string;
-    checked: boolean;
-    onChange: (checked: boolean) => void;
+    error?: string;
+    unit?: '%' | '৳';
+    onValue: (value: string) => void;
+    /** For the whole field, label and all, rather than the box. */
+    fieldClassName?: string;
 }) {
     return (
-        <label className="flex w-fit cursor-pointer items-center gap-2.5 text-sm">
-            <input
-                type="checkbox"
-                className="accent-brand size-4"
-                checked={checked}
-                onChange={(event) => onChange(event.target.checked)}
-            />
-            {label}
-        </label>
+        <FormField
+            label={label}
+            error={error}
+            required={required}
+            className={cn('min-w-0', fieldClassName)}
+        >
+            {(props) => (
+                <div className="relative min-w-0">
+                    {unit && (
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'text-muted-foreground pointer-events-none absolute inset-y-0 flex items-center text-sm',
+                                unit === '%' ? 'right-3' : 'left-3',
+                            )}
+                        >
+                            {unit}
+                        </span>
+                    )}
+                    <Input
+                        {...props}
+                        {...input}
+                        className={cn(
+                            unit === '%' && 'pr-8',
+                            unit === '৳' && 'pl-7',
+                            className,
+                        )}
+                        onChange={(event) => onValue(event.target.value)}
+                    />
+                </div>
+            )}
+        </FormField>
     );
+}
+
+function SummaryRow({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 text-right font-medium">{children}</dd>
+        </div>
+    );
+}
+
+/** The day and time typed, as the rest of the page writes dates. */
+function moment(value: string): string {
+    return new Date(value).toLocaleString(undefined, {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+    });
 }

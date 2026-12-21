@@ -186,10 +186,9 @@ describe('website coupons', () => {
             screen.getByLabelText(/website.coupons.field.value_percent/),
             { target: { value: '5' } },
         );
-        fireEvent.click(
-            screen.getByRole('radio', {
-                name: /website.coupons.scope.categories/,
-            }),
+        fireEvent.change(
+            screen.getByLabelText('website.coupons.field.applies_to'),
+            { target: { value: 'categories' } },
         );
         fireEvent.click(
             screen.getByRole('button', {
@@ -203,6 +202,14 @@ describe('website coupons', () => {
         fireEvent.click(
             screen.getByRole('button', { name: 'website.coupons.create' }),
         );
+
+        // The summary says the coupon back.
+        const ticket = document.querySelector('[data-test="coupon-ticket"]');
+        expect(ticket).toHaveTextContent('NEW5');
+        expect(ticket).toHaveTextContent('website.coupons.off_percent');
+        expect(
+            screen.getByText('website.coupons.scope.categories (1)'),
+        ).toBeInTheDocument();
 
         expect(post.mock.calls[0][1]).toMatchObject({
             code: 'NEW5',
@@ -238,10 +245,9 @@ describe('website coupons', () => {
         fireEvent.click(
             screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
         );
-        fireEvent.click(
-            screen.getByRole('radio', {
-                name: /website.coupons.scope.products/,
-            }),
+        fireEvent.change(
+            screen.getByLabelText('website.coupons.field.applies_to'),
+            { target: { value: 'products' } },
         );
         fireEvent.click(
             screen.getByRole('button', {
@@ -288,8 +294,9 @@ describe('website coupons', () => {
         fireEvent.click(
             screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
         );
-        fireEvent.click(
-            screen.getByRole('radio', { name: /website.coupons.scope.brands/ }),
+        fireEvent.change(
+            screen.getByLabelText('website.coupons.field.applies_to'),
+            { target: { value: 'brands' } },
         );
         fireEvent.click(
             screen.getByRole('button', {
@@ -357,7 +364,7 @@ describe('website coupons', () => {
         fireEvent.click(
             screen.getAllByRole('button', { name: 'website.coupons.edit' })[0],
         );
-        // What it is limited to now, as a tag that can be taken off.
+        // What it is limited to now, as a row that can be taken off.
         expect(
             screen.getByRole('button', { name: 'website.coupons.remove_item' }),
         ).toBeInTheDocument();
