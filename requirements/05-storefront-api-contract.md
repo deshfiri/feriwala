@@ -417,7 +417,7 @@ GET  /products/facets                same filters, no cursor
 
 | Parameter                    | Meaning                                                                                                                                          |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `q`                          | up to 100 characters; the words are looked for as described below (D97)                                                                          |
+| `q`                          | up to 100 characters; the words are looked for as described below (D98)                                                                          |
 | `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`, `relevance`; omitted means id order, or `relevance` when there is a `q` |
 | `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included                                                  |
 | `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works                                          |
@@ -431,7 +431,7 @@ GET  /products/facets                same filters, no cursor
 Every sort ends on a stable tie-breaker, so cursor pages never repeat or skip a product. An unknown
 sort or status, a malformed amount, or `price_min` above `price_max` is `422 validation_failed`.
 
-**What `q` finds (D97, 2026-12-22).** Each word is looked for in the product's name, BPC, active
+**What `q` finds (D98, 2026-12-22).** Each word is looked for in the product's name, BPC, active
 variations' BPCs and values, brand, category and keywords, in any order and any case: the word itself or
 its start, a word staff keep as meaning the same (`juta`, `জুতা` and `shoe`), a part of a longer word, and,
 when there is none of those, one that sounds alike or is a letter or two away. The products with the most

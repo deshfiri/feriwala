@@ -115,7 +115,7 @@ Route::delete('catalog/products/trash/{product}/force-delete', [ProductTrashCont
     ->name('catalog.products.trash.force-delete');
 
 /*
- * Words that mean the same to the product search (D97).
+ * Words that mean the same to the product search (D98).
  */
 Route::get('catalog/search-words', [SearchWordController::class, 'index'])->name('catalog.search-words.index');
 Route::post('catalog/search-words', [SearchWordController::class, 'store'])->name('catalog.search-words.store');

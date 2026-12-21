@@ -5,7 +5,7 @@ namespace App\Domain\Catalog\Search;
 use App\Domain\Catalog\Models\SearchWordGroup;
 
 /**
- * The common shopping words the search begins with (D97), in English, in Bangla
+ * The common shopping words the search begins with (D98), in English, in Bangla
  * and in Bangla typed in English letters. Added once; from then on they are
  * staff's to change on Admin → Catalogue → Search words.
  */

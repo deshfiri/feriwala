@@ -763,7 +763,7 @@ Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
     ->withoutOverlapping();
 
 /*
- * The words products are found by (D97): what changed is made again every minute,
+ * The words products are found by (D98): what changed is made again every minute,
  * so a search has nothing to wait for, and everything each night, for what no
  * product can tell (a category moved under another, a renamed variation).
  */
@@ -772,11 +772,11 @@ Schedule::call(fn () => app(ProductSearchIndex::class)->refresh())
     ->everyMinute()
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Keep the product search in step with the products (D97)');
+    ->description('Keep the product search in step with the products (D98)');
 
 Schedule::call(fn () => app(ProductSearchIndex::class)->rebuild())
     ->name('product-search-rebuild')
     ->dailyAt('04:10')
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Make the whole product search again (D97)');
+    ->description('Make the whole product search again (D98)');

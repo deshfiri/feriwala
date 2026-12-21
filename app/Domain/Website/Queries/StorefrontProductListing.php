@@ -24,7 +24,7 @@ use InvalidArgumentException;
  * **Everything starts from {@see StorefrontSelections}**, so every filter
  * narrows what this website already has on sale and nothing can widen it: no
  * filter reaches another website's selections or a product the owner may not
- * sell. What was typed goes through {@see ProductSearch} (D97), beside the shop's
+ * sell. What was typed goes through {@see ProductSearch} (D98), beside the shop's
  * own promotion title, which is matched as written.
  *
  * Prices are the selling price at one instant, by the same rule as
@@ -53,7 +53,7 @@ class StorefrontProductListing
      */
     public const SORTS = ['featured', 'newest', 'price_asc', 'price_desc', 'name', 'best_selling', self::RELEVANCE];
 
-    /** The best matches first: how a search is ordered unless it asks for something else (D97). */
+    /** The best matches first: how a search is ordered unless it asks for something else (D98). */
     public const RELEVANCE = 'relevance';
 
     /** Most attribute filters in one request. */

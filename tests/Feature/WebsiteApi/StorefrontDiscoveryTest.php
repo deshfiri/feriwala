@@ -133,7 +133,7 @@ describe('searching (H7)', function () {
         discoveryList(['q' => '50_ pack'])->assertOk()->assertJsonPath('data.0.name', 'Discount 50% pack');
     });
 
-    it('forgives how a word is written, in Bangla too (D97)', function (string $typed) {
+    it('forgives how a word is written, in Bangla too (D98)', function (string $typed) {
         discoverySelection('Leather Shoes', '2600.00');
         discoverySelection('Bluetooth Speaker', '2600.00');
 
