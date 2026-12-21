@@ -32,7 +32,7 @@ use Inertia\Response;
 /**
  * Admin → Websites → Store updates (D49, D51). Read by staff who read websites.
  * Changed by a Super Admin, who confirms their password or passkey for everything
- * that sets stores working (D90).
+ * that sets stores working (D91).
  */
 class StoreUpdateController extends Controller
 {

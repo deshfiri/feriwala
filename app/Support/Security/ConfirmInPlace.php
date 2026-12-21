@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Asking "is it still you?" without losing the page somebody is on (D90).
+ * Asking "is it still you?" without losing the page somebody is on (D91).
  *
  * A Banij screen says with every request that it can ask. Where a password or
  * passkey is needed first, it is told so instead of being sent away: it draws

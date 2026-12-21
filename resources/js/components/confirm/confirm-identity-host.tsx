@@ -174,7 +174,7 @@ function ConfirmScreen({
 const STEP_BACK_MS = 500;
 
 /**
- * The confirmation page, for somebody in the middle of something (D90): the same
+ * The confirmation page, for somebody in the middle of something (D91): the same
  * page as `auth/confirm-password`, drawn over theirs, which stays as it is
  * underneath — what they typed, the window they had open, where they had
  * scrolled. Once confirmed it is gone, and what they were doing finishes.

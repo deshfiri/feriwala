@@ -3365,7 +3365,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **What already printed keeps the old code.** A shipment label holds the code it printed in its own column, and audit records keep theirs. Every screen that shows a warehouse reads its current code; nothing looks a warehouse up by its code.
 - **The database lets the code change.** Its locked-columns trigger now guards only `public_id`.
 
-## D90 — Confirming who you are never loses what you were doing (2026-12-21) — **amends D49 and D51**
+## D91 — Confirming who you are never loses what you were doing (2026-12-21) — **amends D49 and D51**
 
 **Instructed by the Project Owner on 2026-12-21:** after a successful password or passkey check, resume and complete the requested action "instead of redirecting to the default page or resetting the current state"; and for software updates, "remove the additional authentication code requirement".
 

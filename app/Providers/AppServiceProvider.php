@@ -78,7 +78,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SendQueuedNotifications::class, SendQueuedNotificationWithRetries::class);
 
         // Every "confirm your password" is asked over the page the person is on,
-        // and what they were doing then carries on (D90).
+        // and what they were doing then carries on (D91).
         $this->app->bind(RequirePassword::class, fn (Application $app) => new RequirePasswordInPlace(
             $app->make(ResponseFactory::class),
             $app->make(UrlGenerator::class),
