@@ -169,14 +169,22 @@ describe('endpoint', function () {
         expect($endpoint->refresh()->secret)->toBe($response->json('secret'));
 
         $admin = $this->actingAs($this->superAdmin)->get(route('admin.websites.integration.show', $this->website->public_id));
-        $owner = $this->actingAs($this->account->owner)->get(route('websites.integration.show', $this->website->public_id));
 
-        foreach ([$admin, $owner] as $page) {
-            $page->assertOk();
+        $admin->assertOk();
 
-            expect($page->viewData('page')['props']['webhook']['secret_hint'])->toBe(substr($endpoint->secret, -4))
-                ->and(json_encode($page->viewData('page')))->not->toContain($endpoint->secret);
-        }
+        expect($admin->viewData('page')['props']['webhook']['secret_hint'])->toBe(substr($endpoint->secret, -4))
+            ->and(json_encode($admin->viewData('page')))->not->toContain($endpoint->secret);
+
+        // The partner sees no webhook at all (owner, 2026-12-21), only whether
+        // the store is linked, on its status page.
+        $owner = $this->actingAs($this->account->owner)
+            ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
+
+        $owner->assertOk();
+
+        expect($owner->viewData('page')['props'])->not->toHaveKey('webhook')
+            ->and(json_encode($owner->viewData('page')))->not->toContain($endpoint->secret)
+            ->and(json_encode($owner->viewData('page')))->not->toContain($endpoint->url);
 
         expect(AuditLog::query()->where('action', 'website.webhook_configured')->exists())->toBeTrue()
             ->and(AuditLog::query()->get()->contains(fn (AuditLog $log) => str_contains((string) json_encode($log->toArray()), $endpoint->secret)))
@@ -464,17 +472,19 @@ describe('delivery', function () {
         expect(app(DispatchDueWebhookRetries::class)->handle())->toBe(0);
     });
 
-    it('tells the partner why a delivery failed, in their language, and nothing about the platform\'s network', function () {
+    it('tells staff why a delivery failed, in their language, and nothing about the platform\'s network', function () {
         webhookTestEndpoint($this->website);
         $this->answer = 'unreachable';
 
         webhookTestExhaust(app(SyncWebsiteProduct::class)->handle(webhookTestSelection($this->website), WebhookEvent::ProductUpdated));
 
-        $owner = $this->account->owner;
-        $owner->forceFill(['locale' => 'bn'])->save();
+        // The failures are staff's to read since 2026-12-21.
+        $this->seed(RolesAndPermissionsSeeder::class);
+        $reader = testPlatformStaff(PlatformRole::SuperAdmin);
+        $reader->forceFill(['locale' => 'bn'])->save();
 
-        $page = $this->actingAs($owner)
-            ->get(route('websites.integration.show', $this->website->public_id))
+        $page = $this->actingAs($reader)
+            ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->viewData('page');
 
         expect($page['props']['failures']['data'][0]['error'])->toBe(trans('website.integration.errors.unreachable', [], 'bn'))

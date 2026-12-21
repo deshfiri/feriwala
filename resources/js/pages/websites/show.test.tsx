@@ -150,10 +150,40 @@ describe('a partner’s own website', () => {
             />,
         );
 
-        // Once as the status, once in the history; no bills, no days left.
-        expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+        // The status card, the header's pill and the history; no bills, no
+        // days left (2026-12-21: the status is one of four figure cards).
+        expect(screen.getAllByText('Setup pending')).toHaveLength(3);
         expect(screen.queryByText('Website setup')).toBeNull();
         expect(screen.queryByText('website.home.todo_go')).toBeNull();
+    });
+
+    it('says since when an older store is live from its history, when the date was never kept', () => {
+        const older = website();
+        render(
+            <WebsiteShow
+                website={{
+                    ...older,
+                    lifecycle: { ...older.lifecycle, activated_at: null },
+                    history: [
+                        ...older.history,
+                        {
+                            ...older.history[0],
+                            id: 2,
+                            new_status: 'active',
+                            new_status_label: 'Active',
+                            changed_at: '2026-10-02T10:00:00+06:00',
+                        },
+                    ],
+                }}
+                can={{ pay: true, manage: true }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en'),
+            ),
+        ).toBeInTheDocument();
     });
 
     it('shows somebody who may not change the shop no way to change it', () => {
