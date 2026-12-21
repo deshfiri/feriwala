@@ -106,6 +106,12 @@ export default function AdminReleases({
 }) {
     const { t, locale } = useTranslation();
     const confirm = useConfirm();
+    // The one just released from the form.
+    const [released] = useState(() =>
+        typeof window === 'undefined'
+            ? null
+            : new URLSearchParams(window.location.search).get('release'),
+    );
     const {
         page,
         group,
@@ -475,6 +481,7 @@ export default function AdminReleases({
                             <ReleaseCard
                                 key={id}
                                 id={id}
+                                marked={id === released}
                                 name={
                                     info.title ??
                                     (info.number === null

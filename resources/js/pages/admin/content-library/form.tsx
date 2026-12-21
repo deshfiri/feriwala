@@ -1,13 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import {
-    CheckCircle2,
-    ChevronDown,
-    Eye,
-    PenLine,
-    Send,
-    Plus,
-    RefreshCw,
-} from 'lucide-react';
+import { ChevronDown, Eye, PenLine, Send, Plus, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import BlockEditor from '@/components/content-library/block-editor';
@@ -40,11 +32,9 @@ import { cn } from '@/lib/utils';
 import { uuid } from '@/lib/uuid';
 import { ProductPhoto } from '@/pages/catalog/products';
 import {
-    create,
     index,
     products as findProducts,
 } from '@/routes/admin/content-library';
-import { show } from '@/routes/admin/content-library/products';
 import { store, update } from '@/routes/admin/content-library/releases';
 import type {
     ContentAbilities,
@@ -85,13 +75,6 @@ type Props = {
     } | null;
     /** Chosen already: a draft's own, or the one the form was opened from. */
     products: UploadProduct[];
-    /** What was just published or scheduled here. */
-    done: {
-        status: string;
-        items: number;
-        scheduled_at: string | null;
-        products: { id: string; name: string }[];
-    } | null;
     types: ContentTypes;
     limits: UploadLimits;
     timezone: string;
@@ -209,7 +192,7 @@ function clockAt(instant: string, timeZone: string): string {
  */
 export default function ContentLibraryForm(props: Props) {
     const { t } = useTranslation();
-    const { release, done } = props;
+    const { release } = props;
 
     return (
         <>
@@ -232,85 +215,9 @@ export default function ContentLibraryForm(props: Props) {
                         label: t('content_library.form.back'),
                     }}
                 />
-                {done !== null ? (
-                    <Done done={done} timezone={props.timezone} />
-                ) : (
-                    <Editor {...props} />
-                )}
+                <Editor {...props} />
             </PageContainer>
         </>
-    );
-}
-
-function Done({
-    done,
-    timezone,
-}: {
-    done: NonNullable<Props['done']>;
-    timezone: string;
-}) {
-    const { t, locale } = useTranslation();
-
-    // The library has more than it had when its list was last looked at.
-    useEffect(libraryChanged, []);
-
-    return (
-        <SectionCard>
-            <div
-                role="status"
-                className="flex flex-col items-center gap-4 py-8 text-center"
-            >
-                <CheckCircle2
-                    className="text-success size-10"
-                    aria-hidden="true"
-                />
-                <p className="font-medium">
-                    {done.scheduled_at === null
-                        ? t('content_library.form.done_published', {
-                              count: done.items,
-                          })
-                        : t('content_library.form.done_scheduled', {
-                              count: done.items,
-                              when: new Date(done.scheduled_at).toLocaleString(
-                                  locale,
-                                  {
-                                      timeZone: timezone,
-                                      dateStyle: 'medium',
-                                      timeStyle: 'short',
-                                  },
-                              ),
-                          })}
-                </p>
-                <p className="text-muted-foreground max-w-xl text-sm">
-                    {done.products.map((product) => product.name).join(', ')}
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
-                    <Button asChild>
-                        <Link
-                            href={
-                                done.products.length === 1
-                                    ? show(done.products[0].id)
-                                    : index()
-                            }
-                        >
-                            {t('content_library.form.view')}
-                        </Link>
-                    </Button>
-                    <Button variant="outline" asChild>
-                        <Link
-                            href={create({
-                                query:
-                                    done.products.length === 1
-                                        ? { product: done.products[0].id }
-                                        : {},
-                            })}
-                        >
-                            {t('content_library.form.upload_more')}
-                        </Link>
-                    </Button>
-                </div>
-            </div>
-        </SectionCard>
     );
 }
 
@@ -428,8 +335,13 @@ function Editor({
         }
 
         const options = {
-            preserveScroll: true,
+            // A draft stays where it is; a release opens its product from the top.
+            preserveScroll: then === 'draft' ? true : ('errors' as const),
+            // Back leads to where this was opened from, not to an empty form.
+            replace: true,
             onStart: () => setSaving(then),
+            // The lists have more than they had when they were last looked at.
+            onSuccess: libraryChanged,
             onError: (errors: Record<string, string>) => {
                 Object.values(errors)
                     .slice(0, 1)

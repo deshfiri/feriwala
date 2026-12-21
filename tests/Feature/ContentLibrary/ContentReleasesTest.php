@@ -74,7 +74,9 @@ describe('publishing', function () {
             contentFileItem(), contentFileItem(), [...contentFileItem('product_poster', 'image/webp'), 'alt' => 'A red poster', 'description' => 'Print it'],
             ['type' => 'ad_copy', 'body' => "আজই কিনুন।\nFree delivery."],
             ['type' => 'external_link', 'url' => 'https://example.com/guide'],
-        ]))->assertSessionHasNoErrors()->assertRedirect();
+        ]))->assertSessionHasNoErrors()
+            // Straight to the Product, at the release it just got.
+            ->assertRedirect(route('admin.content-library.products.show', ['product' => $this->product->public_id, 'release' => ContentRelease::query()->sole()->public_id]));
 
         $release = ContentRelease::query()->sole();
 
@@ -95,17 +97,11 @@ describe('publishing', function () {
             ->and(contentNames($this->other))->toBe(['Product Video 01']);
     });
 
-    it('never gives a deleted number again, and counts past 99', function () {
+    it('counts past 99', function () {
         DB::transaction(fn () => app(ContentNumbers::class)->next($this->product->id, ContentType::ProductVideo, 99));
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]));
 
-        foreach (['unpublish', 'delete'] as $do) {
-            $this->patchJson(route('admin.content-library.items.many'), ['ids' => [ContentItem::query()->sole()->public_id], 'do' => $do])->assertOk();
-        }
-
-        $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]));
-
-        expect(contentNames($this->product))->toBe(['Product Video 101']);
+        expect(contentNames($this->product))->toBe(['Product Video 100']);
     });
 
     it('makes one release of one press, however often it is sent', function () {
@@ -265,7 +261,7 @@ describe('telling Partners', function () {
 });
 
 describe('changing what is out', function () {
-    it('changes the type of many at once: the next numbers of the new type, the old ones used up', function () {
+    it('changes the type of many at once: the next numbers of the new type, no gap in the old one', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([
             contentFileItem('product_image', 'image/png'), contentFileItem('product_image', 'image/png'), contentFileItem('product_poster', 'image/png'),
         ]));
@@ -275,7 +271,7 @@ describe('changing what is out', function () {
             ->assertOk()->assertJsonPath('changed', 2);
         $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem('product_image', 'image/png')]));
 
-        expect(contentNames($this->product))->toBe(['Product Image 03', 'Product Poster 01', 'Product Poster 02', 'Product Poster 03']);
+        expect(contentNames($this->product))->toBe(['Product Image 01', 'Product Poster 01', 'Product Poster 02', 'Product Poster 03']);
 
         $this->patchJson(route('admin.content-library.items.many'), ['ids' => $images, 'do' => 'type', 'type' => 'product_video'])->assertUnprocessable();
     });
@@ -341,6 +337,42 @@ describe('changing what is out', function () {
         $many('unpublish', $second)->assertOk();
         $this->deleteJson($release)->assertOk();
         expect(ContentItem::query()->count())->toBe(0)->and(ContentRelease::query()->count())->toBe(0);
+    });
+
+    it('counts releases and names without the deleted, the ones after moving up', function () {
+        $this->actingAs($this->staff);
+        $release = fn () => $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem('product_image', 'image/png')]))->assertSessionHasNoErrors();
+        $remove = function (ContentRelease $gone) {
+            $this->postJson(route('admin.content-library.releases.unpublish', $gone->public_id))->assertOk();
+            $this->deleteJson(route('admin.content-library.releases.destroy', $gone->public_id))->assertOk();
+        };
+        $numbers = fn () => array_values(ContentRelease::numbersFor($this->product->id));
+
+        foreach (range(1, 3) as $_) {
+            $release();
+        }
+
+        [$first, $second, $third] = ContentRelease::query()->orderBy('id')->get();
+        $remove($second);
+
+        expect($numbers())->toBe([1, 2])->and(ContentRelease::numbersFor($this->product->id)[$third->id])->toBe(2)
+            ->and($third->items->map->name()->all())->toBe(['Product Video 02', 'Product Image 02']);
+
+        $release();
+        expect($numbers())->toBe([1, 2, 3])
+            ->and(contentNames($this->product))->toBe(['Product Image 01', 'Product Image 02', 'Product Image 03', 'Product Video 01', 'Product Video 02', 'Product Video 03']);
+
+        // One picture of the first release, by itself.
+        $picture = $first->items->last()->public_id;
+        foreach (['unpublish', 'delete'] as $do) {
+            $this->patchJson(route('admin.content-library.items.many'), ['ids' => [$picture], 'do' => $do])->assertOk();
+        }
+        expect(contentNames($this->product))->toBe(['Product Image 01', 'Product Image 02', 'Product Video 01', 'Product Video 02', 'Product Video 03']);
+
+        // Nothing left: the next is the first again.
+        ContentRelease::query()->get()->each($remove);
+        $release();
+        expect($numbers())->toBe([1])->and(contentNames($this->product))->toBe(['Product Image 01', 'Product Video 01']);
     });
 
     it('rewrites a text and refuses to empty it', function () {

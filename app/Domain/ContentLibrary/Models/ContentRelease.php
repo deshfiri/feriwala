@@ -106,8 +106,8 @@ class ContentRelease extends Model
 
     /**
      * Each release's own number, counted for its Product in the order they went
-     * out: Release 01, 02, 03. One that was taken down or deleted keeps its number,
-     * so the others never change theirs.
+     * out: Release 01, 02, 03. One that is unpublished keeps its place; one that is
+     * deleted is not counted, and those after it move up.
      *
      * @return array<int, int> by release id; none for what has not been out
      */
@@ -116,6 +116,7 @@ class ContentRelease extends Model
         return DB::table('content_releases')
             ->where('product_id', $productId)
             ->whereNotNull('published_at')
+            ->whereNull('deleted_at')
             ->selectRaw('id, row_number() over (order by published_at, id) as number')
             ->pluck('number', 'id')
             ->map(fn ($number) => (int) $number)

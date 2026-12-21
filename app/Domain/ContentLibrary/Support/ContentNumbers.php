@@ -3,14 +3,17 @@
 namespace App\Domain\ContentLibrary\Support;
 
 use App\Domain\ContentLibrary\Enums\ContentType;
+use App\Domain\ContentLibrary\Models\ContentRelease;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
  * Hands out serials (D92). One row for each product and type holds the last one
  * given; adding to it locks the row until the surrounding transaction ends, so
- * two people publishing at once are given numbers one after the other. A number
- * is never taken back, whatever happens to what it was given to.
+ * two people publishing at once are given numbers one after the other.
+ *
+ * They count what is there: when something is deleted, or becomes another type,
+ * those after it move up and the next one goes on from the last.
  */
 class ContentNumbers
 {
@@ -32,6 +35,51 @@ class ContentNumbers
         SQL, [$productId, $type->value, $count])->last_serial;
 
         return range($last - $count + 1, $last);
+    }
+
+    /**
+     * Keeps a product's content to this transaction: everything that renumbers
+     * takes this first, so two of them never wait for each other.
+     *
+     * @param  list<int>  $productIds
+     */
+    public function hold(array $productIds): void
+    {
+        ContentRelease::withTrashed()->whereIn('product_id', $productIds)->orderBy('id')->lockForUpdate()->pluck('id');
+    }
+
+    /**
+     * Counts these types of a product again, 01 to the last, in the order they
+     * have. Wants the product held ({@see hold()}).
+     *
+     * @param  list<string>  $types
+     */
+    public function close(int $productId, array $types): void
+    {
+        $types = array_values(array_unique($types));
+        // By type name, as publishing takes them.
+        sort($types);
+
+        foreach ($types as $type) {
+            DB::table('content_sequences')->where('product_id', $productId)->where('type', $type)->lockForUpdate()->first();
+        }
+
+        foreach ($types as $type) {
+            $numbered = fn () => DB::table('content_items')->where('product_id', $productId)->where('type', $type)->whereNotNull('serial')->whereNull('deleted_at');
+
+            // Out of the way first: no two may have one number, not even for a moment.
+            $numbered()->update(['serial' => DB::raw('serial + 1000000')]);
+            DB::update(<<<'SQL'
+                UPDATE content_items i SET serial = counted.place
+                FROM (
+                    SELECT id, row_number() OVER (ORDER BY serial) AS place FROM content_items
+                    WHERE product_id = ? AND type = ? AND serial IS NOT NULL AND deleted_at IS NULL
+                ) counted
+                WHERE counted.id = i.id
+            SQL, [$productId, $type]);
+
+            DB::table('content_sequences')->where('product_id', $productId)->where('type', $type)->update(['last_serial' => $numbered()->count()]);
+        }
     }
 
     /**

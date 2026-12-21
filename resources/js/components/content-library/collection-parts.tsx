@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import BackLink from '@/components/back-link';
 import PageHeader from '@/components/page-header';
@@ -178,22 +179,47 @@ export function ReleaseCard({
     about: string;
     badges?: ReactNode;
     actions?: ReactNode;
-    /** The one a notification pointed at. */
+    /** The one just released, or that a notification pointed at. */
     marked?: boolean;
     notes?: ReactNode;
     children: ReactNode;
 }) {
+    const card = useRef<HTMLElement>(null);
+    const [lit, setLit] = useState(marked);
+
+    // Brought into view when it is not there already, and lit for a moment.
+    useEffect(() => {
+        if (!marked) {
+            return;
+        }
+
+        const top = card.current?.getBoundingClientRect().top ?? 0;
+
+        if (top < 0 || top > window.innerHeight - 160) {
+            card.current?.scrollIntoView({ block: 'start' });
+        }
+
+        const dim = window.setTimeout(() => setLit(false), 3500);
+
+        return () => window.clearTimeout(dim);
+    }, [marked]);
+
     return (
         <section
+            ref={card}
             id={`release-${id}`}
             aria-label={name}
             data-test="release"
-            className="scroll-mt-24 border-t"
+            className={cn(
+                'scroll-mt-24 border-t',
+                marked &&
+                    'animate-in fade-in-0 slide-in-from-top-3 ease-settle duration-[450ms] motion-reduce:animate-none',
+            )}
         >
             <header
                 className={cn(
-                    'flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4',
-                    marked ? 'bg-brand-subtle' : 'bg-surface-subtle',
+                    'ease-settle flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 transition-colors duration-700 sm:px-4',
+                    lit ? 'bg-brand-subtle' : 'bg-surface-subtle',
                 )}
             >
                 <div className="min-w-0 flex-1 basis-60">

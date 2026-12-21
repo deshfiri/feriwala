@@ -65,10 +65,18 @@ class ImportEarlierContent
     /** That update taken down again: its item goes with it, and lets go of its file. */
     public function forgetProductUpdate(ProductContent $update): void
     {
-        ContentRelease::withTrashed()
-            ->where('source', ContentRelease::SOURCE_PRODUCT_UPDATE)
-            ->where('legacy_id', $update->id)
-            ->forceDelete();
+        $this->database->transaction(function () use ($update): void {
+            $this->numbers->hold([$update->product_id]);
+
+            $copied = ContentRelease::withTrashed()
+                ->where('source', ContentRelease::SOURCE_PRODUCT_UPDATE)
+                ->where('legacy_id', $update->id);
+            $types = ContentItem::query()->whereIn('content_release_id', $copied->clone()->select('id'))->whereNotNull('serial')
+                ->distinct()->pluck('type')->map(fn (ContentType $type) => $type->value)->all();
+
+            $copied->forceDelete();
+            $this->numbers->close($update->product_id, array_values($types));
+        });
     }
 
     /** Takes back everything that was copied; what was uploaded since stays. */
