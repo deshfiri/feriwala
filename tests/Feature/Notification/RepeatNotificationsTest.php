@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Website\Actions\NotifyStaffAboutWebsite;
 use App\Domain\Website\Models\Website;
 use App\Notifications\Website\WebsiteNeedsAttention;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\Events\NotificationSent;
@@ -51,6 +52,37 @@ it('does not email staff about a website again after a deploy empties the cache'
         ->and($staff->notifications()->count())->toBe(1);
 
     // A week on, still failing, is a new notice (once a week, Project Owner: only a major issue).
+    $this->travel(NotifyStaffAboutWebsite::QUIET_DAYS)->days();
+    app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
+
+    expect($staff->notifications()->count())->toBe(2);
+});
+
+/*
+ * Weeks turn over at a fixed moment (Thursday 06:00 in Dhaka). A notice sent
+ * just before it was sent again by the next deploy after it (2026-12-21).
+ */
+it('does not email staff again when a new week starts between the notice and the deploy', function () {
+    $week = NotifyStaffAboutWebsite::QUIET_DAYS * 86400;
+    $this->travelTo(CarbonImmutable::createFromTimestamp((intdiv(now()->getTimestamp(), $week) + 1) * $week)->subHour());
+
+    $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+    $website = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+
+    app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
+    $this->travel(1)->days();
+    Cache::flush();
+    app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
+
+    expect($staff->notifications()->count())->toBe(1);
+});
+
+it('still tells staff again a week later when the bell row was written a little after the notice', function () {
+    $staff = testPlatformStaff(PlatformRole::SuperAdmin);
+    $website = Website::factory()->forAccount(websiteTestAccount())->active()->create();
+
+    app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
+    $staff->notifications()->update(['created_at' => now()->addMinutes(10)]);
     $this->travel(NotifyStaffAboutWebsite::QUIET_DAYS)->days();
     app(NotifyStaffAboutWebsite::class)->handle($website, NotifyStaffAboutWebsite::FAILING);
 
