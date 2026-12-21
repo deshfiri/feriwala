@@ -106,15 +106,6 @@ export default function PartnerReleases({
         onSeen(fresh.length);
     });
 
-    // A notification leads to its release, wherever it stands on the page.
-    useEffect(() => {
-        if (release !== null) {
-            document
-                .getElementById(`release-${release}`)
-                ?.scrollIntoView({ block: 'start' });
-        }
-    }, [release]);
-
     const savable = rows.filter((row) => row.kind !== 'link');
     const allChosen =
         savable.length > 0 && savable.every((row) => chosen.has(row.id));
