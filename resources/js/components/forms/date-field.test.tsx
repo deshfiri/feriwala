@@ -34,6 +34,8 @@ afterEach(() => {
 const box = () => screen.getByTestId('when');
 const dayButton = (value: string) =>
     document.querySelector<HTMLButtonElement>(`[data-day="${value}"]`)!;
+const option = (key: string) =>
+    document.querySelector<HTMLButtonElement>(`[data-option="${key}"]`)!;
 const sent = (form: HTMLFormElement) => new FormData(form).get('when');
 
 describe('a date box', () => {
@@ -54,37 +56,65 @@ describe('a date box', () => {
         expect(screen.queryByTestId('date-panel')).toBeNull();
     });
 
-    it('takes a time too, and stays open for it', () => {
+    it('takes a time too, hour then minute, and stays open until Done', () => {
         const { container } = render(
             <form>
-                <DateField
-                    name="when"
-                    data-test="when"
-                    time
-                    defaultTime="23:59"
-                />
+                <DateField name="when" data-test="when" time end />
             </form>,
         );
         const form = container.querySelector('form')!;
 
         fireEvent.click(box());
         fireEvent.click(dayButton('2026-12-31'));
+        // An end is the end of its day.
         expect(sent(form)).toBe('2026-12-31T23:59');
 
-        const set = (label: string, value: string) =>
-            fireEvent.change(
-                screen.getByLabelText(`common.date_field.${label}`),
-                { target: { value } },
-            );
-        set('hour', '12');
-        set('minute', '05');
+        fireEvent.click(screen.getByLabelText(/^common.date_field.hour/));
+        fireEvent.click(option('12'));
+        // The minutes come next by themselves, by fives and by one either way,
+        // then the days again.
+        fireEvent.click(screen.getByLabelText('common.date_field.later'));
+        expect(sent(form)).toBe('2026-12-31T12:00');
+        fireEvent.click(screen.getByLabelText('common.date_field.earlier'));
+        expect(sent(form)).toBe('2026-12-31T12:59');
+        fireEvent.click(option('05'));
         // Twelve at night is the start of the day, twelve at noon its middle.
         expect(sent(form)).toBe('2026-12-31T12:05');
+        expect(dayButton('2026-12-31')).toBeInTheDocument();
         fireEvent.click(screen.getByText('common.date_field.am'));
         expect(sent(form)).toBe('2026-12-31T00:05');
 
         fireEvent.click(screen.getByText('common.date_field.done'));
         expect(screen.queryByTestId('date-panel')).toBeNull();
+        expect(sent(form)).toBe('2026-12-31T00:05');
+    });
+
+    it('sets to the moment it is pressed, however long it has been open', () => {
+        const onChange = vi.fn();
+        render(
+            <DateField
+                data-test="when"
+                time
+                value="2027-03-20T09:00"
+                onChange={onChange}
+            />,
+        );
+
+        fireEvent.click(box());
+        vi.setSystemTime(new Date(2026, 11, 22, 0, 10));
+        fireEvent.click(screen.getByText('common.date_field.now'));
+
+        expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-12-22T00:10');
+        expect(dayButton('2026-12-22')).toHaveFocus();
+    });
+
+    it('does not offer to end something now', () => {
+        render(<DateField data-test="when" time end />);
+
+        fireEvent.click(box());
+
+        expect(screen.queryByText('common.date_field.now')).toBeNull();
+        expect(screen.getByText('common.date_field.done')).toBeInTheDocument();
     });
 
     it('offers only the days allowed', () => {
@@ -97,6 +127,10 @@ describe('a date box', () => {
         expect(dayButton('2026-12-21')).toBeDisabled();
         expect(dayButton('2026-12-22')).toBeEnabled();
         expect(dayButton('2026-12-25')).toBeDisabled();
+        fireEvent.click(screen.getByTestId('date-heading'));
+        expect(option('2026-11')).toBeDisabled();
+        expect(option('2026-12')).toBeEnabled();
+        fireEvent.click(option('2026-12'));
         expect(screen.getByText('common.date_field.today')).toBeDisabled();
     });
 
@@ -105,12 +139,15 @@ describe('a date box', () => {
         render(<DateField data-test="when" onChange={onChange} />);
 
         fireEvent.click(box());
-        fireEvent.change(screen.getByLabelText('common.date_field.year'), {
-            target: { value: '1990' },
-        });
-        fireEvent.change(screen.getByLabelText('common.date_field.month'), {
-            target: { value: '02' },
-        });
+        fireEvent.click(screen.getByTestId('date-heading'));
+        expect(option('2026-12')).toHaveFocus();
+        fireEvent.click(screen.getByTestId('date-heading'));
+        // Twelve years to a page: 2020 to 2031, back to 1984 to 1995.
+        [1, 2, 3].forEach(() =>
+            fireEvent.click(screen.getByLabelText('common.date_field.earlier')),
+        );
+        fireEvent.click(option('1990'));
+        fireEvent.click(option('1990-02'));
         expect(dayButton('1990-02-28')).toBeInTheDocument();
 
         fireEvent.keyDown(dayButton('1990-02-21'), { key: 'ArrowDown' });

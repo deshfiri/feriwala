@@ -132,16 +132,16 @@ describe('the notification form', () => {
             screen.getByText('announcements.when_options.schedule'),
         );
         fireEvent.click(screen.getByLabelText('announcements.scheduled_at'));
-        const choose = (label: string, value: string) =>
-            fireEvent.change(
-                screen.getByLabelText(`common.date_field.${label}`),
-                { target: { value } },
-            );
-        choose('year', '2027');
-        choose('month', '01');
-        fireEvent.click(document.querySelector('[data-day="2027-01-05"]')!);
-        choose('hour', '9');
-        choose('minute', '30');
+        const press = (selector: string) =>
+            fireEvent.click(document.querySelector(selector)!);
+        press('[data-test="date-heading"]');
+        press('[data-test="date-heading"]');
+        press('[data-option="2027"]');
+        press('[data-option="2027-01"]');
+        press('[data-day="2027-01-05"]');
+        fireEvent.click(screen.getByLabelText(/^common.date_field.hour/));
+        press('[data-option="9"]');
+        press('[data-option="30"]');
         fireEvent.click(screen.getByText('common.date_field.am'));
         fireEvent.click(screen.getByText('common.date_field.done'));
         fireEvent.click(

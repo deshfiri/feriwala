@@ -323,11 +323,8 @@ export default function WebsiteSelectionDialog({
                                             id={id}
                                             name={field}
                                             time
-                                            defaultTime={
-                                                field === 'promotion_ends_at'
-                                                    ? '23:59'
-                                                    : '00:00'
-                                            }
+                                            defaultTime="00:00"
+                                            end={field === 'promotion_ends_at'}
                                             value={form.data[field]}
                                             onChange={(value) =>
                                                 form.setData(field, value)

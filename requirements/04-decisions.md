@@ -3441,6 +3441,8 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 **Instructed by the Project Owner on 2026-12-21:** "make the date selection, date and time selection, make it consistent Banij UI for our entire Banij software".
 
 - **Every date, and date and time, is picked in Banij's own calendar**: the one the dashboards' period picker already had. No screen uses the browser's box, which each browser draws its own way.
-- **It opens under its box**, and at the bottom of the screen on a phone. The month and year can be picked directly. A date closes it; with a time it stays open until _Done_.
+- **It opens under its box**, and at the bottom of the screen on a phone. A date closes it; with a time it stays open until _Done_.
+- **Everything in it is Banij's** (owner, 2026-12-22): the month, the year, the hour and the minute are picked in the panel itself, never from the browser's or the phone's own list, and the panel keeps one size.
+- **_Set to now_ is on the left, away from _Done_**, and is not offered where something ends: it would replace the chosen date and end it at once.
 - **What is saved has not changed.** It sends the same values, and the same dates are allowed.
 - **An end starts at 11:59 PM** when its day is picked before a time (a coupon, a promotion, a domain, a hosting plan); a coupon's or promotion's start at 12:00 AM.
