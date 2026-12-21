@@ -84,6 +84,41 @@ describe('moving a partner storefront (owner, 2026-12-21)', () => {
         expect(dialog.querySelector('#website-reason')).not.toBeNull();
     });
 
+    it('asks what customers should read, for maintenance only', () => {
+        render(
+            <WebsiteStatusMover
+                websiteId="01WEBSITE"
+                websiteName="Nasrin Fashion"
+                status="active"
+                statusLabel="Active"
+                maintenanceMessage="Back at noon."
+                moves={[
+                    { value: 'maintenance', label: 'Maintenance' },
+                    { value: 'suspended', label: 'Suspended' },
+                ]}
+            />,
+        );
+
+        fireEvent.click(
+            screen.getByText('website.admin.moves.maintenance.title'),
+        );
+        expect(
+            screen
+                .getByRole('dialog')
+                .querySelector<HTMLTextAreaElement>(
+                    'textarea[name="maintenance_message"]',
+                )?.value,
+        ).toBe('Back at noon.');
+
+        fireEvent.click(screen.getByText('common.actions.cancel'));
+        fireEvent.click(
+            screen.getByText('website.admin.moves.suspended.title'),
+        );
+        expect(
+            document.querySelector('[name="maintenance_message"]'),
+        ).toBeNull();
+    });
+
     it('says when nothing moves the website any more', () => {
         render(
             <WebsiteStatusMover

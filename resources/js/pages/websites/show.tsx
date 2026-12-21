@@ -1,13 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
-import {
-    CalendarCheck,
-    Link2,
-    PackageCheck,
-    Store,
-    Wrench,
-} from 'lucide-react';
-import { useState } from 'react';
-import InputError from '@/components/input-error';
+import { Head } from '@inertiajs/react';
+import { CalendarCheck, Link2, PackageCheck, Store } from 'lucide-react';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -19,22 +11,9 @@ import StatusPill from '@/components/status-pill';
 import StoreVersionCard, {
     type StoreVersion,
 } from '@/components/store-version-card';
-import Textarea from '@/components/forms/textarea';
 import WebsiteWorkspace from '@/components/website-workspace';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
-import WebsiteController from '@/actions/App/Http/Controllers/Erp/WebsiteController';
 import { websiteStatusTone } from '@/lib/website';
 import { OVERVIEW_SECTIONS, useSection } from '@/lib/website-sections';
 import { go as manageWebsiteGo } from '@/routes/websites';
@@ -64,9 +43,9 @@ const statusTones: Record<string, StatCardTone> = {
 
 /**
  * A partner's storefront, as its owner needs it (owner, 2026-12-21): whether
- * it is live and linked to Banij, its storefront version, maintenance on or
- * off, and every move it has made. Keys, webhooks and syncing are Banij's and
- * are not on this side at all. What Banij wrote about it internally, and who
+ * it is live and linked to Banij, its storefront version, and every move it
+ * has made. Keys, webhooks, syncing and maintenance are Banij's and are not
+ * on this side at all. What Banij wrote about it internally, and who
  * decided, never arrive in the props.
  */
 export default function WebsiteShow({
@@ -77,12 +56,14 @@ export default function WebsiteShow({
 }: Props) {
     const { t, locale } = useTranslation();
     const section = useSection(OVERVIEW_SECTIONS);
-    const [maintenanceOpen, setMaintenanceOpen] = useState(false);
 
     const date = (value: string | null) =>
-        value ? new Date(value).toLocaleDateString(locale) : '—';
+        value
+            ? new Date(value).toLocaleDateString(locale, {
+                  dateStyle: 'medium',
+              })
+            : '—';
 
-    const inMaintenance = website.status === 'maintenance';
     // Older stores went live before the date was kept: their history has it.
     const liveSince =
         website.lifecycle.activated_at ??
@@ -119,10 +100,18 @@ export default function WebsiteShow({
                     </Notice>
                 )}
 
+                {website.status === 'maintenance' && (
+                    <Notice tone="warning" role="status">
+                        {website.lifecycle.maintenance_message ||
+                            t('website.partner_status.closed_now')}
+                    </Notice>
+                )}
+
                 {section === 'status' && (
                     <>
-                        <StatCardGrid>
+                        <StatCardGrid className="lg:grid-cols-2 xl:grid-cols-4">
                             <StatCard
+                                size="compact"
                                 label={t('website.partner_status.store')}
                                 value={website.status_label}
                                 icon={Store}
@@ -133,6 +122,7 @@ export default function WebsiteShow({
                                 }
                             />
                             <StatCard
+                                size="compact"
                                 label={t('website.partner_status.link')}
                                 value={
                                     link?.label ??
@@ -142,6 +132,7 @@ export default function WebsiteShow({
                                 tone={linkTones[link?.state ?? ''] ?? 'neutral'}
                             />
                             <StatCard
+                                size="compact"
                                 label={t('website.partner_status.version')}
                                 value={storeVersion?.version ?? '—'}
                                 icon={PackageCheck}
@@ -150,17 +141,9 @@ export default function WebsiteShow({
                                         ? 'warning'
                                         : 'brand'
                                 }
-                                hint={
-                                    storeVersion?.version
-                                        ? t(
-                                              storeVersion.update_available
-                                                  ? 'website.partner_status.update_available'
-                                                  : 'website.partner_status.up_to_date',
-                                          )
-                                        : undefined
-                                }
                             />
                             <StatCard
+                                size="compact"
                                 label={t('website.partner_status.live_since')}
                                 value={date(liveSince)}
                                 icon={CalendarCheck}
@@ -174,76 +157,6 @@ export default function WebsiteShow({
                                 store={storeVersion}
                                 canManage={can.manage}
                             />
-                        )}
-
-                        {can.manage && (
-                            <SectionCard
-                                title={t('website.show.maintenance_title')}
-                                badge={
-                                    <StatusPill
-                                        tone={
-                                            inMaintenance
-                                                ? 'warning'
-                                                : 'success'
-                                        }
-                                        label={t(
-                                            inMaintenance
-                                                ? 'website.partner_status.maintenance_on'
-                                                : 'website.partner_status.maintenance_off',
-                                        )}
-                                    />
-                                }
-                                actionsInline
-                                actions={
-                                    inMaintenance ? (
-                                        <Form
-                                            {...WebsiteController.updateMaintenance.form(
-                                                website.id,
-                                            )}
-                                            options={{ preserveScroll: true }}
-                                            transform={(data) => ({
-                                                ...data,
-                                                enabled: 0,
-                                            })}
-                                        >
-                                            {({ processing }) => (
-                                                <Button
-                                                    type="submit"
-                                                    size="sm"
-                                                    disabled={processing}
-                                                    data-test="maintenance-off"
-                                                >
-                                                    {processing && <Spinner />}
-                                                    {t(
-                                                        'website.show.maintenance_off',
-                                                    )}
-                                                </Button>
-                                            )}
-                                        </Form>
-                                    ) : (
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                setMaintenanceOpen(true)
-                                            }
-                                            data-test="maintenance-on"
-                                        >
-                                            <Wrench aria-hidden="true" />
-                                            {t('website.show.maintenance_on')}
-                                        </Button>
-                                    )
-                                }
-                            >
-                                <p className="text-sm">
-                                    {inMaintenance
-                                        ? website.lifecycle
-                                              .maintenance_message ||
-                                          t('website.partner_status.closed_now')
-                                        : t('website.partner_status.open_now')}
-                                </p>
-                            </SectionCard>
                         )}
 
                         <SectionCard title={t('website.show.history')}>
@@ -306,93 +219,7 @@ export default function WebsiteShow({
                     </>
                 )}
             </WebsiteWorkspace>
-
-            {maintenanceOpen && (
-                <MaintenanceDialog
-                    websiteId={website.id}
-                    initialMessage={website.lifecycle.maintenance_message ?? ''}
-                    onClose={() => setMaintenanceOpen(false)}
-                />
-            )}
         </>
-    );
-}
-
-/** What customers read while the shop is closed; then it closes. */
-function MaintenanceDialog({
-    websiteId,
-    initialMessage,
-    onClose,
-}: {
-    websiteId: string;
-    initialMessage: string;
-    onClose: () => void;
-}) {
-    const { t } = useTranslation();
-    const [message, setMessage] = useState(initialMessage);
-
-    return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
-                        {t('website.show.maintenance_on')}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {t('website.show.maintenance_hint')}
-                    </DialogDescription>
-                </DialogHeader>
-
-                <Form
-                    {...WebsiteController.updateMaintenance.form(websiteId)}
-                    options={{ preserveScroll: true }}
-                    transform={(data) => ({ ...data, enabled: 1 })}
-                    onSuccess={onClose}
-                    className="space-y-4"
-                >
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="maintenance-message">
-                                    {t('website.show.maintenance_message')}
-                                </Label>
-                                <Textarea
-                                    id="maintenance-message"
-                                    name="message"
-                                    rows={3}
-                                    maxLength={500}
-                                    value={message}
-                                    onChange={(event) =>
-                                        setMessage(event.target.value)
-                                    }
-                                />
-                                <InputError message={errors.message} />
-                                <InputError message={errors.status} />
-                            </div>
-
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={onClose}
-                                    disabled={processing}
-                                >
-                                    {t('common.actions.cancel')}
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    disabled={processing}
-                                    data-test="maintenance-confirm"
-                                >
-                                    {processing && <Spinner />}
-                                    {t('website.show.maintenance_on')}
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </Form>
-            </DialogContent>
-        </Dialog>
     );
 }
 

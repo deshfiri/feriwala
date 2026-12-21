@@ -106,6 +106,9 @@ export default function AdminWebsiteShow({
                                 websiteName={website.name}
                                 status={website.status}
                                 statusLabel={website.status_label}
+                                maintenanceMessage={
+                                    website.lifecycle.maintenance_message
+                                }
                                 moves={transitions}
                             />
                         )}

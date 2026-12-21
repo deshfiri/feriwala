@@ -328,17 +328,6 @@ describe('the platform moving a website by hand', function () {
         'deposit pending' => WebsiteStatus::DepositPending,
     ]);
 
-    it('never lets a partner take a website still being set up live with their own maintenance switch', function () {
-        $account = websiteTestAccount();
-        $website = Website::factory()->forAccount($account)->create(['status' => WebsiteStatus::SetupPending]);
-
-        $this->actingAs($account->owner)
-            ->put(route('websites.maintenance.update', $website->public_id), ['enabled' => false])
-            ->assertSessionHasErrors('status');
-
-        expect($website->refresh()->status)->toBe(WebsiteStatus::SetupPending);
-    });
-
     it('records a domain registration made by hand, and gives the website its address', function () {
         $account = websiteTestAccount();
         $website = Website::factory()->forAccount($account)->inDevelopment()->create();

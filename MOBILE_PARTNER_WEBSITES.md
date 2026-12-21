@@ -135,9 +135,11 @@ renew your domain and hosting before they expire."
 `{ "enabled": true }`. If `sms_verification.locked` is true, the platform overrides the shop's
 choice; show `effective`.
 
-**Maintenance mode:** `PUT /websites/{website}/maintenance` with
-`{ "enabled": true, "message": "optional" }`. Send `{ "enabled": false }` to go back to active.
-`422` means the current status does not allow the move.
+**Maintenance mode is Banij's (changed 2026-12-21):** only Banij's staff turn it on and off. Remove the
+switch from the app. While it is on, the website's `status` is `maintenance` and
+`lifecycle.maintenance_message` holds what customers read (it may be `null`). The old
+`PUT /websites/{website}/maintenance` now always answers `403` with the code
+`maintenance_managed_by_banij` and a `message` to show.
 
 ## Step 5. Categories (read only)
 

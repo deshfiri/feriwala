@@ -3385,3 +3385,13 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **A page opened directly in the browser** still gets the confirmation page, and then that page.
 - **Store updates need no two-step code.** Pushing, releasing, carrying on, going back and trying again need a Super Admin whose password or passkey is confirmed; holding back and ending still need neither. Each says what will happen first.
 - **Signed out meanwhile:** signing in again returns to the page the person was on, not to the dashboard. The action itself is not repeated for them, since somebody else may be the one signing in.
+
+## D94 — Maintenance is Banij's to switch, never the partner's (2026-12-21) — **amends §16.4, P5-15 and D88**
+
+**Instructed by the Project Owner on 2026-12-21:** "make the maintenance on of option remove from the partner side it will be totally managed by the admin".
+
+- **No switch on the partner's side.** The Maintenance mode card is gone from the status page and its web address no longer exists. The mobile app's request is refused with a message until the app drops its own switch.
+- **Staff switch it** from _Change status_ on the store's status page, and write there what customers read while the shop is closed. That message is cleared when the shop leaves maintenance.
+- **The partner is still told where the store stands:** its status card says _Maintenance_, a notice shows what customers see, and the history keeps every move.
+- **The four status cards are the slim ones** staff see on _Banij Link_. The "Update available" line is left out: the update card below them says it.
+- **The page is called _Website status_** (owner, the same day; it was _Store status_), on both sides.
