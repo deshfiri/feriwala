@@ -84,3 +84,18 @@ export type LibraryRow = {
     published_at: string;
     published_by: string | null;
 };
+
+/** A product in the Partner's Content Library. */
+export type ContentProduct = {
+    slug: string;
+    name: string;
+    bpc: string;
+    category: string;
+    image: string | null;
+};
+
+export type ContentProductCard = ContentProduct & {
+    latest_title: string;
+    latest_at: string;
+    releases_count: number;
+};

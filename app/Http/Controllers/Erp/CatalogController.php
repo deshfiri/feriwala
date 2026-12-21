@@ -179,7 +179,7 @@ class CatalogController extends Controller
             // Newest first: a product added today is the first one a Partner sees.
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate($this->perPage($request))
+            ->paginate(self::perPage($request))
             ->withQueryString();
 
         $stockStates = $wholesaleAllowed ? $this->stockStates($products->getCollection(), $account) : [];
@@ -350,7 +350,7 @@ class CatalogController extends Controller
             // Newest first: a product added today is the first one a Partner sees.
             ->orderByDesc('created_at')
             ->orderByDesc('id')
-            ->paginate($this->perPage($request))
+            ->paginate(self::perPage($request))
             ->withQueryString();
 
         $stockStates = $wholesale ? $this->stockStates($products->getCollection(), $account) : [];
@@ -399,10 +399,7 @@ class CatalogController extends Controller
      */
     protected function usableChannels(BusinessAccount $account): array
     {
-        return array_values(array_filter(
-            [SalesChannel::Wholesale, SalesChannel::Dropshipping],
-            fn (SalesChannel $channel) => $this->eligibility->allowsChannel($account, $channel),
-        ));
+        return $this->eligibility->usableChannels($account);
     }
 
     /**
@@ -413,19 +410,9 @@ class CatalogController extends Controller
      */
     protected function visibleQuery(BusinessAccount $account, ?SalesChannel $channel): \Illuminate\Database\Eloquent\Builder
     {
-        if ($channel !== null) {
-            return $this->eligibility->query($account, $channel);
-        }
-
-        $channels = $this->usableChannels($account);
-
-        return $this->eligibility->query($account)
-            ->where(function (Builder $inner) use ($channels) {
-                foreach ($channels as $usable) {
-                    $inner->orWhere($usable->column(), $usable->enabled());
-                }
-            })
-            ->when($channels === [], fn (Builder $query) => $query->whereRaw('1 = 0'));
+        return $channel === null
+            ? $this->eligibility->usableQuery($account)
+            : $this->eligibility->query($account, $channel);
     }
 
     protected function show(Request $request, ?SalesChannel $channel, string $slug): Response
@@ -794,7 +781,7 @@ class CatalogController extends Controller
     }
 
     /** The page size the browser asked for, when it is one of the two. */
-    protected function perPage(Request $request): int
+    public static function perPage(Request $request): int
     {
         $asked = (int) ($request->query('per_page') ?? $request->cookie(self::PER_PAGE_COOKIE) ?? self::PER_PAGE);
 

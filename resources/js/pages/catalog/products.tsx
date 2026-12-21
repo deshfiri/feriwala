@@ -31,7 +31,7 @@ import type {
  * words when there is room) when there is no photo or it fails to load, so a
  * broken-image glyph never shows through.
  */
-function ProductPhoto({
+export function ProductPhoto({
     url,
     label,
     compact = false,
