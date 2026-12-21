@@ -28,6 +28,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     Storage::fake('public');
+    // However full the disk of the machine these run on is.
+    config(['content_library.archives.spare_megabytes' => 0]);
 
     $this->account = websiteTestAccount(1, true, [
         PackageFeature::DropshippingEnabled->value => '1',
@@ -257,6 +259,14 @@ describe('a ZIP', function () use ($video, $poster, $text) {
 
         expect(app(ClearUnusedContentFiles::class)->handle()['archives'])->toBe(1)
             ->and(Storage::disk('public')->exists($kept->path))->toBeFalse();
+    });
+
+    it('says so, and leaves the server its room, when there is none for it', function () use ($video) {
+        partnerRelease($this->pants, 1, [$video]);
+        config(['content_library.archives.spare_megabytes' => PHP_INT_MAX >> 21]);
+
+        $this->actingAs($this->account->owner)->postJson(route('content-library.products.archives.store', $this->pants->slug))
+            ->assertJsonPath('status', 'failed')->assertJsonPath('failure', __('content_library.archive.failure.no_room'));
     });
 
     it('goes on in a later turn from where it stopped', function () use ($video) {
