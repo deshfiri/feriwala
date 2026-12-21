@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Notification\Actions\NotifyStaffOfSubmission;
 use App\Domain\Website\Models\Website;
+use App\Models\User;
 use App\Notifications\Website\WebsiteNeedsAttention;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -66,26 +67,33 @@ class NotifyStaffAboutWebsite
         try {
             // The week this falls in, counted the same everywhere, so the id below
             // is the same for every ask within it.
-            $week = intdiv(CarbonImmutable::now()->getTimestamp(), self::QUIET_DAYS * 86400);
+            $now = CarbonImmutable::now();
+            $week = intdiv($now->getTimestamp(), self::QUIET_DAYS * 86400);
             $slot = "website-attention-weekly:{$website->public_id}:{$reason}:".($details['service'] ?? '');
 
-            if (! $this->cache->store()->add($slot, true, CarbonImmutable::now()->addDays(self::QUIET_DAYS))) {
+            if (! $this->cache->store()->add($slot, true, $now->addDays(self::QUIET_DAYS))) {
                 return;
             }
 
             $permission = PermissionCatalogue::name(PermissionModule::Website, PermissionAction::Edit);
 
             foreach ($this->recipients->holdersOf($permission) as $recipient) {
-                $id = Uuid::uuid5(
-                    Uuid::NAMESPACE_URL,
-                    "feriwala:website.needs_attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":week-{$week}:{$recipient->public_id}",
-                )->toString();
+                $id = $this->noticeId($website, $reason, $details, $week, $recipient);
 
                 // A deploy clears the cache, and with it the claim above: the
                 // bell row is the record that survives, so one already written
                 // means this was told this week, by email too (2026-12-18: two
-                // deploys sent every alert twice).
-                if (DatabaseNotification::query()->whereKey($id)->exists()) {
+                // deploys sent every alert twice). Weeks turn over at a fixed
+                // moment, so a notice from just before it has last week's id:
+                // that one counts too until it is seven days old. An hour less,
+                // because the row is written a little after the claim is taken.
+                $told = DatabaseNotification::query()->whereKey($id)->exists()
+                    || DatabaseNotification::query()
+                        ->whereKey($this->noticeId($website, $reason, $details, $week - 1, $recipient))
+                        ->where('created_at', '>', $now->subDays(self::QUIET_DAYS)->addHour())
+                        ->exists();
+
+                if ($told) {
                     continue;
                 }
 
@@ -97,5 +105,16 @@ class NotifyStaffAboutWebsite
         } catch (Throwable $exception) {
             report($exception);
         }
+    }
+
+    /**
+     * @param  array<string, scalar|null>  $details
+     */
+    protected function noticeId(Website $website, string $reason, array $details, int $week, User $recipient): string
+    {
+        return Uuid::uuid5(
+            Uuid::NAMESPACE_URL,
+            "feriwala:website.needs_attention:{$website->public_id}:{$reason}:".($details['service'] ?? '').":week-{$week}:{$recipient->public_id}",
+        )->toString();
     }
 }
