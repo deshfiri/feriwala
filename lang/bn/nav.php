@@ -3,6 +3,7 @@
 return [
     'undelivered_orders' => 'ডেলিভারি হয়নি',
     'store_orders' => 'স্টোরফ্রন্ট অর্ডার',
+    'unfinished_orders' => 'অসম্পূর্ণ অর্ডার',
     'cases' => 'ফেরত, বদল ও ক্ষতি',
     'support' => 'সাপোর্ট',
     'support_tickets' => 'সাপোর্ট টিকিট',

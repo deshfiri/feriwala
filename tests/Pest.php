@@ -1468,7 +1468,7 @@ function partnerCheckoutConfigure(string $store = 'partner-store', string $passw
  *
  * @param  list<array{0: WebsiteProduct, 1: int}>|null  $lines  two units of the default selection when null
  */
-function partnerCheckoutPlace(string $method = 'online', ?string $gateway = null, ?array $lines = null): Order
+function partnerCheckoutPlace(string $method = 'online', ?string $gateway = null, ?array $lines = null, ?string $mobile = null): Order
 {
     $lines ??= [[test()->selection, 2]];
     $address = ['line1' => 'House 12', 'city' => 'Dhaka', 'country' => 'BD'];
@@ -1487,7 +1487,7 @@ function partnerCheckoutPlace(string $method = 'online', ?string $gateway = null
         deliveryLocation: deliveryTestLocation(),
         reference: 'SF-PC-'.Str::upper(Str::random(6)),
         idempotencyKey: (string) Str::uuid(),
-        customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: '+88017'.random_int(10000000, 99999999)),
+        customer: new WebsiteCustomerDetails(name: 'Ayesha Rahman', mobile: $mobile ?? '+88017'.random_int(10000000, 99999999)),
         shippingAddress: $address,
         billingAddress: $address,
         items: array_map(fn (array $line) => ['sku' => $line[0]->product->sku, 'quantity' => $line[1]], $lines),

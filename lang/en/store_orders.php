@@ -119,6 +119,7 @@ return [
         'page_title' => 'New order',
         'back' => 'Back to orders',
         'repeating' => 'Started from order :reference. Check everything before placing it.',
+        'unfinished' => 'This is what the customer typed at your checkout. Check it with them before you place the order.',
         'customer_search' => 'Find an earlier customer',
         'customer_search_placeholder' => 'Type a name or mobile number',
         'customer_search_none' => 'No earlier customer of this storefront matches.',
