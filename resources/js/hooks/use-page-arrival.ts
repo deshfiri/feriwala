@@ -32,6 +32,12 @@ export function arrive(parts: Iterable<Element | null>): void {
 }
 
 /**
+ * As a `ref`: a part that is put on the screen later (a block just added, a line
+ * that says how a download goes) comes up as everything else does.
+ */
+export const arriving = (part: Element | null): void => arrive([part]);
+
+/**
  * A section that came after its page (a dashboard's figures, a list fetched on
  * its own) comes up softly in the place of its skeleton.
  */

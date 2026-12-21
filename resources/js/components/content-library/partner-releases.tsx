@@ -18,6 +18,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { useContentPage } from '@/hooks/use-content-page';
+import { arriving, useSectionArrival } from '@/hooks/use-page-arrival';
 import { useTranslation } from '@/hooks/use-translation';
 import {
     askServer,
@@ -27,7 +28,6 @@ import {
     serialOf,
     startDownload,
 } from '@/lib/content-library';
-import { cn } from '@/lib/utils';
 import {
     download as archiveDownload,
     show as archiveState,
@@ -92,6 +92,10 @@ export default function PartnerReleases({
     const [previewing, setPreviewing] = useState<string | null>(null);
     const [, copy] = useClipboard();
     const rows = page.data;
+    const list = useRef<HTMLDivElement>(null);
+
+    // Another type, or what was just changed, comes up as every section does.
+    useSectionArrival(list, loading);
     const zip = useArchive(slug, (what) => {
         const fresh = rows.filter(
             (row) =>
@@ -105,15 +109,6 @@ export default function PartnerReleases({
         libraryChanged();
         onSeen(fresh.length);
     });
-
-    // A notification leads to its release, wherever it stands on the page.
-    useEffect(() => {
-        if (release !== null) {
-            document
-                .getElementById(`release-${release}`)
-                ?.scrollIntoView({ block: 'start' });
-        }
-    }, [release]);
 
     const savable = rows.filter((row) => row.kind !== 'link');
     const allChosen =
@@ -245,13 +240,7 @@ export default function PartnerReleases({
             {failed ? (
                 <RowsFailed onRetry={() => void reload()} />
             ) : (
-                <div
-                    aria-busy={loading}
-                    className={cn(
-                        'transition-opacity',
-                        loading && 'opacity-60',
-                    )}
-                >
+                <div ref={list} aria-busy={loading}>
                     {byRelease(rows).map(([id, items]) => {
                         const info = page.releases[id];
 
@@ -529,6 +518,7 @@ function ArchiveLine({ zip }: { zip: ReturnType<typeof useArchive> }) {
 
     return (
         <div
+            ref={arriving}
             role="status"
             className="bg-muted/50 flex flex-wrap items-center gap-x-3 gap-y-2 border-t px-3 py-2 text-sm sm:px-4"
         >
@@ -559,7 +549,7 @@ function ArchiveLine({ zip }: { zip: ReturnType<typeof useArchive> }) {
                         })}
                         <span className="bg-border mt-1.5 block h-1 max-w-sm overflow-hidden rounded-full">
                             <span
-                                className="bg-primary block h-full origin-left transition-transform duration-500"
+                                className="bg-primary block h-full origin-left transition-transform"
                                 style={{
                                     transform: `scaleX(${state.percent / 100})`,
                                 }}

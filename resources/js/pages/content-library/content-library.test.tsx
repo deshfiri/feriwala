@@ -138,6 +138,26 @@ afterEach(() => {
 });
 
 describe('the partner’s Content Library', () => {
+    it('says how much there is of each kind in a column of its own', () => {
+        show([
+            {
+                ...product,
+                counts: { videos: 2, ad_copies: 1, descriptions: 2, links: 1 },
+            },
+        ]);
+        const figures = (of: string) =>
+            [...document.querySelectorAll(`[data-figures="${of}"] > span`)].map(
+                (cell) => cell.textContent,
+            );
+
+        expect(figures('heads')).toEqual(
+            ['videos', 'posters', 'images', 'text', 'links', 'total'].map(
+                (column) => `content_library.columns.${column}`,
+            ),
+        );
+        expect(figures('row')).toEqual(['2', '0', '0', '3', '1', '6']);
+    });
+
     it('shows a product on one line that leads to its own page', () => {
         show([product]);
 

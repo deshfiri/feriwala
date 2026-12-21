@@ -135,8 +135,6 @@ class ContentLibraryController extends Controller
      */
     protected function form(Request $request, ?ContentRelease $release, Collection $products): Response
     {
-        $done = $request->filled('done') ? ContentRelease::query()->where('public_id', $request->string('done')->toString())->withCount('items')->first() : null;
-
         return Inertia::render('admin/content-library/form', [
             'release' => $release === null ? null : [
                 'id' => $release->public_id,
@@ -163,16 +161,6 @@ class ContentLibraryController extends Controller
                 ])->all(),
             ],
             'products' => $this->library->withNumbers(array_values($this->summaries->for($products))),
-            'done' => $done === null ? null : [
-                'status' => $done->status->value,
-                'items' => (int) $done->getAttribute('items_count'),
-                'scheduled_at' => $done->scheduled_at?->toIso8601String(),
-                // Every Product it went out to in the same press.
-                'products' => ContentRelease::query()->with('product:id,public_id,name')
-                    ->when($done->batch === null, fn ($releases) => $releases->whereKey($done->id), fn ($releases) => $releases->where('batch', $done->batch))
-                    ->orderBy('id')->get()
-                    ->map(fn (ContentRelease $one) => ['id' => $one->product->public_id, 'name' => $one->product->name])->all(),
-            ],
             'types' => $this->typesByKind(),
             'limits' => [
                 'accepts' => ContentFiles::types(),

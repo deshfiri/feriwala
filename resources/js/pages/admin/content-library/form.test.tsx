@@ -82,7 +82,6 @@ const props = {
             last: { product_image: 3 },
         },
     ],
-    done: null,
     types: {
         video: ['product_video', 'promotional_video', 'other'],
         image: ['product_image', 'product_poster', 'other'],
