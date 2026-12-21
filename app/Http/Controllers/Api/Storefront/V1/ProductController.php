@@ -16,6 +16,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
@@ -54,7 +55,8 @@ class ProductController extends StorefrontController
      * The catalogue, searched, filtered and sorted (contract §5.1, P2 C1).
      *
      * With no `sort` the order is the selection id, exactly as before, so a
-     * cursor issued before these parameters existed still pages correctly.
+     * cursor issued before these parameters existed still pages correctly. A
+     * search (`q`) with no `sort` is the exception: the best matches come first.
      *
      * Additive: `page` (1 and up) asks for that numbered page instead of a
      * cursor, and the answer's `meta` then also says `page`, `per_page`,
@@ -81,6 +83,14 @@ class ProductController extends StorefrontController
             ]);
         }
 
+        // A search is answered best match first (D98), unless it asks for an order
+        // or goes on from a cursor given before that.
+        if (! isset($filters['q'])) {
+            $sort = $sort === StorefrontProductListing::RELEVANCE ? null : $sort;
+        } elseif ($sort === null && $this->startedByRelevance($request)) {
+            $sort = StorefrontProductListing::RELEVANCE;
+        }
+
         $number = $request->query('page');
 
         if ($number !== null && (! is_string($number) || preg_match('/^[1-9][0-9]{0,4}$/', $number) !== 1)) {
@@ -89,7 +99,7 @@ class ProductController extends StorefrontController
 
         $query = $this->listing->filtered($website, $filters, $started);
 
-        $ordered = ($sort === null ? $query->orderBy('website_products.id') : $this->listing->sorted($query, $sort, $started))
+        $ordered = ($sort === null ? $query->orderBy('website_products.id') : $this->listing->sorted($query, $sort, $started, $filters['q'] ?? ''))
             ->with(self::RELATIONS);
 
         if ($number !== null) {
@@ -124,6 +134,13 @@ class ProductController extends StorefrontController
         $this->noteRead($website, $items->pluck('id')->all(), $started);
 
         return $response;
+    }
+
+    protected function startedByRelevance(Request $request): bool
+    {
+        $cursor = $request->query('cursor');
+
+        return ! is_string($cursor) || array_key_exists('search_points', Cursor::fromEncoded($cursor)?->toArray() ?? ['search_points' => 0]);
     }
 
     /**

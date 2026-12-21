@@ -415,21 +415,30 @@ GET  /products   ?q= &sort= &price_min= &price_max= &category= &brand= &attribut
 GET  /products/facets                same filters, no cursor
 ```
 
-| Parameter                    | Meaning                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `q`                          | up to 100 characters; matches name, BPC or an active variation's BPC, case-insensitively, literally     |
-| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`; omitted means id order         |
-| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included         |
-| `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works |
-| `brand`                      | brand slug or id                                                                                        |
-| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                               |
-| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                                   |
-| `featured`                   | `true`/`false` — the website's featured flag                                                            |
-| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                          |
-| `status`                     | `published` only; it is the only status this surface ever shows                                         |
+| Parameter                    | Meaning                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `q`                          | up to 100 characters; the words are looked for as described below (D98)                                                                          |
+| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`, `relevance`; omitted means id order, or `relevance` when there is a `q` |
+| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included                                                  |
+| `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works                                          |
+| `brand`                      | brand slug or id                                                                                                                                 |
+| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                                                                        |
+| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                                                                            |
+| `featured`                   | `true`/`false` — the website's featured flag                                                                                                     |
+| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                                                                   |
+| `status`                     | `published` only; it is the only status this surface ever shows                                                                                  |
 
 Every sort ends on a stable tie-breaker, so cursor pages never repeat or skip a product. An unknown
 sort or status, a malformed amount, or `price_min` above `price_max` is `422 validation_failed`.
+
+**What `q` finds (D98, 2026-12-22).** Each word is looked for in the product's name, BPC, active
+variations' BPCs and values, brand, category and keywords, in any order and any case: the word itself or
+its start, a word staff keep as meaning the same (`juta`, `জুতা` and `shoe`), a part of a longer word, and,
+when there is none of those, one that sounds alike or is a letter or two away. The products with the most
+of the words are the answer, as long as that is at least half of them. The website's own promotion title is
+still matched as written. With no `sort` the best matches come first (`relevance`); a cursor given before
+this goes on in the order it began in, and `relevance` without a `q` is id order. Nothing in the answer's
+shape changed.
 
 `best_selling` ranks by the last 30 days of sales on the calling website: paid online orders and
 cash-on-delivery orders the customer confirmed, placed in the window and not since cancelled,

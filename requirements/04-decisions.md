@@ -3445,6 +3445,16 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **What is saved has not changed.** It sends the same values, and the same dates are allowed.
 - **An end starts at 11:59 PM** when its day is picked before a time (a coupon, a promotion, a domain, a hosting plan); a coupon's or promotion's start at 12:00 AM.
 
+## D98 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
+
+**Asked for by the Project Owner on 2026-12-22**, who chose a built-in list of words that staff can add to.
+
+- **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
+- **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
+- **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
+- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.
+
 ## D99 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
 
 **Asked for by the Project Owner on 2026-12-22**, who chose the SMS button with an optional automatic SMS, on for every shop, and 30 days.
