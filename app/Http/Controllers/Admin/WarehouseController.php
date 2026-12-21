@@ -73,14 +73,12 @@ class WarehouseController extends Controller
 
         abort_unless(InventoryPolicy::canEdit($actor), 403);
 
-        if (is_string($request->input('code'))) {
-            $request->merge(['code' => mb_strtoupper(trim($request->input('code')))]);
-        }
+        $this->normaliseCode($request);
 
         PhoneInput::normalise($request, ['courier_phone' => 'courier_phone_country']);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9][A-Z0-9-]*$/', Rule::unique(Warehouse::class, 'code')],
+            'code' => ['required', ...$this->codeRules()],
             ...$this->rules(),
         ]);
 
@@ -99,15 +97,15 @@ class WarehouseController extends Controller
 
         $record = $this->warehouse($warehouse);
 
+        $this->normaliseCode($request);
+
         PhoneInput::normalise($request, ['courier_phone' => 'courier_phone_country']);
 
         $validated = $request->validate([
-            // Printed on labels and pick lists, so fixed once saved — refused
-            // by name rather than silently ignored.
-            'code' => ['missing'],
+            // Editable since D89; left out, it keeps its value. Labels already
+            // issued keep the code they printed.
+            'code' => ['sometimes', 'required', ...$this->codeRules($record)],
             ...$this->rules(),
-        ], [
-            'code.missing' => __('inventory.warehouses.code_fixed'),
         ]);
 
         try {
@@ -138,6 +136,30 @@ class WarehouseController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('inventory.warehouses.default_changed', ['name' => $record->name])]);
 
         return back();
+    }
+
+    /**
+     * Upper-case letters, digits and dashes, unique across warehouses.
+     *
+     * @return array<int, mixed>
+     */
+    protected function codeRules(?Warehouse $ignore = null): array
+    {
+        $unique = Rule::unique(Warehouse::class, 'code');
+
+        return [
+            'string',
+            'max:20',
+            'regex:/^[A-Z0-9][A-Z0-9-]*$/',
+            $ignore === null ? $unique : $unique->ignore($ignore->id),
+        ];
+    }
+
+    protected function normaliseCode(Request $request): void
+    {
+        if (is_string($request->input('code'))) {
+            $request->merge(['code' => mb_strtoupper(trim($request->input('code')))]);
+        }
     }
 
     /**

@@ -60,7 +60,9 @@ class ManageWarehouses
     }
 
     /**
-     * @param  array{name: string, address?: string|null, priority?: int|null, is_active?: bool|null, courier_contact_name?: string|null, courier_phone?: string|null, return_address_line?: string|null, return_area?: string|null, return_district?: string|null, return_postcode?: string|null, usable_for_courier_labels?: bool|null}  $attributes
+     * The code may change (D89); left out, it keeps its value.
+     *
+     * @param  array{code?: string, name: string, address?: string|null, priority?: int|null, is_active?: bool|null, courier_contact_name?: string|null, courier_phone?: string|null, return_address_line?: string|null, return_area?: string|null, return_district?: string|null, return_postcode?: string|null, usable_for_courier_labels?: bool|null}  $attributes
      *
      * @throws AuthorizationException
      * @throws InventoryRefused when the default would be switched off
@@ -81,6 +83,7 @@ class ManageWarehouses
             }
 
             $locked->forceFill([
+                'code' => isset($attributes['code']) ? mb_strtoupper(trim($attributes['code'])) : $locked->code,
                 'name' => trim($attributes['name']),
                 'address' => $attributes['address'] ?? null,
                 'priority' => (int) ($attributes['priority'] ?? $locked->priority),
