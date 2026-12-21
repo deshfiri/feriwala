@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Mail\OneWaitSmtpTransport;
 use App\Support\Mail\PacedTransport;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Support\Facades\Mail;
@@ -11,6 +12,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
+use Symfony\Component\Process\Process;
 
 /*
  * Email no faster than the mail server takes it (2026-12-18).
@@ -156,14 +158,14 @@ it('does not pace at all when set to 0', function () {
     expect($server->received)->toHaveCount(5);
 });
 
-it('waits 15 seconds for a mail server to answer, well under the queue worker\'s 60', function () {
+it('waits 45 seconds for a mail server to answer, under the queue worker\'s 60', function () {
     foreach (['smtp', 'storefront'] as $mailer) {
         config(["mail.mailers.{$mailer}" => [...config('mail.mailers.smtp'), 'host' => "{$mailer}.example.com"]]);
         Mail::forgetMailers();
 
         $smtp = (fn () => $this->transport)->call(Mail::mailer($mailer)->getSymfonyTransport());
 
-        expect($smtp->getStream()->getTimeout())->toBe(15.0);
+        expect($smtp->getStream()->getTimeout())->toBe(45.0);
     }
 });
 
@@ -185,5 +187,63 @@ it('says the mail server timed out when it never answers', function () {
             ->toThrow(TransportException::class, 'timed out');
     } finally {
         fclose($silent);
+    }
+});
+
+it('keeps everything the mailer was set up with', function () {
+    config(['mail.mailers.smtp' => [
+        ...config('mail.mailers.smtp'), 'scheme' => 'smtp', 'url' => null, 'host' => 'mail.example.com', 'port' => 587,
+        'username' => 'banij', 'password' => 'secret', 'local_domain' => 'banij.example.com', 'verify_peer' => false,
+    ]]);
+    Mail::forgetMailers();
+
+    $smtp = (fn () => $this->transport)->call(Mail::mailer('smtp')->getSymfonyTransport());
+
+    expect($smtp)->toBeInstanceOf(OneWaitSmtpTransport::class)
+        ->and((string) $smtp)->toBe('smtp://mail.example.com:587')
+        ->and($smtp->getUsername())->toBe('banij')
+        ->and($smtp->getPassword())->toBe('secret')
+        ->and($smtp->getLocalDomain())->toBe('banij.example.com')
+        ->and($smtp->isAutoTls())->toBeTrue()
+        ->and($smtp->isTlsRequired())->toBeFalse()
+        ->and($smtp->getStream()->isTLS())->toBeFalse()
+        ->and($smtp->getStream()->getStreamOptions()['ssl']['verify_peer'])->toBeFalse();
+
+    config(['mail.mailers.smtp.scheme' => 'smtps', 'mail.mailers.smtp.port' => 465]);
+    Mail::forgetMailers();
+
+    expect((fn () => $this->transport)->call(Mail::mailer('smtp')->getSymfonyTransport())->getStream()->isTLS())->toBeTrue();
+});
+
+/*
+ * Where the two live emails were stuck: the server had the whole email and
+ * never confirmed it. Giving up must not cost a second full wait for its
+ * answer to QUIT, or 45 seconds becomes 90 and the queue worker's 60 run out.
+ */
+it('waits once, not twice, for a server that takes the email and never confirms it', function () {
+    $server = new Process([PHP_BINARY, '-r', <<<'SERVER'
+        $server = stream_socket_server('tcp://127.0.0.1:0');
+        echo substr(strrchr(stream_socket_get_name($server, false), ':'), 1), "\n";
+        $client = stream_socket_accept($server, 30);
+        fwrite($client, "220 hello\r\n");
+        while (($line = fgets($client)) !== false) {
+            fwrite($client, trim($line) === 'DATA' ? "354 go on\r\n" : "250 ok\r\n");
+            if (trim($line) === 'DATA') { sleep(30); }
+        }
+        SERVER]);
+    $server->start();
+    $server->waitUntil(fn (string $type, string $output): bool => str_contains($output, "\n"));
+
+    config(['mail.mailers.smtp' => [...config('mail.mailers.smtp'), 'scheme' => 'smtp', 'url' => null, 'host' => '127.0.0.1', 'port' => (int) $server->getOutput(), 'timeout' => 4]]);
+    Mail::forgetMailers();
+    $started = hrtime(true);
+
+    try {
+        expect(fn () => Mail::mailer('smtp')->getSymfonyTransport()->send(mailPacingEmail()))
+            ->toThrow(TransportException::class, 'timed out');
+        // One wait of 4 seconds and 1 more for QUIT; two full waits would be 8.
+        expect((hrtime(true) - $started) / 1e9)->toBeGreaterThan(3.5)->toBeLessThan(7.0);
+    } finally {
+        $server->stop(0);
     }
 });
