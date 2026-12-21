@@ -6,7 +6,7 @@ import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { CONTENT_GROUPS, countsLine, totalOf } from '@/lib/content-library';
+import { CONTENT_GROUPS, totalOf } from '@/lib/content-library';
 import { cn } from '@/lib/utils';
 import { ProductPhoto } from '@/pages/catalog/products';
 import type { ContentCounts } from '@/types/content-library';
@@ -81,13 +81,12 @@ export function ProductRow({
     );
 }
 
-/** The top of a product's page: the way back, its photo and name, what there is. */
+/** The top of a product's page: the way back, its photo, name and BPC. */
 export function ProductHeader({
     back,
     name,
     bpc,
     image,
-    counts,
     meta,
     actions,
 }: {
@@ -95,12 +94,10 @@ export function ProductHeader({
     name: string;
     bpc: string;
     image: string | null;
-    counts: ContentCounts;
     meta?: ReactNode;
     actions?: ReactNode;
 }) {
     const { t } = useTranslation();
-    const detail = countsLine(counts, t);
 
     return (
         <div className="space-y-3">
@@ -111,17 +108,25 @@ export function ProductHeader({
                 <ArrowLeft aria-hidden="true" className="size-4" />
                 {t('content_library.title')}
             </BackLink>
-            <div className="flex items-start gap-4">
-                <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border max-sm:hidden">
+            <div className="flex flex-wrap items-start gap-x-4 gap-y-3 sm:flex-nowrap">
+                <span className="bg-muted size-14 shrink-0 overflow-hidden rounded-xl border max-sm:size-12">
                     <ProductPhoto url={image} compact label="" />
                 </span>
-                <PageHeader
-                    className="min-w-0 flex-1"
-                    title={name}
-                    description={detail === '' ? bpc : `${bpc} · ${detail}`}
-                    meta={meta}
-                    actions={actions}
-                />
+                <div className="min-w-0 flex-1 space-y-1">
+                    <PageHeader title={name} meta={meta} />
+                    <p className="text-muted-foreground font-mono text-sm">
+                        {bpc}
+                    </p>
+                </div>
+                {actions && (
+                    <div
+                        // A row of its own on a phone, as under any heading.
+                        data-slot="page-header-actions"
+                        className="flex w-[calc(100%+2rem)] shrink-0 items-center gap-2 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:py-1 sm:w-auto"
+                    >
+                        {actions}
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -173,7 +178,7 @@ export function ReleaseCard({
                     {notes}
                 </div>
                 {actions && (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-2 max-sm:w-full max-sm:*:h-10 max-sm:*:flex-1">
                         {actions}
                     </div>
                 )}

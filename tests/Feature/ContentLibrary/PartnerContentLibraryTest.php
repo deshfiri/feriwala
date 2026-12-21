@@ -305,11 +305,11 @@ describe('a ZIP', function () use ($video, $poster, $text) {
     });
 });
 
-it('says on the product\'s own page how much the library has', function () use ($video) {
+it('adds nothing to the product\'s own page', function () use ($video) {
     partnerRelease($this->pants, 1, [$video, $video]);
 
     $this->actingAs($this->account->owner)->get(route('catalog.show', $this->pants->slug))
-        ->assertInertia(fn (Assert $page) => $page->where('library_count', 2));
+        ->assertInertia(fn (Assert $page) => $page->missing('library_count')->missing('library_content'));
 });
 
 it('asks for a sign-in', function () {

@@ -8,7 +8,7 @@ vi.mock('@inertiajs/react', () => ({
         props: {
             translations: {
                 common: {
-                    table: { showing: 'Showing :from–:to of :total' },
+                    table: { showing: 'Showing :from to :to of :total' },
                 },
                 orders: { page: 'Page :current of :last' },
             },
@@ -51,7 +51,7 @@ describe('a list shown a page at a time', () => {
         expect(screen.getByText('Entry 1')).toBeInTheDocument();
         expect(screen.getByText('Entry 10')).toBeInTheDocument();
         expect(screen.queryByText('Entry 11')).not.toBeInTheDocument();
-        expect(screen.getByText('Showing 1–10 of 25')).toBeInTheDocument();
+        expect(screen.getByText('Showing 1 to 10 of 25')).toBeInTheDocument();
     });
 
     it('draws no footer when the list fits on one page', () => {
@@ -66,7 +66,7 @@ describe('a list shown a page at a time', () => {
         renderPagedList(12, 5);
 
         expect(screen.getAllByRole('listitem')).toHaveLength(5);
-        expect(screen.getByText('Showing 1–5 of 12')).toBeInTheDocument();
+        expect(screen.getByText('Showing 1 to 5 of 12')).toBeInTheDocument();
     });
 
     it('moves to another page and keeps it in the address', () => {
@@ -107,7 +107,7 @@ describe('a list shown a page at a time', () => {
 
         expect(screen.getByText('Entry 11')).toBeInTheDocument();
         expect(screen.queryByText('Entry 10')).not.toBeInTheDocument();
-        expect(screen.getByText('Showing 11–20 of 25')).toBeInTheDocument();
+        expect(screen.getByText('Showing 11 to 20 of 25')).toBeInTheDocument();
     });
 
     it('shows the last page when the address names one past the end', () => {
@@ -116,7 +116,7 @@ describe('a list shown a page at a time', () => {
         renderPagedList(25);
 
         expect(screen.getAllByRole('listitem')).toHaveLength(5);
-        expect(screen.getByText('Showing 21–25 of 25')).toBeInTheDocument();
+        expect(screen.getByText('Showing 21 to 25 of 25')).toBeInTheDocument();
     });
 
     it('shows the first page when the address names nonsense', () => {
@@ -125,6 +125,6 @@ describe('a list shown a page at a time', () => {
         renderPagedList(25);
 
         expect(screen.getByText('Entry 1')).toBeInTheDocument();
-        expect(screen.getByText('Showing 1–10 of 25')).toBeInTheDocument();
+        expect(screen.getByText('Showing 1 to 10 of 25')).toBeInTheDocument();
     });
 });

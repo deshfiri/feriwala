@@ -21,7 +21,6 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { index as productsIndex } from '@/routes/catalog';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
-import { show as contentShow } from '@/routes/content-library';
 import { show as cartShow } from '@/routes/wholesale/cart';
 import { index as websiteProducts } from '@/routes/websites/products';
 import type {
@@ -59,8 +58,6 @@ type Props = {
     product_id?: string;
     /** Updates published for this product, newest first (new feature). */
     content: ContentRow[];
-    /** How much the Content Library has for this product. */
-    library_count?: number;
     /** Whether stock can stop an order; when off, out-of-stock products can still be added. */
     stock_enforced?: boolean;
 };
@@ -81,7 +78,6 @@ export default function CatalogueProduct({
     can_publish: canPublish = false,
     product_id: productId,
     content,
-    library_count: libraryCount = 0,
     stock_enforced: stockEnforced = true,
 }: Props) {
     const { t } = useTranslation();
@@ -315,23 +311,6 @@ export default function CatalogueProduct({
                                 </li>
                             ))}
                         </ol>
-                    </SectionCard>
-                )}
-
-                {libraryCount > 0 && (
-                    <SectionCard title={t('content_library.title')}>
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-sm">
-                                {t('content_library.partner.on_product', {
-                                    count: libraryCount,
-                                })}
-                            </p>
-                            <Button variant="outline" size="sm" asChild>
-                                <Link href={contentShow(product.slug)}>
-                                    {t('content_library.partner.open_library')}
-                                </Link>
-                            </Button>
-                        </div>
                     </SectionCard>
                 )}
 

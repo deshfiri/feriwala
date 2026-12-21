@@ -503,7 +503,7 @@ function Editor({
                 }
             >
                 {products.length === 0 ? (
-                    <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
+                    <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">
                         {t('content_library.form.no_products')}
                     </p>
                 ) : (
