@@ -69,7 +69,7 @@ class MailSettings
         if ($this->enabled(MailServer::Storefront)) {
             // Its own server (below); otherwise the platform's, set in the else.
             config([
-                'mail.mailers.storefront' => ['transport' => 'smtp', 'timeout' => null, ...$this->transport(MailServer::Storefront)],
+                'mail.mailers.storefront' => ['transport' => 'smtp', 'timeout' => config('mail.mailers.smtp.timeout'), ...$this->transport(MailServer::Storefront)],
                 'mail.storefront_from.address' => $this->value('from_address', MailServer::Storefront),
             ]);
         } else {
