@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebsiteDetail } from '@/types/website';
 import type {
@@ -168,6 +168,9 @@ describe('connecting a storefront', () => {
             screen.getByText(/wsk_01J8Z9K3M7QX2P4R6T8V0W1Y3B/),
         ).toBeInTheDocument();
         expect(screen.getByText(/d265/)).toBeInTheDocument();
+
+        // The store's calls are a tab of the one activity card (2026-12-21).
+        fireEvent.click(screen.getByText('website.integration.tabs.calls'));
         expect(screen.getByText(/invalid_signature/)).toBeInTheDocument();
     });
 
@@ -189,9 +192,6 @@ describe('connecting a storefront', () => {
             />,
         );
 
-        expect(
-            screen.getByText('website.integration.managed_by_admin'),
-        ).toBeInTheDocument();
         expect(screen.getByText('Leaked in a screenshot.')).toBeInTheDocument();
 
         for (const action of ['issue', 'rotate', 'revoke']) {
@@ -280,12 +280,7 @@ describe('telling a storefront what changed', () => {
             screen.getByText('https://nasrin.example.com/feriwala/webhooks'),
         ).toBeInTheDocument();
         expect(screen.getByText(/9f3c/)).toBeInTheDocument();
-        expect(
-            screen.getByText('website.integration.webhook_managed_by_admin'),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText('website.integration.delivery_states.retrying'),
-        ).toBeInTheDocument();
+        // A failure waiting opens the card on the failed tab.
         expect(
             screen.getByText('The storefront answered 500.'),
         ).toBeInTheDocument();
@@ -303,6 +298,11 @@ describe('telling a storefront what changed', () => {
             screen.getByRole('button', {
                 name: 'website.integration.sync_now',
             }),
+        ).toBeInTheDocument();
+
+        fireEvent.click(screen.getByText('website.integration.tabs.sent'));
+        expect(
+            screen.getByText('website.integration.delivery_states.retrying'),
         ).toBeInTheDocument();
 
         for (const action of ['webhook_save', 'rotate', 'disable']) {
@@ -334,16 +334,18 @@ describe('telling a storefront what changed', () => {
                 name: 'website.integration.sync_now',
             }),
         ).not.toBeInTheDocument();
-        expect(
-            screen.getByText('website.integration.no_failures'),
-        ).toBeInTheDocument();
+        // Nothing failed, so the card opens on what was sent.
         expect(
             screen.getByText('website.integration.no_deliveries'),
+        ).toBeInTheDocument();
+        fireEvent.click(screen.getByText('website.integration.tabs.failed'));
+        expect(
+            screen.getByText('website.integration.no_failures'),
         ).toBeInTheDocument();
     });
 });
 
-describe('the same page for staff (D83)', () => {
+describe('the page for staff (D83; partners do not open it since 2026-12-21)', () => {
     const connection = {
         state: 'degraded',
         status: 'degraded',
@@ -377,9 +379,6 @@ describe('the same page for staff (D83)', () => {
 
         expect(screen.getByText('Degraded')).toBeInTheDocument();
         expect(screen.getByText('Updates did not arrive.')).toBeInTheDocument();
-        expect(
-            screen.getByText('website.connection.webhook_hint'),
-        ).toBeInTheDocument();
 
         const actions = [...container.querySelectorAll('form')].map((form) =>
             form.getAttribute('action'),
@@ -424,7 +423,7 @@ describe('the same page for staff (D83)', () => {
         // No separate setup page to go to any more (owner, 2026-12-19).
         expect(screen.queryByText('website.connection.setup')).toBeNull();
         expect(
-            screen.getByText('website.connect.advanced'),
+            screen.getByText('website.connect.keys_title'),
         ).toBeInTheDocument();
     });
 
