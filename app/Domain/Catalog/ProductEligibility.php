@@ -137,6 +137,38 @@ class ProductEligibility
     }
 
     /**
+     * The channels this account's package lets it use.
+     *
+     * @return list<SalesChannel>
+     */
+    public function usableChannels(BusinessAccount $account): array
+    {
+        return array_values(array_filter(
+            [SalesChannel::Wholesale, SalesChannel::Dropshipping],
+            fn (SalesChannel $channel) => $this->allowsChannel($account, $channel),
+        ));
+    }
+
+    /**
+     * The products this account may use on any channel its package includes:
+     * what Browse Products and the Content Library show.
+     *
+     * @return Builder<Product>
+     */
+    public function usableQuery(BusinessAccount $account): Builder
+    {
+        $channels = $this->usableChannels($account);
+
+        return $this->query($account)
+            ->where(function (Builder $inner) use ($channels) {
+                foreach ($channels as $channel) {
+                    $inner->orWhere($channel->column(), $channel->enabled());
+                }
+            })
+            ->when($channels === [], fn (Builder $query) => $query->whereRaw('1 = 0'));
+    }
+
+    /**
      * The products this account may see, as a query to filter and page further.
      *
      * An account that cannot transact or holds no entitling package gets a query

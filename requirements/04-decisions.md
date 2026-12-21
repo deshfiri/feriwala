@@ -3365,3 +3365,11 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Audited.** The change is recorded in `inventory.warehouse_updated` with the code before and after.
 - **What already printed keeps the old code.** A shipment label holds the code it printed in its own column, and audit records keep theirs. Every screen that shows a warehouse reads its current code; nothing looks a warehouse up by its code.
 - **The database lets the code change.** Its locked-columns trigger now guards only `public_id`.
+
+## D90 — Partners have a Content Library of their own (2026-12-21)
+
+**Decided by the Project Owner on 2026-12-21:** "Content library is a separate sidebar option", where a partner sees the product contents, searches by product name or BPC, sees the latest releases, and opens a product to see its recent releases.
+
+- **Its own sidebar item**, for an account whose package lets it use products. The list has one card per product with content, the most recently released first; a product opens on everything released for it, newest first.
+- **Both kinds of content are one list:** Content Library items released to the product and updates published on the product itself. Both still show on the product's own page.
+- **Only products the account may use**, by the same rule as Browse Products; any other product is a 404. Partners read only; staff write content in the admin panel.
