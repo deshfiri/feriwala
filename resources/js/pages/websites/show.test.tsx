@@ -150,9 +150,10 @@ describe('a partner’s own website', () => {
             />,
         );
 
-        // The status card, the header's pill and the history; no bills, no
+        // The status card and the header's pill; no history, no bills, no
         // days left (2026-12-21: the status is one of four figure cards).
-        expect(screen.getAllByText('Setup pending')).toHaveLength(3);
+        expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+        expect(screen.queryByText('website.show.history')).toBeNull();
         expect(screen.queryByText('Website setup')).toBeNull();
         expect(screen.queryByText('website.home.todo_go')).toBeNull();
     });
@@ -181,7 +182,9 @@ describe('a partner’s own website', () => {
 
         expect(
             screen.getByText(
-                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en'),
+                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en', {
+                    dateStyle: 'medium',
+                }),
             ),
         ).toBeInTheDocument();
     });
@@ -225,7 +228,54 @@ describe('a partner’s own website', () => {
         ).toBeInTheDocument();
     });
 
-    it('turns maintenance on for a live shop and off again for one under it', () => {
+    it('keeps updates on the page for a linked store, and offers one that is waiting', () => {
+        const store = {
+            connected: true,
+            version: '1.5.0',
+            seen_at: null,
+            newest: { version: '1.5.0', notes: null, released_at: null },
+            update_available: false,
+            auto_update: true,
+            update: null,
+            can_update: false,
+        };
+        const page = (over: Partial<typeof store>) => (
+            <WebsiteShow
+                website={website({ status: 'active', status_label: 'Active' })}
+                store_version={{ ...store, ...over }}
+                can={{ pay: true, manage: true }}
+            />
+        );
+        const { rerender } = render(page({}));
+
+        expect(
+            screen.getByText('store_updates.partner.title'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('switch', {
+                name: 'store_updates.partner.auto_title',
+            }),
+        ).toBeInTheDocument();
+        expect(
+            document.querySelector('[data-test="store-update-now"]'),
+        ).toBeNull();
+
+        rerender(
+            page({
+                version: '1.4.8',
+                update_available: true,
+                can_update: true,
+            }),
+        );
+        expect(
+            document.querySelector('[data-test="store-update-now"]'),
+        ).not.toBeNull();
+
+        rerender(page({ connected: false }));
+        expect(screen.queryByText('store_updates.partner.title')).toBeNull();
+    });
+
+    it('says when the shop is under maintenance, and never offers to switch it (D94)', () => {
         section = 'status';
 
         const { unmount } = render(
@@ -236,8 +286,11 @@ describe('a partner’s own website', () => {
         );
 
         expect(
-            screen.getByRole('button', { name: 'website.show.maintenance_on' }),
-        ).toBeInTheDocument();
+            screen.queryByRole('button', { name: /maintenance/ }),
+        ).toBeNull();
+        expect(
+            screen.queryByText('website.partner_status.closed_now'),
+        ).toBeNull();
 
         unmount();
 
@@ -252,9 +305,10 @@ describe('a partner’s own website', () => {
         );
 
         expect(
-            screen.getByRole('button', {
-                name: 'website.show.maintenance_off',
-            }),
+            screen.getByText('website.partner_status.closed_now'),
         ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /maintenance/ }),
+        ).toBeNull();
     });
 });

@@ -228,7 +228,7 @@ describe('the platform moving a website by hand', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $offered = collect($this->actingAs($staff)
-            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $website->public_id))
             ->viewData('page')['props']['transitions'])->pluck('value')->all();
 
         expect($offered)->toEqualCanonicalizing(['temporarily_disabled', 'maintenance', 'suspended']);
@@ -302,7 +302,7 @@ describe('the platform moving a website by hand', function () {
         $staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
         $offered = collect($this->actingAs($staff)
-            ->get(route('admin.websites.section', ['website' => $website->public_id, 'section' => 'status-and-history']))
+            ->get(route('admin.websites.integration.show', $website->public_id))
             ->viewData('page')['props']['transitions'])->pluck('value')->all();
 
         expect($offered)->toContain(WebsiteStatus::Active->value);
@@ -327,17 +327,6 @@ describe('the platform moving a website by hand', function () {
         'setup pending' => WebsiteStatus::SetupPending,
         'deposit pending' => WebsiteStatus::DepositPending,
     ]);
-
-    it('never lets a partner take a website still being set up live with their own maintenance switch', function () {
-        $account = websiteTestAccount();
-        $website = Website::factory()->forAccount($account)->create(['status' => WebsiteStatus::SetupPending]);
-
-        $this->actingAs($account->owner)
-            ->put(route('websites.maintenance.update', $website->public_id), ['enabled' => false])
-            ->assertSessionHasErrors('status');
-
-        expect($website->refresh()->status)->toBe(WebsiteStatus::SetupPending);
-    });
 
     it('records a domain registration made by hand, and gives the website its address', function () {
         $account = websiteTestAccount();

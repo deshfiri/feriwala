@@ -111,24 +111,32 @@ class WebsiteCouponList
     }
 
     /**
-     * Products this website sells, by name or SKU.
+     * Products this website sells, by name or SKU, a page at a time.
      *
-     * @return list<array{id: string, name: string, sku: string, image: string|null}>
+     * @return array{data: list<array{id: string, name: string, sku: string, image: string|null}>, has_more: bool}
      */
-    public function searchProducts(Website $website, string $term): array
+    public function searchProducts(Website $website, string $term, int $page = 1): array
     {
         $like = '%'.addcslashes(mb_strtolower(trim($term)), '%_\\').'%';
 
-        return array_values($this->productQuery($website)
+        $products = $this->productQuery($website)
             ->where(fn (Builder $match) => $match
                 ->whereRaw('lower(name) like ?', [$like])
                 ->orWhereRaw('lower(sku) like ?', [$like]))
             ->orderBy('name')
-            ->limit(self::SEARCH_LIMIT)
-            ->get(['id', 'public_id', 'name', 'sku'])
-            ->load(['media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
-            ->map(fn (Product $product) => $this->product($product))
-            ->all());
+            ->orderBy('id')
+            ->offset((max(1, $page) - 1) * self::SEARCH_LIMIT)
+            // One more than the page shows, to know whether another follows.
+            ->limit(self::SEARCH_LIMIT + 1)
+            ->get(['id', 'public_id', 'name', 'sku']);
+
+        return [
+            'data' => array_values($products->take(self::SEARCH_LIMIT)
+                ->load(['media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
+                ->map(fn (Product $product) => $this->product($product))
+                ->all()),
+            'has_more' => $products->count() > self::SEARCH_LIMIT,
+        ];
     }
 
     /**

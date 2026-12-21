@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import DateField from '@/components/forms/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -405,14 +406,23 @@ function Field({
     return (
         <div className="grid gap-2">
             <Label htmlFor={name}>{label}</Label>
-            <Input
-                id={name}
-                name={name}
-                type={type}
-                defaultValue={defaultValue}
-                required={required}
-                autoComplete="off"
-            />
+            {type === 'date' ? (
+                <DateField
+                    id={name}
+                    name={name}
+                    defaultValue={defaultValue}
+                    required={required}
+                />
+            ) : (
+                <Input
+                    id={name}
+                    name={name}
+                    type={type}
+                    defaultValue={defaultValue}
+                    required={required}
+                    autoComplete="off"
+                />
+            )}
             {help && <p className="text-muted-foreground text-xs">{help}</p>}
             <InputError message={error} />
         </div>

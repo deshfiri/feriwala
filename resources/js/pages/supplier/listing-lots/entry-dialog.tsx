@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
@@ -601,18 +602,16 @@ export default function ListingLotEntryDialog({
                                                     )}
                                                 >
                                                     {(field) => (
-                                                        <Input
+                                                        <DateField
                                                             {...field}
-                                                            type="date"
                                                             value={
                                                                 item.expected_availability_at
                                                             }
-                                                            onChange={(e) =>
+                                                            onChange={(value) =>
                                                                 setItem(
                                                                     index,
                                                                     'expected_availability_at',
-                                                                    e.target
-                                                                        .value,
+                                                                    value,
                                                                 )
                                                             }
                                                         />
