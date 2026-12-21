@@ -53,7 +53,10 @@ export type ContentPreview = {
     text: string | null;
     /** Given by staff if they wanted to, for the partner to use. */
     title: string | null;
+    /** Laid out as staff wrote it: cleaned HTML. */
     description: string | null;
+    /** The words of it alone. */
+    description_text: string | null;
     filename: string | null;
 };
 
@@ -168,6 +171,9 @@ export type KeptFile = {
     same_as: string | null;
 };
 
+/** The title and description given to a block; the description is HTML. */
+export type PresentedAbout = { title: string | null; html: string | null };
+
 /** A block as the form's Preview renders it. */
 export type PresentedBlock =
     | { type: 'text'; text: string }
@@ -175,18 +181,17 @@ export type PresentedBlock =
           type: 'image';
           url: string;
           alt: string | null;
-          caption: string | null;
+          about: PresentedAbout;
       }
     | {
           type: 'video';
           url: string;
           embed_url?: string | null;
           mime_type: string | null;
-          caption: string | null;
+          about: PresentedAbout;
       }
     | {
           type: 'link';
           url: string;
-          label: string;
-          description: string | null;
+          about: PresentedAbout;
       };

@@ -91,7 +91,7 @@ class EditContentItem
                 }
 
                 $locked->label = SaveContentRelease::text($words['label'] ?? null) ?: null;
-                $locked->description = SaveContentRelease::text($words['description'] ?? null) ?: null;
+                $locked->description = SaveContentRelease::words($words['description'] ?? null);
             }
 
             $locked->save();

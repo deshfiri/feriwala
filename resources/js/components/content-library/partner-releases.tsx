@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
     byRelease,
     GroupTabs,
+    LibraryCard,
     LoadMore,
     ReleaseCard,
     RowsFailed,
@@ -177,80 +178,69 @@ export default function PartnerReleases({
     const isFile = (kind: string) => !['', 'links'].includes(kind);
 
     return (
-        <div className="space-y-4" data-test="content-collection">
-            <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-                <ContentItemsBar
-                    count={chosen.size}
-                    all={allChosen}
-                    onAll={
-                        savable.length === 0
-                            ? undefined
-                            : () =>
-                                  setChosen(
-                                      allChosen
-                                          ? new Set()
-                                          : new Set(
-                                                savable.map((row) => row.id),
-                                            ),
-                                  )
-                    }
-                    onClear={
+        <LibraryCard data-test="content-collection">
+            <ContentItemsBar
+                count={chosen.size}
+                all={allChosen}
+                onAll={
+                    savable.length === 0
+                        ? undefined
+                        : () =>
+                              setChosen(
+                                  allChosen
+                                      ? new Set()
+                                      : new Set(savable.map((row) => row.id)),
+                              )
+                }
+                onClear={
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setChosen(new Set())}
+                    >
+                        {t('content_library.clear_selection')}
+                    </Button>
+                }
+                tabs={
+                    <GroupTabs
+                        counts={page.counts}
+                        group={group}
+                        onChoose={(next) => {
+                            setChosen(new Set());
+                            choose(next);
+                        }}
+                    />
+                }
+                actions={
+                    <Button size="sm" disabled={zip.busy} onClick={saveChosen}>
+                        <Download aria-hidden="true" />
+                        {t('content_library.partner.download_selected')}
+                    </Button>
+                }
+                aside={
+                    savable.length > 0 && (
                         <Button
                             size="sm"
-                            variant="ghost"
-                            onClick={() => setChosen(new Set())}
-                        >
-                            {t('content_library.clear_selection')}
-                        </Button>
-                    }
-                    tabs={
-                        <GroupTabs
-                            counts={page.counts}
-                            group={group}
-                            onChoose={(next) => {
-                                setChosen(new Set());
-                                choose(next);
-                            }}
-                        />
-                    }
-                    actions={
-                        <Button
-                            size="sm"
+                            className="max-sm:w-full"
                             disabled={zip.busy}
-                            onClick={saveChosen}
+                            onClick={() =>
+                                void zip.ask(isFile(group) ? { group } : {})
+                            }
                         >
                             <Download aria-hidden="true" />
-                            {t('content_library.partner.download_selected')}
+                            {isFile(group)
+                                ? t('content_library.partner.download_group', {
+                                      group: t(
+                                          `content_library.groups.${group}`,
+                                      ).toLowerCase(),
+                                  })
+                                : t('content_library.partner.download_all')}
                         </Button>
-                    }
-                    aside={
-                        savable.length > 0 && (
-                            <Button
-                                size="sm"
-                                className="max-sm:w-full"
-                                disabled={zip.busy}
-                                onClick={() =>
-                                    void zip.ask(isFile(group) ? { group } : {})
-                                }
-                            >
-                                <Download aria-hidden="true" />
-                                {isFile(group)
-                                    ? t(
-                                          'content_library.partner.download_group',
-                                          {
-                                              group: t(
-                                                  `content_library.groups.${group}`,
-                                              ).toLowerCase(),
-                                          },
-                                      )
-                                    : t('content_library.partner.download_all')}
-                            </Button>
-                        )
-                    }
-                />
+                    )
+                }
+            />
 
-                <ArchiveLine zip={zip} />
-            </div>
+            <ArchiveLine zip={zip} />
 
             {failed ? (
                 <RowsFailed onRetry={() => void reload()} />
@@ -258,7 +248,7 @@ export default function PartnerReleases({
                 <div
                     aria-busy={loading}
                     className={cn(
-                        'space-y-4 transition-opacity',
+                        'transition-opacity',
                         loading && 'opacity-60',
                     )}
                 >
@@ -377,7 +367,7 @@ export default function PartnerReleases({
                 }}
                 downloadUrl={(id) => itemDownload.url(id)}
             />
-        </div>
+        </LibraryCard>
     );
 }
 

@@ -17,7 +17,7 @@ use InvalidArgumentException;
 
 /**
  * One thing done to one or many items that are already in the library (D92):
- * their type changed, taken down, put back, or deleted.
+ * their type changed, unpublished, published again, or deleted.
  *
  * A changed type gives the next number of the new type; the old number stays
  * used. What goes back up keeps the number and date it had. A deleted item stops
@@ -91,12 +91,22 @@ class ChangeContentItems
             ->each(fn (ContentItem $item) => $item->transitionTo(ContentStatus::Published)->save()));
     }
 
-    /** @param  list<string>  $publicIds */
+    /**
+     * Only what Partners do not see: it is unpublished first. None goes when one may not.
+     *
+     * @param  list<string>  $publicIds
+     */
     public function delete(User $actor, array $publicIds): int
     {
         ContentLibraryPolicy::authorize(ContentLibraryPolicy::canDelete($actor), 'You may not remove library content.');
 
-        return $this->change($actor, $publicIds, 'content_library.removed', fn (Collection $items) => $items->each(fn (ContentItem $item) => $item->delete()));
+        return $this->change($actor, $publicIds, 'content_library.removed', function (Collection $items): Collection {
+            if ($items->contains(fn (ContentItem $item) => $item->status === ContentStatus::Published)) {
+                throw new InvalidArgumentException((string) __('content_library.errors.unpublish_first'));
+            }
+
+            return $items->each(fn (ContentItem $item) => $item->delete());
+        });
     }
 
     /**

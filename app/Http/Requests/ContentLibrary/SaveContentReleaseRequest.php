@@ -48,7 +48,7 @@ class SaveContentReleaseRequest extends FormRequest
             'items.*.body' => ['nullable', 'string'],
             'items.*.url' => ['nullable', 'string', 'max:2048'],
             'items.*.label' => ['nullable', 'string', 'max:255'],
-            'items.*.description' => ['nullable', 'string', 'max:5000'],
+            'items.*.description' => ['nullable', 'string', 'max:20000'],
             'items.*.alt' => ['nullable', 'string', 'max:500'],
         ];
     }

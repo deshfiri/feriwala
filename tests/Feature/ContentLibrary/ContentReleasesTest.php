@@ -80,7 +80,7 @@ describe('publishing', function () {
 
         expect($release->status)->toBe(ContentStatus::Published)
             ->and(contentNames($this->product))->toBe(['Ad Copy 01', 'External Link 01', 'Product Poster 01', 'Product Video 01', 'Product Video 02'])
-            ->and(ContentItem::query()->where('type', 'product_poster')->sole()->only(['alt', 'description']))->toBe(['alt' => 'A red poster', 'description' => 'Print it'])
+            ->and(ContentItem::query()->where('type', 'product_poster')->sole()->only(['alt', 'description']))->toBe(['alt' => 'A red poster', 'description' => '<p>Print it</p>'])
             ->and(ContentItem::query()->where('type', 'ad_copy')->value('body'))->toBe("আজই কিনুন।\nFree delivery.");
     });
 
@@ -99,7 +99,9 @@ describe('publishing', function () {
         DB::transaction(fn () => app(ContentNumbers::class)->next($this->product->id, ContentType::ProductVideo, 99));
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]));
 
-        $this->patchJson(route('admin.content-library.items.many'), ['ids' => [ContentItem::query()->sole()->public_id], 'do' => 'delete'])->assertOk();
+        foreach (['unpublish', 'delete'] as $do) {
+            $this->patchJson(route('admin.content-library.items.many'), ['ids' => [ContentItem::query()->sole()->public_id], 'do' => $do])->assertOk();
+        }
 
         $this->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()]));
 
@@ -304,16 +306,41 @@ describe('changing what is out', function () {
 
     it('counts a link to a video with the videos, and gives it and a file a title and a description', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([
-            ['type' => 'product_video', 'url' => 'https://youtu.be/abcdefghijk', 'label' => 'Sew at home', 'description' => 'Small and strong.'],
+            ['type' => 'product_video', 'url' => 'https://youtu.be/abcdefghijk', 'label' => 'Sew at home', 'description' => '<h3 onclick="x()">Small</h3><ul><li><p>Strong</p></li><li><p>Quiet</p></li></ul><script>alert(1)</script>'],
             contentFileItem('product_image', 'image/png'),
         ]))->assertSessionHasNoErrors();
 
         [$video, $picture] = ContentItem::query()->orderBy('sort_order')->get();
         expect($video->name())->toBe('Product Video 01')->and($video->type->group()->value)->toBe('videos')
-            ->and($video->label)->toBe('Sew at home')->and($video->description)->toBe('Small and strong.');
+            ->and($video->label)->toBe('Sew at home')->and($video->description)->toBe('<h3>Small</h3><ul><li><p>Strong</p></li><li><p>Quiet</p></li></ul>');
+
+        // Laid out to read, and the words alone to post.
+        $this->getJson(route('admin.content-library.items.show', $video->public_id))
+            ->assertJsonPath('title', 'Sew at home')->assertJsonPath('description', $video->description)
+            ->assertJsonPath('description_text', "Small\n\n• Strong\n• Quiet");
 
         $this->patchJson(route('admin.content-library.items.update', $picture->public_id), ['label' => 'Front view', 'description' => 'On a table.'])->assertOk();
-        expect($picture->refresh()->label)->toBe('Front view')->and($picture->description)->toBe('On a table.')->and($picture->stored_file_id)->not->toBeNull();
+        expect($picture->refresh()->label)->toBe('Front view')->and($picture->description)->toBe('<p>On a table.</p>')->and($picture->stored_file_id)->not->toBeNull();
+    });
+
+    it('deletes only what is unpublished, one item or a whole release', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem(), contentFileItem()]));
+        [$first, $second] = ContentItem::query()->orderBy('id')->get();
+        $many = fn (string $do, ContentItem ...$items) => $this->patchJson(route('admin.content-library.items.many'), ['ids' => array_map(fn (ContentItem $item) => $item->public_id, $items), 'do' => $do]);
+        $release = route('admin.content-library.releases.destroy', $first->release->public_id);
+
+        $many('delete', $first)->assertUnprocessable()->assertJsonValidationErrors(['ids' => __('content_library.errors.unpublish_first')]);
+        $this->deleteJson($release)->assertUnprocessable()->assertJsonValidationErrors(['release' => __('content_library.errors.unpublish_first')]);
+
+        // One of them is still out: neither goes.
+        $many('unpublish', $first)->assertOk();
+        $many('delete', $first, $second)->assertUnprocessable();
+        expect(ContentItem::query()->count())->toBe(2);
+
+        $many('delete', $first)->assertOk();
+        $many('unpublish', $second)->assertOk();
+        $this->deleteJson($release)->assertOk();
+        expect(ContentItem::query()->count())->toBe(0)->and(ContentRelease::query()->count())->toBe(0);
     });
 
     it('rewrites a text and refuses to empty it', function () {

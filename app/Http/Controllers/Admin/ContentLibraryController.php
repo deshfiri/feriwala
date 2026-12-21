@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\ProductDescription;
 use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Enums\ContentGroup;
 use App\Domain\ContentLibrary\Enums\ContentStatus;
@@ -157,7 +158,7 @@ class ContentLibraryController extends Controller
                     'original_name' => $item->original_name,
                     'body' => $item->body,
                     'label' => $item->label,
-                    'description' => $item->description,
+                    'description' => ProductDescription::html($item->description),
                     'alt' => $item->alt,
                 ])->all(),
             ],

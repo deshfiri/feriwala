@@ -42,6 +42,26 @@ vi.mock('@/lib/content-thumbnail', () => ({
     thumbnailOf: () => Promise.resolve(null),
 }));
 
+// The editor has tests of its own; here it is a box that tells its HTML.
+vi.mock('@/components/forms/description-editor', async () => {
+    const { createElement } = await import('react');
+
+    return {
+        default: ({
+            label,
+            onChange,
+        }: {
+            label: string;
+            onChange: (html: string) => void;
+        }) =>
+            createElement('textarea', {
+                'aria-label': label,
+                onChange: (event: { target: { value: string } }) =>
+                    onChange(event.target.value),
+            }),
+    };
+});
+
 import ContentLibraryForm from './form';
 
 const props = {
@@ -215,14 +235,14 @@ describe('the content form', () => {
         );
         fireEvent.change(
             block.getByLabelText('content_library.form.item_description'),
-            { target: { value: 'Small and strong.' } },
+            { target: { value: '<p>Small and strong.</p>' } },
         );
         fireEvent.click(publish());
 
         expect(post.mock.calls[0][1].items).toEqual([
             expect.objectContaining({
                 label: 'Sew at home',
-                description: 'Small and strong.',
+                description: '<p>Small and strong.</p>',
             }),
         ]);
     });

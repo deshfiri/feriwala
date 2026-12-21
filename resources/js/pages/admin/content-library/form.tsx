@@ -151,8 +151,10 @@ function toPayload(entry: Entry) {
 /** The blocks as a Partner would see them, for the Preview tab. */
 function toPreview(entries: Entry[]): PresentedBlock[] {
     return entries.filter(isFilled).flatMap((entry): PresentedBlock[] => {
-        const caption =
-            [entry.label, entry.description].filter(Boolean).join('\n') || null;
+        const about = {
+            title: entry.label || null,
+            html: entry.description || null,
+        };
 
         if (entry.kind === 'text') {
             return [{ type: 'text', text: entry.body ?? '' }];
@@ -163,8 +165,7 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
                 {
                     type: 'link',
                     url: entry.link ?? '',
-                    label: entry.label || (entry.link ?? ''),
-                    description: entry.description || null,
+                    about,
                 },
             ];
         }
@@ -177,7 +178,7 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
                         type: 'video',
                         url: entry.source,
                         mime_type: entry.mime,
-                        caption,
+                        about,
                     },
                 ]
               : [
@@ -185,7 +186,7 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
                         type: 'image',
                         url: entry.source,
                         alt: entry.alt || entry.label || null,
-                        caption,
+                        about,
                     },
                 ];
     });

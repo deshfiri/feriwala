@@ -54,10 +54,10 @@ export function ProductRow({
                     {badges}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-5">
-                    <span className="font-mono">{bpc}</span>
+                    <span className="font-mono max-sm:block">{bpc}</span>
                     {detail !== '' && (
                         <span className={detailClassName}>
-                            {' · '}
+                            <span className="max-sm:hidden"> · </span>
                             {detail}
                         </span>
                     )}
@@ -132,7 +132,34 @@ export function ProductHeader({
     );
 }
 
-/** One release: its number and date, what is in it, and its items under it. */
+/** The card a list or a product's releases stand in, as every list in Banij does. */
+export function LibraryCard({
+    children,
+    ...rest
+}: ComponentProps<'div'> & { 'data-test'?: string }) {
+    return (
+        <div
+            className="bg-card overflow-hidden rounded-xl border shadow-xs"
+            {...rest}
+        >
+            {children}
+        </div>
+    );
+}
+
+/** The heading band of a list: what a `DataTable` has over its columns. */
+export function ListHead({ children }: { children: ReactNode }) {
+    return (
+        <div
+            aria-hidden="true"
+            className="text-muted-foreground bg-surface-subtle text-2xs hidden h-10 items-center gap-3 border-b px-4 font-semibold tracking-wider whitespace-nowrap uppercase md:flex"
+        >
+            {children}
+        </div>
+    );
+}
+
+/** One release: a band with its number and date, and its items under it. */
 export function ReleaseCard({
     id,
     name,
@@ -161,12 +188,14 @@ export function ReleaseCard({
             id={`release-${id}`}
             aria-label={name}
             data-test="release"
-            className={cn(
-                'bg-card scroll-mt-24 overflow-hidden rounded-xl border shadow-xs',
-                marked && 'border-primary/50 ring-primary/15 ring-4',
-            )}
+            className="scroll-mt-24 border-t"
         >
-            <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4">
+            <header
+                className={cn(
+                    'flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3 sm:px-4',
+                    marked ? 'bg-brand-subtle' : 'bg-surface-subtle',
+                )}
+            >
                 <div className="min-w-0 flex-1 basis-60">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <h2 className="text-base font-semibold">{name}</h2>
@@ -246,7 +275,7 @@ export function RowsFailed({ onRetry }: { onRetry: () => void }) {
     return (
         <div
             role="alert"
-            className="flex items-center justify-center gap-3 px-4 py-6 text-sm"
+            className="flex items-center justify-center gap-3 border-t px-4 py-6 text-sm"
         >
             {t('content_library.load_failed')}
             <Button size="sm" variant="outline" onClick={onRetry}>
@@ -266,7 +295,7 @@ export function LoadMore({
     const { t } = useTranslation();
 
     return (
-        <div className="flex justify-center">
+        <div className="flex justify-center border-t p-2">
             <Button variant="ghost" size="sm" disabled={busy} onClick={onClick}>
                 {busy && <Spinner />}
                 {t('content_library.load_more')}

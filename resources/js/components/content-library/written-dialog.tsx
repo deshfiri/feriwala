@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import DescriptionEditor from '@/components/forms/description-editor';
 import FormField from '@/components/forms/form-field';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
@@ -78,7 +79,10 @@ export default function WrittenDialog({
             open={value !== null}
             onOpenChange={(open) => !open && onClose()}
         >
-            <DialogContent aria-describedby={undefined} className="sm:max-w-xl">
+            <DialogContent
+                aria-describedby={undefined}
+                className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl"
+            >
                 <form onSubmit={submit} className="space-y-4" noValidate>
                     <DialogHeader>
                         <DialogTitle>{title}</DialogTitle>
@@ -147,25 +151,24 @@ export default function WrittenDialog({
                                     />
                                 )}
                             </FormField>
-                            <FormField
-                                label={t(
-                                    'content_library.form.item_description',
-                                )}
-                            >
-                                {(field) => (
-                                    <Textarea
-                                        rows={5}
-                                        {...field}
-                                        maxLength={5000}
-                                        value={draft.description}
-                                        onChange={(event) =>
-                                            set({
-                                                description: event.target.value,
-                                            })
-                                        }
-                                    />
-                                )}
-                            </FormField>
+                            <div className="grid min-w-0 gap-2">
+                                <span className="text-sm leading-none font-medium">
+                                    {t('content_library.form.item_description')}
+                                </span>
+                                <DescriptionEditor
+                                    name="description"
+                                    label={t(
+                                        'content_library.form.item_description',
+                                    )}
+                                    defaultValue={draft.description}
+                                    onChange={(description) =>
+                                        setDraft(
+                                            (now) =>
+                                                now && { ...now, description },
+                                        )
+                                    }
+                                />
+                            </div>
                         </>
                     )}
                     <DialogFooter>

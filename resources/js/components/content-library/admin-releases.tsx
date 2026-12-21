@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import {
     byRelease,
     GroupTabs,
+    LibraryCard,
     LoadMore,
     ReleaseCard,
     RowsFailed,
@@ -352,100 +353,97 @@ export default function AdminReleases({
     };
 
     return (
-        <div className="space-y-4" data-test="admin-collection">
-            <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
-                <ContentItemsBar
-                    count={chosen.length}
-                    all={all}
-                    onAll={
-                        rows.length === 0 || !(can.edit || can.delete)
-                            ? undefined
-                            : () =>
-                                  setPicked(
-                                      all
-                                          ? new Set()
-                                          : new Set(rows.map((row) => row.id)),
-                                  )
-                    }
-                    onClear={
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setPicked(new Set())}
-                        >
-                            {t('content_library.clear_selection')}
-                        </Button>
-                    }
-                    tabs={
-                        <GroupTabs
-                            counts={page.counts}
-                            group={group}
-                            onChoose={(next) => {
-                                setPicked(new Set());
-                                choose(next);
-                            }}
-                        />
-                    }
-                    actions={
-                        <>
-                            {can.edit && shared.length > 0 && (
-                                <NativeSelect
-                                    size="sm"
-                                    className="w-auto"
-                                    value=""
-                                    disabled={busy}
-                                    onChange={(event) =>
-                                        void act(
-                                            'type',
-                                            chosen,
-                                            event.target.value,
-                                        )
-                                    }
-                                    aria-label={t(
-                                        'content_library.admin.change_type',
-                                    )}
-                                >
-                                    <option value="" disabled>
-                                        {t('content_library.admin.change_type')}
+        <LibraryCard data-test="admin-collection">
+            <ContentItemsBar
+                count={chosen.length}
+                all={all}
+                onAll={
+                    rows.length === 0 || !(can.edit || can.delete)
+                        ? undefined
+                        : () =>
+                              setPicked(
+                                  all
+                                      ? new Set()
+                                      : new Set(rows.map((row) => row.id)),
+                              )
+                }
+                onClear={
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setPicked(new Set())}
+                    >
+                        {t('content_library.clear_selection')}
+                    </Button>
+                }
+                tabs={
+                    <GroupTabs
+                        counts={page.counts}
+                        group={group}
+                        onChoose={(next) => {
+                            setPicked(new Set());
+                            choose(next);
+                        }}
+                    />
+                }
+                actions={
+                    <>
+                        {can.edit && shared.length > 0 && (
+                            <NativeSelect
+                                size="sm"
+                                className="w-auto"
+                                value=""
+                                disabled={busy}
+                                onChange={(event) =>
+                                    void act('type', chosen, event.target.value)
+                                }
+                                aria-label={t(
+                                    'content_library.admin.change_type',
+                                )}
+                            >
+                                <option value="" disabled>
+                                    {t('content_library.admin.change_type')}
+                                </option>
+                                {shared.map((type) => (
+                                    <option key={type} value={type}>
+                                        {t(`content_library.types.${type}`)}
                                     </option>
-                                    {shared.map((type) => (
-                                        <option key={type} value={type}>
-                                            {t(`content_library.types.${type}`)}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
+                                ))}
+                            </NativeSelect>
+                        )}
+                        {can.edit &&
+                            chosen.some(
+                                (row) => row.status === 'published',
+                            ) && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() =>
+                                        void act('unpublish', chosen)
+                                    }
+                                >
+                                    {t('content_library.admin.unpublish')}
+                                </Button>
                             )}
-                            {can.edit &&
-                                chosen.some(
-                                    (row) => row.status === 'published',
-                                ) && (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            void act('unpublish', chosen)
-                                        }
-                                    >
-                                        {t('content_library.admin.unpublish')}
-                                    </Button>
-                                )}
-                            {can.publish &&
-                                chosen.some(
-                                    (row) => row.status === 'unpublished',
-                                ) && (
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={busy}
-                                        onClick={() =>
-                                            void act('publish', chosen)
-                                        }
-                                    >
-                                        {t('content_library.admin.publish')}
-                                    </Button>
-                                )}
-                            {can.delete && (
+                        {can.publish &&
+                            chosen.some(
+                                (row) => row.status === 'unpublished',
+                            ) && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={busy}
+                                    onClick={() => void act('publish', chosen)}
+                                >
+                                    {t('content_library.admin.publish')}
+                                </Button>
+                            )}
+                        {/* Never while Partners see it: it is unpublished first. */}
+                        {can.delete &&
+                            chosen.every(
+                                (row) => row.status !== 'published',
+                            ) && (
                                 <Button
                                     size="sm"
                                     variant="outline"
@@ -456,10 +454,9 @@ export default function AdminReleases({
                                     {t('content_library.admin.delete')}
                                 </Button>
                             )}
-                        </>
-                    }
-                />
-            </div>
+                    </>
+                }
+            />
 
             {failed ? (
                 <RowsFailed onRetry={() => void reload()} />
@@ -467,7 +464,7 @@ export default function AdminReleases({
                 <div
                     aria-busy={loading}
                     className={cn(
-                        'space-y-4 transition-opacity',
+                        'transition-opacity',
                         loading && 'opacity-60',
                     )}
                 >
@@ -647,7 +644,7 @@ export default function AdminReleases({
                         );
                     })}
                     {rows.length === 0 && (
-                        <p className="text-muted-foreground bg-card rounded-xl border p-8 text-center text-sm">
+                        <p className="text-muted-foreground border-t p-8 text-center text-sm">
                             {t('content_library.none_of_type')}
                         </p>
                     )}
@@ -692,7 +689,7 @@ export default function AdminReleases({
                 })}
                 downloadUrl={(id) => itemDownload.url(id)}
             />
-        </div>
+        </LibraryCard>
     );
 }
 
@@ -759,7 +756,7 @@ function ReleaseActions({
                     {t('content_library.admin.unpublish')}
                 </Button>
             )}
-            {can.delete && (
+            {can.delete && info.status !== 'published' && (
                 <Button
                     size="icon"
                     variant="ghost"
@@ -858,7 +855,7 @@ function RowMenu({
                         {t('content_library.admin.publish')}
                     </DropdownMenuItem>
                 )}
-                {can.delete && (
+                {can.delete && row.status !== 'published' && (
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
