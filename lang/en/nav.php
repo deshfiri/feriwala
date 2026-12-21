@@ -132,7 +132,7 @@ return [
     'account_verification_settings' => 'Account verification',
     'product_deletion_settings' => 'Product deletion',
     'activity_log_retention' => 'Activity log retention',
-    'content_library' => 'Content library',
+    'content_library' => 'Content Library',
     'learning_center' => 'Learning Center',
     'learning_videos' => 'Learning videos',
     'learning_categories' => 'Learning categories',

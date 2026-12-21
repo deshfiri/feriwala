@@ -1,136 +1,80 @@
 import { Head, Link, router } from '@inertiajs/react';
+import { Library, Plus } from 'lucide-react';
+import { useEffect } from 'react';
 import {
-    FilePlus2,
-    Image as ImageIcon,
-    Library,
-    Pencil,
-    Trash2,
-} from 'lucide-react';
-import ContentLibraryController from '@/actions/App/Http/Controllers/Admin/ContentLibraryController';
-import DataTable from '@/components/data-table/data-table';
+    LibraryCard,
+    ListHead,
+    ProductRow,
+} from '@/components/content-library/collection-parts';
+import LibraryToolbar from '@/components/content-library/library-toolbar';
+import TablePagination from '@/components/data-table/table-pagination';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
+import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { useConfirm } from '@/hooks/use-confirm';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { create, edit } from '@/routes/admin/content-library';
-import type { Column, Paginator } from '@/types';
-import type { LibraryRow } from '@/types/content-library';
+import {
+    countsLine,
+    takeLibraryChanged,
+    whenLabel,
+} from '@/lib/content-library';
+import { create } from '@/routes/admin/content-library';
+import { show } from '@/routes/admin/content-library/products';
+import type { Paginator } from '@/types';
+import type {
+    AdminContentProduct,
+    ContentAbilities,
+} from '@/types/content-library';
 
 type Props = {
-    items: Paginator<LibraryRow>;
-    can: { publish: boolean; edit: boolean; delete: boolean };
+    products: Paginator<AdminContentProduct>;
+    /** Pictures of before D92 nobody has said are posters or not. */
+    to_review: number;
+    can: ContentAbilities;
 };
 
+const CARRIED = ['status', 'review', 'from', 'to'];
+const NARROWING = ['group', 'status', 'review', 'from', 'to'];
+
+/** Figures from `xl` up; below it the line under the name says the same. */
+const FIGURES =
+    'hidden w-84 shrink-0 grid-cols-5 text-right text-sm tabular-nums xl:grid';
+
 /**
- * Everything released through the Content Library, newest first. New content
- * starts from "Release content": write it, choose the Products, publish.
+ * The Content Library as staff manage it (D92): every product that has content on
+ * one line, whatever stands in it. Each opens on a page of its own.
  */
-export default function ContentLibraryIndex({ items, can }: Props) {
-    const { t } = useTranslation();
-    const { search } = useTableQuery({ only: ['items'] });
-    const confirm = useConfirm();
+export default function ContentLibraryIndex({
+    products,
+    to_review: toReview,
+    can,
+}: Props) {
+    const { t, locale } = useTranslation();
+    const query = useTableQuery({ only: ['products', 'to_review'] });
 
-    const remove = async (row: LibraryRow) => {
-        if (
-            !(await confirm({
-                description: t('content_library.delete_confirm', {
-                    title: row.title,
-                }),
-                confirmLabel: t('common.actions.delete'),
-            }))
-        ) {
-            return;
+    // Back from a product where something was changed: the figures are behind.
+    useEffect(() => {
+        if (takeLibraryChanged()) {
+            router.reload({ only: ['products', 'to_review'] });
         }
+    }, []);
 
-        router.delete(ContentLibraryController.destroy.url(row.id), {
-            preserveScroll: true,
-        });
-    };
+    const narrowing = NARROWING.map((key) => query.getFilter(key) ?? '').join(
+        '|',
+    );
+    const narrowed = query.search !== '' || narrowing !== '||||';
 
-    const columns: Column<LibraryRow>[] = [
-        {
-            key: 'title',
-            header: t('content_library.columns.title'),
-            cell: (row) => (
-                <div className="min-w-0 space-y-0.5">
-                    <p className="truncate font-medium">{row.title}</p>
-                    <p className="text-muted-foreground text-xs">
-                        {Object.entries(row.block_counts)
-                            .map(
-                                ([type, count]) =>
-                                    `${count} ${t(`content_library.editor.type.${type}`).toLowerCase()}`,
-                            )
-                            .join(' · ')}
-                    </p>
-                </div>
-            ),
-        },
-        {
-            key: 'products',
-            header: t('content_library.columns.products'),
-            cell: (row) => (
-                <div className="min-w-0 text-sm">
-                    <p className="truncate">
-                        {row.products.map((product) => product.name).join(', ')}
-                    </p>
-                    {row.products_count > row.products.length && (
-                        <p className="text-muted-foreground text-xs">
-                            {t('content_library.more_products', {
-                                count: row.products_count - row.products.length,
-                            })}
-                        </p>
-                    )}
-                </div>
-            ),
-        },
-        {
-            key: 'published',
-            header: t('content_library.columns.published'),
-            cell: (row) => (
-                <div className="text-sm">
-                    <p>{new Date(row.published_at).toLocaleString()}</p>
-                    {row.published_by && (
-                        <p className="text-muted-foreground text-xs">
-                            {row.published_by}
-                        </p>
-                    )}
-                </div>
-            ),
-        },
-        {
-            key: 'actions',
-            header: '',
-            align: 'end',
-            alwaysVisible: true,
-            cell: (row) => (
-                <div className="flex justify-end gap-1">
-                    <Button variant="ghost" size="sm" asChild>
-                        <Link href={edit.url(row.id)}>
-                            <Pencil className="size-4" aria-hidden="true" />
-                            {can.edit
-                                ? t('common.actions.edit')
-                                : t('content_library.open')}
-                        </Link>
-                    </Button>
-                    {can.delete && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => remove(row)}
-                        >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                            <span className="sr-only">
-                                {t('common.actions.delete')}
-                            </span>
-                        </Button>
-                    )}
-                </div>
-            ),
-        },
-    ];
+    // What the list is narrowed to holds on the product's page too.
+    const carried = Object.fromEntries(
+        CARRIED.flatMap((key) => {
+            const value = query.getFilter(key);
+
+            return value === undefined ? [] : [[key, value]];
+        }),
+    );
 
     return (
         <>
@@ -144,44 +88,220 @@ export default function ContentLibraryIndex({ items, can }: Props) {
                         can.publish && (
                             <Button size="sm" asChild>
                                 <Link href={create()}>
-                                    <FilePlus2
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('content_library.release')}
+                                    <Plus aria-hidden="true" />
+                                    {t('content_library.admin.add')}
                                 </Link>
                             </Button>
                         )
                     }
                 />
 
-                <DataTable
-                    columns={columns}
-                    paginator={items}
-                    rowKey={(row) => row.id}
-                    caption={t('content_library.title')}
-                    searchPlaceholder={t('content_library.search')}
-                    onlyReload={['items']}
-                    emptyState={
+                {toReview > 0 && query.getFilter('review') !== '1' && (
+                    <Notice tone="info">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                            {t('content_library.admin.review', {
+                                count: toReview,
+                            })}
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => query.setFilter('review', 1)}
+                            >
+                                {t('content_library.admin.review_show')}
+                            </Button>
+                        </span>
+                    </Notice>
+                )}
+
+                <LibraryCard>
+                    <div className="border-b p-3 sm:px-4">
+                        <LibraryToolbar query={query} staff />
+                    </div>
+                    {products.data.length === 0 ? (
                         <EmptyState
-                            icon={search !== '' ? ImageIcon : Library}
-                            title={
-                                search !== ''
-                                    ? t('content_library.no_matches')
-                                    : t('content_library.empty')
-                            }
-                            description={
-                                search !== ''
-                                    ? t('content_library.no_matches_help')
-                                    : t(
-                                          can.publish
-                                              ? 'content_library.empty_help'
-                                              : 'content_library.empty_help_read_only',
-                                      )
+                            icon={Library}
+                            title={t(
+                                narrowed
+                                    ? 'content_library.no_matches'
+                                    : 'content_library.admin.empty',
+                            )}
+                            description={t(
+                                narrowed
+                                    ? 'content_library.no_matches_help'
+                                    : can.publish
+                                      ? 'content_library.admin.empty_help'
+                                      : 'content_library.admin.empty_read_only',
+                            )}
+                            action={
+                                !narrowed && can.publish ? (
+                                    <Button asChild>
+                                        <Link href={create()}>
+                                            <Plus aria-hidden="true" />
+                                            {t('content_library.admin.add')}
+                                        </Link>
+                                    </Button>
+                                ) : undefined
                             }
                         />
-                    }
-                />
+                    ) : (
+                        <>
+                            <ListHead>
+                                <span className="flex-1">
+                                    {t('content_library.columns.product')}
+                                </span>
+                                <span
+                                    className={FIGURES.replace('text-sm', '')}
+                                >
+                                    {[
+                                        'videos',
+                                        'posters',
+                                        'images',
+                                        'other',
+                                        'total',
+                                    ].map((column) => (
+                                        <span key={column}>
+                                            {t(
+                                                `content_library.columns.${column}`,
+                                            )}
+                                        </span>
+                                    ))}
+                                </span>
+                                <span className="text-right xl:w-28">
+                                    {t('content_library.columns.latest')}
+                                </span>
+                                {/* As wide as the button and arrow of a row, in any language. */}
+                                {can.publish && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="invisible h-0 tracking-normal normal-case"
+                                        asChild
+                                    >
+                                        <span>
+                                            <Plus />
+                                            {t('content_library.admin.add')}
+                                        </span>
+                                    </Button>
+                                )}
+                                <span className="w-5 shrink-0" />
+                            </ListHead>
+                            <ul
+                                className="divide-y"
+                                data-test="content-products"
+                            >
+                                {products.data.map((product) => {
+                                    const {
+                                        videos = 0,
+                                        posters = 0,
+                                        images = 0,
+                                    } = product.counts;
+
+                                    return (
+                                        <ProductRow
+                                            key={product.id}
+                                            href={show(product.id, {
+                                                query: carried,
+                                            })}
+                                            name={product.name}
+                                            bpc={product.bpc}
+                                            image={product.image}
+                                            detail={countsLine(
+                                                product.counts,
+                                                t,
+                                            )}
+                                            // The figures beside it say the same there.
+                                            detailClassName="xl:hidden"
+                                            badges={
+                                                product.waiting > 0 && (
+                                                    <StatusPill
+                                                        tone="neutral"
+                                                        label={t(
+                                                            'content_library.admin.waiting',
+                                                            {
+                                                                count: product.waiting,
+                                                            },
+                                                        )}
+                                                    />
+                                                )
+                                            }
+                                            aside={
+                                                <span className="flex items-center gap-3">
+                                                    <span className={FIGURES}>
+                                                        {[
+                                                            videos,
+                                                            posters,
+                                                            images,
+                                                            product.total -
+                                                                videos -
+                                                                posters -
+                                                                images,
+                                                            product.total,
+                                                        ].map(
+                                                            (
+                                                                figure,
+                                                                column,
+                                                            ) => (
+                                                                <span
+                                                                    key={column}
+                                                                    className={
+                                                                        column ===
+                                                                        4
+                                                                            ? 'text-foreground font-medium'
+                                                                            : undefined
+                                                                    }
+                                                                >
+                                                                    {figure}
+                                                                </span>
+                                                            ),
+                                                        )}
+                                                    </span>
+                                                    <span className="text-right max-md:hidden xl:w-28">
+                                                        {product.latest_at &&
+                                                            whenLabel(
+                                                                product.latest_at,
+                                                                locale,
+                                                                t,
+                                                            )}
+                                                    </span>
+                                                </span>
+                                            }
+                                            actions={
+                                                can.publish && (
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        asChild
+                                                    >
+                                                        <Link
+                                                            href={create({
+                                                                query: {
+                                                                    product:
+                                                                        product.id,
+                                                                },
+                                                            })}
+                                                            aria-label={`${t('content_library.admin.add')}: ${product.name}`}
+                                                        >
+                                                            <Plus aria-hidden="true" />
+                                                            <span className="max-sm:sr-only">
+                                                                {t(
+                                                                    'content_library.admin.add',
+                                                                )}
+                                                            </span>
+                                                        </Link>
+                                                    </Button>
+                                                )
+                                            }
+                                        />
+                                    );
+                                })}
+                            </ul>
+                            <TablePagination
+                                paginator={products}
+                                onPageChange={query.goToPage}
+                            />
+                        </>
+                    )}
+                </LibraryCard>
             </PageContainer>
         </>
     );

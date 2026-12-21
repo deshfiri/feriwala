@@ -6,6 +6,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Catalog\Models\ProductContent;
 use App\Domain\Catalog\Policies\CatalogPolicy;
+use App\Domain\ContentLibrary\Actions\ImportEarlierContent;
 use App\Domain\Storage\Actions\DeleteManagedFile;
 use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
@@ -21,6 +22,7 @@ class DeleteProductContent
     public function __construct(
         protected DeleteManagedFile $deleteFile,
         protected RecordAuditLog $audit,
+        protected ImportEarlierContent $library,
     ) {}
 
     public function handle(User $actor, ProductContent $content): void
@@ -38,6 +40,7 @@ class DeleteProductContent
             module: 'catalog',
         ));
 
+        $this->library->forgetProductUpdate($content);
         $content->delete();
 
         if ($attachment !== null) {

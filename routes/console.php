@@ -6,6 +6,8 @@ use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
+use App\Domain\ContentLibrary\Actions\ClearUnusedContentFiles;
+use App\Domain\ContentLibrary\Actions\PublishDueReleases;
 use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
 use App\Domain\Health\Actions\CheckBackgroundWork;
 use App\Domain\Health\Queries\BackgroundWorkHealth;
@@ -30,6 +32,7 @@ use App\Domain\Storage\Actions\CheckDirectUploads;
 use App\Domain\Storage\Actions\ClearServerCopies;
 use App\Domain\Storage\Actions\RunStorageMigration;
 use App\Domain\Storage\DirectUploads;
+use App\Domain\Storage\LargeUploads;
 use App\Domain\Storage\R2StorageSettings;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
@@ -583,6 +586,27 @@ Schedule::call(fn () => app(PublishDueLearningVideos::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Publish learning videos whose scheduled time has come');
+
+/*
+ * The Content Library (D92): scheduled releases go out, each read again under its
+ * lock so it goes out once; and files nothing refers to any more are deleted.
+ */
+Schedule::call(fn () => app(PublishDueReleases::class)->handle())
+    ->name('content-library-publish-due')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Publish Content Library releases whose scheduled time has come (D92)');
+
+Schedule::call(function (): void {
+    app(ClearUnusedContentFiles::class)->handle();
+    app(LargeUploads::class)->sweep();
+})
+    ->name('content-library-clear-unused')
+    ->hourlyAt(50)
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Delete Content Library uploads nobody published, replaced files and old ZIPs (D92)');
 
 /*
  * Flash deals opening and closing (C4). Every minute, because a window's edge

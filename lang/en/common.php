@@ -56,7 +56,7 @@ return [
         'columns' => 'Columns',
         'rows_selected' => ':count selected',
         'no_results' => 'No results match your filters.',
-        'showing' => 'Showing :from–:to of :total',
+        'showing' => 'Showing :from to :to of :total',
         'per_page' => 'Per page',
         'loading' => 'Loading',
         'view' => 'View',

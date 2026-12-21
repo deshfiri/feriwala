@@ -10,10 +10,15 @@ use App\Integrations\Storage\R2Manager;
 use Aws\S3\Exception\S3Exception;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Contracts\Filesystem\Factory as FilesystemFactory;
+use Illuminate\Contracts\Filesystem\FileNotFoundException;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
+use LogicException;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
@@ -34,6 +39,9 @@ use Throwable;
  */
 class ManagedStorage
 {
+    /** How long an address that saves a file may be begun with. */
+    private const DOWNLOAD_MINUTES = 15;
+
     public function __construct(
         protected R2StorageSettings $r2Settings,
         protected R2Manager $r2,
@@ -138,6 +146,37 @@ class ManagedStorage
 
             return false;
         }
+    }
+
+    /**
+     * Sends somebody a file under a name of its own, without its bytes passing
+     * through the server where the disk can do that: R2 is given the name in an
+     * address good for a few minutes. Only for {@see StorageVisibility::Public}
+     * files, whose place in the bucket is no secret (D73); a private file is read
+     * through its own controller.
+     */
+    public function download(StoredFile $file, string $disposition): Response
+    {
+        if ($file->visibility !== StorageVisibility::Public) {
+            throw new LogicException('A private file is never handed out by address.');
+        }
+
+        if ($file->disk === 'r2') {
+            return new RedirectResponse($this->r2->downloadAddress(
+                $this->r2Settings->toR2ManagerCredentials(),
+                $file->path,
+                $disposition,
+                now()->addMinutes(self::DOWNLOAD_MINUTES),
+            ), 302, ['Cache-Control' => 'no-store']);
+        }
+
+        $disk = $this->diskForFile($file);
+
+        if (! $disk instanceof FilesystemAdapter || ! $disk->exists($file->path)) {
+            throw new FileNotFoundException($file->path);
+        }
+
+        return $disk->response($file->path, null, ['Content-Type' => $file->mime_type, 'Content-Disposition' => $disposition]);
     }
 
     /** An upload is passed on as it is read, never held whole: a video may be large. */

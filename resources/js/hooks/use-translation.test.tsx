@@ -9,7 +9,7 @@ const { pageProps } = vi.hoisted(() => ({
         translations: {
             common: {
                 table: {
-                    showing: 'Showing :from–:to of :total',
+                    showing: 'Showing :from to :to of :total',
                     showing_bn: ':total টির মধ্যে :from–:to দেখানো হচ্ছে',
                 },
             },
@@ -40,7 +40,7 @@ function Harness() {
 }
 
 /**
- * The pagination footer rendered "Showing 1–25 of 25tal": `:to` was replaced
+ * The pagination footer rendered "Showing 1 to 25 of 25tal": `:to` was replaced
  * inside `:total` because placeholders were substituted one at a time, in the
  * order they were passed.
  */
@@ -63,13 +63,13 @@ describe('useTranslation placeholders', () => {
     it('fills :to and :total in the same line', () => {
         expect(
             translate!('common.table.showing', { from: 1, to: 25, total: 250 }),
-        ).toBe('Showing 1–25 of 250');
+        ).toBe('Showing 1 to 25 of 250');
     });
 
     it('does not depend on the order the replacements are passed in', () => {
         expect(
             translate!('common.table.showing', { total: 1, to: 1, from: 1 }),
-        ).toBe('Showing 1–1 of 1');
+        ).toBe('Showing 1 to 1 of 1');
     });
 
     it('works where the longer placeholder comes first in the line', () => {

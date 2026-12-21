@@ -48,6 +48,9 @@ return [
 
         // And on the admin panel's forms, which take these for a product.
         'staff_types' => [
+            // The Content Library takes whatever a camera or a phone makes (D92).
+            'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence', 'image/bmp', 'image/x-ms-bmp', 'image/tiff',
+            'video/x-m4v', 'video/x-matroska', 'video/matroska', 'video/x-msvideo', 'video/vnd.avi', 'video/x-ms-asf', 'video/x-ms-wmv', 'video/3gpp', 'video/3gpp2', 'video/mpeg',
             'application/msword',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'application/vnd.ms-excel',

@@ -7,6 +7,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductContent;
 use App\Domain\Catalog\Policies\CatalogPolicy;
+use App\Domain\ContentLibrary\Actions\ImportEarlierContent;
 use App\Domain\Storage\Actions\StoreManagedFile;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\Exceptions\UnacceptableFile;
@@ -52,6 +53,7 @@ class PublishProductContent
         protected StoreManagedFile $storeFile,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ImportEarlierContent $library,
     ) {}
 
     /**
@@ -100,6 +102,9 @@ class PublishProductContent
                 after: ['product_id' => $product->id, 'title' => $title],
                 module: 'catalog',
             ));
+
+            // Partners read it in their Content Library too (D90, D92).
+            $this->library->productUpdate($content);
 
             return $content->load('attachment');
         });

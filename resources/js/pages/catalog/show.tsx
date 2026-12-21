@@ -5,7 +5,6 @@ import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/Wholesal
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import BackLink from '@/components/back-link';
 import { RICH_TEXT } from '@/components/forms/rich-text-editor';
-import BlockView from '@/components/content-library/block-view';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import NativeSelect from '@/components/forms/native-select';
 import QuantityStepper from '@/components/forms/quantity-stepper';
@@ -30,7 +29,6 @@ import type {
     PartnerProductCard,
     SalesChannelName,
 } from '@/types';
-import type { LibraryContent } from '@/types/content-library';
 import { ProductTile } from './products';
 
 type Props = {
@@ -60,8 +58,6 @@ type Props = {
     product_id?: string;
     /** Updates published for this product, newest first (new feature). */
     content: ContentRow[];
-    /** Content Library items released to this product, newest first. */
-    library_content?: LibraryContent[];
     /** Whether stock can stop an order; when off, out-of-stock products can still be added. */
     stock_enforced?: boolean;
 };
@@ -82,7 +78,6 @@ export default function CatalogueProduct({
     can_publish: canPublish = false,
     product_id: productId,
     content,
-    library_content: libraryContent = [],
     stock_enforced: stockEnforced = true,
 }: Props) {
     const { t } = useTranslation();
@@ -318,18 +313,6 @@ export default function CatalogueProduct({
                         </ol>
                     </SectionCard>
                 )}
-
-                {libraryContent.map((entry) => (
-                    <SectionCard
-                        key={entry.id}
-                        title={entry.title}
-                        description={new Date(
-                            entry.published_at,
-                        ).toLocaleDateString()}
-                    >
-                        <BlockView blocks={entry.blocks} />
-                    </SectionCard>
-                ))}
 
                 {related.length > 0 && (
                     <SectionCard

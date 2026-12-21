@@ -32,6 +32,7 @@ use App\Notifications\Website\WebsiteRenewalDue;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use App\Support\StatusHistory\StatusChange;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Notifications\DatabaseNotification;
@@ -366,6 +367,11 @@ describe('connection health', function () {
     });
 
     it('never tells staff of a running store that is only slow to take updates, and tells of a failing one once a week', function () {
+        // From the first day of a week as the notice counts them, so the days
+        // below stay within it: run from a Monday night, they crossed into the next.
+        $week = NotifyStaffAboutWebsite::QUIET_DAYS * 86400;
+        $this->travelTo(CarbonImmutable::createFromTimestamp((intdiv(now()->getTimestamp(), $week) + 1) * $week));
+
         // The store keeps calling the API; only its updates fail.
         $this->website->forceFill(['last_api_seen_at' => now()])->save();
         $this->answer = 500;
