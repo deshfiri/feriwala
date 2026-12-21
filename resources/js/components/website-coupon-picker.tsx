@@ -20,8 +20,8 @@ import { cn } from '@/lib/utils';
 import productPickerShape from '@/skeletons/product-picker.json';
 import type { CouponChoice } from '@/types/website';
 
-/** How many chosen ones show as tags before the rest wait behind "+3". */
-const TAGS = 12;
+/** How many chosen ones are listed before the rest wait behind "+3 more". */
+const ROWS = 5;
 
 type Props = {
     kind: 'products' | 'categories' | 'brands';
@@ -36,21 +36,23 @@ type Props = {
 /**
  * What a coupon is limited to. Products, categories and brands are all chosen
  * the same way (owner, 2026-12-21): a button that opens Banij's right-hand
- * panel, and the chosen ones as tags beside it, each with a way to take it off.
+ * panel, and the chosen ones in rows under it, as New order lists its products.
+ * It sits in a two-column form: the button beside "Applies to", the rows below
+ * both.
  */
 export default function WebsiteCouponPicker(props: Props) {
     const { kind, picked, onChange } = props;
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [all, setAll] = useState(false);
-    const tags = all ? picked : picked.slice(0, TAGS);
+    const rows = all ? picked : picked.slice(0, ROWS);
 
     return (
-        <div className="space-y-3">
+        <>
             <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                className="self-end justify-self-start max-sm:w-full"
                 onClick={() => setOpen(true)}
                 data-test="coupon-choose"
             >
@@ -60,30 +62,42 @@ export default function WebsiteCouponPicker(props: Props) {
 
             {picked.length > 0 && (
                 <ul
-                    className="flex flex-wrap gap-2"
+                    className="divide-y rounded-lg border sm:col-span-2"
                     aria-label={t('content_library.picker.count', {
                         count: picked.length,
                     })}
                     data-test="coupon-picked"
                 >
-                    {tags.map((item) => (
+                    {rows.map((item) => (
                         <li
                             key={item.id}
-                            className="bg-surface-subtle flex h-9 max-w-full min-w-0 items-center gap-2 rounded-lg border pl-2 text-sm sm:max-w-72"
+                            className="flex items-center gap-3 py-1.5 pr-1.5 pl-3 text-sm"
                         >
                             {kind === 'products' && (
                                 <ProductThumb
                                     src={item.image ?? null}
                                     label={item.name}
-                                    className="size-6"
+                                    className="size-9 rounded-lg"
                                 />
                             )}
-                            <span className="truncate" title={item.name}>
-                                {item.name}
+                            <span className="min-w-0 flex-1">
+                                <span
+                                    className="block truncate font-medium"
+                                    title={item.name}
+                                >
+                                    {item.name}
+                                </span>
+                                {item.sku && (
+                                    <span className="text-muted-foreground block truncate font-mono text-xs">
+                                        {item.sku}
+                                    </span>
+                                )}
                             </span>
-                            <button
+                            <Button
                                 type="button"
-                                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 grid h-full w-8 shrink-0 place-items-center rounded-r-lg outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground"
                                 aria-label={t('website.coupons.remove_item', {
                                     name: item.name,
                                 })}
@@ -95,30 +109,28 @@ export default function WebsiteCouponPicker(props: Props) {
                                     )
                                 }
                             >
-                                <X aria-hidden="true" className="size-4" />
-                            </button>
+                                <X aria-hidden="true" />
+                            </Button>
                         </li>
                     ))}
-                    {tags.length < picked.length && (
+                    {rows.length < picked.length && (
                         <li>
-                            <Button
+                            <button
                                 type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-9"
+                                className="hover:bg-muted/60 focus-visible:ring-ring/50 w-full rounded-b-lg px-3 py-2.5 text-sm font-medium outline-none focus-visible:ring-[3px]"
                                 onClick={() => setAll(true)}
                             >
                                 {t('website.coupons.more_picked', {
-                                    count: picked.length - tags.length,
+                                    count: picked.length - rows.length,
                                 })}
-                            </Button>
+                            </button>
                         </li>
                     )}
                 </ul>
             )}
 
             {open && <Panel {...props} onClose={() => setOpen(false)} />}
-        </div>
+        </>
     );
 }
 
