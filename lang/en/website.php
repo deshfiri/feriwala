@@ -474,6 +474,26 @@ return [
             'not_a_store' => 'something other than the storefront answered.',
             'no_webhook' => 'This website has no webhook address switched on.',
         ],
+        /* The store's hosting cannot be connected to: for its host to put right (D93). */
+        'hosting' => [
+            'title' => 'Banij cannot connect to this store\'s hosting',
+            'both' => 'No connection has opened since :since, and the store is not calling Banij either. Banij reaches other stores, so this is for the partner\'s host to fix.',
+            'one_way' => 'No connection has opened since :since, though the store can still call Banij. Banij reaches other stores, so this is for the partner\'s host to fix.',
+            'open' => 'Message for the host',
+            'dialog_title' => 'Message for the partner\'s host',
+            'dialog_hint' => 'Send this to the partner. They send it to their hosting company.',
+            'copy' => 'Copy message',
+            'copied' => 'Message copied',
+            'copy_failed' => 'It could not be copied. Select the text and copy it.',
+            'message' => [
+                'opening' => 'Hello, our shop :store is on your hosting.',
+                'incoming' => 'The system our shop runs on, Banij (:hub), cannot open a connection to our shop on port 443 (HTTPS). Its attempts fail before the shop can answer.',
+                'silent' => 'Banij has not been receiving calls from our shop either.',
+                'check' => 'Please check that the server is running, and that no firewall or network rule blocks connections to port 443, including from other countries.',
+                'outgoing' => 'Please also check that the server can connect out to :hub on port 443. You can test it on the server with: curl -I https://:hub',
+                'address' => 'If you need the address of Banij\'s server to allow it, please ask us and we will send it.',
+            ],
+        ],
         'statuses' => [
             'action_required' => 'Action required',
             'disconnected' => 'Disconnected',

@@ -8,6 +8,7 @@ use App\Domain\Website\Actions\TestWebhookEndpoint;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteWebhookEndpoint;
+use App\Domain\Website\Queries\HostingTrouble;
 use App\Domain\Website\Queries\WebsiteConnectionStatus;
 use App\Http\Controllers\Erp\WebsiteIntegrationController as PartnerWebsiteIntegrationController;
 use Illuminate\Http\RedirectResponse;
@@ -69,6 +70,8 @@ class WebsiteIntegrationController extends PartnerWebsiteIntegrationController
             // Staff see the record as staff (D83): the domain's verification token.
             'website' => $this->overview->detail($website, forStaff: true),
             'connection' => app(WebsiteConnectionStatus::class)->of($website),
+            // Its hosting cannot be connected to, and what to send the host (D93).
+            'hosting_trouble' => app(HostingTrouble::class)->of($website),
             'can' => [
                 'manage_integration' => $managesIntegration,
                 // The store's address and domain verification, on this one page.
