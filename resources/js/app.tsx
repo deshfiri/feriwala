@@ -44,7 +44,7 @@ const firstPage = getInitialPageFromDOM<Page>('app');
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
 
 // Asked for a password or passkey, a person's page is kept while they answer,
-// and what they were doing carries on by itself (D90).
+// and what they were doing carries on by itself (D91).
 // Before anything else that listens for Back.
 startConfirmingInPlace([security.url(), supplierSecurity.url()]);
 

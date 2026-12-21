@@ -41,7 +41,7 @@ beforeEach(function () {
     $this->private = sodium_crypto_sign_secretkey($pair);
     config(['store_updates.public_keys' => [base64_encode(sodium_crypto_sign_publickey($pair))]]);
     $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
-    // Their password or passkey, confirmed a moment ago (D90).
+    // Their password or passkey, confirmed a moment ago (D91).
     $this->withSession(['auth.password_confirmed_at' => time()]);
 });
 
