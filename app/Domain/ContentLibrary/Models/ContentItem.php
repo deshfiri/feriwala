@@ -119,6 +119,23 @@ class ContentItem extends Model
         return $query->where('content_items.status', ContentStatus::Published->value);
     }
 
+    /**
+     * Within one moment of publishing: the newer release first, then type by type
+     * with the highest number first. A release of before D92 keeps the order it was
+     * written in, where a text may explain the picture after it.
+     *
+     * @param  Builder<self>  $query
+     */
+    public static function inListOrder(Builder $query): void
+    {
+        $query->orderByDesc('content_release_id')
+            ->orderByRaw('CASE WHEN EXISTS (SELECT 1 FROM content_releases r WHERE r.id = content_items.content_release_id AND r.legacy_id IS NOT NULL) THEN sort_order END')
+            ->orderByRaw('array_position(?::text[], type::text)', ['{'.implode(',', array_column(ContentType::cases(), 'value')).'}'])
+            ->orderByRaw('serial desc nulls last')
+            ->orderBy('sort_order')
+            ->orderBy('id');
+    }
+
     /** Whether there is something to save: a link is only opened. */
     public function isDownloadable(): bool
     {

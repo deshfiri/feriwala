@@ -54,6 +54,7 @@ export default function PartnerCollection({
     initial,
     release,
     onSeen,
+    onArchived,
 }: {
     slug: string;
     total: number;
@@ -62,6 +63,8 @@ export default function PartnerCollection({
     release?: string | null;
     /** Told when something new has been used. */
     onSeen?: () => void;
+    /** Told when a ZIP is being saved: all that is in it has been used. */
+    onArchived?: () => void;
 }) {
     const { t, locale } = useTranslation();
     const { page, group, failed, loadingMore, choose, more, change, reload } =
@@ -73,9 +76,17 @@ export default function PartnerCollection({
     const [chosen, setChosen] = useState<Set<string>>(new Set());
     const [previewing, setPreviewing] = useState<string | null>(null);
     const [, copy] = useClipboard();
-    const zip = useArchive(slug);
-
     const rows = page?.data ?? [];
+    const zip = useArchive(slug, ({ group: only, ids }) => {
+        rows.filter(
+            (row) =>
+                row.is_new &&
+                row.kind !== 'link' &&
+                (ids?.includes(row.id) ?? (only ?? row.group) === row.group),
+        ).forEach((row) => change(row.id, { is_new: false }));
+        onArchived?.();
+    });
+
     const savable = rows.filter((row) => row.kind !== 'link');
     const allChosen =
         savable.length > 0 && savable.every((row) => chosen.has(row.id));
@@ -114,7 +125,7 @@ export default function PartnerCollection({
         try {
             const item = await askServer<ContentPreview>(itemShow.url(row.id));
 
-            if (await copy(item.text ?? item.url ?? '')) {
+            if (await copy(item.text ?? '')) {
                 toast.success(t('content_library.actions.copied'));
             }
 
@@ -309,6 +320,7 @@ export default function PartnerCollection({
                                     row={row}
                                     onSave={() => save(row.id)}
                                     onCopy={() => void copyText(row)}
+                                    onOpen={() => used(row.id)}
                                 />
                             </div>
                         </li>
@@ -346,30 +358,42 @@ function RowAction({
     row,
     onSave,
     onCopy,
+    onOpen,
 }: {
     row: ContentRow;
     onSave: () => void;
     onCopy: () => void;
+    onOpen: () => void;
 }) {
     const { t } = useTranslation();
 
-    if (row.kind === 'text' || row.kind === 'link') {
-        const Icon = row.kind === 'text' ? Copy : ExternalLink;
+    if (row.link !== null) {
+        return (
+            <Button size="sm" variant="outline" asChild>
+                <a
+                    href={row.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={onOpen}
+                >
+                    <ExternalLink aria-hidden="true" />
+                    {t('content_library.actions.open')}
+                </a>
+            </Button>
+        );
+    }
 
+    if (row.kind === 'text') {
         return (
             <Button size="sm" variant="outline" onClick={onCopy}>
-                <Icon aria-hidden="true" />
-                {t(
-                    row.kind === 'text'
-                        ? 'content_library.actions.copy'
-                        : 'content_library.actions.copy_link',
-                )}
+                <Copy aria-hidden="true" />
+                {t('content_library.actions.copy')}
             </Button>
         );
     }
 
     return (
-        <Button size="sm" onClick={onSave}>
+        <Button size="sm" variant="outline" onClick={onSave}>
             <Download aria-hidden="true" />
             {t('content_library.actions.download')}
         </Button>
@@ -377,7 +401,10 @@ function RowAction({
 }
 
 /** A ZIP asked for: followed until it is ready, then saved without being asked again. */
-function useArchive(slug: string) {
+function useArchive(
+    slug: string,
+    onSaving: (what: { group?: string; ids?: string[] }) => void,
+) {
     const { t } = useTranslation();
     const [state, setState] = useState<ContentArchive | null>(null);
     const [asking, setAsking] = useState(false);
@@ -390,6 +417,7 @@ function useArchive(slug: string) {
 
         if (next.status === 'ready') {
             startDownload(archiveDownload.url(next.id));
+            onSaving(last.current);
         }
     };
     const taking = useRef(take);

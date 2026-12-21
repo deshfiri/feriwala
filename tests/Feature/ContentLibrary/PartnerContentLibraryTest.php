@@ -114,7 +114,7 @@ it('opens a product in place: the newest content first, a page at a time, no ori
     $this->actingAs($this->account->owner);
 
     $first = $this->getJson(route('content-library.products.items', $this->pants->slug))->assertOk()
-        ->assertJsonCount(20, 'data')->assertJsonPath('data.0.name', 'Product Poster 01')->assertJsonPath('total', 23)->assertJsonPath('next', 2)->json('data.0');
+        ->assertJsonCount(20, 'data')->assertJsonPath('data.0.name', 'Product Poster 01')->assertJsonPath('data.1.name', 'Product Video 22')->assertJsonPath('total', 23)->assertJsonPath('next', 2)->json('data.0');
 
     expect($first)->not->toHaveKey('url');
 

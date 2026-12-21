@@ -127,7 +127,7 @@ class AdminContentLibrary
             ->whereIn('id', $matching()->select('id'))
             ->with(['file', 'thumbnail', 'release'])
             ->orderByRaw('published_at desc nulls first')
-            ->orderByDesc('content_release_id')->orderBy('sort_order')->orderBy('id')
+            ->tap(ContentItem::inListOrder(...))
             ->offset(($page - 1) * self::ITEMS_PER_PAGE)
             ->limit(self::ITEMS_PER_PAGE)
             ->get();

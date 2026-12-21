@@ -122,7 +122,7 @@ export function GroupTabs({
     const there = CONTENT_GROUPS.filter((one) => (counts[one] ?? 0) > 0);
 
     return (
-        <div className="flex min-w-0 scrollbar-none gap-1 overflow-x-auto p-0.5">
+        <div className="flex min-w-0 flex-1 basis-60 scrollbar-none gap-1 overflow-x-auto p-0.5">
             {['', ...there].map((one) => (
                 <button
                     key={one}

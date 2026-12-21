@@ -74,6 +74,13 @@ export default function ContentLibraryIndex({
         query.search !== '' ||
         ['group', 'from', 'to', 'new'].some((key) => query.getFilter(key));
 
+    /** The server counts a ZIP's items as it is saved, a moment from now. */
+    const countAgain = () =>
+        window.setTimeout(
+            () => router.reload({ only: ['products', 'new_count'] }),
+            1500,
+        );
+
     const markAllRead = async () => {
         try {
             const { message } = await askServer<{ message: string }>(
@@ -183,6 +190,7 @@ export default function ContentLibraryIndex({
                                                 total={totalOf(product.counts)}
                                                 initial={opened[product.slug]}
                                                 release={release}
+                                                onArchived={countAgain}
                                                 onSeen={() =>
                                                     setUsed((now) => ({
                                                         ...now,

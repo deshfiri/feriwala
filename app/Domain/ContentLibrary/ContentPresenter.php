@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  *
  * Everything is data, never markup: text is shown as text, and only http(s)
  * links are ever stored. A list row carries a small picture and no address of
- * the original; that is only in {@see preview()}, for the one item opened.
+ * a file; that is only in {@see preview()}, for the one item opened.
  */
 class ContentPresenter
 {
@@ -45,6 +45,7 @@ class ContentPresenter
             'format' => $item->file === null ? null : strtoupper(ContentFileNames::extension($item)),
             'size' => $item->file?->size_bytes,
             'thumbnail' => $item->thumbnail === null ? null : $this->storage->url($item->thumbnail),
+            'link' => $item->url,
             'published_at' => $item->published_at?->toIso8601String(),
             'is_new' => $isNew,
         ];
