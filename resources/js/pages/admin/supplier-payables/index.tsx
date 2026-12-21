@@ -30,7 +30,6 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/SupplierPayableController';
 import { index, show } from '@/routes/admin/supplier-payables';
-import { confirm as confirmPassword } from '@/routes/password';
 import type { Column, Paginator } from '@/types';
 
 const ALL = 'all';
@@ -58,19 +57,15 @@ export default function AdminSupplierPayablesIndex({
     payables,
     statuses,
     can,
-    password_confirmed: passwordConfirmed,
 }: {
     payables: Paginator<Row>;
     statuses: { value: string; label: string }[];
     can: { settle: boolean };
-    password_confirmed: boolean;
 }) {
     const { t, locale } = useTranslation();
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
     const [selected, setSelected] = useState<Set<string | number>>(new Set());
     const [confirming, setConfirming] = useState(false);
-
-    const offersBulk = can.settle && passwordConfirmed;
 
     const columns: Column<Row>[] = [
         {
@@ -138,21 +133,6 @@ export default function AdminSupplierPayablesIndex({
                     description={t('supplier.admin.payables.description')}
                 />
 
-                {can.settle && !passwordConfirmed && (
-                    <div className="border-border bg-muted/30 flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
-                        <span>
-                            {t(
-                                'supplier.admin.payables.confirm_password_first',
-                            )}
-                        </span>
-                        <Button size="sm" variant="outline" asChild>
-                            <Link href={confirmPassword()}>
-                                {t('supplier.admin.payables.confirm_password')}
-                            </Link>
-                        </Button>
-                    </div>
-                )}
-
                 <DataTable
                     columns={columns}
                     paginator={payables}
@@ -163,12 +143,12 @@ export default function AdminSupplierPayablesIndex({
                     )}
                     onlyReload={RELOAD_PROPS}
                     selection={
-                        offersBulk
+                        can.settle
                             ? { selected, onChange: setSelected }
                             : undefined
                     }
                     bulkActions={
-                        offersBulk
+                        can.settle
                             ? (rows) => (
                                   <Button
                                       size="sm"

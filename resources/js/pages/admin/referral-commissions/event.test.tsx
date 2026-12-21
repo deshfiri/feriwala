@@ -148,14 +148,7 @@ describe('a qualifying event', () => {
         ).not.toBeInTheDocument();
 
         unmount();
-        render(
-            <ReferralEvent
-                event={event}
-                can_reverse
-                password_confirmed
-                causes={causes}
-            />,
-        );
+        render(<ReferralEvent event={event} can_reverse causes={causes} />);
 
         expect(
             screen.getAllByRole('button', {
@@ -165,25 +158,5 @@ describe('a qualifying event', () => {
         expect(
             screen.getByRole('button', { name: 'referral.event.reverse_all' }),
         ).toBeInTheDocument();
-    });
-
-    it('asks for the password first, instead of the forms, until it is confirmed', () => {
-        render(
-            <ReferralEvent
-                event={event}
-                can_reverse
-                password_confirmed={false}
-                causes={causes}
-            />,
-        );
-
-        expect(
-            screen.getByRole('link', { name: 'referral.event.confirm' }),
-        ).toBeInTheDocument();
-        expect(
-            screen.queryByRole('button', {
-                name: 'referral.event.reverse_one',
-            }),
-        ).not.toBeInTheDocument();
     });
 });

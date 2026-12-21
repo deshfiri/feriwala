@@ -14,7 +14,6 @@ import {
     Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'sonner';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -45,16 +44,7 @@ import {
     withdraw,
 } from '@/routes/admin/store-updates';
 import type { Column, Paginator } from '@/types';
-import CodeButton from './code-button';
-
-/** A refusal said out loud: a button that seems to do nothing is worse. */
-const sayRefusal = (errors: Record<string, string>) => {
-    const message = Object.values(errors)[0];
-
-    if (message) {
-        toast.error(message);
-    }
-};
+import LiveButton, { sayRefusal } from './live-button';
 
 type Release = {
     id: string;
@@ -300,7 +290,7 @@ function NewestVersion({
 
     const isReleased = newest.status === 'released';
     const pushBehind = canManage && newest.behind > 0 && (
-        <CodeButton
+        <LiveButton
             variant="outline"
             url={push.url(newest.id)}
             body={{ scope: 'behind' }}
@@ -310,7 +300,7 @@ function NewestVersion({
             data-test="push-behind"
         >
             {t('store_updates.push_behind_button')}
-        </CodeButton>
+        </LiveButton>
     );
 
     return (
@@ -380,7 +370,7 @@ function NewestVersion({
                                 </p>
                             )}
                             {canManage && (
-                                <CodeButton
+                                <LiveButton
                                     url={releaseRoute.url(newest.id)}
                                     what={t('store_updates.confirm_release', {
                                         version: newest.version,
@@ -389,7 +379,7 @@ function NewestVersion({
                                     data-test="release"
                                 >
                                     {t('store_updates.release_button')}
-                                </CodeButton>
+                                </LiveButton>
                             )}
                         </li>
                     </ol>
@@ -653,7 +643,7 @@ function Sending({
                     rollout.status !== 'going_back' && (
                         <div className="flex flex-wrap gap-2">
                             {['paused', 'stopped'].includes(rollout.status) && (
-                                <CodeButton
+                                <LiveButton
                                     size="sm"
                                     url={changeUrl}
                                     body={{ action: 'resume' }}
@@ -661,7 +651,7 @@ function Sending({
                                 >
                                     <Play aria-hidden="true" />
                                     {t('store_updates.resume')}
-                                </CodeButton>
+                                </LiveButton>
                             )}
                             {['running', 'testing'].includes(
                                 rollout.status,
@@ -711,7 +701,7 @@ function Sending({
                                 </ConfirmButton>
                             )}
                             {tally.updated > 0 && (
-                                <CodeButton
+                                <LiveButton
                                     size="sm"
                                     variant="outline"
                                     url={changeUrl}
@@ -720,7 +710,7 @@ function Sending({
                                 >
                                     <Undo2 aria-hidden="true" />
                                     {t('store_updates.go_back_all')}
-                                </CodeButton>
+                                </LiveButton>
                             )}
                         </div>
                     )}
@@ -769,7 +759,7 @@ function RecentSending({
                     rollout.kind !== 'partner' &&
                     rollout.status === 'done' &&
                     tally.updated > 0 && (
-                        <CodeButton
+                        <LiveButton
                             icon={Undo2}
                             label={t('store_updates.go_back_all')}
                             url={change.url(rollout.id)}
@@ -858,7 +848,7 @@ function Stores({ stores, filters, newest, can }: Props) {
                     row.behind &&
                     !row.update?.is_open &&
                     !row.update?.can_try_again && (
-                        <CodeButton
+                        <LiveButton
                             icon={ArrowUpCircle}
                             label={t('store_updates.update_store')}
                             url={push.url(newest.id)}
@@ -870,7 +860,7 @@ function Stores({ stores, filters, newest, can }: Props) {
                         />
                     )}
                 {row.update?.can_try_again && (
-                    <CodeButton
+                    <LiveButton
                         icon={RotateCw}
                         label={t('store_updates.try_again')}
                         url={store.url(row.update.id)}
@@ -882,7 +872,7 @@ function Stores({ stores, filters, newest, can }: Props) {
                     />
                 )}
                 {row.update?.can_go_back && (
-                    <CodeButton
+                    <LiveButton
                         icon={Undo2}
                         label={t('store_updates.go_back')}
                         url={store.url(row.update.id)}
@@ -933,7 +923,7 @@ function Stores({ stores, filters, newest, can }: Props) {
             bulkActions={() => (
                 <>
                     {newest && (
-                        <CodeButton
+                        <LiveButton
                             size="sm"
                             url={push.url(newest.id)}
                             body={{ scope: 'chosen', websites: chosen() }}
@@ -947,7 +937,7 @@ function Stores({ stores, filters, newest, can }: Props) {
                             {t('store_updates.push_selected', {
                                 version: newest.version,
                             })}
-                        </CodeButton>
+                        </LiveButton>
                     )}
                     <Button
                         size="sm"

@@ -318,29 +318,4 @@ describe('the Order Details editor', () => {
             customer: { mobile: '+8801712345678' },
         });
     });
-
-    it('asks for the password only when a price changes', () => {
-        render(
-            <AmendOrderDialog
-                orderId="01ORDER"
-                revision={revision()}
-                amend={amend()}
-            />,
-        );
-        fireEvent.click(
-            screen.getByRole('button', { name: 'orders.amend.open' }),
-        );
-
-        expect(screen.queryByLabelText('orders.amend.password')).toBeNull();
-
-        fireEvent.click(
-            screen.getByRole('tab', { name: 'orders.amend.tabs.pricing' }),
-        );
-        fireEvent.change(
-            screen.getByLabelText('orders.amend.fields.discount'),
-            { target: { value: '100.00' } },
-        );
-
-        expect(screen.getByLabelText('orders.amend.password')).toBeTruthy();
-    });
 });

@@ -568,26 +568,25 @@ describe('over HTTP', function () {
             ->assertJsonCount(1, 'data');
     });
 
-    it('takes the password in the editor before a price changes', function () {
+    it('changes a price only once it is confirmed who is asking, and then the same request does it', function () {
         $order = amendOrderPlace(2);
+        $url = route('admin.orders.revisions.amend', $order->public_id);
         $payload = [
             'discount' => '100.00',
             'reason' => 'Goodwill discount for the delay.',
             'base_revision' => 0,
             'idempotency_key' => 'http-amend-2',
         ];
+        $screen = ['X-Inertia' => 'true', 'X-Confirm-In-Place' => '1'];
+        $before = $order->refresh()->total->toDecimal();
 
-        $this->actingAs($this->staff)
-            ->post(route('admin.orders.revisions.amend', $order->public_id), $payload)
-            ->assertSessionHasErrors('password');
+        $this->actingAs($this->staff)->post($url, $payload, $screen)->assertStatus(423)->assertHeader('X-Confirm-In-Place', 'user');
+        $this->post($url, $payload)->assertRedirect(route('password.confirm'));
+        expect($order->refresh()->total->toDecimal())->toBe($before);
 
-        $this->actingAs($this->staff)
-            ->post(route('admin.orders.revisions.amend', $order->public_id), [...$payload, 'password' => 'wrong-password'])
-            ->assertSessionHasErrors('password');
-
-        $this->actingAs($this->staff)
-            ->post(route('admin.orders.revisions.amend', $order->public_id), [...$payload, 'password' => 'password'])
-            ->assertSessionHasNoErrors();
+        $this->postJson(route('password.confirm.store'), ['password' => 'wrong-password'])->assertJsonValidationErrors('password');
+        $this->postJson(route('password.confirm.store'), ['password' => 'password'])->assertCreated();
+        $this->post($url, $payload, $screen)->assertSessionHasNoErrors()->assertRedirect();
 
         expect($order->refresh()->total->toDecimal())->toBe('5100.00');
     });

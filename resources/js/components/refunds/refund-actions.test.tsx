@@ -82,7 +82,7 @@ const refund = (over: Partial<RefundDetail> = {}): RefundDetail => ({
 });
 
 const none = { approve: false, reject: false, send: false, record: false };
-const ready = { password_confirmed: true, two_factor: true };
+const ready = { two_factor: true };
 const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('deciding a refund (D75)', () => {
@@ -153,12 +153,12 @@ describe('giving the money back (D75)', () => {
         expect(button('refunds.record.button')).not.toBeNull();
     });
 
-    it('asks for two-factor, then the password, before anything is typed', () => {
+    it('asks for two-factor before anything is typed, and leaves the password to be asked when it is sent', () => {
         const { rerender } = render(
             <GiveBackCard
                 refund={refund()}
                 can={{ ...none, record: true }}
-                security={{ password_confirmed: false, two_factor: false }}
+                security={{ two_factor: false }}
             />,
         );
         expect(
@@ -170,13 +170,10 @@ describe('giving the money back (D75)', () => {
             <GiveBackCard
                 refund={refund()}
                 can={{ ...none, record: true }}
-                security={{ password_confirmed: false, two_factor: true }}
+                security={ready}
             />,
         );
-        expect(
-            screen.getByText('refunds.security.password'),
-        ).toBeInTheDocument();
-        expect(button('refunds.record.button')).toBeNull();
+        expect(button('refunds.record.button')).not.toBeNull();
     });
 
     it('offers nothing while the gateway has it, or to somebody who may not', () => {

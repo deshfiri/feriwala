@@ -346,7 +346,6 @@ describe("the business's Edit order", () => {
             reason: 'Customer asked for two.',
             base_revision: 2,
             lines: [{ id: 'LINE1', quantity: 2, unit_price: '820.00' }],
-            password: null,
         });
         expect(transformed).not.toHaveProperty('delivery');
     });

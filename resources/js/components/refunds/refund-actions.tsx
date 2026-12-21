@@ -22,7 +22,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { confirm as confirmPassword } from '@/routes/password';
 import { edit as securitySettings } from '@/routes/security';
 
 export type RefundAbilities = {
@@ -35,7 +34,6 @@ export type RefundAbilities = {
 };
 
 export type RefundSecurity = {
-    password_confirmed: boolean;
     two_factor: boolean;
 };
 
@@ -260,7 +258,7 @@ export function GiveBackCard({
         return null;
     }
 
-    // Both are asked before anything is typed, so nothing typed is lost.
+    // Asked before anything is typed: turning it on is another page.
     if (!security.two_factor) {
         return wrap(
             <>
@@ -268,19 +266,6 @@ export function GiveBackCard({
                 <Button variant="outline" size="sm" asChild>
                     <Link href={securitySettings()}>
                         {t('refunds.security.two_factor_button')}
-                    </Link>
-                </Button>
-            </>,
-        );
-    }
-
-    if (!security.password_confirmed) {
-        return wrap(
-            <>
-                <p>{t('refunds.security.password')}</p>
-                <Button variant="outline" size="sm" asChild>
-                    <Link href={confirmPassword()}>
-                        {t('refunds.security.password_button')}
                     </Link>
                 </Button>
             </>,

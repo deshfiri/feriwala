@@ -1433,7 +1433,6 @@ return [
         ],
         'reason' => 'Reason for the change',
         'internal_note' => 'Internal staff note (optional)',
-        'password' => 'Your password',
         'save' => 'Save changes',
         'saving' => 'Saving…',
         'cancel' => 'Cancel',
