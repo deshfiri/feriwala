@@ -86,7 +86,7 @@ class ProductSearch
 
     /**
      * Two words that are one together are that one: "hat ghori" by staff's words,
-     * "T shirt" by a product's. A letter left over says nothing.
+     * "T shirt" and "750 ml" by a product's. A letter left over says nothing.
      *
      * @param  list<string>  $words
      * @param  list<list<array{string, string, string}>>  $groups
@@ -106,7 +106,9 @@ class ProductSearch
             if (isset($words[$at + 1])) {
                 $both = SearchText::latin($word.$words[$at + 1]);
 
-                if (isset($kept[$both]) || (($letter || mb_strlen($words[$at + 1]) === 1) && isset($written[$both]))) {
+                $size = ctype_digit($word) && mb_strlen($words[$at + 1]) <= 3;
+
+                if (isset($kept[$both]) || (($letter || $size || mb_strlen($words[$at + 1]) === 1) && isset($written[$both]))) {
                     $said[] = $word.$words[++$at];
 
                     continue;

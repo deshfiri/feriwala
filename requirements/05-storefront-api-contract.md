@@ -435,7 +435,7 @@ sort or status, a malformed amount, or `price_min` above `price_max` is `422 val
 variations' BPCs and values, brand, category and keywords, in any order and any case: the word itself or
 its start, a word staff keep as meaning the same (`juta`, `জুতা` and `shoe`), a part of a longer word, and,
 when there is none of those, one that sounds alike or is a letter or two away. The products with the most
-of the words are the answer, as long as that is at least half of them. The website's own promotion title is
+of the words are the answer, as long as that is more than half of them. The website's own promotion title is
 still matched as written. With no `sort` the best matches come first (`relevance`); a cursor given before
 this goes on in the order it began in, and `relevance` without a `q` is id order. Nothing in the answer's
 shape changed.
