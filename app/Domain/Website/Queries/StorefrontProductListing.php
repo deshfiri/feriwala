@@ -3,6 +3,7 @@
 namespace App\Domain\Website\Queries;
 
 use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Website\Actions\RefreshWebsiteBestSellers;
 use App\Domain\Website\Models\Website;
@@ -23,8 +24,8 @@ use InvalidArgumentException;
  * **Everything starts from {@see StorefrontSelections}**, so every filter
  * narrows what this website already has on sale and nothing can widen it: no
  * filter reaches another website's selections or a product the owner may not
- * sell. Search is `ILIKE` with the pattern characters escaped, as a bound
- * parameter (H7).
+ * sell. What was typed goes through {@see ProductSearch} (D97), beside the shop's
+ * own promotion title, which is matched as written.
  *
  * Prices are the selling price at one instant, by the same rule as
  * {@see WebsiteProduct::sellingPrice()} — what the payload shows and what an
@@ -50,7 +51,10 @@ class StorefrontProductListing
      * The sorts a storefront may ask for. `best_selling` reads the 30-day
      * summary {@see RefreshWebsiteBestSellers} keeps (C3).
      */
-    public const SORTS = ['featured', 'newest', 'price_asc', 'price_desc', 'name', 'best_selling'];
+    public const SORTS = ['featured', 'newest', 'price_asc', 'price_desc', 'name', 'best_selling', self::RELEVANCE];
+
+    /** The best matches first: how a search is ordered unless it asks for something else (D97). */
+    public const RELEVANCE = 'relevance';
 
     /** Most attribute filters in one request. */
     public const MAX_ATTRIBUTE_FILTERS = 5;
@@ -65,6 +69,7 @@ class StorefrontProductListing
     public function __construct(
         protected StorefrontSelections $selections,
         protected PartnerStockAvailability $stock,
+        protected ProductSearch $search,
     ) {}
 
     /**
@@ -87,18 +92,10 @@ class StorefrontProductListing
 
         if (isset($filters['q'])) {
             $pattern = '%'.addcslashes($filters['q'], '%_\\').'%';
+            $found = $this->search->for($filters['q'])->found($query, 'website_products.product_id');
 
             $query->where(fn (Builder $inner) => $inner
-                ->whereIn('website_products.product_id', fn (QueryBuilder $products) => $products
-                    ->select('products.id')
-                    ->from('products')
-                    ->where('products.name', 'ilike', $pattern)
-                    ->orWhere('products.sku', 'ilike', $pattern)
-                    ->orWhereIn('products.id', fn (QueryBuilder $variants) => $variants
-                        ->select('product_variants.product_id')
-                        ->from('product_variants')
-                        ->where('product_variants.is_active', true)
-                        ->where('product_variants.sku', 'ilike', $pattern)))
+                ->when($found !== null, fn (Builder $products) => $products->whereIn('website_products.product_id', $found))
                 ->orWhere('website_products.promo_title', 'ilike', $pattern));
         }
 
@@ -171,7 +168,7 @@ class StorefrontProductListing
      * @param  Builder<WebsiteProduct>  $filtered
      * @return Builder<WebsiteProduct>
      */
-    public function sorted(Builder $filtered, string $sort, CarbonImmutable $at): Builder
+    public function sorted(Builder $filtered, string $sort, CarbonImmutable $at, string $typed = ''): Builder
     {
         [$price, $bindings] = WebsiteProduct::effectivePriceSql($at);
 
@@ -191,6 +188,11 @@ class StorefrontProductListing
                 ->selectRaw('COALESCE(best_seller.order_count, 0) as sold_orders');
         }
 
+        if ($sort === self::RELEVANCE) {
+            $this->search->for($typed)->score($inner, 'website_products.product_id')
+                ->selectRaw('COALESCE(search_score.search_points, 0) as search_points');
+        }
+
         $outer = WebsiteProduct::query()->fromSub($inner, 'website_products');
 
         match ($sort) {
@@ -200,6 +202,7 @@ class StorefrontProductListing
             'price_desc' => $outer->orderByDesc('effective_price'),
             'name' => $outer->orderBy('product_name'),
             'best_selling' => $outer->orderByDesc('sold_units')->orderByDesc('sold_orders'),
+            self::RELEVANCE => $outer->orderByDesc('search_points'),
             default => throw new InvalidArgumentException("Unknown storefront sort [{$sort}]."),
         };
 
