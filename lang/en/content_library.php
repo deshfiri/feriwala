@@ -103,6 +103,8 @@ return [
         'videos' => 'Videos',
         'posters' => 'Posters',
         'images' => 'Images',
+        'text' => 'Text',
+        'links' => 'Links',
         'other' => 'Other',
         'total' => 'Total',
         'latest' => 'Latest release',
