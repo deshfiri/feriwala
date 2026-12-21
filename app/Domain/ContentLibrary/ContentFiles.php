@@ -21,11 +21,29 @@ class ContentFiles
 
     public const ARCHIVE_PURPOSE = 'content-library-zip';
 
-    /** @var list<string> */
-    public const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
+    /**
+     * What cameras, phones and design programs make, whether or not every browser
+     * can show it: one it cannot is still saved and downloaded as it was sent.
+     *
+     * @var list<string>
+     */
+    public const IMAGE_TYPES = [
+        'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif',
+        'image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence', 'image/bmp', 'image/x-ms-bmp', 'image/tiff',
+    ];
 
     /** @var list<string> */
-    public const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'];
+    public const VIDEO_TYPES = [
+        'video/mp4', 'video/webm', 'video/ogg', 'video/quicktime',
+        'video/x-m4v', 'video/x-matroska', 'video/matroska', 'video/x-msvideo', 'video/vnd.avi', 'video/x-ms-asf', 'video/x-ms-wmv', 'video/3gpp', 'video/3gpp2', 'video/mpeg',
+    ];
+
+    /**
+     * The ending of a kind whose usual one says something else to people.
+     *
+     * @var array<string, string>
+     */
+    public const EXTENSIONS = ['video/matroska' => 'mkv', 'video/vnd.avi' => 'avi', 'video/x-ms-asf' => 'wmv', 'video/mpeg' => 'mpg', 'image/heic-sequence' => 'heic', 'image/heif-sequence' => 'heif', 'image/x-ms-bmp' => 'bmp'];
 
     /** @var list<string> */
     public const DOCUMENT_TYPES = [

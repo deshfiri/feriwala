@@ -51,6 +51,8 @@ export type ContentPreview = {
     url: string | null;
     embed_url: string | null;
     text: string | null;
+    /** Given by staff if they wanted to, for the partner to use. */
+    title: string | null;
     description: string | null;
     filename: string | null;
 };

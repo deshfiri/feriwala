@@ -33,6 +33,10 @@ import type { ContentPreview as Preview } from '@/types/content-library';
 const SPEEDS = [0.5, 1, 1.25, 1.5, 2];
 const ZOOMS = [1, 1.5, 2, 3];
 
+/** The title and description staff gave it, as a Partner copies them. */
+const about = (item: Preview) =>
+    [item.title, item.description].filter(Boolean).join('\n\n');
+
 /** How far a finger goes before it means the next one. */
 const SWIPE = 60;
 
@@ -228,10 +232,20 @@ export default function ContentPreviewDialog({
                 </div>
 
                 <footer className="flex flex-wrap items-center gap-2 border-t px-4 py-3">
-                    {item?.description && (
-                        <p className="text-muted-foreground w-full text-sm">
-                            {item.description}
-                        </p>
+                    {item !== null && about(item) !== '' && (
+                        <div
+                            tabIndex={0}
+                            className="max-h-36 w-full space-y-1 overflow-y-auto text-sm break-words outline-none"
+                        >
+                            {item.title && (
+                                <p className="font-medium">{item.title}</p>
+                            )}
+                            {item.description && (
+                                <p className="text-muted-foreground whitespace-pre-line">
+                                    {item.description}
+                                </p>
+                            )}
+                        </div>
                     )}
                     {item?.kind === 'image' && (
                         <>
@@ -301,7 +315,22 @@ export default function ContentPreviewDialog({
                     )}
 
                     {item !== null && open !== null && (
-                        <div className="ml-auto flex gap-2">
+                        <div className="ml-auto flex flex-wrap justify-end gap-2">
+                            {about(item) !== '' && (
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() =>
+                                        void say(
+                                            about(item),
+                                            t('content_library.actions.copied'),
+                                        )
+                                    }
+                                >
+                                    <Copy aria-hidden="true" />
+                                    {t('content_library.actions.copy_about')}
+                                </Button>
+                            )}
                             {item.kind === 'text' && item.text !== null && (
                                 <Button
                                     size="sm"
@@ -376,8 +405,10 @@ export default function ContentPreviewDialog({
 
 function Body({ item, zoom }: { item: Preview; zoom: number }) {
     const { t } = useTranslation();
+    // Some kinds are for programs, not browsers: said so, and still saved.
+    const [unseen, setUnseen] = useState<string | null>(null);
 
-    if (item.kind === 'video' && item.url !== null) {
+    if (item.kind === 'video' && item.url !== null && unseen !== item.id) {
         return (
             <video
                 key={item.id}
@@ -386,18 +417,20 @@ function Body({ item, zoom }: { item: Preview; zoom: number }) {
                 autoPlay
                 playsInline
                 controlsList="nodownload"
+                onError={() => setUnseen(item.id)}
                 className="max-h-[68dvh] w-full bg-black"
             />
         );
     }
 
-    if (item.kind === 'image' && item.url !== null) {
+    if (item.kind === 'image' && item.url !== null && unseen !== item.id) {
         return (
             <div className="h-[68dvh] w-full overflow-auto overscroll-contain">
                 <img
                     key={item.id}
                     src={item.url}
-                    alt={item.description ?? item.name}
+                    alt={item.title ?? item.name}
+                    onError={() => setUnseen(item.id)}
                     className="object-contain"
                     style={{
                         width: `${zoom * 100}%`,

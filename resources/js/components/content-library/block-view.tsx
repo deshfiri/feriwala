@@ -36,7 +36,7 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                     className="max-h-[28rem] max-w-full rounded-md border object-contain"
                                 />
                                 {block.caption && (
-                                    <figcaption className="text-muted-foreground text-xs">
+                                    <figcaption className="text-muted-foreground text-xs whitespace-pre-line">
                                         {block.caption}
                                     </figcaption>
                                 )}
@@ -80,7 +80,7 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                     </a>
                                 )}
                                 {block.caption && (
-                                    <figcaption className="text-muted-foreground text-xs">
+                                    <figcaption className="text-muted-foreground text-xs whitespace-pre-line">
                                         {block.caption}
                                     </figcaption>
                                 )}
@@ -105,7 +105,7 @@ export default function BlockView({ blocks }: { blocks: PresentedBlock[] }) {
                                         {block.label}
                                     </span>
                                     {block.description && (
-                                        <span className="text-muted-foreground block text-xs">
+                                        <span className="text-muted-foreground block text-xs whitespace-pre-line">
                                             {block.description}
                                         </span>
                                     )}

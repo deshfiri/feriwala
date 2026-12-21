@@ -123,11 +123,12 @@ class LargeUploads
      * and given a place of its own.
      *
      * @param  list<string>  $allowedMimeTypes
+     * @param  array<string, string>  $extensionsByMime  the ending of a kind, where the usual one will not do
      *
      * @throws DirectUploadRefused
      * @throws UnacceptableFile
      */
-    public function finish(string $sealed, string $session, string $purpose, array $allowedMimeTypes, int $maxBytes, ?int $createdBy): StoredFile
+    public function finish(string $sealed, string $session, string $purpose, array $allowedMimeTypes, int $maxBytes, ?int $createdBy, array $extensionsByMime = []): StoredFile
     {
         $ticket = $this->open($sealed, $session);
         $parts = $this->arrived($ticket);
@@ -151,7 +152,7 @@ class LargeUploads
                 throw UnacceptableFile::mimeNotAccepted($mime);
             }
 
-            $path = sprintf('%s/%s.%s', $purpose, bin2hex(random_bytes(16)), MimeTypes::getDefault()->getExtensions($mime)[0] ?? 'bin');
+            $path = sprintf('%s/%s.%s', $purpose, bin2hex(random_bytes(16)), $extensionsByMime[$mime] ?? MimeTypes::getDefault()->getExtensions($mime)[0] ?? 'bin');
 
             if (! $this->manager->copyVersion($credentials, $ticket['key'], $version, $path, $mime)) {
                 throw new DirectUploadRefused;

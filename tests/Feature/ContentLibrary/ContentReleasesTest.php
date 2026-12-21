@@ -302,6 +302,20 @@ describe('changing what is out', function () {
         expect($item->refresh()->status)->toBe(ContentStatus::Published)->and($item->serial)->toBe(1);
     });
 
+    it('counts a link to a video with the videos, and gives it and a file a title and a description', function () {
+        $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([
+            ['type' => 'product_video', 'url' => 'https://youtu.be/abcdefghijk', 'label' => 'Sew at home', 'description' => 'Small and strong.'],
+            contentFileItem('product_image', 'image/png'),
+        ]))->assertSessionHasNoErrors();
+
+        [$video, $picture] = ContentItem::query()->orderBy('sort_order')->get();
+        expect($video->name())->toBe('Product Video 01')->and($video->type->group()->value)->toBe('videos')
+            ->and($video->label)->toBe('Sew at home')->and($video->description)->toBe('Small and strong.');
+
+        $this->patchJson(route('admin.content-library.items.update', $picture->public_id), ['label' => 'Front view', 'description' => 'On a table.'])->assertOk();
+        expect($picture->refresh()->label)->toBe('Front view')->and($picture->description)->toBe('On a table.')->and($picture->stored_file_id)->not->toBeNull();
+    });
+
     it('rewrites a text and refuses to empty it', function () {
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([['type' => 'ad_copy', 'body' => 'Old']]));
         $item = ContentItem::query()->sole();
@@ -341,6 +355,24 @@ describe('uploads', function () {
         $this->postJson(route('admin.content-library.uploads.store'), ['file' => $again, 'product' => $this->product->public_id])
             ->assertCreated()->assertJsonPath('same_as', 'Product Image 01');
     });
+
+    it('takes what phones and cameras make, kept under the ending people know', function (string $bytes, string $name, string $mime, string $ending) {
+        // A real one: a fake says what its name says.
+        $path = (string) tempnam(sys_get_temp_dir(), 'content-kind-');
+        file_put_contents($path, $bytes);
+        $file = new UploadedFile($path, $name, null, null, true);
+
+        $id = $this->actingAs($this->staff)->post(route('admin.content-library.uploads.store'), ['file' => $file], ['Accept' => 'application/json'])
+            ->assertCreated()->assertJsonPath('mime', $mime)->json('id');
+
+        expect(pathinfo(StoredFile::query()->where('public_id', $id)->sole()->path, PATHINFO_EXTENSION))->toBe($ending);
+    })->with([
+        'an iPhone picture' => [fn () => "\0\0\0\x18ftypheic\0\0\0\0mif1heic", 'IMG_1.HEIC', 'image/heic', 'heic'],
+        'an Apple video' => [fn () => "\0\0\0\x18ftypM4V \0\0\0\0M4V isom", 'clip.m4v', 'video/x-m4v', 'm4v'],
+        'an MKV' => [fn () => (string) hex2bin('1a45dfa3a3428681014286810142f7810142f2810442f381084282886d6174726f736b61'), 'clip.mkv', 'video/x-matroska', 'mkv'],
+        'an AVI' => [fn () => "RIFF\0\0\0\0AVI LIST", 'clip.avi', 'video/x-msvideo', 'avi'],
+        'a Windows video' => [fn () => hex2bin('3026b2758e66cf11a6d900aa0062ce6c').str_repeat("\0", 60), 'clip.wmv', 'video/x-ms-asf', 'wmv'],
+    ]);
 
     it('clears away uploads nobody published, and never one that is used', function () {
         $used = contentFileItem();

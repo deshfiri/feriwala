@@ -61,9 +61,9 @@ enum ContentType: string
         return [self::AdCopy, self::ProductDescription, self::Caption, self::GeneralText];
     }
 
-    /** @return list<self> */
+    /** @return list<self> most videos are a link to one, and are counted with the videos */
     public static function forLink(): array
     {
-        return [self::ExternalLink];
+        return [self::ExternalLink, self::ProductVideo, self::PromotionalVideo];
     }
 }

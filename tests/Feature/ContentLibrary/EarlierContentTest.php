@@ -70,10 +70,10 @@ it('copies mixed blocks in their order for each product, once, and leaves the ea
 
     expect($release->legacy_title)->toBe('Care guide')
         ->and($release->published_at->eq($care->published_at))->toBeTrue()
-        ->and($release->items->map->name()->all())->toBe(['Text 01', 'Product Image 01', 'Product Video 01', 'External Link 01', 'External Link 02'])
+        ->and($release->items->map->name()->all())->toBe(['Text 01', 'Product Image 01', 'Product Video 01', 'Product Video 02', 'External Link 01'])
         ->and($release->items[1]->review_reason)->toBe(ContentItem::REVIEW_POSTER_OR_IMAGE)
         // What went out later has the later number.
-        ->and(ContentRelease::query()->where('legacy_id', $later->id)->sole()->items->sole()->name())->toBe('Product Video 02')
+        ->and(ContentRelease::query()->where('legacy_id', $later->id)->sole()->items->sole()->name())->toBe('Product Video 03')
         ->and(StoredFile::query()->count())->toBe($files)
         ->and(DB::table('content_library_items')->orderBy('id')->get())->toEqual($before);
 

@@ -6,7 +6,7 @@
 return [
     // The largest single file, in MB. Files over `parts.from_megabytes` go to
     // Cloudflare R2 in parts; an object copied inside R2 may be at most 5 GB.
-    'max_file_megabytes' => min(5120, max(1, (int) env('CONTENT_LIBRARY_MAX_FILE_MB', 1024))),
+    'max_file_megabytes' => min(5120, max(1, (int) env('CONTENT_LIBRARY_MAX_FILE_MB', 5120))),
 
     'parts' => [
         // From this size a file is sent in parts, each tried again on its own.

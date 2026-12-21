@@ -251,7 +251,7 @@ class ImportEarlierContent
 
         if (filled($block['url'] ?? null)) {
             return [
-                'type' => ContentType::ExternalLink,
+                'type' => ($block['type'] ?? null) === 'video' ? ContentType::ProductVideo : ContentType::ExternalLink,
                 'url' => (string) $block['url'],
                 'label' => $block['label'] ?? null,
                 'description' => $block['description'] ?? $block['caption'] ?? null,

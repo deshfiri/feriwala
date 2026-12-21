@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
-import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,9 +15,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { isAddress } from '@/hooks/use-content-uploads';
 import { useTranslation } from '@/hooks/use-translation';
 
-/** A text or a link as it is written: what the server is sent of it. */
+/** A text, a link, or the title and description of a file, as they are written. */
 export type Written = {
-    kind: 'text' | 'link';
+    kind: 'text' | 'link' | 'file';
     type: string;
     body: string;
     url: string;
@@ -26,31 +25,18 @@ export type Written = {
     description: string;
 };
 
-export const nothingWritten = (
-    kind: Written['kind'],
-    type: string,
-): Written => ({ kind, type, body: '', url: '', label: '', description: '' });
-
 /**
- * A text or a link, written in a small window. Text is plain: what is typed is
+ * A text, a link, or what is said of a file, changed in a small window. Text is plain: what is typed is
  * what Partners copy, line for line.
  */
 export default function WrittenDialog({
     value,
-    types,
-    editing,
-    nameOf,
     busy = false,
     onSave,
     onClose,
 }: {
     /** What to start from; null while closed. */
     value: Written | null;
-    /** The types it may be; none to leave the type as it is. */
-    types: string[];
-    editing: boolean;
-    /** What it will be called, for its type. */
-    nameOf?: (type: string) => string;
     busy?: boolean;
     onSave: (written: Written) => void;
     onClose: () => void;
@@ -71,9 +57,10 @@ export default function WrittenDialog({
     }
 
     const isText = draft.kind === 'text';
-    const good = isText ? draft.body.trim() !== '' : isAddress(draft.url);
+    const good = isText
+        ? draft.body.trim() !== ''
+        : draft.kind === 'file' || isAddress(draft.url);
     const set = (values: Partial<Written>) => setDraft({ ...draft, ...values });
-    const name = nameOf?.(draft.type) ?? '';
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -84,10 +71,7 @@ export default function WrittenDialog({
         }
     };
 
-    const verb = editing ? 'edit' : 'add';
-    const title = editing
-        ? t(`content_library.form.${draft.kind}_edit`)
-        : t(`content_library.form.${verb}_${draft.kind}`);
+    const title = t(`content_library.form.${draft.kind}_edit`);
 
     return (
         <Dialog
@@ -99,25 +83,6 @@ export default function WrittenDialog({
                     <DialogHeader>
                         <DialogTitle>{title}</DialogTitle>
                     </DialogHeader>
-                    {types.length > 1 && (
-                        <FormField label={t('content_library.form.text_type')}>
-                            {(field) => (
-                                <NativeSelect
-                                    {...field}
-                                    value={draft.type}
-                                    onChange={(event) =>
-                                        set({ type: event.target.value })
-                                    }
-                                >
-                                    {types.map((type) => (
-                                        <option key={type} value={type}>
-                                            {t(`content_library.types.${type}`)}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            )}
-                        </FormField>
-                    )}
                     {isText ? (
                         <FormField
                             label={t('content_library.form.text')}
@@ -144,38 +109,32 @@ export default function WrittenDialog({
                         </FormField>
                     ) : (
                         <>
+                            {draft.kind === 'link' && (
+                                <FormField
+                                    label={t('content_library.form.link_url')}
+                                    error={
+                                        tried && !good
+                                            ? t('content_library.form.link_bad')
+                                            : undefined
+                                    }
+                                    required
+                                >
+                                    {(field) => (
+                                        <Input
+                                            {...field}
+                                            type="url"
+                                            inputMode="url"
+                                            value={draft.url}
+                                            onChange={(event) =>
+                                                set({ url: event.target.value })
+                                            }
+                                            placeholder="https://"
+                                        />
+                                    )}
+                                </FormField>
+                            )}
                             <FormField
-                                label={t('content_library.form.link_url')}
-                                error={
-                                    tried && !good
-                                        ? t('content_library.form.link_bad')
-                                        : undefined
-                                }
-                                required
-                            >
-                                {(field) => (
-                                    <Input
-                                        {...field}
-                                        type="url"
-                                        inputMode="url"
-                                        value={draft.url}
-                                        onChange={(event) =>
-                                            set({ url: event.target.value })
-                                        }
-                                        placeholder="https://"
-                                    />
-                                )}
-                            </FormField>
-                            <FormField
-                                label={t('content_library.form.link_label')}
-                                hint={
-                                    name === ''
-                                        ? undefined
-                                        : t(
-                                              'content_library.form.link_label_hint',
-                                              { name },
-                                          )
-                                }
+                                label={t('content_library.form.item_title')}
                             >
                                 {(field) => (
                                     <Input
@@ -190,13 +149,14 @@ export default function WrittenDialog({
                             </FormField>
                             <FormField
                                 label={t(
-                                    'content_library.form.link_description',
+                                    'content_library.form.item_description',
                                 )}
                             >
                                 {(field) => (
-                                    <Input
+                                    <Textarea
+                                        rows={5}
                                         {...field}
-                                        maxLength={2000}
+                                        maxLength={5000}
                                         value={draft.description}
                                         onChange={(event) =>
                                             set({
@@ -218,11 +178,7 @@ export default function WrittenDialog({
                         </Button>
                         <Button type="submit" disabled={busy}>
                             {busy && <Spinner />}
-                            {t(
-                                editing
-                                    ? 'content_library.form.save'
-                                    : 'content_library.form.add',
-                            )}
+                            {t('content_library.form.save')}
                         </Button>
                     </DialogFooter>
                 </form>
