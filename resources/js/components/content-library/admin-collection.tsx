@@ -16,12 +16,14 @@ import {
     RowsFailed,
     RowsLoading,
 } from '@/components/content-library/collection-parts';
+import {
+    ContentItemRow,
+    ContentItemsBar,
+} from '@/components/content-library/content-item-row';
 import ContentPreviewDialog from '@/components/content-library/content-preview';
-import ContentThumb from '@/components/content-library/content-thumb';
 import NativeSelect from '@/components/forms/native-select';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -32,13 +34,7 @@ import {
 import { useConfirm } from '@/hooks/use-confirm';
 import { forgetContentPages, useContentPage } from '@/hooks/use-content-page';
 import { useTranslation } from '@/hooks/use-translation';
-import {
-    askServer,
-    dateLabel,
-    formatBytes,
-    Refused,
-    startDownload,
-} from '@/lib/content-library';
+import { askServer, Refused, startDownload } from '@/lib/content-library';
 import type { StatusTone } from '@/lib/status';
 import { edit } from '@/routes/admin/content-library';
 import {
@@ -88,7 +84,7 @@ export default function AdminCollection({
     /** Told after anything was changed: the row's own counts are old. */
     onChanged: () => void;
 }) {
-    const { t, locale } = useTranslation();
+    const { t } = useTranslation();
     const confirm = useConfirm();
     const { page, group, failed, loadingMore, choose, more, reload } =
         useContentPage<AdminContentRow>({
@@ -125,6 +121,17 @@ export default function AdminCollection({
             : types[chosen[0].kind].filter((type) =>
                   chosen.every((row) => types[row.kind].includes(type)),
               );
+
+    const toggle = (id: string) =>
+        setPicked((now) => {
+            const next = new Set(now);
+
+            if (!next.delete(id)) {
+                next.add(id);
+            }
+
+            return next;
+        });
 
     const told = (failure: unknown) =>
         toast.error(
@@ -174,31 +181,41 @@ export default function AdminCollection({
 
     return (
         <div data-test="admin-collection">
-            <div className="flex min-h-12 flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-                {rows.length > 0 && (can.edit || can.delete) && (
-                    <label className="flex items-center gap-2 pr-1 text-sm">
-                        <Checkbox
-                            checked={
-                                all
-                                    ? true
-                                    : chosen.length > 0 && 'indeterminate'
-                            }
-                            onCheckedChange={() =>
-                                setPicked(
-                                    all
-                                        ? new Set()
-                                        : new Set(rows.map((row) => row.id)),
-                                )
-                            }
-                            aria-label={t('content_library.select_all')}
+            <ContentItemsBar
+                count={chosen.length}
+                all={all}
+                onAll={
+                    rows.length === 0 || !(can.edit || can.delete)
+                        ? undefined
+                        : () =>
+                              setPicked(
+                                  all
+                                      ? new Set()
+                                      : new Set(rows.map((row) => row.id)),
+                              )
+                }
+                onClear={
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setPicked(new Set())}
+                    >
+                        {t('content_library.clear_selection')}
+                    </Button>
+                }
+                tabs={
+                    page !== null && (
+                        <GroupTabs
+                            counts={page.counts}
+                            group={group}
+                            onChoose={(next) => {
+                                setPicked(new Set());
+                                choose(next);
+                            }}
                         />
-                        {chosen.length > 0 &&
-                            t('content_library.selected', {
-                                count: chosen.length,
-                            })}
-                    </label>
-                )}
-                {chosen.length > 0 ? (
+                    )
+                }
+                actions={
                     <>
                         {can.edit && shared.length > 0 && (
                             <NativeSelect
@@ -262,27 +279,9 @@ export default function AdminCollection({
                                 {t('content_library.admin.delete')}
                             </Button>
                         )}
-                        <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setPicked(new Set())}
-                        >
-                            {t('content_library.clear_selection')}
-                        </Button>
                     </>
-                ) : (
-                    page !== null && (
-                        <GroupTabs
-                            counts={page.counts}
-                            group={group}
-                            onChoose={(next) => {
-                                setPicked(new Set());
-                                choose(next);
-                            }}
-                        />
-                    )
-                )}
-            </div>
+                }
+            />
 
             {page === null ? (
                 failed ? (
@@ -297,82 +296,25 @@ export default function AdminCollection({
             ) : (
                 <ul className="divide-y border-t">
                     {rows.map((row) => (
-                        <li
+                        <ContentItemRow
                             key={row.id}
-                            className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 sm:min-h-14 sm:flex-nowrap sm:px-4"
-                        >
-                            {(can.edit || can.delete) && (
-                                <Checkbox
-                                    checked={picked.has(row.id)}
-                                    onCheckedChange={() =>
-                                        setPicked((now) => {
-                                            const next = new Set(now);
-
-                                            if (!next.delete(row.id)) {
-                                                next.add(row.id);
-                                            }
-
-                                            return next;
-                                        })
-                                    }
-                                    aria-label={t('content_library.select', {
-                                        name: row.name,
-                                    })}
-                                />
-                            )}
-                            <button
-                                type="button"
-                                onClick={() => setPreviewing(row.id)}
-                                aria-label={`${t('content_library.actions.preview')}: ${row.name}`}
-                                className="focus-visible:ring-ring rounded-md outline-none focus-visible:ring-2"
-                            >
-                                <ContentThumb
-                                    kind={row.kind}
-                                    src={row.thumbnail}
-                                />
-                            </button>
-                            <div
-                                className="min-w-0 flex-1"
-                                title={
-                                    row.original_name === null
-                                        ? undefined
-                                        : t(
-                                              'content_library.form.original_name',
-                                              { name: row.original_name },
-                                          )
-                                }
-                            >
-                                <p className="truncate text-sm font-medium">
-                                    {row.name}
-                                </p>
-                                {row.review !== null ? (
-                                    <p className="text-warning text-xs">
+                            row={row}
+                            selected={picked.has(row.id)}
+                            onSelect={
+                                can.edit || can.delete
+                                    ? () => toggle(row.id)
+                                    : undefined
+                            }
+                            onPreview={() => setPreviewing(row.id)}
+                            status={t(`content_library.status.${row.status}`)}
+                            note={
+                                row.review !== null && (
+                                    <span className="text-warning">
                                         {t('content_library.admin.review_flag')}
-                                    </p>
-                                ) : (
-                                    (row.excerpt ?? row.label) && (
-                                        <p className="text-muted-foreground truncate text-xs">
-                                            {row.excerpt ?? row.label}
-                                        </p>
-                                    )
-                                )}
-                                <p className="text-muted-foreground text-xs sm:hidden">
-                                    {[
-                                        t(
-                                            `content_library.status.${row.status}`,
-                                        ),
-                                        row.format,
-                                        row.size && formatBytes(row.size),
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                            </div>
-                            <span className="text-muted-foreground w-28 shrink-0 text-right text-xs tabular-nums max-md:hidden">
-                                {[row.format, row.size && formatBytes(row.size)]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </span>
+                                    </span>
+                                )
+                            }
+                        >
                             <span
                                 className="text-muted-foreground flex w-14 shrink-0 items-center justify-end gap-1 text-xs tabular-nums max-lg:hidden"
                                 title={t('content_library.columns.downloads')}
@@ -385,14 +327,6 @@ export default function AdminCollection({
                                     {t('content_library.columns.downloads')}
                                 </span>
                                 {row.downloads}
-                            </span>
-                            <span className="text-muted-foreground w-24 shrink-0 text-right text-xs max-md:hidden">
-                                {(row.published_at ?? row.scheduled_at) &&
-                                    dateLabel(
-                                        (row.published_at ??
-                                            row.scheduled_at) as string,
-                                        locale,
-                                    )}
                             </span>
                             <span className="flex w-28 shrink-0 justify-end max-sm:hidden">
                                 <StatusPill
@@ -409,7 +343,7 @@ export default function AdminCollection({
                                 onPreview={() => setPreviewing(row.id)}
                                 onAct={(doing) => void act(doing, [row])}
                             />
-                        </li>
+                        </ContentItemRow>
                     ))}
                 </ul>
             )}
