@@ -150,8 +150,9 @@ describe('a partner’s own website', () => {
             />,
         );
 
-        // Once as the status, once in the history; no bills, no days left.
-        expect(screen.getAllByText('Setup pending')).toHaveLength(2);
+        // The status card, the header's pill and the history; no bills, no
+        // days left (2026-12-21: the status is one of four figure cards).
+        expect(screen.getAllByText('Setup pending')).toHaveLength(3);
         expect(screen.queryByText('Website setup')).toBeNull();
         expect(screen.queryByText('website.home.todo_go')).toBeNull();
     });

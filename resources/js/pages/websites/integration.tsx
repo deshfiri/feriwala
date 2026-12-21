@@ -1,8 +1,24 @@
 import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
+import {
+    Activity,
+    CircleAlert,
+    Inbox,
+    Link2,
+    RefreshCw,
+    Send,
+} from 'lucide-react';
+import { useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';
 import FoldCard from '@/components/fold-card';
+import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
+import SectionCard from '@/components/section-card';
+import SectionTabs from '@/components/section-tabs';
+import StatCard, {
+    StatCardGrid,
+    type StatCardTone,
+} from '@/components/stat-card';
 import WebsiteWebhookSummary, {
     type WebhookRow,
 } from '@/components/website-webhook-summary';
@@ -10,10 +26,9 @@ import WebsiteCredentialList, {
     type CredentialRow,
 } from '@/components/website-credential-list';
 import StatusPill from '@/components/status-pill';
-import StoreVersionCard, {
-    type StoreVersion,
-} from '@/components/store-version-card';
+import { type StoreVersion } from '@/components/store-version-card';
 import WebsiteWorkspace from '@/components/website-workspace';
+import { timeAgo } from '@/components/learning/format';
 import ConnectStore from '@/pages/admin/websites/connect-store';
 import DomainRouting from '@/pages/admin/websites/domain-routing';
 import StorefrontCredentials, {
@@ -27,13 +42,8 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import AdminWebsiteIntegrationController from '@/actions/App/Http/Controllers/Admin/WebsiteIntegrationController';
-import WebsiteIntegrationController from '@/actions/App/Http/Controllers/Erp/WebsiteIntegrationController';
-import WebsiteConnectionCard, {
-    type WebsiteConnectionState,
-} from '@/components/website-connection-card';
-import { websiteHealthTone } from '@/lib/website';
+import { type WebsiteConnectionState } from '@/components/website-connection-card';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
-import { go as manageWebsiteGo } from '@/routes/websites';
 import type { Paginator } from '@/types';
 import type { WebsiteDetail } from '@/types/website';
 
@@ -74,10 +84,10 @@ export type FailureRow = {
 };
 
 type Props = {
-    /** Which side's routes it is on: staff see the same page (D83). */
+    /** Kept for the route's own record: only staff open this page (2026-12-21). */
     scope?: 'partner' | 'admin';
     website: WebsiteDetail;
-    /** Staff only: how the connection stands, in one word and a sentence. */
+    /** How the connection stands, in one word and a sentence. */
     connection?: WebsiteConnectionState;
     can?: {
         manage_integration: boolean;
@@ -92,7 +102,6 @@ type Props = {
     deliveries?: DeliveryRow[];
     /** Unresolved failures, ten at a time, newest first. */
     failures?: Paginator<FailureRow>;
-    /** The storefront version it runs, and the newest it may take (D51). */
     store_version?: StoreVersion | null;
     /** Staff who may manage them: the store's keys, webhook and setup. */
     store_keys?: {
@@ -140,20 +149,28 @@ const deliveryTones: Record<string, 'success' | 'warning' | 'danger' | 'info'> =
         failed: 'danger',
     };
 
+const connectionCardTones: Record<string, StatCardTone> = {
+    action_required: 'danger',
+    reconnecting: 'warning',
+    degraded: 'warning',
+    synchronizing: 'info',
+    connected: 'success',
+};
+
+/** Connected states need no sentence under the figures. */
+const CALM = ['connected', 'synchronizing', 'not_connected'];
+
 /**
- * Connecting a storefront to the ERP (§17.3, contract §3, P5-17, P5-27, P5-28).
+ * A partner storefront's link to the Banij hub, for staff (D83, D88): how it
+ * stands at a glance, setting the store up, its keys and webhook, its address,
+ * and what was sent, failed or called, in one card of tabs. Partners do not
+ * open this page any more (owner, 2026-12-21): they see only whether the store
+ * is linked and live, on its status page.
  *
- * The storefront's API credentials are shown, never managed, here: Banij
- * administration issues, rotates and revokes them and configures the storefront
- * by hand (D32 §2), so no credential secret ever reaches this screen.
- *
- * The webhook is shown the same way: its address and the last four characters
- * of its signing secret. Setting, rotating and switching it off are Banij
- * administration's (Option P1). Retrying a failed delivery and synchronising
- * stay here.
+ * No credential secret ever reaches this screen: keys are shown by their id and
+ * last four characters (D32 §2).
  */
 export default function WebsiteIntegration({
-    scope = 'partner',
     connection,
     can,
     website,
@@ -163,26 +180,23 @@ export default function WebsiteIntegration({
     webhook = null,
     deliveries = [],
     failures = NO_FAILURES,
-    store_version: storeVersion = null,
     store_keys: storeKeys = null,
 }: Props) {
     const { t, locale } = useTranslation();
+    const [tab, setTab] = useState(failures.total > 0 ? 'failed' : 'sent');
     const when = (value: string | null) =>
         value
             ? new Date(value).toLocaleString(locale)
             : t('website.integration.never');
-    const admin = scope === 'admin';
-    const api = admin
-        ? AdminWebsiteIntegrationController
-        : WebsiteIntegrationController;
+    const ago = (value: string | null | undefined) =>
+        value ? timeAgo(value, locale) : t('website.integration.never');
+    const api = AdminWebsiteIntegrationController;
 
-    if (admin) {
-        setLayoutProps({
-            breadcrumbs: [
-                { title: 'nav.partner_websites', href: adminWebsitesIndex() },
-            ],
-        });
-    }
+    setLayoutProps({
+        breadcrumbs: [
+            { title: 'nav.partner_websites', href: adminWebsitesIndex() },
+        ],
+    });
 
     return (
         <>
@@ -190,76 +204,126 @@ export default function WebsiteIntegration({
 
             <WebsiteWorkspace
                 website={website}
-                scope={scope}
+                scope="admin"
                 current="integration"
             >
                 <PageHeader
                     title={t('website.menu.integration')}
-                    description={t(
-                        admin
-                            ? 'website.connection.page'
-                            : 'website.pages.integration',
-                    )}
+                    actions={
+                        <div className="flex flex-wrap gap-2">
+                            <Form
+                                {...api.testWebhook.form(website.id)}
+                                options={{ preserveScroll: true }}
+                            >
+                                {({ processing }) => (
+                                    <Button
+                                        type="submit"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={processing}
+                                        data-test="send-webhook-test"
+                                    >
+                                        {processing ? (
+                                            <Spinner />
+                                        ) : (
+                                            <Send aria-hidden="true" />
+                                        )}
+                                        {t('website.connection.test.send')}
+                                    </Button>
+                                )}
+                            </Form>
+                            {webhook && (
+                                <Form
+                                    {...api.syncNow.form(website.id)}
+                                    options={{ preserveScroll: true }}
+                                >
+                                    {({ processing, errors }) => (
+                                        <>
+                                            <Button
+                                                type="submit"
+                                                size="sm"
+                                                disabled={processing}
+                                                data-test="sync-now"
+                                            >
+                                                {processing ? (
+                                                    <Spinner />
+                                                ) : (
+                                                    <RefreshCw aria-hidden="true" />
+                                                )}
+                                                {t(
+                                                    'website.integration.sync_now',
+                                                )}
+                                            </Button>
+                                            <InputError message={errors.sync} />
+                                        </>
+                                    )}
+                                </Form>
+                            )}
+                        </div>
+                    }
                 />
 
-                {admin && (
-                    <Form
-                        {...AdminWebsiteIntegrationController.testWebhook.form(
-                            website.id,
-                        )}
-                        options={{ preserveScroll: true }}
+                {connection && (
+                    <section
+                        aria-label={t('website.connection.title')}
+                        data-test="website-connection"
+                        className="space-y-4"
                     >
-                        {({ processing }) => (
-                            <Button
-                                type="submit"
-                                size="sm"
-                                variant="outline"
-                                disabled={processing}
-                                data-test="send-webhook-test"
+                        <StatCardGrid>
+                            <StatCard
+                                size="compact"
+                                label={t('website.connection.title')}
+                                value={connection.label}
+                                icon={Link2}
+                                tone={
+                                    connectionCardTones[connection.status] ??
+                                    'neutral'
+                                }
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('website.connection.last_heard')}
+                                value={ago(website.connection.last_heard_at)}
+                                icon={Activity}
+                                tone="info"
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('website.connection.last_delivery')}
+                                value={ago(website.connection.last_delivery_at)}
+                                icon={Inbox}
+                                tone="brand"
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('website.integration.failures_title')}
+                                value={String(failures.total)}
+                                icon={CircleAlert}
+                                tone={failures.total > 0 ? 'danger' : 'success'}
+                            />
+                        </StatCardGrid>
+
+                        {!CALM.includes(connection.status) && (
+                            <Notice
+                                tone={
+                                    connection.status === 'action_required'
+                                        ? 'danger'
+                                        : 'warning'
+                                }
                             >
-                                {processing && <Spinner />}
-                                {t('website.connection.test.send')}
-                            </Button>
+                                <p>{connection.reason}</p>
+                                {connection.detail && (
+                                    <p className="mt-1 font-mono text-xs break-all">
+                                        {connection.detail}
+                                    </p>
+                                )}
+                            </Notice>
                         )}
-                    </Form>
+                    </section>
                 )}
 
-                {admin && connection && (
-                    <WebsiteConnectionCard
-                        connection={connection}
-                        lastHeardAt={website.connection.last_heard_at ?? null}
-                        lastDeliveryAt={
-                            website.connection.last_delivery_at ?? null
-                        }
-                    />
-                )}
-
-                <div
-                    hidden={admin}
-                    className="bg-card flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border p-4 sm:p-5"
-                >
-                    <StatusPill
-                        tone={websiteHealthTone(website.connection.health)}
-                        label={website.connection.health_label}
-                    />
-                    <span className="text-muted-foreground text-sm">
-                        {t('website.integration.connected_at')}:{' '}
-                        {when(website.connection.api_connected_at)}
-                    </span>
-                </div>
-
-                {/* The partner's storefront version, with the link (owner, 2026-12-19). */}
-                {!admin && storeVersion && (
-                    <StoreVersionCard
-                        website={website.id}
-                        store={storeVersion}
-                        canManage
-                    />
-                )}
-
-                {/* Staff: setting the store up, its keys and webhook, here
-                    on the one page (owner, 2026-12-19). */}
-                {admin && storeKeys && (
+                {/* Setting the store up, then its keys and webhook. */}
+                {storeKeys && (
                     <>
                         <ConnectStore
                             websiteId={website.id}
@@ -267,11 +331,9 @@ export default function WebsiteIntegration({
                             credentials={storeKeys.credentials}
                             webhook={storeKeys.webhook}
                         />
-                        <FoldCard
-                            title={t('website.connect.advanced')}
-                            description={t('website.connect.advanced_hint')}
-                        >
+                        <FoldCard title={t('website.connect.keys_title')}>
                             <div className="space-y-6">
+                                <WebsiteWebhookSummary webhook={webhook} />
                                 <StorefrontCredentials
                                     websiteId={website.id}
                                     credentials={storeKeys.credentials}
@@ -288,8 +350,30 @@ export default function WebsiteIntegration({
                     </>
                 )}
 
-                {/* Staff: the store's address and whether Banij may answer on it. */}
-                {admin && can?.administer && (
+                {/* Staff who may only look see the keys and webhook, never change them. */}
+                {!storeKeys && (
+                    <FoldCard title={t('website.connect.keys_title')}>
+                        <div className="space-y-6">
+                            <WebsiteWebhookSummary webhook={webhook} />
+                            {credentials !== null && (
+                                <div className="space-y-3">
+                                    <p className="text-muted-foreground font-mono text-xs break-all">
+                                        {apiBase}
+                                    </p>
+                                    <WebsiteCredentialList
+                                        credentials={credentials}
+                                        emptyHelp={t(
+                                            'website.integration.no_credentials_owner',
+                                        )}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </FoldCard>
+                )}
+
+                {/* The store's address and whether Banij may answer on it. */}
+                {can?.administer && (
                     <>
                         {can.edit_details && (
                             <WebsiteDetailsForm website={website} />
@@ -327,284 +411,252 @@ export default function WebsiteIntegration({
                     </>
                 )}
 
-                {credentials !== null && !storeKeys && (
-                    <FoldCard
-                        title={t('website.integration.credentials')}
-                        description={t(
-                            admin
-                                ? 'website.connection.credentials_hint'
-                                : 'website.integration.managed_by_admin',
-                        )}
-                    >
-                        <p className="text-muted-foreground mb-3 font-mono text-xs break-all">
-                            {apiBase}
-                        </p>
-                        <WebsiteCredentialList
-                            credentials={credentials}
-                            emptyHelp={t(
-                                'website.integration.no_credentials_owner',
-                            )}
-                        />
-                    </FoldCard>
-                )}
+                {/* What was sent, what failed and what the store asked: one card. */}
+                <SectionCard title={t('website.integration.activity')}>
+                    <SectionTabs
+                        className="mb-4"
+                        active={tab}
+                        onChange={setTab}
+                        items={[
+                            {
+                                key: 'failed',
+                                label: t('website.integration.tabs.failed', {
+                                    count: String(failures.total),
+                                }),
+                                hasError: failures.total > 0,
+                            },
+                            {
+                                key: 'sent',
+                                label: t('website.integration.tabs.sent'),
+                            },
+                            {
+                                key: 'calls',
+                                label: t('website.integration.tabs.calls'),
+                            },
+                        ]}
+                    />
 
-                <FoldCard
-                    open={webhook !== null}
-                    title={t('website.integration.webhook_title')}
-                    description={t('website.integration.webhook_hint')}
-                >
-                    <div className="space-y-4">
-                        <WebsiteWebhookSummary webhook={webhook} />
-
-                        <p className="text-muted-foreground text-xs">
-                            {t(
-                                admin
-                                    ? 'website.connection.webhook_hint'
-                                    : 'website.integration.webhook_managed_by_admin',
-                            )}
-                        </p>
-
-                        {webhook && (
-                            <Form
-                                {...api.syncNow.form(website.id)}
-                                options={{ preserveScroll: true }}
-                            >
-                                {({ processing, errors }) => (
-                                    <div className="space-y-1">
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            disabled={processing}
+                    {tab === 'failed' &&
+                        (failures.total === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('website.integration.no_failures')}
+                            </p>
+                        ) : (
+                            <>
+                                <ul className="divide-border divide-y">
+                                    {failures.data.map((failure) => (
+                                        <li
+                                            key={failure.id}
+                                            className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                                         >
-                                            {processing && <Spinner />}
-                                            {t('website.integration.sync_now')}
-                                        </Button>
-                                        <InputError message={errors.sync} />
-                                    </div>
-                                )}
-                            </Form>
-                        )}
-                    </div>
-                </FoldCard>
-
-                <FoldCard
-                    open={failures.total > 0}
-                    title={t('website.integration.failures_title')}
-                    description={t('website.integration.failures_hint')}
-                >
-                    {failures.total === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {t('website.integration.no_failures')}
-                        </p>
-                    ) : (
-                        <>
-                            <ul className="divide-border divide-y">
-                                {failures.data.map((failure) => (
-                                    <li
-                                        key={failure.id}
-                                        className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="min-w-0 space-y-1 text-xs">
-                                            <div className="font-mono text-sm">
-                                                {failure.event_type}
-                                            </div>
-                                            <div className="text-muted-foreground break-all">
-                                                {failure.error}
-                                            </div>
-                                            <div className="text-muted-foreground">
-                                                {t(
-                                                    'website.integration.failed_after',
-                                                    {
-                                                        attempts: String(
-                                                            failure.attempts,
-                                                        ),
-                                                        date: when(
-                                                            failure.failed_at,
-                                                        ),
-                                                    },
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        {failure.event_id && (
-                                            <Form
-                                                {...api.retryDelivery.form({
-                                                    website: website.id,
-                                                    delivery: failure.event_id,
-                                                })}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                            >
-                                                {({ processing, errors }) => (
-                                                    <div className="space-y-1">
-                                                        <Button
-                                                            type="submit"
-                                                            size="sm"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                        >
-                                                            {processing && (
-                                                                <Spinner />
-                                                            )}
-                                                            {t(
-                                                                'website.integration.retry',
-                                                            )}
-                                                        </Button>
-                                                        <InputError
-                                                            message={
-                                                                errors.delivery
-                                                            }
-                                                        />
-                                                    </div>
-                                                )}
-                                            </Form>
-                                        )}
-                                    </li>
-                                ))}
-                            </ul>
-
-                            <TablePagination
-                                paginator={failures}
-                                onPageChange={showFailuresPage}
-                                className="-mx-4 mt-4 -mb-4 sm:-mx-5 sm:mt-5 sm:-mb-5"
-                            />
-                        </>
-                    )}
-                </FoldCard>
-
-                <FoldCard title={t('website.integration.deliveries_title')}>
-                    {deliveries.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {t('website.integration.no_deliveries')}
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                                <thead className="text-muted-foreground">
-                                    <tr>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.when')}
-                                        </th>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.event')}
-                                        </th>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.status')}
-                                        </th>
-                                        <th className="py-2 font-medium">
-                                            {t('website.integration.attempts')}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {deliveries.map((delivery) => (
-                                        <tr key={delivery.event_id}>
-                                            <td className="py-2 pr-3 whitespace-nowrap">
-                                                {when(delivery.created_at)}
-                                            </td>
-                                            <td className="py-2 pr-3 font-mono">
-                                                {delivery.event_type}
-                                            </td>
-                                            <td className="py-2 pr-3">
-                                                <StatusPill
-                                                    tone={
-                                                        deliveryTones[
-                                                            delivery.state
-                                                        ] ?? 'neutral'
-                                                    }
-                                                    label={t(
-                                                        `website.integration.delivery_states.${delivery.state}`,
+                                            <div className="min-w-0 space-y-1">
+                                                <div className="font-mono text-sm">
+                                                    {failure.event_type}
+                                                </div>
+                                                <div className="text-sm break-all">
+                                                    {failure.error}
+                                                </div>
+                                                <div className="text-muted-foreground text-xs">
+                                                    {t(
+                                                        'website.integration.failed_after',
+                                                        {
+                                                            attempts: String(
+                                                                failure.attempts,
+                                                            ),
+                                                            date: when(
+                                                                failure.failed_at,
+                                                            ),
+                                                        },
                                                     )}
-                                                />
-                                                {delivery.next_retry_at && (
-                                                    <div className="text-muted-foreground mt-1">
-                                                        {t(
-                                                            'website.integration.next_retry',
-                                                            {
-                                                                date: when(
-                                                                    delivery.next_retry_at,
-                                                                ),
-                                                            },
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </td>
-                                            <td className="py-2">
-                                                {delivery.attempt}
-                                                {delivery.response_status
-                                                    ? ` · ${delivery.response_status}`
-                                                    : ''}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </FoldCard>
+                                                </div>
+                                            </div>
 
-                <FoldCard
-                    title={t('website.integration.recent_calls')}
-                    description={t('website.integration.recent_calls_hint')}
-                >
-                    {recentCalls.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            {t('website.integration.no_calls')}
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                                <thead className="text-muted-foreground">
-                                    <tr>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.when')}
-                                        </th>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.call')}
-                                        </th>
-                                        <th className="py-2 pr-3 font-medium">
-                                            {t('website.integration.status')}
-                                        </th>
-                                        <th className="py-2 font-medium">
-                                            {t(
-                                                'website.integration.request_id',
+                                            {failure.event_id && (
+                                                <Form
+                                                    {...api.retryDelivery.form({
+                                                        website: website.id,
+                                                        delivery:
+                                                            failure.event_id,
+                                                    })}
+                                                    options={{
+                                                        preserveScroll: true,
+                                                    }}
+                                                >
+                                                    {({
+                                                        processing,
+                                                        errors,
+                                                    }) => (
+                                                        <div className="space-y-1">
+                                                            <Button
+                                                                type="submit"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                            >
+                                                                {processing && (
+                                                                    <Spinner />
+                                                                )}
+                                                                {t(
+                                                                    'website.integration.retry',
+                                                                )}
+                                                            </Button>
+                                                            <InputError
+                                                                message={
+                                                                    errors.delivery
+                                                                }
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </Form>
                                             )}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-border divide-y">
-                                    {recentCalls.map((call) => (
-                                        <tr key={call.request_id}>
-                                            <td className="py-2 pr-3 whitespace-nowrap">
-                                                {when(call.created_at)}
-                                            </td>
-                                            <td className="py-2 pr-3 font-mono">
-                                                {call.method} {call.path}
-                                            </td>
-                                            <td className="py-2 pr-3">
-                                                <StatusPill
-                                                    tone={
-                                                        call.status < 400
-                                                            ? 'success'
-                                                            : call.status < 500
-                                                              ? 'warning'
-                                                              : 'danger'
-                                                    }
-                                                    label={`${call.status}${call.error_code ? ` · ${call.error_code}` : ''}`}
-                                                />
-                                            </td>
-                                            <td className="py-2 font-mono">
-                                                {call.request_id}
-                                            </td>
-                                        </tr>
+                                        </li>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </FoldCard>
+                                </ul>
+
+                                <TablePagination
+                                    paginator={failures}
+                                    onPageChange={showFailuresPage}
+                                    className="-mx-4 mt-4 -mb-4 sm:-mx-5 sm:mt-5 sm:-mb-5"
+                                />
+                            </>
+                        ))}
+
+                    {tab === 'sent' &&
+                        (deliveries.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('website.integration.no_deliveries')}
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="text-muted-foreground">
+                                        <tr>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t('website.integration.when')}
+                                            </th>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t('website.integration.event')}
+                                            </th>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t(
+                                                    'website.integration.status',
+                                                )}
+                                            </th>
+                                            <th className="py-2 font-medium">
+                                                {t(
+                                                    'website.integration.attempts',
+                                                )}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-border divide-y">
+                                        {deliveries.map((delivery) => (
+                                            <tr key={delivery.event_id}>
+                                                <td className="py-2 pr-3 whitespace-nowrap">
+                                                    {when(delivery.created_at)}
+                                                </td>
+                                                <td className="py-2 pr-3 font-mono text-xs">
+                                                    {delivery.event_type}
+                                                </td>
+                                                <td className="py-2 pr-3">
+                                                    <StatusPill
+                                                        tone={
+                                                            deliveryTones[
+                                                                delivery.state
+                                                            ] ?? 'neutral'
+                                                        }
+                                                        label={t(
+                                                            `website.integration.delivery_states.${delivery.state}`,
+                                                        )}
+                                                    />
+                                                    {delivery.next_retry_at && (
+                                                        <div className="text-muted-foreground mt-1 text-xs">
+                                                            {t(
+                                                                'website.integration.next_retry',
+                                                                {
+                                                                    date: when(
+                                                                        delivery.next_retry_at,
+                                                                    ),
+                                                                },
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </td>
+                                                <td className="py-2 tabular-nums">
+                                                    {delivery.attempt}
+                                                    {delivery.response_status
+                                                        ? ` · ${delivery.response_status}`
+                                                        : ''}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ))}
+
+                    {tab === 'calls' &&
+                        (recentCalls.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                {t('website.integration.no_calls')}
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <thead className="text-muted-foreground">
+                                        <tr>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t('website.integration.when')}
+                                            </th>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t('website.integration.call')}
+                                            </th>
+                                            <th className="py-2 pr-3 font-medium">
+                                                {t(
+                                                    'website.integration.status',
+                                                )}
+                                            </th>
+                                            <th className="py-2 font-medium">
+                                                {t(
+                                                    'website.integration.request_id',
+                                                )}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-border divide-y">
+                                        {recentCalls.map((call) => (
+                                            <tr key={call.request_id}>
+                                                <td className="py-2 pr-3 whitespace-nowrap">
+                                                    {when(call.created_at)}
+                                                </td>
+                                                <td className="py-2 pr-3 font-mono text-xs">
+                                                    {call.method} {call.path}
+                                                </td>
+                                                <td className="py-2 pr-3">
+                                                    <StatusPill
+                                                        tone={
+                                                            call.status < 400
+                                                                ? 'success'
+                                                                : call.status <
+                                                                    500
+                                                                  ? 'warning'
+                                                                  : 'danger'
+                                                        }
+                                                        label={`${call.status}${call.error_code ? ` · ${call.error_code}` : ''}`}
+                                                    />
+                                                </td>
+                                                <td className="py-2 font-mono text-xs">
+                                                    {call.request_id}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ))}
+                </SectionCard>
             </WebsiteWorkspace>
         </>
     );
@@ -613,8 +665,8 @@ export default function WebsiteIntegration({
 WebsiteIntegration.layout = {
     breadcrumbs: [
         {
-            title: 'nav.manage_websites',
-            href: manageWebsiteGo('manage'),
+            title: 'nav.partner_websites',
+            href: adminWebsitesIndex(),
         },
     ],
 };
