@@ -10,7 +10,6 @@ use App\Domain\ContentLibrary\Enums\ContentStatus;
 use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Support\ContentCounts;
-use App\Domain\ContentLibrary\Support\ContentNumbers;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -28,11 +27,8 @@ class AdminContentLibrary
 {
     public const ITEMS_PER_PAGE = 50;
 
-    public const PRODUCTS_FOUND = 20;
-
     public function __construct(
         protected ContentPresenter $presenter,
-        protected ContentNumbers $numbers,
     ) {}
 
     /**
@@ -81,37 +77,6 @@ class AdminContentLibrary
     }
 
     /**
-     * Products to put content on, found by any part of their name or BPC, each
-     * with how much it has already.
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function find(string $search): array
-    {
-        $products = Product::query()
-            ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)])
-            ->tap(fn (Builder $query) => $this->search($query, $search))
-            ->orderByRaw('lower(name)')->orderBy('id')
-            ->limit(self::PRODUCTS_FOUND)
-            ->get();
-
-        return $this->chosen($products);
-    }
-
-    /**
-     * A Product as the upload form shows it, with the last number given for each
-     * type, so what is about to be published can be called by its name.
-     *
-     * @return array<string, mixed>
-     */
-    public function forForm(Product $product): array
-    {
-        $product->load(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)]);
-
-        return $this->chosen(collect([$product]))[0];
-    }
-
-    /**
      * A page of one Product's items: what is waiting first, then the newest.
      *
      * @param  Filters  $filters
@@ -125,7 +90,7 @@ class AdminContentLibrary
 
         $items = ContentItem::query()
             ->whereIn('id', $matching()->select('id'))
-            ->with(['file', 'thumbnail', 'release'])
+            ->with(['file', 'thumbnail', 'release.libraryItem'])
             ->orderByRaw('published_at desc nulls first')
             ->tap(ContentItem::inListOrder(...))
             ->offset(($page - 1) * self::ITEMS_PER_PAGE)
@@ -153,6 +118,8 @@ class AdminContentLibrary
             'review' => $item->review_reason,
             'downloads' => $item->downloads_count,
             'original_name' => $item->original_name,
+            // Where it is edited, when it was written in the content form.
+            'form' => $item->release->form(),
             'scheduled_at' => $item->status === ContentStatus::Scheduled ? $item->release->scheduled_at?->toIso8601String() : null,
         ];
     }
@@ -166,7 +133,7 @@ class AdminContentLibrary
     {
         $releases = ContentRelease::query()
             ->where('product_id', $product->id)
-            ->with('creator:id,name')
+            ->with(['creator:id,name', 'libraryItem'])
             ->orderByRaw("status in ('draft', 'scheduled') desc")
             ->orderByRaw('coalesce(published_at, scheduled_at, created_at) desc')
             ->orderByDesc('id')
@@ -193,7 +160,7 @@ class AdminContentLibrary
                 'notes' => $release->notes,
                 'internal_notes' => $release->internal_notes,
                 'notified' => $release->notified_at !== null,
-                'editable' => $release->status->isWaiting(),
+                'form' => $release->form(),
             ];
         })->all());
     }
@@ -252,24 +219,6 @@ class AdminContentLibrary
             'bpc' => $product->sku,
             'image' => $this->presenter->picture($product),
         ];
-    }
-
-    /**
-     * @param  Collection<int, Product>  $products
-     * @return list<array<string, mixed>>
-     */
-    protected function chosen(Collection $products): array
-    {
-        $totals = $this->all()
-            ->whereIn('product_id', $products->pluck('id'))
-            ->selectRaw('product_id, count(*) as items')->groupBy('product_id')
-            ->pluck('items', 'product_id');
-
-        return array_values($products->map(fn (Product $product) => [
-            ...$this->summary($product),
-            'existing' => (int) ($totals[$product->id] ?? 0),
-            'last' => (object) $this->numbers->last($product->id),
-        ])->all());
     }
 
     /**

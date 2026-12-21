@@ -31,8 +31,7 @@ class NotifyPartnersOfRelease
             if ($locked === null
                 || $locked->status !== ContentStatus::Published
                 || ! $locked->notify_partners
-                || $locked->notified_at !== null
-                || $locked->source !== ContentRelease::SOURCE_UPLOAD) {
+                || $locked->notified_at !== null) {
                 return false;
             }
 

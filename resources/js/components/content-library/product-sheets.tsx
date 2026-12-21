@@ -19,13 +19,13 @@ import {
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import { askServer, dateLabel, Refused } from '@/lib/content-library';
+import { edit } from '@/routes/admin/content-library';
 import {
     releases as releasesOf,
     statistics,
 } from '@/routes/admin/content-library/products';
 import {
     destroy,
-    edit,
     publish,
     unpublish,
 } from '@/routes/admin/content-library/releases';
@@ -227,32 +227,14 @@ export function ReleaseHistory({
                                     ),
                             )}
                             <div className="flex flex-wrap gap-2">
-                                {release.editable && can.publish && (
-                                    <>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            asChild
-                                        >
-                                            <Link href={edit(release.id)}>
-                                                {t(
-                                                    'content_library.admin.edit_release',
-                                                )}
-                                            </Link>
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            disabled={busy}
-                                            onClick={() =>
-                                                void act(
-                                                    publish.url(release.id),
-                                                    'POST',
-                                                )
-                                            }
-                                        >
-                                            {t('content_library.form.now')}
-                                        </Button>
-                                    </>
+                                {release.form !== null && can.edit && (
+                                    <Button size="sm" variant="outline" asChild>
+                                        <Link href={edit(release.form)}>
+                                            {t(
+                                                'content_library.admin.edit_content',
+                                            )}
+                                        </Link>
+                                    </Button>
                                 )}
                                 {release.status === 'unpublished' &&
                                     can.publish && (

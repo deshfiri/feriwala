@@ -3375,14 +3375,15 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Only products the account may use**, by the same rule as Browse Products; any other product is a 404. Partners read only; staff write content in the admin panel.
 - **The mobile app has it too** (owner, 2026-12-21: "add the content library to the mobile app too"): `GET /api/mobile/v1/content-library` and `/content-library/{product}`, from the same query as the web.
 
-## D92 — The Content Library is organised by product, and names its content itself (2026-12-21) — **amends D66 and D90**
+## D92 — The Content Library is organised by product; content is still written in the same form (2026-12-21) — **amends D66 and D90**
 
-**Instructed by the Project Owner on 2026-12-21:** staff "should be able to upload dozens of product marketing files without manually entering a single content title", and a partner should find a product, open it and download within a few clicks.
+**Instructed by the Project Owner on 2026-12-21**, who first asked for a bulk upload form with no titles, saw it, and decided the same day: "make the content uploading system like before."
 
-- **One row for each product.** Content is put out in releases, and every release of a product adds to the same row. The block editor and the content title are gone.
-- **Names and numbers are Banij's own:** the type and a serial, counted for each product and type ("Product Video 05"). A number is given when the item is published and never again. Downloads carry the product's name as it is today.
-- **One release is for one product.** Before, one item could be released to several products; those were copied to each.
-- **Drafts and scheduled releases** are never shown to a partner. Partners allowed to use the product get one bell notification for a whole release, never an email, and staff can leave it out.
+- **Writing content is as it was:** a title, blocks of text, image, video and link, Write and Preview, and one or more products. It is published at once. The bulk form was taken out before it was ever live.
+- **One row for each product**, for staff and partners. Everything released to a product is in its row, opened in place.
+- **Each block has a name and number of Banij's own**, counted for each product and type ("Product Video 05"), and never given again. It keeps its number when it is edited. The title is shown under it. Downloads carry the product's name as it is today.
+- **Staff can do in the list what the form has no word for:** say that a picture is a poster, take an item down, delete it. Saving the form again leaves that as it is.
+- **Partners allowed to use a product get one bell notification** for what was released, however many products it went to; never an email, and none for an edit.
 - **Originals are kept as sent.** Pictures here are no longer made smaller (D66 still holds everywhere else), because partners print and post them. Files go straight to R2 (D73), large ones in parts.
 - **Partners** see small pictures in lists and an original only when they open or save it. Everything, one type or a selection comes as a ZIP, prepared in the background and kept for a day.
-- **Earlier content** was copied with its titles, dates and order; the earlier tables are kept as they were. Nobody was notified of it and none of it counts as new.
+- **Earlier content** was copied into the new rows with its titles, dates and order. Nobody was notified of it and none of it counts as new.

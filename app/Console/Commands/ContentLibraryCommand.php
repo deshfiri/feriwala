@@ -60,7 +60,7 @@ class ContentLibraryCommand extends Command
             ->groupBy('product_id', 'type', 'serial')->havingRaw('count(*) > 1'), 'twice')->count();
         $astray = DB::table('content_items')->join('content_releases', 'content_releases.id', '=', 'content_items.content_release_id')
             ->whereColumn('content_items.product_id', '!=', 'content_releases.product_id')->count();
-        $told = ContentRelease::query()->where('source', '!=', ContentRelease::SOURCE_UPLOAD)->whereNotNull('notified_at')->count();
+        $told = ContentRelease::query()->where('source', '!=', ContentRelease::SOURCE_UPLOAD)->where('notify_partners', false)->whereNotNull('notified_at')->count();
 
         $this->table(['Check', 'Found'], [
             ['Earlier releases, one for each product', $waiting->count()],

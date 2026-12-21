@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('content-library')->name('content-library.')->group(function () {
     Route::get('/', [ContentLibraryController::class, 'index'])->name('index');
     Route::get('create', [ContentLibraryController::class, 'create'])->name('create');
+    Route::post('/', [ContentLibraryController::class, 'store'])->name('store');
     Route::get('products', [ContentLibraryController::class, 'products'])->name('products');
     Route::get('products/{product}/items', [ContentLibraryController::class, 'items'])->name('products.items');
     Route::get('products/{product}/releases', [ContentLibraryController::class, 'releases'])->name('products.releases');
@@ -43,7 +44,6 @@ Route::prefix('content-library')->name('content-library.')->group(function () {
     });
 
     Route::post('releases', [ContentReleaseController::class, 'store'])->name('releases.store');
-    Route::get('releases/{release}/edit', [ContentLibraryController::class, 'edit'])->name('releases.edit');
     Route::patch('releases/{release}', [ContentReleaseController::class, 'update'])->name('releases.update');
     Route::post('releases/{release}/publish', [ContentReleaseController::class, 'publish'])->name('releases.publish');
     Route::post('releases/{release}/unpublish', [ContentReleaseController::class, 'unpublish'])->name('releases.unpublish');
@@ -55,6 +55,10 @@ Route::prefix('content-library')->name('content-library.')->group(function () {
     Route::get('items/{item}/download', [ContentItemController::class, 'download'])
         ->middleware('throttle:240,1,content-downloads')
         ->name('items.download');
+
+    // What was written in the form; last, because any word fits here.
+    Route::get('{item}/edit', [ContentLibraryController::class, 'edit'])->name('edit');
+    Route::patch('{item}', [ContentLibraryController::class, 'update'])->name('update');
 });
 
 /*

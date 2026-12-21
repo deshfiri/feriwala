@@ -17,7 +17,7 @@ import { CONTENT_GROUPS } from '@/lib/content-library';
 
 const SORTS = ['latest', 'oldest', 'name', 'name_desc', 'most'];
 const PER_PAGE = [25, 50, 100];
-const STATUSES = ['published', 'scheduled', 'draft', 'unpublished'];
+const STATUSES = ['published', 'unpublished'];
 
 /**
  * Search, the type and the order in one row, and the rest behind Filters. On a
