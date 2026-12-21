@@ -2,6 +2,8 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Library, Plus } from 'lucide-react';
 import { useEffect } from 'react';
 import {
+    CountFigures,
+    hasOther,
     LibraryCard,
     ListHead,
     ProductRow,
@@ -39,9 +41,8 @@ type Props = {
 const CARRIED = ['status', 'review', 'from', 'to'];
 const NARROWING = ['group', 'status', 'review', 'from', 'to'];
 
-/** Figures from `xl` up; below it the line under the name says the same. */
-const FIGURES =
-    'hidden w-84 shrink-0 grid-cols-5 text-right text-sm tabular-nums xl:grid';
+/** Figures where the card is wide enough; else the line under the name says the same. */
+const FIGURES = 'w-[38%] @5xl:grid';
 
 /**
  * The Content Library as staff manage it (D92): every product that has content on
@@ -62,6 +63,7 @@ export default function ContentLibraryIndex({
         }
     }, []);
 
+    const other = hasOther(products.data.map((product) => product.counts));
     const narrowing = NARROWING.map((key) => query.getFilter(key) ?? '').join(
         '|',
     );
@@ -149,24 +151,11 @@ export default function ContentLibraryIndex({
                                 <span className="flex-1">
                                     {t('content_library.columns.product')}
                                 </span>
-                                <span
-                                    className={FIGURES.replace('text-sm', '')}
-                                >
-                                    {[
-                                        'videos',
-                                        'posters',
-                                        'images',
-                                        'other',
-                                        'total',
-                                    ].map((column) => (
-                                        <span key={column}>
-                                            {t(
-                                                `content_library.columns.${column}`,
-                                            )}
-                                        </span>
-                                    ))}
-                                </span>
-                                <span className="text-right xl:w-28">
+                                <CountFigures
+                                    other={other}
+                                    className={FIGURES}
+                                />
+                                <span className="text-right @5xl:w-28">
                                     {t('content_library.columns.latest')}
                                 </span>
                                 {/* As wide as the button and arrow of a row, in any language. */}
@@ -190,12 +179,6 @@ export default function ContentLibraryIndex({
                                 data-test="content-products"
                             >
                                 {products.data.map((product) => {
-                                    const {
-                                        videos = 0,
-                                        posters = 0,
-                                        images = 0,
-                                    } = product.counts;
-
                                     return (
                                         <ProductRow
                                             key={product.id}
@@ -210,7 +193,7 @@ export default function ContentLibraryIndex({
                                                 t,
                                             )}
                                             // The figures beside it say the same there.
-                                            detailClassName="xl:hidden"
+                                            detailClassName="@5xl:hidden"
                                             badges={
                                                 product.waiting > 0 && (
                                                     <StatusPill
@@ -224,46 +207,28 @@ export default function ContentLibraryIndex({
                                                     />
                                                 )
                                             }
+                                            figures={
+                                                <CountFigures
+                                                    counts={product.counts}
+                                                    other={other}
+                                                    className={FIGURES}
+                                                />
+                                            }
                                             aside={
-                                                <span className="flex items-center gap-3">
-                                                    <span className={FIGURES}>
-                                                        {[
-                                                            videos,
-                                                            posters,
-                                                            images,
-                                                            product.total -
-                                                                videos -
-                                                                posters -
-                                                                images,
-                                                            product.total,
-                                                        ].map(
-                                                            (
-                                                                figure,
-                                                                column,
-                                                            ) => (
-                                                                <span
-                                                                    key={column}
-                                                                    className={
-                                                                        column ===
-                                                                        4
-                                                                            ? 'text-foreground font-medium'
-                                                                            : undefined
-                                                                    }
-                                                                >
-                                                                    {figure}
-                                                                </span>
-                                                            ),
+                                                product.latest_at !== null && (
+                                                    <time
+                                                        dateTime={
+                                                            product.latest_at
+                                                        }
+                                                        className="block text-right max-md:hidden @5xl:w-28"
+                                                    >
+                                                        {whenLabel(
+                                                            product.latest_at,
+                                                            locale,
+                                                            t,
                                                         )}
-                                                    </span>
-                                                    <span className="text-right max-md:hidden xl:w-28">
-                                                        {product.latest_at &&
-                                                            whenLabel(
-                                                                product.latest_at,
-                                                                locale,
-                                                                t,
-                                                            )}
-                                                    </span>
-                                                </span>
+                                                    </time>
+                                                )
                                             }
                                             actions={
                                                 can.publish && (
