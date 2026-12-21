@@ -133,24 +133,57 @@ describe('storefront settings', function () {
 });
 
 describe('products', function () {
-    it('finds what the partner could choose, the whole catalogue, and marks what is already sold', function () {
+    it('lists what the partner could choose, the whole catalogue, before anything is typed', function () {
         websiteTestProduct(['name' => 'Cotton lungi']);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.websites.products.index', [$this->website->public_id, 'find' => 'Cotton']))
+            ->getJson(route('admin.websites.products.available', $this->website->public_id))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page
-                ->where('scope', 'admin')
-                ->where('find', 'Cotton')
-                // Both account types now choose from the whole catalogue.
-                ->has('candidates', 2)
-                ->where('candidates', fn ($candidates) => collect($candidates)->pluck('id')->contains($this->product->public_id)));
+            ->assertJsonPath('data.*.name', ['Cotton lungi', 'Cotton panjabi'])
+            ->assertJsonPath('data.*.selected', [false, false])
+            ->assertJsonPath('has_more', false);
     });
 
-    it('lists nothing for a search too short to mean anything', function () {
-        $this->actingAs($this->admin)
-            ->get(route('admin.websites.products.index', [$this->website->public_id, 'find' => 'C']))
-            ->assertInertia(fn ($page) => $page->has('candidates', 0));
+    it('narrows the list by name or BPC, and reads a % as a %', function () {
+        $lungi = websiteTestProduct(['name' => 'Silk lungi']);
+
+        $names = fn (string $term) => $this->actingAs($this->admin)
+            ->getJson(route('admin.websites.products.available', [$this->website->public_id, 'q' => $term]))
+            ->assertOk()
+            ->json('data.*.name');
+
+        expect($names('COTTON'))->toBe(['Cotton panjabi'])
+            ->and($names((string) $lungi->sku))->toBe(['Silk lungi'])
+            ->and($names('%'))->toBe([]);
+    });
+
+    it('puts what is already sold last, and never skips a product when some are added between pages', function () {
+        foreach (range(1, 24) as $number) {
+            websiteTestProduct(['name' => sprintf('Attar %02d', $number)]);
+        }
+
+        // Named to come first, but already on the storefront.
+        $sold = websiteTestProduct(['name' => 'Aam sold']);
+        $add = fn (string $product) => $this->actingAs($this->admin)
+            ->post(route('admin.websites.products.store', $this->website->public_id), ['product' => $product])
+            ->assertSessionHasNoErrors();
+        $add($sold->public_id);
+
+        $page = fn (int $number, array $added = []) => $this->actingAs($this->admin)
+            ->getJson(route('admin.websites.products.available', [$this->website->public_id, 'page' => $number, 'added' => $added]))
+            ->assertOk();
+
+        $first = $page(1)->assertJsonCount(20, 'data')->assertJsonPath('has_more', true);
+        $added = array_slice($first->json('data.*.id'), 0, 3);
+        array_map($add, $added);
+
+        $second = $page(2, $added)->assertJsonPath('has_more', false);
+
+        expect([...$first->json('data.*.name'), ...$second->json('data.*.name')])->toBe([
+            ...array_map(fn (int $number) => sprintf('Attar %02d', $number), range(1, 24)),
+            'Cotton panjabi',
+            'Aam sold',
+        ])->and($second->json('data.5.selected'))->toBeTrue();
     });
 
     it('adds a product to the partner\'s storefront, edits the selection and removes it', function () {
@@ -161,8 +194,8 @@ describe('products', function () {
         $selection = WebsiteProduct::query()->where('website_id', $this->website->id)->firstOrFail();
 
         $this->actingAs($this->admin)
-            ->get(route('admin.websites.products.index', [$this->website->public_id, 'find' => 'Cotton']))
-            ->assertInertia(fn ($page) => $page->where('candidates.0.selected', true));
+            ->getJson(route('admin.websites.products.available', [$this->website->public_id, 'q' => 'Cotton']))
+            ->assertJsonPath('data.0.selected', true);
 
         $this->actingAs($this->admin)
             ->patch(route('admin.websites.products.update', [$this->website->public_id, $selection->public_id]), [
@@ -179,6 +212,20 @@ describe('products', function () {
             ->assertSessionHasNoErrors();
 
         expect(WebsiteProduct::query()->where('website_id', $this->website->id)->count())->toBe(0);
+    });
+
+    it('tells the partner a product was added, and leaves that to the panel for staff', function () {
+        $product = ['product' => $this->product->public_id];
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.websites.products.store', $this->website->public_id), $product)
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlashMissing('toast');
+
+        $this->actingAs($this->account->owner)
+            ->post(route('websites.products.store', $this->website->public_id), ['product' => websiteTestProduct()->public_id])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.type', 'success');
     });
 
     it('adds a product the partner never bought, as the partner could', function () {
@@ -209,12 +256,12 @@ describe('orders', function () {
                 ->where('filters.website', $this->website->public_id));
     });
 
-    it('offers the link only to staff who may see orders', function () {
+    it('has no link to orders on the Banij Link, nor for staff who may not see them (owner, 2026-12-21)', function () {
         $this->actingAs($this->admin)
             ->get(route('admin.websites.integration.show', $this->website->public_id))
             ->assertInertia(fn ($page) => $page
                 ->where('can.administer', true)
-                ->where('can.view_orders', true));
+                ->missing('can.view_orders'));
 
         $viewer = User::factory()->staff()->create();
         $viewer->givePermissionTo('website.view');
@@ -233,6 +280,7 @@ describe('who gets in', function () {
         $id = $this->website->public_id;
 
         $this->actingAs($owner)->get(route('admin.websites.settings.edit', $id))->assertForbidden();
+        $this->actingAs($owner)->getJson(route('admin.websites.products.available', $id))->assertForbidden();
         $this->actingAs($owner)->get(route('admin.websites.products.index', $id))->assertForbidden();
         $this->actingAs($owner)->put(route('admin.websites.settings.update', $id), ['name' => 'Hijacked'])->assertForbidden();
 
