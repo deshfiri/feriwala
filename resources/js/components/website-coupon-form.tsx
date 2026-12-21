@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { Box, Clock, Search, Tag, Trash2 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
-import type { FormEvent, ReactNode } from 'react';
+import { Check as CheckMark, Search, Trash2 } from 'lucide-react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import ChoiceGroup from '@/components/forms/choice-group';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import InputError from '@/components/input-error';
@@ -111,7 +111,10 @@ export default function WebsiteCouponForm({
 
     return (
         <form onSubmit={submit} className="space-y-4">
-            <Section icon={Tag} title={t('website.coupons.section.basics')}>
+            <SectionCard
+                title={t('website.coupons.section.basics')}
+                contentClassName="space-y-4"
+            >
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                     <FormField
                         label={t('website.coupons.field.code')}
@@ -239,45 +242,30 @@ export default function WebsiteCouponForm({
                         </FormField>
                     )}
                 </div>
-            </Section>
+            </SectionCard>
 
-            <Section
-                icon={Box}
+            <SectionCard
                 title={t('website.coupons.section.scope')}
-                description={t('website.coupons.section.scope_help')}
+                contentClassName="space-y-4"
             >
-                <div
-                    className="grid grid-cols-2 gap-2.5 lg:grid-cols-4"
-                    role="radiogroup"
-                    aria-label={t('website.coupons.section.scope')}
-                >
-                    {SCOPES.map((scope) => (
-                        <label
-                            key={scope}
-                            className={cn(
-                                'border-border flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border-[1.5px] p-3.5 text-center text-sm',
-                                data.applies_to === scope &&
-                                    'border-primary bg-primary/5',
-                            )}
-                        >
-                            <input
-                                type="radio"
-                                name="applies_to"
-                                value={scope}
-                                checked={data.applies_to === scope}
-                                onChange={() => setData('applies_to', scope)}
-                            />
-                            <span>
-                                <span className="block font-semibold">
-                                    {t(`website.coupons.scope.${scope}`)}
-                                </span>
-                                <span className="text-muted-foreground text-xs">
-                                    {t(`website.coupons.scope.${scope}_help`)}
-                                </span>
-                            </span>
-                        </label>
-                    ))}
-                </div>
+                <ChoiceGroup<WebsiteCouponScope>
+                    name="applies_to"
+                    label={t('website.coupons.section.scope')}
+                    labelHidden
+                    columns={4}
+                    choices={SCOPES.map((scope) => ({
+                        value: scope,
+                        label: t(`website.coupons.scope.${scope}`),
+                    }))}
+                    value={data.applies_to}
+                    onChange={(scope) => setData('applies_to', scope)}
+                />
+
+                {data.applies_to !== 'all' && (
+                    <p className="text-muted-foreground text-xs">
+                        {t('website.coupons.section.scope_help')}
+                    </p>
+                )}
 
                 {data.applies_to === 'products' && (
                     <>
@@ -359,9 +347,12 @@ export default function WebsiteCouponForm({
                         )}
                     </FormField>
                 )}
-            </Section>
+            </SectionCard>
 
-            <Section icon={Clock} title={t('website.coupons.section.usage')}>
+            <SectionCard
+                title={t('website.coupons.section.usage')}
+                contentClassName="space-y-4"
+            >
                 <div className="grid items-start gap-4 sm:grid-cols-2">
                     <FormField
                         label={t('website.coupons.field.starts_at')}
@@ -436,7 +427,7 @@ export default function WebsiteCouponForm({
                     checked={data.is_active}
                     onChange={(checked) => setData('is_active', checked)}
                 />
-            </Section>
+            </SectionCard>
 
             <InputError message={(errors as Record<string, string>).website} />
 
@@ -454,34 +445,6 @@ export default function WebsiteCouponForm({
                 </Button>
             </div>
         </form>
-    );
-}
-
-/** One panel of the form: Banij's own panel, with its icon beside the title. */
-function Section({
-    icon: Icon,
-    title,
-    description,
-    children,
-}: {
-    icon: LucideIcon;
-    title: string;
-    description?: string;
-    children: ReactNode;
-}) {
-    return (
-        <SectionCard
-            title={title}
-            description={description}
-            contentClassName="space-y-4"
-            leading={
-                <span className="bg-brand-subtle text-brand grid size-9 shrink-0 place-items-center rounded-lg">
-                    <Icon aria-hidden="true" className="size-4" />
-                </span>
-            }
-        >
-            {children}
-        </SectionCard>
     );
 }
 
@@ -577,9 +540,9 @@ function Thumb({
 }
 
 /**
- * Search the website's own products and keep the chosen ones in a list, the
- * way the New order page picks products: a search with photos, and each pick
- * as a row that can be taken off again.
+ * Pick from the website's own products. The search lists them as soon as it is
+ * clicked and stays open, ticking each one picked, so several are chosen in a
+ * row; the chosen ones are kept below, each with a way to take it off.
  */
 function ProductPicker({
     websiteId,
@@ -594,19 +557,19 @@ function ProductPicker({
 }) {
     const { t } = useTranslation();
     const inputId = useId();
+    const input = useRef<HTMLInputElement>(null);
+    const [open, setOpen] = useState(false);
     const [term, setTerm] = useState('');
     const [results, setResults] = useState<CouponChoice[] | null>(null);
     const [active, setActive] = useState(0);
 
     useEffect(() => {
-        if (term.trim() === '') {
-            setResults(null);
-
+        if (!open) {
             return;
         }
 
         let stale = false;
-        const timer = window.setTimeout(async () => {
+        const load = async () => {
             try {
                 const response = await fetch(
                     api.products.url(websiteId, {
@@ -630,25 +593,31 @@ function ProductPicker({
                     setResults([]);
                 }
             }
-        }, 250);
+        };
+        // Typing waits a moment; opening the list does not.
+        const timer = window.setTimeout(load, term.trim() === '' ? 0 : 250);
 
         return () => {
             stale = true;
             window.clearTimeout(timer);
         };
-    }, [term, websiteId, api]);
+    }, [open, term, websiteId, api]);
 
-    const shown =
-        results === null
-            ? null
-            : results.filter(
-                  (item) => !picked.some((chosen) => chosen.id === item.id),
-              );
+    const shown = open ? results : null;
+    const isPicked = (item: CouponChoice) =>
+        picked.some((chosen) => chosen.id === item.id);
+    const remove = (item: CouponChoice) =>
+        onChange(picked.filter((chosen) => chosen.id !== item.id));
 
-    const choose = (item: CouponChoice) => {
-        onChange([...picked, item]);
-        setTerm('');
-        setResults(null);
+    const toggle = (item: CouponChoice) => {
+        if (isPicked(item)) {
+            remove(item);
+        } else {
+            onChange([...picked, item]);
+        }
+
+        // Typing again replaces the search; picking more needs no typing.
+        input.current?.select();
     };
 
     return (
@@ -662,12 +631,19 @@ function ProductPicker({
                     className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
                 <Input
+                    ref={input}
                     id={inputId}
-                    className="h-10 pl-9"
+                    className="pl-9"
                     value={term}
                     placeholder={t('website.coupons.field.search')}
                     autoComplete="off"
-                    onChange={(event) => setTerm(event.target.value)}
+                    onFocus={() => setOpen(true)}
+                    onClick={() => setOpen(true)}
+                    onBlur={() => setOpen(false)}
+                    onChange={(event) => {
+                        setOpen(true);
+                        setTerm(event.target.value);
+                    }}
                     onKeyDown={(event) => {
                         if (event.key === 'ArrowDown' && shown) {
                             event.preventDefault();
@@ -682,10 +658,10 @@ function ProductPicker({
                             event.preventDefault();
 
                             if (shown && shown[active]) {
-                                choose(shown[active]);
+                                toggle(shown[active]);
                             }
                         } else if (event.key === 'Escape') {
-                            setTerm('');
+                            setOpen(false);
                         }
                     }}
                     data-test="coupon-product-search"
@@ -694,6 +670,10 @@ function ProductPicker({
                 {shown !== null && (
                     <ul
                         role="listbox"
+                        aria-multiselectable="true"
+                        aria-label={t('website.coupons.field.search')}
+                        // The search keeps the focus, so the list stays open.
+                        onMouseDown={(event) => event.preventDefault()}
                         className="bg-popover text-popover-foreground absolute top-full z-50 mt-1 max-h-72 w-full overflow-y-auto rounded-lg border p-1 shadow-md"
                     >
                         {shown.length === 0 && (
@@ -705,10 +685,11 @@ function ProductPicker({
                             <li
                                 key={item.id}
                                 role="option"
-                                aria-selected={index === active}
+                                aria-selected={isPicked(item)}
                             >
                                 <button
                                     type="button"
+                                    tabIndex={-1}
                                     className={cn(
                                         'flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left',
                                         index === active
@@ -716,7 +697,7 @@ function ProductPicker({
                                             : 'hover:bg-muted',
                                     )}
                                     onMouseEnter={() => setActive(index)}
-                                    onClick={() => choose(item)}
+                                    onClick={() => toggle(item)}
                                 >
                                     <Thumb item={item} />
                                     <span className="min-w-0 flex-1">
@@ -729,6 +710,12 @@ function ProductPicker({
                                             </span>
                                         )}
                                     </span>
+                                    {isPicked(item) && (
+                                        <CheckMark
+                                            aria-hidden="true"
+                                            className="text-brand size-4 shrink-0"
+                                        />
+                                    )}
                                 </button>
                             </li>
                         ))}
@@ -736,11 +723,7 @@ function ProductPicker({
                 )}
             </div>
 
-            {picked.length === 0 ? (
-                <p className="text-muted-foreground bg-surface-subtle rounded-lg border border-dashed px-4 py-5 text-center text-sm">
-                    {t('website.coupons.no_products_picked')}
-                </p>
-            ) : (
+            {picked.length > 0 && (
                 <ul
                     className="divide-y rounded-lg border"
                     data-test="coupon-products"
@@ -768,13 +751,7 @@ function ProductPicker({
                                 aria-label={t('website.coupons.remove_item', {
                                     name: item.name,
                                 })}
-                                onClick={() =>
-                                    onChange(
-                                        picked.filter(
-                                            (chosen) => chosen.id !== item.id,
-                                        ),
-                                    )
-                                }
+                                onClick={() => remove(item)}
                             >
                                 <Trash2 aria-hidden="true" />
                             </Button>
