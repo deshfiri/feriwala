@@ -64,7 +64,7 @@ class WebsiteController extends Controller
     /**
      * Still being set up: staff may take one of these straight to Active
      * (owner, 2026-12-21). It passes through In development on the way, so the
-     * status map stays as it is and a partner's own switch cannot do the same.
+     * status map stays as it is.
      */
     public const TAKEN_LIVE_FROM_SETUP = [WebsiteStatus::SetupPending, WebsiteStatus::DepositPending];
 
@@ -368,6 +368,7 @@ class WebsiteController extends Controller
             'reason' => ['required', 'string', 'min:'.self::MINIMUM_REASON, 'max:500'],
             'internal_note' => ['nullable', 'string', 'max:1000'],
             'public_note' => ['nullable', 'string', 'max:1000'],
+            'maintenance_message' => ['nullable', 'string', 'max:500'],
         ]);
 
         $target = WebsiteStatus::from($validated['status']);
@@ -383,6 +384,14 @@ class WebsiteController extends Controller
             WebsiteStatus::Closed => ['closed_at' => $now],
             default => [],
         };
+
+        // What customers read while the shop is closed is written with the move
+        // that closes it, and goes when the shop leaves maintenance (D94).
+        if ($target === WebsiteStatus::Maintenance && $request->has('maintenance_message')) {
+            $columns['maintenance_message'] = $validated['maintenance_message'] ?? null;
+        } elseif ($website->status === WebsiteStatus::Maintenance) {
+            $columns['maintenance_message'] = null;
+        }
 
         $change = new StatusChange(
             actorId: $this->person($request)->id,

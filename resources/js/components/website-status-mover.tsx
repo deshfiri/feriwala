@@ -64,12 +64,15 @@ export default function WebsiteStatusMover({
     websiteName,
     status,
     statusLabel,
+    maintenanceMessage = null,
     moves,
 }: {
     websiteId: string;
     websiteName: string;
     status: string;
     statusLabel: string;
+    /** What customers were last told, to start the maintenance message from. */
+    maintenanceMessage?: string | null;
     moves: StatusMove[];
 }) {
     const { t } = useTranslation();
@@ -145,6 +148,7 @@ export default function WebsiteStatusMover({
                     move={chosen}
                     title={titleOf(chosen)}
                     hint={hintOf(chosen)}
+                    maintenanceMessage={maintenanceMessage}
                     onClose={() => setChosen(null)}
                 />
             )}
@@ -159,6 +163,7 @@ function MoveDialog({
     move,
     title,
     hint,
+    maintenanceMessage,
     onClose,
 }: {
     websiteId: string;
@@ -166,6 +171,7 @@ function MoveDialog({
     move: StatusMove;
     title: string;
     hint: string;
+    maintenanceMessage: string | null;
     onClose: () => void;
 }) {
     const { t } = useTranslation();
@@ -212,6 +218,24 @@ function MoveDialog({
                                 />
                                 <InputError message={errors.reason} />
                             </div>
+
+                            {move.value === 'maintenance' && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="website-maintenance-message">
+                                        {t('website.admin.move_maintenance')}
+                                    </Label>
+                                    <Textarea
+                                        id="website-maintenance-message"
+                                        name="maintenance_message"
+                                        rows={2}
+                                        maxLength={500}
+                                        defaultValue={maintenanceMessage ?? ''}
+                                    />
+                                    <InputError
+                                        message={errors.maintenance_message}
+                                    />
+                                </div>
+                            )}
 
                             {notes ||
                             errors.internal_note ||

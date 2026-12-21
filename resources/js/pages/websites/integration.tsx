@@ -269,7 +269,7 @@ export default function WebsiteIntegration({
                         data-test="website-connection"
                         className="space-y-4"
                     >
-                        <StatCardGrid>
+                        <StatCardGrid className="lg:grid-cols-2 xl:grid-cols-4">
                             <StatCard
                                 size="compact"
                                 label={t('website.connection.title')}

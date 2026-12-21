@@ -181,7 +181,9 @@ describe('a partner’s own website', () => {
 
         expect(
             screen.getByText(
-                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en'),
+                new Date('2026-10-02T10:00:00+06:00').toLocaleDateString('en', {
+                    dateStyle: 'medium',
+                }),
             ),
         ).toBeInTheDocument();
     });
@@ -225,7 +227,7 @@ describe('a partner’s own website', () => {
         ).toBeInTheDocument();
     });
 
-    it('turns maintenance on for a live shop and off again for one under it', () => {
+    it('says when the shop is under maintenance, and never offers to switch it (D94)', () => {
         section = 'status';
 
         const { unmount } = render(
@@ -236,8 +238,11 @@ describe('a partner’s own website', () => {
         );
 
         expect(
-            screen.getByRole('button', { name: 'website.show.maintenance_on' }),
-        ).toBeInTheDocument();
+            screen.queryByRole('button', { name: /maintenance/ }),
+        ).toBeNull();
+        expect(
+            screen.queryByText('website.partner_status.closed_now'),
+        ).toBeNull();
 
         unmount();
 
@@ -252,9 +257,10 @@ describe('a partner’s own website', () => {
         );
 
         expect(
-            screen.getByRole('button', {
-                name: 'website.show.maintenance_off',
-            }),
+            screen.getByText('website.partner_status.closed_now'),
         ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /maintenance/ }),
+        ).toBeNull();
     });
 });
