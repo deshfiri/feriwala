@@ -3411,3 +3411,15 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
 - **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
 - **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
+
+## D97 — The database is copied every night to a bucket of its own (2026-12-22) — **amends the weekly backup of §35**
+
+**Instructed by the Project Owner on 2026-12-22:** back up the database daily to R2, in "a different bucket for the backup", deleted from it "automatically after certain time". Uploaded files are left out: they are in R2 already.
+
+- **Every night at 03:00**, and again each hour until 06:00 if it fails. The site stays up. "Back up now" on the page does the same within a minute.
+- **A different bucket, enforced.** The bucket the uploaded files are in is refused. What is entered is tried first, by putting a file there and deleting it again.
+- **Locked with a password the owner chooses**, with everyday tools, so a copy opens without Banij. The database is never on disk unlocked. The password is stored encrypted, because the nightly copy needs it, and never shown.
+- **A copy counts only once it was read back in full** and is known to have arrived whole.
+- **Deleted after 30 days**, or whatever from 7 to 365 is set on the page. The newest three always stay, so backups that stop working do not end with an empty bucket. Nothing in the bucket that is not one of these copies is ever deleted.
+- **Told only when it matters:** one email and bell a day when the last day has no good copy, to the Super Admin and Backup Managers.
+- **Restoring** is by hand, into an empty database, with `scripts/restore-database-backup.sh` ([operations guide](../docs/guide/operations.html)). There is no restore button.

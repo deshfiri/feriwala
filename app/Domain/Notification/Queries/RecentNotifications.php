@@ -13,6 +13,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Models\User;
+use App\Notifications\Backup\DatabaseBackupLate;
 use App\Notifications\ContentLibrary\ContentReleased;
 use App\Notifications\Website\WebsiteNeedsAttention;
 use Illuminate\Notifications\DatabaseNotification;
@@ -290,6 +291,8 @@ class RecentNotifications
             'health.backlog',
             'health.failing',
             'health.resolved' => route('admin.system-health.index'),
+
+            DatabaseBackupLate::EVENT => route('admin.backups.index'),
 
             default => StaffQueue::fromEvent($event)?->route()
                 ?? $this->courierHref($event, $data, $user)
