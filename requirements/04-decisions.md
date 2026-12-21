@@ -3356,3 +3356,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **The partner sees the store, not the wiring** (_Project Owner, 2026-12-21_: "the technical thing, everything, API, synchronization A to Z, everything will be on our [admin] panel. In the partner panel, which they need is minimal"). The partner's website menu has _Store status_ only: whether the store is live, whether it is linked to Banij in one word (_Connected_, _Being set up_, _Banij is checking_), its storefront version (with the update when there is one), maintenance on or off, and the history. Keys, the webhook, syncing, failed and sent updates and the store's calls are on the staff Banij Link alone; the partner's old Banij Link address leads to Store status. Staff change a status from tiles, each asking for the reason in a small window, and delete from a button that does the same.
 - **No domain or hosting clock.** The daily sweep no longer looks at domain or hosting dates, sends no renewal reminders and never moves a website to _Domain renewal pending_ or _Hosting renewal pending_; a website still in either is let go live again on its next sweep. Package expiry and the wallet balance keep working as before. The records themselves are kept.
 - **No banner** (owner, 2026-12-19): the slider replaces it; the storefront API sends `branding.banner_url` and `banner_link_url` as `null` (keys kept in v1).
+
+## D89 — A warehouse's code can be edited (2026-12-21) — **amends P3-22**
+
+**Decided by the Project Owner on 2026-12-21:** "Let me Edit the existing Warehouse Code".
+
+- **Editable in the warehouse's Edit window**, by whoever may edit warehouses (`inventory.edit`). The same rules as a new code apply: upper-case letters, digits and dashes, at most 20 characters, unique among warehouses. A blank or taken code is refused; left out of a request, the code keeps its value.
+- **Audited.** The change is recorded in `inventory.warehouse_updated` with the code before and after.
+- **What already printed keeps the old code.** A shipment label holds the code it printed in its own column, and audit records keep theirs. Every screen that shows a warehouse reads its current code; nothing looks a warehouse up by its code.
+- **The database lets the code change.** Its locked-columns trigger now guards only `public_id`.
