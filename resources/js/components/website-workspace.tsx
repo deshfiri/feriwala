@@ -46,7 +46,6 @@ import { index as adminMessages } from '@/routes/admin/websites/messages';
 import { index as adminProducts } from '@/routes/admin/websites/products';
 import { create as createWebsite, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
-import { show as integration } from '@/routes/websites/integration';
 import { index as marketing } from '@/routes/websites/marketing';
 import { index as messages } from '@/routes/websites/messages';
 import { index as orders } from '@/routes/websites/orders';
@@ -468,7 +467,7 @@ function menu(
         ];
     }
 
-    // Two parts (owner, 2026-12-19): the Banij Link, then the store's status.
+    // The store's status, with its link and version (owner, 2026-12-21).
     const account: Item[] = [part('status', Activity)];
 
     if (!canManage) {
@@ -514,17 +513,9 @@ function menu(
                 },
             ],
         },
-        {
-            key: 'account',
-            items: [
-                {
-                    place: 'integration',
-                    icon: Link2,
-                    href: integration.url(id),
-                },
-                ...account,
-            ],
-        },
+        // The Banij Link is staff's (owner, 2026-12-21): a partner sees
+        // whether the store is linked and live on its status page.
+        { key: 'account', items: account },
     ];
 
     return groups

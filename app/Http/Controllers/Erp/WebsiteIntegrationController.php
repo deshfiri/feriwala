@@ -51,11 +51,17 @@ class WebsiteIntegrationController extends Controller
         protected WebsiteOverview $overview,
     ) {}
 
-    public function show(Request $request, string $website): Response
+    public function show(Request $request, string $website): Response|RedirectResponse
     {
         $record = $this->websiteFor($request, $website);
 
         Gate::authorize('manage', $record);
+
+        // The Banij Link is staff's (owner, 2026-12-21): a partner sees only
+        // whether the store is linked and live, on its status page.
+        if ($this->scope() === 'partner') {
+            return to_route('websites.section', ['website' => $record->public_id, 'section' => 'storefront-update']);
+        }
 
         return Inertia::render('websites/integration', [
             'scope' => $this->scope(),

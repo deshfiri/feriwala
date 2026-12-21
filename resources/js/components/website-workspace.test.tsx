@@ -85,7 +85,7 @@ describe('the menu around a website’s pages', () => {
         ]);
     });
 
-    it('keeps a partner on their own pages, exactly as before', () => {
+    it("keeps a partner on their own pages; the Banij Link is staff's (2026-12-21)", () => {
         render(
             <WebsiteWorkspace website={website} current="status">
                 <p>page</p>
@@ -100,7 +100,6 @@ describe('the menu around a website’s pages', () => {
             '/websites/01WEBSITE/settings/notifications',
             '/websites/01WEBSITE/settings/checkout',
             '/websites/01WEBSITE/marketing',
-            '/websites/01WEBSITE/integration',
             '/websites/01WEBSITE/storefront-update',
         ]);
     });

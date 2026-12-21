@@ -68,13 +68,20 @@ it('issues a credential with the chosen scopes and answers with the secret once'
     expect(json_encode($admin->viewData('page')))->not->toContain($credential->secret)
         ->and($admin->viewData('page')['props']['store_keys']['credentials'][0]['key_id'])->toBe($credential->key_id);
 
+    // The partner no longer sees keys at all (owner, 2026-12-21): their Banij
+    // Link leads to the store's status, which carries no key of any kind.
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.integration.show', $this->website->public_id))
+        ->assertRedirect(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
+
     $owner = $this->actingAs($this->account->owner)
-        ->get(route('websites.integration.show', $this->website->public_id));
+        ->get(route('websites.section', ['website' => $this->website->public_id, 'section' => 'storefront-update']));
 
     $owner->assertOk();
 
     expect(json_encode($owner->viewData('page')))->not->toContain($credential->secret)
-        ->and($owner->viewData('page')['props']['credentials'][0]['key_id'])->toBe($credential->key_id);
+        ->and(json_encode($owner->viewData('page')))->not->toContain($credential->key_id)
+        ->and($owner->viewData('page')['props'])->not->toHaveKey('credentials');
 });
 
 it('records who issued it and never writes the secret into the audit trail', function () {
