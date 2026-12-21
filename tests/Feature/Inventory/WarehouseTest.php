@@ -8,6 +8,7 @@ use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -150,15 +151,57 @@ describe('warehouse codes', function () {
         expect(Warehouse::query()->pluck('code')->all())->toBe(['DHK-1']);
     });
 
-    it('refuses changing a code, by name in the form and in the database', function () {
+    it('lets an existing code be edited, upper-cased and audited (D89)', function () {
         $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
 
         $this->actingAs($this->manager)
-            ->patch(route('admin.inventory.warehouses.update', $warehouse->public_id), ['name' => 'Dhaka', 'code' => 'NEW'])
-            ->assertSessionHasErrors(['code' => __('inventory.warehouses.code_fixed')]);
+            ->patch(route('admin.inventory.warehouses.update', $warehouse->public_id), ['name' => 'Dhaka', 'code' => ' dhk-2 '])
+            ->assertSessionHasNoErrors();
 
-        expect(fn () => DB::table('warehouses')->where('id', $warehouse->id)->update(['code' => 'NEW']))
-            ->toThrow(QueryException::class, 'warehouses.code cannot be changed once written');
+        $audit = AuditLog::query()->where('action', 'inventory.warehouse_updated')->sole();
+
+        expect($warehouse->fresh()->code)->toBe('DHK-2')
+            ->and($audit->before['code'])->toBe('DHK')
+            ->and($audit->after['code'])->toBe('DHK-2');
+    });
+
+    it('keeps the code when an edit leaves it out', function () {
+        $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+
+        $this->actingAs($this->manager)
+            ->patch(route('admin.inventory.warehouses.update', $warehouse->public_id), ['name' => 'Dhaka central'])
+            ->assertSessionHasNoErrors();
+
+        expect($warehouse->fresh())->code->toBe('DHK')->name->toBe('Dhaka central');
+    });
+
+    it('refuses an edited code another warehouse holds, or one in the wrong shape', function () {
+        $dhaka = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+        Warehouse::create(['code' => 'CTG', 'name' => 'Chattogram']);
+
+        $this->actingAs($this->manager)
+            ->patch(route('admin.inventory.warehouses.update', $dhaka->public_id), ['name' => 'Dhaka', 'code' => 'ctg'])
+            ->assertSessionHasErrors('code');
+
+        $this->actingAs($this->manager)
+            ->patch(route('admin.inventory.warehouses.update', $dhaka->public_id), ['name' => 'Dhaka', 'code' => 'DHK 2!'])
+            ->assertSessionHasErrors('code');
+
+        $this->actingAs($this->manager)
+            ->patch(route('admin.inventory.warehouses.update', $dhaka->public_id), ['name' => 'Dhaka', 'code' => ''])
+            ->assertSessionHasErrors('code');
+
+        expect($dhaka->fresh()->code)->toBe('DHK');
+    });
+
+    it('lets the database take a new code, while the public id stays locked', function () {
+        $warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
+
+        DB::table('warehouses')->where('id', $warehouse->id)->update(['code' => 'DHK-2']);
+
+        expect($warehouse->fresh()->code)->toBe('DHK-2')
+            ->and(fn () => DB::table('warehouses')->where('id', $warehouse->id)->update(['public_id' => (string) Str::ulid()]))
+            ->toThrow(QueryException::class, 'warehouses.public_id cannot be changed once written');
     });
 });
 
