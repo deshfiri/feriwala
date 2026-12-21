@@ -214,17 +214,14 @@ return [
     ],
     'partner' => [
         'download_release' => 'Download release',
-        'view_product' => 'View product',
-        'on_product' => '{1} :count item to preview and download.|[2,*] :count items to preview and download.',
         'description' => 'Find and download available marketing content for your products.',
-        'search' => 'Search by product name or BPC',
+        'search' => 'Product name or BPC',
         'empty' => 'No content available yet',
         'empty_help' => 'New product content will appear here once published.',
         'read_all' => 'Mark all as read',
         'download_all' => 'Download all',
         'download_group' => 'Download all :group',
         'download_selected' => 'Download selected',
-        'open_library' => 'View content',
     ],
     'preview' => [
         'previous' => 'Previous',

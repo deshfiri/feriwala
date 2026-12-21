@@ -48,6 +48,9 @@ import type {
 /** How often a ZIP being prepared is asked after. */
 const ASK_AGAIN_MS = 1500;
 
+/** The words on a computer, the picture alone on a phone. */
+const ROW_ACTION = 'max-sm:size-10 sm:w-29';
+
 /** What a ZIP is asked for: everything, one type, one release, or the ones chosen. */
 type Wanted = { group?: string; release?: string; ids?: string[] };
 
@@ -322,10 +325,12 @@ export default function PartnerReleases({
                                             )
                                         }
                                     >
-                                        <div className="flex shrink-0 justify-end gap-1 max-sm:w-full max-sm:*:h-9 max-sm:*:flex-1 sm:w-60">
+                                        <div className="flex shrink-0 justify-end gap-1 sm:w-60">
                                             <Button
                                                 size="sm"
                                                 variant="ghost"
+                                                // On a phone the row itself opens it.
+                                                className="max-sm:hidden"
                                                 onClick={() =>
                                                     setPreviewing(row.id)
                                                 }
@@ -392,7 +397,7 @@ function RowAction({
 
     if (row.link !== null) {
         return (
-            <Button size="sm" variant="outline" className="sm:w-29" asChild>
+            <Button size="sm" variant="outline" className={ROW_ACTION} asChild>
                 <a
                     href={row.link}
                     target="_blank"
@@ -400,7 +405,9 @@ function RowAction({
                     onClick={onOpen}
                 >
                     <ExternalLink aria-hidden="true" />
-                    {t('content_library.actions.open')}
+                    <span className="max-sm:sr-only">
+                        {t('content_library.actions.open')}
+                    </span>
                 </a>
             </Button>
         );
@@ -411,11 +418,13 @@ function RowAction({
             <Button
                 size="sm"
                 variant="outline"
-                className="sm:w-29"
+                className={ROW_ACTION}
                 onClick={onCopy}
             >
                 <Copy aria-hidden="true" />
-                {t('content_library.actions.copy')}
+                <span className="max-sm:sr-only">
+                    {t('content_library.actions.copy')}
+                </span>
             </Button>
         );
     }
@@ -424,11 +433,13 @@ function RowAction({
         <Button
             size="sm"
             variant="outline"
-            className="sm:w-29"
+            className={ROW_ACTION}
             onClick={onSave}
         >
             <Download aria-hidden="true" />
-            {t('content_library.actions.download')}
+            <span className="max-sm:sr-only">
+                {t('content_library.actions.download')}
+            </span>
         </Button>
     );
 }

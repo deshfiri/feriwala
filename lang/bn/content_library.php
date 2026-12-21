@@ -214,17 +214,14 @@ return [
     ],
     'partner' => [
         'download_release' => 'রিলিজ ডাউনলোড',
-        'view_product' => 'পণ্য দেখুন',
-        'on_product' => 'প্রিভিউ ও ডাউনলোডের জন্য :countটি আইটেম আছে।',
         'description' => 'আপনার পণ্যের মার্কেটিং কনটেন্ট খুঁজুন ও ডাউনলোড করুন।',
-        'search' => 'পণ্যের নাম বা BPC দিয়ে খুঁজুন',
+        'search' => 'পণ্যের নাম বা BPC',
         'empty' => 'এখনো কোনো কনটেন্ট নেই',
         'empty_help' => 'নতুন কনটেন্ট প্রকাশ হলে এখানে দেখা যাবে।',
         'read_all' => 'সব পড়া হয়েছে',
         'download_all' => 'সব ডাউনলোড',
         'download_group' => 'সব :group ডাউনলোড',
         'download_selected' => 'বাছাইগুলো ডাউনলোড',
-        'open_library' => 'কনটেন্ট দেখুন',
     ],
     'preview' => [
         'previous' => 'আগেরটি',

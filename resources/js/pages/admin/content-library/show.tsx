@@ -34,7 +34,6 @@ export default function ContentLibraryProduct({
     can: ContentAbilities;
 }) {
     const { t } = useTranslation();
-    const [counts, setCounts] = useState(contents.counts);
     const [asking, setAsking] = useState(false);
     const [narrowed] = useState(
         () =>
@@ -54,7 +53,6 @@ export default function ContentLibraryProduct({
                     name={product.name}
                     bpc={product.bpc}
                     image={product.image}
-                    counts={counts}
                     actions={
                         <>
                             {narrowed && (
@@ -95,7 +93,6 @@ export default function ContentLibraryProduct({
                     types={types}
                     accepts={accepts}
                     can={can}
-                    onCounts={setCounts}
                 />
             </PageContainer>
 

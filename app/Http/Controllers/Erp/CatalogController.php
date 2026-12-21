@@ -18,7 +18,6 @@ use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Catalog\WholesalePriceResolver;
-use App\Domain\ContentLibrary\Enums\ContentStatus;
 use App\Domain\Inventory\Queries\PartnerStockSummary;
 use App\Domain\Inventory\Queries\StockAvailability;
 use App\Domain\Inventory\StockEnforcement;
@@ -424,7 +423,6 @@ class CatalogController extends Controller
             ->where('slug', $slug)
             ->with(['category.parent', 'brand', 'media', 'variants.values.attribute', 'variants.product'])
             ->with(['contents' => fn ($query) => $query->with('attachment')])
-            ->withCount(['contentItems as library_count' => fn (Builder $items) => $items->where('content_items.status', ContentStatus::Published)])
             ->first();
 
         abort_if($product === null, 404);
@@ -578,10 +576,6 @@ class CatalogController extends Controller
                     ],
                 ])
                 ->all(),
-
-            // How much the Content Library has for this product (D92). The page
-            // reads it a page at a time from the library itself.
-            'library_count' => (int) $product->getAttribute('library_count'),
         ]);
     }
 

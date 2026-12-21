@@ -9,7 +9,7 @@ import {
     Send,
     Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
     byRelease,
@@ -69,7 +69,6 @@ import type {
     AdminContentRow,
     AdminReleaseInfo,
     ContentAbilities,
-    ContentCounts,
     ContentPreview,
     ContentStatus,
     ContentTypes,
@@ -96,7 +95,6 @@ export default function AdminReleases({
     types,
     accepts,
     can,
-    onCounts,
 }: {
     productId: string;
     productName: string;
@@ -104,8 +102,6 @@ export default function AdminReleases({
     types: ContentTypes;
     accepts: string[];
     can: ContentAbilities;
-    /** Told what there is after anything was changed. */
-    onCounts: (counts: ContentCounts) => void;
 }) {
     const { t, locale } = useTranslation();
     const confirm = useConfirm();
@@ -132,8 +128,6 @@ export default function AdminReleases({
             }),
         initial: contents,
     });
-
-    useEffect(() => onCounts(page.counts), [page.counts, onCounts]);
 
     const [picked, setPicked] = useState<Set<string>>(new Set());
     const [previewing, setPreviewing] = useState<string | null>(null);
@@ -569,9 +563,13 @@ export default function AdminReleases({
                                                 : undefined
                                         }
                                         onPreview={() => setPreviewing(row.id)}
-                                        status={t(
-                                            `content_library.status.${row.status}`,
-                                        )}
+                                        status={
+                                            row.status === info.status
+                                                ? undefined
+                                                : t(
+                                                      `content_library.status.${row.status}`,
+                                                  )
+                                        }
                                         note={
                                             replacing?.id === row.id
                                                 ? t(
@@ -762,7 +760,7 @@ function ReleaseActions({
                 <Button
                     size="icon"
                     variant="ghost"
-                    className="size-8"
+                    className="size-8 max-sm:w-10 max-sm:flex-none!"
                     disabled={busy}
                     title={t('content_library.admin.delete')}
                     aria-label={t('content_library.admin.delete')}
@@ -807,7 +805,7 @@ function RowMenu({
                 <Button
                     size="icon"
                     variant="ghost"
-                    className="size-8"
+                    className="size-8 max-sm:size-10"
                     disabled={disabled}
                     aria-label={`${t('content_library.actions.more')}: ${row.name}`}
                 >

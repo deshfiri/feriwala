@@ -32,7 +32,7 @@ export function ContentItemRow({
     badge?: ReactNode;
     /** Under the name, in place of its title or first words. */
     note?: ReactNode;
-    /** Where it stands, for the one line a phone has room for. */
+    /** Where it stands when its release stands elsewhere, for a phone's one line. */
     status?: string;
     /** What is done with it, at the end of the line. */
     children: ReactNode;

@@ -74,9 +74,9 @@ export default function BlockEditor({
             <div
                 role="toolbar"
                 aria-label={t('content_library.editor.toolbar')}
-                className="bg-muted/40 flex flex-wrap items-center gap-2 rounded-lg border px-2 py-2"
+                className="bg-muted/40 grid grid-cols-2 items-center gap-2 rounded-lg border p-2 sm:flex sm:flex-wrap"
             >
-                <span className="text-muted-foreground px-1 text-xs">
+                <span className="text-muted-foreground px-1 text-xs max-sm:hidden">
                     {t('content_library.editor.add')}
                 </span>
                 {ADDED.map((kind) => {
@@ -95,13 +95,13 @@ export default function BlockEditor({
                         </Button>
                     );
                 })}
-                <span className="text-muted-foreground ms-auto px-1 text-xs tabular-nums">
+                <span className="text-muted-foreground ms-auto px-1 text-xs tabular-nums max-sm:hidden">
                     {entries.length}
                 </span>
             </div>
 
             {entries.length === 0 && (
-                <p className="text-muted-foreground rounded-lg border border-dashed p-6 text-center text-sm">
+                <p className="text-muted-foreground rounded-lg border p-6 text-center text-sm">
                     {t('content_library.editor.empty')}
                 </p>
             )}
@@ -454,7 +454,7 @@ function MediaPicker({
                     onFiles(Array.from(event.dataTransfer.files));
                 }}
                 className={cn(
-                    'flex items-center gap-3 rounded-lg border border-dashed px-3 py-3 max-sm:flex-wrap',
+                    'flex items-center gap-3 rounded-lg border px-3 py-3 max-sm:flex-wrap',
                     over && 'border-primary bg-primary/5',
                 )}
             >

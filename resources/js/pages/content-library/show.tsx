@@ -1,13 +1,10 @@
-import { Head, Link } from '@inertiajs/react';
-import { Package } from 'lucide-react';
+import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { ProductHeader } from '@/components/content-library/collection-parts';
 import PartnerReleases from '@/components/content-library/partner-releases';
 import PageContainer from '@/components/page-container';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { show as productShow } from '@/routes/catalog';
 import { index as contentLibrary } from '@/routes/content-library';
 import type { ContentPage, ContentProduct } from '@/types/content-library';
 
@@ -37,7 +34,6 @@ export default function ContentLibraryProduct({
                     name={product.name}
                     bpc={product.bpc}
                     image={product.image}
-                    counts={product.counts}
                     meta={
                         left > 0 && (
                             <StatusPill
@@ -47,14 +43,6 @@ export default function ContentLibraryProduct({
                                 })}
                             />
                         )
-                    }
-                    actions={
-                        <Button size="sm" variant="outline" asChild>
-                            <Link href={productShow(product.slug)}>
-                                <Package aria-hidden="true" />
-                                {t('content_library.partner.view_product')}
-                            </Link>
-                        </Button>
                     }
                 />
                 <PartnerReleases
