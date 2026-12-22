@@ -342,6 +342,17 @@ describe('the New order page', function () {
             ->assertNotFound();
     });
 
+    it('finds an earlier customer by their names in any order, a name and a number, or a number in Bangla digits', function () {
+        partnerOnlineOrder();
+
+        foreach (['rahman ayesha', 'ayesha 01712', '০১৭১২৩৪৫৬৭৮'] as $search) {
+            $this->actingAs($this->partner)->getJson(route('store-orders.customers', ['storefront' => $this->website->public_id, 'search' => $search]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.name', 'Ayesha Rahman');
+        }
+    });
+
     it('shows each product with its stock in the picker', function () {
         $this->actingAs($this->partner)->getJson(route('store-orders.products', ['storefront' => $this->website->public_id]))
             ->assertOk()

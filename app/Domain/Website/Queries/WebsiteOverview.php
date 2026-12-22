@@ -22,6 +22,7 @@ use App\Domain\Website\Models\WebsiteSlide;
 use App\Domain\Website\Models\WebsiteStatusChange;
 use App\Domain\Website\WebsiteAbout;
 use App\Domain\Website\WebsiteImageStore;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -324,11 +325,13 @@ class WebsiteOverview
                 fn (Builder $query) => $query->open(),
             )
             ->when($connection !== null && $connection !== '', fn (Builder $query) => $connections->narrow($query, (string) $connection))
-            ->when($search !== '', fn (Builder $query) => $query
-                ->where(fn (Builder $inner) => $inner
-                    ->where('name', 'ilike', '%'.$search.'%')
-                    ->orWhere('subdomain', 'ilike', '%'.$search.'%')
-                    ->orWhere('domain', 'ilike', '%'.$search.'%')))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::text('websites.name'),
+                Search::code('websites.subdomain'),
+                Search::code('websites.domain'),
+                // Or the partner it belongs to, by anything they are known by.
+                Search::partner('websites.business_account_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();

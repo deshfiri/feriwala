@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Sourcing\Policies\ProductSupplierPolicy;
@@ -18,7 +17,8 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
-use App\Support\References\BusinessId;
+use App\Support\Search\Search;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,8 +46,9 @@ class ProductSupplierController extends Controller
     ) {}
 
     /**
-     * Approved Suppliers, page by page, for the right-hand picker. Searches
-     * business name, reference, email and mobile.
+     * Approved Suppliers, page by page, for the right-hand picker, found the
+     * way every vendor is ({@see Search::vendor()}): by ID, names, emails or
+     * mobile in any form.
      */
     public function browse(Request $request): JsonResponse
     {
@@ -64,12 +65,7 @@ class ProductSupplierController extends Controller
 
         $page = Supplier::query()
             ->where('status', SupplierStatus::Approved)
-            ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('business_name', 'ilike', "%{$term}%")
-                ->orWhere('reference', 'ilike', "%{$term}%")
-                ->orWhereIn('id', app(BusinessIds::class)->formerly(BusinessId::VENDOR, $term))
-                ->orWhere('email', 'ilike', "%{$term}%")
-                ->orWhere('mobile', 'ilike', "%{$term}%")))
+            ->tap(fn (Builder $query) => Search::in($query, $term, [Search::vendor('suppliers.id')]))
             ->orderBy('business_name')
             ->orderBy('id')
             ->offset((((int) ($validated['page'] ?? 1)) - 1) * self::PAGE_SIZE)

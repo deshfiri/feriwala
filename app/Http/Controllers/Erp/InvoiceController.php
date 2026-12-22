@@ -9,10 +9,12 @@ use App\Domain\Billing\Documents\BillingPdf;
 use App\Domain\Billing\Documents\BillingPrintPage;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Invoice;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Queries\BillingFigures;
 use App\Domain\Billing\Queries\DocumentFilters;
 use App\Domain\Billing\Queries\InvoicePayload;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -51,9 +53,12 @@ class InvoiceController extends Controller
 
         $invoices = Invoice::query()
             ->where('business_account_id', $account->id)
-            ->when($filters['search'], fn ($query, string $term) => $query->where(fn ($inner) => $inner
-                ->where('number', 'ilike', DocumentFilters::like($term))
-                ->orWhereHas('payment', fn ($payment) => $payment->where('reference', 'ilike', DocumentFilters::like($term)))))
+            ->when($filters['search'], fn ($query, string $term) => Search::in($query, $term, [
+                Search::code('invoices.number'),
+                // The payment that settled it, by its reference.
+                Search::custom(word: fn ($any, string $word) => $any->orWhereIn('invoices.payment_id', Payment::query()->select('payments.id')
+                    ->tap(fn ($payments) => Search::in($payments, $word, [Search::code('payments.reference')])))),
+            ]))
             // Paid is the payment's word, as the list's own pill reads it.
             ->when($filters['status'] === 'paid', fn ($query) => $query->whereHas('payment', fn ($payment) => $payment->whereIn('status', $settled)))
             ->when($filters['status'] === 'unpaid', fn ($query) => $query->whereDoesntHave('payment', fn ($payment) => $payment->whereIn('status', $settled)))

@@ -198,6 +198,18 @@ describe('the stock list', function () {
             ->where('filters.sort', null));
     });
 
+    it('finds a SKU typed without its dashes, in the list and in the hold dialog', function () {
+        $this->actingAs($this->manager)
+            ->get(route('admin.inventory.stock.index', ['search' => 'fwpjm']))
+            ->assertInertia(fn (Assert $page) => $page->has('items.data', 1)->where('items.data.0.sku', 'FW-PJ-M'));
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.inventory.stock.index', ['unit_search' => 'fwkt']))
+            ->assertInertia(fn (Assert $page) => $page->reloadOnly('units', fn (Assert $reload) => $reload
+                ->has('units', 1)
+                ->where('units.0.sku', 'FW-KT')));
+    });
+
     it('shows staff who may only view the list without the ability to hold a SKU', function () {
         $this->actingAs(testPlatformStaff(PlatformRole::ProductManager))
             ->get(route('admin.inventory.stock.index'))

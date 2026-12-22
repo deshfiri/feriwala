@@ -10,6 +10,7 @@ use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Catalog\ProductForceDeletion;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,13 +45,12 @@ class ProductTrashController extends Controller
 
         abort_unless(CatalogPolicy::canViewAny($actor), 403);
 
-        $pattern = '%'.addcslashes(trim($request->string('search')->toString()), '%_\\').'%';
-
         $products = Product::onlyTrashed()
             ->with(['category:id,name', 'brand:id,name', 'deleter:id,name'])
-            ->when($request->filled('search'), fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->where('name', 'ilike', $pattern)->orWhere('sku', 'ilike', $pattern),
-            ))
+            ->tap(fn (Builder $query) => Search::in($query, $request->string('search')->toString(), [
+                Search::product('products.id'),
+                Search::code('products.sku'),
+            ]))
             ->orderByDesc('deleted_at')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

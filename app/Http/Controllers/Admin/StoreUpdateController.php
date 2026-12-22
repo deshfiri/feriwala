@@ -17,6 +17,7 @@ use App\Domain\StoreUpdate\Queries\StoreUpdateView;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use App\Support\Security\ConfirmInPlace;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -289,10 +290,12 @@ class StoreUpdateController extends Controller
         $latest = StoreUpdate::query()->selectRaw('max(id)')->groupBy('website_id');
         $websites = $this->stores->query()
             ->with('businessAccount:id,name')
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', "%{$search}%")
-                ->orWhere('domain', 'ilike', "%{$search}%")
-                ->orWhere('subdomain', 'ilike', "%{$search}%")))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::text('websites.name'),
+                Search::code('websites.domain'),
+                Search::code('websites.subdomain'),
+                Search::partner('websites.business_account_id'),
+            ]))
             ->when($show === 'behind', fn (Builder $query) => $query->whereIn('id', $behind))
             ->when($show === 'current', fn (Builder $query) => $query->whereIn('id', array_diff(array_keys($versions), $behind)))
             ->when($show === 'manual', fn (Builder $query) => $query->whereNotIn('id', array_keys($versions)))

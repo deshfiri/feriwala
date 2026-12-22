@@ -225,6 +225,18 @@ describe('force deleting a product with history', function () {
             ->assertInertia(fn (Assert $page) => $page->where('can.force_delete', false));
     });
 
+    it('finds a trashed product by words of its name in any order, or its BPC without the dashes', function () {
+        forceDeleteTestProduct($this);
+
+        $names = fn (string $typed) => collect($this->actingAs($this->superAdmin)
+            ->get(route('admin.catalog.products.trash.index', ['search' => $typed]))
+            ->viewData('page')['props']['products']['data'])->pluck('name')->all();
+
+        expect($names('cooker rice'))->toBe(['Old rice cooker'])
+            ->and($names('fwold1'))->toBe(['Old rice cooker'])
+            ->and($names('saree'))->toBe([]);
+    });
+
     it('refuses anyone but a Super Admin, including a product manager who may delete', function () {
         $product = forceDeleteTestProduct($this);
         $manager = testPlatformStaff(PlatformRole::ProductManager);

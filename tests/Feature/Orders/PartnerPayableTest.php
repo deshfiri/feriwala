@@ -836,6 +836,21 @@ describe('the staff screens', function () {
             ->where('payable.entries.0.transaction.reference', $transaction->reference));
     });
 
+    it('finds a record by its references however they are typed, for staff and for the Partner', function () {
+        $order = payableShortSale();
+        payableFund('20.00');
+        $payable = payableOf($order);
+        $transaction = $payable->entries()->sole()->walletTransaction;
+        $finance = testPlatformStaff(PlatformRole::FinanceManager);
+
+        foreach ([strtolower(str_replace('-', '', $payable->reference)), str_replace('-', ' ', $order->reference), strtolower(str_replace('-', '', $transaction->reference))] as $search) {
+            $this->actingAs($finance)->get(route('admin.partner-payables.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('payables.data', 1));
+            $this->actingAs($this->account->owner)->get(route('wallet.payables.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('payables.data', 1));
+        }
+    });
+
     it('are closed to staff who may not see wallets', function () {
         $staff = testPlatformStaff(PlatformRole::OrderManager);
         $allowed = $staff->can('wallet.view');

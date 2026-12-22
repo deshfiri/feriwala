@@ -163,6 +163,19 @@ describe('the list', function () {
             ->assertInertia(fn (Assert $page) => $page->has('orders.data', 0));
     });
 
+    it('finds an order by its storefront reference spaced out, or the customer\'s mobile as typed', function () {
+        websiteOrderScreensOrder($this->website, 'SF-2026-000482');
+        $local = substr($this->order->customer['mobile'], 3);
+
+        foreach (['sf 2026 000481', substr($local, 0, 5).'-'.substr($local, 5)] as $search) {
+            $this->actingAs($this->account->owner)
+                ->get(route('websites.orders.index', [$this->website->public_id, 'search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('orders.data', 1)
+                    ->where('orders.data.0.storefront_reference', 'SF-2026-000481'));
+        }
+    });
+
     it('shows one order with what was bought, where it goes and what happened', function () {
         $this->actingAs($this->account->owner)
             ->get(route('websites.orders.show', [$this->website->public_id, $this->order->public_id]))

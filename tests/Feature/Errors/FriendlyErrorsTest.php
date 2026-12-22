@@ -211,6 +211,11 @@ it('lets staff who read the activity log look an error up by its reference, and 
             ->where('reports.data.0.reference', $error['reference'])
             ->where('reports.data.0.status', 500));
 
+    // As read out over the phone: small letters, no dashes.
+    $this->actingAs($admin)
+        ->get(route('admin.error-reports.index', ['search' => strtolower(str_replace('-', '', $error['reference']))]))
+        ->assertInertia(fn (Assert $page) => $page->has('reports.data', 1)->where('reports.data.0.reference', $error['reference']));
+
     $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))->get(route('admin.error-reports.index'))->assertForbidden();
     $this->actingAs(testBusinessAccount()->owner)->get(route('admin.error-reports.index'))->assertForbidden();
 });

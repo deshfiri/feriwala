@@ -34,6 +34,7 @@ use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Concurrency\Exceptions\LockTimeout;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as Query;
 use Illuminate\Http\RedirectResponse;
@@ -81,10 +82,13 @@ class WebsiteOrderController extends Controller
 
         $orders = $this->scoped($record)
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('reference', 'ilike', "%{$term}%")
-                ->orWhere('storefront_order_reference', 'ilike', "%{$term}%")
-                ->orWhereRaw("customer->>'name' ilike ?", ["%{$term}%"])))
+            ->when($term !== null, fn (Builder $query) => Search::in($query, $term, [
+                Search::code('orders.reference'),
+                Search::code('orders.storefront_order_reference'),
+                // The customer, by the name or number they gave.
+                Search::text('orders.customer->name'),
+                Search::phone("orders.customer->>'mobile'"),
+            ]))
             ->with(['payment:id,status,gateway', 'storefrontProfit:id,order_id,status'])
             ->orderByDesc('placed_at')
             ->orderByDesc('id')

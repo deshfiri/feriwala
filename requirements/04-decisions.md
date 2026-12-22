@@ -3469,7 +3469,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
 - **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
 - **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
-- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- ~~**Search words**~~ — removed by D104 (2026-12-22): there is no list of words that mean the same.
 - **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.
 
 ## D99 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
@@ -3517,6 +3517,31 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **An admin page reached during a visit says so:** "You're viewing a partner's dashboard", naming the partner, with _Return to Admin_, which ends the visit and opens the page that was asked for, and _Partner's Dashboard_ beside it. In the pop-up and on the full page alike. It goes back only to an admin page on Banij; any other address ends the visit on the partner's account screen, as before.
 - **_Go back_ on the error page** goes to the page it was opened from, when the browser says so and it is on Banij; opened directly, the page shows only its other button.
 - **Error pages and the maintenance page are never kept by the browser**, so _Back_ or a reopened tab shows the page as it is now, not the maintenance page after the deploy.
+
+## D104 — No Search Words list (2026-12-22) — **amends D98**
+
+**Instructed by the Project Owner on 2026-12-22:** "Remove this completely from the Banij software, from the core. We don't need this."
+
+- **Gone:** Admin → Catalogue → Search words, its menu item, its starting list of about 140 lines, and the table that kept them.
+- **What the search still does (D98):** it finds a product by its name, BPC, variations, brand, category and keywords, with the words in any order, Bangla in English letters (`juta` for জুতা), different spellings of one sound, a letter or two wrong, and words joined or split (`powerbank`, `t shirt`, `750 ml`).
+- **What it no longer does:** link different words for the same thing. `ghori` finds a watch only when the product's name or keywords say so.
+
+## D105 — A role's page shows its permissions as text, changed in a panel (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "redesign this with Banij consistent UI and more convenient to use" (Access → Roles → a role).
+
+- **Four figures at the top:** the permissions it allows out of all of them, the areas it can use, the people with the role, and whether it needs two-factor sign-in.
+- **What it may do is text, not boxes to tick:** each area is a card with its count and a tick against each permission. "Allowed" shows only what it has; "All" shows the rest with a dash. A search finds a permission or an area.
+- **Changed in a panel:** "Edit permissions" opens it from the right, with the same search, "Select all", "Clear all", one tick for a whole area, and a reason; nothing changes until Save. A custom role's name and description have their own small window. Who may change what is as before: a custom role by those who manage roles, a fixed role only by a Super Admin, who may still reset it to the default.
+
+## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
+
+**Instructed by the Project Owner on 2026-12-22:** "let the superadmin delete the lower staffs, also change their password, change their account name, change their email, change their mobile number. So super admin can manage them easily, also delete them. Do that with Banij consistency."
+
+- **Who:** only a Super Admin, and only for staff below them (Admins included). Never another Super Admin, whose login details are their own, and never themselves. Each change asks for the Super Admin's password on the full page first (D91), needs a reason, and is audited.
+- **Name, email and mobile:** shown as text in a Login details card; Edit details opens a window with Save and Cancel. The email and mobile must not belong to another login. The person signs in with the new email at once and is told by email what changed, at their old address too.
+- **Password:** Change password sets a new one; they are signed out everywhere and told by email that it changed (never what it is).
+- **Delete:** the person can never sign in again; they lose every role, their password, passkeys, two-factor and sessions; their email and mobile are freed for someone else; they leave the staff list. Their row is not removed, because orders, approvals and the audit trail point at it and Banij keeps those whole (2026-12-06): only their name stays, on what they did. This cannot be undone.
 
 ## D108 — It is called Partner Selling everywhere (2026-12-22)
 

@@ -173,6 +173,17 @@ describe('the partner\'s list', function () {
             ->where('figures.ordered_total.amount', $order->total->toDecimal()));
     });
 
+    it('finds one by the shopper\'s mobile however it is typed, or their names in any order', function () {
+        unfinishedSay();
+        unfinishedLeft(['reference' => str_repeat('c3', 20), 'customer' => ['mobile' => '01898765432', 'name' => 'Salma Akter']]);
+        $this->actingAs($this->owner);
+
+        foreach (['+880 1712-345678' => 'Karim', 'akter salma' => 'Salma Akter'] as $search => $name) {
+            $this->get(route('store-orders.unfinished.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.name', $name));
+        }
+    });
+
     it('starts the order form from it', function () {
         $left = unfinishedLeft();
 
