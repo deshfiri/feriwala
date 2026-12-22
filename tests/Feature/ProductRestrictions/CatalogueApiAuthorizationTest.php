@@ -37,7 +37,6 @@ use App\Http\Controllers\Admin\ProductPriceTierController;
 use App\Http\Controllers\Admin\ProductStatusController;
 use App\Http\Controllers\Admin\ProductTrashController;
 use App\Http\Controllers\Admin\ProductVariantController;
-use App\Http\Controllers\Admin\SearchWordController;
 use App\Http\Controllers\Admin\SourcingGroupController;
 use App\Http\Controllers\Admin\SupportSettingsController;
 use App\Http\Controllers\Admin\WebsiteHomeController as AdminWebsiteHomeController;
@@ -162,10 +161,6 @@ function catalogueApiOtherWriteRoutes(): array
         'admin.learning-center.categories.toggle' => LearningCategoryController::class,
         // Asks for a ZIP of what the Content Library has for a product (D92): it reads the product.
         'content-library.products.archives.store' => PartnerContentLibraryController::class,
-        // Words that mean the same in the product search (D98): they find products, and change none.
-        'admin.catalog.search-words.store' => SearchWordController::class,
-        'admin.catalog.search-words.update' => SearchWordController::class,
-        'admin.catalog.search-words.destroy' => SearchWordController::class,
         // A storefront app's own release package, uploaded for shops to update to.
         'store-releases.store' => StoreReleaseController::class,
         'store-releases.chunk' => StoreReleaseController::class,

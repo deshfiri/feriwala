@@ -3469,7 +3469,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
 - **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
 - **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
-- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- ~~**Search words**~~ — removed by D104 (2026-12-22): there is no list of words that mean the same.
 - **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.
 
 ## D99 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
@@ -3508,3 +3508,11 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One ID on screen.** The new ID is the only one shown: in the panels, profiles, lists, searches and the vendor app. The IDs used before are kept in a private list, never shown, and a staff search by one still finds its account. Records written before the change, such as audit entries and past reports, keep what they said.
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
+
+## D104 — No Search Words list (2026-12-22) — **amends D98**
+
+**Instructed by the Project Owner on 2026-12-22:** "Remove this completely from the Banij software, from the core. We don't need this."
+
+- **Gone:** Admin → Catalogue → Search words, its menu item, its starting list of about 140 lines, and the table that kept them.
+- **What the search still does (D98):** it finds a product by its name, BPC, variations, brand, category and keywords, with the words in any order, Bangla in English letters (`juta` for জুতা), different spellings of one sound, a letter or two wrong, and words joined or split (`powerbank`, `t shirt`, `750 ml`).
+- **What it no longer does:** link different words for the same thing. `ghori` finds a watch only when the product's name or keywords say so.

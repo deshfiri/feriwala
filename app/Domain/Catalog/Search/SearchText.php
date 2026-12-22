@@ -8,8 +8,7 @@ use Normalizer;
  * Words as the product search compares them (D98).
  *
  * People type a product the way they say it: জুতা, juta and joota are one word,
- * and so are shoe and shoes. Everything here is about spelling only; which
- * words *mean* the same is staff's to say ({@see SearchWordGroup}).
+ * and so are shoe and shoes. Everything here is about spelling only.
  */
 final class SearchText
 {

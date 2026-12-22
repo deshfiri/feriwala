@@ -81,7 +81,6 @@ return [
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',
     'brands' => 'ব্র্যান্ড',
-    'search_words' => 'সার্চের শব্দ',
     'attributes' => 'অ্যাট্রিবিউট',
     'orders' => 'অর্ডার',
     'returns' => 'ফেরত',
