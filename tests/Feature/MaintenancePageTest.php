@@ -33,7 +33,9 @@ it('speaks the language and wears the appearance chosen at its foot, keeping bot
         ->and($html)->toContain('<html lang="bn" class="dark">')
         // Each choice keeps the other.
         ->and($html)->toContain('href="?lang=en&amp;appearance=dark"')
-        ->and($html)->toContain('href="?lang=bn&amp;appearance=light"');
+        ->and($html)->toContain('href="?lang=bn&amp;appearance=light"')
+        // The sign-in pages' two controls, each opening its menu.
+        ->and(substr_count($html, '<details class="control">'))->toBe(2);
 });
 
 it('starts in the appearance chosen in Banij and the language the browser asks for', function () {
