@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Admin\DashboardAccessController;
+use App\Http\Middleware\HandleInertiaRequests;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -12,6 +13,16 @@ use Inertia\Testing\AssertableInertia as Assert;
  * dashboard. The link is signed, expires and is bound to the administrator it
  * was made for; the route is still gated by policy on every request.
  */
+
+/** The headers a Banij screen sends with each request. */
+function dashboardAccessInertiaHeaders(): array
+{
+    return [
+        'X-Inertia' => 'true',
+        'X-Requested-With' => 'XMLHttpRequest',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+    ];
+}
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
@@ -57,6 +68,68 @@ describe('a partner', function () {
 
         $this->assertAuthenticatedAs($this->superAdmin);
         expect(session()->has('impersonation.admin_id'))->toBeFalse();
+    });
+
+    it('explains an admin page reached during the visit and offers the way back to it (owner, 2026-12-22)', function () {
+        // The visit runs in another tab, but the browser has one sign-in: the
+        // admin tab is now the partner. "You don't have access" with a Back
+        // that led into the same refusal was all it used to say.
+        $account = testBusinessAccount();
+        $visit = [
+            'impersonation.admin_id' => $this->superAdmin->id,
+            'impersonation.account' => $account->public_id,
+        ];
+
+        $popUp = $this->actingAs($account->owner)
+            ->withSession($visit)
+            ->withHeaders(dashboardAccessInertiaHeaders())
+            ->get('/admin/accounts');
+
+        $popUp->assertForbidden()
+            ->assertJsonPath('banijError.kind', 'viewing_as_partner')
+            ->assertJsonPath('banijError.action.key', 'return_to_admin')
+            ->assertJsonPath('banijError.action.method', 'post')
+            ->assertJsonPath('banijError.action.href', route('impersonation.stop', ['to' => '/admin/accounts']));
+        expect($popUp->json('banijError.reason'))->toContain($account->owner->name);
+
+        // Opened directly: the same, as a page, never kept by the browser.
+        $page = $this->flushHeaders()->actingAs($account->owner)->withSession($visit)->get('/admin/accounts');
+
+        $page->assertForbidden()
+            ->assertSee('Return to Admin')
+            ->assertSee('<form method="post" action="'.e(route('impersonation.stop', ['to' => '/admin/accounts'])).'"', false)
+            ->assertSee('href="'.route('dashboard').'"', false)
+            ->assertSee("Partner's Dashboard");
+        expect($page->headers->get('Cache-Control'))->toContain('no-store');
+    });
+
+    it('refuses an admin page to a partner who is not in a visit as before', function () {
+        $account = testBusinessAccount();
+
+        $this->actingAs($account->owner)
+            ->withHeaders(dashboardAccessInertiaHeaders())
+            ->get('/admin/accounts')
+            ->assertForbidden()
+            ->assertJsonPath('banijError.kind', 'permission');
+    });
+
+    it('brings the administrator to the admin page they were opening, and only to an admin page', function () {
+        $account = testBusinessAccount();
+        $visit = [
+            'impersonation.admin_id' => $this->superAdmin->id,
+            'impersonation.account' => $account->public_id,
+        ];
+
+        $this->actingAs($account->owner)->withSession($visit)
+            ->post(route('impersonation.stop', ['to' => '/admin/orders']))
+            ->assertRedirect('/admin/orders');
+        $this->assertAuthenticatedAs($this->superAdmin);
+
+        foreach (['https://evil.example/admin', '//evil.example/admin', '/dashboard', '/admin/../dashboard', '/administrator'] as $to) {
+            $this->actingAs($account->owner)->withSession($visit)
+                ->post(route('impersonation.stop', ['to' => $to]))
+                ->assertRedirect(route('admin.accounts.show', $account->public_id));
+        }
     });
 
     it('leaves the owner\'s sign-in settings closed to the administrator', function () {

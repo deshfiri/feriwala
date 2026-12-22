@@ -47,7 +47,7 @@ class RenderFriendlyError
         }
 
         if ($status === 503 && app()->isDownForMaintenance()) {
-            return $response;
+            return $this->unkept($response);
         }
 
         if ($status >= 500 && config('app.debug') && ! config('app.friendly_errors_in_debug', false)) {
@@ -65,15 +65,28 @@ class RenderFriendlyError
         if ($request->hasHeader('X-Inertia')) {
             $this->bringBackAfterSignIn($error['kind'], $request);
 
-            return new JsonResponse(['banijError' => $error], $status, array_filter([
+            return $this->unkept(new JsonResponse(['banijError' => $error], $status, array_filter([
                 'X-Error-Reference' => $error['reference'],
                 'Vary' => 'X-Inertia',
-            ]));
+            ])));
         }
 
-        return response()->view('errors.banij', ['error' => $error], $status, array_filter([
+        return $this->unkept(response()->view('errors.banij', ['error' => $error], $status, array_filter([
             'X-Error-Reference' => $error['reference'],
-        ]));
+        ])));
+    }
+
+    /**
+     * Never kept by the browser, nor brought back by its Back button: an error
+     * says how things stood once, and the maintenance page only while Banij is
+     * being updated. A kept copy showed the maintenance page again long after
+     * the deploy (owner, 2026-12-22).
+     */
+    protected function unkept(Response $response): Response
+    {
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+
+        return $response;
     }
 
     /**

@@ -93,6 +93,23 @@ it('shows a full Banij error page when the address is opened directly', function
         ->and($response->getContent())->toMatch('/class="number server"[^>]*>500</');
 });
 
+it('offers Go back only to the page this one was opened from on this site, and never keeps the page (owner, 2026-12-22)', function () {
+    // The browser's own history stepped back into the same refusal, or into a
+    // kept copy of the maintenance page.
+    $this->get('/__errors/boom')
+        ->assertDontSee(__('errors.labels.back'));
+
+    $fromAPage = $this->withHeader('Referer', url('/admin/accounts'))->get('/__missing-page');
+    $fromAPage->assertNotFound()
+        ->assertSee('href="'.url('/admin/accounts').'"', false)
+        ->assertSee(__('errors.labels.back'));
+    expect($fromAPage->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($fromAPage->getContent())->not->toContain('history.back');
+
+    $this->withHeader('Referer', 'https://elsewhere.example/page')->get('/__missing-page')
+        ->assertDontSee('elsewhere.example');
+});
+
 it('passes on a refusal written for the reader, and words a bare one itself', function () {
     $partner = testBusinessAccount()->owner;
 
