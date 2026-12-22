@@ -189,7 +189,7 @@ type Props = {
     blockers: string[];
     /** Where the KYC stands now, as on a vendor's page. */
     kyc: KycStanding;
-    /** Where the partner is in setting up (D103); null once activated. */
+    /** Where the partner is in setting up (D109); null once activated. */
     onboarding?: OnboardingProgress | null;
 };
 
@@ -495,7 +495,7 @@ export default function AdminAccountShow({
                 />
 
                 <SectionTabPanel tab="overview" active={tab}>
-                    {/* The partner's own stepper, from the same records (D103). */}
+                    {/* The partner's own stepper, from the same records (D109). */}
                     {onboarding && (
                         <SectionCard
                             title={t('account.detail.onboarding')}

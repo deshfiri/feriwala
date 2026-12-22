@@ -11,7 +11,7 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 
 /**
- * Reads an account's onboarding from its records, not from a stored step (D103).
+ * Reads an account's onboarding from its records, not from a stored step (D109).
  *
  * Each fact comes from what actually happened: the owner's verified contacts,
  * the subscription awaiting payment, a settled payment or Banij's waiver, the
@@ -85,7 +85,7 @@ class OnboardingState
 
     /**
      * A package an administrator granted while the account was still being set
-     * up, before D103 gave that its own path: live, unpaid, and nothing awaiting
+     * up, before D109 gave that its own path: live, unpaid, and nothing awaiting
      * the activation payment. Its package is decided; how it is paid for is
      * Banij's to settle, so the partner is not asked to choose again.
      */

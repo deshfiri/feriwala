@@ -13,7 +13,7 @@ use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Keeps each onboarding step shut until the steps before it are done (D103).
+ * Keeps each onboarding step shut until the steps before it are done (D109).
  *
  * `onboarding.step:kyc` on the identity pages and their API, so documents
  * cannot be sent before the package is paid for (or Banij waived it);

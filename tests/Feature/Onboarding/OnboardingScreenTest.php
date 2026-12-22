@@ -27,7 +27,7 @@ it('shows an unactivated account its progress', function () {
 });
 
 it('sends an activated account to its Dashboard', function () {
-    // Nothing is left to set up, and the whole panel is open (D103).
+    // Nothing is left to set up, and the whole panel is open (D109).
     $user = testBusinessAccount(AccountStatus::Active)->owner;
 
     $this->actingAs($user)

@@ -83,7 +83,7 @@ class PackageAssignmentController extends Controller
     }
 
     /**
-     * A partner still being set up (D103): the package they will be activated
+     * A partner still being set up (D109): the package they will be activated
      * on, with the payment still due or waived. No dates: the term starts when
      * the account is approved. Waiving the payment is the activation decision's
      * own authority, asked for on top of handing out the package.

@@ -117,7 +117,7 @@ readonly class AccountContext
         /*
          * Whether the business is activated. Until it is, the sidebar shows
          * only setting up, the package and its invoices, support and the
-         * person's own settings (D103); the routes refuse the rest anyway.
+         * person's own settings (D109); the routes refuse the rest anyway.
          */
         public bool $isActivated = false,
     ) {}

@@ -34,7 +34,7 @@ type PaymentChoice = 'due' | 'waived';
  * something an administrator configures, and a promotion runs for its
  * promotion rather than for whatever the package's validity happens to say.
  *
- * For a partner still being set up (D103) it asks something else: the package
+ * For a partner still being set up (D109) it asks something else: the package
  * they will be activated on, and whether they still pay for it or Banij waives
  * the payment. No dates there: the term starts when the account is approved.
  * Waiving is offered only to someone who may decide an activation, and asks

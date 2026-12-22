@@ -47,7 +47,7 @@ class NotifyPartnersOfLearningVideo
         }
 
         DB::afterCommit(function () use ($video): void {
-            // Only the activated: the Learning Center opens on activation (D103).
+            // Only the activated: the Learning Center opens on activation (D109).
             BusinessAccount::query()
                 ->whereNotNull('owner_id')
                 ->whereIn('status', array_values(array_map(

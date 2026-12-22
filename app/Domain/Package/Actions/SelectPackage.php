@@ -46,7 +46,7 @@ class SelectPackage
             $locked = BusinessAccount::query()->lockForUpdate()->findOrFail($account->id);
 
             /*
-             * Not once it is paid for, nor when Banij assigned it (D103).
+             * Not once it is paid for, nor when Banij assigned it (D109).
              * Superseding a paid choice would leave the payment against a
              * package the account no longer holds, and activation would then
              * start the unpaid one instead.

@@ -251,7 +251,7 @@ class AccountController extends Controller
                 'verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
                 'send_verification_code' => Gate::allows('sendVerificationCode', $account),
                 'manage_identity' => Gate::allows('manageIdentity', $account),
-                // Assigning a package with its payment waived (D103).
+                // Assigning a package with its payment waived (D109).
                 'waive_activation_payment' => $account->status->isOnboarding()
                     && Gate::allows('waiveActivationPayment', $account),
             ],
@@ -289,7 +289,7 @@ class AccountController extends Controller
 
             /*
              * Where the partner is in setting up, read from the same records as
-             * their own stepper (D103), so both panels say the same thing.
+             * their own stepper (D109), so both panels say the same thing.
              * Null once the account is no longer being set up.
              */
             'onboarding' => $account->status->isOnboarding() ? app(OnboardingProgress::class)->for($account) : null,

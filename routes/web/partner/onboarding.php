@@ -54,7 +54,7 @@ Route::post('verification/mobile', [MobileVerificationController::class, 'verify
 
 // KYC (§7). Documents save one at a time so a rejected upload never
 // costs the applicant the ones that were fine. Shut until the package is
-// paid for, or Banij waived it (D103); the history and the documents
+// paid for, or Banij waived it (D109); the history and the documents
 // already sent stay readable.
 Route::middleware('onboarding.step:kyc')->group(function () {
     Route::get('kyc', [KycController::class, 'create'])->name('kyc.create');
@@ -78,7 +78,7 @@ Route::get('kyc/history', [KycController::class, 'history'])->name('kyc.history'
 
 // Package selection and the combined activation checkout (§8.2, §9).
 // The package is shut once it is paid for or Banij assigned it, and the
-// checkout once nothing is left to pay (D103).
+// checkout once nothing is left to pay (D109).
 Route::middleware('onboarding.step:package')->group(function () {
     Route::get('packages', [PackageSelectionController::class, 'index'])->name('packages.index');
     Route::post('packages/{package}/select', [PackageSelectionController::class, 'select'])->name('packages.select');

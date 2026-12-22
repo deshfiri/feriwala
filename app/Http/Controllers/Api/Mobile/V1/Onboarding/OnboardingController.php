@@ -31,7 +31,7 @@ class OnboardingController extends MobileController
     {
         $account = $this->businessAccountFor($request);
 
-        // The status brought up to the account's records (D103), as on the web.
+        // The status brought up to the account's records (D109), as on the web.
         $advance->handle($account, 'Onboarding brought up to date with its records.');
 
         return new OnboardingProgressResource($progress->for($account->fresh() ?? $account));

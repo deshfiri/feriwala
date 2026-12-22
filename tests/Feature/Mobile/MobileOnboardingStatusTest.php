@@ -10,7 +10,7 @@ use Laravel\Sanctum\Sanctum;
  */
 
 it('names the stage an unactivated account is at, and the screen to open', function (AccountStatus $status, string $step, string $screen) {
-    // Identity verification comes after the payment (D103).
+    // Identity verification comes after the payment (D109).
     $account = $step === 'kyc' ? testPaidOnboardingAccount($status) : testBusinessAccount($status);
     $account->owner->forceFill(['email_verified_at' => now(), 'mobile_verified_at' => now()])->save();
 

@@ -9,7 +9,7 @@ use Illuminate\Notifications\Notification;
 
 /**
  * Banij chose the partner's package while they were setting up their account
- * (D103), and said whether the activation payment is still due or waived.
+ * (D109), and said whether the activation payment is still due or waived.
  *
  * Sent so the partner knows why they are not asked to choose a package, and,
  * when it is waived, why they are not asked to pay.

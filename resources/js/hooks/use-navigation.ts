@@ -285,7 +285,7 @@ export function useNavigation(): {
         from.filter((item) => !drop.includes(item.title));
 
     /*
-     * Until the business is activated only setting up is open (D103): the
+     * Until the business is activated only setting up is open (D109): the
      * stepper, the package and its invoices, support and the person's own
      * settings. The routes refuse everything else either way; this keeps the
      * sidebar from offering doors that only lead back to the stepper.

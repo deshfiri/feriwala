@@ -138,7 +138,7 @@ describe('the term', function () {
          * which a price list gets edited.
          */
         $package = recordTestPackage(validityDays: 365, graceDays: 14);
-        // Chosen before it is paid for: a paid choice is not replaced (D103).
+        // Chosen before it is paid for: a paid choice is not replaced (D109).
         $account = testAccountReadyForActivation(package: $package);
 
         $subscription = UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole();
@@ -180,7 +180,7 @@ describe('the term', function () {
     it('starts at activation, not at purchase', function () {
         // §5.1: a slow approval must not eat paid days.
         $package = recordTestPackage();
-        // Chosen before it is paid for: a paid choice is not replaced (D103).
+        // Chosen before it is paid for: a paid choice is not replaced (D109).
         $account = testAccountReadyForActivation(package: $package);
 
         $subscription = UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole();

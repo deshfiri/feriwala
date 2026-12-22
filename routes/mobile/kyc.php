@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 // The applicant's KYC (§7). Part of the funnel, so open before activation (§5.4).
 Route::prefix('kyc')->name('kyc.')->group(function () {
-    // Shut until the package is paid for, or Banij waived it (D103): a 403
+    // Shut until the package is paid for, or Banij waived it (D109): a 403
     // with `code` `onboarding_step_locked`. The history stays readable.
     Route::middleware('onboarding.step:kyc')->group(function () {
         Route::get('/', [KycController::class, 'show'])->name('show');

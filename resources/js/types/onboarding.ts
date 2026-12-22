@@ -34,7 +34,7 @@ export type OnboardingProgress = {
         tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
     };
     /**
-     * The package Banij assigned and how it is paid for (D103); null when the
+     * The package Banij assigned and how it is paid for (D109); null when the
      * partner chose it themselves.
      */
     package?: {

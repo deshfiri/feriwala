@@ -48,7 +48,7 @@ export interface AccountContext {
     editsBusiness: boolean;
     /**
      * The business is activated. Until it is, the sidebar shows only setting
-     * up, the package and invoices, support and settings (D103).
+     * up, the package and invoices, support and settings (D109).
      */
     isActivated?: boolean;
 }

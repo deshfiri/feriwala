@@ -26,7 +26,7 @@ use Throwable;
  *      approval gate (`ApprovalPending`, shown as "Pending verification"), where
  *      a person approves it, asks for a correction or suspends it.
  *
- * Since D103 it also brings the status up to the account's records whoever
+ * Since D109 it also brings the status up to the account's records whoever
  * moved them: contacts Banij confirmed, a package Banij assigned, a payment it
  * waived, identity documents it sent. An account that reached identity
  * verification without paying (the order before D39) goes back to its
@@ -65,7 +65,7 @@ class AdvanceOnboarding
         }
 
         try {
-            // Verified by the partner or by Banij: on to the package (D103).
+            // Verified by the partner or by Banij: on to the package (D109).
             $this->skipMobile->handle($account);
             $this->verification->handle($account->refresh(), $trigger);
 
@@ -86,7 +86,7 @@ class AdvanceOnboarding
     }
 
     /**
-     * The package before the payment (D103).
+     * The package before the payment (D109).
      *
      * - An account that reached identity verification without paying (the
      *   order before D39) goes back to its package: identity documents open
@@ -129,7 +129,7 @@ class AdvanceOnboarding
 
     /**
      * Identity documents Banij sent or approved while the account's status was
-     * elsewhere (D103): the status follows the identity records, a recorded
+     * elsewhere (D109): the status follows the identity records, a recorded
      * step at a time, so the approval gate can be reached. Only after payment,
      * and never past a decision nobody made.
      */

@@ -83,7 +83,7 @@ class OnboardingProgressResource extends JsonResource
                 'label' => $progress['status']['label'],
                 'tone' => $progress['status']['tone'],
             ],
-            /** The package Banij assigned and how it is paid for (D103): shown so the partner knows why they were not asked to choose or pay. Null when they chose it themselves. */
+            /** The package Banij assigned and how it is paid for (D109): shown so the partner knows why they were not asked to choose or pay. Null when they chose it themselves. */
             'package' => $progress['package'] ?? null,
         ];
     }

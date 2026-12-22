@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 function progressFor(AccountStatus $status): array
 {
     // The funnel belongs to the business, so progress is read from an
-    // account rather than from the person signed in. Since D103 the step is
+    // account rather than from the person signed in. Since D109 the step is
     // read from its records: an account at identity verification or later has
     // paid for its package, and one at payment has chosen it.
     $paidBy = [
