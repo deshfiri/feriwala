@@ -127,6 +127,7 @@
         <li>Run <code>scripts/restore-database-backup.sh &lt;file&gt; banij_restored</code> with <code>PGHOST</code>, <code>PGPORT</code>, <code>PGUSER</code> and <code>PGPASSWORD</code> set, and enter the backup password. It refuses a database that has anything in it, and writes nothing if the file does not open.</li>
         <li>Look through it, then set <code>DB_DATABASE=banij_restored</code> with the same <code>APP_KEY</code> as before, and run <code>php artisan optimize</code> and <code>php artisan queue:restart</code>.</li>
     </ol>
+    <p>To try this without touching anything, run the <code>backup-restore-test</code> workflow (Actions, approved for <code>production</code>). It takes the newest copy back out of the bucket, checks it is the file that was sent, opens it with the saved password and, where the database user may create databases, restores it into a temporary database, compares every table with the live one and deletes it again. It prints counts only. Run it after setting backups up, and now and then after.</p>
     <p>Try this on a spare database now and then. Each deploy also keeps a dump of its own on the server (<code>~/banij-backups</code>, the last ten), for going back after a bad deploy.</p>
 
     <h2>Storage, mail, SMS, gateways</h2>
