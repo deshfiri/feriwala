@@ -40,7 +40,7 @@ class ErrorPresenter
     /**
      * @return array{
      *     kind: string, status: int, tone: string, title: string, reason: string, solution: string,
-     *     action: array{key: string, label: string, href: string|null}|null,
+     *     action: array{key: string, label: string, href: string|null, method: string}|null,
      *     support: array{label: string, href: string}|null,
      *     retry: bool, reference: string|null,
      *     labels: array<string, string>
@@ -52,6 +52,26 @@ class ErrorPresenter
 
         if ($kind === ErrorKind::Validation && $reason === null) {
             $kind = ErrorKind::Refused;
+        }
+
+        /*
+         * An administrator viewing a partner's dashboard has swapped this
+         * browser's sign-in for the partner's, so every admin page refuses
+         * them, in this tab and in any other still showing the admin panel.
+         * That is not a missing permission: say what it is, and offer the way
+         * back, straight to the admin page they were opening (owner,
+         * 2026-12-22).
+         */
+        if ($kind === ErrorKind::Permission && $this->viewingAsPartnerOnAdmin($request)) {
+            $kind = ErrorKind::ViewingAsPartner;
+            $partner = $request->user('web');
+            $reason = __('errors.kinds.viewing_as_partner.reason', ['name' => $partner instanceof User ? $partner->name : '']);
+            $action = new ErrorAction(
+                key: 'return_to_admin',
+                label: __('errors.actions.return_to_admin'),
+                href: route('impersonation.stop', ['to' => '/'.ltrim($request->path(), '/')]),
+                method: 'post',
+            );
         }
 
         $reference = $kind->isTechnical() ? $this->reference->get() : null;
@@ -189,6 +209,14 @@ class ErrorPresenter
         }
 
         return $message;
+    }
+
+    /** An admin page, asked for while this browser is signed in as a partner an administrator is viewing. */
+    protected function viewingAsPartnerOnAdmin(Request $request): bool
+    {
+        return $request->hasSession()
+            && $request->session()->has('impersonation.admin_id')
+            && ($request->routeIs('admin.*') || $request->is('admin', 'admin/*'));
     }
 
     /** Which panel the person is in, so a button leads somewhere they can open. */
