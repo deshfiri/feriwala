@@ -3508,3 +3508,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One ID on screen.** The new ID is the only one shown: in the panels, profiles, lists, searches and the vendor app. The IDs used before are kept in a private list, never shown, and a staff search by one still finds its account. Records written before the change, such as audit entries and past reports, keep what they said.
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
+
+## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
+
+**Instructed by the Project Owner on 2026-12-22:** "let the superadmin delete the lower staffs, also change their password, change their account name, change their email, change their mobile number. So super admin can manage them easily, also delete them. Do that with Banij consistency."
+
+- **Who:** only a Super Admin, and only for staff below them (Admins included). Never another Super Admin, whose login details are their own, and never themselves. Each change asks for the Super Admin's password on the full page first (D91), needs a reason, and is audited.
+- **Name, email and mobile:** shown as text in a Login details card; Edit details opens a window with Save and Cancel. The email and mobile must not belong to another login. The person signs in with the new email at once and is told by email what changed, at their old address too.
+- **Password:** Change password sets a new one; they are signed out everywhere and told by email that it changed (never what it is).
+- **Delete:** the person can never sign in again; they lose every role, their password, passkeys, two-factor and sessions; their email and mobile are freed for someone else; they leave the staff list. Their row is not removed, because orders, approvals and the audit trail point at it and Banij keeps those whole (2026-12-06): only their name stays, on what they did. This cannot be undone.

@@ -26,6 +26,8 @@ class PlatformStaffDirectory
 
         return User::query()
             ->whereDoesntHave('accountMembership')
+            // Deleted staff are gone from the list (D107).
+            ->whereNull('erased_at')
             ->when(
                 $term !== '',
                 fn (Builder $query) => $query->where(fn (Builder $inner) => $inner

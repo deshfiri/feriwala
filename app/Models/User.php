@@ -54,6 +54,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $name
  * @property string $email
  * @property string|null $mobile
+ * @property string|null $erased_at when the login was deleted or erased; its row stays for the records that point at it
  * @property Carbon|null $email_verified_at
  * @property CarbonImmutable|null $mobile_verified_at
  * @property string|null $referral_code

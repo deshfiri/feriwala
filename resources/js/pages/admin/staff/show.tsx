@@ -1,12 +1,26 @@
 import { Form, Head } from '@inertiajs/react';
+import { KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { DiallingCode } from '@/components/forms/phone-field';
+import PhoneFormInput from '@/components/forms/phone-form-input';
+import ReasonDialog from '@/components/forms/reason-dialog';
 import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
+import PasswordInput from '@/components/password-input';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -58,7 +72,15 @@ type Props = {
     permissionGroups: PermissionGroup[];
     roles: RoleOption[];
     assignedRoles: string[];
-    can: { manageRoles: boolean; manageStatus: boolean; resendInvite: boolean };
+    can: {
+        manageRoles: boolean;
+        manageStatus: boolean;
+        resendInvite: boolean;
+        editDetails: boolean;
+        changePassword: boolean;
+        remove: boolean;
+    };
+    dialling_codes?: DiallingCode[];
     needsApproval: boolean;
     protection: string | null;
     requests: ChangeRequest[];
@@ -93,9 +115,12 @@ export default function PlatformStaffShow({
     needsApproval,
     protection,
     requests,
+    dialling_codes = [],
 }: Props) {
     const { t } = useTranslation();
     const [statusAction, setStatusAction] = useState<StatusAction | null>(null);
+    const [editing, setEditing] = useState<'details' | 'password' | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     const statusActionRoute = {
         activate: PlatformStaffController.activate,
@@ -156,6 +181,50 @@ export default function PlatformStaffShow({
                         {t('access.staff.approval_explainer')}
                     </Notice>
                 )}
+
+                <SectionCard
+                    title={t('access.staff.login_details')}
+                    actions={
+                        (can.editDetails || can.changePassword) && (
+                            <div className="flex flex-wrap gap-2">
+                                {can.changePassword && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setEditing('password')}
+                                    >
+                                        <KeyRound />
+                                        {t('access.staff.change_password')}
+                                    </Button>
+                                )}
+                                {can.editDetails && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => setEditing('details')}
+                                    >
+                                        <Pencil />
+                                        {t('access.staff.edit_details')}
+                                    </Button>
+                                )}
+                            </div>
+                        )
+                    }
+                >
+                    <dl className="grid gap-4 sm:grid-cols-2">
+                        <Detail label={t('access.staff.name')}>
+                            {staffMember.name}
+                        </Detail>
+                        <Detail label={t('access.staff.email')}>
+                            {staffMember.email}
+                        </Detail>
+                        <Detail label={t('access.staff.mobile_label')}>
+                            {staffMember.mobile ?? t('access.staff.no_mobile')}
+                        </Detail>
+                        <Detail label={t('access.staff.password')}>
+                            {t('access.staff.password_hidden')}
+                        </Detail>
+                    </dl>
+                </SectionCard>
 
                 {can.manageStatus && (
                     <SectionCard title={t('access.staff.sign_in_status')}>
@@ -357,7 +426,239 @@ export default function PlatformStaffShow({
                         ))}
                     </ul>
                 </SectionCard>
+
+                {can.remove && (
+                    <SectionCard
+                        title={t('access.staff.delete_card')}
+                        tone="destructive"
+                        actions={
+                            <Button
+                                variant="destructive"
+                                onClick={() => setDeleting(true)}
+                            >
+                                <Trash2 />
+                                {t('access.staff.delete')}
+                            </Button>
+                        }
+                    >
+                        <p className="text-sm">
+                            {t('access.staff.delete_card_description')}
+                        </p>
+                    </SectionCard>
+                )}
             </PageContainer>
+
+            {can.editDetails && (
+                <Dialog
+                    open={editing === 'details'}
+                    onOpenChange={(next) => !next && setEditing(null)}
+                >
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>
+                                {t('access.staff.edit_details_title')}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {t('access.staff.edit_details_description')}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <Form
+                            {...PlatformStaffController.updateDetails.form(
+                                staffMember.public_id,
+                            )}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setEditing(null)}
+                            className="grid gap-4"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-edit-name">
+                                            {t('access.staff.name')}
+                                        </Label>
+                                        <Input
+                                            id="staff-edit-name"
+                                            name="name"
+                                            defaultValue={staffMember.name}
+                                            required
+                                            autoComplete="off"
+                                        />
+                                        <InputError message={errors.name} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-edit-email">
+                                            {t('access.staff.email')}
+                                        </Label>
+                                        <Input
+                                            id="staff-edit-email"
+                                            name="email"
+                                            type="email"
+                                            defaultValue={staffMember.email}
+                                            required
+                                            autoComplete="off"
+                                        />
+                                        <InputError message={errors.email} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-edit-mobile">
+                                            {t('access.staff.mobile')}
+                                        </Label>
+                                        <PhoneFormInput
+                                            id="staff-edit-mobile"
+                                            name="mobile"
+                                            codes={dialling_codes}
+                                            defaultValue={staffMember.mobile}
+                                            autoComplete="off"
+                                            hideMessage={
+                                                errors.mobile !== undefined
+                                            }
+                                        />
+                                        <InputError message={errors.mobile} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-edit-reason">
+                                            {t('access.staff.reason')}
+                                        </Label>
+                                        <ReasonTextarea
+                                            context="account_details"
+                                            id="staff-edit-reason"
+                                            name="reason"
+                                            rows={2}
+                                            required
+                                            minLength={5}
+                                            className={controlClass}
+                                        />
+                                        <InputError message={errors.reason} />
+                                    </div>
+                                    <DialogFooter className="gap-2 sm:gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setEditing(null)}
+                                            disabled={processing}
+                                        >
+                                            {t('common.actions.cancel')}
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('access.staff.submit')}
+                                        </Button>
+                                    </DialogFooter>
+                                </>
+                            )}
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            )}
+
+            {can.changePassword && (
+                <Dialog
+                    open={editing === 'password'}
+                    onOpenChange={(next) => !next && setEditing(null)}
+                >
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>
+                                {t('access.staff.change_password_title')}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {t('access.staff.change_password_description')}
+                            </DialogDescription>
+                        </DialogHeader>
+                        <Form
+                            {...PlatformStaffController.updatePassword.form(
+                                staffMember.public_id,
+                            )}
+                            options={{ preserveScroll: true }}
+                            onSuccess={() => setEditing(null)}
+                            resetOnError={['password', 'password_confirmation']}
+                            className="grid gap-4"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-new-password">
+                                            {t('access.staff.new_password')}
+                                        </Label>
+                                        <PasswordInput
+                                            id="staff-new-password"
+                                            name="password"
+                                            required
+                                            autoComplete="new-password"
+                                        />
+                                        <InputError message={errors.password} />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-new-password-confirmation">
+                                            {t(
+                                                'access.staff.password_confirmation',
+                                            )}
+                                        </Label>
+                                        <PasswordInput
+                                            id="staff-new-password-confirmation"
+                                            name="password_confirmation"
+                                            required
+                                            autoComplete="new-password"
+                                        />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="staff-password-reason">
+                                            {t('access.staff.reason')}
+                                        </Label>
+                                        <ReasonTextarea
+                                            context="account_details"
+                                            id="staff-password-reason"
+                                            name="reason"
+                                            rows={2}
+                                            required
+                                            minLength={5}
+                                            className={controlClass}
+                                        />
+                                        <InputError message={errors.reason} />
+                                    </div>
+                                    <DialogFooter className="gap-2 sm:gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() => setEditing(null)}
+                                            disabled={processing}
+                                        >
+                                            {t('common.actions.cancel')}
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('access.staff.change_password')}
+                                        </Button>
+                                    </DialogFooter>
+                                </>
+                            )}
+                        </Form>
+                    </DialogContent>
+                </Dialog>
+            )}
+
+            {can.remove && (
+                <ReasonDialog
+                    context="staff_suspend"
+                    open={deleting}
+                    onClose={() => setDeleting(false)}
+                    title={t('access.staff.delete_title', {
+                        name: staffMember.name,
+                    })}
+                    description={t('access.staff.delete_description')}
+                    form={PlatformStaffController.destroy.form(
+                        staffMember.public_id,
+                    )}
+                    confirmLabel={t('access.staff.delete')}
+                    destructive
+                />
+            )}
         </>
     );
 }
@@ -532,3 +833,18 @@ function ReasonForm({
 PlatformStaffShow.layout = {
     breadcrumbs: [{ title: 'access.staff.title', href: staffIndex() }],
 };
+
+function Detail({
+    label,
+    children,
+}: {
+    label: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="min-w-0">
+            <dt className="text-muted-foreground text-sm">{label}</dt>
+            <dd className="mt-0.5 truncate text-sm font-medium">{children}</dd>
+        </div>
+    );
+}

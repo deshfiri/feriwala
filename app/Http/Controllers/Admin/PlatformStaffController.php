@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Actions\AssignPlatformRole;
 use App\Domain\Access\Actions\InvitePlatformStaff;
 use App\Domain\Access\Actions\ManageStaffChangeRequest;
+use App\Domain\Access\Actions\ManageStaffLogin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
@@ -163,7 +164,11 @@ class PlatformStaffController extends Controller
             'permissionGroups' => PermissionCatalogue::groupedByModule($user->getAllPermissions()->pluck('name')->all()),
             'roles' => $this->availableRoles($actor),
             'assignedRoles' => $user->getRoleNames()->values(),
+            'dialling_codes' => app(InternationalMobile::class)->options(),
             'can' => [
+                'editDetails' => $this->authority->decide($actor, $user, StaffChange::EditDetails) === StaffDecision::Allowed,
+                'changePassword' => $this->authority->decide($actor, $user, StaffChange::ChangePassword) === StaffDecision::Allowed,
+                'remove' => $this->authority->decide($actor, $user, StaffChange::Remove) === StaffDecision::Allowed,
                 'manageRoles' => $mayManageStaff && $roleDecision !== StaffDecision::Refused,
                 'manageStatus' => $mayManageStaff && $statusDecision !== StaffDecision::Refused,
                 'resendInvite' => $mayManageStaff && $roleDecision === StaffDecision::Allowed,
@@ -243,6 +248,84 @@ class PlatformStaffController extends Controller
     public function deactivate(Request $request, User $user, ChangeIdentityAccess $action): RedirectResponse
     {
         return $this->applyStatusChange($request, $user, StaffChange::Deactivate, fn (string $reason) => $action->deactivate($user, $this->actor($request), $reason), __('access.staff.deactivated'));
+    }
+
+    /**
+     * A staff member's name, email and mobile, changed by a Super Admin (D107).
+     */
+    public function updateDetails(Request $request, User $user, ManageStaffLogin $action): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->abortIfNotPlatformStaff($user);
+        $this->decisionOrAbort($actor, $user, StaffChange::EditDetails);
+
+        // A country and a number from the phone field, read into E.164.
+        PhoneInput::normalise($request, ['mobile' => 'mobile_country']);
+
+        /** @var array{name: string, email: string, mobile: ?string, reason: string} $validated */
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class, 'email')->ignore($user->id)],
+            'mobile' => ['nullable', 'string', 'max:20', 'regex:/^\+[1-9][0-9]{7,14}$/', Rule::unique(User::class, 'mobile')->ignore($user->id)],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        try {
+            $changed = $action->updateDetails($actor, $user, $validated['name'], $validated['email'], $validated['mobile'] ?? null, $validated['reason']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', $changed === [] ? __('access.staff.nothing_changed') : __('access.staff.details_saved'));
+    }
+
+    /**
+     * A new password for a staff member, set by a Super Admin (D107). They are
+     * signed out everywhere.
+     */
+    public function updatePassword(Request $request, User $user, ManageStaffLogin $action): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->abortIfNotPlatformStaff($user);
+        $this->decisionOrAbort($actor, $user, StaffChange::ChangePassword);
+
+        /** @var array{password: string, reason: string} $validated */
+        $validated = $request->validate([
+            'password' => ['required', 'string', Password::default(), 'confirmed'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        try {
+            $action->changePassword($actor, $user, $validated['password'], $validated['reason']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', __('access.staff.password_changed'));
+    }
+
+    /**
+     * Delete a staff member, by a Super Admin (D107): closed for good and off
+     * the list; their name stays only on what they did.
+     */
+    public function destroy(Request $request, User $user, ManageStaffLogin $action): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $this->abortIfNotPlatformStaff($user);
+        $this->decisionOrAbort($actor, $user, StaffChange::Remove);
+
+        /** @var array{reason: string} $validated */
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ]);
+
+        try {
+            $action->remove($actor, $user, $validated['reason']);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        return redirect()->route('admin.staff.index')->with('success', __('access.staff.removed', ['name' => $user->name]));
     }
 
     /**
@@ -418,7 +501,8 @@ class PlatformStaffController extends Controller
 
     protected function abortIfNotPlatformStaff(User $user): void
     {
-        abort_if($user->accountMembership()->exists(), 404);
+        // A deleted staff member is gone (D107): only their name stays, on what they did.
+        abort_if($user->accountMembership()->exists() || $user->erased_at !== null, 404);
     }
 
     protected function actor(Request $request): User
