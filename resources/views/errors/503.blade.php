@@ -36,7 +36,7 @@
     $words = [
         'en' => [
             'title' => "We'll be right back",
-            'lead' => "{$brand} is being updated. Your data is safe, and everything will be back shortly.",
+            'lead' => "{$brand} is being updated for a better experience. Thank you for your patience.",
             'language' => 'Language',
             'change_language' => 'Change language',
             'appearance' => 'Appearance',
@@ -46,7 +46,7 @@
         ],
         'bn' => [
             'title' => 'আমরা শিগগিরই ফিরে আসছি',
-            'lead' => "{$brand} আপডেট করা হচ্ছে। আপনার তথ্য নিরাপদ, কিছুক্ষণের মধ্যেই সব আবার চালু হবে।",
+            'lead' => "উন্নত অভিজ্ঞতার জন্য {$brand} আপডেট করা হচ্ছে। ধৈর্য ধরার জন্য ধন্যবাদ।",
             'language' => 'ভাষা',
             'change_language' => 'ভাষা বদলান',
             'appearance' => 'থিম',
