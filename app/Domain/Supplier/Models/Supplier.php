@@ -6,10 +6,12 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
+use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Notifications\SupplierResetPassword;
 use App\Domain\Supplier\Notifications\SupplierVerifyEmail;
 use App\Models\User;
+use App\Support\References\BusinessId;
 use App\Support\References\ReferencePrefix;
 use App\Support\References\VendorNumber;
 use Carbon\CarbonImmutable;
@@ -147,12 +149,19 @@ class Supplier extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * A vendor's reference is its vendor number, `BJV` and eight digits
-     * ({@see VendorNumber}), the counterpart of a partner's `BJ` number — not
-     * the dated `SUP-…` code other records carry.
+     * A vendor's reference is its business ID, `BNJ-V-MMYY-000001` (D102), the
+     * counterpart of a partner's `BNJ-P-…`. Until the IDs vendors had before
+     * are replaced it is one of those, `BJV` and eight digits
+     * ({@see VendorNumber}).
      */
     public function generateReference(): string
     {
+        $businessId = app(BusinessIds::class)->next(BusinessId::VENDOR, now());
+
+        if ($businessId !== null) {
+            return $businessId;
+        }
+
         for ($attempt = 0; $attempt < 10; $attempt++) {
             $number = VendorNumber::generate();
 
