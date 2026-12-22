@@ -42,7 +42,7 @@ it('never says the old name in any text, in English or Bangla', function () {
 
 it('never uses the old name anywhere in Banij, but where it is renamed and the app has its old addresses', function () {
     $allowed = [
-        'database/migrations/2027_02_26_100000_rename_'.partnerSellingOldWord().'ping_to_partner_selling.php',
+        'database/migrations/2027_02_27_100000_rename_'.partnerSellingOldWord().'ping_to_partner_selling.php',
         'routes/mobile/catalog.php',
         'requirements/04-decisions.md',
         'MOBILE_PARTNER_WEBSITES.md',

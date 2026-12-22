@@ -27,7 +27,7 @@ vi.mock('@inertiajs/react', () => ({
                 listeners[name] = listeners[name].filter((l) => l !== listener);
             };
         },
-        visit: (href: string) => visit(href),
+        visit: (...args: unknown[]) => visit(...args),
         reload: () => reload(),
     },
 }));
@@ -101,7 +101,48 @@ describe('the error pop-up', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Renew Package' }));
 
-        expect(visit).toHaveBeenCalledWith('/subscription/renew');
+        expect(visit).toHaveBeenCalledWith('/subscription/renew', {
+            method: 'get',
+        });
+    });
+
+    it('ends a partner visit by sending the request, not opening an address', () => {
+        render(<ErrorDialogHost />);
+
+        fire('httpException', {
+            response: {
+                status: 403,
+                data: {
+                    banijError: {
+                        kind: 'viewing_as_partner',
+                        status: 403,
+                        tone: 'lock',
+                        title: "You're viewing a partner's dashboard",
+                        reason: 'This browser is signed in as Rahim.',
+                        solution: 'Return to admin to end the visit.',
+                        action: {
+                            key: 'return_to_admin',
+                            label: 'Return to Admin',
+                            href: '/impersonation/stop?to=%2Fadmin%2Forders',
+                            method: 'post',
+                        },
+                        support: null,
+                        retry: false,
+                        reference: null,
+                        labels,
+                    },
+                },
+            },
+        });
+
+        fireEvent.click(
+            screen.getByRole('button', { name: 'Return to Admin' }),
+        );
+
+        expect(visit).toHaveBeenCalledWith(
+            '/impersonation/stop?to=%2Fadmin%2Forders',
+            { method: 'post' },
+        );
     });
 
     it('shows the reference for a fault on our side', () => {
