@@ -135,16 +135,14 @@
             text-wrap: pretty;
         }
 
-        /* The sign-in pages' two controls, at the foot, centred, after a line. */
+        /* The sign-in pages' two controls, at the foot, centred; no line (owner). */
         .controls {
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 0.25rem;
             width: 100%;
-            margin-top: 2rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid var(--border);
+            margin-top: 1.75rem;
         }
 
         .control {
@@ -217,12 +215,6 @@
             color: var(--muted-foreground);
             font-size: 0.75rem;
             font-weight: 500;
-        }
-
-        .menu hr {
-            margin: 0.25rem -0.25rem;
-            border: 0;
-            border-top: 1px solid var(--border);
         }
 
         .menu a {
@@ -315,7 +307,6 @@
                 </summary>
                 <div class="menu languages">
                     <div class="menu-label">{{ $words['language'] }}</div>
-                    <hr>
                     @foreach (['en' => 'English', 'bn' => 'বাংলা'] as $code => $name)
                         <a href="{{ $link(['lang' => $code]) }}" lang="{{ $code }}" aria-current="{{ $lang === $code ? 'true' : 'false' }}">
                             {{ $name }}
@@ -333,7 +324,6 @@
                 </summary>
                 <div class="menu appearances">
                     <div class="menu-label">{{ $words['appearance'] }}</div>
-                    <hr>
                     @foreach (['light', 'dark', 'system'] as $choice)
                         <a href="{{ $link(['appearance' => $choice]) }}" aria-current="{{ $appearance === $choice ? 'true' : 'false' }}">
                             <svg class="muted-icon" viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$choice] !!}</svg>
