@@ -6,20 +6,48 @@
  * languages.
  */
 
-it('renders self-contained, in English and Bangla, with nothing to fetch', function () {
+it('renders self-contained, with nothing to fetch', function () {
     $html = view('errors.503')->render();
 
-    expect($html)->toContain("We'll be right back")
-        ->and($html)->toContain('আমরা শিগগিরই ফিরে আসছি')
+    expect($html)->toContain('be right back')
         // Drawn as the error page is: no logo, and gears turning, no progress bar.
         ->and($html)->not->toContain('<img')
         ->and($html)->toContain('class="gears"')
         ->and($html)->toContain('@keyframes turn')
-        ->and($html)->not->toContain('progress')
         ->and($html)->toContain('prefers-reduced-motion')
-        // Nothing else is loaded: every src/href is inline or on this page.
-        ->and($html)->not->toMatch('/\\s(src|href)=["\'](?!data:|#)/')
+        ->and($html)->not->toContain('progress')
+        // Nothing is loaded: every src/href is inline, on this page, or this
+        // page again with a choice in its address.
+        ->and($html)->not->toMatch('/\s(src|href)=["\'](?!data:|#|\?)/')
         ->and($html)->not->toContain('<script')
         ->and($html)->not->toContain('@vite')
         ->and($html)->not->toMatch('/(href|src)=["\']https?:/');
+});
+
+it('speaks the language and wears the appearance chosen at its foot, keeping both (owner, 2026-12-22)', function () {
+    $this->get('/?lang=bn&appearance=dark');
+    $html = view('errors.503')->render();
+
+    expect($html)->toContain('আমরা শিগগিরই ফিরে আসছি')
+        ->and($html)->not->toContain('be right back')
+        ->and($html)->toContain('<html lang="bn" class="dark">')
+        // Each choice keeps the other.
+        ->and($html)->toContain('href="?lang=en&amp;appearance=dark"')
+        ->and($html)->toContain('href="?lang=bn&amp;appearance=light"');
+});
+
+it('starts in the appearance chosen in Banij and the language the browser asks for', function () {
+    $this->withUnencryptedCookie('appearance', 'dark')
+        ->withHeader('Accept-Language', 'bn-BD,bn;q=0.9,en;q=0.8')
+        ->get('/');
+    $html = view('errors.503')->render();
+
+    expect($html)->toContain('<html lang="bn" class="dark">');
+});
+
+it('starts in English, following the device for light or dark, when nothing says otherwise', function () {
+    $this->get('/');
+
+    expect(view('errors.503')->render())->toContain('<html lang="en" class="system">')
+        ->and(view('errors.503')->render())->toContain('be right back');
 });

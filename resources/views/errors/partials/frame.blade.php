@@ -94,6 +94,25 @@
         --destructive-subtle: color-mix(in srgb, var(--destructive) 14%, transparent);
     }
 
+    /* "System" on a page that runs no script: the device's own setting decides. */
+    @media (prefers-color-scheme: dark) {
+        html.system {
+            color-scheme: dark;
+            --brand: color-mix(in srgb, var(--brand-base) 75%, white);
+            --brand-subtle: color-mix(in srgb, var(--brand) 14%, transparent);
+            --primary: color-mix(in srgb, var(--button-base) 75%, white);
+            --primary-foreground: {{ $buttonLiftedOn }};
+            --background: oklch(0.16 0.003 60);
+            --foreground: oklch(0.96 0.003 75);
+            --card: oklch(0.2 0.004 60);
+            --muted: oklch(0.265 0.004 60);
+            --muted-foreground: oklch(0.69 0.008 70);
+            --border: oklch(0.285 0.005 60);
+            --destructive: oklch(0.6 0.17 27);
+            --destructive-subtle: color-mix(in srgb, var(--destructive) 14%, transparent);
+        }
+    }
+
     * {
         box-sizing: border-box;
     }
