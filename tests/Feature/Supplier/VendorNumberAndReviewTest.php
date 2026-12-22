@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * A vendor's ID is its business ID, `BNJ-V-MMYY-000001` (D101); before that it
+ * A vendor's ID is its business ID, `BNJ-V-MMYY-000001` (D102); before that it
  * was `BJV` and eight digits, and before that a dated `SUP-` code. Their KYC review has a page of its own,
  * reached from the vendor's KYC tab and from Manage KYC.
  */
@@ -32,7 +32,7 @@ it('gives a new vendor a business ID of its own', function () {
 });
 
 it('moves every existing vendor from the old SUP code onto a BJV number, and keeps the column locked afterwards', function () {
-    // As it was then: before business IDs (D101), new vendors were given BJV numbers.
+    // As it was then: before business IDs (D102), new vendors were given BJV numbers.
     DB::table('business_id_sequences')->delete();
     $old = Supplier::factory()->create();
     $kept = Supplier::factory()->create();

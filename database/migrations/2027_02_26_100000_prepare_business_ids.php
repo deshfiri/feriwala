@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Business IDs (D101): `BNJ-P-MMYY-000001` for partners, `BNJ-V-MMYY-000001` for
+ * Business IDs (D102): `BNJ-P-MMYY-000001` for partners, `BNJ-V-MMYY-000001` for
  * vendors. This prepares for them and changes no account's ID: that is
  * `php artisan business-ids --apply`, after a dry run and a backup.
  *

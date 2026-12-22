@@ -4,7 +4,7 @@ name: business-ids-apply
 # `production` environment, then runs scripts/business-ids-apply.sh on the
 # server: a database backup, the maintenance page, `php artisan business-ids
 # --apply`, the check, and the site back up. CHANGES DATA: every partner's and
-# vendor's ID becomes a business ID (D101). Run `business-ids` (dry run) first
+# vendor's ID becomes a business ID (D102). Run `business-ids` (dry run) first
 # and read what it says. All of it is one transaction, checked before it is
 # kept; run again, it changes nothing that is already done.
 on:

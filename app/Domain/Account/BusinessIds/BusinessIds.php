@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Hands out business IDs (D101) and finds an account by one it had before.
+ * Hands out business IDs (D102) and finds an account by one it had before.
  *
  * One row for partners and one for vendors holds the last serial given. Adding
  * to it locks the row until the surrounding transaction ends, so two accounts

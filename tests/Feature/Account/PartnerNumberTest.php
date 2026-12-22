@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Every partner has an identity number: its business ID, `BNJ-P-MMYY-000001`
- * (D101), given when the account is created, and filled in for older accounts
+ * (D102), given when the account is created, and filled in for older accounts
  * by `partners:assign-numbers`. Before the replacement it was `BJ` and eleven
  * random digits, still drawn until the existing IDs are replaced.
  */
