@@ -3509,6 +3509,15 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
 
+## D103 — Back to admin from a partner visit, and errors the browser does not keep (2026-12-22)
+
+**Reported by the Project Owner on 2026-12-22:** after opening a partner's dashboard from Admin, the admin tab says "you don't have access", and _Go to Dashboard_ or _Go back_ "doesn't redirect to any page", sometimes showing the maintenance page.
+
+- **Why.** The partner's dashboard opens in a new tab, but a browser has one sign-in, so every tab is the partner until the visit ends. Admin pages refused them as they would any partner; _Go to Dashboard_ led to the partner's dashboard, and _Go back_ used the browser's history, which stepped back into the same refusal or into a copy of the maintenance page it had kept from a deploy.
+- **An admin page reached during a visit says so:** "You're viewing a partner's dashboard", naming the partner, with _Return to Admin_, which ends the visit and opens the page that was asked for, and _Partner's Dashboard_ beside it. In the pop-up and on the full page alike. It goes back only to an admin page on Banij; any other address ends the visit on the partner's account screen, as before.
+- **_Go back_ on the error page** goes to the page it was opened from, when the browser says so and it is on Banij; opened directly, the page shows only its other button.
+- **Error pages and the maintenance page are never kept by the browser**, so _Back_ or a reopened tab shows the page as it is now, not the maintenance page after the deploy.
+
 ## D104 — No Search Words list (2026-12-22) — **amends D98**
 
 **Instructed by the Project Owner on 2026-12-22:** "Remove this completely from the Banij software, from the core. We don't need this."

@@ -57,3 +57,16 @@ it('starts in English, following the device for light or dark, when nothing says
     expect(view('errors.503')->render())->toContain('<html lang="en" class="system">')
         ->and(view('errors.503')->render())->toContain('be right back');
 });
+
+it('is never kept by the browser, so it is gone once Banij is back (owner, 2026-12-22)', function () {
+    $this->app->maintenanceMode()->activate([]);
+
+    try {
+        $response = $this->get('/');
+    } finally {
+        $this->app->maintenanceMode()->deactivate();
+    }
+
+    $response->assertStatus(503);
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
+});

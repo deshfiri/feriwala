@@ -11,6 +11,7 @@ return [
         'retry' => 'Try again',
         'reload' => 'Refresh page',
         'home' => 'Go to Dashboard',
+        'partner_dashboard' => 'Partner\'s Dashboard',
         'back' => 'Go back',
         'code' => 'Error :status',
     ],
@@ -26,6 +27,7 @@ return [
         'sign_in' => 'Sign In',
         'retry' => 'Try Again',
         'reload' => 'Refresh Page',
+        'return_to_admin' => 'Return to Admin',
         'contact_support' => 'Contact Support',
     ],
 
@@ -60,6 +62,11 @@ return [
             'title' => 'You don\'t have access',
             'reason' => 'Your role does not include permission for this page or action.',
             'solution' => 'Ask your account owner or administrator to give your role this permission.',
+        ],
+        'viewing_as_partner' => [
+            'title' => 'You\'re viewing a partner\'s dashboard',
+            'reason' => 'This browser is signed in as :name while you view their dashboard, so admin pages are closed.',
+            'solution' => 'Return to admin to end the visit and open this page.',
         ],
         'account_inactive' => [
             'title' => 'Account not active',

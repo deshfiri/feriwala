@@ -15,6 +15,8 @@ enum ErrorKind: string
     case PackageLimit = 'package_limit';
     case WrongAccount = 'wrong_account';
     case Permission = 'permission';
+    // An administrator viewing a partner's dashboard: this browser is signed in as the partner.
+    case ViewingAsPartner = 'viewing_as_partner';
     case AccountInactive = 'account_inactive';
     case AccountUnverified = 'account_unverified';
     case SupplierNotApproved = 'supplier_not_approved';
@@ -56,7 +58,7 @@ enum ErrorKind: string
     {
         return match ($this) {
             self::PackageExpired, self::PackageFeature, self::PackageLimit => 'package',
-            self::Permission, self::WrongAccount => 'lock',
+            self::Permission, self::WrongAccount, self::ViewingAsPartner => 'lock',
             self::AccountInactive, self::AccountUnverified, self::SupplierNotApproved, self::Kyc => 'account',
             self::InsufficientBalance, self::Payment => 'wallet',
             self::NotFound => 'search',

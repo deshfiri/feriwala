@@ -13,13 +13,15 @@ final class ErrorAction
         public readonly string $key,
         public readonly string $label,
         public readonly ?string $href = null,
+        /** `post` for a button that changes something, such as ending a visit. */
+        public readonly string $method = 'get',
     ) {}
 
     /**
-     * @return array{key: string, label: string, href: string|null}
+     * @return array{key: string, label: string, href: string|null, method: string}
      */
     public function toArray(): array
     {
-        return ['key' => $this->key, 'label' => $this->label, 'href' => $this->href];
+        return ['key' => $this->key, 'label' => $this->label, 'href' => $this->href, 'method' => $this->method];
     }
 }
