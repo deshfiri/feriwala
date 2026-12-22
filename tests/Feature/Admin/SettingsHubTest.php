@@ -149,12 +149,14 @@ it('shows every section and every item to a Super Admin', function () {
             ->where('sections.1.items.1.key', 'storefront_policies')
             ->has('sections.2.items', 3)
             ->where('sections.3.key', 'integrations')
-            ->has('sections.3.items', 3)
+            ->has('sections.3.items', 4)
             ->where('sections.3.items.0.key', 'marketing_tracking')
             ->where('sections.3.items.1.key', 'storage')
             ->where('sections.3.items.1.href', route('admin.storage-settings.index'))
-            ->where('sections.3.items.2.key', 'couriers')
-            ->where('sections.3.items.2.href', route('admin.courier.index')),
+            ->where('sections.3.items.2.key', 'backups')
+            ->where('sections.3.items.2.href', route('admin.backups.index'))
+            ->where('sections.3.items.3.key', 'couriers')
+            ->where('sections.3.items.3.href', route('admin.courier.index')),
         );
 });
 

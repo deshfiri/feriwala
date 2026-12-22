@@ -401,6 +401,80 @@ class R2Manager
     }
 
     /**
+     * Sends a file from this server, in parts when it is large, and makes sure
+     * all of it arrived.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     *
+     * @throws RuntimeException
+     */
+    public function sendFile(array $credentials, string $path, string $key): void
+    {
+        $file = Utils::tryFopen($path, 'r');
+
+        try {
+            $this->client($credentials)->upload((string) $credentials['bucket'], $key, $file);
+        } finally {
+            if (is_resource($file)) {
+                fclose($file);
+            }
+        }
+
+        if ($this->about($credentials, $key)['bytes'] !== filesize($path)) {
+            throw new RuntimeException('Not all of the file arrived in R2.');
+        }
+    }
+
+    /**
+     * The names of everything in a folder of the bucket.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     * @return list<string>
+     */
+    public function keysIn(array $credentials, string $folder): array
+    {
+        $keys = [];
+
+        foreach ($this->client($credentials)->getPaginator('ListObjectsV2', ['Bucket' => (string) $credentials['bucket'], 'Prefix' => $folder]) as $page) {
+            foreach ((array) $page->get('Contents') as $object) {
+                $keys[] = (string) $object['Key'];
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function deleteKey(array $credentials, string $key): void
+    {
+        $this->client($credentials)->deleteObject(['Bucket' => (string) $credentials['bucket'], 'Key' => $key]);
+    }
+
+    /**
+     * Whether these keys can do all that a backup needs: put a file in the
+     * bucket, see it there and delete it again. {@see testConnection()} only
+     * looks, which a read-only key passes.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function testWriting(array $credentials): R2ConnectionTestResult
+    {
+        $key = 'banij-connection-check-'.bin2hex(random_bytes(6)).'.txt';
+
+        try {
+            $this->client($credentials)->putObject(['Bucket' => (string) $credentials['bucket'], 'Key' => $key, 'Body' => 'Banij']);
+            $seen = $this->keysIn($credentials, $key) === [$key];
+            $this->deleteKey($credentials, $key);
+
+            return $seen ? R2ConnectionTestResult::success() : R2ConnectionTestResult::failure('The test file was not found in the bucket.');
+        } catch (Throwable $exception) {
+            return R2ConnectionTestResult::failure($this->sanitize($exception->getMessage()));
+        }
+    }
+
+    /**
      * The start of an object: enough to say what kind of file it is.
      *
      * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials

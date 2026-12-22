@@ -196,6 +196,8 @@ class HandleInertiaRequests extends Middleware
         // Steadfast's keys and callback details, under Settings.
         [PermissionModule::Courier, PermissionAction::ManageIntegrations],
         [PermissionModule::Integration, PermissionAction::View],
+        // The nightly database backup (D97).
+        [PermissionModule::Backup, PermissionAction::View],
         [PermissionModule::Account, PermissionAction::ManageSettings],
 
         // Opening a Client/Partner or Supplier account on someone's behalf.

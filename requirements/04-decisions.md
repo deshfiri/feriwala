@@ -3449,6 +3449,18 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **What is saved has not changed.** It sends the same values, and the same dates are allowed.
 - **An end starts at 11:59 PM** when its day is picked before a time (a coupon, a promotion, a domain, a hosting plan); a coupon's or promotion's start at 12:00 AM.
 
+## D97 — The database is copied every night to a bucket of its own (2026-12-22) — **amends the weekly backup of §35**
+
+**Instructed by the Project Owner on 2026-12-22:** back up the database daily to R2, in "a different bucket for the backup", deleted from it "automatically after certain time". Uploaded files are left out: they are in R2 already.
+
+- **Every night at 03:00**, and again each hour until 06:00 if it fails. The site stays up. "Back up now" on the page does the same within a minute.
+- **A different bucket, enforced.** The bucket the uploaded files are in is refused. What is entered is tried first, by putting a file there and deleting it again.
+- **Locked with a password the owner chooses**, with everyday tools, so a copy opens without Banij. The database is never on disk unlocked. The password is stored encrypted, because the nightly copy needs it, and never shown.
+- **A copy counts only once it was read back in full** and is known to have arrived whole.
+- **Deleted after 30 days**, or whatever from 7 to 365 is set on the page. The newest three always stay, so backups that stop working do not end with an empty bucket. Nothing in the bucket that is not one of these copies is ever deleted.
+- **Told only when it matters:** one email and bell a day when the last day has no good copy, to the Super Admin and Backup Managers.
+- **Restoring** is by hand, into an empty database, with `scripts/restore-database-backup.sh` ([operations guide](../docs/guide/operations.html)). There is no restore button.
+
 ## D98 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
 
 **Asked for by the Project Owner on 2026-12-22**, who chose a built-in list of words that staff can add to.
