@@ -85,7 +85,7 @@ describe('catalogue navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
             },
         });
@@ -115,7 +115,7 @@ describe('catalogue navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
             },
         });
@@ -126,7 +126,7 @@ describe('catalogue navigation', () => {
             titles.filter((title) => title === 'nav.browse_products'),
         ).toHaveLength(1);
         expect(titles).not.toContain('nav.wholesale_catalogue');
-        expect(titles).not.toContain('nav.dropshipping_catalogue');
+        expect(titles).not.toContain('nav.partner_selling_catalogue');
         ADMIN_CATALOGUE.forEach((title) => expect(titles).not.toContain(title));
     });
 
@@ -134,7 +134,7 @@ describe('catalogue navigation', () => {
         const account = {
             status: 'active',
             allowsWholesale: false,
-            allowsDropshipping: true,
+            allowsPartnerSelling: true,
             managesStaff: false,
         };
 
@@ -147,7 +147,7 @@ describe('catalogue navigation', () => {
 
         renderFor({
             permissions: {},
-            account: { ...account, allowsDropshipping: false },
+            account: { ...account, allowsPartnerSelling: false },
         });
         expect(listTitles).not.toContain('nav.content_library');
     });
@@ -172,7 +172,7 @@ describe('catalogue navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: false,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
             },
         });
@@ -217,7 +217,7 @@ describe('wholesale cart navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
                 wholesaleCartLines: 3,
             },
@@ -239,7 +239,7 @@ describe('wholesale order navigation', () => {
 
     const account = {
         status: 'active',
-        allowsDropshipping: false,
+        allowsPartnerSelling: false,
         managesStaff: false,
         wholesaleCartLines: 0,
     };
@@ -342,7 +342,7 @@ describe('order review navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
                 hasWholesaleOrders: true,
             },
@@ -391,7 +391,7 @@ describe('allocated stock navigation', () => {
         const account = {
             status: 'active',
             allowsWholesale: true,
-            allowsDropshipping: false,
+            allowsPartnerSelling: false,
             managesStaff: false,
         };
 
@@ -443,7 +443,7 @@ describe('client withdrawal navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
             },
         });
@@ -527,7 +527,7 @@ describe('settings hub navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
             },
         });
@@ -575,7 +575,7 @@ describe('roles and permissions navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
             },
         });
@@ -622,7 +622,7 @@ describe('referral settings navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
             },
         });
@@ -768,7 +768,7 @@ describe('supplier administration navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
             },
         });
@@ -805,7 +805,7 @@ describe('referral navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
                 viewsReferrals: true,
             },
@@ -828,7 +828,7 @@ describe('referral navigation', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 managesStaff: false,
                 viewsReferrals: false,
             },
@@ -880,7 +880,7 @@ describe('the overview dashboard link', () => {
             account: {
                 status: 'active',
                 allowsWholesale: false,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 managesStaff: false,
             },
         });
@@ -913,7 +913,7 @@ describe('returns, exchanges and damages navigation', () => {
     const partner = (over: Record<string, unknown> = {}) => ({
         status: 'active',
         allowsWholesale: false,
-        allowsDropshipping: true,
+        allowsPartnerSelling: true,
         allowsWebsites: true,
         hasWebsites: false,
         viewsOrders: true,
@@ -1160,7 +1160,7 @@ describe('sidebar icons', () => {
             {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: true,
+                allowsPartnerSelling: true,
                 allowsWebsites: true,
                 managesStaff: true,
                 managesSupport: true,
@@ -1271,7 +1271,7 @@ describe('partner order lists', () => {
             account: {
                 status: 'active',
                 allowsWholesale: true,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 allowsWebsites: true,
                 viewsOrders: true,
                 managesStaff: false,
@@ -1316,7 +1316,7 @@ describe('partner manage website', () => {
             account: {
                 status: 'active',
                 allowsWholesale: false,
-                allowsDropshipping: false,
+                allowsPartnerSelling: false,
                 allowsWebsites: true,
                 viewsOrders: true,
                 managesStaff: false,

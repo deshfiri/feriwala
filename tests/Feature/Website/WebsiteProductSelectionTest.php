@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
         PackageFeature::ProductPublishLimit->value => '2',
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
     ]);
 
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
@@ -108,7 +108,7 @@ describe('the whole catalogue, for every account type', function () {
     it('connects one bought product to each of the account\'s websites, once per website', function () {
         $account = websiteTestAccount(2, extra: [
             PackageFeature::ProductPublishLimit->value => '2',
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
         ]);
         $websites = Website::factory()->forAccount($account)->active()->count(2)->create();
         websiteTestPurchase($account, $this->product);
@@ -156,7 +156,7 @@ describe('choosing a product', function () {
     });
 
     it('refuses a product the account may not sell', function () {
-        $withdrawn = websiteTestProduct(['dropshipping_status' => ProductStatus::DropshippingDisabled]);
+        $withdrawn = websiteTestProduct(['partner_selling_status' => ProductStatus::PartnerSellingDisabled]);
 
         $this->actingAs($this->account->owner)
             ->post(route('websites.products.store', $this->website->public_id), [
@@ -415,7 +415,7 @@ describe('putting it on sale', function () {
     });
 
     it('refuses to publish a product that has since been withdrawn', function () {
-        $this->product->forceFill(['dropshipping_status' => ProductStatus::DropshippingDisabled])->save();
+        $this->product->forceFill(['partner_selling_status' => ProductStatus::PartnerSellingDisabled])->save();
 
         $this->actingAs($this->account->owner)
             ->from(route('websites.products.index', $this->website->public_id))
@@ -493,7 +493,7 @@ describe('the administrator\'s bounds', function () {
     });
 });
 
-describe('the dropshipping catalogue', function () {
+describe('the Partner Selling catalogue', function () {
     it('offers the partner\'s open storefronts on a product, saying which already sell it', function () {
         $other = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Second shop']);
 
@@ -507,7 +507,7 @@ describe('the dropshipping catalogue', function () {
         ]);
 
         $page = $this->actingAs($this->account->owner)
-            ->get(route('catalog.dropshipping.show', $this->product->slug));
+            ->get(route('catalog.partner-selling.show', $this->product->slug));
 
         $page->assertOk();
 

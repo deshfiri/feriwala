@@ -402,7 +402,7 @@ as a whole. A storefront must allow the storage host in its image configuration.
 
 A product appears on every catalogue endpoint — list, detail, facets, inventory — only while it is
 **published on the calling website and eligible for that website's owner to sell by
-dropshipping**, the same eligibility order pricing applies. A trashed, inactive, channel-disabled or
+Partner Selling**, the same eligibility order pricing applies. A trashed, inactive, channel-disabled or
 package-excluded product, or one in a switched-off category, is never listed, so nothing listed is
 refused at checkout for being ineligible. Before D31 an ineligible product could still be listed and
 was only refused at `POST /orders`; that was a defect, and the correction narrows no field.

@@ -39,15 +39,15 @@ use Inertia\Response;
  * The central catalogue, from a business account's side (§10, §12, §13).
  *
  * **Read-only, and one screen per channel.** A partner never writes a product
- * (§12), and dropshipping and wholesale are browsed on separate routes through
+ * (§12), and Partner Selling and wholesale are browsed on separate routes through
  * separate queries: each asks {@see ProductEligibility} for that channel, so a
- * product switched on only for wholesale is not on the dropshipping screen and
+ * product switched on only for wholesale is not on the Partner Selling screen and
  * cannot be opened there by typing its address.
  *
  * What each channel shows differs on purpose. Wholesale shows what the account
- * pays — the wholesale price and quantity tiers. Dropshipping shows what the
+ * pays — the wholesale price and quantity tiers. Partner Selling shows what the
  * partner is guided to sell at. **Neither ever shows the base cost**, and neither
- * shows the other channel's prices: a dropshipping partner has no use for the
+ * shows the other channel's prices: a Partner Selling partner has no use for the
  * wholesale figure, and the storefront contract (§5.1) keeps it from partners'
  * customers for the same reason.
  *
@@ -90,9 +90,9 @@ class CatalogController extends Controller
         return $this->browse($request, SalesChannel::Wholesale);
     }
 
-    public function dropshipping(Request $request): Response
+    public function partnerSelling(Request $request): Response
     {
-        return $this->browse($request, SalesChannel::Dropshipping);
+        return $this->browse($request, SalesChannel::PartnerSelling);
     }
 
     /**
@@ -116,7 +116,7 @@ class CatalogController extends Controller
         $account = $this->businessAccountFor($request);
 
         $channels = array_values(array_filter(
-            [SalesChannel::Wholesale, SalesChannel::Dropshipping],
+            [SalesChannel::Wholesale, SalesChannel::PartnerSelling],
             fn (SalesChannel $channel) => $this->eligibility->allowsChannel($account, $channel),
         ));
         $wholesaleAllowed = in_array(SalesChannel::Wholesale, $channels, true);
@@ -244,7 +244,7 @@ class CatalogController extends Controller
         $image = $product->media->first();
 
         $wholesale = in_array(SalesChannel::Wholesale, $channels, true) && $product->sellsThrough(SalesChannel::Wholesale);
-        $partnerSelling = in_array(SalesChannel::Dropshipping, $channels, true) && $product->sellsThrough(SalesChannel::Dropshipping);
+        $partnerSelling = in_array(SalesChannel::PartnerSelling, $channels, true) && $product->sellsThrough(SalesChannel::PartnerSelling);
 
         return [
             'slug' => $product->slug,
@@ -289,9 +289,9 @@ class CatalogController extends Controller
         return $this->show($request, SalesChannel::Wholesale, $product);
     }
 
-    public function showDropshipping(Request $request, string $product): Response
+    public function showPartnerSelling(Request $request, string $product): Response
     {
-        return $this->show($request, SalesChannel::Dropshipping, $product);
+        return $this->show($request, SalesChannel::PartnerSelling, $product);
     }
 
     protected function browse(Request $request, SalesChannel $channel): Response
@@ -308,7 +308,7 @@ class CatalogController extends Controller
             ? Brand::query()->where('public_id', $request->string('brand')->toString())->first()
             : null;
 
-        // Stock and price are wholesale filters (§13): a dropshipping partner does
+        // Stock and price are wholesale filters (§13): a Partner Selling partner does
         // not buy the stock and is not charged the wholesale price.
         $wholesale = $channel === SalesChannel::Wholesale;
         $stock = $wholesale && in_array($request->string('stock')->toString(), self::STOCK_FILTERS, true)
@@ -429,8 +429,8 @@ class CatalogController extends Controller
             ? in_array(SalesChannel::Wholesale, $channels, true) && $product->sellsThrough(SalesChannel::Wholesale)
             : $channel === SalesChannel::Wholesale;
         $partnerSelling = $channel === null
-            ? in_array(SalesChannel::Dropshipping, $channels, true) && $product->sellsThrough(SalesChannel::Dropshipping)
-            : $channel === SalesChannel::Dropshipping;
+            ? in_array(SalesChannel::PartnerSelling, $channels, true) && $product->sellsThrough(SalesChannel::PartnerSelling)
+            : $channel === SalesChannel::PartnerSelling;
         $available = $wholesale ? $this->orderableUnits($product, $account) : [];
 
         $detail = [
@@ -494,7 +494,7 @@ class CatalogController extends Controller
             ];
 
             // A Non-Conditional account declares a resale/COD amount per line
-            // (D-new), bounded by the same guidance a dropshipping partner
+            // (D-new), bounded by the same guidance a Partner Selling partner
             // already sees — so it is surfaced here too, not computed from it.
             if ($channel !== null || $partnerSelling) {
                 $detail += $this->sellingGuidance($product);
@@ -538,7 +538,7 @@ class CatalogController extends Controller
             /*
              * The storefronts this product could be sold on (§15, P5-1, P5-2).
              *
-             * Dropshipping only, because a website sells dropshipped goods;
+             * Partner Selling only, because a website sells partner sellingped goods;
              * and only the shops that are still open, each saying whether it
              * already sells this. Selecting is a separate, checked act — this
              * is what makes the door reachable from where a partner is already
@@ -748,7 +748,7 @@ class CatalogController extends Controller
     }
 
     /**
-     * What a dropshipping partner is guided to sell at (§15.1).
+     * What a Partner Selling partner is guided to sell at (§15.1).
      *
      * @return array<string, mixed>
      */

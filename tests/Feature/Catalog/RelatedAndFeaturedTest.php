@@ -154,12 +154,12 @@ describe('related products', function () {
 describe('what a partner is shown', function () {
     it('shows only the recommendations the partner could open on the same channel, in order', function () {
         $hidden = catalogMerchProduct('FW-HIDDEN', 'Hidden', ['package_scope' => PackageScope::SelectedPackages]);
-        $dropshipOnly = catalogMerchProduct('FW-DROP', 'Dropship only', ['wholesale_status' => ProductStatus::WholesaleDisabled]);
+        $partnerSellingOnly = catalogMerchProduct('FW-DROP', 'Partner Selling only', ['wholesale_status' => ProductStatus::WholesaleDisabled]);
 
         $this->cooker->relatedProducts()->attach([
             $this->ladle->id => ['position' => 1],
             $hidden->id => ['position' => 2],
-            $dropshipOnly->id => ['position' => 3],
+            $partnerSellingOnly->id => ['position' => 3],
             $this->steamer->id => ['position' => 4],
         ]);
 

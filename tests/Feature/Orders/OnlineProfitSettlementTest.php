@@ -62,7 +62,7 @@ beforeEach(function () {
     Http::fake(fn () => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']));
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->account->forceFill(['account_type' => AccountType::NonConditional])->save();

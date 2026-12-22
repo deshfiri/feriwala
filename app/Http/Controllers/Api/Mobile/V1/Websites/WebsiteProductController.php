@@ -105,7 +105,7 @@ class WebsiteProductController extends MobileController
     /**
      * Select a product
      *
-     * Chooses a dropshipping catalogue product for this storefront and returns the
+     * Chooses a Partner Selling catalogue product for this storefront and returns the
      * selection (`201`). A product the account may not sell is `404`, never a refusal
      * that confirms it exists. `403` without the right to manage the website; `422`
      * when it is already selected or cannot be sold here.
@@ -120,7 +120,7 @@ class WebsiteProductController extends MobileController
         // product this account may not see is a 404 (§12, §31.3).
         /** @var Product|null $product */
         $product = $this->eligibility
-            ->query($record->businessAccount, SalesChannel::Dropshipping)
+            ->query($record->businessAccount, SalesChannel::PartnerSelling)
             ->where('public_id', $request->validated('product'))
             ->first();
 

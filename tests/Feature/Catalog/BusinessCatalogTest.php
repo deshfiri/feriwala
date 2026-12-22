@@ -48,9 +48,9 @@ beforeEach(function () {
         'min_order_quantity' => 6,
     ]);
 
-    // Dropshipping only.
+    // Partner Selling only.
     $this->hose = catalogBrowseProduct('FW-HOSE', 'Garden hose', $this->garden, [
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
         'suggested_selling_price' => Money::fromDecimal('990.00', Currency::BDT),
         'minimum_selling_price' => Money::fromDecimal('900.00', Currency::BDT),
     ]);
@@ -132,12 +132,12 @@ describe('two separate catalogues', function () {
             );
     });
 
-    it('lists on the dropshipping screen only what is offered for dropshipping, with selling guidance and no wholesale figure', function () {
+    it('lists on the Partner Selling screen only what is offered for Partner Selling, with selling guidance and no wholesale figure', function () {
         $this->actingAs($this->account->owner)
-            ->get(route('catalog.dropshipping.index'))
+            ->get(route('catalog.partner-selling.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('channel', 'dropshipping')
+                ->where('channel', 'partner_selling')
                 ->has('products.data', 1)
                 ->where('products.data.0.sku', 'FW-HOSE')
                 ->where('products.data.0.suggested_selling_price.amount', '990.00')
@@ -166,7 +166,7 @@ describe('two separate catalogues', function () {
                 ->has('product.suggested_selling_price'),
             );
 
-        $this->actingAs($owner)->get(route('catalog.dropshipping.show', $this->pot->slug))->assertNotFound();
+        $this->actingAs($owner)->get(route('catalog.partner-selling.show', $this->pot->slug))->assertNotFound();
         $this->actingAs($owner)->get(route('catalog.wholesale.show', $this->hose->slug))->assertNotFound();
         $this->actingAs($owner)->get(route('catalog.wholesale.show', $this->exclusive->slug))->assertNotFound();
         $this->actingAs($owner)->get(route('catalog.wholesale.show', 'no-such-product'))->assertNotFound();
@@ -227,7 +227,7 @@ describe('what the package allows (§8.1, §10)', function () {
                 ->where('facility_allowed', false)
                 ->has('products.data', 0)
                 ->where('account.allowsWholesale', false)
-                ->where('account.allowsDropshipping', true),
+                ->where('account.allowsPartnerSelling', true),
             );
 
         $this->actingAs($account->owner)
@@ -240,10 +240,10 @@ describe('what the package allows (§8.1, §10)', function () {
 
     it('offers both catalogue links to an account whose package includes both', function () {
         $this->actingAs($this->account->owner)
-            ->get(route('catalog.dropshipping.index'))
+            ->get(route('catalog.partner-selling.index'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('account.allowsWholesale', true)
-                ->where('account.allowsDropshipping', true),
+                ->where('account.allowsPartnerSelling', true),
             );
     });
 

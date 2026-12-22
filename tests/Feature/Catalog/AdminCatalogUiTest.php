@@ -369,19 +369,19 @@ describe('bulk actions', function () {
     it('switches a channel in bulk, only for someone who may publish', function () {
         $first = catalogUiProduct('FW-1', $this->kitchen);
         $second = catalogUiProduct('FW-2', $this->kitchen);
-        $payload = ['products' => [$first->public_id, $second->public_id], 'action' => 'channel', 'channel' => 'dropshipping', 'enable' => true];
+        $payload = ['products' => [$first->public_id, $second->public_id], 'action' => 'channel', 'channel' => 'partner_selling', 'enable' => true];
 
         $this->actingAs($this->admin)->post(route('admin.catalog.products.bulk'), $payload)->assertForbidden();
 
-        expect($first->refresh()->sellsThrough(SalesChannel::Dropshipping))->toBeFalse();
+        expect($first->refresh()->sellsThrough(SalesChannel::PartnerSelling))->toBeFalse();
 
         $this->actingAs($this->manager)
             ->post(route('admin.catalog.products.bulk'), $payload)
             ->assertInertiaFlash('bulk_result.changed', 2)
             ->assertInertiaFlash('toast.type', 'success');
 
-        expect($first->refresh()->sellsThrough(SalesChannel::Dropshipping))->toBeTrue()
-            ->and(ProductStatusChange::query()->where('axis', 'dropshipping')->count())->toBe(2);
+        expect($first->refresh()->sellsThrough(SalesChannel::PartnerSelling))->toBeTrue()
+            ->and(ProductStatusChange::query()->where('axis', 'partner_selling')->count())->toBe(2);
     });
 
     it('features in bulk, and repeating the request changes nothing', function () {

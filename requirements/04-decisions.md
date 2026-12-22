@@ -210,7 +210,7 @@ certificate. Docker and Caddy are production concerns only; D5 still holds for l
 
 # Specification ambiguities — resolved
 
-## D12 — Dropshipping money flow (was A1) 🔒 **the most load-bearing decision in the project** — **AMENDED 2026-10-12 by D30**
+## D12 — Partner Selling money flow (was A1) 🔒 **the most load-bearing decision in the project** — **AMENDED 2026-10-12 by D30**
 
 > **D30 amends step 4 only.** Banij stays merchant of record, and payment verification, COD
 > reconciliation, refunds' approval and execution, the ledger, and supplier payables stay with
@@ -225,7 +225,7 @@ certificate. Docker and Caddy are production concerns only; D5 still holds for l
 > use the partner's own gateway credentials in v1", and "the customer payment is still collected and
 > settled through Banij". The text below is the historical decision and is not edited.
 
-**Banij is the merchant of record for dropshipping orders.**
+**Banij is the merchant of record for Partner Selling orders.**
 
 Approved flow:
 
@@ -408,11 +408,11 @@ invited staff member would have had to do the same to join someone else's worksp
 
 ### The two boundaries
 
-|                                                 | Governs                                            | Gates                                                                |
-| ----------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
-| `User.identity_status`                          | login-level suspension, security blocking, closure | **everything**, administration included                              |
-| `BusinessAccount.status` (the 22 §5.3 statuses) | the commercial lifecycle                           | dropshipping, wholesale, wallet, orders, websites — the business ERP |
-| Platform permissions                            | what a staff member may administer                 | admin routes                                                         |
+|                                                 | Governs                                            | Gates                                                                   |
+| ----------------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------- |
+| `User.identity_status`                          | login-level suspension, security blocking, closure | **everything**, administration included                                 |
+| `BusinessAccount.status` (the 22 §5.3 statuses) | the commercial lifecycle                           | Partner Selling, wholesale, wallet, orders, websites — the business ERP |
+| Platform permissions                            | what a staff member may administer                 | admin routes                                                            |
 
 ### Rules
 
@@ -1244,7 +1244,7 @@ their own stock. For every new order, Conditional or Non-Conditional:
 - A zero delivery charge never makes an order paid. A payment of nothing on a new order is refused,
   not settled. A client-submitted total is never trusted.
 - No `resale_amount` is asked for, accepted or kept: the cart and checkout no longer carry one, and
-  there is no "buying for myself / dropship for a customer" choice. One wholesale checkout.
+  there is no "buying for myself / Partner Selling for a customer" choice. One wholesale checkout.
 - Gateway verification, payment ownership, exact amount and currency matching, idempotency and
   reconciliation are unchanged.
 
@@ -1484,7 +1484,7 @@ Model B orders.
 
 ### Context and reason
 
-D12 fixed Banij as merchant of record for every dropshipping order and forbade a Partner website
+D12 fixed Banij as merchant of record for every Partner Selling order and forbade a Partner website
 from using the Partner's own gateway credentials in v1. The Project Owner has instructed that, where
 Admin allows it, a Partner may collect a Storefront customer's payment into the Partner's own gateway
 account. That is a second **payment direction**, so it is recorded here rather than treated as a
@@ -3542,3 +3542,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Name, email and mobile:** shown as text in a Login details card; Edit details opens a window with Save and Cancel. The email and mobile must not belong to another login. The person signs in with the new email at once and is told by email what changed, at their old address too.
 - **Password:** Change password sets a new one; they are signed out everywhere and told by email that it changed (never what it is).
 - **Delete:** the person can never sign in again; they lose every role, their password, passkeys, two-factor and sessions; their email and mobile are freed for someone else; they leave the staff list. Their row is not removed, because orders, approvals and the audit trail point at it and Banij keeps those whole (2026-12-06): only their name stays, on what they did. This cannot be undone.
+
+## D108 — It is called Partner Selling everywhere (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "make sure everything internal, external, or anything that calls dropshipping will be replaced with partner selling."
+
+- **Inside Banij:** code, the database's columns and the values kept in them, permission names, the package facility, the product status history, the specification, the guides and every comment. The earlier migrations say it too, so a new database never has the old name; a migration renames it where it was made before.
+- **The activity log keeps the words of its time.** It is never changed (D33).
+- **The mobile app's two old catalogue addresses** still answer, beside the new `/catalog/partner-selling`, until the app asks the new ones; then they go. The app's own code and words are its developer's to change ([guide](../MOBILE_PARTNER_WEBSITES.md)).
+- **The web's old `/catalog/dropshipping` addresses are gone.** Partners reach the page from the menu.

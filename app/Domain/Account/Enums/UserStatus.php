@@ -21,7 +21,7 @@ use App\Support\Status\HasTranslatedLabel;
  *     security and access question: sign-in, lockout, suspension, closure. It
  *     gates *everything*, administration included.
  *   - **{@see AccountStatus}** answers "may this business trade?" It gates
- *     dropshipping, wholesale, wallet, orders, websites — the commercial ERP —
+ *     Partner Selling, wholesale, wallet, orders, websites — the commercial ERP —
  *     and nothing about administration.
  *
  * Small on purpose. §6 asks for lock, unlock, suspension and closure; anything

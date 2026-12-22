@@ -19,11 +19,15 @@ Route::middleware('mobile.activated')->group(function () {
         Route::get('/', [CatalogController::class, 'index'])->name('index');
         Route::get('wholesale', [CatalogController::class, 'wholesale'])->name('wholesale.index');
         Route::get('wholesale/{product}', [CatalogController::class, 'showWholesale'])->name('wholesale.show');
-        Route::get('dropshipping', [CatalogController::class, 'dropshipping'])->name('dropshipping.index');
-        Route::get('dropshipping/{product}', [CatalogController::class, 'showDropshipping'])->name('dropshipping.show');
+        Route::get('partner-selling', [CatalogController::class, 'partnerSelling'])->name('partner-selling.index');
+        Route::get('partner-selling/{product}', [CatalogController::class, 'showPartnerSelling'])->name('partner-selling.show');
+        // The app's addresses from before the rename (2026-12-22), until every
+        // installed app asks the ones above. Remove once the app is updated.
+        Route::get('dropshipping', [CatalogController::class, 'partnerSelling'])->name('partner-selling-before-rename.index');
+        Route::get('dropshipping/{product}', [CatalogController::class, 'showPartnerSelling'])->name('partner-selling-before-rename.show');
         Route::get('{product}', [CatalogController::class, 'show'])
             ->name('show')
-            ->where('product', '(?!wholesale$|dropshipping$)[^/]+');
+            ->where('product', '(?!wholesale$|partner-selling$|dropshipping$)[^/]+');
     });
 
     // What the account has bought, and putting a bought product on a storefront.

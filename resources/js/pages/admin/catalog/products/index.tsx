@@ -57,7 +57,7 @@ type BulkChoice =
     | { action: 'category' }
     | { action: 'brand' };
 
-const CHANNELS: SalesChannelName[] = ['dropshipping', 'wholesale'];
+const CHANNELS: SalesChannelName[] = ['partner_selling', 'wholesale'];
 
 const selectClass =
     'border-input bg-background focus-visible:ring-ring h-8 rounded-md border px-2 text-sm focus-visible:ring-2 focus-visible:outline-none';

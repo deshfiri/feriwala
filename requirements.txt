@@ -1,11 +1,11 @@
 Banij ERP: Complete Project Requirements and Technical Specification
 1. Project Overview
-Banij will be a centralized ERP-based Wholesale and Dropshipping Management System.
+Banij will be a centralized ERP-based Wholesale and Partner Selling Management System.
 The main Banij website will not operate as a public Product Storefront. Public visitors will not be able to browse Products, add Products to a cart, or complete a wholesale Checkout from the public website.
 The public-facing Banij website will contain an Admin-managed Dynamic Landing Page with platform information, services, Package details, benefits, FAQs, Registration, Login, and other relevant content.
 All operational activities will take place inside the authenticated Banij ERP Panel, including:
 Product browsing
-Dropshipping Product selection
+Partner Selling Product selection
 Bulk Wholesale Purchasing
 Package Management
 KYC Management
@@ -22,9 +22,9 @@ Reports
 Eligible Packages may include Dedicated Customer-facing E-commerce Websites. These Partner Websites will operate as public Product Storefronts and will be connected to the Banij ERP through secure APIs and Webhooks.
 The system will have a Single Account structure. Every user will register, update KYC, select a Package, pay the combined Registration Fee and Package Fee, complete administrative verification, and activate the same Account.
 After activation, the user may use the same Account and ERP Panel for:
-Dropshipping only
+Partner Selling only
 Bulk Wholesale Purchasing only
-Both Dropshipping and Bulk Wholesale Purchasing
+Both Partner Selling and Bulk Wholesale Purchasing
 No separate Customer Account, Partner Account, or Account Conversion process will exist.
 2. Required Technology Stack
 The required Technology Stack will be:
@@ -42,7 +42,7 @@ Single Account Management
 KYC Verification
 Dynamic Package Management
 Registration and Package Payment
-Dropshipping Management
+Partner Selling Management
 Bulk Wholesale Purchasing
 Central Product Catalog
 Partner Product Selection
@@ -86,7 +86,7 @@ Supporting text
 Call-to-action buttons
 About Banij
 Platform benefits
-Dropshipping information
+Partner Selling information
 Wholesale Purchasing information
 Package previews
 How the platform works
@@ -145,10 +145,10 @@ There will be no separate:
 Customer Account
 Partner Account
 Wholesale Account
-Dropshipping Account
+Partner Selling Account
 Account Conversion process
 Multiple ERP Panels for the same user
-The same Account will support both Dropshipping and Wholesale Purchasing after activation.
+The same Account will support both Partner Selling and Wholesale Purchasing after activation.
 5.1 Account Registration Flow
 The Account activation flow will be:
 User Registration
@@ -404,7 +404,7 @@ Payment deadline
 Payment verification rules
 10. Business Facilities
 After Account activation, the user may operate in one or both business methods.
-10.1 Dropshipping
+10.1 Partner Selling
 The user can:
 Browse eligible Products inside the ERP
 Select Products from the Central Product Catalog
@@ -431,7 +431,7 @@ Receive Products
 Sell the purchased Products independently through permitted channels
 10.3 Combined Usage
 The same user can use both facilities from the same ERP Panel.
-No additional Account, Login or KYC will be required to switch between Dropshipping and Wholesale Purchasing.
+No additional Account, Login or KYC will be required to switch between Partner Selling and Wholesale Purchasing.
 11. Central Product Catalog
 Only the Admin or an Authorized User can create and manage Products in the Central Product Catalog.
 11.1 Product Information
@@ -461,7 +461,7 @@ Available stock
 Product status
 Package eligibility
 User eligibility
-Dropshipping eligibility
+Partner Selling eligibility
 Wholesale eligibility
 Featured status
 Related Products
@@ -476,8 +476,8 @@ Inactive
 Out of Stock
 Discontinued
 Archived
-Dropshipping Enabled
-Dropshipping Disabled
+Partner Selling Enabled
+Partner Selling Disabled
 Wholesale Enabled
 Wholesale Disabled
 11.3 Product Categories and Brands
@@ -504,10 +504,10 @@ Modify Central stock
 Modify Central wholesale price
 Modify locked Product information
 Import external Products into the ERP
-Every Dropshipping Product must:
+Every Partner Selling Product must:
 Exist in the Central Product Catalog
 Be Active
-Be enabled for Dropshipping
+Be enabled for Partner Selling
 Be eligible for the selected Package
 Be selected by the user
 Be published through the ERP
@@ -555,8 +555,8 @@ Order summary
 Checkout confirmation
 Payment initiation
 Invoice generation
-15. Product Selection for Dropshipping
-Users can browse eligible Dropshipping Products and select them for their Dedicated Websites.
+15. Product Selection for Partner Selling
+Users can browse eligible Partner Selling Products and select them for their Dedicated Websites.
 The system should support:
 Eligible Product browsing
 Search and filtering
@@ -726,7 +726,7 @@ One user’s credentials must never provide access to another user’s Website o
 Banij will operate as a Centralized Advanced Order Management System.
 The OMS will manage:
 ERP Wholesale Orders
-Dropshipping Orders
+Partner Selling Orders
 Dedicated Website Orders
 Manual Orders where permitted
 Admin-created Orders
@@ -799,7 +799,7 @@ Notification status
 18.4 User Order Dashboard
 Users can only access their own:
 Wholesale Orders
-Dropshipping Orders
+Partner Selling Orders
 Dedicated Website Orders
 Permitted Customer Data
 Order Reports
@@ -832,7 +832,7 @@ Cancelled Orders
 Returned Orders
 Refunded Orders
 Wholesale Orders
-Dropshipping Orders
+Partner Selling Orders
 Website-wise Orders
 User-wise Orders
 Product-wise Orders
@@ -899,7 +899,7 @@ Courier reconciliation
 Courier-wise Reports
 The Courier architecture should allow additional Providers to be integrated later.
 22. Sales and Commission Management
-The system should calculate user earnings and commission from eligible Dropshipping sales.
+The system should calculate user earnings and commission from eligible Partner Selling sales.
 22.1 Commission Rules
 The system should support:
 Global commission
@@ -1451,7 +1451,7 @@ Product Report
 Selected Product Report
 Published Product Report
 ERP Wholesale Order Report
-Dropshipping Order Report
+Partner Selling Order Report
 Website Order Report
 Order Source Report
 Order Status Report
@@ -1494,7 +1494,7 @@ Wallet Statement
 Product Selection Report
 Published Product Report
 Wholesale Order Report
-Dropshipping Order Report
+Partner Selling Order Report
 Website Order Report
 Sales Report
 Commission Report
@@ -1642,7 +1642,7 @@ Wallet balance
 Minimum balance warning
 Dedicated Website status
 Wholesale Orders
-Dropshipping Orders
+Partner Selling Orders
 Sales
 Commissions
 Referrals
@@ -2062,7 +2062,7 @@ ERP Wholesale Product browsing
 ERP Cart and Checkout
 Product creation permission
 Rejection of unauthorized Product creation
-Dropshipping Product selection
+Partner Selling Product selection
 Product publication
 Product synchronization
 Dedicated Website Cart and Checkout
@@ -2107,7 +2107,7 @@ Accessibility
 Loading, Empty and Error states
 44. Mandatory Business Rules
 The following Business Rules are mandatory:
-Banij will operate as an ERP-based Wholesale and Dropshipping Management System.
+Banij will operate as an ERP-based Wholesale and Partner Selling Management System.
 The main public Website will have a Dynamic Landing Page and will not have a public Banij Product Storefront.
 Wholesale Product browsing and purchasing will take place inside the authenticated ERP.
 Every user will have only one Banij Account.
@@ -2116,7 +2116,7 @@ The user must submit KYC after Registration.
 The user must select a Package.
 Registration Fee and Package Fee will be calculated and paid together.
 Account activation will require Payment verification, KYC approval and Administrative approval.
-The same Active Account can use Dropshipping, Wholesale Purchasing or both.
+The same Active Account can use Partner Selling, Wholesale Purchasing or both.
 The system will support N number of configurable Packages.
 Eligible Packages may include Dedicated Customer-facing E-commerce Websites.
 Only the Admin or an Authorized User can create Products.
@@ -2144,7 +2144,7 @@ KYC before Account activation
 Dynamic Package selection
 Combined Registration Fee and Package Fee Payment
 Administrative verification
-Dropshipping and Wholesale facilities from the same ERP Panel
+Partner Selling and Wholesale facilities from the same ERP Panel
 Dynamic Landing Page
 No public Banij Product Storefront
 ERP-only Wholesale Purchasing
@@ -2205,5 +2205,5 @@ Redis
 46. Final Implementation Principle
 This document represents the complete functional, Financial, operational, UI and technical requirements for Banij ERP.
 Developers may add supporting validation, security controls, monitoring, automation, performance improvements and usability enhancements where necessary.
-No mandatory Account rule, KYC requirement, Package rule, Payment flow, Product restriction, Dropshipping facility, Wholesale facility, Website integration, Order Management feature, Wallet requirement, Referral rule, Withdrawal rule, Notification Provider, UI requirement, Reporting requirement, Security control or Technology Stack requirement may be removed, reduced or changed without explicit written approval from the Project Owner.
+No mandatory Account rule, KYC requirement, Package rule, Payment flow, Product restriction, Partner Selling facility, Wholesale facility, Website integration, Order Management feature, Wallet requirement, Referral rule, Withdrawal rule, Notification Provider, UI requirement, Reporting requirement, Security control or Technology Stack requirement may be removed, reduced or changed without explicit written approval from the Project Owner.
 

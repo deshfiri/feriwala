@@ -92,18 +92,18 @@ Enforcement: DB trigger + model guard blocking `UPDATE`/`DELETE` on `ledger_entr
 
 ## Catalog (§11, §12)
 
-| Table                                             | Notes                                                                                                                                                                                                                            |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `categories`                                      | nested (parent_id), slug, image, SEO fields, sort order, active                                                                                                                                                                  |
-| `brands`                                          | slug, logo, active                                                                                                                                                                                                               |
-| `products`                                        | name, slug, sku (unique), barcode, descriptions, category, brand, wholesale_price, base_cost, suggested/min/max selling price, min/max order qty, status, featured, dropshipping_enabled, wholesale_enabled, SEO + schema fields |
-| `product_variants`                                | sku, attribute combination, prices, stock link                                                                                                                                                                                   |
-| `product_attributes` / `product_attribute_values` |                                                                                                                                                                                                                                  |
-| `product_media`                                   | images + videos, alt text, sort order                                                                                                                                                                                            |
-| `product_price_tiers`                             | quantity-based wholesale pricing (§11.1, §13)                                                                                                                                                                                    |
-| `product_package_eligibility`                     | which packages may sell it                                                                                                                                                                                                       |
-| `product_user_eligibility`                        | per-user allow/deny                                                                                                                                                                                                              |
-| `related_products`                                |                                                                                                                                                                                                                                  |
+| Table                                             | Notes                                                                                                                                                                                                                               |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `categories`                                      | nested (parent_id), slug, image, SEO fields, sort order, active                                                                                                                                                                     |
+| `brands`                                          | slug, logo, active                                                                                                                                                                                                                  |
+| `products`                                        | name, slug, sku (unique), barcode, descriptions, category, brand, wholesale_price, base_cost, suggested/min/max selling price, min/max order qty, status, featured, partner selling_enabled, wholesale_enabled, SEO + schema fields |
+| `product_variants`                                | sku, attribute combination, prices, stock link                                                                                                                                                                                      |
+| `product_attributes` / `product_attribute_values` |                                                                                                                                                                                                                                     |
+| `product_media`                                   | images + videos, alt text, sort order                                                                                                                                                                                               |
+| `product_price_tiers`                             | quantity-based wholesale pricing (§11.1, §13)                                                                                                                                                                                       |
+| `product_package_eligibility`                     | which packages may sell it                                                                                                                                                                                                          |
+| `product_user_eligibility`                        | per-user allow/deny                                                                                                                                                                                                                 |
+| `related_products`                                |                                                                                                                                                                                                                                     |
 
 Indexes: `slug`, `sku`, `status`, `category_id`, `brand_id`, composite for catalog filters.
 
@@ -127,7 +127,7 @@ All writes: transaction + `SELECT … FOR UPDATE` on `stock_items`.
 | `carts` / `cart_items`                                                           | ERP-only cart, per user |
 | Wholesale orders reuse the unified `orders` tables with `source = erp_wholesale` |
 
-## Dropshipping & Websites (§15, §16, §17)
+## Partner Selling & Websites (§15, §16, §17)
 
 | Table                                  | Notes                                                                                                                                                                                                     |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

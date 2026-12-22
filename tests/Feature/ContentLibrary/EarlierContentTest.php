@@ -87,7 +87,7 @@ it('copies mixed blocks in their order for each product, once, and leaves the ea
 });
 
 it('tells nobody of earlier content and never calls it new, and the app reads the blocks it always did', function () {
-    $account = websiteTestAccount(1, true, [PackageFeature::DropshippingEnabled->value => '1']);
+    $account = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1']);
     $account->owner->forceFill(['created_at' => now()->subYear()])->save();
     earlierItem('Care guide', 2, [['type' => 'text', 'text' => 'Cold'], ['type' => 'video', 'url' => 'https://youtu.be/abcdefghijk']], $this->pants);
 

@@ -12,7 +12,7 @@ class SelectWebsiteProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Public id of a dropshipping catalogue product the account may sell. */
+            /** Public id of a Partner Selling catalogue product the account may sell. */
             'product' => ['required', 'string', 'size:26'],
         ];
     }

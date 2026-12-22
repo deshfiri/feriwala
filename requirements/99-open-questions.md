@@ -177,7 +177,7 @@ discover it in Phase 5.
 Q1–Q11 above are _"how should I build this"_. The ones below are different in kind: they are
 _"what did you mean"_. The spec does not answer them, and I cannot resolve them by reading harder.
 
-## A1 — Which way does the money flow on a dropshipping sale? 🔴🔴 blocks P2 and P7
+## A1 — Which way does the money flow on a Partner Selling sale? 🔴🔴 blocks P2 and P7
 
 **This is the most consequential unclear point in the whole document.** A customer buys from a
 partner's dedicated website. Two completely different models are consistent with the text:
@@ -212,7 +212,7 @@ building for the wrong one and discovering it in Phase 7 would mean reworking th
 ## A2 — Are wholesale orders fulfilled and shipped by Banij? 🟡
 
 §10.2 ends with "Receive Products", and §20/§21 (fulfillment, courier) read as though written for
-dropshipping. It is not stated whether a bulk wholesale order goes through the same
+Partner Selling. It is not stated whether a bulk wholesale order goes through the same
 warehouse → pick → pack → courier pipeline, or is handled separately.
 
 **My assumption unless told otherwise:** same pipeline, with `source = erp_wholesale`

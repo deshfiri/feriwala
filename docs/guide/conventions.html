@@ -132,7 +132,7 @@ $order-&gt;transitionWithHistory(OrderStatus::Confirmed, new StatusChange(actorI
 
     <h2>7. Merchant of record and payment direction</h2>
     <ul>
-        <li>For dropshipping, Banij verifies payment, controls inventory, fulfilment, courier and COD reconciliation, and credits the partner's earning to the wallet (D12). Retail margin is a commission calculation base, not a separate money path.</li>
+        <li>For Partner Selling, Banij verifies payment, controls inventory, fulfilment, courier and COD reconciliation, and credits the partner's earning to the wallet (D12). Retail margin is a commission calculation base, not a separate money path.</li>
         <li><strong>Webhooks never decide money.</strong> <code>PaymentWebhookController</code> records the message, queues <code>SettleGatewayNotification</code>, acknowledges identically for every non-signature outcome, and the job asks the gateway directly. <code>Billing\Actions\SettlePayment</code> is the only thing that decides a payment was made.</li>
         <li><strong>D36 caveat.</strong> Where Admin allows it, a partner-owned gateway (Model B) may receive the customer's payment; the partner's credentials are a separate, versioned, encrypted store, and a payment points at the exact version it started with. This is a recorded amendment, not a loophole: do not add partner-gateway paths outside the D36 design. Credentials of any gateway never appear in logs (<code>RecordAuditLog::REDACTED</code> and per-driver redaction).</li>
     </ul>
