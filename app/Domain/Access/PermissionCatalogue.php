@@ -143,7 +143,7 @@ class PermissionCatalogue
                 Action::View, Action::Create, Action::Edit, Action::Export,
             ],
 
-            Module::Dropshipping->value => [
+            Module::PartnerSelling->value => [
                 Action::View, Action::Publish, Action::Unpublish, Action::Export,
             ],
 

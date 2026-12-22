@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $features = [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ];
 
@@ -96,7 +96,7 @@ it('takes a paid wholesale purchase to the right storefront through the signed A
 it('keeps one website\'s product and credential away from another website', function () {
     [$ours, $ourSecret] = purchaseToApiIssue($this->website);
 
-    $otherAccount = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+    $otherAccount = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
     $theirs = Website::factory()->forAccount($otherAccount)->active()->create();
     [$theirCredential, $theirSecret] = purchaseToApiIssue($theirs);
 

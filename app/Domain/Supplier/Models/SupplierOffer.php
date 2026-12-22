@@ -48,7 +48,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $assigned_at
  * @property bool $is_preferred
  * @property bool $wholesale_enabled
- * @property bool $dropshipping_enabled
+ * @property bool $partner_selling_enabled
  * @property Money $supplier_rate
  * @property Money $platform_rate
  * @property string $currency_code
@@ -77,7 +77,7 @@ class SupplierOffer extends Model
         'origin' => OfferOrigin::SupplierListing->value,
         'is_preferred' => false,
         'wholesale_enabled' => false,
-        'dropshipping_enabled' => false,
+        'partner_selling_enabled' => false,
         'currency_code' => 'BDT',
         'supply_mode' => SupplyMode::ReadyStock->value,
     ];
@@ -93,7 +93,7 @@ class SupplierOffer extends Model
             'assigned_at' => 'immutable_datetime',
             'is_preferred' => 'boolean',
             'wholesale_enabled' => 'boolean',
-            'dropshipping_enabled' => 'boolean',
+            'partner_selling_enabled' => 'boolean',
             'supplier_rate' => MoneyCast::class,
             'platform_rate' => MoneyCast::class,
             'supply_mode' => SupplyMode::class,

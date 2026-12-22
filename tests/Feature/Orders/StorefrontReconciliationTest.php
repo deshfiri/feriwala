@@ -105,7 +105,7 @@ function reconcileRun(bool $apply = true, array $extra = []): array
 /** @return array{0: BusinessAccount, 1: Website} */
 function reconcilePartner(AccountType $type, string $price = '2600.00'): array
 {
-    $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+    $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
     $account->forceFill(['account_type' => $type])->save();
     $website = Website::factory()->forAccount($account)->active()->create(['sms_verification_enabled' => false]);
     WebsiteProduct::create([

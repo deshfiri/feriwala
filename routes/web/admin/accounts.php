@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Route;
  *
  * Declared before the `{account}` route so "accounts" is never read
  * as a public id. "Partner" is not a second account type — it is a
- * trading business account using wholesale, dropshipping or both, so
+ * trading business account using wholesale, Partner Selling or both, so
  * this lists `business_accounts` and nothing else. Suppliers have
  * their own module.
  */

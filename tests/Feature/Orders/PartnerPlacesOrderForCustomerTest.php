@@ -96,7 +96,7 @@ beforeEach(function () {
     websiteTestFee(FeeType::WebsiteDelivery, 6000);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->chain = addressTestLocationChain();
@@ -514,7 +514,7 @@ describe('what the form is told', function () {
 describe('keeping to the Partner\'s own storefronts', function () {
     it('is a 404 on another Partner\'s storefront, for the picker, the price and the order', function () {
         $stranger = websiteTestAccount(extra: [
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
             PackageFeature::ProductPublishLimit->value => null,
         ])->owner;
 

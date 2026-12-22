@@ -77,7 +77,7 @@ beforeEach(function () {
     app(StockLedger::class)->move($stock, null, StockBucket::Available, 50, StockMovementType::Adjustment);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['sms_verification_enabled' => false]);
@@ -526,7 +526,7 @@ describe('the screen and the stock check', function () {
     it('flags units in no known warehouse and figures that disagree, and filters to them', function () {
         partnerTransferBuy(3);
 
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
         $otherRow = PartnerStockItem::create(['business_account_id' => $other->id, 'product_id' => $this->product->id]);
 
         // Two units nobody can place, and a held figure no hold explains.

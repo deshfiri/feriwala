@@ -41,7 +41,7 @@ beforeEach(function () {
 function survivingTestAccount(?string $limit = null): BusinessAccount
 {
     return websiteTestAccount(limit: 2, extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => $limit,
     ]);
 }
@@ -312,7 +312,7 @@ describe('what comes across', function () {
 
     it('is not what Banij no longer offers', function () {
         $old = survivingTestProduct($this->closed);
-        $old->product->forceFill(['dropshipping_status' => ProductStatus::DropshippingDisabled])->save();
+        $old->product->forceFill(['partner_selling_status' => ProductStatus::PartnerSellingDisabled])->save();
 
         $outcomes = $this->carry->handle($this->closed, $this->open);
 

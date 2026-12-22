@@ -32,7 +32,7 @@ app/
     Catalog/        # products, categories, brands, attributes, variations
     Inventory/      # stock, reservations, movements, warehouses
     Wholesale/      # ERP cart + checkout + wholesale orders
-    Dropshipping/   # product selection, publication, website products
+    PartnerSelling/   # product selection, publication, website products
     Website/        # dedicated site provisioning, domains, hosting, status
     Order/          # unified OMS: order, items, statuses, history, notes
     Fulfillment/
@@ -246,7 +246,7 @@ interface PaymentGateway {
 Pest, with named groups so I can run a slice fast:
 
 `onboarding` · `kyc` · `package` · `payment` · `wallet` · `ledger` · `commission` · `referral` ·
-`withdrawal` · `catalog` · `product-restrictions` · `inventory` · `wholesale` · `dropshipping` ·
+`withdrawal` · `catalog` · `product-restrictions` · `inventory` · `wholesale` · `partner_selling` ·
 `website-api` · `orders` · `fulfillment` · `courier` · `settlement` · `reports` · `permissions` ·
 `self-scope` · `security` · `concurrency`
 

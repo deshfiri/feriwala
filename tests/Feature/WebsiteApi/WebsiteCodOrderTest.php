@@ -91,7 +91,7 @@ beforeEach(function () {
     $settings->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     // A Conditional account takes cash on delivery only with wallet cover.

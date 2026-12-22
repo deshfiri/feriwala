@@ -81,12 +81,12 @@ describe('feature defaults', function () {
     });
 
     it('leaves both business methods on unless withdrawn', function () {
-        // §10.3: an active account may use dropshipping, wholesale, or both.
+        // §10.3: an active account may use Partner Selling, wholesale, or both.
         $account = testBusinessAccount();
         subscribe($account, packageWith());
 
         expect(entitlements()->allows($account, PackageFeature::WholesaleEnabled))->toBeTrue()
-            ->and(entitlements()->allows($account, PackageFeature::DropshippingEnabled))->toBeTrue();
+            ->and(entitlements()->allows($account, PackageFeature::PartnerSellingEnabled))->toBeTrue();
     });
 
     it('lets a package withdraw a business method', function () {
