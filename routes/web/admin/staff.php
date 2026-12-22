@@ -88,6 +88,20 @@ Route::post('staff/{user}/deactivate', [PlatformStaffController::class, 'deactiv
     ->name('staff.deactivate');
 
 /*
+ * A Super Admin managing the staff below them (D107): name, email and mobile,
+ * a new password, and deleting them. Each behind a confirmed password.
+ */
+Route::put('staff/{user}/details', [PlatformStaffController::class, 'updateDetails'])
+    ->middleware(RequirePassword::class)
+    ->name('staff.details.update');
+Route::put('staff/{user}/password', [PlatformStaffController::class, 'updatePassword'])
+    ->middleware(RequirePassword::class)
+    ->name('staff.password.update');
+Route::delete('staff/{user}', [PlatformStaffController::class, 'destroy'])
+    ->middleware(RequirePassword::class)
+    ->name('staff.destroy');
+
+/*
  * A change one Super Admin asked to make to another's login. Approving
  * makes it, so it needs a password confirmed in the last five minutes,
  * not merely this session.
