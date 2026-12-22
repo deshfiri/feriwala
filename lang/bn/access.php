@@ -54,6 +54,27 @@ return [
         'reset_title' => 'এই ভূমিকাকে ডিফল্ট অনুমতিতে ফেরাবেন?',
         'reset_description' => 'আপনার যোগ করা বা সরানো প্রতিটি অনুমতি বাতিল হবে, এবং ভূমিকাটি আবার প্ল্যাটফর্মের ডিফল্ট অনুসরণ করবে।',
         'reset_done' => 'ভূমিকাটি ডিফল্ট অনুমতিতে ফেরানো হয়েছে।',
+        // The role page (D105): figures, the permissions as text, and the panel they are changed in.
+        'edit_details' => 'নাম ও বিবরণ বদলান',
+        'edit_permissions_button' => 'অনুমতি বদলান',
+        'panel_description' => 'এই রোল কী কী করতে পারবে টিক দিন। এই রোলের সবাই সঙ্গে সঙ্গে বদলটা পাবেন।',
+        'find_permission' => 'অনুমতি বা বিভাগ খুঁজুন',
+        'show_allowed' => 'অনুমোদিত',
+        'show_all' => 'সব',
+        'no_permission_matches' => 'যা লিখেছেন তার সাথে কোনো অনুমতি মেলেনি।',
+        'nothing_allowed' => 'এই রোল এখনো কিছুই করতে পারে না।',
+        'allowed' => 'অনুমোদিত',
+        'not_allowed' => 'অনুমোদিত নয়',
+        'figures' => [
+            'allowed' => 'অনুমোদিত অনুমতি',
+            'areas' => 'যে বিভাগগুলো ব্যবহার করতে পারে',
+            'people' => 'এই রোলের মানুষ',
+            'two_factor' => 'টু-ফ্যাক্টর সাইন-ইন',
+            'required' => 'বাধ্যতামূলক',
+            'not_required' => 'বাধ্যতামূলক নয়',
+            'everything' => 'সবকিছু',
+            'of' => ':total-এর মধ্যে :count',
+        ],
     ],
 
     'permissions' => [

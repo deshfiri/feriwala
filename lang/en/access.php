@@ -59,6 +59,27 @@ return [
         'reset_title' => 'Reset this role to its default permissions?',
         'reset_description' => 'Every permission you added or removed is undone, and the role follows the platform default again.',
         'reset_done' => 'Role reset to its default permissions.',
+        // The role page (D105): figures, the permissions as text, and the panel they are changed in.
+        'edit_details' => 'Edit name and description',
+        'edit_permissions_button' => 'Edit permissions',
+        'panel_description' => 'Tick what this role may do. Everyone holding it gets the change straight away.',
+        'find_permission' => 'Find a permission or area',
+        'show_allowed' => 'Allowed',
+        'show_all' => 'All',
+        'no_permission_matches' => 'No permission matches what you typed.',
+        'nothing_allowed' => 'This role cannot do anything yet.',
+        'allowed' => 'Allowed',
+        'not_allowed' => 'Not allowed',
+        'figures' => [
+            'allowed' => 'Permissions allowed',
+            'areas' => 'Areas it can use',
+            'people' => 'People with this role',
+            'two_factor' => 'Two-factor sign-in',
+            'required' => 'Required',
+            'not_required' => 'Not required',
+            'everything' => 'Everything',
+            'of' => ':count of :total',
+        ],
     ],
 
     /*
