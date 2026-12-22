@@ -39,7 +39,7 @@ return [
     'cash_on_delivery' => 'ক্যাশ অন ডেলিভারি',
     'prepaid' => 'পরিশোধিত / প্রিপেইড',
     'nothing_due' => ':amount বাকি',
-    'fulfilled_by' => 'Banij কর্তৃক ফুলফিল করা',
+    'fulfilled_by' => 'বণিজ কর্তৃক ফুলফিল করা',
     'return_to' => 'ফেরত ঠিকানা',
     'corrected_version' => 'সংশোধিত v:version',
     'printed' => 'প্রিন্ট :date',

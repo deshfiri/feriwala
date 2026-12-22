@@ -67,7 +67,7 @@ return [
     ],
     'preview' => [
         'you' => 'আপনি',
-        'banij' => 'Banij সাপোর্ট',
+        'banij' => 'বণিজ সাপোর্ট',
         'partner' => 'পার্টনার',
         'note' => 'অভ্যন্তরীণ নোট',
         'files' => 'ফাইল পাঠানো হয়েছে',
@@ -149,7 +149,7 @@ return [
     'partner_rating' => 'পার্টনারের রেটিং',
 
     // The ticket screens: who wrote what, and where it stands.
-    'from_banij' => 'Banij সাপোর্ট',
+    'from_banij' => 'বণিজ সাপোর্ট',
     'from_partner' => 'পার্টনার',
     'message_count' => ':count টি বার্তা',
     'reply_to_partner' => 'পার্টনারকে উত্তর',
