@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Sourcing\Policies\ProductSupplierPolicy;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\References\BusinessId;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,6 +67,7 @@ class ProductSupplierController extends Controller
             ->when($term !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->where('business_name', 'ilike', "%{$term}%")
                 ->orWhere('reference', 'ilike', "%{$term}%")
+                ->orWhereIn('id', app(BusinessIds::class)->formerly(BusinessId::VENDOR, $term))
                 ->orWhere('email', 'ilike', "%{$term}%")
                 ->orWhere('mobile', 'ilike', "%{$term}%")))
             ->orderBy('business_name')

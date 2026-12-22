@@ -2,12 +2,14 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerPayableEntry;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\References\BusinessId;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -204,6 +206,7 @@ class PartnerPayableBook
                 // A Partner searches their own records; only staff search by Partner.
                 ->when($accountId === null, fn (Builder $staff) => $staff->orWhereHas('businessAccount', fn (Builder $account) => $account
                     ->where('name', 'ilike', $like)
-                    ->orWhere('partner_number', 'ilike', $like)))));
+                    ->orWhere('partner_number', 'ilike', $like)
+                    ->orWhereIn('business_accounts.id', app(BusinessIds::class)->formerly(BusinessId::PARTNER, (string) $filters['search']))))));
     }
 }

@@ -1,0 +1,58 @@
+name: business-ids-apply
+
+# Actions → business-ids-apply → Run workflow. Waits for approval in the
+# `production` environment, then runs scripts/business-ids-apply.sh on the
+# server: a database backup, the maintenance page, `php artisan business-ids
+# --apply`, the check, and the site back up. CHANGES DATA: every partner's and
+# vendor's ID becomes a business ID (D101). Run `business-ids` (dry run) first
+# and read what it says. All of it is one transaction, checked before it is
+# kept; run again, it changes nothing that is already done.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type REPLACE to replace every partner and vendor ID
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Replace the IDs, after a backup
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ "$CONFIRM" != 'REPLACE' ]; then echo "Type REPLACE to go ahead. Nothing was changed."; exit 1; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
+            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "f=\$(mktemp) && cat > \"\$f\" && DEPLOY_PATH=$(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") bash \"\$f\"; rc=\$?; rm -f \"\$f\"; exit \$rc" \
+            < scripts/business-ids-apply.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

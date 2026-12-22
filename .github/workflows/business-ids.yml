@@ -1,0 +1,50 @@
+name: business-ids
+
+# Actions → business-ids → Run workflow. Waits for approval in the
+# `production` environment, then runs `php artisan business-ids` on the server:
+# a dry run of replacing every partner's and vendor's ID with a business ID
+# (D101), or, with "check", how things stand after it. READS ONLY: changes
+# nothing. It prints counts and the first and last new ID, never a name or an
+# old ID; the full old-to-new list is written on the server.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run (what would change) or check (how it stands now)
+        type: choice
+        options: ['dry-run', 'check']
+        default: 'dry-run'
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+
+    steps:
+      - name: Ask the server
+        env:
+          MODE: ${{ inputs.mode }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          option=''
+          if [ "$MODE" = 'check' ]; then option=' --check'; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan business-ids$option --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
