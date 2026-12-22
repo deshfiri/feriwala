@@ -39,6 +39,7 @@ return [
             'branding' => 'The platform logo and browser icon.',
             'company_profile' => 'The registered company name, office address, contact details and VAT/TIN numbers printed on invoices and receipts.',
             'storage' => 'Where uploaded files are kept, and the Cloudflare R2 connection.',
+            'backups' => 'The nightly copy of the database, where it goes and how long it is kept.',
             'steadfast' => 'Steadfast Courier keys, the on/off switch, and the callback details to enter in Steadfast.',
             'couriers' => 'Keys for Steadfast, Pathao, RedX and Carrybee, and which courier gets your parcels.',
         ],

@@ -118,7 +118,16 @@
     <p>The audit trail is a database table (<code>audit_logs</code>), append-only except for the guarded purge described in D33, not a log file. See <a href="../modules/audit.html">Audit</a>. Provider traffic is recorded in <code>payment_logs</code> and <code>api_logs</code>/<code>webhook_logs</code> with secrets redacted.</p>
 
     <h2>Backups</h2>
-    <p>The spec requires weekly automatic encrypted database backups with retention and alerts, plus permission-gated manual backups (§35, roadmap phase 11). <code>app/Domain/Backup/</code> contains only a <code>.gitkeep</code> and no scheduled task creates a backup, so no application-level backup exists today. A <code>backup_manager</code> platform role exists. Until the module is built, take PostgreSQL dumps and object-storage snapshots at the infrastructure level, and test a restore. The deployment-time verify commands (<code>catalog:verify-wholesale-pricing</code>, <code>wallets:verify-typed-balances</code>) are snapshots of selected values, not backups.</p>
+    <p>The database is copied every night to a Cloudflare R2 bucket of its own (D97), set up in <strong>Admin &rarr; Backups</strong> by a Super Admin or Backup Manager. The scheduler runs <code>backup:database</code> hourly from 03:00 to 06:00 until one copy is good. It pipes <code>pg_dump</code> into <code>openssl</code> (AES-256, the backup password), reads the locked copy back in full, sends it, and then deletes copies older than the days set on the page. The newest three always stay. Staff who manage backups are emailed at 07:30 when the last day has no good copy. The server needs <code>pg_dump</code>, <code>pg_restore</code>, <code>openssl</code> and <code>bash</code>, with the PostgreSQL tools no older than the server.</p>
+    <p>Uploaded files are not in it: they are in R2 already, in one bucket and one copy. Neither is <code>.env</code>. <strong>Keep the backup password and <code>APP_KEY</code> outside the server.</strong> Without the first no copy opens; without the second the encrypted values in it (KYC answers, gateway and storage keys, two-step secrets) cannot be read.</p>
+    <h3>Restoring a copy</h3>
+    <ol>
+        <li>In Cloudflare, open the backup bucket and download a file from <code>database/&lt;year&gt;/&lt;month&gt;/</code>. The time in its name is UTC.</li>
+        <li>Create an empty database: <code>createdb banij_restored</code>.</li>
+        <li>Run <code>scripts/restore-database-backup.sh &lt;file&gt; banij_restored</code> with <code>PGHOST</code>, <code>PGPORT</code>, <code>PGUSER</code> and <code>PGPASSWORD</code> set, and enter the backup password. It refuses a database that has anything in it, and writes nothing if the file does not open.</li>
+        <li>Look through it, then set <code>DB_DATABASE=banij_restored</code> with the same <code>APP_KEY</code> as before, and run <code>php artisan optimize</code> and <code>php artisan queue:restart</code>.</li>
+    </ol>
+    <p>Try this on a spare database now and then. Each deploy also keeps a dump of its own on the server (<code>~/banij-backups</code>, the last ten), for going back after a bad deploy.</p>
 
     <h2>Storage, mail, SMS, gateways</h2>
     <table>

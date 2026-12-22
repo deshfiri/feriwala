@@ -131,6 +131,7 @@ return [
     'branding' => 'Branding',
     'company_profile' => 'Company details',
     'storage_settings' => 'Storage (R2)',
+    'backups' => 'Backups',
     'account_verification_settings' => 'Account verification',
     'product_deletion_settings' => 'Product deletion',
     'activity_log_retention' => 'Activity log retention',

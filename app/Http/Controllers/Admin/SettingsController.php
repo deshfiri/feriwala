@@ -221,6 +221,13 @@ class SettingsController extends Controller
                         'permission' => PermissionCatalogue::name(PermissionModule::Integration, PermissionAction::View),
                     ],
                     [
+                        'key' => 'backups',
+                        'title' => __('nav.backups'),
+                        'description' => __('settings.hub.items.backups'),
+                        'route' => 'admin.backups.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Backup, PermissionAction::View),
+                    ],
+                    [
                         'key' => 'couriers',
                         'title' => __('nav.couriers'),
                         'description' => __('settings.hub.items.couriers'),

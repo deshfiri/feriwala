@@ -833,12 +833,12 @@ sized accordingly rather than as one line item under provisioning.
 
 ## P11.A Backup & recovery (§35)
 
-- [ ] **P11-1** Weekly automatic encrypted database backup (§35.1, §41)
-- [ ] **P11-2** Retention policy + secure storage + optional off-server/cloud target (§35.1)
-- [ ] **P11-3** Backup success/failure logs + failure notifications (§35.1)
+- [x] **P11-1** Weekly automatic encrypted database backup (§35.1, §41) — nightly, D97.
+- [x] **P11-2** Retention policy + secure storage + optional off-server/cloud target (§35.1) — 30 days by default, in an R2 bucket of its own, D97.
+- [x] **P11-3** Backup success/failure logs + failure notifications (§35.1) — Admin → Backups, and an email when a night has no good copy, D97.
 - [ ] **P11-4** Restore testing procedure + verification (§35.1, §35.3)
-- [ ] **P11-5** Manual backup: permission check, password confirmation, 2FA, audit log, rate limit, scope restriction (§35.2)
-- [ ] **P11-6** **Regular users cannot access platform backups** (§35.2)
+- [x] **P11-5** Manual backup: permission check, password confirmation, 2FA, audit log, rate limit, scope restriction (§35.2) — "Back up now"; it only copies, so it asks for no password, and changing where copies go does, D97.
+- [x] **P11-6** **Regular users cannot access platform backups** (§35.2) — D97.
 - [ ] **P11-7** Documented recovery procedures: database, application, media, website data, configuration, verification, disaster recovery (§35.3)
 
 ## P11.B Security hardening (§36)

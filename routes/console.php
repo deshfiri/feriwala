@@ -2,6 +2,9 @@
 
 use App\Domain\Audit\Actions\PurgeAuditLogs;
 use App\Domain\Audit\Models\ErrorReport;
+use App\Domain\Backup\Actions\CheckDatabaseBackups;
+use App\Domain\Backup\Enums\BackupStatus;
+use App\Domain\Backup\Models\DatabaseBackup;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
@@ -761,6 +764,36 @@ Schedule::command('queue:prune-failed', ['--hours' => max(1, (int) config('healt
 Schedule::call(fn () => app(NotifyExpiringSupplierDocuments::class)->handle())
     ->dailyAt('08:30')
     ->name('supplier-documents:expiry-reminders')
+    ->onOneServer()
+    ->withoutOverlapping();
+
+/*
+ * The nightly copy of the database, to a bucket of its own (D97). Tried every
+ * hour from 03:00 until one is good, so a deploy or a bad connection at that
+ * moment costs nothing, and in a process of its own, so nothing else waits.
+ */
+Schedule::command('backup:database')
+    ->cron('0 '.config('backup.first_hour').'-'.config('backup.last_hour').' * * *')
+    ->timezone(config('app.timezone'))
+    ->name('database-backup')
+    ->onOneServer()
+    ->withoutOverlapping(180)
+    ->runInBackground();
+
+// And the one somebody asked for in Admin → Backups, within a minute.
+Schedule::command('backup:database', ['--waiting'])
+    ->everyMinute()
+    ->when(fn () => DatabaseBackup::query()->where('status', BackupStatus::Waiting)->exists())
+    ->name('database-backup:asked-for')
+    ->onOneServer()
+    ->withoutOverlapping(180)
+    ->runInBackground();
+
+// After the night's last try: staff are told when there is no recent good copy.
+Schedule::call(fn () => app(CheckDatabaseBackups::class)->handle())
+    ->dailyAt('07:30')
+    ->timezone(config('app.timezone'))
+    ->name('database-backup:check')
     ->onOneServer()
     ->withoutOverlapping();
 
