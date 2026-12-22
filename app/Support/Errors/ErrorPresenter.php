@@ -87,8 +87,6 @@ class ErrorPresenter
             'copied' => __('errors.labels.copied'),
             'retry' => __('errors.labels.retry'),
             'reload' => __('errors.labels.reload'),
-            // As `Error :status`: the screen fills the number in.
-            'code' => __('errors.labels.code'),
         ];
     }
 

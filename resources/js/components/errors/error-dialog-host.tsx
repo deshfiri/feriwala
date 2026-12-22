@@ -37,7 +37,6 @@ const FALLBACK = {
         copied: 'Copied',
         retry: 'Try again',
         reload: 'Refresh page',
-        code: 'Error :status',
     },
     kinds: {
         server: {
@@ -221,59 +220,51 @@ export default function ErrorDialogHost() {
                                 : 'bg-brand',
                         )}
                     />
-                    <DialogHeader className="gap-0 px-5 pt-5 pb-1 text-left sm:px-6 sm:pt-6 sm:text-left">
-                        {error.status > 0 && (
-                            <span
-                                data-test="error-code"
-                                className="bg-muted text-muted-foreground mb-3 inline-flex h-6 w-fit items-center rounded-full px-2.5 text-xs font-medium tabular-nums"
-                            >
-                                {(words.code ?? 'Error :status').replace(
-                                    ':status',
-                                    String(error.status),
-                                )}
-                            </span>
-                        )}
-                        <DialogTitle className="text-lg leading-snug font-semibold text-balance">
+                    <DialogHeader className="gap-1 px-5 pt-5 text-left sm:text-left">
+                        <DialogTitle className="text-base leading-snug font-semibold">
                             {error.title}
                         </DialogTitle>
-                        <DialogDescription className="text-muted-foreground mt-2 text-sm leading-relaxed text-pretty">
+                        <DialogDescription className="text-muted-foreground text-sm leading-relaxed">
                             {error.reason}
                         </DialogDescription>
-                        <p className="text-foreground mt-1.5 text-sm leading-relaxed font-medium text-pretty">
-                            {error.solution}
-                        </p>
                     </DialogHeader>
 
-                    {error.reference ? (
-                        <div className="px-5 pt-4 pb-5 sm:px-6">
-                            <div className="flex items-center gap-2 rounded-lg border border-dashed py-1 ps-3 pe-1 text-sm">
-                                <span className="text-muted-foreground">
-                                    {words.reference}
+                    <div className="px-5 pt-4 pb-5">
+                        <div className="bg-surface-subtle rounded-lg px-3.5 py-3 text-left text-sm">
+                            <p className="text-foreground mb-0.5 text-xs font-semibold">
+                                {words.solution}
+                            </p>
+                            <p className="text-foreground leading-relaxed">
+                                {error.solution}
+                            </p>
+                        </div>
+
+                        {error.reference && (
+                            <div className="text-muted-foreground mt-4 flex items-center justify-between gap-2 text-xs">
+                                <span>
+                                    {words.reference}:{' '}
+                                    <code className="text-foreground font-mono font-semibold select-all">
+                                        {error.reference}
+                                    </code>
                                 </span>
-                                <code className="text-foreground font-mono font-semibold select-all">
-                                    {error.reference}
-                                </code>
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="ms-auto h-7 px-2"
+                                    className="h-7 px-2"
                                     onClick={() => void copy()}
                                 >
                                     {copied ? words.copied : words.copy}
                                 </Button>
                             </div>
-                        </div>
-                    ) : (
-                        <div className="h-5" />
-                    )}
+                        )}
+                    </div>
 
-                    <DialogFooter className="flex-col-reverse gap-2 border-t px-5 py-3 sm:flex-row sm:items-center sm:px-6">
+                    <DialogFooter className="flex-col-reverse gap-2 border-t px-5 py-3 sm:flex-row sm:justify-end">
                         {error.support && (
                             <Button
                                 type="button"
-                                variant="link"
-                                className="text-muted-foreground hover:text-foreground px-0 underline underline-offset-3 sm:me-auto"
+                                variant="ghost"
                                 onClick={() => {
                                     close();
                                     router.visit(error.support!.href);
@@ -282,12 +273,7 @@ export default function ErrorDialogHost() {
                                 {error.support.label}
                             </Button>
                         )}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className={cn(!error.support && 'sm:ms-auto')}
-                            onClick={close}
-                        >
+                        <Button type="button" variant="outline" onClick={close}>
                             {words.close}
                         </Button>
                         {error.action && (

@@ -98,9 +98,6 @@ describe('the error pop-up', () => {
         expect(
             screen.queryByText('Error reference', { exact: false }),
         ).toBeNull();
-        expect(
-            document.querySelector('[data-test="error-code"]'),
-        ).toHaveTextContent('403');
 
         fireEvent.click(screen.getByRole('button', { name: 'Renew Package' }));
 
