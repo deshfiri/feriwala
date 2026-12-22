@@ -49,7 +49,7 @@ use Illuminate\Support\Facades\Queue;
 beforeEach(function () {
     Notification::fake();
 
-    $this->account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+    $this->account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['domain' => 'shop.example.com']);
     [$this->endpoint, $this->secret] = keepArrivingEndpoint($this->website);
 

@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $this->account = websiteTestAccount(1, true, [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::WholesaleEnabled->value => '1',
     ]);
     $this->pants = websiteTestProduct(['name' => 'Cotton Pants', 'sku' => 'BPC-PANTS']);
@@ -100,7 +100,7 @@ test('hides a product the account may not use, and answers 404 for one without c
 
 test('says when the package lets the account use no products', function () {
     $account = websiteTestAccount(1, true, [
-        PackageFeature::DropshippingEnabled->value => '0',
+        PackageFeature::PartnerSellingEnabled->value => '0',
         PackageFeature::WholesaleEnabled->value => '0',
     ]);
 

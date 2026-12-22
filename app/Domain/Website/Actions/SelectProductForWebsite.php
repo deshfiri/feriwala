@@ -24,7 +24,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  *
  * **Selection, not authorship.** The product already exists in Banij's
  * catalogue; this records that one shop sells it. Whether the account may see
- * the product at all is {@see ProductEligibility}'s answer on the dropshipping
+ * the product at all is {@see ProductEligibility}'s answer on the Partner Selling
  * channel, asked again here rather than trusted from the screen that offered
  * it — the browser has had a form open for ten minutes and a product can be
  * withdrawn in nine.
@@ -56,7 +56,7 @@ class SelectProductForWebsite
 
         $account = $website->businessAccount;
 
-        if (! $this->eligibility->isEligible($product, $account, SalesChannel::Dropshipping)) {
+        if (! $this->eligibility->isEligible($product, $account, SalesChannel::PartnerSelling)) {
             throw WebsiteRefused::productNotEligible();
         }
 

@@ -61,9 +61,9 @@ Route::put('catalog/products/{product}/related', [ProductMerchandisingController
 Route::patch('catalog/products/{product}/featured', [ProductMerchandisingController::class, 'featured'])
     ->name('catalog.products.featured.update');
 
-// Dropshipping and wholesale, one channel per request (§11.1).
+// Partner Selling and wholesale, one channel per request (§11.1).
 Route::patch('catalog/products/{product}/channels/{channel}', [ProductChannelController::class, 'update'])
-    ->whereIn('channel', ['dropshipping', 'wholesale'])
+    ->whereIn('channel', ['partner_selling', 'wholesale'])
     ->name('catalog.products.channels.update');
 
 // Which packages and accounts may see a product, as one decision (§11.1, §12).

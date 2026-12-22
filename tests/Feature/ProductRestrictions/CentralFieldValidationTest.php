@@ -73,7 +73,7 @@ function centralFieldsSnapshot(Product $product): array
         'public_id' => $product->public_id,
         'is_featured' => $product->is_featured,
         'wholesale_status' => $product->wholesale_status,
-        'dropshipping_status' => $product->dropshipping_status,
+        'partner_selling_status' => $product->partner_selling_status,
         'package_scope' => $product->package_scope,
     ];
 }
@@ -94,7 +94,7 @@ describe('the product form', function () {
     })->with([
         'lifecycle status' => ['status', 'active'],
         'lifecycle status, even empty' => ['status', null],
-        'dropshipping channel' => ['dropshipping_status', 'dropshipping_enabled'],
+        'Partner Selling channel' => ['partner_selling_status', 'partner_selling_enabled'],
         'wholesale channel' => ['wholesale_status', 'wholesale_enabled'],
         'featuring' => ['is_featured', true],
         'first publication' => ['published_at', '2026-01-01 00:00:00'],
@@ -202,9 +202,9 @@ describe('every other product endpoint owns only its own field', function () {
         $this->actingAs($this->manager)
             ->patch(route('admin.catalog.products.channels.update', ['product' => $this->product->public_id, 'channel' => 'wholesale']), [
                 'enabled' => true,
-                'dropshipping_status' => 'dropshipping_enabled',
+                'partner_selling_status' => 'partner_selling_enabled',
             ])
-            ->assertSessionHasErrors('dropshipping_status');
+            ->assertSessionHasErrors('partner_selling_status');
 
         expect(centralFieldsSnapshot($this->product))->toBe($before);
     });

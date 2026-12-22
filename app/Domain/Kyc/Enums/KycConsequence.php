@@ -35,7 +35,7 @@ enum KycConsequence: string
     case WarningOnly = 'warning_only';
 
     /**
-     * No new orders, wholesale or website/dropshipping. Existing ones are
+     * No new orders, wholesale or website/Partner Selling. Existing ones are
      * untouched.
      *
      * One consequence rather than two: a business we are not sure about

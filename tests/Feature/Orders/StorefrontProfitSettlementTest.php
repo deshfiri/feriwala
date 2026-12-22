@@ -114,7 +114,7 @@ beforeEach(function () {
 function storefrontProfitPartner(AccountType $type, string $price = '2600.00'): array
 {
     $account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $account->forceFill(['account_type' => $type])->save();

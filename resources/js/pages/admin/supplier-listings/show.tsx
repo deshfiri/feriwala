@@ -86,7 +86,7 @@ type ItemDecision = {
      */
     approved_quantity: string;
     wholesale_enabled: boolean;
-    dropshipping_enabled: boolean;
+    partner_selling_enabled: boolean;
     note: string;
 };
 
@@ -126,7 +126,7 @@ export default function AdminSupplierListingShow({
                 supplier_rate: '',
                 approved_quantity: '',
                 wholesale_enabled: true,
-                dropshipping_enabled: false,
+                partner_selling_enabled: false,
                 note: '',
             })),
     });
@@ -183,7 +183,7 @@ export default function AdminSupplierListingShow({
                             ? Number.parseInt(item.approved_quantity, 10)
                             : null,
                     wholesale_enabled: item.wholesale_enabled,
-                    dropshipping_enabled: item.dropshipping_enabled,
+                    partner_selling_enabled: item.partner_selling_enabled,
                     note: item.note || null,
                 })),
         }));
@@ -783,18 +783,18 @@ export default function AdminSupplierListingShow({
                                                         <input
                                                             type="checkbox"
                                                             checked={
-                                                                decisionItem.dropshipping_enabled
+                                                                decisionItem.partner_selling_enabled
                                                             }
                                                             onChange={(e) =>
                                                                 setItem(index, {
-                                                                    dropshipping_enabled:
+                                                                    partner_selling_enabled:
                                                                         e.target
                                                                             .checked,
                                                                 })
                                                             }
                                                         />
                                                         {t(
-                                                            'supplier.admin.listings.dropshipping',
+                                                            'supplier.admin.listings.partner_selling',
                                                         )}
                                                     </label>
                                                 </div>

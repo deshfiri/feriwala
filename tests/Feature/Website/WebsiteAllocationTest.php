@@ -769,7 +769,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
     it('gives the next website what the closed one had on sale, whichever slot it takes (D84)', function () {
         $account = websiteAllocationConfirm(websiteAllocationPurchase(websiteAllocationWebsitePackage([
             PackageFeature::WebsiteLimit->value => '3',
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
             PackageFeature::ProductPublishLimit->value => null,
         ])));
         websiteAllocationRequestMany($account, 1);

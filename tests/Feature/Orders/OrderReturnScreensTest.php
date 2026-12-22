@@ -52,7 +52,7 @@ beforeEach(function () {
     app(SettingsRepository::class)->define(CodTerms::ENABLED, 'orders', SettingType::Boolean, true);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -191,7 +191,7 @@ describe('the partner\'s website order', function () {
     });
 
     it('keeps another partner out, and lets a member read but not ask', function () {
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
 
         $this->actingAs($other->owner)
             ->post(route('websites.orders.returns.store', [$this->website->public_id, $this->order->public_id]), [

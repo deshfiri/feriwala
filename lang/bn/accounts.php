@@ -48,7 +48,7 @@ return [
 
     'facilities' => [
         'wholesale' => 'পাইকারি',
-        'dropshipping' => 'পার্টনার সেলিং',
+        'partner_selling' => 'পার্টনার সেলিং',
         'both' => 'পাইকারি ও পার্টনার সেলিং',
     ],
 

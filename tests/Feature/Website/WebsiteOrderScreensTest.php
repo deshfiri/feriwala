@@ -58,7 +58,7 @@ beforeEach(function () {
     $this->warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
 
     $this->account = websiteTestAccount(limit: 3, extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     // A Conditional account takes cash on delivery only with wallet cover.
@@ -184,7 +184,7 @@ describe('the list', function () {
 
 describe('whose order it is', function () {
     it('does not find another partner\'s website, or an order on it', function () {
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
         $theirs = Website::factory()->forAccount($other)->active()->create();
         websiteOrderScreensSelection($theirs);
         $theirOrder = websiteOrderScreensOrder($theirs, 'SF-THEIRS');
@@ -221,7 +221,7 @@ describe('whose order it is', function () {
             ->post(route('websites.orders.cancellation.store', [$this->website->public_id, $this->order->public_id]))
             ->assertNotFound();
 
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
         $this->actingAs($other->owner)
             ->get(route('websites.orders.show', [$this->website->public_id, $this->order->public_id]))
             ->assertNotFound();

@@ -13,12 +13,12 @@
     <p class="lead">The system map: what Banij does for the business, who uses which surface, how the code is layered, and what happens to a request on each of the four entry paths (web, mobile API, storefront API, webhook). Read this first, then <a href="conventions.html">Conventions</a>.</p>
 
     <h2>What Banij is</h2>
-    <p>Banij is a centralized ERP for wholesale and dropshipping in Bangladesh. It is <strong>not a shop</strong>. The public Banij site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>, or to <code>admin.login</code> in a browser staff signed in on last). All real work happens behind login.</p>
+    <p>Banij is a centralized ERP for wholesale and Partner Selling in Bangladesh. It is <strong>not a shop</strong>. The public Banij site has no catalog, no prices, no cart and no checkout (spec §1, <code>requirements/00-understanding.md</code>); the login screen is the landing page (<code>Route::get('/')</code> redirects to <code>login</code>, or to <code>admin.login</code> in a browser staff signed in on last). All real work happens behind login.</p>
 
     <h3>The business model in one page</h3>
     <ul>
         <li><strong>Banij (the platform)</strong> owns the <em>central catalog</em> and the <em>central stock pool</em>. Only admins create products; partners select from the catalog (§11, §12).</li>
-        <li><strong>Partners</strong> are the businesses that register, pass KYC, pick a package, pay the combined registration + package fee, and become <code>Active</code>. A partner can then buy in bulk (<strong>wholesale</strong>, for their own stock) and/or resell through <strong>dropshipping</strong> (publish catalog products to their own storefront; the customer's order is fulfilled by Banij).</li>
+        <li><strong>Partners</strong> are the businesses that register, pass KYC, pick a package, pay the combined registration + package fee, and become <code>Active</code>. A partner can then buy in bulk (<strong>wholesale</strong>, for their own stock) and/or resell through <strong>Partner Selling</strong> (publish catalog products to their own storefront; the customer's order is fulfilled by Banij).</li>
         <li><strong>Suppliers</strong> sell goods to Banij. They are a <em>separate account domain</em> (D25) with their own login, KYC, portal, wallet and payables. Suppliers list products, set confidential rates, hold offers and stock, and are paid through payables and withdrawals.</li>
         <li><strong>Storefronts</strong> are each partner's public website. Each Owner has one independently installed storefront built from a master template (D32). The storefront reads catalog/stock/prices from the ERP and writes orders and customers back through the frozen <a href="../api/storefront-api.html">Storefront API</a>. See <a href="../storefront-app.html">Storefront app</a>.</li>
         <li><strong>Customers</strong> of a storefront have no ERP account. They exist as website customers and pay for orders through a payment gateway or choose cash on delivery.</li>
@@ -26,7 +26,7 @@
     </ul>
 
     <h3>Money flow and merchant of record</h3>
-    <p>For dropshipping, <strong>Banij is the merchant of record</strong> (D12, non-negotiable 7): the customer pays a Banij-controlled gateway or selects COD; Banij verifies the payment, controls inventory, fulfilment, courier and COD reconciliation; the partner's <em>earning</em> (commission) is calculated once the order is eligible and credited to the partner's wallet; the partner withdraws from the ERP. "Retail margin" is a commission calculation base, not a separate money path.</p>
+    <p>For Partner Selling, <strong>Banij is the merchant of record</strong> (D12, non-negotiable 7): the customer pays a Banij-controlled gateway or selects COD; Banij verifies the payment, controls inventory, fulfilment, courier and COD reconciliation; the partner's <em>earning</em> (commission) is calculated once the order is eligible and credited to the partner's wallet; the partner withdraws from the ERP. "Retail margin" is a commission calculation base, not a separate money path.</p>
     <div class="callout callout-note"><p><strong>D36 amends D12 for one case.</strong> D12 stands unchanged as <em>Model A</em> (Platform gateway). D36 (2026-11-02) adds <em>Model B</em>: where Admin allows it, a partner may collect a storefront customer's payment into the partner's own gateway account. For that transaction the partner is the payment recipient and Banij recovers its platform receivable from the partner's wallet. The payment direction is frozen on the payment when it is handed to a gateway. Read <a href="decisions.html">Decisions</a> before touching payment code.</p></div>
 
     <h2>Actors and portals</h2>
@@ -58,7 +58,7 @@
         </tbody>
     </table>
     <ul>
-        <li>There is <strong>no "customer account" vs "partner account"</strong> and no upgrade path. One <code>BusinessAccount</code> moves through a status lifecycle; once activated it can do dropshipping, wholesale, or both from one panel, one KYC, one wallet.</li>
+        <li>There is <strong>no "customer account" vs "partner account"</strong> and no upgrade path. One <code>BusinessAccount</code> moves through a status lifecycle; once activated it can do Partner Selling, wholesale, or both from one panel, one KYC, one wallet.</li>
         <li>A user <strong>owns at most one</strong> business account (database-enforced). There is no account switcher and no account segment in URLs: the account is resolved from the membership (<code>App\Concerns\ResolvesBusinessAccount</code>).</li>
         <li>Platform staff reach permitted admin routes <strong>without</strong> owning a business account. A suspended <em>identity</em> loses everything; a suspended <em>business</em> loses the ERP for owner and members, but a staff member who also owns it keeps admin.</li>
         <li>Keep three concepts apart in code: a <em>status</em> (lifecycle), a <em>package entitlement</em> (what was bought, <code>entitled:staff_limit</code> middleware, <code>App\Domain\Package\Entitlements</code>) and a <em>permission</em> (what a staff member may administer).</li>
@@ -113,7 +113,7 @@
     <p>The same shape exists on the front end: <code>resources/js/pages/&lt;area&gt;/...</code>, <code>layouts</code>, <code>components</code>. See <a href="frontend.html">Frontend</a>.</p>
 
     <h3>Domain modules</h3>
-    <p>Folders present under <code>app/Domain</code>: Access, Account, Address, Audit, Backup, Bank, Billing, Cases, Catalog, Cms, Commission, ContentLibrary, Courier, Damage, Dropshipping, ExternalStore, Fulfillment, Inventory, Kyc, Location, Notification, Order, Package, Payout, Referral, Reporting, Risk, Settings, Settlement, Sms, Sourcing, Storage, Supplier, Tax, Wallet, Website, Wholesale, Withdrawal. Eight of those folders contain no PHP files today: Backup, Cms, Commission, Dropshipping, Fulfillment, Reporting, Settlement and Sms (SMS drivers, for example, live in <code>app/Integrations/Sms</code>). They were reserved by the original plan in <code>requirements/01-architecture.md</code>; do not assume an empty folder means the feature is missing, check the relevant module page.</p>
+    <p>Folders present under <code>app/Domain</code>: Access, Account, Address, Audit, Backup, Bank, Billing, Cases, Catalog, Cms, Commission, ContentLibrary, Courier, Damage, Partner Selling, ExternalStore, Fulfillment, Inventory, Kyc, Location, Notification, Order, Package, Payout, Referral, Reporting, Risk, Settings, Settlement, Sms, Sourcing, Storage, Supplier, Tax, Wallet, Website, Wholesale, Withdrawal. Eight of those folders contain no PHP files today: Backup, Cms, Commission, Partner Selling, Fulfillment, Reporting, Settlement and Sms (SMS drivers, for example, live in <code>app/Integrations/Sms</code>). They were reserved by the original plan in <code>requirements/01-architecture.md</code>; do not assume an empty folder means the feature is missing, check the relevant module page.</p>
 
     <h3>How modules depend on each other</h3>
     <p>There is no tooling that enforces a dependency graph; the rule is the Domain README's: <strong>cross-domain calls go through Actions or Events</strong>, not by rewriting another domain's models. In practice the dependencies run roughly from foundations upward:</p>
@@ -123,7 +123,7 @@
       Billing  (payments, invoices, fees, gateways)
         Wallet (wallet, ledger, balances)   Tax
           Catalog, Inventory, Sourcing, Supplier, ContentLibrary
-            Wholesale, Dropshipping/Website, ExternalStore
+            Wholesale, Partner Selling/Website, ExternalStore
               Order  (unified order management), Courier, Cases, Damage
                 Commission, Referral, Withdrawal, Payout, Settlement</code></pre>
     <p>The arrows are approximate and one-directional by intent. Real examples: <code>Wallet\Actions\CreditSettledPayment</code> takes a <code>Billing\Models\Payment</code> and credits through <code>Wallet\WalletService</code>; <code>Wallet\Actions\CorrectLedgerEntry</code> records into <code>Audit</code> through <code>RecordAuditLog</code>. When the arrow would have to point downward, publish an Event (for instance <code>Wallet\Events\WalletCredited</code>, fired after commit) rather than importing the upstream class.</p>

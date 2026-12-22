@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Every Client/Partner business account, for the staff operations list.
  *
  * "Partner" is not a second kind of account — it is an existing business
- * account trading through wholesale, dropshipping or both, which is why this
+ * account trading through wholesale, Partner Selling or both, which is why this
  * reads `business_accounts` and nothing else. Supplier accounts live in their
  * own domain and never appear here.
  *
@@ -260,10 +260,10 @@ class AccountDirectory
 
         match ($facility) {
             'wholesale' => $query->whereHas('currentPackage', $granted(PackageFeature::WholesaleEnabled)),
-            'dropshipping' => $query->whereHas('currentPackage', $granted(PackageFeature::DropshippingEnabled)),
+            'partner_selling' => $query->whereHas('currentPackage', $granted(PackageFeature::PartnerSellingEnabled)),
             'both' => $query
                 ->whereHas('currentPackage', $granted(PackageFeature::WholesaleEnabled))
-                ->whereHas('currentPackage', $granted(PackageFeature::DropshippingEnabled)),
+                ->whereHas('currentPackage', $granted(PackageFeature::PartnerSellingEnabled)),
             default => null,
         };
     }

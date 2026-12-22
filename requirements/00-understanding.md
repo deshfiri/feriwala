@@ -2,7 +2,7 @@
 
 ## 1. What Banij is
 
-Banij is a **centralized ERP for wholesale + dropshipping**, not a shop. Three surfaces:
+Banij is a **centralized ERP for wholesale + Partner Selling**, not a shop. Three surfaces:
 
 ```
 ┌────────────────────────┐   ┌──────────────────────────────┐   ┌─────────────────────────┐
@@ -11,7 +11,7 @@ Banij is a **centralized ERP for wholesale + dropshipping**, not a shop. Three s
 │                        │   │                              │   │                          │
 │ • CMS landing page     │   │ • Central product catalog    │   │ • Product listing        │
 │ • Packages / FAQ       │──▶│ • Wholesale browse+cart      │◀─▶│ • Cart / checkout        │
-│ • Register / Login     │   │ • Dropship product selection │API│ • Customer accounts      │
+│ • Register / Login     │   │ • Partner Selling product selection │API│ • Customer accounts      │
 │                        │   │ • Orders, wallet, referrals  │+WH│ • Order tracking         │
 │ NO product catalog     │   │ • KYC, packages, withdrawals │   │ • Own SEO + domain       │
 │ NO cart / checkout     │   │ • Reports, admin, settings   │   │                          │
@@ -29,7 +29,7 @@ storefront fed by the ERP over API/webhooks.
 
 There is no "customer account" vs "partner account", no upgrade path between them, no conversion
 flow. A single `users` row moves through a status lifecycle, and once it reaches `Active` it can
-do dropshipping, bulk wholesale purchasing, or both — from the same panel, with the same login,
+do Partner Selling, bulk wholesale purchasing, or both — from the same panel, with the same login,
 the same KYC, and the same wallet.
 
 The statuses in §5.3 (Registered → … → Active → … → Closed) are **states of one account**, not
@@ -68,7 +68,7 @@ This is the highest-risk area in the project and I am treating it as such.
   → auto-restore on top-up.
 - **COD is tracked separately from online payments** and has its own settlement + reconciliation
   cycle with couriers (§28).
-- Commission is earned on dropshipping sales, is rule-driven with priority resolution (global <
+- Commission is earned on Partner Selling sales, is rule-driven with priority resolution (global <
   package < user < product < category < campaign), and **reverses on cancel/return/refund** (§22).
 - Referral is an **admin-configurable multi-level commission system** (§25, amended 2026-09-19 by
   D24, superseding the earlier single-level rule): one direct referrer per account, unlimited width,
@@ -164,7 +164,7 @@ CMS/landing page · account status lifecycle · KYC (dynamic types, secure stora
 packages · combined fee checkout · payment gateways (8) · wallet · ledger · deposit &
 minimum-balance engine · commission engine · referral engine · withdrawal engine (+ per-user
 overrides) · COD settlement · reconciliation · central catalog · categories/brands/variations ·
-product restriction enforcement · ERP wholesale browse/cart/checkout · dropship selection &
+product restriction enforcement · ERP wholesale browse/cart/checkout · Partner Selling selection &
 publishing · dedicated website provisioning · API + webhook integration layer · order management
 (28 statuses + admin-defined, 6 sources) · inventory & reservation · fulfillment · courier ·
 dashboard notifications · SMS (4 providers) · 56 admin reports + 21 self-scoped reports ·
@@ -174,6 +174,6 @@ UI shell · **and a full customer-facing storefront application** (§16.1, 20 fe
 ## 11. How I intend to work
 
 Bottom-up on infrastructure, then vertical slices per domain, in dependency order. Concretely:
-foundation → identity/onboarding → money core → catalog/inventory → wholesale → dropship/websites
+foundation → identity/onboarding → money core → catalog/inventory → wholesale → Partner Selling/websites
 → OMS/fulfillment/courier → earnings/payouts → notifications → reports → CMS/SEO → hardening →
 final test sweep. Full sequencing and exit criteria in [03-roadmap.md](03-roadmap.md).
