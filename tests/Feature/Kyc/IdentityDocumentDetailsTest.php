@@ -104,7 +104,7 @@ it('asks each identity document for its number and dates, the same for Partners 
 
 it('keeps a date one way, shows it as a date, and refuses what is not one', function () {
     [$requirement, $slot] = identityDetailsKeys(identityDetailsSet(KycAudience::Account, $this->superAdmin), 'National ID', 'Date of birth');
-    $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+    $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
     $this->actingAs($applicant)->get(route('kyc.create'));
 
     // As Banij's date box sends it, and as a person types one.
