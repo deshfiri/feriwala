@@ -625,7 +625,7 @@ return [
             'approved_quantity_hint' => 'ভেন্ডরের দেওয়া :quantity দিয়েই শুরু করতে ফাঁকা রাখুন।',
             'variant_id' => 'বিদ্যমান ভ্যারিয়েন্ট আইডি (ঐচ্ছিক)',
             'wholesale' => 'পাইকারি',
-            'dropshipping' => 'পার্টনার সেলিং',
+            'partner_selling' => 'পার্টনার সেলিং',
             'reason' => 'কারণ (নথিভুক্ত হবে)',
             'record_decision' => 'সিদ্ধান্ত নথিভুক্ত করুন',
             'request_correction' => 'পুরো তালিকার সংশোধন চান',

@@ -59,7 +59,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property ProductStatus $status
  * @property PackageScope $package_scope
  * @property AccountScope $account_scope
- * @property ProductStatus $dropshipping_status
+ * @property ProductStatus $partner_selling_status
  * @property ProductStatus $wholesale_status
  * @property string|null $meta_title
  * @property string|null $meta_description
@@ -142,7 +142,7 @@ class Product extends Model
         'status' => 'draft',
         'package_scope' => 'selected',
         'account_scope' => 'any',
-        'dropshipping_status' => 'dropshipping_disabled',
+        'partner_selling_status' => 'partner_selling_disabled',
         'wholesale_status' => 'wholesale_disabled',
         'is_featured' => false,
         'item_condition' => 'new',
@@ -185,7 +185,7 @@ class Product extends Model
             'status' => ProductStatus::class,
             'package_scope' => PackageScope::class,
             'account_scope' => AccountScope::class,
-            'dropshipping_status' => ProductStatus::class,
+            'partner_selling_status' => ProductStatus::class,
             'wholesale_status' => ProductStatus::class,
             'is_featured' => 'boolean',
             'featured_at' => 'immutable_datetime',

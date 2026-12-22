@@ -180,7 +180,7 @@ pest()->group('catalog')->in('Feature/Catalog');
 pest()->group('product-restrictions')->in('Feature/ProductRestrictions');
 pest()->group('inventory')->in('Feature/Inventory');
 pest()->group('wholesale')->in('Feature/Wholesale');
-pest()->group('dropshipping')->in('Feature/Dropshipping');
+pest()->group('partner_selling')->in('Feature/PartnerSelling');
 pest()->group('website')->in('Feature/Website');
 pest()->group('website-api')->in('Feature/WebsiteApi');
 pest()->group('external-store')->in('Feature/ExternalStore');
@@ -586,7 +586,7 @@ function waiveWalletCoverCheck(): void
 }
 
 /**
- * An active dropshipping product in an available category, offered to every
+ * An active Partner Selling product in an available category, offered to every
  * package and account, with selling bounds of 2,000–4,000 taka and 2,500
  * suggested (§11.1).
  *
@@ -614,7 +614,7 @@ function websiteTestProduct(array $attributes = []): Product
         'minimum_selling_price' => Money::fromDecimal('2000.00', Currency::BDT),
         'maximum_selling_price' => Money::fromDecimal('4000.00', Currency::BDT),
         'suggested_selling_price' => Money::fromDecimal('2500.00', Currency::BDT),
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
         'wholesale_status' => ProductStatus::WholesaleEnabled,
         'package_scope' => PackageScope::AllPackages,
         'account_scope' => AccountScope::AnyAccount,
@@ -1460,7 +1460,7 @@ function partnerCheckoutWorld(bool $withPartnerGateway = true): void
     websiteTestFee(FeeType::WebsiteDelivery, 6000);
 
     test()->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     test()->account->forceFill(['account_type' => AccountType::NonConditional])->save();

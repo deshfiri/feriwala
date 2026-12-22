@@ -39,7 +39,7 @@ use RuntimeException;
  * as it would real ones.
  *
  * Needs `partner1@banij.test` (see {@see FakeDataSeeder}) with an active package
- * that allows dropshipping, and a website for that account. Safe to run again:
+ * that allows Partner Selling, and a website for that account. Safe to run again:
  * products and selections are matched, and a wholesale order is
  * only placed for products the partner holds no stock of yet.
  */
@@ -130,7 +130,7 @@ class DemoStorefrontSeeder extends Seeder
             'wholesale_price' => Money::fromDecimal($wholesale, Currency::BDT),
             'suggested_selling_price' => Money::fromDecimal($retail, Currency::BDT),
             'wholesale_status' => ProductStatus::WholesaleEnabled,
-            'dropshipping_status' => ProductStatus::DropshippingEnabled,
+            'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
             'package_scope' => PackageScope::AllPackages,
             'account_scope' => AccountScope::AnyAccount,
         ]);

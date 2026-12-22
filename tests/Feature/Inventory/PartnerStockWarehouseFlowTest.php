@@ -50,7 +50,7 @@ beforeEach(function () {
     app(StockLedger::class)->move($this->tejgaonStock, null, StockBucket::Available, 50, StockMovementType::Adjustment);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['sms_verification_enabled' => false]);

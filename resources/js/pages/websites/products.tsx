@@ -23,7 +23,7 @@ import AdminWebsiteProductController from '@/actions/App/Http/Controllers/Admin/
 import WebsiteHomeController from '@/actions/App/Http/Controllers/Erp/WebsiteHomeController';
 import WebsiteProductController from '@/actions/App/Http/Controllers/Erp/WebsiteProductController';
 import { index as adminWebsitesIndex } from '@/routes/admin/websites';
-import { index as dropshippingCatalogue } from '@/routes/catalog';
+import { index as partnerSellingCatalogue } from '@/routes/catalog';
 import { go as manageWebsiteGo } from '@/routes/websites';
 import type { Column, Paginator } from '@/types';
 import type { WebsiteSelection, WebsiteSummary } from '@/types/website';
@@ -394,7 +394,7 @@ export default function WebsiteProducts({
                             addButton
                         ) : (
                             <Button size="sm" asChild>
-                                <Link href={dropshippingCatalogue()}>
+                                <Link href={partnerSellingCatalogue()}>
                                     {t('website.products.choose')}
                                 </Link>
                             </Button>
@@ -465,7 +465,7 @@ export default function WebsiteProducts({
                                     addButton
                                 ) : (
                                     <Button asChild>
-                                        <Link href={dropshippingCatalogue()}>
+                                        <Link href={partnerSellingCatalogue()}>
                                             {t('website.products.choose')}
                                         </Link>
                                     </Button>

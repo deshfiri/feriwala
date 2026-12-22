@@ -134,7 +134,7 @@ class MyProductsOverview
         $sent = $this->sentToOwner($itemIds);
         $costs = $this->costs($itemIds);
         $storefronts = $this->summary->forProducts($account, $productIds);
-        $sells = $this->eligibility->allowsChannel($account, SalesChannel::Dropshipping);
+        $sells = $this->eligibility->allowsChannel($account, SalesChannel::PartnerSelling);
         $buys = $this->eligibility->allowsChannel($account, SalesChannel::Wholesale);
         $currency = Currency::base();
 

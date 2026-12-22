@@ -48,7 +48,7 @@ enum PackageFeature: string
     case FulfillmentEnabled = 'fulfillment_enabled';
     case CourierEnabled = 'courier_enabled';
     case WholesaleEnabled = 'wholesale_enabled';
-    case DropshippingEnabled = 'dropshipping_enabled';
+    case PartnerSellingEnabled = 'partner_selling_enabled';
 
     // Service levels
     case SupportLevel = 'support_level';
@@ -65,7 +65,7 @@ enum PackageFeature: string
             self::FulfillmentEnabled,
             self::CourierEnabled,
             self::WholesaleEnabled,
-            self::DropshippingEnabled => PackageFeatureType::Boolean,
+            self::PartnerSellingEnabled => PackageFeatureType::Boolean,
 
             self::ProductPublishLimit,
             self::OrderLimit,
@@ -100,7 +100,7 @@ enum PackageFeature: string
             self::FulfillmentEnabled => 'Fulfillment service',
             self::CourierEnabled => 'Courier service',
             self::WholesaleEnabled => 'Bulk wholesale purchasing',
-            self::DropshippingEnabled => 'Partner Selling',
+            self::PartnerSellingEnabled => 'Partner Selling',
             self::SupportLevel => 'Support level',
             self::ReportAccess => 'Report access',
         };
@@ -115,13 +115,13 @@ enum PackageFeature: string
      * websites.
      *
      * The two exceptions are the business methods themselves: §10.3 says an
-     * active account may use dropshipping, wholesale, or both, so those are on
+     * active account may use Partner Selling, wholesale, or both, so those are on
      * unless a package deliberately withdraws them.
      */
     public function default(): bool|int|string
     {
         return match ($this) {
-            self::WholesaleEnabled, self::DropshippingEnabled => true,
+            self::WholesaleEnabled, self::PartnerSellingEnabled => true,
 
             self::DedicatedWebsite,
             self::DomainIncluded,

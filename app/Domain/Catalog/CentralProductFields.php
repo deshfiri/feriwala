@@ -55,7 +55,7 @@ final class CentralProductFields
      * @var array<int, string>
      */
     public const LOCKED = [
-        'status', 'dropshipping_status', 'wholesale_status',
+        'status', 'partner_selling_status', 'wholesale_status',
         'is_featured', 'featured_at', 'published_at',
         'package_scope', 'account_scope',
         'currency_code', 'public_id', 'id', 'product_id', 'combination_key',

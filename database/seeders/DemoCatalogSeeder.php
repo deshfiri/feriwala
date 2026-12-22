@@ -136,7 +136,7 @@ class DemoCatalogSeeder extends Seeder
             'suggested_selling_price' => Money::fromDecimal($retail, Currency::BDT),
             'min_order_quantity' => 1,
             'wholesale_status' => ProductStatus::WholesaleEnabled,
-            'dropshipping_status' => ProductStatus::DropshippingEnabled,
+            'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
             'package_scope' => PackageScope::AllPackages,
             'account_scope' => AccountScope::AnyAccount,
         ]);

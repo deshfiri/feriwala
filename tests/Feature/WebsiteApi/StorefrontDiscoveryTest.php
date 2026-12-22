@@ -28,7 +28,7 @@ use Illuminate\Testing\TestResponse;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -165,10 +165,10 @@ describe('searching (H7)', function () {
     it('never finds what this website does not have on sale', function () {
         discoverySelection('Kettle on sale', '2600.00');
         discoverySelection('Kettle unpublished', '2600.00', ['status' => WebsiteProductStatus::Selected, 'published_at' => null]);
-        discoverySelection('Kettle withdrawn', '2600.00', product: ['dropshipping_status' => ProductStatus::DropshippingDisabled]);
+        discoverySelection('Kettle withdrawn', '2600.00', product: ['partner_selling_status' => ProductStatus::PartnerSellingDisabled]);
         discoverySelection('Kettle trashed', '2600.00')->product->delete();
 
-        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']))->active()->create();
+        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']))->active()->create();
         discoverySelection('Kettle elsewhere', '2600.00', website: $other);
 
         discoveryList(['q' => 'kettle'])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Kettle on sale');
@@ -314,7 +314,7 @@ describe('facets (C2)', function () {
         $unpublished = discoverySelection('Unpublished', '9000.00', ['status' => WebsiteProductStatus::Selected, 'published_at' => null], ['brand_id' => $hidden->id]);
         discoveryVariant($unpublished->product, 'UNPUB-GOLD', ['colour' => 'Gold']);
 
-        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']))->active()->create();
+        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']))->active()->create();
         discoverySelection('Theirs', '50.00', website: $other, product: ['brand_id' => $elsewhere->id]);
 
         $facets = discoveryList(path: 'products/facets')->assertOk();

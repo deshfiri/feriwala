@@ -27,7 +27,7 @@ enum PermissionModule: string
     case Catalog = 'catalog';
     case Inventory = 'inventory';
     case Wholesale = 'wholesale';
-    case Dropshipping = 'dropshipping';
+    case PartnerSelling = 'partner_selling';
     case Website = 'website';
     case Order = 'order';
     case Fulfillment = 'fulfillment';
@@ -107,7 +107,7 @@ enum PermissionModule: string
             self::Catalog => 'Product catalog',
             self::Inventory => 'Inventory',
             self::Wholesale => 'Wholesale',
-            self::Dropshipping => 'Partner Selling',
+            self::PartnerSelling => 'Partner Selling',
             self::Website => 'Partner websites',
             self::Order => 'Orders',
             self::Fulfillment => 'Fulfillment',

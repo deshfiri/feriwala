@@ -81,7 +81,7 @@ beforeEach(function () {
     Http::fake(fn () => Http::response(['status' => 'SUCCESS', 'GatewayPageURL' => 'https://pay.test/go', 'sessionkey' => 'session-1']));
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['name' => 'Alpha shop']);
@@ -673,7 +673,7 @@ describe('who sees and who moves', function () {
     it('keeps a partner to their own store orders', function () {
         $mine = storeOrderPlace(codeNeeded: false);
 
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
         $otherSite = Website::factory()->forAccount($other)->active()->create(['name' => 'Beta shop']);
         $otherSelection = storeOrderSelection($otherSite);
         websiteTestOwnsSelection($otherSelection, 10);
@@ -707,7 +707,7 @@ describe('who sees and who moves', function () {
 
     it('lists store orders on the one Orders page, narrowed by partner, storefront or status', function () {
         storeOrderPlace(codeNeeded: false);
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
         $otherSite = Website::factory()->forAccount($other)->active()->create(['name' => 'Beta shop']);
         $otherSelection = storeOrderSelection($otherSite);
         websiteTestOwnsSelection($otherSelection, 10);

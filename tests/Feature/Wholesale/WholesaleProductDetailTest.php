@@ -206,15 +206,15 @@ it('marks related products in stock or not, and never shows one the account cann
             ->where('related.0.wholesale.in_stock', true));
 });
 
-it('keeps stock off the dropshipping product page', function () {
+it('keeps stock off the Partner Selling product page', function () {
     $hose = wholesaleDetailProduct('FW-HOSE', 'Garden hose', [
         'wholesale_status' => ProductStatus::WholesaleDisabled,
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
     ]);
     wholesaleDetailStock($hose, null, 4);
 
     $this->actingAs($this->karim->owner)
-        ->get(route('catalog.dropshipping.show', $hose->slug))
+        ->get(route('catalog.partner-selling.show', $hose->slug))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->missing('product.in_stock')

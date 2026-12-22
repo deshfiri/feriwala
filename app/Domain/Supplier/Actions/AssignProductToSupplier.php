@@ -47,7 +47,7 @@ class AssignProductToSupplier
     ) {}
 
     /**
-     * @param  array{supply_mode?: SupplyMode|null, quantity?: int|null, fulfilment_capacity?: int|null, lead_time_days?: int|null, reason?: string|null, wholesale_enabled?: bool, dropshipping_enabled?: bool}  $terms
+     * @param  array{supply_mode?: SupplyMode|null, quantity?: int|null, fulfilment_capacity?: int|null, lead_time_days?: int|null, reason?: string|null, wholesale_enabled?: bool, partner_selling_enabled?: bool}  $terms
      *
      * @throws AuthorizationException
      * @throws InvalidArgumentException
@@ -123,7 +123,7 @@ class AssignProductToSupplier
                 'assigned_by' => $actor->id,
                 'assigned_at' => now(),
                 'wholesale_enabled' => (bool) ($terms['wholesale_enabled'] ?? false),
-                'dropshipping_enabled' => (bool) ($terms['dropshipping_enabled'] ?? false),
+                'partner_selling_enabled' => (bool) ($terms['partner_selling_enabled'] ?? false),
                 'supplier_rate' => $baseRate,
                 'platform_rate' => $offerPlatformRate,
                 'currency_code' => $baseRate->currency->value,

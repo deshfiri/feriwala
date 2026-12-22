@@ -49,7 +49,7 @@ readonly class AccountContext
          * each catalogue only where it would not open onto an empty refusal.
          */
         public bool $allowsWholesale = false,
-        public bool $allowsDropshipping = false,
+        public bool $allowsPartnerSelling = false,
 
         /*
          * Whether central stock is set aside for this account right now
@@ -147,8 +147,8 @@ readonly class AccountContext
             managesStaff: $allowsStaff && $role->hasPermission(AccountPermission::InviteStaff),
             allowsStaff: $allowsStaff,
             allowsWholesale: $allowsWholesale,
-            allowsDropshipping: $entitlements !== null && $account->canTransact()
-                && $entitlements->allows($account, PackageFeature::DropshippingEnabled),
+            allowsPartnerSelling: $entitlements !== null && $account->canTransact()
+                && $entitlements->allows($account, PackageFeature::PartnerSellingEnabled),
             // The same rows the allocated-stock page shows: units still set aside,
             // in a warehouse that is switched on.
             holdsAllocatedStock: StockAllocation::query()

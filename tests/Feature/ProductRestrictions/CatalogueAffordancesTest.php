@@ -149,7 +149,7 @@ describe('a partner catalogue page carries nothing to author', function () {
     it('holds no authoring abilities, and the shared contract grants no catalogue administration', function () {
         $owner = testBusinessAccount(AccountStatus::Active)->owner;
 
-        foreach (['catalog.wholesale.index', 'catalog.dropshipping.index'] as $screen) {
+        foreach (['catalog.wholesale.index', 'catalog.partner-selling.index'] as $screen) {
             $this->actingAs($owner)
                 ->get(route($screen))
                 ->assertOk()

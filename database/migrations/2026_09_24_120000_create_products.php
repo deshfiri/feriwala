@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * The central product catalogue (§11.1).
  *
  * One row per product master record, owned by Banij (§12). Business accounts
- * never write here — they select from it for dropshipping and buy from it for
+ * never write here — they select from it for Partner Selling and buy from it for
  * wholesale, and both of those are separate tables pointing at this one.
  *
  * The §11.1 field set is spread across the P3.A tasks that own each part of it:

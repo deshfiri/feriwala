@@ -41,13 +41,13 @@ use Illuminate\Support\Collection;
  *
  * **Read-only, and one list per channel.** A partner selects from the central
  * catalogue and never writes a product (§12) — there is no create, update or
- * delete here. Dropshipping and wholesale are browsed through separate
+ * delete here. Partner Selling and wholesale are browsed through separate
  * eligibility queries, so a product switched on only for wholesale cannot be
- * opened on the dropshipping route by typing its identifier. A product the
+ * opened on the Partner Selling route by typing its identifier. A product the
  * account may not see is a `404`, never a `403`.
  *
  * What each channel shows differs on purpose: wholesale shows what the account
- * pays; dropshipping shows what the partner is guided to sell at. Neither ever
+ * pays; Partner Selling shows what the partner is guided to sell at. Neither ever
  * shows the base cost.
  */
 class CatalogController extends MobileController
@@ -118,15 +118,15 @@ class CatalogController extends MobileController
     /**
      * Partner Selling products
      *
-     * The products a Partner Selling (dropshipping) account may sell, with the
+     * The products a Partner Selling (Partner Selling) account may sell, with the
      * suggested, minimum and maximum selling prices. The wholesale filters do not
      * apply here and are ignored.
      *
      * @response array{data: list<CatalogProductCardResource>, links: array<string, string|null>, meta: array<string, mixed>, channel: string, facility_allowed: bool, filters: array<string, string|null>, options: array{categories: list<array{value: string, label: string}>, brands: list<array{value: string, label: string}>}}
      */
-    public function dropshipping(CatalogBrowseRequest $request): AnonymousResourceCollection
+    public function partnerSelling(CatalogBrowseRequest $request): AnonymousResourceCollection
     {
-        return $this->browse($request, SalesChannel::Dropshipping);
+        return $this->browse($request, SalesChannel::PartnerSelling);
     }
 
     /**
@@ -158,11 +158,11 @@ class CatalogController extends MobileController
      * Partner Selling product detail
      *
      * The same detail, restricted to what this account may sell as a Partner. A
-     * product that is not on the dropshipping channel for this account answers `404`.
+     * product that is not on the Partner Selling channel for this account answers `404`.
      */
-    public function showDropshipping(CatalogBrowseRequest $request, string $product): CatalogProductDetailResource
+    public function showPartnerSelling(CatalogBrowseRequest $request, string $product): CatalogProductDetailResource
     {
-        return $this->detail($request, SalesChannel::Dropshipping, $product);
+        return $this->detail($request, SalesChannel::PartnerSelling, $product);
     }
 
     protected function products(CatalogBrowseRequest $request, bool $mine): AnonymousResourceCollection
@@ -320,7 +320,7 @@ class CatalogController extends MobileController
     protected function attachCard(Product $product, array $channels, ?bool $inStock, bool $purchased = false, ?array $ownership = null): void
     {
         $wholesale = in_array(SalesChannel::Wholesale, $channels, true) && $product->sellsThrough(SalesChannel::Wholesale);
-        $partnerSelling = in_array(SalesChannel::Dropshipping, $channels, true) && $product->sellsThrough(SalesChannel::Dropshipping);
+        $partnerSelling = in_array(SalesChannel::PartnerSelling, $channels, true) && $product->sellsThrough(SalesChannel::PartnerSelling);
         $image = $product->media->first();
 
         $product->setAttribute('catalog_card', [
@@ -352,8 +352,8 @@ class CatalogController extends MobileController
             ? in_array(SalesChannel::Wholesale, $channels, true) && $product->sellsThrough(SalesChannel::Wholesale)
             : $channel === SalesChannel::Wholesale;
         $partnerSelling = $channel === null
-            ? in_array(SalesChannel::Dropshipping, $channels, true) && $product->sellsThrough(SalesChannel::Dropshipping)
-            : $channel === SalesChannel::Dropshipping;
+            ? in_array(SalesChannel::PartnerSelling, $channels, true) && $product->sellsThrough(SalesChannel::PartnerSelling)
+            : $channel === SalesChannel::PartnerSelling;
 
         $variantTiers = [];
 
@@ -428,7 +428,7 @@ class CatalogController extends MobileController
     protected function usableChannels(BusinessAccount $account): array
     {
         return array_values(array_filter(
-            [SalesChannel::Wholesale, SalesChannel::Dropshipping],
+            [SalesChannel::Wholesale, SalesChannel::PartnerSelling],
             fn (SalesChannel $channel) => $this->eligibility->allowsChannel($account, $channel),
         ));
     }

@@ -27,7 +27,7 @@ beforeEach(function () {
     Storage::fake('public', ['url' => 'https://erp.example.test/storage']);
 
     $account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
