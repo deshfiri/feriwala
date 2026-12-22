@@ -370,3 +370,52 @@ describe('telling staff', function () {
             ->and((string) (new DatabaseBackupLate(null))->toMail(new User)->render())->toContain(__('backups.late.never'));
     });
 });
+
+describe('a practice restore', function () {
+    beforeEach(function () {
+        databaseBackupSettings();
+        // The restore into a database of its own is tried for real, against PostgreSQL, below the tests.
+        config(['backup.restore_into_database' => false]);
+        app()->instance(R2Manager::class, $this->r2 = new class extends DatabaseBackupFakeR2
+        {
+            public function fetchFile(array $credentials, string $key, string $path): void
+            {
+                file_put_contents($path, $this->files[$key]);
+            }
+        });
+    });
+
+    it('opens the newest copy it takes back out of the bucket, and says it is the file that was sent', function () {
+        databaseBackupProcesses();
+        $this->artisan('backup:database');
+        Process::swap(new Factory);
+        databaseBackupProcesses();
+
+        $this->artisan('backup:restore-test')
+            ->expectsOutputToContain('a full restore was not tried')
+            ->assertSuccessful();
+
+        Process::assertRan(fn (PendingProcess $process) => str_contains(implode(' ', (array) $process->command), 'pg_restore --file=/dev/null'));
+    });
+
+    it('fails when the copy in the bucket is not the one that was sent, or does not open', function (string $how) {
+        databaseBackupProcesses();
+        $this->artisan('backup:database');
+        Process::swap(new Factory);
+
+        if ($how === 'changed') {
+            $this->r2->files[DatabaseBackup::newestGood()->object_key] = 'something else';
+            databaseBackupProcesses();
+        } else {
+            databaseBackupProcesses('pg_restore');
+        }
+
+        $this->artisan('backup:restore-test')->assertFailed();
+    })->with(['changed in the bucket' => 'changed', 'will not open' => 'broken']);
+
+    it('says so when there is no backup to try', function () {
+        $this->artisan('backup:restore-test')
+            ->expectsOutputToContain('There is no backup to try')
+            ->assertFailed();
+    });
+});
