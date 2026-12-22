@@ -101,7 +101,7 @@ it('texts a code that verifies the number, in the user\'s language', function (s
         ->and(app(VerifyMobile::class)->handle($user, $match[0]))->toBeTrue();
 })->with([
     'English' => ['en', 'Your Banij verification code is'],
-    'Bangla' => ['bn', 'আপনার Banij কোড'],
+    'Bangla' => ['bn', 'আপনার বণিজ কোড'],
 ]);
 
 it('rejects a wrong code and leaves the number unverified', function () {

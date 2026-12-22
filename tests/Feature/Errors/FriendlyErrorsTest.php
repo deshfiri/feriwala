@@ -80,12 +80,17 @@ it('shows a full Banij error page when the address is opened directly', function
 
     $response->assertStatus(500)
         ->assertSee('Something went wrong')
-        ->assertSee('What you can do')
+        // The number as a tag, what to do in a line of its own (owner, 2026-12-22).
+        ->assertSee('Error 500')
+        ->assertSee(__('errors.kinds.server.solution'))
+        ->assertDontSee('What you can do')
         ->assertSee('ERR-', false)
         ->assertDontSee('SQLSTATE')
         ->assertDontSee('secret_table');
 
-    expect($response->getContent())->toContain('data:image/png;base64,');
+    // The error's number is the page's picture: no logo (owner, 2026-12-22).
+    expect($response->getContent())->not->toContain('data:image/png;base64,')
+        ->and($response->getContent())->toMatch('/class="number server"[^>]*>500</');
 });
 
 it('passes on a refusal written for the reader, and words a bare one itself', function () {
