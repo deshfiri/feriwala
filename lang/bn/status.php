@@ -646,7 +646,7 @@ return [
     'exchange_delivery_bearer' => [
         'customer' => 'গ্রাহক',
         'partner' => 'পার্টনার',
-        'banij' => 'Banij',
+        'banij' => 'বণিজ',
     ],
 
     'return_party' => [
