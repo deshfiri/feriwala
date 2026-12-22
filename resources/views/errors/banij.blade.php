@@ -4,8 +4,8 @@
      * was opened directly, or the screen could not draw its pop-up. The same
      * explanation as the pop-up (App\Support\Errors\ErrorPresenter), drawn on
      * the page itself with no box round it (owner, 2026-12-22): the logo where
-     * the app's header has it, and in the middle a large mark, the error's
-     * number as a tag, what happened and what to do in two short lines, and
+     * the app's header has it, and in the middle, compact and still, the icon
+     * tile Banij's empty and no-access panels have, the error's number as a tag, what happened and what to do in two short lines, and
      * the buttons that help. No small print: a reference is shown only for a
      * fault on Banij's side, where support needs it.
      *
@@ -85,68 +85,43 @@
             align-items: center;
             justify-content: center;
             width: 100%;
-            max-width: 32rem;
+            max-width: 26rem;
             padding: 1rem 1.25rem 5rem;
             text-align: center;
         }
 
+        /* As Banij's own empty and no-access panels draw their icon. */
         .mark {
-            position: relative;
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 6rem;
-            height: 6rem;
-            margin: 0 auto 1.5rem;
-            border-radius: 9999px;
+            width: 3rem;
+            height: 3rem;
+            margin: 0 auto 1rem;
+            border: 1px solid color-mix(in srgb, var(--brand) 20%, transparent);
+            border-radius: 0.75rem;
             background: var(--brand-subtle);
             color: var(--brand);
+            box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
         }
 
         .mark.server {
+            border-color: color-mix(in srgb, var(--destructive) 20%, transparent);
             background: var(--destructive-subtle);
             color: var(--destructive);
         }
 
         .mark svg {
-            width: 2.75rem;
-            height: 2.75rem;
-        }
-
-        /* A soft ring breathing out once, as on the maintenance page. */
-        .mark::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            border-radius: 9999px;
-            border: 2px solid currentColor;
-            opacity: 0;
-        }
-
-        @media (prefers-reduced-motion: no-preference) {
-            .mark::after {
-                animation: ring 1.6s ease-out 0.2s 2;
-            }
-
-            @keyframes ring {
-                0% {
-                    transform: scale(1);
-                    opacity: 0.35;
-                }
-
-                100% {
-                    transform: scale(1.4);
-                    opacity: 0;
-                }
-            }
+            width: 1.25rem;
+            height: 1.25rem;
         }
 
         .tag {
             display: inline-flex;
             align-items: center;
-            height: 1.5rem;
-            margin-bottom: 0.75rem;
-            padding: 0 0.625rem;
+            height: 1.375rem;
+            margin-bottom: 0.5rem;
+            padding: 0 0.5rem;
             border-radius: 9999px;
             background: var(--muted);
             color: var(--muted-foreground);
@@ -156,23 +131,20 @@
         }
 
         h1 {
-            font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem);
-            letter-spacing: -0.01em;
+            font-size: 1.25rem;
             line-height: 1.35;
             text-wrap: balance;
         }
 
         .reason {
-            margin: 0.75rem auto 0;
-            max-width: 26rem;
-            font-size: 0.9375rem;
+            margin: 0.375rem auto 0;
+            max-width: 24rem;
             text-wrap: pretty;
         }
 
         .solution {
-            margin: 0.375rem auto 0;
-            max-width: 26rem;
-            font-size: 0.9375rem;
+            margin: 0.25rem auto 0;
+            max-width: 24rem;
             font-weight: 500;
             text-wrap: pretty;
         }
@@ -181,7 +153,7 @@
             display: inline-flex;
             align-items: center;
             gap: 0.25rem;
-            margin-top: 1.25rem;
+            margin-top: 1rem;
             padding: 0.25rem 0.25rem 0.25rem 0.75rem;
             border: 1px dashed var(--border);
             border-radius: 0.5rem;
@@ -204,7 +176,7 @@
             display: grid;
             gap: 0.5rem;
             width: 100%;
-            margin-top: 2rem;
+            margin-top: 1.25rem;
         }
 
         @media (min-width: 30rem) {
@@ -215,13 +187,12 @@
         }
 
         .actions .button {
-            height: 2.75rem;
-            padding: 0 1.5rem;
+            height: 2.25rem;
         }
 
         .support {
             display: inline-block;
-            margin-top: 1rem;
+            margin-top: 0.75rem;
             color: var(--muted-foreground);
             font-weight: 500;
             text-decoration: underline;
@@ -252,7 +223,7 @@
     <main class="page" role="alert" aria-labelledby="error-title">
         <div>
             <div @class(['mark', 'server' => $tone === 'server']) aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">{!! $icon !!}</svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{!! $icon !!}</svg>
             </div>
 
             <p class="tag">{{ __('errors.labels.code', ['status' => $error['status']]) }}</p>
