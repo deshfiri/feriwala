@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * storefront, panel and app.
  *
  * Each word typed is matched with the words products have: the same word or the
- * start of it, a word staff say means the same, and a part of a longer one. Only
+ * start of it, and a part of a longer one. Only
  * when there is none of those is it taken as misspelt, and matched by its sound
  * and by a letter or two. A product is found by as many of the words as any
  * product has, whatever order they came in ({@see ProductMatches}).
@@ -20,8 +20,6 @@ class ProductSearch
     private const SAME = 100;
 
     private const STARTS = 90;
-
-    private const MEANS = 85;
 
     private const PART = 60;
 
@@ -60,19 +58,12 @@ class ProductSearch
         $this->index->refresh();
 
         $vocabulary = $this->index->vocabulary();
-        $groups = $this->index->groups();
-        $words = $this->asSaid(SearchText::typed($this->asCodes($typed, $vocabulary)), $groups, $vocabulary);
+        $words = $this->asSaid(SearchText::typed($this->asCodes($typed, $vocabulary)), $vocabulary);
 
-        return new ProductMatches(array_map(function (string $word) use ($vocabulary, $groups): array {
+        return new ProductMatches(array_map(function (string $word) use ($vocabulary): array {
             $latin = SearchText::latin($word);
             $sound = SearchText::sound($latin);
             $found = $this->written($latin, $word, $vocabulary, asTyped: true);
-
-            foreach ($this->meanings($word, $latin, $sound, $groups) as $other) {
-                foreach ($this->written($other[1], $other[0], $vocabulary, asTyped: false) as $match => $score) {
-                    $found[$match] = max($found[$match] ?? 0, min($score, self::MEANS));
-                }
-            }
 
             if ($found === []) {
                 $found = $this->misspelt($latin, $sound, $vocabulary);
@@ -110,17 +101,15 @@ class ProductSearch
     }
 
     /**
-     * Two words that are one together are that one: "hat ghori" by staff's words,
-     * "T shirt" and "750 ml" by a product's. A letter left over says nothing.
+     * Two words that are one together in a product are that one: "T shirt",
+     * "750 ml". A letter left over says nothing.
      *
      * @param  list<string>  $words
-     * @param  list<list<array{string, string, string}>>  $groups
      * @param  list<array{string, string, string}>  $vocabulary
      * @return list<string>
      */
-    protected function asSaid(array $words, array $groups, array $vocabulary): array
+    protected function asSaid(array $words, array $vocabulary): array
     {
-        $kept = array_flip(array_column(array_merge(...$groups), 1));
         $written = array_flip(array_column($vocabulary, 1));
         $said = [];
 
@@ -133,7 +122,7 @@ class ProductSearch
 
                 $size = ctype_digit($word) && mb_strlen($words[$at + 1]) <= 3;
 
-                if (isset($kept[$both]) || (($letter || $size || mb_strlen($words[$at + 1]) === 1) && isset($written[$both]))) {
+                if (($letter || $size || mb_strlen($words[$at + 1]) === 1) && isset($written[$both])) {
                     $said[] = $word.$words[++$at];
 
                     continue;
@@ -149,8 +138,8 @@ class ProductSearch
     }
 
     /**
-     * Words of products written like this one. As typed, it may be only the start
-     * of one; one of staff's words is whole, and only a part of a longer word.
+     * Words of products written like this one: the same, its start, or a part of
+     * a longer word.
      *
      * @param  list<array{string, string, string}>  $vocabulary
      * @return array<int|string, int>
@@ -174,30 +163,6 @@ class ProductSearch
         }
 
         return $found;
-    }
-
-    /**
-     * @param  list<list<array{string, string, string}>>  $groups
-     * @return list<array{string, string, string}>
-     */
-    protected function meanings(string $word, string $latin, string $sound, array $groups): array
-    {
-        $others = [];
-
-        foreach ($groups as $group) {
-            foreach ($group as [$one, $said, $sounds]) {
-                if ($one === $word || $said === $latin
-                    || (strlen($latin) >= 3 && str_starts_with($said, $latin))
-                    || ($this->telling($latin, $sound) && $sounds === $sound)
-                    || (strlen($latin) >= 5 && SearchText::apart($latin, $said) === 1)) {
-                    array_push($others, ...$group);
-
-                    break;
-                }
-            }
-        }
-
-        return $others;
     }
 
     /**

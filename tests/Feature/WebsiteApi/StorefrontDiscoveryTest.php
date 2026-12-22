@@ -133,12 +133,19 @@ describe('searching (H7)', function () {
         discoveryList(['q' => '50_ pack'])->assertOk()->assertJsonPath('data.0.name', 'Discount 50% pack');
     });
 
-    it('forgives how a word is written, in Bangla too (D98)', function (string $typed) {
+    it('forgives how a word is written, in Bangla too (D98)', function (string $typed, string $found) {
         discoverySelection('Leather Shoes', '2600.00');
+        discoverySelection('চামড়ার জুতা', '2600.00');
         discoverySelection('Bluetooth Speaker', '2600.00');
 
-        discoveryList(['q' => $typed])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Leather Shoes');
-    })->with(['shoes leather', 'lether', 'juta', 'joota', 'জুতা']);
+        discoveryList(['q' => $typed])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', $found);
+    })->with([
+        ['shoes leather', 'Leather Shoes'],
+        ['lether', 'Leather Shoes'],
+        ['juta', 'চামড়ার জুতা'],
+        ['joota', 'চামড়ার জুতা'],
+        ['জুতা', 'চামড়ার জুতা'],
+    ]);
 
     it('answers best match first, page after page', function () {
         discoverySelection('Shoebox', '2600.00');
