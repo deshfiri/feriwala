@@ -3486,6 +3486,6 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 **Instructed by the Project Owner on 2026-12-22:** the full-screen errors such as "You don't have access" get a new design that matches Banij. Of the drafts: a box "I don't like", then "no animation ... compact", then "no need to add logo, make the UI a different UI". Chosen from three designs: _Big number_.
 
-- **The error's number, large, in Banij's colour** (red for a fault on Banij's side), then the title, what happened and what to do in one short paragraph, and the buttons: _Go to Dashboard_ and _Go back_; _Contact Support_ as a link.
+- **The error's number, large but calm, in Banij's colour** (red for a fault on Banij's side; owner, the same day: "the 403 ... looks very big, make it a consistent smooth UI"), the same for every kind of error, each with its own number, title, words and buttons, then the title, what happened and what to do in one short paragraph, and the buttons: _Go to Dashboard_ and _Go back_; _Contact Support_ as a link.
 - **Nothing else:** no logo, box, icon or animation, no "What you can do" heading, no "Error code" line, no © line. A reference is shown only for a fault on Banij's side, ready to copy.
 - **The error pop-up stays as it was** ("our previous pop-up was good").

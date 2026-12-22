@@ -67,10 +67,10 @@
         .number {
             margin: 0;
             color: var(--brand);
-            font-size: clamp(5.5rem, 4.5rem + 5vw, 8rem);
-            font-weight: 700;
+            font-size: 3.5rem;
+            font-weight: 600;
             font-variant-numeric: tabular-nums;
-            letter-spacing: -0.04em;
+            letter-spacing: -0.02em;
             line-height: 1;
         }
 
@@ -79,14 +79,14 @@
         }
 
         h1 {
-            margin-top: 1rem;
-            font-size: 1.5rem;
+            margin-top: 0.75rem;
+            font-size: 1.25rem;
             line-height: 1.3;
             text-wrap: balance;
         }
 
         .lead {
-            margin: 0.625rem 0 0;
+            margin: 0.5rem 0 0;
             max-width: 24rem;
             text-wrap: pretty;
         }
@@ -123,7 +123,7 @@
             display: grid;
             gap: 0.5rem;
             width: 100%;
-            margin-top: 1.75rem;
+            margin-top: 1.5rem;
         }
 
         @media (min-width: 30rem) {
