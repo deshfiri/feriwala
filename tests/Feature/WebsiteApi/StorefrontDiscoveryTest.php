@@ -16,6 +16,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use Illuminate\Pagination\Cursor;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 
@@ -125,11 +126,40 @@ describe('searching (H7)', function () {
     it('treats % and _ as the characters they are, not as patterns', function () {
         discoverySelection('Discount 50% pack', '2600.00');
         discoverySelection('Plain pack', '2600.00');
-        discoverySelection('Gift_box', '2600.00');
-        discoverySelection('Giftsbox', '2600.00');
+        discoverySelection('Pack of 500', '2600.00');
 
         discoveryList(['q' => '%'])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Discount 50% pack');
-        discoveryList(['q' => 'gift_'])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Gift_box');
+        // Beside a word they say nothing: the word is what is looked for.
+        discoveryList(['q' => '50_ pack'])->assertOk()->assertJsonPath('data.0.name', 'Discount 50% pack');
+    });
+
+    it('forgives how a word is written, in Bangla too (D98)', function (string $typed) {
+        discoverySelection('Leather Shoes', '2600.00');
+        discoverySelection('Bluetooth Speaker', '2600.00');
+
+        discoveryList(['q' => $typed])->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.name', 'Leather Shoes');
+    })->with(['shoes leather', 'lether', 'juta', 'joota', 'জুতা']);
+
+    it('answers best match first, page after page', function () {
+        discoverySelection('Shoebox', '2600.00');
+        discoverySelection('Snowshoe', '2600.00');
+        discoverySelection('Shoe', '2600.00');
+        discoverySelection('Running shoe', '2600.00');
+
+        expect(discoveryWalk(['q' => 'shoe']))->toBe(['Shoe', 'Running shoe', 'Shoebox', 'Snowshoe'])
+            ->and(discoveryWalk(['q' => 'shoe', 'sort' => 'relevance']))->toBe(['Shoe', 'Running shoe', 'Shoebox', 'Snowshoe'])
+            ->and(array_column(discoveryList(['q' => 'shoe', 'page' => '2', 'limit' => '2'])->json('data'), 'name'))->toBe(['Shoebox', 'Snowshoe']);
+    });
+
+    it('goes on in the old order from a cursor given before, and has no best match without a search', function () {
+        foreach (['Shoebox', 'Snowshoe', 'Shoe'] as $name) {
+            $selections[] = discoverySelection($name, '2600.00');
+        }
+
+        $before = (new Cursor(['website_products.id' => $selections[0]->id]))->encode();
+
+        expect(array_column(discoveryList(['q' => 'shoe', 'cursor' => $before])->assertOk()->json('data'), 'name'))->toBe(['Snowshoe', 'Shoe'])
+            ->and(array_column(discoveryList(['sort' => 'relevance'])->assertOk()->json('data'), 'name'))->toBe(['Shoebox', 'Snowshoe', 'Shoe']);
     });
 
     it('never finds what this website does not have on sale', function () {

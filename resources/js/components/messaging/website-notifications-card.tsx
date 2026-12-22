@@ -22,7 +22,12 @@ export type WebsiteNotifications = {
 
 type SmsCharge = {
     id: number;
-    kind: 'order_update' | 'customer_code' | 'password_reset' | 'other';
+    kind:
+        | 'order_update'
+        | 'customer_code'
+        | 'password_reset'
+        | 'unfinished_order'
+        | 'other';
     recipient: string;
     sent_at: string | null;
     segments: number;

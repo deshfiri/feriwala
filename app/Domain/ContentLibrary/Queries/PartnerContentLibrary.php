@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\ContentLibrary\ContentPresenter;
 use App\Domain\ContentLibrary\Enums\ContentGroup;
 use App\Domain\ContentLibrary\Enums\ContentStatus;
@@ -57,10 +58,7 @@ class PartnerContentLibrary
         $sort = $filters['sort'] ?? 'latest';
 
         $products = $this->withContent($account, $filters, $reader)
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $pattern = '%'.addcslashes($search, '%_\\').'%';
-                $query->where(fn (Builder $inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern));
-            })
+            ->when($search !== '', fn (Builder $query) => app(ProductSearch::class)->apply($query, $search, bestFirst: false))
             ->when($sort === 'latest', fn (Builder $query) => $query->orderByDesc('released.latest_release_at'))
             ->when($sort === 'oldest', fn (Builder $query) => $query->orderBy('released.latest_release_at'))
             ->when($sort === 'name', fn (Builder $query) => $query->orderByRaw('lower(products.name)'))

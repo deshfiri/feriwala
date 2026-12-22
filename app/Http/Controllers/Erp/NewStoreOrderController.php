@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Order\Enums\OrderSource;
+use App\Domain\Order\Enums\UnfinishedOrderStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Order\Models\UnfinishedOrder;
 use App\Domain\Order\PartnerPaymentWindows;
 use App\Domain\Order\Queries\CreatableStorefronts;
 use App\Domain\Order\Queries\OrderAddressPlace;
@@ -70,8 +72,9 @@ class NewStoreOrderController extends Controller
             }, $storefronts),
             'payment_windows' => PartnerPaymentWindows::options(),
             'default_payment_window' => PartnerPaymentWindows::DEFAULT,
-            // "Repeat order": an earlier order of this account's storefronts, as the form's starting point.
-            'prefill' => $this->repeatOf($request, $account->id, array_column($storefronts, 'value')),
+            // "Repeat order", or an order a shopper left unfinished (D99), as the form's starting point.
+            'prefill' => $this->repeatOf($request, $account->id, array_column($storefronts, 'value'))
+                ?? $this->unfinished($request, $account->id, array_column($storefronts, 'value')),
             'urls' => [
                 ...$this->creatable->urls(),
                 'customers' => route('store-orders.customers'),
@@ -177,6 +180,40 @@ class NewStoreOrderController extends Controller
                     : $item->product_name.' — '.$item->variant_label,
                 'quantity' => $item->quantity,
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * What a shopper left at the checkout (D99), when `?unfinished=` names one of
+     * a storefront this person may use. The order placed from it is found again
+     * by the shopper's number.
+     *
+     * @param  list<string>  $storefronts
+     * @return array<string, mixed>|null
+     */
+    protected function unfinished(Request $request, int $accountId, array $storefronts): ?array
+    {
+        $publicId = $request->query('unfinished');
+
+        $left = ! is_string($publicId) || $publicId === '' ? null : UnfinishedOrder::query()
+            ->where('public_id', $publicId)
+            ->where('business_account_id', $accountId)
+            ->whereIn('status', array_column(UnfinishedOrderStatus::open(), 'value'))
+            ->with('website:id,public_id')
+            ->first();
+
+        if ($left === null || ! in_array($left->website->public_id, $storefronts, true)) {
+            return null;
+        }
+
+        return [
+            'from_reference' => null,
+            'storefront' => $left->website->public_id,
+            'customer_name' => (string) $left->name,
+            'customer_phone' => $left->mobile,
+            'customer_email' => (string) $left->email,
+            'address' => $this->address($left->shipping_address),
+            'items' => $left->items,
         ];
     }
 

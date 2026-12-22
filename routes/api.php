@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Storefront\V1\ProductController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController;
 use App\Http\Controllers\Api\Storefront\V1\SiteController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController;
+use App\Http\Controllers\Api\Storefront\V1\UnfinishedCheckoutController;
 use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
 use App\Http\Controllers\Api\Storefront\V1\WebhookSecretController;
 use App\Http\Controllers\Api\StoreReleaseController;
@@ -106,6 +107,15 @@ Route::prefix('storefront/v1')
             Route::post('checkout/quote', [CheckoutController::class, 'quote'])
                 ->middleware(['storefront.rate:read', 'storefront.scope:orders:write'])
                 ->name('checkout.quote');
+
+            /*
+             * What a shopper typed at the checkout and has not sent (D99,
+             * contract §6.0.2). Said again and again as they type, so the same
+             * reference is the key, and it spends no budget an order needs.
+             */
+            Route::post('checkout/unfinished', UnfinishedCheckoutController::class)
+                ->middleware(['storefront.rate:tracking', 'storefront.scope:orders:write'])
+                ->name('checkout.unfinished');
 
             Route::middleware(['storefront.rate:read', 'storefront.scope:inventory:read'])->group(function () {
                 Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
