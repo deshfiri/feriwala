@@ -48,7 +48,7 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
-            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "f=\$(mktemp) && cat > \"\$f\" && DEPLOY_PATH=$(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") bash \"\$f\"; rc=\$?; rm -f \"\$f\"; exit \$rc" \
             < scripts/business-ids-apply.sh
