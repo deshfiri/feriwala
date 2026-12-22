@@ -61,13 +61,13 @@ return [
      * তাই একটি সেগমেন্ট ১৬০ নয়, ৭০ অক্ষরের।
      */
     'templates' => [
-        'mobile_verification' => 'আপনার Banij কোড :code। ৫ মিনিটে মেয়াদ শেষ। কাউকে জানাবেন না।',
+        'mobile_verification' => 'আপনার বণিজ কোড :code। ৫ মিনিটে মেয়াদ শেষ। কাউকে জানাবেন না।',
         'cod_confirmation' => ':reference অর্ডার নিশ্চিত করার কোড :code। ৫ মিনিটে মেয়াদ শেষ। কাউকে জানাবেন না।',
         'storefront_password_reset' => ':shop: পাসওয়ার্ড রিসেট করুন: :url (:minutes মিনিট বৈধ)। আপনি না চাইলে উপেক্ষা করুন।',
         'storefront_customer_verification' => ':shop: আপনার কোড :code। :minutes মিনিট বৈধ। কাউকে জানাবেন না।',
         'kyc_deadline_missed' => 'কেওয়াইসির সময়সীমা শেষ। অ্যাকাউন্ট ফিরে পেতে কাগজপত্র পাঠান।',
-        'account_activated' => 'আপনার Banij অ্যাকাউন্ট সক্রিয় হয়েছে।',
-        'payment_received' => 'Banij আপনার :amount পেমেন্ট পেয়েছে। রেফারেন্স :reference।',
+        'account_activated' => 'আপনার বণিজ অ্যাকাউন্ট সক্রিয় হয়েছে।',
+        'payment_received' => 'বণিজ আপনার :amount পেমেন্ট পেয়েছে। রেফারেন্স :reference।',
         'payment_received_subject' => 'আমরা আপনার পেমেন্ট পেয়েছি',
     ],
 
