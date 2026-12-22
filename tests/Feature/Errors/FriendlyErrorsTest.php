@@ -88,7 +88,9 @@ it('shows a full Banij error page when the address is opened directly', function
         ->assertDontSee('SQLSTATE')
         ->assertDontSee('secret_table');
 
-    expect($response->getContent())->toContain('data:image/png;base64,');
+    // The error's number is the page's picture: no logo (owner, 2026-12-22).
+    expect($response->getContent())->not->toContain('data:image/png;base64,')
+        ->and($response->getContent())->toMatch('/class="number server"[^>]*>500</');
 });
 
 it('passes on a refusal written for the reader, and words a bare one itself', function () {

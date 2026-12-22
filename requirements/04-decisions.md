@@ -3482,10 +3482,10 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Kept for 30 days** after the shopper was last there, then deleted, whatever came of it. Who they are is not written in the API request log.
 - **A partner can switch it off for a shop.** Nothing more is kept then, and the line under the phone box goes.
 
-## D100 — The full-window error page, without a box (2026-12-22)
+## D100 — The full-window error page: the error's number, large (2026-12-22)
 
-**Instructed by the Project Owner on 2026-12-22:** the full-screen errors such as "You don't have access" get a new design; then "our previous pop-up was good", and of the page "it's kind of have a border, and I don't like it".
+**Instructed by the Project Owner on 2026-12-22:** the full-screen errors such as "You don't have access" get a new design that matches Banij. Of the drafts: a box "I don't like", then "no animation ... compact", then "no need to add logo, make the UI a different UI". Chosen from three designs: _Big number_.
 
-- **The page has no box, and is compact and still** (owner, the same day: "no animation, make it Banij consistent UI, compact design"): the logo at the top left, where the app's header has it, and in the middle of the page the icon tile Banij's empty and no-access panels have, the error's number as a tag, what happened and what to do in two short lines, and the buttons. _Go back_ beside _Go to Dashboard_; _Contact Support_ as a link.
-- **No small print:** no "What you can do" heading, no "Error code" line, no © line. A reference is shown only for a fault on Banij's side, ready to copy.
-- **The error pop-up stays as it was.**
+- **The error's number, large, in Banij's colour** (red for a fault on Banij's side), then the title, what happened and what to do in one short paragraph, and the buttons: _Go to Dashboard_ and _Go back_; _Contact Support_ as a link.
+- **Nothing else:** no logo, box, icon or animation, no "What you can do" heading, no "Error code" line, no © line. A reference is shown only for a fault on Banij's side, ready to copy.
+- **The error pop-up stays as it was** ("our previous pop-up was good").
