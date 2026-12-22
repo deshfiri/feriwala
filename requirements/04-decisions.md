@@ -3509,7 +3509,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
 
-## D104 — It is called Partner Selling everywhere (2026-12-22)
+## D108 — It is called Partner Selling everywhere (2026-12-22)
 
 **Instructed by the Project Owner on 2026-12-22:** "make sure everything internal, external, or anything that calls dropshipping will be replaced with partner selling."
 

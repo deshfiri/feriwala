@@ -8,7 +8,7 @@ use Symfony\Component\Finder\Finder;
 
 /*
  * It is called Partner Selling everywhere: in what people read, in the code,
- * in the database and in the guides (D104). The old word, spelt in two halves
+ * in the database and in the guides (D108). The old word, spelt in two halves
  * here so this file is not one of the places it is found, is left only in the
  * migration that renames it and the mobile app's two old addresses.
  */
