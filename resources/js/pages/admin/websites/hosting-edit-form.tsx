@@ -82,7 +82,7 @@ export default function HostingEditForm({
                                 <DateField
                                     {...field}
                                     name="expires_at"
-                                    defaultTime="23:59"
+                                    end
                                     time
                                     defaultValue={toLocalInput(
                                         hosting.expires_at,

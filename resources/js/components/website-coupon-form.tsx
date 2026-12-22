@@ -311,7 +311,7 @@ export default function WebsiteCouponForm({
                                 <DateField
                                     {...props}
                                     time
-                                    defaultTime="23:59"
+                                    end
                                     value={data.expires_at}
                                     onChange={(value) =>
                                         setData('expires_at', value)
