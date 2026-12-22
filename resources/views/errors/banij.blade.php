@@ -2,11 +2,12 @@
     /*
      * The page shown when an error has to fill the whole window: the address
      * was opened directly, or the screen could not draw its pop-up. The same
-     * explanation as the pop-up (App\Support\Errors\ErrorPresenter), drawn as
-     * Banij's maintenance page is (owner, 2026-12-22): a large mark in the
-     * middle, the error's number as a tag, what happened and what to do in two
-     * short lines, and the buttons that help. No small print: a reference is
-     * shown only for a fault on Banij's side, where support needs it.
+     * explanation as the pop-up (App\Support\Errors\ErrorPresenter), drawn on
+     * the page itself with no box round it (owner, 2026-12-22): the logo where
+     * the app's header has it, and in the middle a large mark, the error's
+     * number as a tag, what happened and what to do in two short lines, and
+     * the buttons that help. No small print: a reference is shown only for a
+     * fault on Banij's side, where support needs it.
      *
      * In the theme the person chose in Banij (the `appearance` cookie, as
      * app.blade.php reads it), on a plain ground, in Banij's own fonts and
@@ -67,13 +68,26 @@
     @include('errors.partials.frame')
 
     <style>
-        .card {
-            max-width: 27rem;
-            text-align: center;
+        body {
+            gap: 0;
+            padding: 0;
         }
 
-        .card-body {
-            padding: 2.25rem 1.75rem 1.75rem;
+        .bar {
+            align-self: stretch;
+            padding: 1.25rem 1.5rem;
+        }
+
+        .page {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 32rem;
+            padding: 1rem 1.25rem 5rem;
+            text-align: center;
         }
 
         .mark {
@@ -81,9 +95,9 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 4.5rem;
-            height: 4.5rem;
-            margin: 0 auto 1.25rem;
+            width: 6rem;
+            height: 6rem;
+            margin: 0 auto 1.5rem;
             border-radius: 9999px;
             background: var(--brand-subtle);
             color: var(--brand);
@@ -95,8 +109,8 @@
         }
 
         .mark svg {
-            width: 2rem;
-            height: 2rem;
+            width: 2.75rem;
+            height: 2.75rem;
         }
 
         /* A soft ring breathing out once, as on the maintenance page. */
@@ -142,20 +156,23 @@
         }
 
         h1 {
-            font-size: 1.375rem;
+            font-size: clamp(1.5rem, 1.2rem + 1.5vw, 2rem);
+            letter-spacing: -0.01em;
             line-height: 1.35;
             text-wrap: balance;
         }
 
         .reason {
-            margin: 0.625rem auto 0;
-            max-width: 22rem;
+            margin: 0.75rem auto 0;
+            max-width: 26rem;
+            font-size: 0.9375rem;
             text-wrap: pretty;
         }
 
         .solution {
             margin: 0.375rem auto 0;
-            max-width: 22rem;
+            max-width: 26rem;
+            font-size: 0.9375rem;
             font-weight: 500;
             text-wrap: pretty;
         }
@@ -186,7 +203,8 @@
         .actions {
             display: grid;
             gap: 0.5rem;
-            margin-top: 1.75rem;
+            width: 100%;
+            margin-top: 2rem;
         }
 
         @media (min-width: 30rem) {
@@ -197,8 +215,8 @@
         }
 
         .actions .button {
-            height: 2.5rem;
-            padding: 0 1.25rem;
+            height: 2.75rem;
+            padding: 0 1.5rem;
         }
 
         .support {
@@ -221,14 +239,18 @@
 </head>
 
 <body>
-    @if ($logo)
-        <img class="logo" src="{{ $logo }}" alt="{{ $brand }}" width="92" height="32">
-    @else
-        <p class="logo-text">{{ $brand }}</p>
-    @endif
+    <header class="bar">
+        <a href="/" aria-label="{{ $brand }}">
+            @if ($logo)
+                <img class="logo" src="{{ $logo }}" alt="{{ $brand }}" width="92" height="32">
+            @else
+                <span class="logo-text">{{ $brand }}</span>
+            @endif
+        </a>
+    </header>
 
-    <main class="card" role="alert" aria-labelledby="error-title">
-        <div class="card-body">
+    <main class="page" role="alert" aria-labelledby="error-title">
+        <div>
             <div @class(['mark', 'server' => $tone === 'server']) aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">{!! $icon !!}</svg>
             </div>
