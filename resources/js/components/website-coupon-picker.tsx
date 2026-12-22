@@ -16,6 +16,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { usePickerList } from '@/hooks/use-picker-list';
 import { useTranslation } from '@/hooks/use-translation';
+import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import productPickerShape from '@/skeletons/product-picker.json';
 import type { CouponChoice } from '@/types/website';
@@ -144,9 +145,10 @@ function Panel({
 }: Props & { onClose: () => void }) {
     const { t } = useTranslation();
     const list = usePickerList<CouponChoice>(searchUrl ?? null);
-    const needle = list.query.trim().toLowerCase();
     const shown = options
-        ? options.filter((item) => item.name.toLowerCase().includes(needle))
+        ? options.filter((item) =>
+              matchesSearch(list.query, item.name, item.sku),
+          )
         : list.items;
 
     const isPicked = (item: CouponChoice) =>
@@ -209,7 +211,7 @@ function Panel({
                     {!list.failed && shown?.length === 0 && (
                         <p className="text-muted-foreground text-sm">
                             {t(
-                                needle === '' && kind !== 'products'
+                                list.query.trim() === '' && kind !== 'products'
                                     ? `website.coupons.no_${kind}`
                                     : 'website.coupons.none_found',
                             )}

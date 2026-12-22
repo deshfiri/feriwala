@@ -12,6 +12,7 @@ use App\Domain\Website\Home\ProductLabels;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteLabel;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -125,7 +126,8 @@ class WebsiteHomeSettings
     }
 
     /**
-     * This website's own products whose name or SKU holds the search.
+     * This website's own products found by the search: by name, the way the
+     * catalogue finds one, or by BPC.
      *
      * @return list<array<string, mixed>>
      */
@@ -137,12 +139,11 @@ class WebsiteHomeSettings
             return [];
         }
 
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
-
         return array_values($this->productQuery($website)
-            ->whereHas('product', fn (Builder $query) => $query
-                ->where('name', 'ilike', $pattern)
-                ->orWhere('sku', 'ilike', $pattern))
+            ->whereHas('product', fn (Builder $query) => Search::in($query, $search, [
+                Search::product('products.id'),
+                Search::code('products.sku'),
+            ]))
             ->orderByDesc('website_products.id')
             ->limit(self::MATCHES)
             ->get()

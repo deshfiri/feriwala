@@ -138,9 +138,10 @@ describe('the term', function () {
          * which a price list gets edited.
          */
         $package = recordTestPackage(validityDays: 365, graceDays: 14);
-        $account = testAccountReadyForActivation();
+        // Chosen before it is paid for: a paid choice is not replaced (D109).
+        $account = testAccountReadyForActivation(package: $package);
 
-        $subscription = app(SelectPackage::class)->handle($account, $package);
+        $subscription = UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole();
 
         app(ManagePackages::class)->update(
             $package,
@@ -167,8 +168,8 @@ describe('the term', function () {
         $package = recordTestPackage(validityDays: 0);
         $package->forceFill(['validity_days' => null])->save();
 
-        $account = testAccountReadyForActivation();
-        $subscription = app(SelectPackage::class)->handle($account, $package->refresh());
+        $account = testAccountReadyForActivation(package: $package->refresh());
+        $subscription = UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole();
 
         app(ActivateAccount::class)->handle($account->refresh(), $this->admin->id);
 
@@ -179,9 +180,10 @@ describe('the term', function () {
     it('starts at activation, not at purchase', function () {
         // §5.1: a slow approval must not eat paid days.
         $package = recordTestPackage();
-        $account = testAccountReadyForActivation();
+        // Chosen before it is paid for: a paid choice is not replaced (D109).
+        $account = testAccountReadyForActivation(package: $package);
 
-        $subscription = app(SelectPackage::class)->handle($account, $package);
+        $subscription = UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole();
 
         expect($subscription->started_at)->toBeNull();
 

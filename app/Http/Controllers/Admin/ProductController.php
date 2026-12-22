@@ -44,7 +44,9 @@ use App\Http\Requests\Catalog\SaveProductRequest;
 use App\Models\User;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -96,7 +98,6 @@ class ProductController extends Controller
         abort_unless(CatalogPolicy::canViewAny($actor), 403);
 
         $filters = $this->listFilters($request);
-        $pattern = '%'.addcslashes($filters['search'], '%_\\').'%';
         $matches = $filters['search'] === '' ? null : $this->search->for($filters['search']);
 
         $sort = $request->string('sort')->toString();
@@ -115,13 +116,14 @@ class ProductController extends Controller
                 // Only the SKUs, to ask central stock about each stockable unit.
                 'variants:id,product_id,sku',
             ])
-            ->when($filters['search'] !== '', function (Builder $query) use ($pattern, $matches) {
+            ->when($filters['search'] !== '', function (Builder $query) use ($filters, $matches) {
                 $found = $matches?->found($query);
 
-                // A barcode is scanned or copied, so it is matched as it is.
-                $query->where(fn (Builder $inner) => $inner
-                    ->when($found !== null, fn (Builder $products) => $products->whereIn('products.id', $found))
-                    ->orWhere('barcode', 'ilike', $pattern));
+                Search::in($query, $filters['search'], [
+                    Search::custom(whole: fn (AnyBuilder $any) => $found !== null ? $any->orWhereIn('products.id', $found) : null),
+                    // A barcode is scanned or copied: matched as it is, its spaces or dashes aside.
+                    Search::code('products.barcode'),
+                ]);
             })
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
 
@@ -888,7 +890,8 @@ class ProductController extends Controller
     }
 
     /**
-     * Up to ten business accounts whose name matches the search.
+     * Up to ten business accounts matching the search, found the way every
+     * partner is ({@see Search::partner()}).
      *
      * @return array<int, array{id: string, name: string, status: string}>
      */
@@ -901,7 +904,7 @@ class ProductController extends Controller
         }
 
         return BusinessAccount::query()
-            ->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%')
+            ->tap(fn (Builder $query) => Search::in($query, $search, [Search::partner('business_accounts.id')]))
             ->orderBy('name')
             ->limit(10)
             ->get(['public_id', 'name', 'status'])

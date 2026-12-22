@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
+import { matchesSearch } from '@/lib/search';
 import type { StatusTone } from '@/lib/status';
 import { index as productsIndex } from '@/routes/admin/catalog/products';
 import type { CatalogImageLimits } from './brands';
@@ -82,12 +83,8 @@ export default function AdminCategories({ categories, can, limits }: Props) {
      * subcategory belongs to.
      */
     const tree = useMemo(() => {
-        const term = search.trim().toLowerCase();
-
         const matches = (row: CategoryRow) =>
-            term === '' ||
-            row.name.toLowerCase().includes(term) ||
-            row.slug.toLowerCase().includes(term);
+            matchesSearch(search, row.name, row.slug);
 
         const roots = categories.filter((row) => row.parent_id === null);
 

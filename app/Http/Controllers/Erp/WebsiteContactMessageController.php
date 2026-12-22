@@ -8,6 +8,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteContactMessage;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -43,15 +44,13 @@ class WebsiteContactMessageController extends Controller
         ];
 
         $page = $record->contactMessages()
-            ->when($filters['search'], function ($query, string $term) {
-                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term).'%';
-                $query->where(fn ($inner) => $inner
-                    ->where('name', 'ilike', $like)
-                    ->orWhere('email', 'ilike', $like)
-                    ->orWhere('phone', 'ilike', $like)
-                    ->orWhere('subject', 'ilike', $like)
-                    ->orWhere('message', 'ilike', $like));
-            })
+            ->when($filters['search'], fn ($query, string $term) => Search::in($query, $term, [
+                Search::text('website_contact_messages.name'),
+                Search::text('website_contact_messages.email'),
+                Search::phone('website_contact_messages.phone'),
+                Search::text('website_contact_messages.subject'),
+                Search::text('website_contact_messages.message'),
+            ]))
             ->when($filters['status'] === 'unread', fn ($query) => $query->whereNull('read_at'))
             ->when($filters['status'] === 'read', fn ($query) => $query->whereNotNull('read_at'))
             ->latest('created_at')

@@ -594,6 +594,17 @@ describe('from the order', function () {
 });
 
 describe('who may', function () {
+    it('finds a refund by its order\'s reference spaced out or without dashes, and by its short code in small letters', function () {
+        refundScreenPartial(refundScreenOrder());
+        $failed = refundScreenOrder('sslcommerz');
+        $refund = refundScreenUndelivered($failed);
+
+        foreach ([strtolower(str_replace('-', ' ', $failed->reference)), str_replace('-', '', $failed->reference), 'rfd '.strtolower(substr($refund->public_id, -8))] as $search) {
+            $this->actingAs($this->admin)->get(route('admin.refunds.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('refunds.data', 1)->where('refunds.data.0.id', $refund->public_id));
+        }
+    });
+
     it('shows every refund and what it is for, and finds one by its order', function () {
         $partial = refundScreenOrder();
         refundScreenPartial($partial);

@@ -127,7 +127,7 @@ it('opens the business ERP to an activated business', function () {
     expect(accessMatrixFor(testBusinessAccount(AccountStatus::Active)->owner))
         ->toBe([
             'public' => 'redirected', // already signed in: sent on from the sign-in screen
-            'onboarding' => 'ok',
+            'onboarding' => 'redirected', // nothing left to set up: on to the Dashboard (D109)
             'business' => 'ok',
             'admin' => 'denied',
         ]);

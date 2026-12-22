@@ -10,6 +10,7 @@ use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Order\Enums\StoreOrderStep;
 use App\Domain\Order\Models\Order;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -72,10 +73,15 @@ class StoreOrderIndex
             }
         }
 
-        if ($request->filled('search')) {
-            $term = $request->string('search')->toString();
-            $query->where(fn (Builder $q) => $q->where('reference', 'ilike', "%{$term}%")->orWhere('storefront_order_reference', 'ilike', "%{$term}%"));
-        }
+        Search::in($query, $request->string('search')->toString(), [
+            Search::code('orders.reference'),
+            Search::code('orders.storefront_order_reference'),
+            // The customer the row names, and the number they gave.
+            Search::text('orders.customer->name'),
+            Search::phone("orders.customer->>'mobile'"),
+            // A Partner's list is their own orders: only staff look across partners.
+            ...($accountId === null ? [Search::partner('orders.business_account_id')] : []),
+        ]);
 
         return $query->orderByDesc('placed_at')->orderByDesc('id');
     }

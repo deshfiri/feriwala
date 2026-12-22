@@ -108,6 +108,11 @@ return [
             'description' => 'Open your status to see what to do next.',
         ],
 
+        'account.onboarding_package_assigned' => [
+            'title' => 'Banij has assigned your package',
+            'description' => 'Continue setting up your account.',
+        ],
+
         'account.activated' => [
             'title' => 'Your account is now active',
             'description' => 'You now have full access to your Banij account.',

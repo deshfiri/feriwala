@@ -26,6 +26,7 @@ use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\MobileNumber;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -297,16 +298,24 @@ class FraudProtectionController extends Controller
      */
     protected function entries(string $search): array
     {
-        $hash = $search === '' ? null : $this->fingerprint->of(RiskListKind::Mobile, $this->mobiles->normalise($search));
-        $ipHash = $search === '' ? null : $this->fingerprint->of(RiskListKind::Ip, $search);
-
         return RiskListEntry::query()
             ->with(['businessAccount:id,name', 'creator:id,name'])
-            // What is listed is not readable in the database, so a whole number
-            // or address is looked up by its hash.
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereIn('value_hash', array_values(array_filter([$hash, $ipHash])))
-                ->orWhere('reason', 'ilike', "%{$search}%")))
+            ->when($search !== '', fn (Builder $query) => Search::in($query, $search, [
+                // What is listed is not readable in the database, so a whole number
+                // or address is looked up by its hash.
+                Search::custom(whole: function ($any, string $typed): void {
+                    $hashes = array_values(array_filter([
+                        $this->fingerprint->of(RiskListKind::Mobile, $this->mobiles->normalise($typed)),
+                        $this->fingerprint->of(RiskListKind::Ip, $typed),
+                    ]));
+
+                    if ($hashes !== []) {
+                        $any->orWhereIn('risk_list_entries.value_hash', $hashes);
+                    }
+                }),
+                Search::text('risk_list_entries.reason'),
+                Search::partner('risk_list_entries.business_account_id'),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()
@@ -375,9 +384,11 @@ class FraudProtectionController extends Controller
     {
         return Website::query()
             ->with('businessAccount:id,name')
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', "%{$search}%")
-                ->orWhere('subdomain', 'ilike', "%{$search}%")))
+            ->when($search !== '', fn (Builder $query) => Search::in($query, $search, [
+                Search::text('websites.name'),
+                Search::text('websites.subdomain'),
+                Search::partner('websites.business_account_id'),
+            ]))
             ->orderBy('name')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

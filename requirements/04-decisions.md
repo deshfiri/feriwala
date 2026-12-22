@@ -3469,7 +3469,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
 - **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
 - **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
-- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- ~~**Search words**~~ — removed by D104 (2026-12-22): there is no list of words that mean the same.
 - **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.
 
 ## D99 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
@@ -3518,14 +3518,21 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **_Go back_ on the error page** goes to the page it was opened from, when the browser says so and it is on Banij; opened directly, the page shows only its other button.
 - **Error pages and the maintenance page are never kept by the browser**, so _Back_ or a reopened tab shows the page as it is now, not the maintenance page after the deploy.
 
-## D108 — It is called Partner Selling everywhere (2026-12-22)
+## D104 — No Search Words list (2026-12-22) — **amends D98**
 
-**Instructed by the Project Owner on 2026-12-22:** "make sure everything internal, external, or anything that calls dropshipping will be replaced with partner selling."
+**Instructed by the Project Owner on 2026-12-22:** "Remove this completely from the Banij software, from the core. We don't need this."
 
-- **Inside Banij:** code, the database's columns and the values kept in them, permission names, the package facility, the product status history, the specification, the guides and every comment. The earlier migrations say it too, so a new database never has the old name; a migration renames it where it was made before.
-- **The activity log keeps the words of its time.** It is never changed (D33).
-- **The mobile app's two old catalogue addresses** still answer, beside the new `/catalog/partner-selling`, until the app asks the new ones; then they go. The app's own code and words are its developer's to change ([guide](../MOBILE_PARTNER_WEBSITES.md)).
-- **The web's old `/catalog/dropshipping` addresses are gone.** Partners reach the page from the menu.
+- **Gone:** Admin → Catalogue → Search words, its menu item, its starting list of about 140 lines, and the table that kept them.
+- **What the search still does (D98):** it finds a product by its name, BPC, variations, brand, category and keywords, with the words in any order, Bangla in English letters (`juta` for জুতা), different spellings of one sound, a letter or two wrong, and words joined or split (`powerbank`, `t shirt`, `750 ml`).
+- **What it no longer does:** link different words for the same thing. `ghori` finds a watch only when the product's name or keywords say so.
+
+## D105 — A role's page shows its permissions as text, changed in a panel (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "redesign this with Banij consistent UI and more convenient to use" (Access → Roles → a role).
+
+- **Four figures at the top:** the permissions it allows out of all of them, the areas it can use, the people with the role, and whether it needs two-factor sign-in.
+- **What it may do is text, not boxes to tick:** each area is a card with its count and a tick against each permission. "Allowed" shows only what it has; "All" shows the rest with a dash. A search finds a permission or an area.
+- **Changed in a panel:** "Edit permissions" opens it from the right, with the same search, "Select all", "Clear all", one tick for a whole area, and a reason; nothing changes until Save. A custom role's name and description have their own small window. Who may change what is as before: a custom role by those who manage roles, a fixed role only by a Super Admin, who may still reset it to the default.
 
 ## D106 — Identity documents ask for their number and dates; Submit always shown (2026-12-23)
 
@@ -3538,3 +3545,37 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Only what is required decides approval.** An optional item, an optional selfie included, never holds approval up.
 - **The page:** the history is a button beside the title; numbers and dates sit side by side; a typed answer is kept when the box is left, with a tick, and no Save button.
 - **Still to come, approved the same day:** Identity Verification and Business Verification are each submitted and reviewed on their own, the account activated once both are approved; and when an optional document later becomes required, accounts already approved are asked for it and verified again.
+
+## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
+
+**Instructed by the Project Owner on 2026-12-22:** "let the superadmin delete the lower staffs, also change their password, change their account name, change their email, change their mobile number. So super admin can manage them easily, also delete them. Do that with Banij consistency."
+
+- **Who:** only a Super Admin, and only for staff below them (Admins included). Never another Super Admin, whose login details are their own, and never themselves. Each change asks for the Super Admin's password on the full page first (D91), needs a reason, and is audited.
+- **Name, email and mobile:** shown as text in a Login details card; Edit details opens a window with Save and Cancel. The email and mobile must not belong to another login. The person signs in with the new email at once and is told by email what changed, at their old address too.
+- **Password:** Change password sets a new one; they are signed out everywhere and told by email that it changed (never what it is).
+- **Delete:** the person can never sign in again; they lose every role, their password, passkeys, two-factor and sessions; their email and mobile are freed for someone else; they leave the staff list. Their row is not removed, because orders, approvals and the audit trail point at it and Banij keeps those whole (2026-12-06): only their name stays, on what they did. This cannot be undone.
+
+## D108 — It is called Partner Selling everywhere (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "make sure everything internal, external, or anything that calls dropshipping will be replaced with partner selling."
+
+- **Inside Banij:** code, the database's columns and the values kept in them, permission names, the package facility, the product status history, the specification, the guides and every comment. The earlier migrations say it too, so a new database never has the old name; a migration renames it where it was made before.
+- **The activity log keeps the words of its time.** It is never changed (D33).
+- **The mobile app's two old catalogue addresses** still answer, beside the new `/catalog/partner-selling`, until the app asks the new ones; then they go. The app's own code and words are its developer's to change ([guide](../MOBILE_PARTNER_WEBSITES.md)).
+- **The web's old `/catalog/dropshipping` addresses are gone.** Partners reach the page from the menu.
+
+## D109 — Onboarding read from what happened, whichever panel did it (2026-12-22) — **amends D39; closes the Learning Center before activation**
+
+**Instructed by the Project Owner on 2026-12-22** (_Partner Registration, Onboarding & Account Activation Workflow Fix_): keep the nine steps, and let a step Banij completes in the Admin Panel count in the Partner Panel too.
+
+- **One answer to "where is this partner".** Each step is read from its records: the owner's verified email and mobile, a package awaiting payment or assigned by Banij, a settled payment or Banij's waiver, identity documents sent or approved, the personal details, business setup and submission. The stepper, the web pages, the mobile app and the admin account page all read the same facts (`OnboardingState`). The first step not done is the current one; a step done ahead of the partner shows done, and a correction reopens only the part sent back.
+- **Submitted is not approved.** Identity documents that are in complete the Identity step. Only an approved round lets the account be approved, as before.
+- **The status follows the records.** When Banij acts, and whenever the partner opens their status page, the account's status is brought up to its records with recorded moves only, forward, never activating anybody (`AdvanceOnboarding`). One new move: an account at identity verification that has not paid (the order before D39) goes back to its package.
+- **Banij assigns a package to a partner being set up** from the account page, choosing _the partner pays_ (the package is skipped, the payment stays) or _waive the payment_ (both are skipped; recorded as a waiver with who, when and why, as when an account is completed by hand; no payment is invented). Waiving needs the activation authority and a reason. The term starts on approval. A package already paid for is not swapped.
+- **Shut by address and API, not only hidden.** Identity verification opens only after payment or a waiver. Choosing a package closes once it is paid for or Banij assigned it, so a paid choice can no longer be replaced by an unpaid one; the checkout closes once nothing is left to pay. A browser is sent to the next step; the app gets `403` with `code` `onboarding_step_locked`.
+- **Before activation** only setting up, the package and invoices, support and the person's own profile, security and appearance are open. The Learning Center, opened to accounts being set up on 2026-12-14, now opens on activation like the rest of the panel. An activated partner opening the status page goes to the Dashboard.
+- **Existing partners.** `php artisan onboarding:reconcile` reports, and with `--apply` lines up, every partner being set up. It deletes nothing: no package, payment, identity document or completed step. Run again it changes nothing. It also lists partners given a package before this without a payment decision, who wait on Banij to assign it again.
+
+### Not changed
+
+The nine steps and their order, the 22 statuses, activation only by a person (D39), the idempotent checkout, the KYC review, and the identity documents and details Banij enters on a partner's behalf.

@@ -83,6 +83,7 @@ return [
         'optional' => 'Optional',
 
         'subscription' => 'Package',
+        'onboarding' => 'Setup progress',
         'no_subscription' => 'This account is not on a package.',
         'payments' => 'Payments',
         'no_payments' => 'No payments yet.',

@@ -8,6 +8,7 @@ use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Supplier\Models\SupplierOffer;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -148,14 +149,13 @@ class ProductLinkSummaries
      */
     protected function matching(string $term, array $excludePublicIds): Builder
     {
-        $pattern = '%'.addcslashes($term, '%_\\').'%';
-
         return Product::query()
             ->when($excludePublicIds !== [], fn (Builder $query) => $query->whereNotIn('public_id', $excludePublicIds))
-            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', $pattern)
-                ->orWhere('sku', 'ilike', $pattern)
-                ->orWhere('barcode', 'ilike', $pattern)))
+            ->tap(fn (Builder $query) => Search::in($query, $term, [
+                Search::product('products.id'),
+                Search::code('products.sku'),
+                Search::code('products.barcode'),
+            ]))
             ->orderBy('name')
             ->orderBy('id');
     }

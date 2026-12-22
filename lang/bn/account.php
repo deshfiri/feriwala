@@ -83,6 +83,7 @@ return [
         'optional' => 'ঐচ্ছিক',
 
         'subscription' => 'প্যাকেজ',
+        'onboarding' => 'সেটআপের অগ্রগতি',
         'no_subscription' => 'এই অ্যাকাউন্টের কোনো প্যাকেজ নেই।',
         'payments' => 'পেমেন্ট',
         'no_payments' => 'এখনো কোনো পেমেন্ট নেই।',

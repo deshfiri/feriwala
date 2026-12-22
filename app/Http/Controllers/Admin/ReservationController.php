@@ -7,14 +7,17 @@ use App\Domain\Inventory\Actions\SetReservationWindows;
 use App\Domain\Inventory\Enums\ReservationKind;
 use App\Domain\Inventory\Enums\StockReservationStatus;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
+use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Models\StockReservation;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Domain\Inventory\ReservationWindows;
 use App\Domain\Inventory\StockEnforcement;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -64,10 +67,14 @@ class ReservationController extends Controller
             ])
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
             ->when($filters['kind'] !== null, fn (Builder $query) => $query->where('kind', $filters['kind']))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('reference', 'ilike', "%{$term}%")
-                ->orWhereHas('item.product', fn (Builder $product) => $product->where('sku', 'ilike', "%{$term}%"))
-                ->orWhereHas('item.variant', fn (Builder $variant) => $variant->where('sku', 'ilike', "%{$term}%"))))
+            // Its reference, or what its stock row is found by, a removed one included.
+            ->tap(fn (Builder $query) => Search::in($query, $term, [
+                Search::code('stock_reservations.reference'),
+                Search::custom(whole: fn (AnyBuilder $any, string $typed) => $any->orWhereIn(
+                    'stock_reservations.stock_item_id',
+                    StockItem::withTrashed()->select('stock_items.id')->tap(fn (Builder $items) => Search::in($items, $typed, StockController::searchFields())),
+                )),
+            ]))
             // Active and soonest to run out first: those are the ones somebody may act on.
             ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
             ->orderBy('expires_at')

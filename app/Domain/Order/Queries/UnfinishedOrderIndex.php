@@ -13,6 +13,7 @@ use App\Domain\Website\Models\Website;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as Rows;
 use Illuminate\Support\Collection;
@@ -62,18 +63,16 @@ class UnfinishedOrderIndex
      */
     public function filtered(Builder $query, array $filters): Builder
     {
-        $digits = (string) preg_replace('/\D+/', '', $filters['search']);
-        $like = '%'.addcslashes($filters['search'], '%_\\').'%';
-
         return $query
             ->when($filters['show'] === 'open', fn (Builder $open) => $open->whereIn('status', array_column(UnfinishedOrderStatus::open(), 'value')))
             ->when(in_array($filters['show'], ['ordered', 'dismissed'], true), fn (Builder $one) => $one->where('status', $filters['show']))
             ->when($filters['website'] !== null, fn (Builder $one) => $one->whereHas('website', fn (Builder $website) => $website->where('public_id', $filters['website'])))
-            ->when($filters['search'] !== '', fn (Builder $found) => $found->where(fn (Builder $any) => $any
-                ->where('name', 'ilike', $like)
-                ->orWhereRaw('items::text ILIKE ?', [$like])
-                // Typed as 017…, +88017… or 88017…: matched on its last digits.
-                ->when(strlen($digits) >= 4, fn (Builder $number) => $number->orWhere('mobile', 'like', '%'.substr($digits, -10).'%'))));
+            ->when($filters['search'] !== '', fn (Builder $found) => Search::in($found, $filters['search'], [
+                Search::text('unfinished_orders.name'),
+                // What was in the basket, by a product's name.
+                Search::custom(word: fn ($any, string $word) => $any->orWhereRaw('unfinished_orders.items::text ILIKE ?', [Search::contains($word)])),
+                Search::phone('unfinished_orders.mobile'),
+            ]));
     }
 
     /**

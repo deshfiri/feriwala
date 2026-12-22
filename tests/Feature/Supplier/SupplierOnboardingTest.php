@@ -498,6 +498,19 @@ describe('the Supplier workspace', function () {
                 ->where('suppliers.data.0.id', $supplier->public_id));
     });
 
+    it('finds a Vendor by the last six digits of their ID, or by words of their names in any order', function () {
+        $rupa = Supplier::factory()->create(['business_name' => 'Rupa Traders', 'contact_person_name' => 'Rupa Begum']);
+        Supplier::factory()->create(['business_name' => 'Karim Foods']);
+        $serial = substr((string) DB::table('suppliers')->where('id', $rupa->id)->value('reference'), -6);
+
+        foreach ([$serial, 'begum traders'] as $typed) {
+            $this->actingAs($this->manager)->get(route('admin.suppliers.index', ['search' => $typed]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('suppliers.data', 1)
+                    ->where('suppliers.data.0.id', $rupa->public_id));
+        }
+    });
+
     it('counts Under review and Awaiting approval as one "In review" card, and filters by it', function () {
         $underReview = Supplier::factory()->create(['status' => SupplierStatus::UnderReview]);
         $awaiting = Supplier::factory()->create(['status' => SupplierStatus::AwaitingApproval]);

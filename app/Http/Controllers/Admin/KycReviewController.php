@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Actions\ReviewKyc;
@@ -62,10 +63,7 @@ class KycReviewController extends Controller
             )
             ->with('businessAccount.owner:id,public_id,name,email,mobile,country')
             ->when($request->string('search')->toString(), function ($query, string $search) {
-                $query->whereHas('businessAccount.owner', fn ($q) => $q
-                    ->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('email', 'ilike', "%{$search}%")
-                    ->orWhere('mobile', 'ilike', "%{$search}%"));
+                app(PartnerSearch::class)->narrow($query, $search, 'business_account_id');
             })
             ->when(
                 in_array($request->string('sort')->toString(), self::SORTABLE, true),

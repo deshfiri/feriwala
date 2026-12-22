@@ -801,7 +801,7 @@ return [
     ],
 
     'admin' => [
-        'search' => 'Search by name or address',
+        'search' => 'Website name or address, or the partner\'s ID, name, email or mobile',
         'status_filter' => 'Status',
         'all_statuses' => 'Every status',
         'empty' => 'No website matches this search.',

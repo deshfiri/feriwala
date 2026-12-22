@@ -96,7 +96,7 @@ describe('a Partner', function () {
     beforeEach(function () {
         applicantFlowBatch(KycAudience::Account, 'required');
 
-        $this->account = testBusinessAccount(AccountStatus::KycPending);
+        $this->account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $this->applicant = $this->account->owner;
     });
 
@@ -271,7 +271,7 @@ describe('a Partner', function () {
     });
 
     it('can only ever touch their own account\'s round', function () {
-        $other = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $other = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
 
         $this->actingAs($this->applicant)->get(route('kyc.create'));
         $this->actingAs($other)->get(route('kyc.create'));
@@ -350,7 +350,7 @@ describe('a Supplier', function () {
 
         // And a Partner is not a Supplier.
         auth('supplier')->logout();
-        $partner = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $partner = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
 
         $this->actingAs($partner)->post(route('supplier.kyc.evidence.file'), ['requirement' => 'passport', 'slot' => 'bio_page'])
             ->assertRedirect();
@@ -365,7 +365,7 @@ describe('the Supplier and Partner batches never mix', function () {
         $partnerBatch = applicantFlowBatch(KycAudience::Account);
         $partnerBatch->groups()->where('key', 'business')->delete();
 
-        $partner = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $partner = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
 
         $this->actingAs($partner)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page->has('batch.groups', 1));
