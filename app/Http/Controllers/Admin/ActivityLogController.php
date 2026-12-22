@@ -12,8 +12,10 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -226,18 +228,19 @@ class ActivityLogController extends Controller
      */
     protected function query(array $filters): EloquentBuilder
     {
-        $term = $filters['search'] === null
-            ? null
-            : '%'.addcslashes($filters['search'], '%_\\').'%';
-
         return AuditLog::query()
             ->with('actor:id,name')
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('action', 'ilike', $term)
-                ->orWhere('actor_label', 'ilike', $term)
-                ->orWhere('reason', 'ilike', $term)
-                ->orWhere('note', 'ilike', $term)
-                ->orWhereHas('actor', fn (Builder $actor) => $actor->where('name', 'ilike', $term))))
+            ->tap(fn (Builder $query) => Search::in($query, $filters['search'], [
+                Search::text('audit_logs.action'),
+                Search::text('audit_logs.actor_label'),
+                Search::text('audit_logs.reason'),
+                Search::text('audit_logs.note'),
+                // Who did it, by the name they have now.
+                Search::custom(word: fn (AnyBuilder $any, string $word) => $any->orWhereIn(
+                    'audit_logs.actor_id',
+                    User::query()->select('id')->where('name', 'ilike', Search::contains($word)),
+                )),
+            ]))
             ->when($filters['person'] === 'system', fn (Builder $query) => $query->whereNull('actor_id'))
             ->when(
                 $filters['person'] !== null && $filters['person'] !== 'system',

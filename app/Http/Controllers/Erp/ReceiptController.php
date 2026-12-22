@@ -13,6 +13,7 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Queries\BillingFigures;
 use App\Domain\Billing\Queries\DocumentFilters;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -53,7 +54,7 @@ class ReceiptController extends Controller
         $payments = Payment::query()
             ->where('business_account_id', $account->id)
             // A receipt's number is its payment's reference with RCP- before it.
-            ->when($filters['search'], fn ($query, string $term) => $query->where('reference', 'ilike', DocumentFilters::like((string) preg_replace('/^RCP-/i', '', $term))))
+            ->when($filters['search'], fn ($query, string $term) => Search::in($query, $term, [Search::code("'RCP-' || payments.reference")]))
             ->when($filters['status'] === 'refunded', fn ($query) => $query->whereIn('status', [PaymentStatus::Refunded, PaymentStatus::PartiallyRefunded]))
             ->when($filters['from'], fn ($query, string $day) => $query->whereDate('completed_at', '>=', $day))
             ->when($filters['to'], fn ($query, string $day) => $query->whereDate('completed_at', '<=', $day))

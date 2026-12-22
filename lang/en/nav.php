@@ -94,7 +94,6 @@ return [
     'products' => 'Products',
     'product_categories' => 'Product categories',
     'brands' => 'Brands',
-    'search_words' => 'Search words',
     'attributes' => 'Attributes',
     'orders' => 'Orders',
     'returns' => 'Returns',

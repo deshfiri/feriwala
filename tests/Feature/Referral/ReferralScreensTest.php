@@ -11,6 +11,7 @@ use App\Domain\Referral\Models\ReferralQualifyingEvent;
 use App\Domain\Referral\ReferralCode;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -66,6 +67,19 @@ describe('platform commissions', function () {
         $this->actingAs($this->manager)
             ->get(route('admin.referral-commissions.index', ['from' => now()->addDay()->toDateString()]))
             ->assertInertia(fn (Assert $page) => $page->has('commissions.data', 0));
+    });
+
+    it('finds the commissions and the chain of a business by its owner\'s mobile however it is typed', function () {
+        DB::table('users')->where('id', $this->newcomer->owner_id)->update(['mobile' => '+8801712345678']);
+
+        // The newcomer's activation paid both levels.
+        $this->actingAs($this->manager)
+            ->get(route('admin.referral-commissions.index', ['search' => '01712-345678']))
+            ->assertInertia(fn (Assert $page) => $page->has('commissions.data', 2));
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.referral-chains.show', ['account' => '+880 1712 345678']))
+            ->assertInertia(fn (Assert $page) => $page->where('chain.account.name', $this->newcomer->name));
     });
 
     it('refuses the records to staff without the permission and to a partner', function () {

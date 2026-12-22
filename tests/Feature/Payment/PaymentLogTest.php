@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -334,6 +335,24 @@ describe('the administration screen', function () {
                 ->has('payments.data.0.account')
                 ->has('payments.data.0.created_at'),
             );
+    });
+
+    it('finds a payment by its reference without dashes, or by its partner\'s mobile however it is typed', function () {
+        $payment = ($this->start)();
+        Payment::create([
+            'business_account_id' => testBusinessAccount(AccountStatus::Active)->id,
+            'purpose' => $payment->purpose,
+            'status' => PaymentStatus::Draft,
+            'amount' => Money::fromDecimal('1.00', Currency::BDT),
+            'currency_code' => 'BDT',
+        ]);
+        DB::table('users')->where('id', $this->applicant->id)->update(['mobile' => '+8801712345678']);
+
+        foreach ([strtolower(str_replace('-', '', $payment->reference)), '01712-345678'] as $search) {
+            $this->actingAs($this->manager)
+                ->get(route('admin.payments.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('payments.data', 1)->where('payments.data.0.reference', $payment->reference));
+        }
     });
 
     it('counts the payments waiting on a person', function () {

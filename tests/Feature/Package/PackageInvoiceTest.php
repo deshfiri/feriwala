@@ -203,6 +203,18 @@ describe('the account\'s own invoices', function () {
                 ->where('filters.to', null));
     });
 
+    it('finds an invoice by its number without dashes, or its payment\'s reference spaced out', function () {
+        $payment = invoiceTestPayment($this->account, 'renewal:one');
+        invoiceTestPayment($this->account, 'renewal:two');
+        $invoice = Invoice::query()->where('payment_id', $payment->id)->firstOrFail();
+
+        foreach ([strtolower(str_replace('-', '', $invoice->number)), str_replace('-', ' ', $payment->reference)] as $search) {
+            $this->actingAs($this->account->owner)
+                ->get(route('subscription.invoices.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('invoices.data', 1)->where('invoices.data.0.number', $invoice->number));
+        }
+    });
+
     it('lives under Finance, and the old Settings address still leads there', function () {
         invoiceTestPayment($this->account, 'renewal:one');
         $invoice = Invoice::query()->firstOrFail();

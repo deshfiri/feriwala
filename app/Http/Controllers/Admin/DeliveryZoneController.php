@@ -13,6 +13,8 @@ use App\Domain\Location\Models\BdLocation;
 use App\Domain\Location\Queries\AddressAreaAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -182,18 +184,19 @@ class DeliveryZoneController extends Controller
 
         return AddressArea::query()
             ->when(isset($filter['district']), fn (Builder $query) => $query->where('address_areas.district_id', (int) $filter['district']))
-            ->when($search !== '', function (Builder $query) use ($search): void {
-                $like = '%'.addcslashes(mb_strtolower($search), '%_\\').'%';
-
-                $query->where(fn (Builder $any) => $any
-                    ->whereRaw('lower(address_areas.name_en) like ?', [$like])
-                    ->orWhereRaw('lower(coalesce(address_areas.name_bn, \'\')) like ?', [$like])
-                    ->orWhereRaw('lower(address_areas.aliases::text) like ?', [$like])
-                    ->orWhereHas('addressDistrict', fn (Builder $district) => $district
-                        ->whereRaw('lower(name_en) like ?', [$like])
-                        ->orWhereRaw('lower(coalesce(name_bn, \'\')) like ?', [$like])
-                        ->orWhereRaw('lower(aliases::text) like ?', [$like])));
-            })
+            // Each word in the area's or its district's name, English or Bangla, or an old spelling of either.
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::text('address_areas.name_en'),
+                Search::text('address_areas.name_bn'),
+                Search::custom(word: fn (AnyBuilder $any, string $word) => $any
+                    ->orWhereRaw('address_areas.aliases::text ilike ?', [Search::contains($word)])
+                    ->orWhereIn('address_areas.district_id', AddressDistrict::query()
+                        ->select('district_id')
+                        ->where(fn (Builder $district) => $district
+                            ->where('name_en', 'ilike', Search::contains($word))
+                            ->orWhere('name_bn', 'ilike', Search::contains($word))
+                            ->orWhereRaw('aliases::text ilike ?', [Search::contains($word)])))),
+            ]))
             ->when(is_string($zone) && $zone !== '', fn (Builder $query) => $query->where(fn (Builder $any) => $any
                 ->where('address_areas.zone', $zone)
                 ->orWhere(fn (Builder $follows) => $follows

@@ -158,6 +158,38 @@ describe('store orders', function () {
         expect($response->getContent())->not->toContain($theirs->public_id);
     });
 
+    test('finds a store order by its storefront reference without dashes, the customer\'s names in any order or their mobile as typed, and only this account\'s', function () {
+        $order = mobileOrdersStoreOrder($this->account, ['customer' => ['name' => 'Karim Uddin', 'mobile' => '+8801712345678']]);
+        mobileOrdersStoreOrder($this->account);
+        mobileOrdersStoreOrder($this->other, ['customer' => ['name' => 'Karim Uddin', 'mobile' => '+8801712345678']]);
+        Sanctum::actingAs($this->owner);
+
+        foreach ([strtolower(str_replace('-', '', $order->storefront_order_reference)), 'uddin karim', '01712-345678'] as $search) {
+            $this->getJson(route('mobile.v1.orders.store-orders.index', ['search' => $search]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $order->public_id);
+        }
+    });
+
+    test('finds a website\'s order by its reference without dashes or the customer\'s mobile as typed', function () {
+        $order = mobileOrdersStoreOrder($this->account, ['customer' => ['name' => 'Karim Uddin', 'mobile' => '+8801712345678']]);
+        $website = Website::query()->findOrFail($order->website_id);
+        Order::factory()->fromStorefront()->create([
+            'business_account_id' => $this->account->id,
+            'website_id' => $website->id,
+            'customer' => ['name' => 'Salma Akter', 'mobile' => '+8801898765432'],
+        ]);
+        Sanctum::actingAs($this->owner);
+
+        foreach ([strtolower(str_replace('-', '', $order->reference)), '+880 1712-345678'] as $search) {
+            $this->getJson(route('mobile.v1.websites.orders.index', [$website->public_id, 'search' => $search]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $order->public_id);
+        }
+    });
+
     test('an order is shown in full with what this person may do', function () {
         $order = mobileOrdersStoreOrder($this->account);
         Sanctum::actingAs($this->owner);

@@ -10,7 +10,7 @@
 return [
     'title' => 'Partners',
     'description' => 'Every Partner business registered on the platform.',
-    'search_placeholder' => 'Partner ID, business, owner, email or mobile',
+    'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
     'open' => 'Open',
     'verified' => 'verified',
     'unverified' => 'not verified',

@@ -11,6 +11,7 @@ import {
 import Textarea from '@/components/forms/textarea';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
+import { matchesSearch } from '@/lib/search';
 import { cn } from '@/lib/utils';
 
 export type SavedReply = {
@@ -82,13 +83,9 @@ export default function SavedReplyComposer({
             return [];
         }
 
-        const needle = query.toLowerCase();
-
         return replies
-            .filter(
-                (reply) =>
-                    reply.shortcut.startsWith(needle) ||
-                    reply.title.toLowerCase().includes(needle),
+            .filter((reply) =>
+                matchesSearch(query, reply.shortcut, reply.title),
             )
             .slice(0, MAX_SHOWN);
     }, [replies, query]);

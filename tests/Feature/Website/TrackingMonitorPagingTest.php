@@ -95,6 +95,13 @@ it('narrows the integrations by the shop name or address', function () {
             ->has('integrations.data', 1)
             ->where('integrations.data.0.website.name', 'Rahim Store'));
 
+    // An address typed without its dash, and words of the name in any order.
+    foreach (['rahimshop', 'fashion mitu'] as $typed) {
+        $this->actingAs($this->staff)
+            ->get(route('admin.marketing-tracking.index', ['search' => $typed]))
+            ->assertInertia(fn (Assert $page) => $page->has('integrations.data', 1));
+    }
+
     // A wildcard typed into the box is a character, not "everything".
     $this->actingAs($this->staff)
         ->get(route('admin.marketing-tracking.index', ['search' => '%']))

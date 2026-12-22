@@ -10,6 +10,7 @@ use App\Domain\Notification\Models\AnnouncementDelivery;
 use App\Domain\Notification\Models\SmsMessageRecord;
 use App\Domain\Supplier\Models\Supplier;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -97,6 +98,28 @@ describe('vendor notifications', function () {
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Rahman Traders');
+    });
+});
+
+describe('finding whom to send to', function () {
+    it('finds a vendor by a mobile written another way, and a partner by their ID\'s last six digits', function () {
+        Supplier::factory()->create(['business_name' => 'Rahman Traders', 'mobile' => '+8801912345678']);
+        Supplier::factory()->create(['business_name' => 'Karim Foods']);
+        $partner = testBusinessAccount(AccountStatus::Active);
+        testBusinessAccount(AccountStatus::Active);
+        $serial = substr((string) DB::table('business_accounts')->where('id', $partner->id)->value('partner_number'), -6);
+
+        $this->actingAs($this->admin)
+            ->getJson(route('admin.notifications.recipients', ['vendors', 'search' => '01912-345678']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Rahman Traders');
+
+        $this->actingAs($this->admin)
+            ->getJson(route('admin.notifications.recipients', ['partners', 'search' => $serial]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $partner->public_id);
     });
 });
 
