@@ -3486,6 +3486,6 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 **Instructed by the Project Owner on 2026-12-22:** the full-screen errors such as "You don't have access" get a new design; then "our previous pop-up was good", and of the page "it's kind of have a border, and I don't like it".
 
-- **The page has no box:** the logo at the top left, where the app's header has it, and in the middle of the page a large round mark, the error's number as a tag, what happened and what to do in two short lines, and the buttons. _Go back_ beside _Go to Dashboard_; _Contact Support_ as a link.
+- **The page has no box, and is compact and still** (owner, the same day: "no animation, make it Banij consistent UI, compact design"): the logo at the top left, where the app's header has it, and in the middle of the page the icon tile Banij's empty and no-access panels have, the error's number as a tag, what happened and what to do in two short lines, and the buttons. _Go back_ beside _Go to Dashboard_; _Contact Support_ as a link.
 - **No small print:** no "What you can do" heading, no "Error code" line, no © line. A reference is shown only for a fault on Banij's side, ready to copy.
 - **The error pop-up stays as it was.**
