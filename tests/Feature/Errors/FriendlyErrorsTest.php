@@ -80,7 +80,10 @@ it('shows a full Banij error page when the address is opened directly', function
 
     $response->assertStatus(500)
         ->assertSee('Something went wrong')
-        ->assertSee('What you can do')
+        // The number as a tag, what to do in a line of its own (owner, 2026-12-22).
+        ->assertSee('Error 500')
+        ->assertSee(__('errors.kinds.server.solution'))
+        ->assertDontSee('What you can do')
         ->assertSee('ERR-', false)
         ->assertDontSee('SQLSTATE')
         ->assertDontSee('secret_table');
