@@ -11,9 +11,6 @@ import { useState } from 'react';
 import TablePagination from '@/components/data-table/table-pagination';
 import InputError from '@/components/input-error';
 import FoldCard from '@/components/fold-card';
-import HostingTroubleNotice, {
-    type HostingTrouble,
-} from '@/components/hosting-trouble-notice';
 import Notice from '@/components/notice';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -94,8 +91,6 @@ type Props = {
     website: WebsiteDetail;
     /** How the connection stands, in one word and a sentence. */
     connection?: WebsiteConnectionState;
-    /** No connection to the store's hosting opens: what to send its host (D93). */
-    hosting_trouble?: HostingTrouble | null;
     can?: {
         manage_integration: boolean;
         administer?: boolean;
@@ -170,9 +165,6 @@ const connectionCardTones: Record<string, StatCardTone> = {
 /** Connected states need no sentence under the figures. */
 const CALM = ['connected', 'synchronizing', 'not_connected'];
 
-/** General reasons the hosting notice says better; a named problem is still shown. */
-const SAID_BY_HOSTING = ['failing', 'never_called', 'retrying', 'degraded'];
-
 /**
  * A partner storefront's link to the Banij hub, for staff (D83, D88): how it
  * stands at a glance, its status and the moves from it, setting the store up, its keys and webhook, its address,
@@ -185,7 +177,6 @@ const SAID_BY_HOSTING = ['failing', 'never_called', 'retrying', 'degraded'];
  */
 export default function WebsiteIntegration({
     connection,
-    hosting_trouble: hostingTrouble = null,
     can,
     website,
     credentials,
@@ -332,30 +323,22 @@ export default function WebsiteIntegration({
                             />
                         </WebsiteStatCards>
 
-                        {hostingTrouble && (
-                            <HostingTroubleNotice trouble={hostingTrouble} />
+                        {!CALM.includes(connection.status) && (
+                            <Notice
+                                tone={
+                                    connection.status === 'action_required'
+                                        ? 'danger'
+                                        : 'warning'
+                                }
+                            >
+                                <p>{connection.reason}</p>
+                                {connection.detail && (
+                                    <p className="mt-1 font-mono text-xs break-all">
+                                        {connection.detail}
+                                    </p>
+                                )}
+                            </Notice>
                         )}
-
-                        {!CALM.includes(connection.status) &&
-                            !(
-                                hostingTrouble &&
-                                SAID_BY_HOSTING.includes(connection.state)
-                            ) && (
-                                <Notice
-                                    tone={
-                                        connection.status === 'action_required'
-                                            ? 'danger'
-                                            : 'warning'
-                                    }
-                                >
-                                    <p>{connection.reason}</p>
-                                    {connection.detail && (
-                                        <p className="mt-1 font-mono text-xs break-all">
-                                            {connection.detail}
-                                        </p>
-                                    )}
-                                </Notice>
-                            )}
                     </section>
                 )}
 
