@@ -45,7 +45,7 @@ return new class extends Migration
             $table->string('status', 16);
             $table->boolean('is_preferred')->default(false);
             $table->boolean('wholesale_enabled')->default(false);
-            $table->boolean('dropshipping_enabled')->default(false);
+            $table->boolean('partner_selling_enabled')->default(false);
 
             $table->bigInteger('supplier_rate_minor');
             $table->bigInteger('platform_rate_minor');

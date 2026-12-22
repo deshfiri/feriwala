@@ -231,15 +231,15 @@ describe('price on the wholesale catalogue', function () {
     ]);
 });
 
-it('keeps stock and price out of the dropshipping catalogue', function () {
+it('keeps stock and price out of the Partner Selling catalogue', function () {
     $hose = wholesaleBrowseProduct('FW-HOSE', 'Garden hose', [
         'wholesale_status' => ProductStatus::WholesaleDisabled,
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
     ]);
     wholesaleBrowseStock($hose, null, $this->dhaka, 4);
 
     $this->actingAs($this->karim->owner)
-        ->get(route('catalog.dropshipping.index', ['stock' => 'out_of_stock', 'price_max' => '1']))
+        ->get(route('catalog.partner-selling.index', ['stock' => 'out_of_stock', 'price_max' => '1']))
         ->assertInertia(fn (Assert $page) => $page
             ->where('filters.stock', null)
             ->where('filters.price_max', null)

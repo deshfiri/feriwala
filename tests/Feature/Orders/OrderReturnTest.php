@@ -86,7 +86,7 @@ beforeEach(function () {
     $this->warehouse = Warehouse::create(['code' => 'DHK', 'name' => 'Dhaka', 'is_default' => true]);
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -314,7 +314,7 @@ describe('asking for a return', function () {
 
     it('refuses a return written against another partner\'s order', function () {
         $order = returnTestDeliveredOrder();
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
 
         expect(fn () => OrderReturn::create([
             'order_id' => $order->id,

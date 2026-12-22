@@ -58,7 +58,7 @@ class DecideSupplierListing
 
     /**
      * @param  array<string, mixed>  $productDecision  {connect_product_id?: string, create_product?: bool, category_id?: string, brand_id?: string, sku?: string, description?: string}
-     * @param  list<array<string, mixed>>  $itemDecisions  {item_id: string, decision: 'approve'|'reject'|'correction', variant_id?: string, platform_rate?: Money, approved_quantity?: int|null, wholesale_enabled?: bool, dropshipping_enabled?: bool, note?: string, logistics?: array<string, mixed>}
+     * @param  list<array<string, mixed>>  $itemDecisions  {item_id: string, decision: 'approve'|'reject'|'correction', variant_id?: string, platform_rate?: Money, approved_quantity?: int|null, wholesale_enabled?: bool, partner_selling_enabled?: bool, note?: string, logistics?: array<string, mixed>}
      */
     public function handle(
         SupplierProductListing $listing,
@@ -260,7 +260,7 @@ class DecideSupplierListing
             'status' => OfferStatus::Active,
             'origin' => OfferOrigin::SupplierListing,
             'wholesale_enabled' => (bool) ($itemDecision['wholesale_enabled'] ?? false),
-            'dropshipping_enabled' => (bool) ($itemDecision['dropshipping_enabled'] ?? false),
+            'partner_selling_enabled' => (bool) ($itemDecision['partner_selling_enabled'] ?? false),
             'supplier_rate' => $supplierRate,
             'platform_rate' => $platformRate,
             'currency_code' => $currency->value,

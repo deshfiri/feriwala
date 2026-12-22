@@ -144,7 +144,7 @@ class ProductEligibility
     public function usableChannels(BusinessAccount $account): array
     {
         return array_values(array_filter(
-            [SalesChannel::Wholesale, SalesChannel::Dropshipping],
+            [SalesChannel::Wholesale, SalesChannel::PartnerSelling],
             fn (SalesChannel $channel) => $this->allowsChannel($account, $channel),
         ));
     }

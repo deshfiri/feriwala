@@ -35,7 +35,7 @@ beforeEach(function () {
     $this->manager = testPlatformStaff(PlatformRole::OrderManager);
     $this->looker = testPlatformStaff(PlatformRole::CourierManager);
 
-    $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+    $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
     $this->website = Website::factory()->forAccount($account)->active()->create();
 });
 

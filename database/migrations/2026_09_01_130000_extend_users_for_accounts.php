@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * Extends users into Banij accounts (§5).
  *
  * One account structure — no separate customer, partner, wholesale, or
- * dropshipping account, and no conversion between them (§5, §44). Everything
+ * Partner Selling account, and no conversion between them (§5, §44). Everything
  * that distinguishes one user from another is a status, a package entitlement,
  * or a role.
  */

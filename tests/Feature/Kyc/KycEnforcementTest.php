@@ -39,7 +39,7 @@ beforeEach(function () {
 
     $this->officer = testPlatformStaff(PlatformRole::KycManager);
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
@@ -146,7 +146,7 @@ describe('blocking new orders', function () {
     it('stops blocking once the case is approved', function () {
         /*
          * Asserted as "the gate is open", not "the order succeeds": placing a
-         * real dropshipping order needs a published selection, priced stock
+         * real Partner Selling order needs a published selection, priced stock
          * and a gateway, none of which this test is about. What matters is
          * that the refusal is no longer the KYC one — the order now fails, if
          * at all, for an ordinary commercial reason.

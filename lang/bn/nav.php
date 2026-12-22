@@ -60,7 +60,7 @@ return [
     'wholesale_catalogue' => 'পাইকারি ক্যাটালগ',
     'wholesale_cart' => 'পাইকারি কার্ট',
     'wholesale_orders' => 'পাইকারি অর্ডার',
-    'dropshipping_catalogue' => 'পার্টনার সেলিং পণ্য',
+    'partner_selling_catalogue' => 'পার্টনার সেলিং পণ্য',
     'websites' => 'আমার ওয়েবসাইট',
     'manage_websites' => 'ওয়েবসাইট পরিচালনা',
     'website_products' => 'ওয়েবসাইটের পণ্য',

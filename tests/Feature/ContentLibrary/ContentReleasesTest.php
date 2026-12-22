@@ -170,7 +170,7 @@ describe('several products at once', function () {
     });
 
     it('tells an owner once, and how many more products there are', function () {
-        $owner = websiteTestAccount(1, true, [PackageFeature::DropshippingEnabled->value => '1'])->owner;
+        $owner = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1'])->owner;
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], $this->both));
 
         expect($owner->notifications()->count())->toBe(1)
@@ -226,7 +226,7 @@ describe('drafts and schedules', function () {
 
 describe('telling Partners', function () {
     it('tells each eligible owner once for the whole release, and nobody of a draft', function () {
-        $features = [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::WholesaleEnabled->value => '1'];
+        $features = [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::WholesaleEnabled->value => '1'];
         $owner = websiteTestAccount(1, true, $features)->owner;
         $without = websiteTestAccount(1, true, array_map(fn () => '0', $features))->owner;
 
@@ -253,7 +253,7 @@ describe('telling Partners', function () {
     });
 
     it('stays quiet when staff ask it to', function () {
-        $owner = websiteTestAccount(1, true, [PackageFeature::DropshippingEnabled->value => '1'])->owner;
+        $owner = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1'])->owner;
         $this->actingAs($this->staff)->post(route('admin.content-library.releases.store'), contentRelease([contentFileItem()], ['notify_partners' => false]));
 
         expect($owner->notifications()->count())->toBe(0);

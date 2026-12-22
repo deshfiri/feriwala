@@ -96,7 +96,7 @@ beforeEach(function () {
     });
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -1394,7 +1394,7 @@ describe('the checkout quote (P2 H1–H3)', function () {
     ]);
 
     it('never prices another website\'s product', function () {
-        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']))->active()->create();
+        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']))->active()->create();
         $theirs = websiteOrderSelection($other, 100000);
 
         websiteOrderQuote(['items' => [['sku' => $theirs->product->sku, 'quantity' => 1]]])

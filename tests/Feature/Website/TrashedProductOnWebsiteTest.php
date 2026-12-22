@@ -30,7 +30,7 @@ beforeEach(function () {
 
     $this->account = websiteTestAccount(extra: [
         PackageFeature::ProductPublishLimit->value => '1',
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
 
