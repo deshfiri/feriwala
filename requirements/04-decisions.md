@@ -3516,3 +3516,11 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Gone:** Admin → Catalogue → Search words, its menu item, its starting list of about 140 lines, and the table that kept them.
 - **What the search still does (D98):** it finds a product by its name, BPC, variations, brand, category and keywords, with the words in any order, Bangla in English letters (`juta` for জুতা), different spellings of one sound, a letter or two wrong, and words joined or split (`powerbank`, `t shirt`, `750 ml`).
 - **What it no longer does:** link different words for the same thing. `ghori` finds a watch only when the product's name or keywords say so.
+
+## D105 — A role's page shows its permissions as text, changed in a panel (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "redesign this with Banij consistent UI and more convenient to use" (Access → Roles → a role).
+
+- **Four figures at the top:** the permissions it allows out of all of them, the areas it can use, the people with the role, and whether it needs two-factor sign-in.
+- **What it may do is text, not boxes to tick:** each area is a card with its count and a tick against each permission. "Allowed" shows only what it has; "All" shows the rest with a dash. A search finds a permission or an area.
+- **Changed in a panel:** "Edit permissions" opens it from the right, with the same search, "Select all", "Clear all", one tick for a whole area, and a reason; nothing changes until Save. A custom role's name and description have their own small window. Who may change what is as before: a custom role by those who manage roles, a fixed role only by a Super Admin, who may still reset it to the default.
