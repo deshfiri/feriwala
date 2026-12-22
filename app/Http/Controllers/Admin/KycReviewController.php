@@ -8,10 +8,13 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Kyc\Actions\DecideKycSection;
 use App\Domain\Kyc\Actions\ReviewKyc;
 use App\Domain\Kyc\Batch\KycApprovalReadiness;
 use App\Domain\Kyc\Batch\KycReviewRefused;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
+use App\Domain\Kyc\Batch\KycSectionRefused;
+use App\Domain\Kyc\Batch\KycSections;
 use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Batch\RecordKycVerdict;
 use App\Domain\Kyc\Data\KycDecision;
@@ -21,6 +24,7 @@ use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\Account\KycResubmissionRequested;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,14 +53,17 @@ class KycReviewController extends Controller
      */
     protected const SORTABLE = ['submitted_at'];
 
-    public function index(Request $request): Response
+    public function index(Request $request, KycDocumentStore $store): Response
     {
         Gate::authorize('viewAny', KycSubmission::class);
 
         $status = $request->string('status')->toString();
 
         $submissions = KycSubmission::query()
-            ->whereIn('status', [KycStatus::Submitted, KycStatus::UnderReview])
+            // A round with one section sent waits for staff too (D110).
+            ->where(fn ($query) => $query
+                ->whereIn('status', [KycStatus::Submitted, KycStatus::UnderReview])
+                ->orWhereNotNull('section_waiting_at'))
             ->when(
                 in_array($status, [KycStatus::Submitted->value, KycStatus::UnderReview->value], true),
                 fn ($query) => $query->where('status', $status),
@@ -72,23 +79,24 @@ class KycReviewController extends Controller
                     $request->string('direction')->toString() === 'desc' ? 'desc' : 'asc',
                 ),
                 // Oldest first. A review queue worked newest-first leaves the
-                // people who have waited longest waiting longer.
-                fn ($query) => $query->orderBy('submitted_at'),
+                // people who have waited longest waiting longer; a round with
+                // only a section sent counts from when that was sent.
+                fn ($query) => $query->orderByRaw('coalesce(submitted_at, section_waiting_at)'),
             )
             ->paginate(25)
             ->withQueryString()
             ->through(fn (KycSubmission $submission) => [
                 'id' => $submission->public_id,
-                'submitted_at' => $submission->submitted_at?->toIso8601String(),
+                // A round with only a section sent counts from when that was sent (D110).
+                'submitted_at' => ($submission->submitted_at ?? $submission->section_waiting_at)?->toIso8601String(),
                 // How long this applicant has been waiting. The figure a
                 // reviewer actually works from — a date alone makes them do
                 // the subtraction on every row.
-                'waiting_days' => $submission->submitted_at === null
+                'waiting_days' => ($submission->submitted_at ?? $submission->section_waiting_at) === null
                     ? null
-                    : (int) $submission->submitted_at->startOfDay()->diffInDays(now()->startOfDay()),
+                    : (int) ($submission->submitted_at ?? $submission->section_waiting_at)->startOfDay()->diffInDays(now()->startOfDay()),
                 'status' => $submission->status->value,
-                'status_label' => $submission->status->label(),
-                'status_tone' => $submission->status->tone(),
+                ...$this->statusOf($submission, $store),
                 'applicant' => [
                     'name' => $submission->businessAccount?->owner?->name,
                     'email' => $submission->businessAccount?->owner?->email,
@@ -144,7 +152,7 @@ class KycReviewController extends Controller
                     // Whether a file link is offered at all; the document route
                     // checks again on every request (§7.5).
                     'can_open_documents' => $mayOpenDocuments,
-                    'can_judge' => $round->awaitsReview()
+                    'can_judge' => ($round->awaitsReview() || $submission->section_waiting_at !== null)
                         && $reviewer->can('review', $submission)
                         && $reviewer->can('review', KycBatch::class),
                     // Whether a typed value may be revealed in full; each reveal is recorded.
@@ -267,6 +275,80 @@ class KycReviewController extends Controller
         }
 
         return to_route('admin.kyc.index')->with('success', 'Decision recorded.');
+    }
+
+    /**
+     * The list's status for a round: its own, or for a round still being filled
+     * in, which sections wait ("Identity Verification sent").
+     *
+     * @return array{status_label: string, status_tone: string}
+     */
+    private function statusOf(KycSubmission $submission, KycDocumentStore $store): array
+    {
+        if ($submission->status !== KycStatus::Draft || $submission->section_waiting_at === null) {
+            return ['status_label' => $submission->status->label(), 'status_tone' => $submission->status->tone()];
+        }
+
+        $waiting = array_column(array_filter(
+            app(KycSections::class)->of(new PartnerKycRound($submission, $store)),
+            fn (array $section) => $section['status'] === KycSections::SUBMITTED,
+        ), 'name');
+
+        return ['status_label' => __('kyc.section.staff.list_sent', ['sections' => implode(', ', $waiting)]), 'status_tone' => 'info'];
+    }
+
+    /**
+     * Approve one section of a verification, or send it back, on its own
+     * (D110). Approving the last required section approves the round, as the
+     * Approve decision always did; sending a section back once everything has
+     * been sent sends the round back with it, as before.
+     */
+    public function decideSection(
+        Request $request,
+        KycSubmission $submission,
+        DecideKycSection $decide,
+        ReviewKyc $review,
+        KycDocumentStore $store,
+    ): RedirectResponse {
+        Gate::authorize('review', $submission);
+
+        /** @var User $reviewer */
+        $reviewer = $request->user();
+
+        $validated = $request->validate([
+            'section' => ['required', 'string', 'max:64'],
+            'outcome' => ['required', Rule::in(['approve', 'send_back'])],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $round = new PartnerKycRound($submission, $store);
+
+        try {
+            if ($validated['outcome'] === 'approve') {
+                if ($decide->approve($round, $submission, $validated['section'], $reviewer) && $submission->status->awaitsReview()) {
+                    $review->handle($submission, KycDecision::approve($reviewer->id));
+
+                    return to_route('admin.kyc.index')->with('success', __('kyc.section.round_approved'));
+                }
+
+                return back()->with('success', __('kyc.section.approved'));
+            }
+
+            $corrections = $decide->sendBack($round, $submission, $validated['section'], $reviewer, $validated['feedback'] ?? null);
+            $feedback = trim(implode("\n", array_filter([trim((string) ($validated['feedback'] ?? '')), ...$corrections])));
+
+            if ($submission->status->awaitsReview()) {
+                $review->handle($submission, KycDecision::requestResubmission($reviewer->id, userVisibleFeedback: $feedback));
+
+                return to_route('admin.kyc.index')->with('success', __('kyc.section.sent_back'));
+            }
+
+            $submission->businessAccount()->first()?->owner?->notify(new KycResubmissionRequested($feedback));
+        } catch (KycSectionRefused|KycReviewRefused $refused) {
+            throw ValidationException::withMessages(['section' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('kyc.section.sent_back'));
     }
 
     /**

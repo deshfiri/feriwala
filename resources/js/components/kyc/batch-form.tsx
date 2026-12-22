@@ -3,6 +3,7 @@ import {
     Camera,
     CheckCircle2,
     CircleDashed,
+    Clock,
     Eye,
     ImageUp,
     Lock,
@@ -20,7 +21,6 @@ import {
 import SelfieCapture from '@/components/forms/selfie-capture';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
-import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -80,8 +80,8 @@ export default function BatchKycForm({
     );
     const { openGroups, toggle } = useOneGroupAtATime(groups);
 
-    // One column, the groups the whole width of the form, and Submit under the
-    // last one (Project Owner, 2026-12-17: no panel beside it).
+    // One column, the groups the whole width of the form. Each section has its
+    // own Submit at its foot (Project Owner, 2026-12-23; D110).
     return (
         <div className="space-y-4 sm:space-y-6" data-test="kyc-form">
             {!batch.editable && (
@@ -93,29 +93,46 @@ export default function BatchKycForm({
                 </Notice>
             )}
 
-            {groups.map((group, index) => (
-                <GroupCard
-                    key={group.key}
-                    group={group}
-                    endpoints={endpoints}
-                    editable={batch.editable}
-                    position={index + 1}
-                    open={!batch.editable || openGroups.has(group.key)}
-                    onToggle={() => toggle(group.key)}
-                    lead={
-                        group.key === identityGroup ? identityLead : undefined
-                    }
-                    trail={
-                        group.key === selfieHome && batch.selfie ? (
-                            <SelfiePart
-                                selfie={batch.selfie}
-                                endpoints={endpoints}
-                                editable={batch.editable}
-                            />
-                        ) : undefined
-                    }
-                />
-            ))}
+            {groups.map((group, index) => {
+                // A section sent on its own is with staff: locked to the
+                // applicant until it is sent back (D110).
+                const editable =
+                    batch.editable && (group.section?.editable ?? true);
+
+                return (
+                    <GroupCard
+                        key={group.key}
+                        group={group}
+                        endpoints={endpoints}
+                        editable={editable}
+                        position={index + 1}
+                        open={!batch.editable || openGroups.has(group.key)}
+                        onToggle={() => toggle(group.key)}
+                        lead={
+                            group.key === identityGroup && editable
+                                ? identityLead
+                                : undefined
+                        }
+                        trail={
+                            group.key === selfieHome && batch.selfie ? (
+                                <SelfiePart
+                                    selfie={batch.selfie}
+                                    endpoints={endpoints}
+                                    editable={editable}
+                                />
+                            ) : undefined
+                        }
+                        footer={
+                            batch.editable && group.section ? (
+                                <SectionSubmit
+                                    group={group}
+                                    endpoints={endpoints}
+                                />
+                            ) : undefined
+                        }
+                    />
+                );
+            })}
 
             {batch.selfie && selfieHome === undefined && (
                 <SelfieCard
@@ -124,12 +141,6 @@ export default function BatchKycForm({
                     editable={batch.editable}
                     position={batch.groups.length + 1}
                 />
-            )}
-
-            {/* Always there; it can be pressed once everything required is in
-                (Project Owner, 2026-12-23). */}
-            {batch.editable && (
-                <SubmitPanel batch={batch} endpoints={endpoints} />
             )}
         </div>
     );
@@ -579,111 +590,141 @@ function SelfieBody({
     );
 }
 
-function SubmitPanel({
-    batch,
+/**
+ * The foot of one section: send it for review once it holds everything it
+ * asks for; then where it stands (Project Owner, 2026-12-23; D110). The
+ * button is there from the start and can be pressed once the section is
+ * complete.
+ */
+function SectionSubmit({
+    group,
     endpoints,
 }: {
-    batch: KycBatch;
+    group: KycBatchGroup;
     endpoints: KycBatchEndpoints;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [confirmed, setConfirmed] = useState(false);
     const confirmId = useId();
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    // The sections still to finish, by name; what the server lists when every
-    // section is done and something else is owed (a selfie of its own).
-    const unfinished = (() => {
-        const sections = batch.groups
-            .filter((group) => group.required && group.status !== 'complete')
-            .map((group) => group.name);
+    const section = group.section;
 
-        return sections.length > 0 ? sections : batch.missing;
-    })();
+    if (!section) {
+        return null;
+    }
+
+    if (section.status === 'approved') {
+        return (
+            <p
+                className="text-success flex items-center gap-2 border-t pt-4 text-sm font-medium"
+                data-test="kyc-section-approved"
+            >
+                <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
+                {t('kyc.section.approved_note')}
+            </p>
+        );
+    }
+
+    if (section.status === 'submitted') {
+        return (
+            <p
+                className="text-info flex items-center gap-2 border-t pt-4 text-sm font-medium"
+                data-test="kyc-section-with-team"
+            >
+                <Clock aria-hidden="true" className="size-4 shrink-0" />
+                {t('kyc.section.with_team', {
+                    date: section.submitted_at
+                        ? new Date(section.submitted_at).toLocaleDateString(
+                              locale,
+                              { dateStyle: 'medium' },
+                          )
+                        : '',
+                })}
+            </p>
+        );
+    }
+
+    const ready = section.missing.length === 0;
 
     return (
-        <SectionCard
-            title={t('kyc.batch_form.submit_title')}
-            description={t('kyc.batch_form.submit_help')}
-        >
-            <form
-                className="space-y-4"
-                onSubmit={(event) => {
-                    event.preventDefault();
+        <form
+            className="space-y-4 border-t pt-4"
+            data-test="kyc-section-submit"
+            onSubmit={(event) => {
+                event.preventDefault();
 
-                    router.post(
-                        endpoints.submit,
-                        { confirm: confirmed ? 1 : 0 },
-                        {
-                            onStart: () => {
-                                setProcessing(true);
-                                setErrors({});
-                            },
-                            onError: (failed) => setErrors(failed),
-                            onFinish: () => setProcessing(false),
+                router.post(
+                    endpoints.submit,
+                    { confirm: confirmed ? 1 : 0, section: group.key },
+                    {
+                        preserveScroll: true,
+                        onStart: () => {
+                            setProcessing(true);
+                            setErrors({});
                         },
-                    );
-                }}
+                        onError: (failed) => setErrors(failed),
+                        onFinish: () => setProcessing(false),
+                    },
+                );
+            }}
+        >
+            {/* Where it stands, in one line: ready, or what it still needs. */}
+            <p
+                aria-live="polite"
+                className="flex items-start gap-2 text-sm font-medium"
+                data-test="kyc-submit-state"
             >
-                {/* Where it stands, in one line: ready, or the sections still to
-                    finish. Each section shows what it is missing itself, so no
-                    list of every item here (Project Owner, 2026-12-23). */}
-                <p
-                    aria-live="polite"
-                    className="flex items-start gap-2 text-sm font-medium"
-                    data-test="kyc-submit-state"
-                >
-                    {batch.complete ? (
-                        <CheckCircle2
-                            aria-hidden="true"
-                            className="text-success mt-0.5 size-4 shrink-0"
-                        />
-                    ) : (
-                        <CircleDashed
-                            aria-hidden="true"
-                            className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                        />
-                    )}
-                    {batch.complete
-                        ? t('kyc.batch_form.ready')
-                        : t('kyc.batch_form.still_to_finish', {
-                              items: unfinished.join(', '),
-                          })}
-                </p>
+                {ready ? (
+                    <CheckCircle2
+                        aria-hidden="true"
+                        className="text-success mt-0.5 size-4 shrink-0"
+                    />
+                ) : (
+                    <CircleDashed
+                        aria-hidden="true"
+                        className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                    />
+                )}
+                {ready
+                    ? t('kyc.section.ready')
+                    : t('kyc.section.still_needed', {
+                          items: section.missing.join(', '),
+                      })}
+            </p>
 
-                <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-                    {/* Banij's own tick box, as on every other form. */}
-                    <div className="flex items-start gap-2.5">
-                        <Checkbox
-                            id={confirmId}
-                            checked={confirmed}
-                            onCheckedChange={(on) => setConfirmed(on === true)}
-                            disabled={!batch.complete}
-                            className="mt-0.5"
-                        />
-                        <Label
-                            htmlFor={confirmId}
-                            className="text-sm leading-5 font-normal"
-                        >
-                            {t('kyc.batch_form.confirm')}
-                        </Label>
-                    </div>
-
-                    <SubmitButton
-                        processing={processing}
-                        disabled={!batch.complete || !confirmed}
-                        className="shrink-0"
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                {/* Banij's own tick box, as on every other form. */}
+                <div className="flex items-start gap-2.5">
+                    <Checkbox
+                        id={confirmId}
+                        checked={confirmed}
+                        onCheckedChange={(on) => setConfirmed(on === true)}
+                        disabled={!ready}
+                        className="mt-0.5"
+                    />
+                    <Label
+                        htmlFor={confirmId}
+                        className="text-sm leading-5 font-normal"
                     >
-                        {t('kyc.batch_form.submit_button')}
-                    </SubmitButton>
+                        {t('kyc.section.confirm')}
+                    </Label>
                 </div>
 
-                {(errors.submission || errors.confirm) && (
-                    <p role="alert" className="text-danger text-sm font-medium">
-                        {errors.submission ?? errors.confirm}
-                    </p>
-                )}
-            </form>
-        </SectionCard>
+                <SubmitButton
+                    processing={processing}
+                    disabled={!ready || !confirmed}
+                    className="shrink-0"
+                >
+                    {t('kyc.section.submit_button', { section: group.name })}
+                </SubmitButton>
+            </div>
+
+            {(errors.submission || errors.confirm) && (
+                <p role="alert" className="text-danger text-sm font-medium">
+                    {errors.submission ?? errors.confirm}
+                </p>
+            )}
+        </form>
     );
 }

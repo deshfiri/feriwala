@@ -10,9 +10,11 @@ use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Kyc\Actions\DecideKycSection;
 use App\Domain\Kyc\Batch\KycApprovalReadiness;
 use App\Domain\Kyc\Batch\KycReviewRefused;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
+use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\RecordKycVerdict;
 use App\Domain\Kyc\Batch\SupplierKycRound;
 use App\Domain\Kyc\Models\KycBatch;
@@ -38,6 +40,7 @@ use App\Domain\Supplier\SupplierKycDocumentStore;
 use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\Supplier\SupplierKycCorrectionRequested;
 use App\Support\Localization\InternationalMobile;
 use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
@@ -84,7 +87,10 @@ class SupplierController extends Controller
             // The "In review" card: under review or awaiting the final approval.
             ->when(
                 $status === self::IN_REVIEW,
-                fn ($query) => $query->whereIn('status', [SupplierStatus::UnderReview->value, SupplierStatus::AwaitingApproval->value]),
+                fn ($query) => $query->where(fn ($inReview) => $inReview
+                    ->whereIn('status', [SupplierStatus::UnderReview->value, SupplierStatus::AwaitingApproval->value])
+                    // A section sent on its own waits for staff too (D110).
+                    ->orWhereIn('id', SupplierKycSubmission::query()->whereNotNull('section_waiting_at')->select('supplier_id'))),
             )
             // A vendor by their ID (or its last six digits, or an old one), names, emails or mobile in any form, or the id in their address.
             ->tap(fn (AnyBuilder $query) => Search::in($query, $request->string('search')->toString(), [
@@ -407,7 +413,7 @@ class SupplierController extends Controller
                     // Whoever reached this page may open a document; the route
                     // authorises and records each opening.
                     'can_open_documents' => true,
-                    'can_judge' => $batchRound->awaitsReview()
+                    'can_judge' => ($batchRound->awaitsReview() || $round->section_waiting_at !== null)
                         && Gate::allows('review', $round)
                         && Gate::allows('review', KycBatch::class),
                     'can_view_sensitive' => Gate::allows('viewSensitive', KycBatch::class),
@@ -495,6 +501,57 @@ class SupplierController extends Controller
         }
 
         return back()->with('success', 'Correction requested.');
+    }
+
+    /**
+     * Approve one section of a Vendor's verification, or send it back, on its
+     * own (D110). Approving changes nothing else: the Vendor is approved by
+     * the Approve decision, as before. Sending a section back once everything
+     * has been sent asks for the correction as before.
+     */
+    public function decideSection(
+        Request $request,
+        Supplier $supplier,
+        DecideKycSection $decide,
+        RequestSupplierKycCorrection $correction,
+        SupplierKycDocumentStore $store,
+    ): RedirectResponse {
+        $round = $supplier->kycSubmissions()->firstOrFail();
+
+        Gate::authorize('review', $round);
+        Gate::authorize('review', KycBatch::class);
+
+        /** @var User $reviewer */
+        $reviewer = $request->user();
+
+        $validated = $request->validate([
+            'section' => ['required', 'string', 'max:64'],
+            'outcome' => ['required', Rule::in(['approve', 'send_back'])],
+            'feedback' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $batchRound = new SupplierKycRound($round, $store);
+
+        try {
+            if ($validated['outcome'] === 'approve') {
+                $decide->approve($batchRound, $round, $validated['section'], $reviewer);
+
+                return back()->with('success', __('kyc.section.approved'));
+            }
+
+            $corrections = $decide->sendBack($batchRound, $round, $validated['section'], $reviewer, $validated['feedback'] ?? null);
+            $feedback = trim(implode("\n", array_filter([trim((string) ($validated['feedback'] ?? '')), ...$corrections])));
+
+            if ($batchRound->awaitsReview()) {
+                $correction->handle($round, $reviewer->id, $feedback);
+            } else {
+                $supplier->notify((new SupplierKycCorrectionRequested($feedback))->locale($supplier->locale));
+            }
+        } catch (KycSectionRefused|KycReviewRefused|InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['section' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', __('kyc.section.sent_back'));
     }
 
     /**

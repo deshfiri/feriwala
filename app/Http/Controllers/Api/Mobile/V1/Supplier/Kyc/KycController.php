@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Kyc;
 
+use App\Domain\Kyc\Actions\SendKycSection;
+use App\Domain\Kyc\Batch\KycSectionRefused;
+use App\Domain\Kyc\Batch\SupplierKycRound;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycRequirement;
 use App\Domain\Supplier\Queries\SupplierKycOverview;
@@ -117,14 +122,15 @@ class KycController extends MobileController
     /**
      * Submit KYC for review
      *
-     * Sends the round to staff. On a batch round `confirm` must be `true`
+     * Sends one section (`section`: a group's key) to staff, or with no section
+     * every section that is ready and then the round (D110). On a batch round `confirm` must be `true`
      * (`422 confirm` otherwise). Responds `422 submission` when something is
      * still required, email or mobile is not yet verified, or the round is not
      * editable. The supplier moves to review; the refreshed round is returned.
      *
      * @response array{data: array<string, mixed>}
      */
-    public function submit(SubmitKycRequest $request, SubmitSupplierKyc $submit, OpenSupplierKycRound $openRound, SupplierKycOverview $overview): JsonResponse
+    public function submit(SubmitKycRequest $request, SubmitSupplierKyc $submit, OpenSupplierKycRound $openRound, SupplierKycOverview $overview, SendKycSection $sendSection, SupplierKycDocumentStore $store): JsonResponse
     {
         /** @var Supplier $supplier */
         $supplier = $request->user();
@@ -133,9 +139,24 @@ class KycController extends MobileController
             throw ValidationException::withMessages(['confirm' => __('validation.accepted', ['attribute' => 'confirm'])]);
         }
 
+        // A section goes to staff only from a Vendor who may send at all.
+        if ($supplier->status === SupplierStatus::VerificationPending) {
+            throw ValidationException::withMessages(['submission' => 'Verify your email and mobile number before submitting KYC.']);
+        }
+
+        $round = $openRound->handle($supplier);
+
+        // One section, Identity or Business, sent on its own (D110); the round
+        // goes once every required section has been sent.
         try {
-            $submit->handle($supplier);
-        } catch (InvalidArgumentException $e) {
+            $all = $sendSection->handle(
+                new SupplierKycRound($round, $store),
+                $request->validated('section'),
+                StaffQueue::SupplierKyc,
+                $round,
+                fn () => $submit->handle($supplier),
+            );
+        } catch (InvalidArgumentException|KycSectionRefused $e) {
             throw ValidationException::withMessages(['submission' => $e->getMessage()]);
         }
 

@@ -8,7 +8,6 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Queries\PendingActivationQuery;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Kyc\Enums\KycStatus;
-use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Notification\Policies\SmsSettingsPolicy;
 use App\Domain\Notification\Queries\SubmissionVolume;
@@ -23,8 +22,6 @@ use App\Domain\Reporting\Queries\OrderMetrics;
 use App\Domain\Reporting\Queries\PlatformPanels;
 use App\Domain\Settings\Policies\BrandingPolicy;
 use App\Domain\Supplier\Enums\ListingStatus;
-use App\Domain\Supplier\Enums\SupplierKycStatus;
-use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -402,10 +399,8 @@ class DashboardController extends Controller
         }
 
         // Mirrors KycStatus::awaitsReview() — a reviewer still has to act on
-        // Submitted or UnderReview, and nothing else.
-        $count = KycSubmission::query()
-            ->whereIn('status', [KycStatus::Submitted->value, KycStatus::UnderReview->value])
-            ->count();
+        // Submitted or UnderReview — and a round with one section sent (D110).
+        $count = StaffQueue::Kyc->waiting()->count();
 
         return [
             'key' => 'kyc',
@@ -462,9 +457,7 @@ class DashboardController extends Controller
             return null;
         }
 
-        $count = SupplierKycSubmission::query()
-            ->whereIn('status', [SupplierKycStatus::Submitted->value, SupplierKycStatus::UnderReview->value])
-            ->count();
+        $count = StaffQueue::SupplierKyc->waiting()->count();
 
         return [
             'key' => 'supplier_kyc',

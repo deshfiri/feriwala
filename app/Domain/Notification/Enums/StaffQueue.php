@@ -270,7 +270,14 @@ enum StaffQueue: string
      */
     public function waiting(): Builder
     {
-        return $this->rows()->whereIn('status', $this->waitingStatuses());
+        return match ($this) {
+            // A verification can wait on staff before it is all sent: one
+            // section, Identity or Business, sent on its own (D110).
+            self::Kyc, self::SupplierKyc => $this->rows()->where(fn (Builder $query) => $query
+                ->whereIn('status', $this->waitingStatuses())
+                ->orWhereNotNull('section_waiting_at')),
+            default => $this->rows()->whereIn('status', $this->waitingStatuses()),
+        };
     }
 
     /**

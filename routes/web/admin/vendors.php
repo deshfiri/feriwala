@@ -53,6 +53,8 @@ Route::post('vendors/{supplier}/kyc/correction', [SupplierController::class, 're
     ->name('suppliers.kyc.correction.store');
 Route::post('vendors/{supplier}/kyc/evidence-review', [SupplierController::class, 'reviewEvidence'])
     ->name('suppliers.kyc.evidence-review');
+Route::post('vendors/{supplier}/kyc/section', [SupplierController::class, 'decideSection'])
+    ->name('suppliers.kyc.section');
 Route::get('vendors/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
     ->name('suppliers.kyc.evidence-value');
 Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');

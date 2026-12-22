@@ -113,6 +113,8 @@ final class RecordKycEvidence
             throw KycEvidenceRefused::unknownOption();
         }
 
+        $this->guardSection($round, $requirement);
+
         if (! KycCompletionRule::from($groupDefinition['rule'])->choosesBetweenOptions()) {
             throw KycEvidenceRefused::notChoosable();
         }
@@ -136,6 +138,8 @@ final class RecordKycEvidence
         if ($groupDefinition['rule'] !== KycCompletionRule::Minimum->value) {
             throw KycEvidenceRefused::notChoosable();
         }
+
+        $this->guardSection($round, $requirement);
 
         $option = $definition->requirement($requirement);
 
@@ -167,6 +171,8 @@ final class RecordKycEvidence
             throw KycEvidenceRefused::unknownSlot();
         }
 
+        $this->guardSection($round, $requirement);
+
         $current = $round->evidence()[KycEvidenceItem::keyFor($requirement, $slot)] ?? null;
 
         // Accepted evidence stays accepted. Only staff invalidating it — which
@@ -176,6 +182,17 @@ final class RecordKycEvidence
         }
 
         return [$definition, $slotDefinition];
+    }
+
+    /**
+     * A section the applicant has sent is with staff: nothing in it changes
+     * until they send it back (D110).
+     */
+    private function guardSection(KycRound $round, string $requirement): void
+    {
+        if (! app(KycSections::class)->isOpenFor($round, $requirement)) {
+            throw KycEvidenceRefused::sectionSent();
+        }
     }
 
     private function editable(KycRound $round): KycRoundDefinition

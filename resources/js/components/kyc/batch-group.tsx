@@ -58,7 +58,10 @@ export default function GroupCard({
     onToggle,
     lead,
     trail,
+    footer,
 }: {
+    /** At the foot of the open group: its own Submit (D110). */
+    footer?: ReactNode;
     /** At the top of the open group: the issuing country, for the identity group. */
     lead?: ReactNode;
     /** At the end of the open group: the live selfie, for the identity group. */
@@ -72,6 +75,7 @@ export default function GroupCard({
     open?: boolean;
     onToggle?: () => void;
 }) {
+    const { t } = useTranslation();
     const chosen = group.options.filter((option) =>
         group.selected.includes(option.key),
     );
@@ -83,13 +87,25 @@ export default function GroupCard({
             description={group.description}
             position={position}
             status={group.status}
-            sentBack={group.sent_back}
+            sentBack={group.sent_back || group.section?.sent_back}
             kept={group.kept}
+            stage={group.section?.status}
             required={group.required}
             open={open}
             onToggle={onToggle}
             data-test="kyc-group"
         >
+            {/* Sent back on its own: why, before anything else (D110). */}
+            {group.section?.sent_back && group.section.note && (
+                <Notice
+                    tone="warning"
+                    title={t('kyc.section.sent_back_title')}
+                    data-test="kyc-section-sent-back"
+                >
+                    <p className="whitespace-pre-line">{group.section.note}</p>
+                </Notice>
+            )}
+
             {lead}
 
             {group.rule === 'any' && (
@@ -143,6 +159,8 @@ export default function GroupCard({
             )}
 
             {trail}
+
+            {footer}
         </StepCard>
     );
 }
@@ -161,12 +179,15 @@ export function StepCard({
     status,
     sentBack = false,
     kept = false,
+    stage,
     required,
     open,
     onToggle,
     children,
     'data-test': dataTest,
 }: {
+    /** Sent on its own and with staff, or approved by them (D110). */
+    stage?: 'open' | 'submitted' | 'approved';
     id?: string;
     title: string;
     description?: string | null;
@@ -185,16 +206,22 @@ export function StepCard({
 }) {
     const { t } = useTranslation();
     const bodyId = useId();
-    const done = status === 'complete' || kept;
+    const approved = stage === 'approved';
+    const withTeam = stage === 'submitted';
+    const done = status === 'complete' || kept || approved;
     // Sent back and not yet given again: that is what this step is about now.
-    const redo = sentBack && !done;
-    const tone = done
+    const redo = sentBack && !done && !withTeam;
+    const tone = approved
         ? 'success'
-        : redo
-          ? 'warning'
-          : status === 'in_progress'
-            ? 'info'
-            : 'neutral';
+        : withTeam
+          ? 'info'
+          : done
+            ? 'success'
+            : redo
+              ? 'warning'
+              : status === 'in_progress'
+                ? 'info'
+                : 'neutral';
 
     return (
         <section
@@ -263,11 +290,15 @@ export function StepCard({
                         <StatusPill
                             tone={tone}
                             label={
-                                kept
-                                    ? t('kyc.batch_form.status_kept')
-                                    : redo
-                                      ? t('kyc.batch_form.status_sent_back')
-                                      : t(`kyc.batch_form.status_${status}`)
+                                approved
+                                    ? t('kyc.section.status_approved')
+                                    : withTeam
+                                      ? t('kyc.section.status_submitted')
+                                      : kept
+                                        ? t('kyc.batch_form.status_kept')
+                                        : redo
+                                          ? t('kyc.batch_form.status_sent_back')
+                                          : t(`kyc.batch_form.status_${status}`)
                             }
                         />
                     </div>
