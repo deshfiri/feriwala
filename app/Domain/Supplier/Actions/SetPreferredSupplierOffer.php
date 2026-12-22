@@ -25,7 +25,7 @@ use InvalidArgumentException;
  * never the Supplier's identity — into the connected product's or variant's
  * own `wholesale_price`, which is the column the existing, unmodified
  * `App\Http\Controllers\Erp\CatalogController` already reads for every
- * Client/Partner. Nothing about the wholesale/dropshipping browsing or
+ * Client/Partner. Nothing about the wholesale/Partner Selling browsing or
  * eligibility logic is duplicated or touched.
  */
 class SetPreferredSupplierOffer

@@ -48,7 +48,7 @@ beforeEach(function () {
     $this->stock = StockItem::create(['warehouse_id' => $warehouse->id, 'product_id' => $this->product->id, 'available' => 50]);
     $this->staff = testPlatformStaff(PlatformRole::SuperAdmin);
 
-    $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+    $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
     $account->forceFill(['account_type' => AccountType::NonConditional])->save();
     $this->website = Website::factory()->forAccount($account)->active()->create(['sms_verification_enabled' => false]);
     WebsiteProduct::create([

@@ -189,7 +189,7 @@ test('full approval creates a Central Product through the catalogue action and o
             'decision' => 'approve',
             'platform_rate' => '1300.00',
             'wholesale_enabled' => true,
-            'dropshipping_enabled' => false,
+            'partner_selling_enabled' => false,
         ]],
     ])->assertSessionHasNoErrors();
 
@@ -205,7 +205,7 @@ test('full approval creates a Central Product through the catalogue action and o
         ->and($offer->supplier_rate->toDecimal())->toBe('1000.00')
         ->and($offer->platform_rate->toDecimal())->toBe('1300.00')
         ->and($offer->wholesale_enabled)->toBeTrue()
-        ->and($offer->dropshipping_enabled)->toBeFalse()
+        ->and($offer->partner_selling_enabled)->toBeFalse()
         // Opened from what the Supplier said they could supply, so they are
         // never asked to enter the same figure again after approval.
         ->and($offer->stock->quantity)->toBe(50)

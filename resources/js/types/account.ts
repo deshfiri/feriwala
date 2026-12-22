@@ -22,8 +22,8 @@ export interface AccountContext {
     allowsStaff: boolean;
     /** Trading, on a package that includes wholesale purchasing (§10.2). */
     allowsWholesale: boolean;
-    /** Trading, on a package that includes dropshipping (§10.1). */
-    allowsDropshipping: boolean;
+    /** Trading, on a package that includes Partner Selling (§10.1). */
+    allowsPartnerSelling: boolean;
     /** Central stock is set aside for this account right now (§19, P3-30). */
     holdsAllocatedStock: boolean;
     /** Products in this person's wholesale cart (§14, P4-4). */

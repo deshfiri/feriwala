@@ -209,7 +209,7 @@ Use Wayfinder to generate TypeScript functions for Laravel routes. Import from `
 > Everything below is project-specific and sits outside the Boost block on purpose, so
 > `boost:update` cannot overwrite it.
 
-Banij is an ERP for wholesale and dropshipping. Read [requirements.txt](requirements.txt) for
+Banij is an ERP for wholesale and Partner Selling. Read [requirements.txt](requirements.txt) for
 the specification and [requirements/](requirements/) for the plan — start with
 [requirements/04-decisions.md](requirements/04-decisions.md), which is the authoritative record of
 what has been approved.
@@ -260,7 +260,7 @@ seems wrong, raise it rather than routing past it.
    data through a URL, an API call, an export, or a modified parameter (§31.3).
 6. **Only admins create products.** Regular users select from the central catalog. Enforced at UI,
    controller, policy, API, and validation layers, with tests that assert rejection (§12).
-7. **Banij is merchant of record** for dropshipping. Partner websites never use their own
+7. **Banij is merchant of record** for Partner Selling. Partner websites never use their own
    gateway credentials. Retail margin is a commission _calculation base_, not a separate money
    path (D12).
 8. **No database IDs in public URLs.** Use `HasPublicId` (ULID) or `HasSlug`.

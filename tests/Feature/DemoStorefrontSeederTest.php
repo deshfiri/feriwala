@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->account->owner->forceFill(['email' => DemoStorefrontSeeder::PARTNER_EMAIL])->save();

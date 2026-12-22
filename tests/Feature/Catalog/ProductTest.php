@@ -617,7 +617,7 @@ describe('a product added by hand', function () {
 
         $product = Product::query()->sole();
 
-        expect($product->dropshipping_status->value)->toBe('dropshipping_enabled')
+        expect($product->partner_selling_status->value)->toBe('partner_selling_enabled')
             ->and($product->wholesale_status->value)->toBe('wholesale_enabled')
             ->and($product->package_scope->value)->toBe('all')
             // Still a draft: nothing reaches a partner until it is activated.
@@ -626,7 +626,7 @@ describe('a product added by hand', function () {
         // Switching them on is recorded like any other channel change.
         expect(ProductStatusChange::query()
             ->where('product_id', $product->id)
-            ->whereIn('axis', ['dropshipping', 'wholesale'])
+            ->whereIn('axis', ['partner_selling', 'wholesale'])
             ->count())->toBe(2);
     });
 
@@ -637,7 +637,7 @@ describe('a product added by hand', function () {
         app(SetSalesChannel::class)->handle($this->manager, $product, SalesChannel::Wholesale, false);
 
         expect($product->refresh()->wholesale_status->value)->toBe('wholesale_disabled')
-            ->and($product->dropshipping_status->value)->toBe('dropshipping_enabled');
+            ->and($product->partner_selling_status->value)->toBe('partner_selling_enabled');
     });
 
     it('is offered to every package but left off the channels when the person may not publish', function () {
@@ -650,7 +650,7 @@ describe('a product added by hand', function () {
         $product = Product::query()->sole();
 
         expect($product->package_scope->value)->toBe('all')
-            ->and($product->dropshipping_status->value)->toBe('dropshipping_disabled')
+            ->and($product->partner_selling_status->value)->toBe('partner_selling_disabled')
             ->and($product->wholesale_status->value)->toBe('wholesale_disabled');
     });
 
@@ -658,7 +658,7 @@ describe('a product added by hand', function () {
         $product = catalogProduct();
 
         expect($product->refresh()->package_scope->value)->toBe('selected')
-            ->and($product->dropshipping_status->value)->toBe('dropshipping_disabled')
+            ->and($product->partner_selling_status->value)->toBe('partner_selling_disabled')
             ->and($product->wholesale_status->value)->toBe('wholesale_disabled');
     });
 });

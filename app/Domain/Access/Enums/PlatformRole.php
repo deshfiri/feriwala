@@ -285,7 +285,7 @@ enum PlatformRole: string
                     ...$manage, Action::Archive, Action::Publish, Action::Unpublish,
                 ],
                 Module::Inventory->value => [Action::View],
-                Module::Dropshipping->value => [Action::View, Action::Publish, Action::Unpublish],
+                Module::PartnerSelling->value => [Action::View, Action::Publish, Action::Unpublish],
 
                 /*
                  * Read-only visibility into what Suppliers are proposing for

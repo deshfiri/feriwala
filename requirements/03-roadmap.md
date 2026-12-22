@@ -11,7 +11,7 @@ P0 Foundation ──┬─▶ P1 Identity & Onboarding ──┬─▶ P4 Wholes
                 │            │                  │                   │
                 ├─▶ P2 Money Core ─────────────┤                   ├─▶ P6 OMS ──▶ P7 Earnings
                 │            │                  │                   │        │
-                ├─▶ P3 Catalog & Inventory ────┴─▶ P5 Dropship ────┘        │
+                ├─▶ P3 Catalog & Inventory ────┴─▶ P5 Partner Selling ────┘        │
                 │                                    & Websites              │
                 ├─▶ P8 Notifications (needed from P1 onward, built early)    │
                 │                                                            │
@@ -79,13 +79,13 @@ policy, API, and validation layers.
 ## Phase 4 — ERP Wholesale Browsing, Cart & Checkout
 
 _Why here:_ the simpler of the two business methods and the first real revenue path. It exercises
-catalog + inventory + payments + orders end to end on a smaller surface than dropshipping.
+catalog + inventory + payments + orders end to end on a smaller surface than Partner Selling.
 
 **Done when:** an active user can search/filter the catalog inside the ERP, see tiered wholesale
 pricing, add to cart with min/max/stock validation, check out with addresses/delivery/tax/coupon,
 pay, and receive an invoice — with a wholesale order created in the unified OMS.
 
-## Phase 5 — Dropshipping Selection & Dedicated Websites
+## Phase 5 — Partner Selling Selection & Dedicated Websites
 
 _Why here:_ the largest and most integration-heavy area. Needs catalog, inventory, packages,
 wallet (setup charges + deposits), and orders already working.

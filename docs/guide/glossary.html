@@ -67,7 +67,7 @@
         <dd>Payment collected by the courier at delivery. Tracked separately from online payment, with its own confirmation, collection and reconciliation (§28). COD orders hold stock under a confirmation window. See <a href="../modules/order.html">Order</a>.</dd>
 
         <dt>Commission</dt>
-        <dd>A Partner's earning on a dropshipping sale, rule-driven and reversible (§22). Retail margin is one calculation base on the rule, not a separate money path (D12).</dd>
+        <dd>A Partner's earning on a Partner Selling sale, rule-driven and reversible (§22). Retail margin is one calculation base on the rule, not a separate money path (D12).</dd>
 
         <dt>Commission base</dt>
         <dd>What a rule calculates from. For referral plans: the package fee, the registration fee or both (<code>CommissionBase</code>), taken net of discount and excluding tax and deposits (D24). See <a href="../modules/referral.html">Referral</a>.</dd>
@@ -105,7 +105,7 @@
         <dt>Distributed lock</dt>
         <dd><code>App\Support\Concurrency\DistributedLock</code>, backed by the isolated Redis lock database (connection <code>locks</code>). Also used by the scheduler's <code>onOneServer()</code>.</dd>
 
-        <dt>Dropshipping / Partner Selling</dt>
+        <dt>Partner Selling / Partner Selling</dt>
         <dd>A Partner publishes selected catalogue products on their website; Banij fulfils, so the Partner holds no stock. Banij is merchant of record (D12) except under Model B (D36).</dd>
 
         <dt>Entitlement</dt>
@@ -163,7 +163,7 @@
         <dd>A wallet below what its account must hold: the graded response is notify, grace, restrict, disable, auto-restore on top-up (§24.3). Also the account status <code>LowWalletBalance</code> and the website status of the same name.</dd>
 
         <dt>Merchant of record</dt>
-        <dd>The party that takes the customer's payment and carries refund and chargeback duty. Banij for dropshipping Model A (D12); the Partner for Model B (D36).</dd>
+        <dd>The party that takes the customer's payment and carries refund and chargeback duty. Banij for Partner Selling Model A (D12); the Partner for Model B (D36).</dd>
 
         <dt>Minimum balance / required deposit</dt>
         <dd>Wallet amounts an account must keep (protected from withdrawal) and the initial deposit it must make, set by deposit rules (§24).</dd>
@@ -187,7 +187,7 @@
         <dd>An admin-created plan with a fee, validity, renewal terms, grace period and typed features (<code>PackageFeature</code>); an account's term is a <code>user_packages</code> row. See <a href="../modules/package.html">Package</a>.</dd>
 
         <dt>Partner</dt>
-        <dd>A business account that has been activated and trades, selling wholesale purchases or dropshipping through its website. The UI word for what the code calls a <code>BusinessAccount</code>. Distinct from a Supplier.</dd>
+        <dd>A business account that has been activated and trades, selling wholesale purchases or Partner Selling through its website. The UI word for what the code calls a <code>BusinessAccount</code>. Distinct from a Supplier.</dd>
 
         <dt>Partner gateway configuration</dt>
         <dd>A versioned, encrypted, write-only store of a Partner's own gateway credentials for Model B; each payment freezes the exact version it used (D36). See <a href="../modules/billing.html">Billing</a>.</dd>

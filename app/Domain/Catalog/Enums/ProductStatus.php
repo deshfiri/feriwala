@@ -10,12 +10,12 @@ use App\Support\Status\HasTranslatedLabel;
  *
  * §11.2 lists eleven statuses, but they answer three different questions, and
  * one column cannot hold all three answers at once: a product is Active **and**
- * Dropshipping Enabled **and** Wholesale Disabled simultaneously. So the eleven
+ * Partner Selling Enabled **and** Wholesale Disabled simultaneously. So the eleven
  * are one vocabulary on three axes:
  *
  *   - **lifecycle** — Draft, Pending Review, Active, Inactive, Out of Stock,
  *     Discontinued, Archived — held in `products.status`;
- *   - **dropshipping** — Enabled or Disabled;
+ *   - **Partner Selling** — Enabled or Disabled;
  *   - **wholesale** — Enabled or Disabled.
  *
  * A state only ever moves to another state on its own axis, and each axis lives
@@ -35,15 +35,15 @@ enum ProductStatus: string implements TransitionableState
     case Discontinued = 'discontinued';
     case Archived = 'archived';
 
-    case DropshippingEnabled = 'dropshipping_enabled';
-    case DropshippingDisabled = 'dropshipping_disabled';
+    case PartnerSellingEnabled = 'partner_selling_enabled';
+    case PartnerSellingDisabled = 'partner_selling_disabled';
 
     case WholesaleEnabled = 'wholesale_enabled';
     case WholesaleDisabled = 'wholesale_disabled';
 
     public const AXIS_LIFECYCLE = 'lifecycle';
 
-    public const AXIS_DROPSHIPPING = 'dropshipping';
+    public const AXIS_PARTNER_SELLING = 'partner_selling';
 
     public const AXIS_WHOLESALE = 'wholesale';
 
@@ -79,8 +79,8 @@ enum ProductStatus: string implements TransitionableState
              */
             self::Archived => [self::Draft],
 
-            self::DropshippingEnabled => [self::DropshippingDisabled],
-            self::DropshippingDisabled => [self::DropshippingEnabled],
+            self::PartnerSellingEnabled => [self::PartnerSellingDisabled],
+            self::PartnerSellingDisabled => [self::PartnerSellingEnabled],
 
             self::WholesaleEnabled => [self::WholesaleDisabled],
             self::WholesaleDisabled => [self::WholesaleEnabled],
@@ -95,7 +95,7 @@ enum ProductStatus: string implements TransitionableState
     public function axis(): string
     {
         return match ($this) {
-            self::DropshippingEnabled, self::DropshippingDisabled => self::AXIS_DROPSHIPPING,
+            self::PartnerSellingEnabled, self::PartnerSellingDisabled => self::AXIS_PARTNER_SELLING,
             self::WholesaleEnabled, self::WholesaleDisabled => self::AXIS_WHOLESALE,
             default => self::AXIS_LIFECYCLE,
         };
@@ -141,11 +141,11 @@ enum ProductStatus: string implements TransitionableState
     public function tone(): string
     {
         return match ($this) {
-            self::Active, self::DropshippingEnabled, self::WholesaleEnabled => 'success',
+            self::Active, self::PartnerSellingEnabled, self::WholesaleEnabled => 'success',
             self::PendingReview => 'info',
             self::OutOfStock, self::Inactive => 'warning',
             self::Discontinued => 'danger',
-            self::Draft, self::Archived, self::DropshippingDisabled, self::WholesaleDisabled => 'neutral',
+            self::Draft, self::Archived, self::PartnerSellingDisabled, self::WholesaleDisabled => 'neutral',
         };
     }
 }

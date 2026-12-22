@@ -47,7 +47,7 @@ use Illuminate\Support\Facades\Route;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 

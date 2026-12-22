@@ -465,7 +465,7 @@ class PlaceWholesaleOrder
             'tax' => $added,
             'tax_included' => $inclusive ? $charge->tax->tax : Money::zero($currency),
             'line_total' => $subtotal->minus($discount)->plus($added),
-            // No resale amount: a wholesale order is a purchase, not a dropship (D34).
+            // No resale amount: a wholesale order is a purchase, not a Partner Selling (D34).
             'resale_amount' => null,
             'tax_code' => $taxed ? $charge->tax->code : null,
             'tax_rate_basis_points' => $taxed ? $charge->tax->rateBasisPoints : null,

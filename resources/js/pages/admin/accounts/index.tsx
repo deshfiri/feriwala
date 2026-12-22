@@ -384,9 +384,9 @@ export default function AdminAccountsIndex({
                                         ),
                                     },
                                     {
-                                        value: 'dropshipping',
+                                        value: 'partner_selling',
                                         label: t(
-                                            'accounts.facilities.dropshipping',
+                                            'accounts.facilities.partner_selling',
                                         ),
                                     },
                                     {

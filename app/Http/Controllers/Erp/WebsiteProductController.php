@@ -129,7 +129,7 @@ class WebsiteProductController extends Controller
         // confirms it exists (§12, §31.3).
         /** @var Product|null $product */
         $product = $this->eligibility
-            ->query($record->businessAccount, SalesChannel::Dropshipping)
+            ->query($record->businessAccount, SalesChannel::PartnerSelling)
             ->where('public_id', $validated['product'])
             ->first();
 

@@ -104,7 +104,7 @@ test('another supplier can neither list nor open this supplier\'s offer or rate'
 test('the client catalogue shows the platform rate of the preferred offer and nothing of the supplier', function () {
     $account = websiteTestAccount(extra: [
         PackageFeature::WholesaleEnabled->value => '1',
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
     ]);
 
     $this->actingAs($this->manager)->post(route('admin.supplier-offers.preferred.store', $this->offer))
@@ -122,13 +122,13 @@ test('the client catalogue shows the platform rate of the preferred offer and no
     supplierLeakTestAssertClean(supplierLeakTestPage($browse));
     supplierLeakTestAssertClean(supplierLeakTestPage($show));
 
-    $dropship = $this->actingAs($client)->get(route('catalog.dropshipping.show', $this->product->slug))->assertOk();
-    supplierLeakTestAssertClean(supplierLeakTestPage($dropship));
+    $partnerSelling = $this->actingAs($client)->get(route('catalog.partner-selling.show', $this->product->slug))->assertOk();
+    supplierLeakTestAssertClean(supplierLeakTestPage($partnerSelling));
 });
 
 test('a partner website\'s storefront api never carries the supplier rate, margin or supplier identity', function () {
     $account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $website = Website::factory()->forAccount($account)->active()->create();

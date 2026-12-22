@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
  * `block_wholesale_orders` becomes `block_new_orders` (§7.4).
  *
  * The consequence used to stop wholesale ordering alone, which left the
- * dropshipping channel open: a business we were unsure enough about to stop
+ * Partner Selling channel open: a business we were unsure enough about to stop
  * buying from us could still take new orders through its own storefront. One
  * consequence now covers both, and {@see KycConsequence}
  * carries the single `BlockNewOrders` case.

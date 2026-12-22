@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -352,12 +352,12 @@ describe('what is on sale (P2 H9)', function () {
             ->assertJsonPath('data.0.id', $kept->product->public_id);
     });
 
-    it('never lists a product this website\'s owner may not sell by dropshipping', function (array $product) {
+    it('never lists a product this website\'s owner may not sell by Partner Selling', function (array $product) {
         $ineligible = storefrontSelection($this->website, productAttributes: $product);
 
         storefrontCatalogueAbsent($this, $ineligible);
     })->with([
-        'dropshipping switched off' => [['dropshipping_status' => ProductStatus::DropshippingDisabled]],
+        'Partner Selling switched off' => [['partner_selling_status' => ProductStatus::PartnerSellingDisabled]],
         'not active' => [['status' => ProductStatus::Inactive]],
     ]);
 
@@ -376,15 +376,15 @@ describe('what is on sale (P2 H9)', function () {
 
     it('never lists another website\'s products, even ones it publishes', function () {
         $other = Website::factory()->forAccount(websiteTestAccount(extra: [
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
         ]))->active()->create();
         $theirs = storefrontSelection($other);
 
         storefrontCatalogueAbsent($this, $theirs);
     });
 
-    it('lists nothing for an owner whose package does not include dropshipping', function () {
-        $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '0']);
+    it('lists nothing for an owner whose package does not include Partner Selling', function () {
+        $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '0']);
         $website = Website::factory()->forAccount($account)->active()->create();
         [$credential, $secret] = storefrontCredential($website);
         storefrontSelection($website);

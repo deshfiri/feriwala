@@ -153,10 +153,13 @@ Banij manages the categories. A product's category shows on the shop by itself.
 
 There are two paths.
 
-### A. Dropshipping products from the central catalogue
+### A. Partner Selling products from the central catalogue
 
-1. `GET /catalog/dropshipping` lists the products this account may sell. Each card has a `slug`.
-2. `GET /catalog/dropshipping/{slug}` returns the detail, including `public_id`.
+1. `GET /catalog/partner-selling` lists the products this account may sell. Each card has a `slug`.
+2. `GET /catalog/partner-selling/{slug}` returns the detail, including `public_id`.
+
+> **Renamed on 2026-12-22.** These were `/catalog/dropshipping` and `/catalog/dropshipping/{slug}`, and the field values `dropshipping` and `dropshipping_enabled` are now `partner_selling` and `partner_selling_enabled`. The old two addresses still answer for now, so an app already installed keeps working; move the app to the new ones, then tell Banij so the old ones can be removed.
+
 3. `POST /websites/{website}/products` with `{ "product": "<public_id>" }` returns a `201` selection
    in status `selected`, not yet on sale.
 4. Set the price and details with `PATCH /websites/{website}/products/{selection}`. Send only the
