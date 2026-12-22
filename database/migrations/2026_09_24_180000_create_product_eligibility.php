@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * Two scopes on the product say what the two lists mean, so an empty list never
  * has to be interpreted. **A new product is offered to no package** until one is
  * chosen — the reading that assumes the least — and to any account that the
- * package rules let through. §12 requires every dropshipping product to be
+ * package rules let through. §12 requires every Partner Selling product to be
  * "eligible for the selected Package"; a default of every package would make
  * that true by accident rather than by decision.
  *

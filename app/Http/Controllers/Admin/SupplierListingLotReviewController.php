@@ -177,7 +177,7 @@ class SupplierListingLotReviewController extends Controller
             'entries.*.items.*.supplier_rate' => ['nullable', new DecimalAmountRule],
             'entries.*.items.*.approved_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'entries.*.items.*.wholesale_enabled' => ['nullable', 'boolean'],
-            'entries.*.items.*.dropshipping_enabled' => ['nullable', 'boolean'],
+            'entries.*.items.*.partner_selling_enabled' => ['nullable', 'boolean'],
             'entries.*.items.*.note' => ['nullable', 'string', 'max:1000'],
 
             // A reviewer's own confirmed (or corrected) logistics figures,

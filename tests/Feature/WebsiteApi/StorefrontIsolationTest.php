@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Route;
  */
 beforeEach(function () {
     $features = [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ];
 

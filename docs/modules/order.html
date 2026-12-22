@@ -21,7 +21,7 @@
         <thead><tr><th>Source value</th><th>Case</th><th>Who places it</th><th>What it is</th></tr></thead>
         <tbody>
         <tr><td><code>erp_wholesale</code></td><td><code>ErpWholesale</code></td><td>A Partner (business account) in the ERP or the mobile app</td><td>A purchase from Banij (D13, D34). Always paid in full, from a gateway or from the wallet. Fulfilled by the central warehouse or a Supplier offer. Paying it also credits the Partner's own stock.</td></tr>
-        <tr><td><code>website</code></td><td><code>Website</code></td><td>A customer of a Partner's storefront, through the signed Storefront API</td><td>The <strong>Store Order</strong> (dropshipping). Banij is merchant of record (D12). Moves through a strict named-action workflow (D34).</td></tr>
+        <tr><td><code>website</code></td><td><code>Website</code></td><td>A customer of a Partner's storefront, through the signed Storefront API</td><td>The <strong>Store Order</strong> (Partner Selling). Banij is merchant of record (D12). Moves through a strict named-action workflow (D34).</td></tr>
         <tr><td><code>exchange</code></td><td><code>Exchange</code></td><td>The system, when an exchange case is opened (D35)</td><td>The replacement parcel of an exchange. Not a sale: no payment of its own, no second profit or payable.</td></tr>
         <tr><td><code>manual</code>, <code>api</code>, <code>admin</code>, <code>external</code></td><td><code>ManualEntry</code>, <code>Api</code>, <code>AdminEntry</code>, <code>ExternalChannel</code></td><td>Reserved</td><td>Declared in the enum (§18.1) but no action in this module creates them. The enum's own docblock says they arrive with the modules that create them.</td></tr>
         </tbody>

@@ -29,7 +29,7 @@ use Illuminate\Database\DatabaseManager;
  *
  *   1. it has a **price** somebody set — the database refuses a published row
  *      without one, and this says so in words first;
- *   2. the product is **still eligible** for this account on the dropshipping
+ *   2. the product is **still eligible** for this account on the Partner Selling
  *      channel — a product withdrawn since it was chosen must not go live;
  *   3. the account has **not used up its publish limit** (§8.1);
  *   4. the owner has **units left to sell** of it (D34).
@@ -76,7 +76,7 @@ class SetWebsiteProductPublication
             throw WebsiteRefused::priceRequired();
         }
 
-        if (! $this->eligibility->isEligible($selection->product, $website->businessAccount, SalesChannel::Dropshipping)) {
+        if (! $this->eligibility->isEligible($selection->product, $website->businessAccount, SalesChannel::PartnerSelling)) {
             throw WebsiteRefused::productNotEligible();
         }
 

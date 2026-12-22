@@ -217,7 +217,7 @@ class SupplierListingController extends Controller
             // different figure, which the opening movement then records.
             'items.*.approved_quantity' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'items.*.wholesale_enabled' => ['nullable', 'boolean'],
-            'items.*.dropshipping_enabled' => ['nullable', 'boolean'],
+            'items.*.partner_selling_enabled' => ['nullable', 'boolean'],
             'items.*.note' => ['nullable', 'string', 'max:1000'],
 
             // A reviewer's own confirmed (or corrected) logistics figures,

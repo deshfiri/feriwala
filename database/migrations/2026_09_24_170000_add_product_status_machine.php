@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * live.
  *
  * `products.status` holds only the seven lifecycle statuses, by CHECK, so the
- * channel statuses (§11.2's Dropshipping and Wholesale Enabled/Disabled) cannot
+ * channel statuses (§11.2's Partner Selling and Wholesale Enabled/Disabled) cannot
  * be written into the wrong column by anything that bypasses the enum.
  *
  * `published_at` is the first moment a product became Active, and is never moved
@@ -36,7 +36,7 @@ return new class extends Migration
             // archived, and its history is the reason.
             $table->foreignId('product_id')->constrained('products')->restrictOnDelete();
 
-            // Which of §11.2's three axes moved: lifecycle, dropshipping, wholesale.
+            // Which of §11.2's three axes moved: lifecycle, Partner Selling, wholesale.
             $table->string('axis', 20);
             $table->string('from_status', 30)->nullable();
             $table->string('to_status', 30);

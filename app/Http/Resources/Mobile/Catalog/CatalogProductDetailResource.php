@@ -58,7 +58,7 @@ class CatalogProductDetailResource extends JsonResource
                 : $product->category->parent->name.' › '.$product->category->name,
             'brand' => $product->brand?->name,
             'package_scope' => $product->package_scope->value,
-            /** `wholesale`, `dropshipping`, or `all` when opened from the unified catalogue. */
+            /** `wholesale`, `partner_selling`, or `all` when opened from the unified catalogue. */
             'channel' => $context['channel'],
             'modes' => ['wholesale' => $wholesale, 'partner_selling' => $context['partner_selling']],
             'media' => $context['media'],

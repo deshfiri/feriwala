@@ -32,7 +32,7 @@ beforeEach(function () {
     config(['content_library.archives.spare_megabytes' => 0]);
 
     $this->account = websiteTestAccount(1, true, [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::WholesaleEnabled->value => '1',
     ]);
     $this->account->owner->forceFill(['created_at' => now()->subYear()])->save();
@@ -170,7 +170,7 @@ it('gives nothing of a product the account may not use, whatever id is asked for
     $this->get(route('content-library.archives.download', $archive))->assertNotFound();
 })->with([
     'another package\'s' => [['package_scope' => PackageScope::SelectedPackages]],
-    'on no channel' => [['dropshipping_status' => ProductStatus::DropshippingDisabled, 'wholesale_status' => ProductStatus::WholesaleDisabled]],
+    'on no channel' => [['partner_selling_status' => ProductStatus::PartnerSellingDisabled, 'wholesale_status' => ProductStatus::WholesaleDisabled]],
 ]);
 
 it('counts an item as seen when it is opened, saved or copied, and not before', function () use ($video, $text) {
@@ -189,7 +189,7 @@ it('counts an item as seen when it is opened, saved or copied, and not before', 
     expect($new())->toBe(0)->and($fourth->refresh()->downloads_count)->toBe(0)->and($second->refresh()->downloads_count)->toBe(1);
 
     // Another person of another account still has all four.
-    $other = websiteTestAccount(1, true, [PackageFeature::DropshippingEnabled->value => '1'])->owner;
+    $other = websiteTestAccount(1, true, [PackageFeature::PartnerSellingEnabled->value => '1'])->owner;
     $other->forceFill(['created_at' => now()->subYear()])->save();
     $this->actingAs($other)->get(route('content-library.index'))->assertInertia(fn (Assert $page) => $page->where('new_count', 4));
 });

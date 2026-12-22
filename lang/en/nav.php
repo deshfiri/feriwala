@@ -70,7 +70,7 @@ return [
     'wholesale_catalogue' => 'Wholesale catalogue',
     'wholesale_cart' => 'Wholesale cart',
     'wholesale_orders' => 'Wholesale orders',
-    'dropshipping_catalogue' => 'Partner Selling Products',
+    'partner_selling_catalogue' => 'Partner Selling Products',
     'websites' => 'My websites',
     'manage_websites' => 'Manage website',
     'website_products' => 'Website products',

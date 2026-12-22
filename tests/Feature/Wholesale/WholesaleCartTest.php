@@ -334,7 +334,7 @@ describe('who reaches a cart', function () {
 
         $hose = wholesaleCartProduct('FW-HOSE', 'Garden hose', [
             'wholesale_status' => ProductStatus::WholesaleDisabled,
-            'dropshipping_status' => ProductStatus::DropshippingEnabled,
+            'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
         ]);
         wholesaleCartStock($hose, null, 9);
 

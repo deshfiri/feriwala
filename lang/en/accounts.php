@@ -55,7 +55,7 @@ return [
 
     'facilities' => [
         'wholesale' => 'Wholesale',
-        'dropshipping' => 'Partner Selling',
+        'partner_selling' => 'Partner Selling',
         'both' => 'Wholesale and Partner Selling',
     ],
 

@@ -36,7 +36,7 @@ beforeEach(function () {
 
     $this->both = partnerProductsProduct('PP-BOTH', 'Both ways', $this->category, [
         'wholesale_status' => ProductStatus::WholesaleEnabled,
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
         'suggested_selling_price' => Money::fromDecimal('2600.00', Currency::BDT),
         'minimum_selling_price' => Money::fromDecimal('2300.00', Currency::BDT),
     ]);
@@ -44,7 +44,7 @@ beforeEach(function () {
         'wholesale_status' => ProductStatus::WholesaleEnabled,
     ]);
     $this->sellingOnly = partnerProductsProduct('PP-SELL', 'Selling only', $this->category, [
-        'dropshipping_status' => ProductStatus::DropshippingEnabled,
+        'partner_selling_status' => ProductStatus::PartnerSellingEnabled,
     ]);
     $this->neither = partnerProductsProduct('PP-NONE', 'Neither', $this->category);
 });
@@ -262,7 +262,7 @@ describe('the unified Products page', function () {
     it('says plainly when the package includes neither way', function () {
         $account = partnerProductsAccount([
             PackageFeature::WholesaleEnabled->value => '0',
-            PackageFeature::DropshippingEnabled->value => '0',
+            PackageFeature::PartnerSellingEnabled->value => '0',
         ]);
 
         $this->actingAs($account->owner)->get(route('catalog.index'))

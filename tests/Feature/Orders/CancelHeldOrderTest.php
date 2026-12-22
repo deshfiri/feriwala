@@ -75,7 +75,7 @@ beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
     Http::preventStrayRequests();
     $this->staff = testPlatformStaff(PlatformRole::SuperAdmin);
-    $this->account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+    $this->account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
     $this->stock = wholesaleOpsStock();
 });
 

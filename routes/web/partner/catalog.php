@@ -16,10 +16,10 @@ use Illuminate\Support\Facades\Route;
 /*
  * The central catalogue for a business account (§10, §12, §13).
  *
- * Read-only, and one route set per channel. Dropshipping and wholesale
+ * Read-only, and one route set per channel. Partner Selling and wholesale
  * are separate acts on the same products, each with its own eligibility
  * query — a product switched on only for wholesale cannot be opened on
- * the dropshipping route by typing its address. Nothing here writes.
+ * the Partner Selling route by typing its address. Nothing here writes.
  */
 // The one Products workspace: every product the account may use, once,
 // with its wholesale and Partner Selling terms. The two channel screens
@@ -42,18 +42,15 @@ Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteControll
     ->name('catalog.mine.websites.update');
 Route::get('catalog/{product}', [BusinessCatalogController::class, 'product'])
     ->name('catalog.show')
-    ->where('product', '(?!wholesale$|dropshipping$|partner-selling$)[^/]+');
+    ->where('product', '(?!wholesale$|partner-selling$)[^/]+');
 Route::get('catalog/wholesale', [BusinessCatalogController::class, 'wholesale'])
     ->name('catalog.wholesale.index');
 Route::get('catalog/wholesale/{product}', [BusinessCatalogController::class, 'showWholesale'])
     ->name('catalog.wholesale.show');
-// "Partner Selling" in the address too; links to the old address still arrive.
-Route::get('catalog/partner-selling', [BusinessCatalogController::class, 'dropshipping'])
-    ->name('catalog.dropshipping.index');
-Route::get('catalog/partner-selling/{product}', [BusinessCatalogController::class, 'showDropshipping'])
-    ->name('catalog.dropshipping.show');
-Route::get('catalog/dropshipping', fn () => redirect('/catalog/partner-selling', 301));
-Route::get('catalog/dropshipping/{product}', fn (string $product) => redirect('/catalog/partner-selling/'.rawurlencode($product), 301));
+Route::get('catalog/partner-selling', [BusinessCatalogController::class, 'partnerSelling'])
+    ->name('catalog.partner-selling.index');
+Route::get('catalog/partner-selling/{product}', [BusinessCatalogController::class, 'showPartnerSelling'])
+    ->name('catalog.partner-selling.show');
 
 /*
  * Central stock set aside for this account (§19, P3-30). Read-only and
