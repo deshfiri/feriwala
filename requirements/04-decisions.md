@@ -3524,3 +3524,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Four figures at the top:** the permissions it allows out of all of them, the areas it can use, the people with the role, and whether it needs two-factor sign-in.
 - **What it may do is text, not boxes to tick:** each area is a card with its count and a tick against each permission. "Allowed" shows only what it has; "All" shows the rest with a dash. A search finds a permission or an area.
 - **Changed in a panel:** "Edit permissions" opens it from the right, with the same search, "Select all", "Clear all", one tick for a whole area, and a reason; nothing changes until Save. A custom role's name and description have their own small window. Who may change what is as before: a custom role by those who manage roles, a fixed role only by a Super Admin, who may still reset it to the default.
+
+## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
+
+**Instructed by the Project Owner on 2026-12-22:** "let the superadmin delete the lower staffs, also change their password, change their account name, change their email, change their mobile number. So super admin can manage them easily, also delete them. Do that with Banij consistency."
+
+- **Who:** only a Super Admin, and only for staff below them (Admins included). Never another Super Admin, whose login details are their own, and never themselves. Each change asks for the Super Admin's password on the full page first (D91), needs a reason, and is audited.
+- **Name, email and mobile:** shown as text in a Login details card; Edit details opens a window with Save and Cancel. The email and mobile must not belong to another login. The person signs in with the new email at once and is told by email what changed, at their old address too.
+- **Password:** Change password sets a new one; they are signed out everywhere and told by email that it changed (never what it is).
+- **Delete:** the person can never sign in again; they lose every role, their password, passkeys, two-factor and sessions; their email and mobile are freed for someone else; they leave the staff list. Their row is not removed, because orders, approvals and the audit trail point at it and Banij keeps those whole (2026-12-06): only their name stays, on what they did. This cannot be undone.

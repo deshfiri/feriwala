@@ -155,6 +155,16 @@ class StaffAuthority
             return [StaffDecision::Refused, 'You cannot change your own sign-in or roles.'];
         }
 
+        if ($change->isSuperAdminsAlone()) {
+            if (! $this->isSuperAdmin($actor)) {
+                return [StaffDecision::Refused, 'Only a Super Admin can change another staff member\'s login details or delete them.'];
+            }
+
+            return $this->isSuperAdmin($subject)
+                ? [StaffDecision::Refused, 'A Super Admin\'s login details are their own to change.']
+                : [StaffDecision::Allowed, null];
+        }
+
         if ($this->isSuperAdmin($subject)) {
             if (! $this->isSuperAdmin($actor)) {
                 return [StaffDecision::Refused, 'Only a Super Admin can change a Super Admin.'];
