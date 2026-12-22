@@ -1,13 +1,27 @@
 import { Form, Head } from '@inertiajs/react';
-import { useState } from 'react';
+import {
+    Check,
+    KeyRound,
+    LayoutGrid,
+    Minus,
+    Pencil,
+    Search,
+    ShieldCheck,
+    Users,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import ReasonDialog from '@/components/forms/reason-dialog';
+import ReasonTextarea from '@/components/forms/reason-textarea';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -18,13 +32,22 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetFooter,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useTranslation } from '@/hooks/use-translation';
+import { matchesSearch } from '@/lib/search';
+import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import RolesController from '@/actions/App/Http/Controllers/Admin/RolesController';
 import { index as rolesIndex } from '@/routes/admin/roles';
-import type { StatusTone } from '@/lib/status';
-import ReasonTextarea from '@/components/forms/reason-textarea';
-import PagedList from '@/components/paged-list';
 
 type RoleSummary = {
     key: string;
@@ -67,14 +90,24 @@ type Props = {
     can: { manage: boolean; clone: boolean; customize: boolean };
 };
 
+/** One module as the page shows it: every permission, and whether the role has it. */
+type ModuleView = {
+    module: string;
+    permissions: { key: string; label: string; allowed: boolean }[];
+};
+
 const controlClass =
     'border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none';
 
 /**
- * One role's detail. A custom role gets an editable permission set, a clone
- * action and an archive action (Role and Permission management). A fixed
- * PlatformRole is read-only, except to a Super Admin, who may choose exactly
- * which permissions it carries and reset it to the platform default.
+ * One role (Roles & permissions), in Banij's own layout (D105): its figures in
+ * four cards, what it may do as plain text — every permission when the
+ * catalogue is known, with a search and "Allowed / All" — and changes made in a
+ * panel with Save and Cancel, never by ticking boxes on the page.
+ *
+ * A custom role's permissions, name and description are changed by those who
+ * manage roles; a fixed role's permissions only by a Super Admin, who may also
+ * reset them to the platform default.
  */
 export default function RoleShow({
     role,
@@ -88,12 +121,67 @@ export default function RoleShow({
     const [cloning, setCloning] = useState(false);
     const [archiving, setArchiving] = useState(false);
     const [resetting, setResetting] = useState(false);
+    const [editingPermissions, setEditingPermissions] = useState(false);
+    const [editingDetails, setEditingDetails] = useState(false);
+
+    const assigned = useMemo(
+        () => new Set(assignedPermissionNames ?? []),
+        [assignedPermissionNames],
+    );
+
+    // Every permission, allowed or not, when the catalogue came with the page;
+    // otherwise only what the role is allowed.
+    const modules: ModuleView[] = useMemo(
+        () =>
+            editablePermissionGroups && assignedPermissionNames
+                ? editablePermissionGroups.map((group) => ({
+                      module: group.module,
+                      permissions: group.permissions.map((permission) => ({
+                          key: permission.name,
+                          label: permission.label,
+                          allowed: assigned.has(permission.name),
+                      })),
+                  }))
+                : permissionGroups.map((group) => ({
+                      module: group.module,
+                      permissions: group.actions.map((action) => ({
+                          key: `${group.module}.${action}`,
+                          label: action,
+                          allowed: true,
+                      })),
+                  })),
+        [
+            editablePermissionGroups,
+            assignedPermissionNames,
+            permissionGroups,
+            assigned,
+        ],
+    );
+
+    const knowsEverything = Boolean(
+        editablePermissionGroups && assignedPermissionNames,
+    );
+    const total = modules.reduce(
+        (sum, group) => sum + group.permissions.length,
+        0,
+    );
+    const allowed = modules.reduce(
+        (sum, group) =>
+            sum +
+            group.permissions.filter((permission) => permission.allowed).length,
+        0,
+    );
+    const areas = modules.filter((group) =>
+        group.permissions.some((permission) => permission.allowed),
+    ).length;
+
+    const editsPermissions = knowsEverything && (can.customize || can.manage);
 
     return (
         <>
             <Head title={role.label} />
 
-            <PageContainer width="narrow">
+            <PageContainer>
                 <PageHeader
                     title={role.label}
                     back={{
@@ -126,63 +214,203 @@ export default function RoleShow({
                                     label={t('access.roles.archived')}
                                 />
                             )}
-                            {role.requires_two_factor && (
-                                <StatusPill
-                                    tone="warning"
-                                    label={t(
-                                        'access.roles.requires_two_factor',
-                                    )}
-                                />
-                            )}
                         </>
                     }
-                    description={
-                        role.description ??
-                        t('access.roles.holder_count', {
-                            count: role.holder_count,
-                        })
-                    }
+                    description={role.description ?? undefined}
                     actions={
-                        can.clone && (
-                            <Button
-                                variant="outline"
-                                onClick={() => setCloning(true)}
-                            >
-                                {t('access.roles.clone')}
-                            </Button>
-                        )
+                        <>
+                            {can.clone && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setCloning(true)}
+                                >
+                                    {t('access.roles.clone')}
+                                </Button>
+                            )}
+                            {can.manage && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setEditingDetails(true)}
+                                >
+                                    {t('access.roles.edit_details')}
+                                </Button>
+                            )}
+                            {editsPermissions && (
+                                <Button
+                                    onClick={() => setEditingPermissions(true)}
+                                >
+                                    <Pencil />
+                                    {t('access.roles.edit_permissions_button')}
+                                </Button>
+                            )}
+                        </>
                     }
                 />
 
                 {role.type === 'custom' && role.is_archived && (
                     <SectionCard>
-                        <p className="text-muted-foreground text-sm">
+                        <p className="text-sm">
                             {t('access.roles.archived_notice')}
                         </p>
                     </SectionCard>
                 )}
 
-                {can.customize &&
-                editablePermissionGroups &&
-                assignedPermissionNames ? (
-                    <CustomizeSystemRole
-                        roleKey={role.key}
-                        isCustomized={role.is_customized}
-                        groups={editablePermissionGroups}
-                        assigned={assignedPermissionNames}
-                        onReset={() => setResetting(true)}
+                <StatCardGrid>
+                    <StatCard
+                        label={t('access.roles.figures.allowed')}
+                        value={
+                            role.is_protected
+                                ? t('access.roles.figures.everything')
+                                : knowsEverything
+                                  ? t('access.roles.figures.of', {
+                                        count: allowed,
+                                        total,
+                                    })
+                                  : allowed
+                        }
+                        icon={KeyRound}
+                        tone="brand"
                     />
-                ) : can.manage &&
-                  editablePermissionGroups &&
-                  assignedPermissionNames ? (
-                    <SectionCard title={t('access.roles.edit_permissions')}>
+                    <StatCard
+                        label={t('access.roles.figures.areas')}
+                        value={
+                            role.is_protected
+                                ? t('access.roles.figures.everything')
+                                : knowsEverything
+                                  ? t('access.roles.figures.of', {
+                                        count: areas,
+                                        total: modules.length,
+                                    })
+                                  : areas
+                        }
+                        icon={LayoutGrid}
+                        tone="info"
+                    />
+                    <StatCard
+                        label={t('access.roles.figures.people')}
+                        value={role.holder_count}
+                        icon={Users}
+                        tone="success"
+                    />
+                    <StatCard
+                        label={t('access.roles.figures.two_factor')}
+                        value={
+                            role.requires_two_factor
+                                ? t('access.roles.figures.required')
+                                : t('access.roles.figures.not_required')
+                        }
+                        icon={ShieldCheck}
+                        tone={role.requires_two_factor ? 'warning' : 'neutral'}
+                    />
+                </StatCardGrid>
+
+                <PermissionsSection
+                    modules={modules}
+                    grantsEverything={role.is_protected}
+                    showsAll={knowsEverything}
+                    isCustomized={role.is_customized}
+                    canReset={can.customize && role.is_customized}
+                    onReset={() => setResetting(true)}
+                />
+
+                <SectionCard title={t('access.roles.holders_heading')}>
+                    {holders.length === 0 ? (
+                        <EmptyState
+                            description={t('access.roles.no_holders')}
+                        />
+                    ) : (
+                        <PagedList items={holders} pageKey="holders_page" bleed>
+                            {(rows) => (
+                                <ul className="divide-border divide-y">
+                                    {rows.map((holder) => (
+                                        <li
+                                            key={holder.public_id}
+                                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="truncate text-sm font-medium">
+                                                    {holder.name}
+                                                </div>
+                                                <div className="text-muted-foreground truncate text-sm">
+                                                    {holder.email}
+                                                </div>
+                                            </div>
+                                            <StatusPill
+                                                tone={
+                                                    holder.identity_status_tone
+                                                }
+                                                label={
+                                                    holder.identity_status_label
+                                                }
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </PagedList>
+                    )}
+                </SectionCard>
+
+                {role.type === 'custom' && can.manage && (
+                    <SectionCard
+                        title={t('access.roles.archive')}
+                        tone="destructive"
+                        actions={
+                            <Button
+                                variant="destructive"
+                                onClick={() => setArchiving(true)}
+                            >
+                                {t('access.roles.archive')}
+                            </Button>
+                        }
+                    >
+                        <p className="text-sm">
+                            {t('access.roles.archive_description')}
+                        </p>
+                    </SectionCard>
+                )}
+            </PageContainer>
+
+            {editsPermissions && editingPermissions && (
+                <PermissionsPanel
+                    role={role}
+                    groups={editablePermissionGroups ?? []}
+                    assigned={assignedPermissionNames ?? []}
+                    customizing={can.customize}
+                    onClose={() => setEditingPermissions(false)}
+                />
+            )}
+
+            {can.manage && (
+                <Dialog
+                    open={editingDetails}
+                    onOpenChange={(next) => !next && setEditingDetails(false)}
+                >
+                    <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                            <DialogTitle>
+                                {t('access.roles.edit_details')}
+                            </DialogTitle>
+                        </DialogHeader>
+
                         <Form
                             {...RolesController.update.form(role.key)}
                             options={{ preserveScroll: true }}
+                            onSuccess={() => setEditingDetails(false)}
                             className="grid gap-4"
                         >
                             {({ errors, processing }) => (
                                 <>
+                                    {(assignedPermissionNames ?? []).map(
+                                        (name) => (
+                                            <input
+                                                key={name}
+                                                type="hidden"
+                                                name="permissions[]"
+                                                value={name}
+                                            />
+                                        ),
+                                    )}
                                     <div className="grid gap-2">
                                         <Label htmlFor="role-edit-name">
                                             {t('access.roles.name')}
@@ -215,54 +443,6 @@ export default function RoleShow({
                                         />
                                     </div>
 
-                                    <fieldset className="grid gap-4">
-                                        <legend className="text-xs font-medium max-sm:mb-2">
-                                            {t(
-                                                'access.roles.permissions_heading',
-                                            )}
-                                        </legend>
-                                        {editablePermissionGroups.map(
-                                            (group) => (
-                                                <div
-                                                    key={group.module}
-                                                    className="grid gap-1.5 max-sm:gap-0"
-                                                >
-                                                    <div className="text-xs font-semibold">
-                                                        {group.module}
-                                                    </div>
-                                                    {group.permissions.map(
-                                                        (permission) => (
-                                                            <label
-                                                                key={
-                                                                    permission.name
-                                                                }
-                                                                className="flex items-center gap-2 text-sm max-sm:min-h-9"
-                                                            >
-                                                                <input
-                                                                    type="checkbox"
-                                                                    name="permissions[]"
-                                                                    value={
-                                                                        permission.name
-                                                                    }
-                                                                    defaultChecked={assignedPermissionNames.includes(
-                                                                        permission.name,
-                                                                    )}
-                                                                    className="accent-brand"
-                                                                />
-                                                                {
-                                                                    permission.label
-                                                                }
-                                                            </label>
-                                                        ),
-                                                    )}
-                                                </div>
-                                            ),
-                                        )}
-                                        <InputError
-                                            message={errors.permissions}
-                                        />
-                                    </fieldset>
-
                                     <div className="grid gap-2">
                                         <Label htmlFor="role-edit-reason">
                                             {t('access.roles.reason')}
@@ -276,102 +456,34 @@ export default function RoleShow({
                                             minLength={5}
                                             className={controlClass}
                                         />
-                                        <p className="text-muted-foreground text-xs">
-                                            {t('access.roles.reason_help')}
-                                        </p>
                                         <InputError message={errors.reason} />
                                     </div>
 
-                                    <Button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="w-full sm:w-fit"
-                                    >
-                                        {processing && <Spinner />}
-                                        {t('access.roles.submit')}
-                                    </Button>
+                                    <DialogFooter className="gap-2 sm:gap-2">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setEditingDetails(false)
+                                            }
+                                            disabled={processing}
+                                        >
+                                            {t('common.actions.cancel')}
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('access.roles.submit')}
+                                        </Button>
+                                    </DialogFooter>
                                 </>
                             )}
                         </Form>
-                    </SectionCard>
-                ) : (
-                    <SectionCard title={t('access.roles.permissions_heading')}>
-                        {role.is_protected ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('access.roles.grants_everything')}
-                            </p>
-                        ) : (
-                            <ul className="divide-border divide-y">
-                                {permissionGroups.map((group) => (
-                                    <li
-                                        key={group.module}
-                                        className="py-3 first:pt-0 last:pb-0"
-                                    >
-                                        <div className="text-sm font-medium">
-                                            {group.module}
-                                        </div>
-                                        <div className="text-muted-foreground text-xs">
-                                            {group.actions.join(', ')}
-                                        </div>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </SectionCard>
-                )}
-
-                <SectionCard title={t('access.roles.holders_heading')}>
-                    {holders.length === 0 ? (
-                        <EmptyState
-                            description={t('access.roles.no_holders')}
-                        />
-                    ) : (
-                        <PagedList items={holders} pageKey="holders_page" bleed>
-                            {(rows) => (
-                                <ul className="divide-border divide-y">
-                                    {rows.map((holder) => (
-                                        <li
-                                            key={holder.public_id}
-                                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                                        >
-                                            <div className="min-w-0">
-                                                <div className="truncate text-sm font-medium">
-                                                    {holder.name}
-                                                </div>
-                                                <div className="text-muted-foreground truncate text-xs">
-                                                    {holder.email}
-                                                </div>
-                                            </div>
-                                            <StatusPill
-                                                tone={
-                                                    holder.identity_status_tone
-                                                }
-                                                label={
-                                                    holder.identity_status_label
-                                                }
-                                            />
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </PagedList>
-                    )}
-                </SectionCard>
-
-                {role.type === 'custom' && can.manage && (
-                    <SectionCard
-                        title={t('access.roles.archive')}
-                        tone="destructive"
-                    >
-                        <Button
-                            variant="destructive"
-                            onClick={() => setArchiving(true)}
-                        >
-                            {t('access.roles.archive')}
-                        </Button>
-                    </SectionCard>
-                )}
-            </PageContainer>
+                    </DialogContent>
+                </Dialog>
+            )}
 
             {can.clone && (
                 <Dialog
@@ -492,27 +604,195 @@ export default function RoleShow({
 }
 
 /**
- * A Super Admin's checklist for a fixed role: every permission, ticked where
- * the role carries it now. Saving replaces the role's set; the server marks it
- * customised so a deploy leaves it alone.
+ * What the role may do, as text: each area in a card, every permission in it
+ * with a tick or a dash. "Allowed" shows only what the role has.
  */
-function CustomizeSystemRole({
-    roleKey,
+function PermissionsSection({
+    modules,
+    grantsEverything,
+    showsAll,
     isCustomized,
-    groups,
-    assigned,
+    canReset,
     onReset,
 }: {
-    roleKey: string;
+    modules: ModuleView[];
+    grantsEverything: boolean;
+    showsAll: boolean;
     isCustomized: boolean;
+    canReset: boolean;
+    onReset: () => void;
+}) {
+    const { t } = useTranslation();
+    const [search, setSearch] = useState('');
+    const [show, setShow] = useState<'allowed' | 'all'>('allowed');
+
+    const shown = modules
+        .map((group) => ({
+            ...group,
+            permissions: group.permissions.filter(
+                (permission) =>
+                    (show === 'all' || permission.allowed) &&
+                    (matchesSearch(search, group.module, permission.label) ||
+                        matchesSearch(search, group.module)),
+            ),
+        }))
+        .filter((group) => group.permissions.length > 0);
+
+    if (grantsEverything) {
+        return (
+            <SectionCard title={t('access.roles.permissions_heading')}>
+                <p className="text-sm">{t('access.roles.grants_everything')}</p>
+            </SectionCard>
+        );
+    }
+
+    return (
+        <SectionCard
+            title={t('access.roles.permissions_heading')}
+            actions={
+                canReset ? (
+                    <Button variant="outline" size="sm" onClick={onReset}>
+                        {t('access.roles.reset')}
+                    </Button>
+                ) : undefined
+            }
+        >
+            {isCustomized && (
+                <p className="mb-4 text-sm">
+                    {t('access.roles.customize_notice')}
+                </p>
+            )}
+
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative sm:max-w-sm sm:flex-1">
+                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                    <Input
+                        value={search}
+                        onChange={(event) => setSearch(event.target.value)}
+                        placeholder={t('access.roles.find_permission')}
+                        aria-label={t('access.roles.find_permission')}
+                        className="pl-9"
+                    />
+                </div>
+                {showsAll && (
+                    <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        value={show}
+                        onValueChange={(value) =>
+                            value && setShow(value as 'allowed' | 'all')
+                        }
+                    >
+                        <ToggleGroupItem value="allowed">
+                            {t('access.roles.show_allowed')}
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="all">
+                            {t('access.roles.show_all')}
+                        </ToggleGroupItem>
+                    </ToggleGroup>
+                )}
+            </div>
+
+            {shown.length === 0 ? (
+                <EmptyState
+                    description={
+                        search.trim() !== ''
+                            ? t('access.roles.no_permission_matches')
+                            : t('access.roles.nothing_allowed')
+                    }
+                />
+            ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {shown.map((group) => {
+                        const all = modules.find(
+                            (candidate) => candidate.module === group.module,
+                        );
+                        const count =
+                            all?.permissions.filter(
+                                (permission) => permission.allowed,
+                            ).length ?? 0;
+
+                        return (
+                            <div
+                                key={group.module}
+                                className="border-border rounded-xl border p-4"
+                            >
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                    <h3 className="text-sm font-semibold">
+                                        {group.module}
+                                    </h3>
+                                    {showsAll && (
+                                        <span className="text-muted-foreground text-sm tabular-nums">
+                                            {t('access.roles.figures.of', {
+                                                count,
+                                                total:
+                                                    all?.permissions.length ??
+                                                    0,
+                                            })}
+                                        </span>
+                                    )}
+                                </div>
+                                <ul className="grid gap-1.5">
+                                    {group.permissions.map((permission) => (
+                                        <li
+                                            key={permission.key}
+                                            className={cn(
+                                                'flex items-center gap-2 text-sm',
+                                                !permission.allowed &&
+                                                    'text-muted-foreground',
+                                            )}
+                                        >
+                                            {permission.allowed ? (
+                                                <Check
+                                                    className="text-brand size-4 shrink-0"
+                                                    aria-label={t(
+                                                        'access.roles.allowed',
+                                                    )}
+                                                />
+                                            ) : (
+                                                <Minus
+                                                    className="size-4 shrink-0"
+                                                    aria-label={t(
+                                                        'access.roles.not_allowed',
+                                                    )}
+                                                />
+                                            )}
+                                            {permission.label}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </SectionCard>
+    );
+}
+
+/**
+ * The panel permissions are changed in: a search, "Select all" and "Clear
+ * all", each area with its own tick for all of it, and a reason. Nothing
+ * changes until Save.
+ */
+function PermissionsPanel({
+    role,
+    groups,
+    assigned,
+    customizing,
+    onClose,
+}: {
+    role: RoleSummary;
     groups: EditablePermissionGroup[];
     assigned: string[];
-    onReset: () => void;
+    customizing: boolean;
+    onClose: () => void;
 }) {
     const { t } = useTranslation();
     const [selected, setSelected] = useState<Set<string>>(
         () => new Set(assigned),
     );
+    const [search, setSearch] = useState('');
 
     const toggle = (names: string[], on: boolean) =>
         setSelected((current) => {
@@ -526,145 +806,264 @@ function CustomizeSystemRole({
         group.permissions.map((permission) => permission.name),
     );
 
+    const shown = groups
+        .map((group) => ({
+            ...group,
+            permissions: group.permissions.filter(
+                (permission) =>
+                    matchesSearch(search, group.module, permission.label) ||
+                    matchesSearch(search, group.module),
+            ),
+        }))
+        .filter((group) => group.permissions.length > 0);
+
+    const form = customizing
+        ? RolesController.updatePermissions.form(role.key)
+        : RolesController.update.form(role.key);
+
     return (
-        <SectionCard
-            title={t('access.roles.customize_title')}
-            description={t('access.roles.customize_description')}
-        >
-            {isCustomized && (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-muted-foreground text-sm">
-                        {t('access.roles.customize_notice')}
-                    </p>
-                    <Button variant="outline" size="sm" onClick={onReset}>
-                        {t('access.roles.reset')}
-                    </Button>
-                </div>
-            )}
+        <Sheet open onOpenChange={(open) => !open && onClose()}>
+            <SheetContent side="right" className="w-full sm:max-w-2xl">
+                <Form
+                    {...form}
+                    options={{ preserveScroll: true }}
+                    onSuccess={onClose}
+                    className="flex min-h-0 flex-1 flex-col"
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <SheetHeader>
+                                <SheetTitle>
+                                    {t('access.roles.edit_permissions_button')}
+                                </SheetTitle>
+                                <SheetDescription>
+                                    {customizing
+                                        ? t(
+                                              'access.roles.customize_description',
+                                          )
+                                        : t('access.roles.panel_description')}
+                                </SheetDescription>
+                            </SheetHeader>
 
-            <Form
-                {...RolesController.updatePermissions.form(roleKey)}
-                options={{ preserveScroll: true }}
-                className="grid gap-4"
-            >
-                {({ errors, processing }) => (
-                    <>
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => toggle(allNames, true)}
-                            >
-                                {t('access.roles.select_all')}
-                            </Button>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => toggle(allNames, false)}
-                            >
-                                {t('access.roles.clear_all')}
-                            </Button>
-                            <span className="text-muted-foreground self-center text-xs">
-                                {t('access.roles.permission_count', {
-                                    count: selected.size,
-                                })}
-                            </span>
-                        </div>
+                            {!customizing && (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="name"
+                                        value={role.key}
+                                    />
+                                    <input
+                                        type="hidden"
+                                        name="description"
+                                        value={role.description ?? ''}
+                                    />
+                                </>
+                            )}
+                            {[...selected].map((name) => (
+                                <input
+                                    key={name}
+                                    type="hidden"
+                                    name="permissions[]"
+                                    value={name}
+                                />
+                            ))}
 
-                        <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <legend className="sr-only">
-                                {t('access.roles.permissions_heading')}
-                            </legend>
-                            {groups.map((group) => {
-                                const names = group.permissions.map(
-                                    (permission) => permission.name,
-                                );
-                                const allOn = names.every((name) =>
-                                    selected.has(name),
-                                );
-
-                                return (
-                                    <div
-                                        key={group.module}
-                                        className="grid content-start gap-1.5 rounded-lg border p-3 max-sm:gap-0"
+                            <div className="grid gap-3 px-4 pb-3">
+                                <div className="relative">
+                                    <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
+                                    <Input
+                                        value={search}
+                                        onChange={(event) =>
+                                            setSearch(event.target.value)
+                                        }
+                                        placeholder={t(
+                                            'access.roles.find_permission',
+                                        )}
+                                        aria-label={t(
+                                            'access.roles.find_permission',
+                                        )}
+                                        className="pl-9"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => toggle(allNames, true)}
                                     >
-                                        <label className="flex items-center gap-2 text-xs font-semibold max-sm:min-h-9">
-                                            <input
-                                                type="checkbox"
-                                                checked={allOn}
-                                                onChange={(event) =>
-                                                    toggle(
-                                                        names,
-                                                        event.target.checked,
-                                                    )
-                                                }
-                                                className="accent-brand"
-                                            />
-                                            {group.module}
-                                        </label>
-                                        {group.permissions.map((permission) => (
-                                            <label
-                                                key={permission.name}
-                                                className="flex items-center gap-2 pl-5 text-sm max-sm:min-h-9"
-                                            >
-                                                <input
-                                                    type="checkbox"
-                                                    name="permissions[]"
-                                                    value={permission.name}
-                                                    checked={selected.has(
-                                                        permission.name,
-                                                    )}
-                                                    onChange={(event) =>
+                                        {t('access.roles.select_all')}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => toggle(allNames, false)}
+                                    >
+                                        {t('access.roles.clear_all')}
+                                    </Button>
+                                    <span className="ml-auto text-sm font-medium tabular-nums">
+                                        {t('access.roles.figures.of', {
+                                            count: selected.size,
+                                            total: allNames.length,
+                                        })}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-4">
+                                {shown.length === 0 && (
+                                    <EmptyState
+                                        description={t(
+                                            'access.roles.no_permission_matches',
+                                        )}
+                                    />
+                                )}
+                                {shown.map((group) => {
+                                    const names = groups
+                                        .find(
+                                            (candidate) =>
+                                                candidate.module ===
+                                                group.module,
+                                        )!
+                                        .permissions.map(
+                                            (permission) => permission.name,
+                                        );
+                                    const on = names.filter((name) =>
+                                        selected.has(name),
+                                    ).length;
+                                    const moduleId = `module-${group.module.replace(/\W+/g, '-')}`;
+
+                                    return (
+                                        <fieldset
+                                            key={group.module}
+                                            className="border-border rounded-xl border"
+                                        >
+                                            <legend className="sr-only">
+                                                {group.module}
+                                            </legend>
+                                            <div className="bg-muted/40 flex items-center gap-3 rounded-t-xl border-b px-3 py-2.5">
+                                                <Checkbox
+                                                    id={moduleId}
+                                                    checked={
+                                                        on === names.length
+                                                            ? true
+                                                            : on === 0
+                                                              ? false
+                                                              : 'indeterminate'
+                                                    }
+                                                    onCheckedChange={(
+                                                        checked,
+                                                    ) =>
                                                         toggle(
-                                                            [permission.name],
-                                                            event.target
-                                                                .checked,
+                                                            names,
+                                                            checked === true,
                                                         )
                                                     }
-                                                    className="accent-brand"
                                                 />
-                                                {permission.label}
-                                            </label>
-                                        ))}
+                                                <Label
+                                                    htmlFor={moduleId}
+                                                    className="flex-1 font-semibold"
+                                                >
+                                                    {group.module}
+                                                </Label>
+                                                <span className="text-muted-foreground text-sm tabular-nums">
+                                                    {t(
+                                                        'access.roles.figures.of',
+                                                        {
+                                                            count: on,
+                                                            total: names.length,
+                                                        },
+                                                    )}
+                                                </span>
+                                            </div>
+                                            <div className="grid gap-1 p-2 sm:grid-cols-2">
+                                                {group.permissions.map(
+                                                    (permission) => {
+                                                        const id = `permission-${permission.name}`;
+
+                                                        return (
+                                                            <div
+                                                                key={
+                                                                    permission.name
+                                                                }
+                                                                className="hover:bg-surface-hover flex min-h-9 items-center gap-2.5 rounded-md px-2"
+                                                            >
+                                                                <Checkbox
+                                                                    id={id}
+                                                                    checked={selected.has(
+                                                                        permission.name,
+                                                                    )}
+                                                                    onCheckedChange={(
+                                                                        checked,
+                                                                    ) =>
+                                                                        toggle(
+                                                                            [
+                                                                                permission.name,
+                                                                            ],
+                                                                            checked ===
+                                                                                true,
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <Label
+                                                                    htmlFor={id}
+                                                                    className="flex-1 cursor-pointer font-normal"
+                                                                >
+                                                                    {
+                                                                        permission.label
+                                                                    }
+                                                                </Label>
+                                                            </div>
+                                                        );
+                                                    },
+                                                )}
+                                            </div>
+                                        </fieldset>
+                                    );
+                                })}
+                                <InputError message={errors.permissions} />
+                            </div>
+
+                            <SheetFooter className="border-border border-t">
+                                <div className="grid w-full gap-2">
+                                    <Label htmlFor="role-permissions-reason">
+                                        {t('access.roles.reason')}
+                                    </Label>
+                                    <ReasonTextarea
+                                        context="role_change"
+                                        id="role-permissions-reason"
+                                        name="reason"
+                                        rows={2}
+                                        required
+                                        minLength={5}
+                                        className={controlClass}
+                                    />
+                                    <InputError message={errors.reason} />
+                                    <div className="flex justify-end gap-2 pt-1">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={onClose}
+                                            disabled={processing}
+                                        >
+                                            {t('common.actions.cancel')}
+                                        </Button>
+                                        <Button
+                                            type="submit"
+                                            disabled={processing}
+                                        >
+                                            {processing && <Spinner />}
+                                            {t('access.roles.customize_submit')}
+                                        </Button>
                                     </div>
-                                );
-                            })}
-                        </fieldset>
-                        <InputError message={errors.permissions} />
-
-                        <div className="grid gap-2">
-                            <Label htmlFor="role-customize-reason">
-                                {t('access.roles.reason')}
-                            </Label>
-                            <ReasonTextarea
-                                context="role_change"
-                                id="role-customize-reason"
-                                name="reason"
-                                rows={2}
-                                required
-                                minLength={5}
-                                className={controlClass}
-                            />
-                            <p className="text-muted-foreground text-xs">
-                                {t('access.roles.reason_help')}
-                            </p>
-                            <InputError message={errors.reason} />
-                        </div>
-
-                        <Button
-                            type="submit"
-                            disabled={processing}
-                            className="w-full sm:w-fit"
-                        >
-                            {processing && <Spinner />}
-                            {t('access.roles.customize_submit')}
-                        </Button>
-                    </>
-                )}
-            </Form>
-        </SectionCard>
+                                </div>
+                            </SheetFooter>
+                        </>
+                    )}
+                </Form>
+            </SheetContent>
+        </Sheet>
     );
 }
 
