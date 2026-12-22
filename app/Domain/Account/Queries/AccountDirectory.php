@@ -2,12 +2,14 @@
 
 namespace App\Domain\Account\Queries;
 
+use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Wallet\Models\WalletRestriction;
+use App\Support\References\BusinessId;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -166,8 +168,8 @@ class AccountDirectory
 
     /**
      * Search across the identifiers a staff member actually has to hand: the
-     * partner number, the account's public id, its name, and the owner's name,
-     * email or mobile.
+     * Partner ID (or the one it replaced, D101), the account's public id, its
+     * name, and the owner's name, email or mobile.
      *
      * @param  Builder<BusinessAccount>  $query
      */
@@ -175,6 +177,7 @@ class AccountDirectory
     {
         $query->where(fn (Builder $q) => $q
             ->where('business_accounts.partner_number', 'ilike', "%{$search}%")
+            ->orWhereIn('business_accounts.id', app(BusinessIds::class)->formerly(BusinessId::PARTNER, $search))
             ->orWhere('business_accounts.public_id', 'ilike', "%{$search}%")
             ->orWhere('business_accounts.name', 'ilike', "%{$search}%")
             ->orWhereHas('owner', fn ($owner) => $owner

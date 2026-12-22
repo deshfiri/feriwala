@@ -2,14 +2,15 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Supplier\Models\Supplier;
+use App\Support\References\BusinessId;
 use App\Support\References\VendorNumber;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * A vendor's ID is `BJV` and eight digits, like a partner's `BJ` number, and
- * existing vendors are moved onto it. Their KYC review has a page of its own,
+ * A vendor's ID is its business ID, `BNJ-V-MMYY-000001` (D101); before that it
+ * was `BJV` and eight digits, and before that a dated `SUP-` code. Their KYC review has a page of its own,
  * reached from the vendor's KYC tab and from Manage KYC.
  */
 
@@ -18,19 +19,21 @@ beforeEach(function () {
     $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
 });
 
-it('gives a new vendor a BJV number of eight digits', function () {
+it('gives a new vendor a business ID of its own', function () {
     $vendors = Supplier::factory()->count(5)->create();
 
     foreach ($vendors as $vendor) {
-        expect(VendorNumber::matches($vendor->reference))->toBeTrue()
-            ->and($vendor->reference)->toStartWith('BJV')
-            ->and(strlen($vendor->reference))->toBe(11);
+        expect(BusinessId::matches(BusinessId::VENDOR, $vendor->reference))->toBeTrue()
+            ->and($vendor->reference)->toStartWith('BNJ-V-')
+            ->and(strlen($vendor->reference))->toBe(17);
     }
 
     expect($vendors->pluck('reference')->unique())->toHaveCount(5);
 });
 
 it('moves every existing vendor from the old SUP code onto a BJV number, and keeps the column locked afterwards', function () {
+    // As it was then: before business IDs (D101), new vendors were given BJV numbers.
+    DB::table('business_id_sequences')->delete();
     $old = Supplier::factory()->create();
     $kept = Supplier::factory()->create();
 

@@ -1,14 +1,16 @@
 <?php
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Support\References\BusinessId;
 use App\Support\References\PartnerNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Every partner has an identity number: `BJ` and eleven digits, drawn when the
- * account is created, and filled in for older accounts by
- * `partners:assign-numbers`.
+ * Every partner has an identity number: its business ID, `BNJ-P-MMYY-000001`
+ * (D101), given when the account is created, and filled in for older accounts
+ * by `partners:assign-numbers`. Before the replacement it was `BJ` and eleven
+ * random digits, still drawn until the existing IDs are replaced.
  */
 it('draws BJ and eleven digits, never starting with a zero', function () {
     foreach (range(1, 300) as $draw) {
@@ -25,7 +27,7 @@ it('gives every new partner account its own number', function () {
     $numbers = BusinessAccount::factory()->count(5)->create()
         ->map(fn (BusinessAccount $account): ?string => $account->fresh()->partner_number);
 
-    expect($numbers->every(fn (?string $number): bool => $number !== null && PartnerNumber::matches($number)))->toBeTrue()
+    expect($numbers->every(fn (?string $number): bool => BusinessId::matches(BusinessId::PARTNER, $number)))->toBeTrue()
         ->and($numbers->unique())->toHaveCount(5);
 });
 
@@ -62,7 +64,7 @@ it('gives partners who joined earlier a number, closed ones included, and leaves
         ->pluck('partner_number');
 
     expect($assigned)->toHaveCount(3)
-        ->and($assigned->every(fn (?string $number): bool => $number !== null && PartnerNumber::matches($number)))->toBeTrue()
+        ->and($assigned->every(fn (?string $number): bool => BusinessId::matches(BusinessId::PARTNER, $number)))->toBeTrue()
         ->and($assigned->unique())->toHaveCount(3)
         ->and($kept->fresh()->partner_number)->toBe('BJ10000000001')
         ->and(DB::table('business_accounts')->where('id', $earlier->first()->getKey())->value('updated_at'))->toBe($updatedAt);

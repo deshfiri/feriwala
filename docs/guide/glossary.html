@@ -48,8 +48,8 @@
         <dt>BDT / Taka</dt>
         <dd>Bangladeshi Taka, the base and only operational currency in v1 (D4). Money is flat Taka: <code>100</code> means BDT 100 at every layer (D26).</dd>
 
-        <dt>BJ number (partner number)</dt>
-        <dd>A partner's identity number: <code>BJ</code> plus eleven digits, held in <code>business_accounts.partner_number</code> and assigned by <code>HasPartnerNumber</code> or the <code>partners:assign-numbers</code> command. See <a href="commands.html">Commands</a>.</dd>
+        <dt>Business ID (Partner ID, Vendor ID)</dt>
+        <dd>The one ID a partner or vendor is known by (D101): <code>BNJ-P-MMYY-000001</code> for a partner, held in <code>business_accounts.partner_number</code>, and <code>BNJ-V-MMYY-000001</code> for a vendor, held in <code>suppliers.reference</code>. MMYY is the month the account registered; the serial runs on for each kind and never starts again (<code>business_id_sequences</code>). The IDs used before (<code>BJ</code> plus eleven digits, <code>BJV</code> plus eight) were replaced by <code>php artisan business-ids --apply</code> and are kept privately in <code>business_id_history</code>, where they still find their account in staff searches. See <a href="commands.html">Commands</a>.</dd>
 
         <dt>Business Account</dt>
         <dd><code>App\Domain\Account\Models\BusinessAccount</code>, the commercial workspace with the 22 §5.3 statuses. Distinct from the <code>User</code> login identity (D23). Named so that "Account" alone is not read as "the thing I log into". See <a href="../modules/account.html">Account</a>.</dd>

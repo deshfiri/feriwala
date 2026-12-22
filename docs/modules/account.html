@@ -38,7 +38,7 @@
         <tr><td><code>app/Domain/Account/Policies/</code></td><td><code>BusinessAccountPolicy</code>, <code>AccountMembershipPolicy</code> (also registered for <code>AccountInvitation</code>), <code>UserPolicy</code></td></tr>
         <tr><td><code>app/Domain/Account/*.php</code></td><td>Collaborators: <code>ActivationRequirements</code>, <code>OnboardingProgress</code>, <code>StaffAllowance</code>, <code>DeletionAuthority</code>, <code>MobileVerificationRequirement</code>, <code>VerificationCodes</code></td></tr>
         <tr><td><code>app/Domain/Account/Data/</code>, <code>Exceptions/</code>, <code>Erasure/</code></td><td><code>AccountStatusChange</code>, <code>ErasureResult</code>, <code>AccountContext</code>, <code>LocaleChange</code>; <code>ActivationBlocked</code>, <code>StaffLimitReached</code>, <code>ResendTooSoon</code>; <code>ErasureRun</code></td></tr>
-        <tr><td><code>app/Concerns/HasPartnerNumber.php</code>, <code>app/Support/References/PartnerNumber.php</code></td><td>The <code>BJ…</code> partner number</td></tr>
+        <tr><td><code>app/Concerns/HasPartnerNumber.php</code>, <code>app/Support/References/PartnerNumber.php</code></td><td>The Partner ID: a business ID, <code>BNJ-P-MMYY-000001</code> (D101); also <code>app/Domain/Account/BusinessIds/</code> and <code>app/Support/References/BusinessId.php</code></td></tr>
         <tr><td><code>app/Http/Controllers/Admin/</code></td><td><code>AccountController</code>, <code>ManagedAccountController</code>, <code>ActivationReviewController</code>, <code>IdentityAccessController</code>, <code>DeletionRequestController</code>, <code>AccountVerificationSettingsController</code>, <code>DashboardAccessController</code></td></tr>
         <tr><td><code>app/Http/Controllers/Erp/</code></td><td><code>OnboardingController</code>, <code>MobileVerificationController</code>, <code>StaffController</code>, <code>StaffInvitationController</code></td></tr>
         <tr><td><code>app/Http/Controllers/Api/Mobile/V1/{Account,Onboarding,Staff}/</code></td><td>Mobile equivalents</td></tr>
@@ -72,7 +72,7 @@
         <dt>Account type</dt>
         <dd><code>Conditional</code> or <code>NonConditional</code>: whether a wholesale order's product cost is funded upfront or recovered from the collected COD amount. Not a lifecycle, and not what the single-account rule forbids.</dd>
         <dt>Partner number</dt>
-        <dd><code>partner_number</code>: <code>BJ</code> followed by eleven random digits (first digit never zero), 13 characters, unique, never reused (soft-deleted rows are checked too).</dd>
+        <dd><code>partner_number</code>: the Partner ID, a business ID (D101): <code>BNJ-P-</code>, the month and year the account registered, and a serial of six digits that runs on for every partner and never starts again. Unique, never reused (closed accounts keep theirs). Until 2026-12 it was <code>BJ</code> and eleven random digits; those are kept privately in <code>business_id_history</code>.</dd>
         <dt>Managed account</dt>
         <dd>An account opened by staff on someone's behalf (<code>CreateManagedAccount</code>); the owner sets their own password through a setup link.</dd>
         <dt>Tombstone</dt>
