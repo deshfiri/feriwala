@@ -3544,7 +3544,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Submit is always shown**, under the last section. It can be pressed once everything required is in; until then one line says which sections are still to finish.
 - **Only what is required decides approval.** An optional item, an optional selfie included, never holds approval up.
 - **The page:** the history is a button beside the title; numbers and dates sit side by side; a typed answer is kept when the box is left, with a tick, and no Save button.
-- **Still to come, approved the same day:** Identity Verification and Business Verification are each submitted and reviewed on their own, the account activated once both are approved; and when an optional document later becomes required, accounts already approved are asked for it and verified again.
+- **Still to come, approved the same day:** when an optional document later becomes required, accounts already approved are asked for it and verified again. Sections sent and reviewed on their own: D110.
 
 ## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
 
@@ -3579,3 +3579,13 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 ### Not changed
 
 The nine steps and their order, the 22 statuses, activation only by a person (D39), the idempotent checkout, the KYC review, and the identity documents and details Banij enters on a partner's behalf.
+
+## D110 — Identity and Business verification are each sent and reviewed on their own (2026-12-23)
+
+**Asked for by the Project Owner on 2026-12-23:** "Identity verification and business verification will have a different submit button", reviewed separately (chosen over sending them one after the other), the account moving on once both are approved; "if any kind of thing is optional, that is not necessary for approve the account. Only required will be depending on the approving or not."
+
+- **Each section has its own Submit**, at its foot, for Partners and Vendors alike, on the web and in the app. It is there from the start and can be pressed once that section holds everything it asks for. A sent section is locked to the applicant and says it is with Banij's team; the other stays open.
+- **Staff review a section as soon as it is sent**, item by item as before, then _Approve section_ (once everything it owes is in and accepted; optional items never hold it up) or _Send back section_ (once something in it is rejected: only that section opens again, with the reviewer's notes, and the applicant is told).
+- **The verification as a whole** stays being filled in until every required section has been sent; then it goes for review exactly as before, so onboarding and the account's status read it as they always did. Approving the last required section approves a Partner's verification, which moves on to activation as before; a Vendor is still approved by the Approve decision. Sending a section back once everything has been sent sends the verification back as before, and in the round that follows a section already approved stays approved.
+- **The review list and the dashboard count** include a verification with one section waiting, named by the section ("Identity Verification sent") and counted from when it was sent.
+- **An app from before sections**, sending everything with one Submit, still works: every ready section is sent with it.

@@ -33,6 +33,7 @@ Route::delete('verification-requirements/{batch}', [KycBatchTemplateController::
 Route::get('kyc', [KycReviewController::class, 'index'])->name('kyc.index');
 Route::get('kyc/{submission}', [KycReviewController::class, 'show'])->name('kyc.show');
 Route::post('kyc/{submission}/decide', [KycReviewController::class, 'decide'])->name('kyc.decide');
+Route::post('kyc/{submission}/section', [KycReviewController::class, 'decideSection'])->name('kyc.section');
 Route::post('kyc/{submission}/evidence-review', [KycReviewController::class, 'reviewEvidence'])->name('kyc.evidence-review');
 Route::get('kyc/{submission}/evidence-value', [KycReviewController::class, 'revealValue'])->name('kyc.evidence-value');
 

@@ -19,6 +19,7 @@ final class KycRoundPresenter
 {
     public function __construct(
         private readonly KycCompletion $completion,
+        private readonly KycSections $sections,
     ) {}
 
     /**
@@ -38,6 +39,7 @@ final class KycRoundPresenter
         $evidence = $round->evidence();
         $sentBack = $sentBackFrom === null ? [] : $this->sentBack($sentBackFrom);
         $result = $this->completion->evaluate($round);
+        $sections = $this->sections->of($round);
         $groups = [];
 
         foreach ($definition->groups() as $index => $group) {
@@ -111,6 +113,9 @@ final class KycRoundPresenter
                     && $state['satisfied']
                     && array_filter($options, fn (array $option) => $option['sent_back']) === [],
                 'options' => $options,
+                // Sent and reviewed on its own (D110): open while the applicant
+                // fills it in, submitted once sent, approved once staff approve.
+                'section' => $this->section($round, $sections[$group['key']] ?? null),
             ];
         }
 
@@ -152,6 +157,28 @@ final class KycRoundPresenter
             fn (array $said) => $said === [] ? null : implode(' · ', array_unique($said)),
             $notes,
         );
+    }
+
+    /**
+     * Where one section stands, and whether the applicant can still change it.
+     *
+     * @param  array<string, mixed>|null  $section
+     * @return array{status: string, editable: bool, submitted_at: string|null, sent_back: bool, note: string|null, missing: list<string>}
+     */
+    private function section(KycRound $round, ?array $section): array
+    {
+        $status = $section['status'] ?? KycSections::OPEN;
+
+        return [
+            'status' => $status,
+            'editable' => $round->isEditable() && $status === KycSections::OPEN,
+            'submitted_at' => $section['submitted_at'] ?? null,
+            // Staff sent this section back while the rest was still being filled in.
+            'sent_back' => ($section['decision'] ?? null) === KycSections::SENT_BACK_DECISION,
+            'note' => $section['note'] ?? null,
+            // What it still needs before it can be sent.
+            'missing' => $section['missing'] ?? [],
+        ];
     }
 
     /**

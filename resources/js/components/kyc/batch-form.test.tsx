@@ -939,35 +939,80 @@ describe('one group at a time', () => {
 });
 
 describe('submitting', () => {
-    it('always shows Submit, and lets it be pressed once everything required is in (owner, 2026-12-23)', () => {
-        const view = mount({
-            ...batch([group('any', [nid({ chosen: true }), passport()])]),
-            missing: ['Identity Verification'],
-        });
-
-        const waiting = Array.from(view.querySelectorAll('button')).find(
-            (button) =>
-                button.textContent?.includes('kyc.batch_form.submit_button'),
+    const open = (missing: string[]) => ({
+        status: 'open' as const,
+        editable: true,
+        submitted_at: null,
+        sent_back: false,
+        note: null,
+        missing,
+    });
+    const submitIn = (view: HTMLElement) =>
+        Array.from(view.querySelectorAll('button')).find((button) =>
+            button.textContent?.includes('kyc.section.submit_button'),
         );
-        expect(waiting).toBeDefined();
-        expect(waiting?.disabled).toBe(true);
-        expect(view.textContent).toContain('Identity Verification');
+
+    it('gives each section its own Submit, there from the start and pressable once the section is complete (owner, 2026-12-23)', () => {
+        const view = mount(
+            batch([
+                group('any', [nid({ chosen: true }), passport()], {
+                    section: open(['National ID: Back image']),
+                }),
+                group('all', [passport()], {
+                    key: 'business',
+                    name: 'Business Verification',
+                    section: open(['Trade licence']),
+                }),
+            ]),
+        );
+
+        // One per section, each waiting, saying what it still needs.
+        const forms = view.querySelectorAll('[data-test="kyc-section-submit"]');
+        expect(forms.length).toBeGreaterThanOrEqual(1);
+        expect(submitIn(view)?.disabled).toBe(true);
+        expect(view.textContent).toContain('kyc.section.still_needed');
+        expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
 
         act(() => root.unmount());
         container.remove();
 
-        const ready = mount({
-            ...batch([
-                group('any', [
-                    nid({ chosen: true, provided: 2, complete: true }),
-                    passport(),
-                ]),
+        const ready = mount(
+            batch([
+                group(
+                    'any',
+                    [nid({ chosen: true, provided: 2, complete: true })],
+                    { section: open([]) },
+                ),
             ]),
-            complete: true,
-        });
+        );
 
-        expect(ready.textContent).toContain('kyc.batch_form.submit_button');
-        expect(ready.textContent).not.toContain('kyc.batch_form.still_needed');
+        expect(ready.textContent).toContain('kyc.section.ready');
+
+        // Confirmed, it can be pressed.
+        const tick = ready.querySelector('[role="checkbox"]') as HTMLElement;
+        act(() => tick.click());
+        expect(submitIn(ready)?.disabled).toBe(false);
+    });
+
+    it('locks a section once sent, and says it is with the team', () => {
+        const view = mount(
+            batch([
+                group('any', [nid({ chosen: true, complete: true })], {
+                    section: {
+                        ...open([]),
+                        status: 'submitted',
+                        editable: false,
+                        submitted_at: '2026-12-23T10:00:00Z',
+                    },
+                }),
+            ]),
+        );
+
+        expect(
+            view.querySelector('[data-test="kyc-section-with-team"]'),
+        ).not.toBeNull();
+        expect(submitIn(view)).toBeUndefined();
+        expect(view.textContent).toContain('kyc.section.status_submitted');
     });
 });
 

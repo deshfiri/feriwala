@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Api\Mobile\V1\Kyc;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Kyc\Actions\OpenKycDraft;
+use App\Domain\Kyc\Actions\SendKycSection;
 use App\Domain\Kyc\Actions\SubmitKyc;
+use App\Domain\Kyc\Batch\KycSectionRefused;
+use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Exceptions\KycIncomplete;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Queries\ApplicantKycHistory;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Http\Controllers\Api\Mobile\V1\Kyc\Concerns\PresentsKycForm;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Requests\Mobile\Kyc\StoreKycDocumentRequest;
@@ -122,14 +126,18 @@ class KycController extends MobileController
     /**
      * Submit for review
      *
-     * Sends the completed round to the review team. An incomplete round is a `422`
-     * on `submission` saying what is missing. A round on a batch version also needs
-     * `confirm: true`. Answers with the refreshed form, whose status has moved on.
+     * Sends one section (`section`: a group's key) for review, or with no
+     * section every section that is ready and then the round (D110). An
+     * incomplete section or round is a `422` on `submission` saying what is
+     * missing. A round on a batch version also needs `confirm: true`. Answers
+     * with the refreshed form: each group's `section` says where it stands.
      */
     public function submit(
         SubmitKycRequest $request,
         OpenKycDraft $openDraft,
         SubmitKyc $submit,
+        SendKycSection $sendSection,
+        KycDocumentStore $store,
     ): KycFormResource {
         $account = $this->businessAccountFor($request);
 
@@ -155,8 +163,15 @@ class KycController extends MobileController
         }
 
         try {
-            $submit->handle($submission);
-        } catch (KycIncomplete $exception) {
+            $sendSection->handle(
+                new PartnerKycRound($submission, $store),
+                $request->validated('section'),
+                StaffQueue::Kyc,
+                $submission,
+                fn () => $submit->handle($submission),
+                $request->user()?->id,
+            );
+        } catch (KycIncomplete|KycSectionRefused $exception) {
             throw ValidationException::withMessages(['submission' => $exception->getMessage()]);
         }
 

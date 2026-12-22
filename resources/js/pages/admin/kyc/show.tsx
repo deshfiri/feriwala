@@ -21,6 +21,7 @@ import {
     evidenceReview,
     evidenceValue,
     index,
+    section as sectionDecision,
 } from '@/routes/admin/kyc';
 import { download, show as documentShow } from '@/routes/kyc/documents';
 import BatchReview from '@/components/kyc/batch-review';
@@ -157,6 +158,7 @@ export default function AdminKycShow({
                             <BatchReview
                                 batch={batch}
                                 verdictUrl={evidenceReview.url(submission.id)}
+                                sectionUrl={sectionDecision.url(submission.id)}
                                 documentUrl={(id) => documentShow.url(id)}
                                 revealUrl={(requirement, slot) =>
                                     evidenceValue.url(submission.id, {
@@ -366,7 +368,9 @@ export default function AdminKycShow({
                                 </p>
                             ) : !submission.awaits_review ? (
                                 <p className="text-muted-foreground text-sm">
-                                    {t('kyc.decision.already_decided')}
+                                    {submission.status === 'draft'
+                                        ? t('kyc.section.staff.decide_below')
+                                        : t('kyc.decision.already_decided')}
                                 </p>
                             ) : (
                                 <Form

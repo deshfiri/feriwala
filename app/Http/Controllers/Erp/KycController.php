@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Kyc\Actions\OpenKycDraft;
+use App\Domain\Kyc\Actions\SendKycSection;
 use App\Domain\Kyc\Actions\SubmitKyc;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
+use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Exceptions\KycIncomplete;
 use App\Domain\Kyc\KycDocumentStore;
@@ -13,6 +15,7 @@ use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Queries\ApplicableRequirements;
 use App\Domain\Kyc\Queries\ApplicantKycHistory;
 use App\Domain\Kyc\Queries\IssuingCountries;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Http\Controllers\Controller;
 use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\RedirectResponse;
@@ -196,6 +199,8 @@ class KycController extends Controller
         Request $request,
         OpenKycDraft $openDraft,
         SubmitKyc $submit,
+        SendKycSection $sendSection,
+        KycDocumentStore $store,
     ): RedirectResponse {
         $account = $this->businessAccountFor($request);
 
@@ -221,12 +226,27 @@ class KycController extends Controller
             $submission->forceFill(['issuing_country' => strtoupper($issuing)])->save();
         }
 
+        // One section, Identity or Business, sent on its own (D110); the round
+        // goes once every required section has been sent.
+        $section = $request->validate(['section' => ['nullable', 'string', 'max:64']])['section'] ?? null;
+
         try {
-            $submit->handle($submission);
-        } catch (KycIncomplete $e) {
+            $all = $sendSection->handle(
+                new PartnerKycRound($submission, $store),
+                $section,
+                StaffQueue::Kyc,
+                $submission,
+                fn () => $submit->handle($submission),
+                $request->user()?->id,
+            );
+        } catch (KycIncomplete|KycSectionRefused $e) {
             throw ValidationException::withMessages([
                 'submission' => $e->getMessage(),
             ]);
+        }
+
+        if (! $all) {
+            return back()->with('success', __('kyc.section.sent'));
         }
 
         return to_route('onboarding.status')

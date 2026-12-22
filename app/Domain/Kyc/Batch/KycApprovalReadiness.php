@@ -29,7 +29,7 @@ final class KycApprovalReadiness
      *
      * @return array<int, string>
      */
-    public function problems(KycRound $round): array
+    public function problems(KycRound $round, ?string $onlySection = null): array
     {
         $definition = $round->definition();
 
@@ -38,13 +38,24 @@ final class KycApprovalReadiness
         }
 
         $result = $this->completion->evaluate($round);
-        $problems = $result->missing();
+        $identity = $definition->identityGroupKey();
+        // One section on its own (D110): only what it owes, the selfie with Identity.
+        $problems = $onlySection === null
+            ? $result->missing()
+            : (new KycCompletionResult(
+                array_values(array_filter($result->groups, fn (array $group) => $group['key'] === $onlySection)),
+                $onlySection === $identity ? $result->selfie : null,
+            ))->missing();
 
         // Unreviewed evidence counts only where it is owed.
         $evidence = $round->evidence();
         $selections = $round->selections();
 
         foreach ($definition->groups() as $group) {
+            if ($onlySection !== null && $group['key'] !== $onlySection) {
+                continue;
+            }
+
             $rule = KycCompletionRule::from($group['rule']);
             $chosen = $selections[$group['key']] ?? [];
 
@@ -75,7 +86,7 @@ final class KycApprovalReadiness
 
         // Like any optional item, an optional selfie never holds approval up
         // (Project Owner, 2026-12-23: only what is required decides).
-        if ($selfie !== null && $definition->selfieSlot()['required'] && ! $selfie->isAccepted() && ! $selfie->isRejected()) {
+        if ($selfie !== null && ($onlySection === null || $onlySection === $identity) && $definition->selfieSlot()['required'] && ! $selfie->isAccepted() && ! $selfie->isRejected()) {
             $problems[] = __('kyc.review.not_reviewed', ['item' => $this->selfieLabel($definition)]);
         }
 
@@ -90,7 +101,7 @@ final class KycApprovalReadiness
      *
      * @return array<int, string>
      */
-    public function corrections(KycRound $round): array
+    public function corrections(KycRound $round, ?string $onlySection = null): array
     {
         $definition = $round->definition();
 
@@ -99,8 +110,18 @@ final class KycApprovalReadiness
         }
 
         $byDocument = [];
+        $identity = $definition->identityGroupKey();
 
         foreach ($round->evidence() as $item) {
+            // One section on its own (D110): only its documents, the selfie with Identity.
+            $section = $item->requirement === KycRoundDefinition::SELFIE_REQUIREMENT
+                ? $identity
+                : ($definition->groupOf($item->requirement)['key'] ?? null);
+
+            if ($onlySection !== null && $section !== $onlySection) {
+                continue;
+            }
+
             $byDocument[$item->requirement][] = $item;
         }
 
