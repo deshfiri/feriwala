@@ -9,7 +9,12 @@ export type BanijError = {
     title: string;
     reason: string;
     solution: string;
-    action: { key: string; label: string; href: string | null } | null;
+    action: {
+        key: string;
+        label: string;
+        href: string | null;
+        method?: 'get' | 'post';
+    } | null;
     support: { label: string; href: string } | null;
     retry: boolean;
     reference: string | null;

@@ -174,7 +174,8 @@ export default function ErrorDialogHost() {
 
         if (action.href) {
             close();
-            router.visit(action.href);
+            // Ending a partner visit changes the sign-in, so it is sent, not opened.
+            router.visit(action.href, { method: action.method ?? 'get' });
 
             return;
         }
