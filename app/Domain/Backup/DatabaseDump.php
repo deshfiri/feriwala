@@ -30,20 +30,11 @@ class DatabaseDump
      */
     public function into(string $path, string $password): void
     {
-        $database = DB::connection()->getConfig();
-
         $this->run(
             'umask 077; pg_dump --format=custom --no-password | openssl enc -salt '.self::CIPHER.' -out "$BACKUP_FILE"',
             $path,
             $password,
-            [
-                'PGHOST' => (string) ($database['host'] ?? '127.0.0.1'),
-                'PGPORT' => (string) ($database['port'] ?? '5432'),
-                'PGDATABASE' => (string) ($database['database'] ?? ''),
-                'PGUSER' => (string) ($database['username'] ?? ''),
-                'PGPASSWORD' => (string) ($database['password'] ?? ''),
-                'PGSSLMODE' => (string) ($database['sslmode'] ?? 'prefer'),
-            ],
+            $this->connection(),
         );
     }
 
@@ -57,6 +48,41 @@ class DatabaseDump
     public function check(string $path, string $password): void
     {
         $this->run('openssl enc -d '.self::CIPHER.' -in "$BACKUP_FILE" | pg_restore --file=/dev/null', $path, $password);
+    }
+
+    /**
+     * Puts a copy into an empty database, as scripts/restore-database-backup.sh
+     * does after a crash.
+     *
+     * @throws RuntimeException
+     */
+    public function restoreInto(string $path, string $password, string $database): void
+    {
+        $this->run(
+            'openssl enc -d '.self::CIPHER.' -in "$BACKUP_FILE" | pg_restore --no-owner --no-privileges --exit-on-error --single-transaction --dbname="$PGDATABASE"',
+            $path,
+            $password,
+            [...$this->connection(), 'PGDATABASE' => $database],
+        );
+    }
+
+    /**
+     * The live database's server and user, for PostgreSQL's own tools.
+     *
+     * @return array<string, string>
+     */
+    protected function connection(): array
+    {
+        $database = DB::connection()->getConfig();
+
+        return [
+            'PGHOST' => (string) ($database['host'] ?? '127.0.0.1'),
+            'PGPORT' => (string) ($database['port'] ?? '5432'),
+            'PGDATABASE' => (string) ($database['database'] ?? ''),
+            'PGUSER' => (string) ($database['username'] ?? ''),
+            'PGPASSWORD' => (string) ($database['password'] ?? ''),
+            'PGSSLMODE' => (string) ($database['sslmode'] ?? 'prefer'),
+        ];
     }
 
     /**
