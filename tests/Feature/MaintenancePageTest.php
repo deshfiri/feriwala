@@ -2,8 +2,8 @@
 
 /*
  * The maintenance page is shown when the rest of the application may not be
- * there, so it has to stand on its own: no assets, no scripts, both languages.
- * The logo is the one image, and it is inlined rather than fetched.
+ * there, so it has to stand on its own: no assets, no scripts, no images, both
+ * languages.
  */
 
 it('renders self-contained, in English and Bangla, with nothing to fetch', function () {
@@ -11,8 +11,11 @@ it('renders self-contained, in English and Bangla, with nothing to fetch', funct
 
     expect($html)->toContain("We'll be right back")
         ->and($html)->toContain('আমরা শিগগিরই ফিরে আসছি')
-        // The Banij logo, embedded in the page itself.
-        ->and($html)->toContain('<img class="logo" src="data:image/png;base64,')
+        // Drawn as the error page is: no logo, and the update shown moving.
+        ->and($html)->not->toContain('<img')
+        ->and($html)->toContain('class="gears"')
+        ->and($html)->toContain('@keyframes slide')
+        ->and($html)->toContain('prefers-reduced-motion')
         // Nothing else is loaded: every src/href is inline or on this page.
         ->and($html)->not->toMatch('/\\s(src|href)=["\'](?!data:|#)/')
         ->and($html)->not->toContain('<script')
