@@ -135,7 +135,9 @@ class DashboardAccessController extends Controller
     }
 
     /**
-     * End the visit and put the administrator back where they were.
+     * End the visit and put the administrator back where they were: the admin
+     * page they were opening when they were told they were still viewing the
+     * partner (`to`), or else the account they had opened.
      *
      * Deliberately outside the `admin` and `auth` groups: while a partner is
      * being viewed the session's identity is the partner, who holds no admin
@@ -190,9 +192,28 @@ class DashboardAccessController extends Controller
             module: 'account',
         ));
 
+        $to = $this->adminPage($request->query('to'));
+
+        if ($to !== null) {
+            return redirect()->to($to);
+        }
+
         return $account === null
             ? redirect()->route('admin.dashboard')
             : redirect()->route('admin.accounts.show', $account->public_id);
+    }
+
+    /**
+     * A page of the admin panel on this site, from `to`, or null: never another
+     * site, nor anything outside the admin panel.
+     */
+    protected function adminPage(mixed $to): ?string
+    {
+        if (! is_string($to) || ! preg_match('#^/admin(/[A-Za-z0-9/_\-.]*)?$#', $to) || str_contains($to, '..')) {
+            return null;
+        }
+
+        return $to;
     }
 
     /**
