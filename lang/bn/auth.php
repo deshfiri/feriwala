@@ -47,7 +47,7 @@ return [
         'create_account' => 'অ্যাকাউন্ট খুলুন',
         // Where the Partner's sign-up link is: these accounts are opened for people.
         'admin_access' => 'টিমে নতুন? একজন অ্যাডমিনকে বলুন।',
-        'supplier_access' => 'নতুন ভেন্ডর? Banij অ্যাকাউন্ট খুলে দেবে।',
+        'supplier_access' => 'নতুন ভেন্ডর? বণিজ অ্যাকাউন্ট খুলে দেবে।',
     ],
 
     'showcase' => [

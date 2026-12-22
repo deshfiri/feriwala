@@ -3490,3 +3490,10 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Nothing else:** no logo, box, icon or animation, no "What you can do" heading, no "Error code" line, no © line. A reference is shown only for a fault on Banij's side, ready to copy.
 - **The error pop-up stays as it was** ("our previous pop-up was good").
 - **The maintenance page is drawn the same way** (owner, the same day: "make our maintenance page like this ... a good and understandable animation that is updating"): no logo or box, two gears turning as the only animation (no progress bar: owner, the same day), the message in the chosen language. Still for those who ask for less motion; it still loads nothing and refreshes itself every minute. At its foot, the sign-in pages' own two controls (owner, the same day: "like our login screen"): the language button and the appearance button, each opening its small menu, English or বাংলা and light, dark or system, with no separator lines (owner, the same day), and with the hover, focus, press and menus of Banij's own buttons and header controls, in light and dark,, which change the page itself and stay through its own refresh; it starts in the appearance chosen in Banij and the language the browser asks for.
+
+## D101 — In Bangla, Banij is বণিজ (2026-12-22)
+
+**Instructed by the Project Owner on 2026-12-22:** "বণিজ use this for bangla".
+
+- **Every Bangla line names Banij বণিজ**, with Bangla endings: বণিজের, বণিজে, বণিজকে. Before, 169 lines wrote it in English letters beside 71 that already used বণিজ.
+- **Left in English letters:** the company's legal trading name as typed in Settings, "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
