@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile\V1\Onboarding;
 
 use App\Concerns\ResolvesBusinessAccount;
-use App\Domain\Account\Actions\SkipMobileVerificationIfNotRequired;
+use App\Domain\Account\Actions\AdvanceOnboarding;
 use App\Domain\Account\OnboardingProgress;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Resources\Mobile\Onboarding\OnboardingProgressResource;
@@ -23,14 +23,16 @@ class OnboardingController extends MobileController
      * do next, and the reviewer's feedback when KYC was sent back. Reachable
      * before and after activation. A login with no business account (platform
      * staff, an invitee) gets `403` `This area is for business accounts.`
-     * Fetching it also moves an account past a mobile-verification step an
-     * administrator has since switched off.
+     * Fetching it also brings the account up to its records: a step Banij
+     * completed on its behalf is passed, and a mobile-verification step an
+     * administrator has since switched off is skipped.
      */
-    public function status(Request $request, OnboardingProgress $progress, SkipMobileVerificationIfNotRequired $skip): OnboardingProgressResource
+    public function status(Request $request, OnboardingProgress $progress, AdvanceOnboarding $advance): OnboardingProgressResource
     {
         $account = $this->businessAccountFor($request);
 
-        $skip->handle($account);
+        // The status brought up to the account's records (D109), as on the web.
+        $advance->handle($account, 'Onboarding brought up to date with its records.');
 
         return new OnboardingProgressResource($progress->for($account->fresh() ?? $account));
     }

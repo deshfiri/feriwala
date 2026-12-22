@@ -89,7 +89,7 @@ describe('the seeded Identity group', function () {
 
 describe('a Partner', function () {
     beforeEach(function () {
-        $this->applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $this->applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $this->nid = identityDropdownOption('National ID');
         $this->passport = identityDropdownOption('Passport');
         $this->licence = identityDropdownOption('Driving Licence');

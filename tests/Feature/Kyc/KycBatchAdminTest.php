@@ -276,7 +276,7 @@ describe('the batch, group, option and slot hierarchy', function () {
         $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.active', $this->batch), ['is_active' => 1]);
         $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.default', $this->batch), ['is_default' => 1]);
 
-        $this->applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $this->applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
     });
 
     it('keeps the slots inside their option, and the options inside their group, in the published version', function () {
@@ -589,7 +589,7 @@ describe('asking a trading partner to verify part of it again', function () {
  */
 function adminBatchSubmittedPartnerRound(KycBatch $batch, string $route = 'passport'): array
 {
-    $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+    $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
     $passport = adminBatchKey($batch, 'Passport');
     $tin = adminBatchKey($batch, 'TIN');
 
@@ -1011,7 +1011,7 @@ describe('the example batch, and the hierarchy on screen', function () {
         $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.active', $batch), ['is_active' => 1])->assertSessionHasNoErrors();
         $this->actingAs($this->admin, 'web')->patch(route('admin.kyc.batch-builder.default', $batch), ['is_default' => 1])->assertSessionHasNoErrors();
 
-        $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $this->actingAs($applicant)->get(route('kyc.create'));
 
         $this->actingAs($applicant)->post(route('kyc.evidence.file'), [
@@ -1122,7 +1122,7 @@ describe('deleting a batch', function () {
 
     it('archives one that was published, and the Partner who had only looked moves to the default', function () {
         $old = adminBatchLive($this->admin);
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $this->actingAs($account->owner)->get(route('kyc.create'));
         $round = KycSubmission::query()->where('business_account_id', $account->id)->sole();
         expect($round->kyc_batch_id)->toBe($old->id);
@@ -1157,7 +1157,7 @@ describe('deleting a batch', function () {
 
 describe('a form opened before any batch was switched on', function () {
     it('moves a Partner who has given nothing onto the default batch the next time they open it', function () {
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $applicant = $account->owner;
         // Something the older form asks for, so it has a snapshot to write.
         KycDocumentType::factory()->create(['audience' => 'account']);
@@ -1183,7 +1183,7 @@ describe('a form opened before any batch was switched on', function () {
     });
 
     it('leaves a Partner who has already started on the older form', function () {
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $applicant = $account->owner;
         // Something the older form asks for, so it has a snapshot to write.
         KycDocumentType::factory()->create(['audience' => 'account']);
@@ -1202,7 +1202,7 @@ describe('a form opened before any batch was switched on', function () {
     });
 
     it('moves an untouched later round of onboarding onto the default batch, but leaves a re-verification on the form it was opened for', function () {
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $round = KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Draft, 'round' => 2]);
 
         adminBatchLive($this->admin);
@@ -1214,7 +1214,7 @@ describe('a form opened before any batch was switched on', function () {
         expect($round->refresh()->kyc_batch_version_id)->not->toBeNull();
 
         // A re-verification was opened to ask for something specific.
-        $trading = testBusinessAccount(AccountStatus::KycPending);
+        $trading = testPaidOnboardingAccount(AccountStatus::KycPending);
         $renewal = KycSubmission::create(['business_account_id' => $trading->id, 'status' => KycStatus::Draft, 'round' => 2, 'purpose' => KycRoundPurpose::Reverification]);
 
         $this->actingAs($trading->owner)->get(route('kyc.create'))

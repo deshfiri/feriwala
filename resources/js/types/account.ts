@@ -46,6 +46,11 @@ export interface AccountContext {
     logoUrl: string | null;
     /** May change the business itself: its logo, its details. */
     editsBusiness: boolean;
+    /**
+     * The business is activated. Until it is, the sidebar shows only setting
+     * up, the package and invoices, support and settings (D109).
+     */
+    isActivated?: boolean;
 }
 
 export interface StaffMember {

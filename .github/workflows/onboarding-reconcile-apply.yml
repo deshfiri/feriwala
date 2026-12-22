@@ -1,0 +1,51 @@
+name: onboarding-reconcile-apply
+
+# Actions → onboarding-reconcile-apply → Run workflow, typing APPLY. Waits for
+# approval in the `production` environment, then runs `php artisan
+# onboarding:reconcile --apply` on the server: each partner still being set up
+# has their status brought up to their records (D109), by recorded moves
+# forward only. CHANGES DATA, but deletes nothing and activates nobody. Run
+# `onboarding-reconcile` first and read what it says. Running it again changes
+# nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type APPLY to bring the statuses up to their records
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+
+    steps:
+      - name: Line up the partners being set up
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ "$CONFIRM" != "APPLY" ]; then
+            echo "Type APPLY to run it. Nothing was changed."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan onboarding:reconcile --apply --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

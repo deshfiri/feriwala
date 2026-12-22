@@ -33,4 +33,13 @@ export type OnboardingProgress = {
         label: string;
         tone: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
     };
+    /**
+     * The package Banij assigned and how it is paid for (D109); null when the
+     * partner chose it themselves.
+     */
+    package?: {
+        name: string | null;
+        heading: string;
+        body: string;
+    } | null;
 };

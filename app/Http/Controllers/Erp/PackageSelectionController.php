@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 /**
  * Package selection and comparison (§8.2).
@@ -96,7 +97,13 @@ class PackageSelectionController extends Controller
     ): RedirectResponse {
         $account = $this->businessAccountFor($request);
 
-        $select->handle($account, $package);
+        try {
+            $select->handle($account, $package);
+        } catch (RuntimeException $refused) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => $refused->getMessage()]);
+
+            return to_route('onboarding.status');
+        }
 
         return to_route('checkout.show');
     }

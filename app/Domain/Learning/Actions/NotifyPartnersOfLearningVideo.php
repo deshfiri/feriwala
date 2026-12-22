@@ -2,6 +2,7 @@
 
 namespace App\Domain\Learning\Actions;
 
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
@@ -46,8 +47,13 @@ class NotifyPartnersOfLearningVideo
         }
 
         DB::afterCommit(function () use ($video): void {
+            // Only the activated: the Learning Center opens on activation (D109).
             BusinessAccount::query()
                 ->whereNotNull('owner_id')
+                ->whereIn('status', array_values(array_map(
+                    fn (AccountStatus $status) => $status->value,
+                    array_filter(AccountStatus::cases(), fn (AccountStatus $status) => $status->isActivated()),
+                )))
                 ->orderBy('owner_id')
                 ->distinct()
                 ->pluck('owner_id')

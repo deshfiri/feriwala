@@ -13,6 +13,7 @@ use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Exceptions\ActivationBlocked;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
@@ -251,6 +252,9 @@ class AccountController extends Controller
                 'verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
                 'send_verification_code' => Gate::allows('sendVerificationCode', $account),
                 'manage_identity' => Gate::allows('manageIdentity', $account),
+                // Assigning a package with its payment waived (D109).
+                'waive_activation_payment' => $account->status->isOnboarding()
+                    && Gate::allows('waiveActivationPayment', $account),
             ],
 
             /*
@@ -283,6 +287,13 @@ class AccountController extends Controller
             'check_methods' => ManualCheckMethod::options(),
 
             'blockers' => $blockers,
+
+            /*
+             * Where the partner is in setting up, read from the same records as
+             * their own stepper (D109), so both panels say the same thing.
+             * Null once the account is no longer being set up.
+             */
+            'onboarding' => $account->status->isOnboarding() ? app(OnboardingProgress::class)->for($account) : null,
         ]);
     }
 

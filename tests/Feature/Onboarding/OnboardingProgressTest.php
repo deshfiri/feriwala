@@ -12,8 +12,26 @@ use Illuminate\Support\Facades\Route;
 function progressFor(AccountStatus $status): array
 {
     // The funnel belongs to the business, so progress is read from an
-    // account rather than from the person signed in.
-    return app(OnboardingProgress::class)->for(testBusinessAccount($status));
+    // account rather than from the person signed in. Since D109 the step is
+    // read from its records: an account at identity verification or later has
+    // paid for its package, and one at payment has chosen it.
+    $paidBy = [
+        AccountStatus::KycPending, AccountStatus::KycSubmitted, AccountStatus::KycUnderReview,
+        AccountStatus::KycResubmissionRequired, AccountStatus::KycRejected, AccountStatus::KycApproved,
+        AccountStatus::PaymentVerificationPending, AccountStatus::ApprovalPending,
+    ];
+
+    if (in_array($status, $paidBy, true)) {
+        return app(OnboardingProgress::class)->for(testPaidOnboardingAccount($status));
+    }
+
+    $account = testBusinessAccount($status);
+
+    if ($status === AccountStatus::PaymentPending) {
+        testPendingPackageChoice($account);
+    }
+
+    return app(OnboardingProgress::class)->for($account);
 }
 
 function stateOfStep(array $progress, OnboardingStep $step): string
@@ -52,14 +70,16 @@ describe('the stepper (§33.4)', function () {
     });
 
     it('collapses the several KYC statuses into one step', function () {
-        // A user does not need to know "submitted" from "under review" — both
-        // mean "we have your documents, wait".
-        foreach ([
-            AccountStatus::KycPending,
-            AccountStatus::KycSubmitted,
-            AccountStatus::KycUnderReview,
-        ] as $status) {
-            expect(progressFor($status)['current_step'])->toBe(OnboardingStep::Kyc->value);
+        // A user does not need to know "submitted" from "under review": both
+        // mean "we have your documents". Once they are in, the Identity step is
+        // done and the personal details are next, while the review goes on (D39).
+        expect(progressFor(AccountStatus::KycPending)['current_step'])->toBe(OnboardingStep::Kyc->value);
+
+        foreach ([AccountStatus::KycSubmitted, AccountStatus::KycUnderReview] as $status) {
+            $progress = progressFor($status);
+
+            expect($progress['current_step'])->toBe(OnboardingStep::Details->value)
+                ->and(stateOfStep($progress, OnboardingStep::Kyc))->toBe('done');
         }
     });
 });
@@ -88,7 +108,11 @@ describe('the required action', function () {
                 ->not->toBeNull("{$status->value} leads nowhere");
         }
 
-        expect(progressFor(AccountStatus::Registered)['action']['url'])
+        // Read from the owner, not the status: an unconfirmed mobile asks for it.
+        $unverified = testBusinessAccount(AccountStatus::Registered);
+        $unverified->owner->forceFill(['mobile_verified_at' => null])->save();
+
+        expect(app(OnboardingProgress::class)->for($unverified->refresh())['action']['url'])
             ->toBe(route('verification.mobile', absolute: false));
     });
 
@@ -100,9 +124,10 @@ describe('the required action', function () {
     });
 
     it('offers nothing to do while waiting on a review', function () {
-        // Better than a button that does nothing.
-        expect(progressFor(AccountStatus::KycUnderReview)['action'])->toBeNull()
-            ->and(progressFor(AccountStatus::ApprovalPending)['action'])->toBeNull();
+        // Better than a button that does nothing. Documents under review leave
+        // the application to fill in meanwhile (D39).
+        expect(progressFor(AccountStatus::ApprovalPending)['action'])->toBeNull()
+            ->and(progressFor(AccountStatus::KycUnderReview)['action']['label'])->toBe('Add your personal details');
     });
 });
 
@@ -129,7 +154,7 @@ describe('when something is wrong', function () {
 
 describe('reviewer feedback', function () {
     it('shows the applicant-facing message', function () {
-        $account = testBusinessAccount(AccountStatus::KycResubmissionRequired);
+        $account = testPaidOnboardingAccount(AccountStatus::KycResubmissionRequired);
 
         $submission = KycSubmission::create([
             'business_account_id' => $account->id,
