@@ -222,6 +222,20 @@
             transform-origin: bottom right;
         }
 
+        /*
+         * One menu open at a time: the shared `name` closes the other as one
+         * opens, and where a browser does not know that yet, the one opened
+         * first hides.
+         */
+        .controls:has(.control[open] ~ .control[open]) .control:first-child .menu {
+            display: none;
+        }
+
+        .controls:has(.control[open] ~ .control[open]) .control:first-child summary {
+            background: transparent;
+            color: var(--muted-foreground);
+        }
+
         .menu-label {
             padding: 0.375rem 0.5rem;
             color: var(--muted-foreground);
@@ -334,7 +348,7 @@
         <p class="lead muted">{{ $words['lead'] }}</p>
 
         <nav class="controls">
-            <details class="control">
+            <details class="control" name="maintenance-menu">
                 <summary aria-label="{{ $words['change_language'] }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons['language'] !!}</svg>
                     <span aria-hidden="true">{{ $lang }}</span>
@@ -352,7 +366,7 @@
                 </div>
             </details>
 
-            <details class="control">
+            <details class="control" name="maintenance-menu">
                 <summary aria-label="{{ $words['appearance'] }}">
                     <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$appearance === 'dark' ? 'dark' : 'light'] !!}</svg>
                 </summary>
