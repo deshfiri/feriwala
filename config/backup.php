@@ -26,6 +26,10 @@ return [
 
     'keep_days' => ['default' => 30, 'min' => 7, 'max' => 365],
 
+    // Whether the practice restore (backup:restore-test) also puts the copy into
+    // a temporary database, or only opens and reads it.
+    'restore_into_database' => (bool) env('BACKUP_RESTORE_INTO_DATABASE', true),
+
     // Longest a dump, or reading it back, may take.
     'timeout_seconds' => 3600,
 
