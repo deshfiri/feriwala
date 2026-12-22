@@ -112,7 +112,7 @@ return [
 
     // Banij staff.
     'admin_description' => 'Partner support tickets for your departments, newest activity first.',
-    'admin_search' => 'Search by ticket number, subject or partner',
+    'admin_search' => 'Ticket number, subject, or the partner\'s ID, name, email or mobile',
     'admin_empty' => 'No tickets here',
     'admin_empty_help' => 'Tickets for your departments, or assigned to you, appear here.',
     'all_priorities' => 'All priorities',

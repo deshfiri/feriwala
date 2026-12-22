@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Courier\Models\CourierProvider;
@@ -300,7 +301,8 @@ class AdminOrderIndex
             ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
                 ->where('orders.reference', 'ilike', "%{$term}%")
                 ->orWhere('orders.storefront_order_reference', 'ilike', "%{$term}%")
-                ->orWhereIn('orders.business_account_id', BusinessAccount::query()->select('id')->where('name', 'ilike', "%{$term}%"))
+                // The partner, by anything they are known by (PartnerSearch).
+                ->orWhereIn('orders.business_account_id', app(PartnerSearch::class)->ids($term) ?? [])
                 ->orWhereIn('orders.website_id', Website::query()->select('id')->where('name', 'ilike', "%{$term}%"))
                 // The customer, by the name or number they gave.
                 ->orWhere('orders.customer->name', 'ilike', "%{$term}%")

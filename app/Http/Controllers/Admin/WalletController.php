@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Wallet\Actions\ExportWalletStatement;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletDepositObligation;
@@ -49,9 +50,7 @@ class WalletController extends Controller
 
         $wallets = Wallet::query()
             ->with('businessAccount:id,name,public_id,status')
-            ->when($search !== '', fn (Builder $query) => $query
-                ->whereHas('businessAccount', fn (Builder $account) => $account
-                    ->where('name', 'ilike', "%{$search}%")))
+            ->when($search !== '', fn (Builder $query) => app(PartnerSearch::class)->narrow($query, $search, 'business_account_id'))
             ->orderByDesc('total')
             ->orderBy('id')
             ->paginate(self::PER_PAGE)
