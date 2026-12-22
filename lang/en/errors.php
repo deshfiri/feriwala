@@ -10,9 +10,9 @@ return [
         'copied' => 'Copied',
         'retry' => 'Try again',
         'reload' => 'Refresh page',
-        'home' => 'Go to dashboard',
+        'home' => 'Go to Dashboard',
         'back' => 'Go back',
-        'code' => 'Error code :status',
+        'code' => 'Error :status',
     ],
 
     'actions' => [
