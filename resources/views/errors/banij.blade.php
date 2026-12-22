@@ -25,14 +25,37 @@
 
     $action = $error['action'] ?? null;
     $retry = ! ($action['href'] ?? null) && ($error['retry'] || ($action['key'] ?? null) === 'reload');
-    // The main button: what helps, else the way home.
+    // The main button: what helps, else the way home. One that changes
+    // something (ending a partner visit) is sent as a form, with the session's
+    // token.
     $primary = match (true) {
-        (bool) ($action['href'] ?? null) => ['href' => $action['href'], 'label' => $action['label']],
-        $retry => ['href' => '', 'label' => $action['label'] ?? $labels['retry']],
-        default => ['href' => '/', 'label' => __('errors.labels.home')],
+        (bool) ($action['href'] ?? null) => ['href' => $action['href'], 'label' => $action['label'], 'post' => ($action['method'] ?? 'get') === 'post'],
+        $retry => ['href' => '', 'label' => $action['label'] ?? $labels['retry'], 'post' => false],
+        default => ['href' => '/', 'label' => __('errors.labels.home'), 'post' => false],
     };
-    // Beside it, the way home, unless the main button already is one.
-    $home = ($action['key'] ?? null) !== 'dashboard' && $primary['href'] !== '/';
+
+    /*
+     * Beside it, one more way out. Viewing a partner: their dashboard, where
+     * the visit goes on. Otherwise the way home, unless the main button
+     * already is one; and then "Go back", to the page this one was opened
+     * from, as the browser said (`Referer`) and only on this site. Never the
+     * browser's own history: that steps back into this same refusal, or into
+     * a copy of the maintenance page it kept from a deploy (owner,
+     * 2026-12-22).
+     */
+    $request = request();
+    $referer = (string) $request->headers->get('referer');
+    $back = $referer !== ''
+        && parse_url($referer, PHP_URL_HOST) === $request->getHost()
+        && rtrim(strtok($referer, '#'), '/') !== rtrim($request->fullUrl(), '/')
+            ? $referer
+            : null;
+    $second = match (true) {
+        $error['kind'] === 'viewing_as_partner' => ['href' => route('dashboard'), 'label' => __('errors.labels.partner_dashboard')],
+        ($action['key'] ?? null) !== 'dashboard' && $primary['href'] !== '/' => ['href' => '/', 'label' => __('errors.labels.home')],
+        $back !== null => ['href' => $back, 'label' => __('errors.labels.back')],
+        default => null,
+    };
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => $appearance === 'dark'])>
@@ -119,6 +142,10 @@
             font-size: 0.75rem;
         }
 
+        .actions-form {
+            display: contents;
+        }
+
         .actions {
             display: grid;
             gap: 0.5rem;
@@ -167,12 +194,16 @@
             @endif
 
             <div class="actions">
-                <a class="button primary" href="{{ $primary['href'] }}">{{ $primary['label'] }}</a>
-                @if ($home)
-                    <a class="button" href="/">{{ __('errors.labels.home') }}</a>
+                @if ($primary['post'])
+                    <form method="post" action="{{ $primary['href'] }}" class="actions-form">
+                        @csrf
+                        <button type="submit" class="button primary">{{ $primary['label'] }}</button>
+                    </form>
                 @else
-                    {{-- Shown only when there is a page to go back to. --}}
-                    <a class="button" href="/" data-back hidden>{{ __('errors.labels.back') }}</a>
+                    <a class="button primary" href="{{ $primary['href'] }}">{{ $primary['label'] }}</a>
+                @endif
+                @if ($second)
+                    <a class="button" href="{{ $second['href'] }}">{{ $second['label'] }}</a>
                 @endif
             </div>
 
@@ -183,16 +214,6 @@
 
     <script>
         (function () {
-            var back = document.querySelector('[data-back]');
-
-            if (back && window.history.length > 1) {
-                back.hidden = false;
-                back.addEventListener('click', function (event) {
-                    event.preventDefault();
-                    window.history.back();
-                });
-            }
-
             var copy = document.querySelector('[data-copy]');
 
             if (copy && navigator.clipboard) {

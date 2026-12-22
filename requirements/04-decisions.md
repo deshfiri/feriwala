@@ -3498,3 +3498,12 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 - **Every Bangla line names Banij বণিজ**, with Bangla endings: বণিজের, বণিজে, বণিজকে. Before, 169 lines wrote it in English letters beside 71 that already used বণিজ.
 - **Left in English letters:** the company's legal trading name as typed in Settings, "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
+
+## D103 — Back to admin from a partner visit, and errors the browser does not keep (2026-12-22)
+
+**Reported by the Project Owner on 2026-12-22:** after opening a partner's dashboard from Admin, the admin tab says "you don't have access", and _Go to Dashboard_ or _Go back_ "doesn't redirect to any page", sometimes showing the maintenance page.
+
+- **Why.** The partner's dashboard opens in a new tab, but a browser has one sign-in, so every tab is the partner until the visit ends. Admin pages refused them as they would any partner; _Go to Dashboard_ led to the partner's dashboard, and _Go back_ used the browser's history, which stepped back into the same refusal or into a copy of the maintenance page it had kept from a deploy.
+- **An admin page reached during a visit says so:** "You're viewing a partner's dashboard", naming the partner, with _Return to Admin_, which ends the visit and opens the page that was asked for, and _Partner's Dashboard_ beside it. In the pop-up and on the full page alike. It goes back only to an admin page on Banij; any other address ends the visit on the partner's account screen, as before.
+- **_Go back_ on the error page** goes to the page it was opened from, when the browser says so and it is on Banij; opened directly, the page shows only its other button.
+- **Error pages and the maintenance page are never kept by the browser**, so _Back_ or a reopened tab shows the page as it is now, not the maintenance page after the deploy.
