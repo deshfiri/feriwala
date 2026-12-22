@@ -149,18 +149,24 @@
             position: relative;
         }
 
+        /* As the header's own buttons (header-bar.tsx): quiet until pointed at. */
         .control summary {
             display: inline-flex;
             align-items: center;
-            gap: 0.375rem;
+            justify-content: center;
+            gap: 0.5rem;
             height: 2.25rem;
             min-width: 2.25rem;
-            justify-content: center;
-            padding: 0 0.5rem;
+            padding: 0 0.625rem;
             border-radius: 0.5rem;
-            color: var(--foreground);
+            color: var(--muted-foreground);
+            font-size: 0.875rem;
+            font-weight: 500;
             list-style: none;
             cursor: pointer;
+            transition:
+                background-color 0.15s ease,
+                color 0.15s ease;
         }
 
         .control summary::-webkit-details-marker {
@@ -170,11 +176,12 @@
         .control summary:hover,
         .control[open] summary {
             background: var(--muted);
+            color: var(--foreground);
         }
 
         .control summary:focus-visible {
-            outline: 2px solid var(--brand);
-            outline-offset: 1px;
+            outline: none;
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 50%, transparent);
         }
 
         .control summary span {
@@ -195,19 +202,24 @@
             stroke-linejoin: round;
         }
 
-        /* The menu, opening above its button, its right edge at the button's. */
+        /* As Banij's menus: above its button, its right edge at the button's. */
         .menu {
             position: absolute;
             right: 0;
             bottom: calc(100% + 0.25rem);
             z-index: 10;
             width: 11rem;
+            max-width: calc(100vw - 1rem);
             padding: 0.25rem;
             border: 1px solid var(--border);
-            border-radius: 0.5rem;
-            background: var(--card);
-            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            border-radius: 0.75rem;
+            background: var(--popover);
+            color: var(--foreground);
+            box-shadow:
+                0 4px 12px -2px var(--elevation-strong),
+                0 2px 4px -2px var(--elevation-soft);
             text-align: left;
+            transform-origin: bottom right;
         }
 
         .menu-label {
@@ -222,17 +234,27 @@
             display: flex;
             align-items: center;
             gap: 0.5rem;
+            min-height: 2rem;
             padding: 0.375rem 0.5rem;
-            border-radius: 0.25rem;
+            border-radius: 0.5rem;
             color: var(--foreground);
             font-size: 0.875rem;
+            line-height: 1.25rem;
             text-decoration: none;
+            transition: background-color 0.15s ease;
         }
 
         .menu a:hover,
         .menu a:focus-visible {
-            background: var(--muted);
+            background: var(--accent);
             outline: none;
+        }
+
+        /* A thumb's width on a touch screen, as every Banij menu row. */
+        @media (pointer: coarse) {
+            .menu a {
+                min-height: 2.5rem;
+            }
         }
 
         .menu .muted-icon {
@@ -278,6 +300,18 @@
 
             .gear-small {
                 animation: turn 4s linear infinite reverse;
+            }
+
+            /* Menus open as Banij's do: a short fade, rising a little. */
+            .control[open] .menu {
+                animation: menu-in 0.15s ease-out;
+            }
+
+            @keyframes menu-in {
+                from {
+                    opacity: 0;
+                    transform: translateY(0.5rem) scale(0.95);
+                }
             }
 
             @keyframes turn {

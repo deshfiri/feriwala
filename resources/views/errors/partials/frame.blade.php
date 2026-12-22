@@ -74,6 +74,10 @@
         --muted: oklch(0.965 0 0);
         --muted-foreground: oklch(0.52 0.005 65);
         --border: oklch(0.922 0 0);
+        --popover: oklch(1 0 0);
+        --accent: oklch(0.965 0 0);
+        --elevation-soft: oklch(0.25 0.01 60 / 0.05);
+        --elevation-strong: oklch(0.25 0.01 60 / 0.12);
         --destructive: oklch(0.54 0.19 27);
         --destructive-subtle: color-mix(in srgb, var(--destructive) 8%, white);
     }
@@ -90,6 +94,10 @@
         --muted: oklch(0.265 0.004 60);
         --muted-foreground: oklch(0.69 0.008 70);
         --border: oklch(0.285 0.005 60);
+        --popover: oklch(0.225 0.004 60);
+        --accent: oklch(0.265 0.004 60);
+        --elevation-soft: oklch(0 0 0 / 0.28);
+        --elevation-strong: oklch(0 0 0 / 0.5);
         --destructive: oklch(0.6 0.17 27);
         --destructive-subtle: color-mix(in srgb, var(--destructive) 14%, transparent);
     }
@@ -108,6 +116,10 @@
             --muted: oklch(0.265 0.004 60);
             --muted-foreground: oklch(0.69 0.008 70);
             --border: oklch(0.285 0.005 60);
+            --popover: oklch(0.225 0.004 60);
+            --accent: oklch(0.265 0.004 60);
+            --elevation-soft: oklch(0 0 0 / 0.28);
+            --elevation-strong: oklch(0 0 0 / 0.5);
             --destructive: oklch(0.6 0.17 27);
             --destructive-subtle: color-mix(in srgb, var(--destructive) 14%, transparent);
         }
@@ -189,6 +201,8 @@
         color: var(--muted-foreground);
     }
 
+    /* As every Banij button (ui/button, skinned in app.css): one height, a firmer
+       label, the same hover, a soft lift on the solid one and a press. */
     .button {
         display: inline-flex;
         align-items: center;
@@ -197,42 +211,60 @@
         height: 2.25rem;
         padding: 0 1rem;
         border: 1px solid var(--border);
-        border-radius: 0.5rem;
-        background: var(--card);
+        border-radius: calc(0.5rem - 2px);
+        background: var(--background);
         color: var(--foreground);
         font: inherit;
-        font-weight: 500;
+        font-weight: 600;
+        letter-spacing: -0.005em;
         text-decoration: none;
         white-space: nowrap;
         cursor: pointer;
+        box-shadow: 0 1px 2px 0 var(--elevation-soft);
+        transition:
+            background-color 0.15s ease,
+            color 0.15s ease,
+            border-color 0.15s ease,
+            box-shadow 0.15s ease,
+            transform 0.08s ease;
     }
 
     .button:hover {
-        background: var(--muted);
+        border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+        background: var(--accent);
+    }
+
+    .button:active {
+        transform: translateY(1px);
     }
 
     .button:focus-visible {
-        outline: 2px solid var(--brand);
-        outline-offset: 2px;
+        outline: none;
+        border-color: var(--brand);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 50%, transparent);
     }
 
     .button.primary {
-        border-color: var(--primary);
+        border-color: transparent;
         background: var(--primary);
         color: var(--primary-foreground);
+        box-shadow:
+            inset 0 1px 0 rgb(255 255 255 / 0.1),
+            0 1px 2px rgb(0 0 0 / 0.14);
     }
 
     .button.primary:hover {
-        filter: brightness(0.95);
+        background: color-mix(in srgb, var(--primary) 90%, transparent);
     }
 
     .button.ghost {
         border-color: transparent;
         background: transparent;
+        box-shadow: none;
     }
 
     .button.ghost:hover {
-        background: var(--muted);
+        background: var(--accent);
     }
 
     .footnote {
