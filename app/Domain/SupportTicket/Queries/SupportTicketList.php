@@ -9,6 +9,7 @@ use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\Models\SupportTicketMessage;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Models\User;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -145,10 +146,12 @@ class SupportTicketList
                 'latest_message',
             )
             ->with(['category', 'assignee:id,public_id,name'])
-            ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
-                ->where('reference', 'ilike', '%'.mb_substr($search, 0, 60).'%')
-                ->orWhere('subject', 'ilike', '%'.mb_substr($search, 0, 60).'%')
-                ->orWhereHas('account', fn ($a) => $a->where('name', 'ilike', '%'.mb_substr($search, 0, 60).'%'))))
+            ->when($search !== '', fn (Builder $q) => Search::in($q, $search, [
+                Search::code('support_tickets.reference'),
+                Search::text('support_tickets.subject'),
+                // A partner's list is their own tickets: only staff look across partners.
+                ...($staff ? [Search::partner('support_tickets.business_account_id')] : []),
+            ]))
             ->when($status === 'active', fn (Builder $q) => $q->whereIn('status', $this->activeValues()))
             ->when(SupportTicketStatus::tryFrom($status), fn (Builder $q, SupportTicketStatus $s) => $q->where('status', $s))
             ->when(($filters['unread'] ?? false) === true, fn (Builder $q) => $q->whereNotNull($otherSideColumn)

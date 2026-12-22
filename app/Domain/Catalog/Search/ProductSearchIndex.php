@@ -2,7 +2,6 @@
 
 namespace App\Domain\Catalog\Search;
 
-use App\Domain\Catalog\Models\SearchWordGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Database\DatabaseManager;
@@ -75,24 +74,6 @@ class ProductSearchIndex
             now()->addDay(),
             fn (): array => array_values($this->database->table('product_search_words')->distinct()->orderBy('word')->get(['word', 'latin', 'sound'])
                 ->map(fn (stdClass $row): array => [(string) $row->word, (string) $row->latin, (string) $row->sound])->all()),
-        );
-    }
-
-    /**
-     * Staff's words that mean the same, ready to compare.
-     *
-     * @return list<list<array{string, string, string}>>
-     */
-    public function groups(): array
-    {
-        $stamp = $this->database->table('search_word_groups')->selectRaw('COUNT(*) AS kept, MAX(updated_at) AS latest, SUM(LENGTH(words::text)) AS size')->first();
-
-        return $this->cache->remember(
-            'product-search:groups:'.md5(json_encode($stamp, JSON_THROW_ON_ERROR)),
-            now()->addDay(),
-            fn (): array => array_values(SearchWordGroup::query()->orderBy('id')->get()
-                ->map(fn (SearchWordGroup $group): array => array_values(array_map($this->compared(...), array_unique(array_map(SearchText::joined(...), $group->words)))))
-                ->all()),
         );
     }
 

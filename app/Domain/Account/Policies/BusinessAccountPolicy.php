@@ -208,6 +208,17 @@ class BusinessAccountPolicy
     }
 
     /**
+     * Waiving the activation payment of an account still being set up (D109).
+     *
+     * Standing in for a payment is part of deciding an activation, so it asks
+     * for that authority rather than a new, looser permission.
+     */
+    public function waiveActivationPayment(User $user, BusinessAccount $account): bool
+    {
+        return $this->approveActivation($user, $account);
+    }
+
+    /**
      * Putting a KYC document on the business's round on its behalf.
      *
      * The KYC edit permission, and never one's own business: staff must not

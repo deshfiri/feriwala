@@ -1,18 +1,12 @@
 <?php
 
-use App\Domain\Access\Enums\PlatformRole;
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Catalog\Models\Brand;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
-use App\Domain\Catalog\Models\SearchWordGroup;
 use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Catalog\Search\ProductSearchIndex;
-use App\Models\User;
-use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
-use Inertia\Testing\AssertableInertia as Assert;
 
 /** D98: one search of products, that forgives how a word is written. */
 beforeEach(function () {
@@ -35,7 +29,7 @@ function searchNames(string $typed): array
 
 describe('finding a product', function () {
     beforeEach(function () {
-        foreach (['Fitness Smart Watch', 'Leather Shoes', 'Cotton Panjabi Navy', 'Bluetooth Headphones', '20000mAh Power Bank', 'Steel Bottle 750ml', 'Basic T-Shirt', 'Wooden Table Lamp'] as $name) {
+        foreach (['Fitness Smart Watch', 'Smart হাতঘড়ি', 'চামড়ার জুতা', 'Leather Shoes', 'Cotton Panjabi Navy', 'Bluetooth Headphones', '20000mAh Power Bank', 'Steel Bottle 750ml', 'Basic T-Shirt', 'Wooden Table Lamp'] as $name) {
             searchProduct($name);
         }
     });
@@ -50,11 +44,11 @@ describe('finding a product', function () {
         'more than one, singular' => ['shoe', 'Leather Shoes'],
         'one word for two' => ['powerbank', '20000mAh Power Bank'],
         'two words for one' => ['t shirt', 'Basic T-Shirt'],
-        'Bangla in English letters' => ['juta', 'Leather Shoes'],
-        'and spelt another way' => ['joota', 'Leather Shoes'],
-        'Bangla' => ['ঘড়ি', 'Fitness Smart Watch'],
-        'two Bangla words that are one' => ['hat ghori', 'Fitness Smart Watch'],
-        'small words beside it' => ['ঘড়ি দাম কত', 'Fitness Smart Watch'],
+        'Bangla in English letters' => ['juta', 'চামড়ার জুতা'],
+        'and spelt another way' => ['joota', 'চামড়ার জুতা'],
+        'Bangla' => ['জুতা', 'চামড়ার জুতা'],
+        'part of a Bangla word' => ['ঘড়ি', 'Smart হাতঘড়ি'],
+        'small words beside it' => ['জুতা দাম কত', 'চামড়ার জুতা'],
         'a size' => ['750 ml', 'Steel Bottle 750ml'],
         'a word nobody sells beside others' => ['red cotton panjabi', 'Cotton Panjabi Navy'],
     ]);
@@ -136,54 +130,5 @@ describe('staying in step', function () {
         $index = app(ProductSearchIndex::class);
 
         expect($index->refresh())->toBe(1)->and($index->refresh())->toBe(0)->and($index->rebuild())->toBe(1);
-    });
-});
-
-describe('Admin → Catalogue → Search words', function () {
-    beforeEach(function () {
-        $this->seed(RolesAndPermissionsSeeder::class);
-        $this->withoutVite();
-        config(['inertia.ssr.enabled' => false]);
-        $this->manager = testPlatformStaff(PlatformRole::ProductManager);
-    });
-
-    it('starts with common words, and finds one of them', function () {
-        $this->actingAs($this->manager)->get(route('admin.catalog.search-words.index', ['search' => 'জুতা']))
-            ->assertInertia(fn (Assert $page) => $page->component('admin/catalog/search-words')
-                ->has('groups.data', 1)
-                ->where('groups.data.0.words', fn ($words) => collect($words)->contains('juta')));
-    });
-
-    it('adds, changes and deletes words, each used by the next search and audited', function () {
-        searchProduct('Air Fryer');
-        expect(searchNames('telchara'))->toBe([]);
-
-        $this->actingAs($this->manager)->post(route('admin.catalog.search-words.store'), ['words' => "air fryer, telchara\nTelchara , "])->assertSessionHasNoErrors();
-        $group = SearchWordGroup::query()->latest('id')->firstOrFail();
-        expect($group->words)->toBe(['air fryer', 'telchara'])->and(searchNames('telchara'))->toBe(['Air Fryer']);
-
-        $this->patch(route('admin.catalog.search-words.update', $group->public_id), ['words' => 'air fryer, bhaja'])->assertSessionHasNoErrors();
-        expect(searchNames('telchara'))->toBe([])->and(searchNames('bhaja'))->toBe(['Air Fryer']);
-
-        $this->delete(route('admin.catalog.search-words.destroy', $group->public_id))->assertSessionHasNoErrors();
-        expect(searchNames('bhaja'))->toBe([])
-            ->and(AuditLog::query()->where('action', 'like', 'catalog.search_words_%')->pluck('action')->all())
-            ->toBe(['catalog.search_words_added', 'catalog.search_words_changed', 'catalog.search_words_deleted']);
-    });
-
-    it('refuses one word alone, too many and one too long', function (string $words) {
-        $this->actingAs($this->manager)->post(route('admin.catalog.search-words.store'), ['words' => $words])->assertSessionHasErrors('words');
-    })->with(['shoe', 'Shoe, shoes', fn () => implode(',', range(100, 121)), fn () => 'shoe, '.str_repeat('a', 41)]);
-
-    it('is staff\'s who keep the catalogue', function () {
-        $group = SearchWordGroup::query()->firstOrFail();
-
-        foreach ([User::factory()->create(), testPlatformStaff(PlatformRole::KycManager)] as $other) {
-            $this->actingAs($other);
-            $this->get(route('admin.catalog.search-words.index'))->assertForbidden();
-            $this->post(route('admin.catalog.search-words.store'), ['words' => 'a1, b1'])->assertForbidden();
-            $this->patch(route('admin.catalog.search-words.update', $group->public_id), ['words' => 'a1, b1'])->assertForbidden();
-            $this->delete(route('admin.catalog.search-words.destroy', $group->public_id))->assertForbidden();
-        }
     });
 });

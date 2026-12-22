@@ -17,6 +17,7 @@ use App\Domain\Order\Enums\ReturnStatus;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -94,6 +95,19 @@ describe('the queue', function () {
         $find(['search' => $return->reference])->assertInertia(fn (Assert $page) => $page->has('cases.data', 1)->where('cases.data.0.reference', $return->reference));
         $find(['search' => $damage->reference])->assertInertia(fn (Assert $page) => $page->has('cases.data', 1)->where('cases.data.0.kind', 'damage'));
         $find(['search' => '%'])->assertInertia(fn (Assert $page) => $page->has('cases.data', 0));
+    });
+
+    it('finds a case by a reference typed without its dashes, and by its Partner\'s ID', function () {
+        $order = caseTestDeliveredOrder();
+        $return = caseTestOpenReturn($order, 1);
+        caseTestDamageUnderReview(caseTestDeliveredOrder(), 1);
+        DB::table('business_accounts')->where('id', $this->account->id)->update(['partner_number' => 'BNJ-P-1226-004321']);
+
+        $find = fn (string $search) => $this->actingAs($this->viewer)->get(route('admin.cases.index', ['search' => $search]));
+
+        $find(strtolower(str_replace('-', '', $return->reference)))->assertInertia(fn (Assert $page) => $page->has('cases.data', 1)->where('cases.data.0.reference', $return->reference));
+        $find(strtolower(str_replace('-', ' ', $order->reference)))->assertInertia(fn (Assert $page) => $page->has('cases.data', 1)->where('cases.data.0.reference', $return->reference));
+        $find('004321')->assertInertia(fn (Assert $page) => $page->has('cases.data', 2));
     });
 
     it('gathers what is waiting to be received under one filter and one count, and what was received under another', function () {

@@ -10,6 +10,7 @@ use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Order\Enums\CourierReturnStatus;
 use App\Domain\Order\Enums\ReturnStatus;
 use App\Models\User;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -81,7 +82,6 @@ class CaseQueue
         }
 
         $type = in_array($filters['type'] ?? null, $kinds, true) ? $filters['type'] : null;
-        $search = $this->term($filters['search'] ?? null);
 
         $query = DB::query()
             ->fromSub($this->union(), 'cases')
@@ -94,12 +94,14 @@ class CaseQueue
             ->when(in_array($filters['responsibility'] ?? null, ['partner', 'banij'], true), fn (Builder $q) => $q->where('responsible_party', $filters['responsibility']))
             ->when($this->date($filters['from'] ?? null), fn (Builder $q, string $from) => $q->where('submitted_at', '>=', $from.' 00:00:00'))
             ->when($this->date($filters['to'] ?? null), fn (Builder $q, string $to) => $q->where('submitted_at', '<=', $to.' 23:59:59'))
-            ->when($search !== null, fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
-                ->where('reference', 'ilike', "%{$search}%")
-                ->orWhere('order_reference', 'ilike', "%{$search}%")
-                ->orWhere('exchange_reference', 'ilike', "%{$search}%")
-                ->orWhere('partner_name', 'ilike', "%{$search}%")
-                ->orWhere('product_name', 'ilike', "%{$search}%")));
+            ->tap(fn (Builder $q) => Search::in($q, $filters['search'] ?? null, [
+                Search::code('cases.reference'),
+                Search::code('cases.order_reference'),
+                Search::code('cases.exchange_reference'),
+                Search::text('cases.partner_name'),
+                Search::partner('cases.partner_id'),
+                Search::text('cases.product_name'),
+            ]));
 
         $total = (clone $query)->count();
 
@@ -281,6 +283,7 @@ class CaseQueue
             ->selectRaw('o.reference as order_reference')
             ->selectRaw('o.public_id as order_public_id')
             ->selectRaw('ex.reference as exchange_reference')
+            ->selectRaw('a.id as partner_id')
             ->selectRaw('a.public_id as partner_public_id')
             ->selectRaw('a.name as partner_name')
             ->selectRaw('w.public_id as store_public_id')
@@ -305,6 +308,7 @@ class CaseQueue
             ->selectRaw('o.reference as order_reference')
             ->selectRaw('o.public_id as order_public_id')
             ->selectRaw('null::varchar as exchange_reference')
+            ->selectRaw('a.id as partner_id')
             ->selectRaw('a.public_id as partner_public_id')
             ->selectRaw('a.name as partner_name')
             ->selectRaw('w.public_id as store_public_id')
@@ -329,6 +333,7 @@ class CaseQueue
             ->selectRaw('o.reference as order_reference')
             ->selectRaw('o.public_id as order_public_id')
             ->selectRaw('null::varchar as exchange_reference')
+            ->selectRaw('a.id as partner_id')
             ->selectRaw('a.public_id as partner_public_id')
             ->selectRaw('a.name as partner_name')
             ->selectRaw('w.public_id as store_public_id')
@@ -411,13 +416,5 @@ class CaseQueue
     protected function date(?string $value): ?string
     {
         return $value !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : null;
-    }
-
-    protected function term(?string $search): ?string
-    {
-        $search = trim((string) $search);
-
-        // A search term is a literal: the wildcards a LIKE gives meaning to are escaped.
-        return $search === '' ? null : addcslashes(mb_substr($search, 0, 120), '%_\\');
     }
 }

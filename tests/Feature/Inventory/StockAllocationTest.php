@@ -357,6 +357,19 @@ describe('the stock screens', function () {
                 ->has('allocations.data', 1)
                 ->where('allocations.data.0.quantity', 0));
 
+        // A partner by the last six digits of their ID; the stock by its SKU without its dash.
+        $serial = substr((string) DB::table('business_accounts')->where('id', $this->rahim->id)->value('partner_number'), -6);
+
+        $this->actingAs($viewer)
+            ->get(route('admin.inventory.allocations.index', ['held' => 'all', 'search' => $serial]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('allocations.data', 1)
+                ->where('allocations.data.0.account.name', 'Rahim Stores'));
+
+        $this->actingAs($viewer)
+            ->get(route('admin.inventory.allocations.index', ['held' => 'all', 'search' => 'fwkt']))
+            ->assertInertia(fn (Assert $page) => $page->has('allocations.data', 2));
+
         $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))
             ->get(route('admin.inventory.allocations.index'))
             ->assertForbidden();

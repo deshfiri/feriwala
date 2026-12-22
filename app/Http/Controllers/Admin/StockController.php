@@ -19,6 +19,8 @@ use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Field;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\RedirectResponse;
@@ -307,16 +309,7 @@ class StockController extends Controller
                 'product:id,public_id,name,sku',
                 'variant:id,public_id,product_id,sku',
             ])
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereHas('product', fn (Builder $product) => $product
-                    ->where('name', 'ilike', "%{$term}%")
-                    ->orWhere('sku', 'ilike', "%{$term}%"))
-                ->orWhereHas('variant', fn (Builder $variant) => $variant->where('sku', 'ilike', "%{$term}%"))
-                // A force-deleted Product leaves only its snapshot on the row.
-                ->orWhere(fn (Builder $deleted) => $deleted->whereNull('product_id')
-                    ->where(fn (Builder $snapshot) => $snapshot
-                        ->whereRaw("product_id_snapshot->>'name' ilike ?", ["%{$term}%"])
-                        ->orWhereRaw("product_id_snapshot->>'sku' ilike ?", ["%{$term}%"])))))
+            ->tap(fn (Builder $query) => Search::in($query, $term, self::searchFields()))
             ->when($filters['warehouse'] !== null, fn (Builder $query) => $query
                 ->whereHas('warehouse', fn (Builder $warehouse) => $warehouse->where('public_id', $filters['warehouse'])))
             ->when($filters['state'] === 'in_stock', fn (Builder $query) => $query->where('available', '>', 0))
@@ -330,6 +323,25 @@ class StockController extends Controller
             )
             // Newest first by default, and the tie-break after any chosen sort.
             ->orderByDesc('id');
+    }
+
+    /**
+     * Where a search looks on a stock row (`stock_items`): its product, found
+     * the way the catalogue finds one, the product's and variation's codes,
+     * and what a force-deleted product left behind on the row.
+     *
+     * @return list<Field>
+     */
+    public static function searchFields(): array
+    {
+        return [
+            Search::product('stock_items.product_id'),
+            Search::code('(SELECT products.sku FROM products WHERE products.id = stock_items.product_id)'),
+            Search::code('(SELECT product_variants.sku FROM product_variants WHERE product_variants.id = stock_items.product_variant_id)'),
+            Search::text('stock_items.product_id_snapshot->name'),
+            Search::code("stock_items.product_id_snapshot->>'sku'"),
+            Search::code("stock_items.product_variant_id_snapshot->>'sku'"),
+        ];
     }
 
     /**
@@ -376,7 +388,7 @@ class StockController extends Controller
 
         $products = Product::query()
             ->whereDoesntHave('variants')
-            ->where(fn (Builder $query) => $query->where('name', 'ilike', "%{$term}%")->orWhere('sku', 'ilike', "%{$term}%"))
+            ->tap(fn (Builder $query) => Search::in($query, $term, [Search::product('products.id'), Search::code('products.sku')]))
             ->orderBy('name')
             ->limit(10)
             ->get(['id', 'public_id', 'name', 'sku'])
@@ -389,9 +401,7 @@ class StockController extends Controller
 
         $variants = ProductVariant::query()
             ->with('product:id,public_id,name')
-            ->where(fn (Builder $query) => $query
-                ->where('sku', 'ilike', "%{$term}%")
-                ->orWhereHas('product', fn (Builder $product) => $product->where('name', 'ilike', "%{$term}%")))
+            ->tap(fn (Builder $query) => Search::in($query, $term, [Search::code('product_variants.sku'), Search::product('product_variants.product_id')]))
             ->orderBy('sku')
             ->limit(10)
             ->get(['id', 'public_id', 'product_id', 'sku'])
@@ -406,8 +416,9 @@ class StockController extends Controller
     }
 
     /**
-     * Business accounts that can trade and match a search by name — the only
-     * accounts stock can be set aside for (P3-30).
+     * Business accounts that can trade and match a search, found the way every
+     * partner is ({@see Search::partner()}) — the only accounts stock can be
+     * set aside for (P3-30).
      *
      * @return array<int, array{id: string, name: string}>
      */
@@ -426,7 +437,7 @@ class StockController extends Controller
 
         return BusinessAccount::query()
             ->whereIn('status', $trading)
-            ->where('name', 'ilike', '%'.addcslashes(mb_substr($term, 0, 100), '%_\\').'%')
+            ->tap(fn (Builder $query) => Search::in($query, $term, [Search::partner('business_accounts.id')]))
             ->orderBy('name')
             ->limit(10)
             ->get(['id', 'public_id', 'name'])

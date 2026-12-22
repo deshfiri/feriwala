@@ -144,6 +144,20 @@ describe('how a website\'s store is connected', function () {
     });
 });
 
+describe('finding a website', function () {
+    it('finds one by its address without the dashes, or its name\'s words in any order', function () {
+        $rupa = Website::factory()->forAccount(websiteTestAccount())->active()->create(['name' => 'Rupa Fashion House', 'domain' => 'rupa-fashion.com']);
+
+        foreach (['rupafashion', 'house rupa'] as $typed) {
+            $this->actingAs($this->admin)
+                ->get(route('admin.websites.index', ['search' => $typed]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('websites.data', 1)
+                    ->where('websites.data.0.id', $rupa->public_id));
+        }
+    });
+});
+
 describe('the website\'s own page, in parts', function () {
     it('is the Banij Link, status and all; staff who may only look have the status alone (D95)', function (?string $part) {
         $address = $part === null ? route('admin.websites.show', $this->website->public_id) : route('admin.websites.section', [$this->website->public_id, $part]);

@@ -262,7 +262,7 @@ return [
         'title' => 'Account wallets',
         'description' => 'Every business account’s wallet, and the ledger behind each one.',
         'caption' => 'Wallets, largest balance first',
-        'search_placeholder' => 'Account name',
+        'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
         'empty_title' => 'No wallets yet',
         'empty_description' => 'A wallet opens when an account is activated.',
         'open' => 'Open',

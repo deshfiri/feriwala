@@ -13,9 +13,11 @@ use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Exceptions\ActivationBlocked;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
@@ -79,10 +81,10 @@ class AccountController extends Controller
                 'package', 'package_status', 'facility', 'wallet_restriction',
                 'registered_from', 'registered_to', 'activated_from', 'activated_to',
             ]))
-            ->reorder(
-                in_array($sort, self::SORTABLE, true) ? $sort : 'created_at',
-                $direction,
-            )
+            ->reorder()
+            // Searching, the partner it plainly is comes first, unless a column was chosen to sort by.
+            ->when(! in_array($sort, self::SORTABLE, true), fn ($query) => app(PartnerSearch::class)->rank($query, $request->string('search')->toString()))
+            ->orderBy(in_array($sort, self::SORTABLE, true) ? $sort : 'created_at', $direction)
             ->paginate(25)
             ->withQueryString()
             ->through(fn (BusinessAccount $account) => [
@@ -250,6 +252,9 @@ class AccountController extends Controller
                 'verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
                 'send_verification_code' => Gate::allows('sendVerificationCode', $account),
                 'manage_identity' => Gate::allows('manageIdentity', $account),
+                // Assigning a package with its payment waived (D109).
+                'waive_activation_payment' => $account->status->isOnboarding()
+                    && Gate::allows('waiveActivationPayment', $account),
             ],
 
             /*
@@ -282,6 +287,13 @@ class AccountController extends Controller
             'check_methods' => ManualCheckMethod::options(),
 
             'blockers' => $blockers,
+
+            /*
+             * Where the partner is in setting up, read from the same records as
+             * their own stepper (D109), so both panels say the same thing.
+             * Null once the account is no longer being set up.
+             */
+            'onboarding' => $account->status->isOnboarding() ? app(OnboardingProgress::class)->for($account) : null,
         ]);
     }
 

@@ -5,7 +5,9 @@ namespace App\Domain\Package\Actions;
 use App\Domain\Account\Actions\ChangeAccountStatus;
 use App\Domain\Account\Data\AccountStatusChange;
 use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Enums\OnboardingStep;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingState;
 use App\Domain\Package\Data\SubscriptionTerms;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -30,6 +32,7 @@ class SelectPackage
     public function __construct(
         protected ChangeAccountStatus $changeStatus,
         protected DatabaseManager $database,
+        protected OnboardingState $onboarding,
     ) {}
 
     public function handle(BusinessAccount $account, Package $package): UserPackage
@@ -39,6 +42,19 @@ class SelectPackage
         }
 
         return $this->database->transaction(function () use ($account, $package) {
+            /** @var BusinessAccount $locked */
+            $locked = BusinessAccount::query()->lockForUpdate()->findOrFail($account->id);
+
+            /*
+             * Not once it is paid for, nor when Banij assigned it (D109).
+             * Superseding a paid choice would leave the payment against a
+             * package the account no longer holds, and activation would then
+             * start the unpaid one instead.
+             */
+            if (! $locked->isActivated() && ! $this->onboarding->facts($locked)->isOpen(OnboardingStep::Package)) {
+                throw new RuntimeException((string) __('onboarding.locked.package'));
+            }
+
             // Supersede rather than delete: an abandoned choice is history worth
             // keeping, and deleting rows a payment might reference is how
             // orphaned payments happen.

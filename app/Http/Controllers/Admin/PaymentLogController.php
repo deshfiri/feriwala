@@ -12,6 +12,7 @@ use App\Domain\Billing\PaymentLogRedactor;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -54,12 +55,11 @@ class PaymentLogController extends Controller
 
         $payments = Payment::query()
             ->with(['businessAccount:id,name', 'invoice:id,payment_id,number,public_id'])
-            ->when($request->string('search')->toString(), fn (Builder $query, string $search) => $query
-                ->where(fn (Builder $inner) => $inner
-                    ->where('reference', 'ilike', "%{$search}%")
-                    ->orWhere('gateway_reference', 'ilike', "%{$search}%")
-                    ->orWhereHas('businessAccount', fn (Builder $account) => $account
-                        ->where('name', 'ilike', "%{$search}%"))))
+            ->when($request->string('search')->toString(), fn (Builder $query, string $search) => Search::in($query, $search, [
+                Search::code('payments.reference'),
+                Search::code('payments.gateway_reference'),
+                Search::partner('payments.business_account_id'),
+            ]))
             // "Needs a person" is its own filter rather than one status among
             // twenty: it is the only one where money is sitting unresolved.
             ->when($status === 'reconciliation', fn (Builder $query) => $query

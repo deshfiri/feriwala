@@ -42,12 +42,13 @@ class OnboardingProgressResource extends JsonResource
      *     blocked_reason: string|null,
      *     feedback: string|null,
      *     pending: array{heading: string, body: string, note: string|null}|null,
-     *     status: array{value: string, label: string, tone: string}
+     *     status: array{value: string, label: string, tone: string},
+     *     package: array{name: string|null, heading: string, body: string}|null
      * }
      */
     public function toArray(Request $request): array
     {
-        /** @var array{is_complete: bool, current_step: string, steps: list<array{key: string, label: string, position: int, state: string}>, action: array{label: string, url: string}|null, blocked_reason: string|null, feedback: string|null, pending?: array{heading: string, body: string, note: string|null}|null, status: array{value: string, label: string, tone: string}} $progress */
+        /** @var array{is_complete: bool, current_step: string, steps: list<array{key: string, label: string, position: int, state: string}>, action: array{label: string, url: string}|null, blocked_reason: string|null, feedback: string|null, pending?: array{heading: string, body: string, note: string|null}|null, status: array{value: string, label: string, tone: string}, package?: array{name: string|null, heading: string, body: string}|null} $progress */
         $progress = $this->resource;
 
         return [
@@ -82,6 +83,8 @@ class OnboardingProgressResource extends JsonResource
                 'label' => $progress['status']['label'],
                 'tone' => $progress['status']['tone'],
             ],
+            /** The package Banij assigned and how it is paid for (D109): shown so the partner knows why they were not asked to choose or pay. Null when they chose it themselves. */
+            'package' => $progress['package'] ?? null,
         ];
     }
 

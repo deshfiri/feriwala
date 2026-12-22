@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Enums\PermissionModule;
-use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\ContactVerification\ContactVerifications;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
@@ -40,7 +39,8 @@ use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\InternationalMobile;
-use App\Support\References\BusinessId;
+use App\Support\Search\Search;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,7 +68,7 @@ class SupplierController extends Controller
     /** A status filter of its own: Under review and Awaiting approval together. */
     public const IN_REVIEW = 'in_review';
 
-    public function index(Request $request, InternationalMobile $mobiles): Response
+    public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Supplier::class);
 
@@ -86,21 +86,11 @@ class SupplierController extends Controller
                 $status === self::IN_REVIEW,
                 fn ($query) => $query->whereIn('status', [SupplierStatus::UnderReview->value, SupplierStatus::AwaitingApproval->value]),
             )
-            ->when($request->string('search')->toString(), function ($query, string $search) use ($mobiles) {
-                $search = trim($search);
-                // A mobile typed any way (01712…, +8801712…) finds the stored E.164.
-                $mobile = preg_match('/^[+0-9\s\-()]{6,}$/', $search) === 1 ? $mobiles->read($search, null, 'BD') : null;
-
-                $query->where(fn ($inner) => $inner
-                    ->where('business_name', 'ilike', "%{$search}%")
-                    ->orWhere('contact_person_name', 'ilike', "%{$search}%")
-                    ->orWhere('reference', 'ilike', "%{$search}%")
-                    ->orWhereIn('id', app(BusinessIds::class)->formerly(BusinessId::VENDOR, $search))
-                    ->orWhere('public_id', $search)
-                    ->orWhere('email', 'ilike', "%{$search}%")
-                    ->orWhere('mobile', 'ilike', '%'.preg_replace('/[^0-9+]/', '', $search).'%')
-                    ->when($mobile !== null, fn ($q) => $q->orWhere('mobile', $mobile)));
-            })
+            // A vendor by their ID (or its last six digits, or an old one), names, emails or mobile in any form, or the id in their address.
+            ->tap(fn (AnyBuilder $query) => Search::in($query, $request->string('search')->toString(), [
+                Search::vendor('suppliers.id'),
+                Search::custom(whole: fn (AnyBuilder $any, string $typed) => $any->orWhere('suppliers.public_id', $typed)),
+            ]))
             ->when(in_array($request->string('mobile_verified')->toString(), ['yes', 'no'], true), fn ($query) => $request->string('mobile_verified')->toString() === 'yes'
                 ? $query->whereNotNull('mobile_verified_at')
                 : $query->whereNull('mobile_verified_at'))

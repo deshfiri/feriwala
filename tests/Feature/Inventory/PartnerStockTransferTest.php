@@ -555,6 +555,19 @@ describe('the screen and the stock check', function () {
                 ->has('items.data', 1)
                 ->where('items.data.0.id', partnerTransferRow()->public_id));
     });
+
+    it('finds a partner\'s stock by the last six digits of their ID, and the product by its BPC without its dashes', function () {
+        partnerTransferBuy(3);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
+        $otherRow = PartnerStockItem::create(['business_account_id' => $other->id, 'product_id' => $this->product->id]);
+        $serial = substr((string) DB::table('business_accounts')->where('id', $other->id)->value('partner_number'), -6);
+
+        $this->actingAs($this->manager)->get(route('admin.inventory.partner-stock.index', ['search' => $serial]))
+            ->assertInertia(fn (Assert $page) => $page->has('items.data', 1)->where('items.data.0.id', $otherRow->public_id));
+
+        $this->actingAs($this->manager)->get(route('admin.inventory.partner-stock.index', ['search' => str_replace('-', '', strtolower($this->product->sku))]))
+            ->assertInertia(fn (Assert $page) => $page->has('items.data', 2));
+    });
 });
 
 it('prices what a Partner still owns at what it cost, after a hold is given back', function () {

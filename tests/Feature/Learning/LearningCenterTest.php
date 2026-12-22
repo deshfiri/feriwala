@@ -237,6 +237,8 @@ describe('managing videos', function () {
     it('schedules a video with a time to come, and the minute sweep publishes it and tells Partners once', function () {
         Queue::fake();
         $at = CarbonImmutable::now()->addHour();
+        // Still being set up: the Learning Center is not open to it yet (D109).
+        $settingUp = testBusinessAccount(AccountStatus::KycPending);
 
         $this->actingAs($this->staff)
             ->post(route('admin.learning-center.videos.store'), learningPayload(['published_at' => $at->toIso8601String(), 'notify_partners' => '1']))
@@ -262,7 +264,8 @@ describe('managing videos', function () {
         $job->handle();
         $job->handle();
 
-        expect($this->partner->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1);
+        expect($this->partner->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1)
+            ->and($settingUp->owner->notifications()->count())->toBe(0);
 
         // The bell opens the video.
         $row = collect(app(RecentNotifications::class)->forUser($this->partner))->first();
@@ -294,6 +297,17 @@ describe('managing videos', function () {
             ->get(route('admin.learning-center.videos.index'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('admin/learning-center/videos/index')->where('can.publish', true));
+    });
+
+    it('finds a video for staff by words of its title, description or keywords, as partners find it', function () {
+        learningVideo(['title' => 'Welcome to Banij', 'keywords' => ['start']]);
+        learningVideo(['title' => 'Handling orders', 'description' => 'Packing and courier booking']);
+
+        $titles = fn (string $typed) => collect($this->actingAs($this->staff)->get(route('admin.learning-center.videos.index', ['search' => $typed]))
+            ->assertOk()->viewData('page')['props']['videos']['data'])->pluck('title')->all();
+
+        expect($titles('courier orders'))->toBe(['Handling orders'])
+            ->and($titles('start'))->toBe(['Welcome to Banij']);
     });
 });
 
@@ -555,6 +569,8 @@ describe('the Partner\'s Learning Center', function () {
 
         expect($titles())->toBe(['Welcome to Banij', 'Handling orders', 'Wallet basics'])
             ->and($titles(['search' => 'start']))->toBe(['Welcome to Banij'])
+            // A word of the title and a keyword, in either order.
+            ->and($titles(['search' => 'start banij']))->toBe(['Welcome to Banij'])
             ->and($titles(['category' => LearningCategory::query()->where('slug', 'order-management')->value('public_id')]))->toBe(['Handling orders'])
             ->and($titles(['learning' => 'continue']))->toBe(['Welcome to Banij'])
             ->and($titles(['learning' => 'completed']))->toBe(['Wallet basics'])
@@ -592,12 +608,12 @@ describe('the Partner\'s Learning Center', function () {
                 ->has('video.related', 2));
     });
 
-    it('is open to an account still onboarding: every Partner may learn', function () {
+    it('opens on activation, like the rest of the Partner panel (D109)', function () {
         $video = learningVideo();
         $onboarding = testBusinessAccount(AccountStatus::KycPending);
 
-        $this->actingAs($onboarding->owner)->get(route('learning.index'))->assertOk();
-        $this->actingAs($onboarding->owner)->get(route('learning.show', $video->public_id))->assertOk();
+        $this->actingAs($onboarding->owner)->get(route('learning.index'))->assertRedirect(route('onboarding.status'));
+        $this->actingAs($onboarding->owner)->get(route('learning.show', $video->public_id))->assertRedirect(route('onboarding.status'));
     });
 
     it('puts the newest dashboard videos at the bottom of the dashboard', function () {

@@ -293,7 +293,7 @@ return [
     'queue' => [
         'title' => 'KYC review',
         'description' => 'Applications waiting for a decision, oldest first.',
-        'search_placeholder' => 'Search by name, email, or mobile…',
+        'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
         'caption' => 'KYC submissions awaiting review',
         'empty_title' => 'Nothing waiting',
         'empty_description' => 'Every submission has been decided. New ones will appear here.',

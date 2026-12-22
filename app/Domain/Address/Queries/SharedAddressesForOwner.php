@@ -6,6 +6,7 @@ use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Models\SharedAddress;
 use App\Http\Controllers\Supplier\PayoutMethodController;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -26,17 +27,16 @@ class SharedAddressesForOwner
      */
     public function forOwner(AddressOwnerType $ownerType, int $ownerId, ?string $search = null, ?string $type = null, bool $withArchived = true): Collection
     {
-        $like = $search === null ? null : '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
-
         return SharedAddress::query()
             ->where('owner_type', $ownerType->value)
             ->where('owner_id', $ownerId)
             ->when(! $withArchived, fn ($query) => $query->where('status', '!=', AddressStatus::Archived->value))
-            ->when($like, fn ($query, string $pattern) => $query->where(fn ($inner) => $inner
-                ->where('contact_name', 'ilike', $pattern)
-                ->orWhere('contact_mobile', 'ilike', $pattern)
-                ->orWhere('detailed_address', 'ilike', $pattern)
-                ->orWhere('landmark', 'ilike', $pattern)))
+            ->tap(fn ($query) => Search::in($query, $search, [
+                Search::text('shared_addresses.contact_name'),
+                Search::phone('shared_addresses.contact_mobile'),
+                Search::text('shared_addresses.detailed_address'),
+                Search::text('shared_addresses.landmark'),
+            ]))
             ->when($type, fn ($query, string $kind) => $query->where('type', $kind))
             ->with(['division', 'district', 'upazila', 'union', 'area'])
             ->orderByDesc('is_default')

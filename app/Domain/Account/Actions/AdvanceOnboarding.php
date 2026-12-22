@@ -6,6 +6,7 @@ use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Data\AccountStatusChange;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingState;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Log\LogManager;
 use Throwable;
@@ -25,6 +26,12 @@ use Throwable;
  *      approval gate (`ApprovalPending`, shown as "Pending verification"), where
  *      a person approves it, asks for a correction or suspends it.
  *
+ * Since D109 it also brings the status up to the account's records whoever
+ * moved them: contacts Banij confirmed, a package Banij assigned, a payment it
+ * waived, identity documents it sent. An account that reached identity
+ * verification without paying (the order before D39) goes back to its
+ * package. Each is a recorded move forward along the funnel.
+ *
  * Activation itself only ever happens through {@see ActivateAccount} with a
  * named approver.
  *
@@ -38,6 +45,9 @@ class AdvanceOnboarding
 {
     public function __construct(
         protected ActivationRequirements $requirements,
+        protected OnboardingState $state,
+        protected SkipMobileVerificationIfNotRequired $skipMobile,
+        protected AdvanceAccountPastVerification $verification,
         protected EvaluateActivationReadiness $readiness,
         protected ChangeAccountStatus $changeStatus,
         protected DatabaseManager $database,
@@ -55,7 +65,13 @@ class AdvanceOnboarding
         }
 
         try {
+            // Verified by the partner or by Banij: on to the package (D109).
+            $this->skipMobile->handle($account);
+            $this->verification->handle($account->refresh(), $trigger);
+
+            $this->beforePayment($account->refresh());
             $this->afterPayment($account);
+            $this->catchUpWithIdentity($account);
 
             return $this->readiness->handle($account, $trigger);
         } catch (Throwable $throwable) {
@@ -67,6 +83,84 @@ class AdvanceOnboarding
 
             return false;
         }
+    }
+
+    /**
+     * The package before the payment (D109).
+     *
+     * - An account that reached identity verification without paying (the
+     *   order before D39) goes back to its package: identity documents open
+     *   only once it is paid for. Its documents are kept.
+     * - A package chosen, or assigned by Banij, moves the account on to payment.
+     *   So does a payment Banij waived, which {@see afterPayment()} then records.
+     */
+    protected function beforePayment(BusinessAccount $account): void
+    {
+        $this->database->transaction(function () use ($account): void {
+            /** @var BusinessAccount|null $locked */
+            $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->first();
+
+            if ($locked === null) {
+                return;
+            }
+
+            $paid = $this->requirements->activationPaid($locked);
+
+            if ($locked->status === AccountStatus::KycPending && ! $paid
+                && $locked->canTransitionTo(AccountStatus::PackageSelectionPending)) {
+                $this->changeStatus->handle($locked, new AccountStatusChange(
+                    to: AccountStatus::PackageSelectionPending,
+                    reason: 'The package is chosen and paid for before identity verification.',
+                ));
+            }
+
+            if ($locked->status === AccountStatus::PackageSelectionPending
+                && ($paid || $this->state->pendingSubscription($locked) !== null)
+                && $locked->canTransitionTo(AccountStatus::PaymentPending)) {
+                $this->changeStatus->handle($locked, new AccountStatusChange(
+                    to: AccountStatus::PaymentPending,
+                    reason: 'Package chosen. The activation payment is next.',
+                ));
+            }
+
+            $account->setRawAttributes($locked->getAttributes(), sync: true);
+        });
+    }
+
+    /**
+     * Identity documents Banij sent or approved while the account's status was
+     * elsewhere (D109): the status follows the identity records, a recorded
+     * step at a time, so the approval gate can be reached. Only after payment,
+     * and never past a decision nobody made.
+     */
+    protected function catchUpWithIdentity(BusinessAccount $account): void
+    {
+        $this->database->transaction(function () use ($account): void {
+            /** @var BusinessAccount|null $locked */
+            $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->first();
+
+            if ($locked === null || ! $this->requirements->activationPaid($locked)) {
+                return;
+            }
+
+            $facts = $this->state->facts($locked);
+            $reason = 'Brought up to date with the identity records.';
+
+            if ($locked->status === AccountStatus::KycPending && $facts->kycSubmitted) {
+                $this->changeStatus->handle($locked, new AccountStatusChange(to: AccountStatus::KycSubmitted, reason: $reason));
+            }
+
+            if ($facts->kycApproved) {
+                foreach ([AccountStatus::KycUnderReview, AccountStatus::KycApproved] as $next) {
+                    if (in_array($locked->status, [AccountStatus::KycSubmitted, AccountStatus::KycUnderReview], true)
+                        && $locked->canTransitionTo($next)) {
+                        $this->changeStatus->handle($locked, new AccountStatusChange(to: $next, reason: $reason));
+                    }
+                }
+            }
+
+            $account->setRawAttributes($locked->getAttributes(), sync: true);
+        });
     }
 
     /**
