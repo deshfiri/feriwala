@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Inventory\Actions\AllocateStock;
 use App\Domain\Inventory\Actions\ReleaseAllocatedStock;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
@@ -56,7 +57,7 @@ class StockAllocationController extends Controller
             ])
             ->when($held, fn (Builder $query) => $query->where('quantity', '>', 0))
             ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereHas('account', fn (Builder $account) => $account->where('name', 'ilike', "%{$term}%"))
+                ->whereIn('business_account_id', app(PartnerSearch::class)->ids($term) ?? [])
                 ->orWhereHas('item.product', fn (Builder $product) => $product
                     ->where('name', 'ilike', "%{$term}%")
                     ->orWhere('sku', 'ilike', "%{$term}%"))

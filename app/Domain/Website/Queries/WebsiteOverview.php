@@ -3,6 +3,7 @@
 namespace App\Domain\Website\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Notification\Website\WebsiteNotificationSettings;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStatus;
@@ -328,7 +329,9 @@ class WebsiteOverview
                 ->where(fn (Builder $inner) => $inner
                     ->where('name', 'ilike', '%'.$search.'%')
                     ->orWhere('subdomain', 'ilike', '%'.$search.'%')
-                    ->orWhere('domain', 'ilike', '%'.$search.'%')))
+                    ->orWhere('domain', 'ilike', '%'.$search.'%')
+                    // Or the partner it belongs to, by anything they are known by.
+                    ->orWhereIn('business_account_id', app(PartnerSearch::class)->ids($search) ?? [])))
             ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();

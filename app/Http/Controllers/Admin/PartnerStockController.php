@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockTransfer;
@@ -155,7 +156,7 @@ class PartnerStockController extends Controller
         $query = PartnerStockItem::query()
             ->with(['account:id,public_id,name', 'product:id,public_id,name,sku,deleted_at', 'variant:id,public_id,product_id,sku'])
             ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereHas('account', fn (Builder $account) => $account->where('name', 'ilike', $term))
+                ->whereIn('business_account_id', app(PartnerSearch::class)->ids((string) $filters['search']) ?? [])
                 // The relation already includes a deleted Product.
                 ->orWhereHas('product', fn (Builder $product) => $product
                     ->where(fn (Builder $match) => $match->where('name', 'ilike', $term)->orWhere('sku', 'ilike', $term)))

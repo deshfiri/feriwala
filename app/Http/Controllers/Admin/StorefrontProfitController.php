@@ -6,7 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Exceptions\SensitiveActionRefused;
 use App\Domain\Access\PermissionCatalogue;
-use App\Domain\Account\BusinessIds\BusinessIds;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Order\Actions\CorrectCodCollection;
 use App\Domain\Order\Actions\CorrectExchangeProfits;
@@ -25,7 +25,6 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
-use App\Support\References\BusinessId;
 use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -161,7 +160,7 @@ class StorefrontProfitController extends Controller
             ->when($reason !== null, fn ($query) => $query->where('status_reason', $reason))
             ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
                 ->whereHas('order', fn ($order) => $order->where('reference', 'ilike', '%'.$search.'%'))
-                ->orWhereHas('businessAccount', fn ($account) => $account->where('name', 'ilike', '%'.$search.'%')->orWhere('partner_number', 'ilike', '%'.$search.'%')->orWhereIn('business_accounts.id', app(BusinessIds::class)->formerly(BusinessId::PARTNER, $search)))))
+                ->orWhereIn('business_account_id', app(PartnerSearch::class)->ids($search) ?? [])))
             ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString()

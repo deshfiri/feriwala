@@ -3,6 +3,7 @@
 namespace App\Domain\SupportTicket\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -148,7 +149,7 @@ class SupportTicketList
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $inner) => $inner
                 ->where('reference', 'ilike', '%'.mb_substr($search, 0, 60).'%')
                 ->orWhere('subject', 'ilike', '%'.mb_substr($search, 0, 60).'%')
-                ->orWhereHas('account', fn ($a) => $a->where('name', 'ilike', '%'.mb_substr($search, 0, 60).'%'))))
+                ->orWhereIn('business_account_id', app(PartnerSearch::class)->ids($search) ?? [])))
             ->when($status === 'active', fn (Builder $q) => $q->whereIn('status', $this->activeValues()))
             ->when(SupportTicketStatus::tryFrom($status), fn (Builder $q, SupportTicketStatus $s) => $q->where('status', $s))
             ->when(($filters['unread'] ?? false) === true, fn (Builder $q) => $q->whereNotNull($otherSideColumn)
