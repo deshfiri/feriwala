@@ -10,6 +10,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/hooks/use-translation';
+import { matchesSearch } from '@/lib/search';
 import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
 import type { NavGroup, NavItem } from '@/types';
@@ -57,13 +58,11 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     const [highlighted, setHighlighted] = useState(0);
 
     const { sections, results } = useMemo(() => {
-        const needle = query.trim().toLowerCase();
         const found: SearchSection[] = [];
         const flat: NavItem[] = [];
 
         groups.forEach((group) => {
-            const sectionMatches =
-                needle === '' || group.label.toLowerCase().includes(needle);
+            const sectionMatches = matchesSearch(query, group.label);
             const matches = group.items
                 // Children are destinations in their own right; someone
                 // searching "document types" should not have to know it sits
@@ -71,8 +70,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                 .flatMap((item) => [item, ...(item.items ?? [])])
                 .filter(
                     (item) =>
-                        sectionMatches ||
-                        item.title.toLowerCase().includes(needle),
+                        sectionMatches || matchesSearch(query, item.title),
                 );
 
             // A section with nothing in it shows no heading either.

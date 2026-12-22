@@ -34,6 +34,17 @@ it('keeps the same phone number in two stores as two customers', function () {
             ->has('customers.data', 2));
 });
 
+it('finds a customer by their number however it is typed, or their names in any order', function () {
+    externalStoreRecordOrder($this->first, ['customer_id' => null, 'customer' => ['name' => 'Khalid Hasan', 'phone' => '01712345678']]);
+    externalStoreRecordOrder($this->second, ['id' => 2, 'order_number' => 'DF-2', 'customer_id' => null, 'customer' => ['name' => 'Salma Akter', 'phone' => '01898765432']]);
+
+    foreach (['+880 1712-345678' => 'Khalid Hasan', 'akter salma' => 'Salma Akter'] as $search => $name) {
+        $this->actingAs($this->owner)
+            ->get(route('customers.index', ['audience' => 'all', 'search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page->has('customers.data', 1)->where('customers.data.0.name', $name));
+    }
+});
+
 it('knows a returning customer within one store by their store id', function () {
     externalStoreRecordOrder($this->first);
     externalStoreRecordOrder($this->first, ['id' => 2, 'order_number' => 'DF-2', 'placed_at' => '2026-10-05T10:00:00+06:00']);

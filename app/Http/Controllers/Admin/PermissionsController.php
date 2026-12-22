@@ -9,6 +9,7 @@ use App\Domain\Access\Models\Permission;
 use App\Domain\Access\PermissionCatalogue;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,9 +58,7 @@ class PermissionsController extends Controller
         $permissions = Permission::query()
             ->where('guard_name', 'web')
             ->withCount('roles')
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%')
-                ->orWhere('description', 'ilike', '%'.addcslashes($search, '%_\\').'%')))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [Search::text('permissions.name'), Search::text('permissions.description')]))
             ->when($namesInModule !== null, fn (Builder $query) => $query->whereIn('name', $namesInModule ?? []))
             ->when($type === 'system', fn (Builder $query) => $query->where('is_system', true))
             ->when($type === 'custom', fn (Builder $query) => $query->where('is_system', false))

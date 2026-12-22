@@ -16,6 +16,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
@@ -79,10 +80,10 @@ class AccountController extends Controller
                 'package', 'package_status', 'facility', 'wallet_restriction',
                 'registered_from', 'registered_to', 'activated_from', 'activated_to',
             ]))
-            ->reorder(
-                in_array($sort, self::SORTABLE, true) ? $sort : 'created_at',
-                $direction,
-            )
+            ->reorder()
+            // Searching, the partner it plainly is comes first, unless a column was chosen to sort by.
+            ->when(! in_array($sort, self::SORTABLE, true), fn ($query) => app(PartnerSearch::class)->rank($query, $request->string('search')->toString()))
+            ->orderBy(in_array($sort, self::SORTABLE, true) ? $sort : 'created_at', $direction)
             ->paginate(25)
             ->withQueryString()
             ->through(fn (BusinessAccount $account) => [

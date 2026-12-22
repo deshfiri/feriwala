@@ -8,6 +8,7 @@ use App\Domain\Order\Enums\UndeliveredRefundStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderUndeliveredRefund;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,7 +63,10 @@ class UndeliveredOrderQueue
         $limit = $this->limit->attempts();
 
         $rows = $this->scoped($state)
-            ->when($search !== '', fn (Builder $query) => $query->where('orders.reference', 'ilike', '%'.addcslashes($search, '%_\\').'%'))
+            ->when($search !== '', fn (Builder $query) => Search::in($query, $search, [
+                Search::code('orders.reference'),
+                Search::partner('orders.business_account_id'),
+            ]))
             ->with(['businessAccount:id,name', 'payment:id,gateway'])
             ->select('orders.*')
             ->selectSub(

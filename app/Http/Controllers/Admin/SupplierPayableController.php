@@ -13,6 +13,7 @@ use App\Domain\Supplier\Models\SupplierPayable;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Feedback\BulkActionToast;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -40,7 +41,8 @@ class SupplierPayableController extends Controller
         $payables = SupplierPayable::query()
             ->with(['supplier:id,public_id,business_name', 'order:id,reference'])
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
-            ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('reference', 'ilike', '%'.$request->string('order').'%')))
+            // An order reference however it is typed: with or without its dashes, or part of it.
+            ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => Search::in($o, $request->string('order')->toString(), [Search::code('orders.reference')])))
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->when($request->filled('currency'), fn ($q) => $q->where('currency_code', $request->string('currency')->toString()))
             ->when($request->filled('date_from'), fn ($q) => $q->where('created_at', '>=', $request->date('date_from')))

@@ -47,6 +47,17 @@ it('shows recent messages ten at a time, newest first', function () {
         ->assertInertia(fn (Assert $page) => $page->has('messages.data', 2));
 });
 
+it('finds a message by its number with the country code and spaces, or in Bangla digits', function () {
+    smsHistoryMessage('+8801711000111', SmsStatus::Sent);
+    smsHistoryMessage('8801999000333', SmsStatus::Failed);
+
+    foreach (['+880 1999-000333', '০১৯৯৯০০০৩৩৩'] as $search) {
+        $this->actingAs($this->manager)
+            ->get(route('admin.sms.index', ['search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page->has('messages.data', 1));
+    }
+});
+
 it('narrows the messages by status and by the number they went to', function () {
     smsHistoryMessage('+8801711000111', SmsStatus::Sent);
     smsHistoryMessage('+8801711000222', SmsStatus::Failed);

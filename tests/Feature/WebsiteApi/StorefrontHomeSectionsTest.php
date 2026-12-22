@@ -328,6 +328,16 @@ it('gives the settings page the sections, labels and product search', function (
             ->reloadOnly('home_product_matches', fn (Assert $reload) => $reload
                 ->has('home_product_matches', 1)
                 ->where('home_product_matches.0.id', $selection->public_id)));
+
+    // Words in any order, and only this website's own products, another's with the same name aside.
+    homeSectionSelection(Website::factory()->forAccount(websiteTestAccount())->active()->create(), 'Blue panjabi');
+
+    $this->actingAs($this->account->owner)
+        ->get(route('websites.settings.edit', ['website' => $this->website->public_id, 'home_search' => 'panjabi blue']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->reloadOnly('home_product_matches', fn (Assert $reload) => $reload
+                ->has('home_product_matches', 1)
+                ->where('home_product_matches.0.id', $selection->public_id)));
 });
 
 it('lets platform staff arrange a partner\'s home page, and refuses the admin routes to the partner', function () {

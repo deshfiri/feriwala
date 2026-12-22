@@ -149,6 +149,20 @@ it('narrows the address book by what was typed and by type, keeping the filters'
             ->where('filters', ['search' => 'nobody', 'type' => null]));
 });
 
+it('finds an address by its mobile however it is typed, or the contact\'s name in any order', function () {
+    $account = testBusinessAccount(AccountStatus::Active);
+    $chain = addressTestLocationChain();
+
+    $this->actingAs($account->owner)->post(route('addresses.store'), erpAddressTestPayload($chain, ['contact_name' => 'Rahim Store', 'contact_mobile' => '01712345678']))->assertRedirect();
+    $this->actingAs($account->owner)->post(route('addresses.store'), erpAddressTestPayload($chain, ['contact_name' => 'Karim Depot', 'contact_mobile' => '01898765432']))->assertRedirect();
+
+    foreach (['+880 1712-345678' => 'Rahim Store', 'depot karim' => 'Karim Depot'] as $search => $name) {
+        $this->actingAs($account->owner)
+            ->get(route('addresses.index', ['search' => $search]))
+            ->assertInertia(fn ($page) => $page->has('addresses', 1)->where('addresses.0.contact_name', $name));
+    }
+});
+
 it('refuses a plain staff member the create ability', function () {
     $account = testBusinessAccount(AccountStatus::Active);
     $staff = User::factory()->create();

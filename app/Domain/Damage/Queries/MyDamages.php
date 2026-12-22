@@ -8,6 +8,9 @@ use App\Domain\Damage\Enums\DamageStatus;
 use App\Domain\Damage\Models\OrderDamage;
 use App\Domain\Order\Enums\ReturnInitiator;
 use App\Domain\Order\Enums\ReturnParty;
+use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
@@ -66,13 +69,17 @@ class MyDamages
         $search = trim((string) ($filters['search'] ?? ''));
         $status = DamageStatus::tryFrom((string) ($filters['status'] ?? ''))?->value;
         $cause = DamageCause::tryFrom((string) ($filters['cause'] ?? ''))?->value;
-        $like = '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%';
 
         return $this->query($account)
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
-                ->where('reference', 'ilike', $like)
-                ->orWhereHas('order', fn (Builder $order) => $order->where('reference', 'ilike', $like))
-                ->orWhereHas('orderItem', fn (Builder $line) => $line->where('product_name', 'ilike', $like))))
+            ->when($search !== '', fn (Builder $query) => Search::in($query, $search, [
+                Search::code('order_damages.reference'),
+                Search::custom(word: fn ($any, string $word) => $any
+                    // The order it came from, by its reference…
+                    ->orWhereIn('order_damages.order_id', Order::query()->select('orders.id')
+                        ->tap(fn (Builder $orders) => Search::in($orders, $word, [Search::code('orders.reference')])))
+                    // …and the product, by its name on the order.
+                    ->orWhereIn('order_damages.order_item_id', OrderItem::query()->select('order_items.id')->where('order_items.product_name', 'ilike', Search::contains($word)))),
+            ]))
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when($cause !== null, fn (Builder $query) => $query->where('cause', $cause))
             ->paginate($perPage);

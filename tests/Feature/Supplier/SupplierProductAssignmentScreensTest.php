@@ -11,6 +11,7 @@ use App\Domain\Supplier\Models\SupplierOffer;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
@@ -43,6 +44,18 @@ function supplierScreensAssign(Supplier $supplier, Product $product, string $pri
 }
 
 describe('staff assignment over HTTP', function () {
+    it('finds a Vendor to assign by the last six digits of their ID, or by part of their name', function () {
+        $serial = substr((string) DB::table('suppliers')->where('id', $this->rival->id)->value('reference'), -6);
+
+        foreach ([$serial, 'garments'] as $typed) {
+            $this->actingAs($this->staff)
+                ->getJson(route('admin.product-suppliers.suppliers', ['q' => $typed]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.name', 'Beta Garments');
+        }
+    });
+
     it('assigns from the Product with a decimal Taka price and shows it on the Product page', function () {
         $this->actingAs($this->staff)->post(route('admin.product-suppliers.store'), [
             'product_id' => $this->product->public_id,

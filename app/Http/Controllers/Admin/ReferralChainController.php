@@ -12,6 +12,7 @@ use App\Domain\Referral\Queries\ReferralHierarchy;
 use App\Domain\Referral\Queries\ReferralRecords;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -35,9 +36,11 @@ class ReferralChainController extends Controller
         $query = trim($request->string('account')->toString());
 
         $matches = $query === '' ? collect() : BusinessAccount::query()
-            ->where(fn ($either) => $either
-                ->where('public_id', $query)
-                ->orWhere('name', 'ilike', '%'.addcslashes($query, '%_\\').'%'))
+            ->tap(fn ($accounts) => Search::in($accounts, $query, [
+                // A link from another screen names the business by its public id.
+                Search::custom(whole: fn ($any, string $typed) => $any->orWhere('business_accounts.public_id', strtoupper($typed))),
+                Search::partner('business_accounts.id'),
+            ]))
             ->orderBy('name')
             ->limit(10)
             ->get();

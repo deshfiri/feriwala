@@ -4,6 +4,7 @@ namespace App\Domain\Access\Queries;
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -22,16 +23,13 @@ class PlatformStaffDirectory
      */
     public function builder(?string $search = null): Builder
     {
-        $term = trim((string) $search);
-
         return User::query()
             ->whereDoesntHave('accountMembership')
-            ->when(
-                $term !== '',
-                fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                    ->where('name', 'ilike', '%'.addcslashes($term, '%_\\').'%')
-                    ->orWhere('email', 'ilike', '%'.addcslashes($term, '%_\\').'%')),
-            )
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::text('users.name'),
+                Search::text('users.email'),
+                Search::phone('users.mobile'),
+            ]))
             ->orderBy('name');
     }
 }

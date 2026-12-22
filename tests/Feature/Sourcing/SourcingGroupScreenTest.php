@@ -41,6 +41,12 @@ it('lists groups with counts, search and status filter', function () {
     $this->get(route('admin.sourcing-groups.index', ['search' => 'polo']))
         ->assertInertia(fn (Assert $page) => $page->has('groups.data', 1)->where('groups.data.0.code', 'polo-shirts'));
 
+    // A code typed without its dash, and words in any order.
+    foreach (['poloshirts', 'shirts polo'] as $typed) {
+        $this->get(route('admin.sourcing-groups.index', ['search' => $typed]))
+            ->assertInertia(fn (Assert $page) => $page->has('groups.data', 1)->where('groups.data.0.code', 'polo-shirts'));
+    }
+
     $this->get(route('admin.sourcing-groups.index', ['status' => 'active']))
         ->assertInertia(fn (Assert $page) => $page->has('groups.data', 1)
             ->where('groups.data.0.code', 'regular-pants')

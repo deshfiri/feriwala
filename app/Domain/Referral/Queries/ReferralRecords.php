@@ -8,9 +8,9 @@ use App\Domain\Referral\Enums\RewardType;
 use App\Domain\Referral\Models\AccountReferral;
 use App\Domain\Referral\Models\ReferralCommission;
 use App\Domain\Referral\Models\ReferralQualifyingEvent;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -37,9 +37,15 @@ class ReferralRecords
         /** @var LengthAwarePaginator<int, ReferralCommission> $page */
         $page = ReferralCommission::query()
             ->with(['beneficiary:id,public_id,name', 'sourceAccount:id,public_id,name', 'event:id,public_id,trigger_event'])
-            ->when($account !== null && $account !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either
-                ->whereHas('beneficiary', fn (Builder $who) => $this->matching($who, (string) $account))
-                ->orWhereHas('sourceAccount', fn (Builder $who) => $this->matching($who, (string) $account))))
+            // A business on either end of a commission, by anything it is known by.
+            ->tap(fn (Builder $query) => Search::in($query, $account, [
+                Search::partner('referral_commissions.beneficiary_account_id'),
+                Search::partner('referral_commissions.source_account_id'),
+                // A link from another screen names the business by its public id.
+                Search::custom(whole: fn ($any, string $typed) => $any
+                    ->orWhereIn('referral_commissions.beneficiary_account_id', BusinessAccount::query()->select('id')->where('public_id', strtoupper($typed)))
+                    ->orWhereIn('referral_commissions.source_account_id', BusinessAccount::query()->select('id')->where('public_id', strtoupper($typed)))),
+            ]))
             ->when(($filters['level'] ?? null) !== null, fn (Builder $query) => $query->where('level', $filters['level']))
             ->when(($filters['status'] ?? null) !== null, fn (Builder $query) => $query->where('status', $filters['status']))
             ->when(($filters['trigger'] ?? null) !== null, fn (Builder $query) => $query
@@ -231,15 +237,5 @@ class ReferralRecords
                 : null,
             'amount' => $type === RewardType::Fixed ? ($snapshot['amount'] ?? null) : null,
         ];
-    }
-
-    /**
-     * @param  Builder<Model>  $query
-     */
-    protected function matching(Builder $query, string $search): void
-    {
-        $query->where(fn (Builder $either) => $either
-            ->where('public_id', $search)
-            ->orWhere('name', 'ilike', '%'.addcslashes($search, '%_\\').'%'));
     }
 }

@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
-use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Account\DeletionAuthority;
 use App\Domain\Account\Enums\DeletionRequestStatus;
 use App\Domain\Account\Models\AccountDeletionRequest;
@@ -13,7 +12,9 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Supplier\Models\Supplier;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\References\BusinessId;
+use App\Support\Search\Search;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,9 +51,18 @@ class DeletionRequestController extends Controller
             })
             // Every request by default: this is history now, not a queue.
             ->when(in_array($status, array_map(fn (DeletionRequestStatus $s) => $s->value, DeletionRequestStatus::cases()), true), fn ($query) => $query->where('status', $status))
-            ->when($search !== '', fn ($query) => $query->where(fn ($q) => $q
-                ->whereHas('user', fn ($u) => $u->where('name', 'ilike', "%{$search}%")->orWhere('email', 'ilike', "%{$search}%"))
-                ->orWhereHas('supplier', fn ($s) => $s->where('business_name', 'ilike', "%{$search}%")->orWhere('reference', 'ilike', "%{$search}%")->orWhereIn('suppliers.id', app(BusinessIds::class)->formerly(BusinessId::VENDOR, $search)))))
+            // The person by name, email or mobile; the vendor by anything they are known by.
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::custom(whole: fn (AnyBuilder $any, string $typed) => $any->orWhereIn(
+                    'account_deletion_requests.user_id',
+                    User::query()->select('users.id')->tap(fn (Builder $users) => Search::in($users, $typed, [
+                        Search::text('users.name'),
+                        Search::text('users.email'),
+                        Search::phone('users.mobile'),
+                    ])),
+                )),
+                Search::vendor('account_deletion_requests.supplier_id'),
+            ]))
             ->orderBy('requested_at')
             ->paginate(25)
             ->withQueryString()

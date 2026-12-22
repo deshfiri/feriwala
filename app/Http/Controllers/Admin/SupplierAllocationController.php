@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -30,7 +31,8 @@ class SupplierAllocationController extends Controller
             ->whereNull('superseded_by_revision_id')
             ->with(['order:id,reference,status,placed_at', 'supplier:id,public_id,business_name', 'product:id,name', 'variant:id,public_id'])
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
-            ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('reference', 'ilike', '%'.$request->string('order').'%')))
+            // An order reference however it is typed: with or without its dashes, or part of it.
+            ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => Search::in($o, $request->string('order')->toString(), [Search::code('orders.reference')])))
             ->when($request->filled('status'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('status', $request->string('status')->toString())))
             ->when($request->filled('date_from'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '>=', $request->date('date_from'))))
             ->when($request->filled('date_to'), fn ($q) => $q->whereHas('order', fn ($o) => $o->where('placed_at', '<=', $request->date('date_to'))))
