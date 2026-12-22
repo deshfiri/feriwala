@@ -6,15 +6,15 @@ import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 
 /**
- * An identifier that copies itself when clicked — a partner number a staff
+ * An identifier that copies itself when clicked — a business ID a staff
  * member reads out, pastes into a ticket or searches for elsewhere.
  *
  * The value is shown as it is and is the click target. Copying says so twice:
  * the icon turns into a tick, and a toast names what was copied ("Partner ID
- * BJ… copied"). The toast is also how a screen reader is told, since sonner
+ * BNJ-P-… copied"). The toast is also how a screen reader is told, since sonner
  * announces its own messages and the icon changing is not something it can see
  * (§33.9). A screen reader hears the value followed by what pressing it does
- * ("BJ… Copy Partner ID").
+ * ("BNJ-P-… Copy Partner ID").
  *
  * On a phone the value keeps its small size, but the area a finger can press
  * reaches 40px tall, above and below it (mobile redesign, 2026-12-15).

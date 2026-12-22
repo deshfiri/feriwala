@@ -154,6 +154,8 @@ export default function AdminAccountsIndex({
         {
             key: 'partner_number',
             header: t('accounts.columns.partner_number'),
+            // Wide enough for a whole business ID: its serial is at the end.
+            width: '13rem',
             // On a phone card the business heads it; the number is a line.
             card: 'field',
             cell: (row) =>
@@ -163,10 +165,10 @@ export default function AdminAccountsIndex({
                     <CopyableText
                         value={row.partner_number}
                         label={t('accounts.columns.partner_number')}
-                        // Its bleed margin makes a phone card's line, or a
-                        // tablet's tight column, measure it 12px short and
-                        // cut the number; it is never long, so let it be whole.
-                        className="max-xl:max-w-none"
+                        // Its bleed margin makes the cell measure it 12px
+                        // short and cut the ID, at any width; it is never
+                        // long, so let it be whole.
+                        className="max-w-none"
                     />
                 ),
         },
