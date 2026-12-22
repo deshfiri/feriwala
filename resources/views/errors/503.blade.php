@@ -6,10 +6,11 @@
      * (no progress bar: owner, the same day); still for those who ask for less
      * motion.
      *
-     * At its foot, as on the sign-in pages, the language and the appearance
-     * (owner, the same day). The page runs no script, so each choice is a link
-     * to the same page with the choice in its address, which the page's own
-     * refresh keeps. Until one is made: the appearance the person chose in
+     * At its foot, the sign-in pages' own two controls (owner, the same day):
+     * the language button and the appearance button, each opening its small
+     * menu above it. The page runs no script, so each menu is a <details> and
+     * each choice a link to the same page with the choice in its address,
+     * which the page's own refresh keeps. Until one is made: the appearance the person chose in
      * Banij (its cookie is not encrypted), and the language their browser asks
      * for first. The session that holds their Banij language is not open while
      * Banij is being updated.
@@ -37,6 +38,7 @@
             'title' => "We'll be right back",
             'lead' => "{$brand} is being updated. Your data is safe, and everything will be back shortly.",
             'language' => 'Language',
+            'change_language' => 'Change language',
             'appearance' => 'Appearance',
             'light' => 'Light',
             'dark' => 'Dark',
@@ -46,6 +48,7 @@
             'title' => 'আমরা শিগগিরই ফিরে আসছি',
             'lead' => "{$brand} আপডেট করা হচ্ছে। আপনার তথ্য নিরাপদ, কিছুক্ষণের মধ্যেই সব আবার চালু হবে।",
             'language' => 'ভাষা',
+            'change_language' => 'ভাষা বদলান',
             'appearance' => 'থিম',
             'light' => 'লাইট',
             'dark' => 'ডার্ক',
@@ -59,6 +62,8 @@
     $icons = [
         'light' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
         'dark' => '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+        'language' => '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
+        'check' => '<path d="M20 6 9 17l-5-5"/>',
         'system' => '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
     ];
 @endphp
@@ -130,64 +135,148 @@
             text-wrap: pretty;
         }
 
-        /* As on the sign-in pages: the choices at the foot, centred, after a line. */
+        /* The sign-in pages' two controls, at the foot, centred, after a line. */
         .controls {
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
             justify-content: center;
-            gap: 0.75rem;
+            gap: 0.25rem;
             width: 100%;
             margin-top: 2rem;
             padding-top: 1.5rem;
             border-top: 1px solid var(--border);
         }
 
-        .choices {
-            display: inline-flex;
-            gap: 0.25rem;
-            padding: 0.25rem;
-            border-radius: 0.5rem;
-            background: var(--muted);
+        .control {
+            position: relative;
         }
 
-        .choices a {
+        .control summary {
             display: inline-flex;
             align-items: center;
             gap: 0.375rem;
-            height: 1.875rem;
-            padding: 0 0.75rem;
-            border-radius: 0.375rem;
-            color: var(--muted-foreground);
-            font-size: 0.8125rem;
-            font-weight: 500;
-            text-decoration: none;
-            white-space: nowrap;
-        }
-
-        .choices a:hover {
+            height: 2.25rem;
+            min-width: 2.25rem;
+            justify-content: center;
+            padding: 0 0.5rem;
+            border-radius: 0.5rem;
             color: var(--foreground);
+            list-style: none;
+            cursor: pointer;
         }
 
-        .choices a:focus-visible {
+        .control summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .control summary:hover,
+        .control[open] summary {
+            background: var(--muted);
+        }
+
+        .control summary:focus-visible {
             outline: 2px solid var(--brand);
             outline-offset: 1px;
         }
 
-        .choices a[aria-current='true'] {
-            background: var(--card);
-            color: var(--foreground);
-            box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+        .control summary span {
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.025em;
+            text-transform: uppercase;
         }
 
-        .choices svg {
-            width: 0.875rem;
-            height: 0.875rem;
+        .control svg {
+            width: 1rem;
+            height: 1rem;
+            flex-shrink: 0;
             fill: none;
             stroke: currentColor;
             stroke-width: 2;
             stroke-linecap: round;
             stroke-linejoin: round;
+        }
+
+        /* The menu, opening above its button, its right edge at the button's. */
+        .menu {
+            position: absolute;
+            right: 0;
+            bottom: calc(100% + 0.25rem);
+            z-index: 10;
+            width: 11rem;
+            padding: 0.25rem;
+            border: 1px solid var(--border);
+            border-radius: 0.5rem;
+            background: var(--card);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            text-align: left;
+        }
+
+        .menu-label {
+            padding: 0.375rem 0.5rem;
+            color: var(--muted-foreground);
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .menu hr {
+            margin: 0.25rem -0.25rem;
+            border: 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .menu a {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.375rem 0.5rem;
+            border-radius: 0.25rem;
+            color: var(--foreground);
+            font-size: 0.875rem;
+            text-decoration: none;
+        }
+
+        .menu a:hover,
+        .menu a:focus-visible {
+            background: var(--muted);
+            outline: none;
+        }
+
+        .menu .muted-icon {
+            color: var(--muted-foreground);
+        }
+
+        /* Language: the one in use in bold, ticked at the right. */
+        .menu.languages a {
+            justify-content: space-between;
+        }
+
+        .menu.languages a[aria-current='true'] {
+            font-weight: 600;
+        }
+
+        .menu.languages .tick {
+            color: var(--brand);
+        }
+
+        /* Appearance: a dot before the one chosen, as a radio. */
+        .menu.appearances {
+            width: 12rem;
+        }
+
+        .menu.appearances a {
+            padding-left: 2rem;
+        }
+
+        .menu.appearances a[aria-current='true']::before {
+            content: '';
+            position: absolute;
+            left: 0.75rem;
+            width: 0.375rem;
+            height: 0.375rem;
+            border-radius: 9999px;
+            background: currentColor;
         }
 
         @media (prefers-reduced-motion: no-preference) {
@@ -219,18 +308,40 @@
         <p class="lead muted">{{ $words['lead'] }}</p>
 
         <nav class="controls">
-            <div class="choices" role="group" aria-label="{{ $words['language'] }}">
-                <a href="{{ $link(['lang' => 'en']) }}" lang="en" aria-current="{{ $lang === 'en' ? 'true' : 'false' }}">English</a>
-                <a href="{{ $link(['lang' => 'bn']) }}" lang="bn" aria-current="{{ $lang === 'bn' ? 'true' : 'false' }}">বাংলা</a>
-            </div>
-            <div class="choices" role="group" aria-label="{{ $words['appearance'] }}">
-                @foreach (['light', 'dark', 'system'] as $choice)
-                    <a href="{{ $link(['appearance' => $choice]) }}" aria-current="{{ $appearance === $choice ? 'true' : 'false' }}" title="{{ $words[$choice] }}">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$choice] !!}</svg>
-                        <span>{{ $words[$choice] }}</span>
-                    </a>
-                @endforeach
-            </div>
+            <details class="control">
+                <summary aria-label="{{ $words['change_language'] }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons['language'] !!}</svg>
+                    <span aria-hidden="true">{{ $lang }}</span>
+                </summary>
+                <div class="menu languages">
+                    <div class="menu-label">{{ $words['language'] }}</div>
+                    <hr>
+                    @foreach (['en' => 'English', 'bn' => 'বাংলা'] as $code => $name)
+                        <a href="{{ $link(['lang' => $code]) }}" lang="{{ $code }}" aria-current="{{ $lang === $code ? 'true' : 'false' }}">
+                            {{ $name }}
+                            @if ($lang === $code)
+                                <svg class="tick" viewBox="0 0 24 24" aria-hidden="true">{!! $icons['check'] !!}</svg>
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            </details>
+
+            <details class="control">
+                <summary aria-label="{{ $words['appearance'] }}">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$appearance === 'dark' ? 'dark' : 'light'] !!}</svg>
+                </summary>
+                <div class="menu appearances">
+                    <div class="menu-label">{{ $words['appearance'] }}</div>
+                    <hr>
+                    @foreach (['light', 'dark', 'system'] as $choice)
+                        <a href="{{ $link(['appearance' => $choice]) }}" aria-current="{{ $appearance === $choice ? 'true' : 'false' }}">
+                            <svg class="muted-icon" viewBox="0 0 24 24" aria-hidden="true">{!! $icons[$choice] !!}</svg>
+                            {{ $words[$choice] }}
+                        </a>
+                    @endforeach
+                </div>
+            </details>
         </nav>
     </main>
 </body>
