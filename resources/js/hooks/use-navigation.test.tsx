@@ -964,6 +964,14 @@ describe('returns, exchanges and damages navigation', () => {
         expect(titles).not.toContain('nav.cases');
     });
 
+    it('puts Unfinished orders last in Orders, after Returns & Exchanges (owner, 2026-12-22)', () => {
+        renderFor({ permissions: {}, account: partner() });
+
+        expect(sidebarTitles.indexOf('nav.unfinished_orders')).toBe(
+            sidebarTitles.indexOf('nav.returns_exchanges') + 1,
+        );
+    });
+
     it('keeps both doors from a Partner who may not read orders, or who has no stores to have cases on', () => {
         renderFor({
             permissions: {},
