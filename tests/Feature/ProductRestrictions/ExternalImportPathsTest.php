@@ -83,7 +83,8 @@ describe('nothing outside a signed-in form writes the catalogue', function () {
             ->all();
 
         expect($applicationCommands)->toBe([])
-            ->and(file_get_contents(base_path('routes/console.php')))->not->toContain('Domain\\Catalog');
+            // The product search reads the catalogue into a table of its own (D98), and writes none of it.
+            ->and(str_replace('use App\\Domain\\Catalog\\Search\\ProductSearchIndex;', '', (string) file_get_contents(base_path('routes/console.php'))))->not->toContain('Domain\\Catalog');
     });
 
     it('has no route that imports, syncs, feeds or scrapes into anything', function () {

@@ -37,6 +37,7 @@ use App\Http\Controllers\Admin\ProductPriceTierController;
 use App\Http\Controllers\Admin\ProductStatusController;
 use App\Http\Controllers\Admin\ProductTrashController;
 use App\Http\Controllers\Admin\ProductVariantController;
+use App\Http\Controllers\Admin\SearchWordController;
 use App\Http\Controllers\Admin\SourcingGroupController;
 use App\Http\Controllers\Admin\SupportSettingsController;
 use App\Http\Controllers\Admin\WebsiteHomeController as AdminWebsiteHomeController;
@@ -48,6 +49,7 @@ use App\Http\Controllers\Api\Storefront\V1\MessageController as StorefrontMessag
 use App\Http\Controllers\Api\Storefront\V1\OrderController as StorefrontOrderController;
 use App\Http\Controllers\Api\Storefront\V1\ReturnController as StorefrontReturnController;
 use App\Http\Controllers\Api\Storefront\V1\TrackingController as StorefrontTrackingController;
+use App\Http\Controllers\Api\Storefront\V1\UnfinishedCheckoutController as StorefrontUnfinishedCheckoutController;
 use App\Http\Controllers\Api\Storefront\V1\UpdateController as StorefrontUpdateController;
 use App\Http\Controllers\Api\StoreReleaseController;
 use App\Http\Controllers\Erp\ContentLibraryController as PartnerContentLibraryController;
@@ -160,6 +162,10 @@ function catalogueApiOtherWriteRoutes(): array
         'admin.learning-center.categories.toggle' => LearningCategoryController::class,
         // Asks for a ZIP of what the Content Library has for a product (D92): it reads the product.
         'content-library.products.archives.store' => PartnerContentLibraryController::class,
+        // Words that mean the same in the product search (D98): they find products, and change none.
+        'admin.catalog.search-words.store' => SearchWordController::class,
+        'admin.catalog.search-words.update' => SearchWordController::class,
+        'admin.catalog.search-words.destroy' => SearchWordController::class,
         // A storefront app's own release package, uploaded for shops to update to.
         'store-releases.store' => StoreReleaseController::class,
         'store-releases.chunk' => StoreReleaseController::class,
@@ -185,6 +191,8 @@ function catalogueApiStorefrontWriteRoutes(): array
 {
     return [
         'storefront.v1.checkout.quote' => StorefrontCheckoutController::class,
+        // What a shopper typed and has not sent (D99): kept for the shop, never the catalogue.
+        'storefront.v1.checkout.unfinished' => StorefrontUnfinishedCheckoutController::class,
         'storefront.v1.orders.store' => StorefrontOrderController::class,
         'storefront.v1.orders.payment-session' => StorefrontOrderController::class,
         'storefront.v1.orders.cancel' => StorefrontOrderController::class,

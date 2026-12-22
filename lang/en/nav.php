@@ -3,6 +3,7 @@
 return [
     'undelivered_orders' => 'Undelivered',
     'store_orders' => 'Storefront Orders',
+    'unfinished_orders' => 'Unfinished orders',
     'cases' => 'Returns, Exchanges & Damages',
     'support' => 'Support',
     'support_tickets' => 'Support tickets',
@@ -93,6 +94,7 @@ return [
     'products' => 'Products',
     'product_categories' => 'Product categories',
     'brands' => 'Brands',
+    'search_words' => 'Search words',
     'attributes' => 'Attributes',
     'orders' => 'Orders',
     'returns' => 'Returns',

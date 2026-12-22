@@ -9,6 +9,7 @@ use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
+use App\Domain\Catalog\Search\ProductSearchIndex;
 use App\Domain\ContentLibrary\Actions\ClearUnusedContentFiles;
 use App\Domain\ContentLibrary\Actions\PublishDueReleases;
 use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
@@ -23,9 +24,11 @@ use App\Domain\Order\Actions\CloseWholesaleChange;
 use App\Domain\Order\Actions\ExpireUnconfirmedCodOrders;
 use App\Domain\Order\Actions\ExpireUnpaidOrders;
 use App\Domain\Order\Actions\FinishWholesaleChange;
+use App\Domain\Order\Actions\ForgetUnfinishedOrders;
 use App\Domain\Order\Actions\RecoverOutstandingCharges;
 use App\Domain\Order\Actions\ReleaseCollectableReceivables;
 use App\Domain\Order\Actions\ReleaseDueStorefrontProfits;
+use App\Domain\Order\Actions\RemindShoppersByThemselves;
 use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
@@ -793,3 +796,40 @@ Schedule::call(fn () => app(CheckDatabaseBackups::class)->handle())
     ->name('database-backup:check')
     ->onOneServer()
     ->withoutOverlapping();
+
+/*
+ * Orders shoppers left unfinished (D99): the one SMS a shop may have sent by
+ * itself, and what was kept of a shopper forgotten after 30 days.
+ */
+Schedule::call(fn () => app(RemindShoppersByThemselves::class)->handle())
+    ->name('unfinished-orders-remind')
+    ->everyFiveMinutes()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Remind shoppers who left without ordering, for shops that switched it on (D99)');
+
+Schedule::call(fn () => app(ForgetUnfinishedOrders::class)->handle())
+    ->name('unfinished-orders-forget')
+    ->dailyAt('03:25')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Delete unfinished orders 30 days after their shopper left (D99)');
+
+/*
+ * The words products are found by (D98): what changed is made again every minute,
+ * so a search has nothing to wait for, and everything each night, for what no
+ * product can tell (a category moved under another, a renamed variation).
+ */
+Schedule::call(fn () => app(ProductSearchIndex::class)->refresh())
+    ->name('product-search-refresh')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Keep the product search in step with the products (D98)');
+
+Schedule::call(fn () => app(ProductSearchIndex::class)->rebuild())
+    ->name('product-search-rebuild')
+    ->dailyAt('04:10')
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Make the whole product search again (D98)');

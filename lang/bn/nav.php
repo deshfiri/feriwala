@@ -3,6 +3,7 @@
 return [
     'undelivered_orders' => 'ডেলিভারি হয়নি',
     'store_orders' => 'স্টোরফ্রন্ট অর্ডার',
+    'unfinished_orders' => 'অসম্পূর্ণ অর্ডার',
     'cases' => 'ফেরত, বদল ও ক্ষতি',
     'support' => 'সাপোর্ট',
     'support_tickets' => 'সাপোর্ট টিকিট',
@@ -80,6 +81,7 @@ return [
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',
     'brands' => 'ব্র্যান্ড',
+    'search_words' => 'সার্চের শব্দ',
     'attributes' => 'অ্যাট্রিবিউট',
     'orders' => 'অর্ডার',
     'returns' => 'ফেরত',

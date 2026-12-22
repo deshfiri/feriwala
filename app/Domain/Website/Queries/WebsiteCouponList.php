@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCoupon;
@@ -111,18 +112,13 @@ class WebsiteCouponList
     }
 
     /**
-     * Products this website sells, by name or SKU, a page at a time.
+     * Products this website sells, found as the catalogue's search finds them, a page at a time.
      *
      * @return array{data: list<array{id: string, name: string, sku: string, image: string|null}>, has_more: bool}
      */
     public function searchProducts(Website $website, string $term, int $page = 1): array
     {
-        $like = '%'.addcslashes(mb_strtolower(trim($term)), '%_\\').'%';
-
-        $products = $this->productQuery($website)
-            ->where(fn (Builder $match) => $match
-                ->whereRaw('lower(name) like ?', [$like])
-                ->orWhereRaw('lower(sku) like ?', [$like]))
+        $products = app(ProductSearch::class)->apply($this->productQuery($website), $term)
             ->orderBy('name')
             ->orderBy('id')
             ->offset((max(1, $page) - 1) * self::SEARCH_LIMIT)

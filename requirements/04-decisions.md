@@ -3458,3 +3458,24 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Deleted after 30 days**, or whatever from 7 to 365 is set on the page. The newest three always stay, so backups that stop working do not end with an empty bucket. Nothing in the bucket that is not one of these copies is ever deleted.
 - **Told only when it matters:** one email and bell a day when the last day has no good copy, to the Super Admin and Backup Managers.
 - **Restoring** is by hand, into an empty database, with `scripts/restore-database-backup.sh` ([operations guide](../docs/guide/operations.html)). There is no restore button.
+
+## D98 — One product search that forgives how a word is written (2026-12-22) — **amends D31**
+
+**Asked for by the Project Owner on 2026-12-22**, who chose a built-in list of words that staff can add to.
+
+- **One search everywhere:** every shop, Browse Products, My Products, the mobile app, the order pickers, a website's products, the Content Library and staff's product list. A shop needs no update.
+- **It finds a product by** its name, BPC, variations, brand, category and keywords, with the words in any order, in Bangla, in English or in Bangla typed in English letters. A misspelt word is matched by its sound and by a letter or two, only when nothing is written that way. The best matches come first unless another order is chosen.
+- **It never shows more than the list it is in.** What a shop or partner may see is decided first; the search only narrows it.
+- **Search words** (Admin → Catalogue): lines of words that mean the same, starting with about 140 common ones. Staff who may change the catalogue change them, and every change is audited. The next search uses them.
+- **Always in step.** A product changed by any screen, import or bulk edit is made again before the next search, and all of them each night. It runs on Banij's own database: no other service, and no search leaves Banij.
+
+## D99 — Orders shoppers leave unfinished are kept for the shop to win back (2026-12-22)
+
+**Asked for by the Project Owner on 2026-12-22**, who chose the SMS button with an optional automatic SMS, on for every shop, and 30 days.
+
+- **What is kept.** Once a shopper types a mobile number at a shop's checkout, the storefront (1.6.0 and later) passes on what they typed: number, name, email, address and basket. The checkout says so in a line under the phone box. The value shown is Banij's own price for the goods.
+- **Who sees it.** The partner, and those of their staff who may run that shop, under Orders → Unfinished orders, once the shopper has been gone for 30 minutes. They can call, open WhatsApp with the words ready, send an SMS, or open the order form filled in.
+- **SMS** is charged to the shop's owner like its other SMS (D42), with a link that opens the basket again and shows no personal details. By the button: at most three for one shopper, ten minutes apart. By itself: off until the shop switches it on, once, about 30 minutes after the shopper left, between 9 am and 9 pm Bangladesh time, once a week for a number and at most 100 a day for a shop, because anybody can type any number.
+- **When they order after all**, the one the shop followed up shows as ordered with its order. One who never left is deleted at once.
+- **Kept for 30 days** after the shopper was last there, then deleted, whatever came of it. Who they are is not written in the API request log.
+- **A partner can switch it off for a shop.** Nothing more is kept then, and the line under the phone box goes.
