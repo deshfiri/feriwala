@@ -3508,3 +3508,19 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **One ID on screen.** The new ID is the only one shown: in the panels, profiles, lists, searches and the vendor app. The IDs used before are kept in a private list, never shown, and a staff search by one still finds its account. Records written before the change, such as audit entries and past reports, keep what they said.
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
+
+## D103 — Onboarding read from what happened, whichever panel did it (2026-12-22) — **amends D39; closes the Learning Center before activation**
+
+**Instructed by the Project Owner on 2026-12-22** (_Partner Registration, Onboarding & Account Activation Workflow Fix_): keep the nine steps, and let a step Banij completes in the Admin Panel count in the Partner Panel too.
+
+- **One answer to "where is this partner".** Each step is read from its records: the owner's verified email and mobile, a package awaiting payment or assigned by Banij, a settled payment or Banij's waiver, identity documents sent or approved, the personal details, business setup and submission. The stepper, the web pages, the mobile app and the admin account page all read the same facts (`OnboardingState`). The first step not done is the current one; a step done ahead of the partner shows done, and a correction reopens only the part sent back.
+- **Submitted is not approved.** Identity documents that are in complete the Identity step. Only an approved round lets the account be approved, as before.
+- **The status follows the records.** When Banij acts, and whenever the partner opens their status page, the account's status is brought up to its records with recorded moves only, forward, never activating anybody (`AdvanceOnboarding`). One new move: an account at identity verification that has not paid (the order before D39) goes back to its package.
+- **Banij assigns a package to a partner being set up** from the account page, choosing _the partner pays_ (the package is skipped, the payment stays) or _waive the payment_ (both are skipped; recorded as a waiver with who, when and why, as when an account is completed by hand; no payment is invented). Waiving needs the activation authority and a reason. The term starts on approval. A package already paid for is not swapped.
+- **Shut by address and API, not only hidden.** Identity verification opens only after payment or a waiver. Choosing a package closes once it is paid for or Banij assigned it, so a paid choice can no longer be replaced by an unpaid one; the checkout closes once nothing is left to pay. A browser is sent to the next step; the app gets `403` with `code` `onboarding_step_locked`.
+- **Before activation** only setting up, the package and invoices, support and the person's own profile, security and appearance are open. The Learning Center, opened to accounts being set up on 2026-12-14, now opens on activation like the rest of the panel. An activated partner opening the status page goes to the Dashboard.
+- **Existing partners.** `php artisan onboarding:reconcile` reports, and with `--apply` lines up, every partner being set up. It deletes nothing: no package, payment, identity document or completed step. Run again it changes nothing. It also lists partners given a package before this without a payment decision, who wait on Banij to assign it again.
+
+### Not changed
+
+The nine steps and their order, the 22 statuses, activation only by a person (D39), the idempotent checkout, the KYC review, and the identity documents and details Banij enters on a partner's behalf.

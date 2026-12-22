@@ -72,7 +72,7 @@ function selfieRuleLive(): array
 
 describe('a Partner', function () {
     beforeEach(function () {
-        $this->applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $this->applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
     });
 
     function selfieRulePartnerPassport(mixed $test, mixed $applicant): void
@@ -167,7 +167,7 @@ describe('a Partner', function () {
         $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), selfieRuleLive())->assertSessionHasNoErrors();
 
         $document = KycDocument::query()->sole();
-        $stranger = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $stranger = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
 
         $page = $this->actingAs($this->applicant)->get(route('kyc.create'));
         $page->assertInertia(fn (Assert $inertia) => $inertia->where('batch.selfie.slot.current.live', true));
@@ -241,7 +241,7 @@ describe('a Supplier', function () {
         $this->get(route('supplier.kyc.documents.show', $document))->assertNotFound();
 
         auth('supplier')->logout();
-        $partner = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $partner = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $status = $this->actingAs($partner)->get(route('supplier.kyc.documents.show', $document))->getStatusCode();
 
         expect($status)->toBeIn([302, 403, 404]);

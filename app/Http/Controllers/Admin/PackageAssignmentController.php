@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Package\Actions\AssignOnboardingPackage;
 use App\Domain\Package\Actions\AssignPackage;
 use App\Domain\Package\Models\Package;
 use App\Http\Controllers\Controller;
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use InvalidArgumentException;
@@ -31,10 +33,15 @@ class PackageAssignmentController extends Controller
 {
     public function __construct(
         protected AssignPackage $assign,
+        protected AssignOnboardingPackage $assignForOnboarding,
     ) {}
 
     public function __invoke(Request $request, BusinessAccount $account): RedirectResponse
     {
+        if ($account->status->isOnboarding()) {
+            return $this->forOnboarding($request, $account);
+        }
+
         $validated = $request->validate([
             'package' => ['required', 'string'],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
@@ -71,6 +78,60 @@ class PackageAssignmentController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('package.assign.done')]);
+
+        return back();
+    }
+
+    /**
+     * A partner still being set up (D103): the package they will be activated
+     * on, with the payment still due or waived. No dates: the term starts when
+     * the account is approved. Waiving the payment is the activation decision's
+     * own authority, asked for on top of handing out the package.
+     */
+    protected function forOnboarding(Request $request, BusinessAccount $account): RedirectResponse
+    {
+        $validated = $request->validate([
+            'package' => ['required', 'string'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+            'payment' => ['required', 'string', Rule::in(['due', 'waived'])],
+            'promotional' => ['boolean'],
+        ]);
+
+        $package = Package::query()
+            ->where('slug', $validated['package'])
+            ->firstOrFail();
+
+        Gate::authorize('assign', $package);
+
+        $waive = $validated['payment'] === 'waived';
+
+        if ($waive) {
+            Gate::authorize('waiveActivationPayment', $account);
+
+            // Assigning needs no reason (D80), but a waived payment is money
+            // Banij chose not to take, so why is asked for, as when an account
+            // is completed by hand.
+            if (trim($validated['reason']) === __('reasons.not_given')) {
+                throw ValidationException::withMessages(['reason' => __('package.assign.onboarding.reason_required')]);
+            }
+        }
+
+        try {
+            $this->assignForOnboarding->handle(
+                account: $account,
+                package: $package,
+                actor: $this->actor($request),
+                reason: $validated['reason'],
+                waivePayment: $waive,
+                promotional: (bool) ($validated['promotional'] ?? false),
+            );
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['package' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($waive
+            ? 'package.assign.onboarding.done_waived'
+            : 'package.assign.onboarding.done_due')]);
 
         return back();
     }

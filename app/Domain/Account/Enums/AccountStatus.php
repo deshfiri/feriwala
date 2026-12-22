@@ -84,8 +84,11 @@ enum AccountStatus: string implements TransitionableState
                 self::Closed,
             ],
 
+            // Not yet paid (an account that reached KYC under the order before
+            // D39): back to its package, which is paid for first (D103).
             self::KycPending => [
                 self::KycSubmitted,
+                self::PackageSelectionPending,
                 self::Closed,
             ],
 

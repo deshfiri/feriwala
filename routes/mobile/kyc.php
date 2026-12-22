@@ -7,15 +7,19 @@ use Illuminate\Support\Facades\Route;
 
 // The applicant's KYC (§7). Part of the funnel, so open before activation (§5.4).
 Route::prefix('kyc')->name('kyc.')->group(function () {
-    Route::get('/', [KycController::class, 'show'])->name('show');
+    // Shut until the package is paid for, or Banij waived it (D103): a 403
+    // with `code` `onboarding_step_locked`. The history stays readable.
+    Route::middleware('onboarding.step:kyc')->group(function () {
+        Route::get('/', [KycController::class, 'show'])->name('show');
+        Route::post('documents', [KycController::class, 'storeDocument'])->name('documents.store');
+        Route::post('submit', [KycController::class, 'submit'])->name('submit');
+    });
     Route::get('history', [KycController::class, 'history'])->name('history');
-    Route::post('documents', [KycController::class, 'storeDocument'])->name('documents.store');
-    Route::post('submit', [KycController::class, 'submit'])->name('submit');
 
     Route::get('documents/{document}', [KycDocumentController::class, 'show'])->name('documents.show');
     Route::get('documents/{document}/download', [KycDocumentController::class, 'download'])->name('documents.download');
 
-    Route::prefix('evidence')->name('evidence.')->group(function () {
+    Route::prefix('evidence')->name('evidence.')->middleware('onboarding.step:kyc')->group(function () {
         Route::post('file', [KycEvidenceController::class, 'file'])->name('file');
         Route::post('value', [KycEvidenceController::class, 'value'])->name('value');
         Route::post('remove', [KycEvidenceController::class, 'remove'])->name('remove');

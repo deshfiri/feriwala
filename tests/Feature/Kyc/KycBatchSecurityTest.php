@@ -117,7 +117,7 @@ function kycSecImage(string $name = 'photo.jpg', int $kb = 100): UploadedFile
 /** @return array{0: KycSubmission, 1: User} a Partner who has given a passport and a TIN, and submitted */
 function kycSecSubmittedPartner(KycBatch $batch, bool $selfie = false): array
 {
-    $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+    $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
 
     test()->actingAs($applicant)->get(route('kyc.create'));
     test()->actingAs($applicant)->post(route('kyc.evidence.file'), ['requirement' => kycSecKey($batch, 'Passport'), 'slot' => 'photo_page', 'file' => kycSecImage('passport-secret-name.jpg')]);
@@ -318,7 +318,7 @@ describe('typed values and files', function () {
 
     it('keeps the evidence route open to the owner and to those who may open documents, and to nobody else', function () {
         $document = KycDocument::query()->latest('id')->firstOrFail();
-        $stranger = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $stranger = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $plainStaff = kycSecStaff(kycSecPermission(PermissionModule::Kyc, PermissionAction::View));
         $opener = kycSecStaff(kycSecPermission(PermissionModule::Kyc, PermissionAction::ViewKycDocuments));
 
@@ -331,7 +331,7 @@ describe('typed values and files', function () {
     });
 
     it('refuses a file of the wrong kind or the wrong size for its slot', function () {
-        $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $this->actingAs($applicant)->get(route('kyc.create'));
         $nid = kycSecKey($this->batch, 'National ID');
 
@@ -387,7 +387,7 @@ describe('guard isolation', function () {
     it('keeps a Supplier out of staff screens and staff out of Supplier screens', function () {
         $batch = kycSecBatch($this->admin);
         $supplier = Supplier::factory()->kycPending()->create();
-        $round = KycSubmission::create(['business_account_id' => testBusinessAccount(AccountStatus::KycPending)->id, 'status' => KycStatus::Submitted, 'round' => 1]);
+        $round = KycSubmission::create(['business_account_id' => testPaidOnboardingAccount(AccountStatus::KycPending)->id, 'status' => KycStatus::Submitted, 'round' => 1]);
 
         // A Supplier alone.
         Auth::guard('web')->logout();
@@ -444,7 +444,7 @@ describe('guard isolation', function () {
 describe('the live selfie', function () {
     beforeEach(function () {
         $this->batch = kycSecBatch($this->admin, 'account', 'required');
-        $this->applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $this->applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $this->actingAs($this->applicant)->get(route('kyc.create'));
         $this->passport = kycSecKey($this->batch, 'Passport');
         $this->tin = kycSecKey($this->batch, 'TIN');
@@ -471,7 +471,7 @@ describe('the live selfie', function () {
 
     it('allows a picked photo only when the batch says the camera may be unavailable', function () {
         $batch = kycSecBatch($this->admin, 'account', 'required', selfieUpload: true);
-        $applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+        $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
         $this->actingAs($applicant)->get(route('kyc.create'));
 
         // The default batch is the newer one with the fallback.

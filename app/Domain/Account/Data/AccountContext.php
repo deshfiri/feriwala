@@ -113,6 +113,13 @@ readonly class AccountContext
 
         /** Whether this person may change the business itself (its logo, its details). */
         public bool $editsBusiness = false,
+
+        /*
+         * Whether the business is activated. Until it is, the sidebar shows
+         * only setting up, the package and its invoices, support and the
+         * person's own settings (D103); the routes refuse the rest anyway.
+         */
+        public bool $isActivated = false,
     ) {}
 
     public static function forUser(User $user, StaffAllowance $allowance, ?Entitlements $entitlements = null): ?self
@@ -177,6 +184,7 @@ readonly class AccountContext
             managesSupport: $role->hasPermission(AccountPermission::ManageSupport),
             logoUrl: $account->logoUrl(),
             editsBusiness: $role->hasPermission(AccountPermission::UpdateAccount),
+            isActivated: $account->status->isActivated(),
         );
     }
 }

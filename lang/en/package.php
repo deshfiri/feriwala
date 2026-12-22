@@ -192,6 +192,23 @@ return [
         'promotional' => 'Record this as promotional rather than a manual assignment',
         'submit' => 'Assign',
         'done' => 'Package assigned.',
+
+        // An account still being set up (D103).
+        'onboarding' => [
+            'description' => 'Choose the package this partner will be activated on. They will not be asked to choose one.',
+            'payment' => 'Payment',
+            'payment_due' => 'The partner pays for it',
+            'payment_waived' => 'Waive the payment',
+            'warning_due' => 'The partner is asked to pay the activation payment for this package. Their term starts when the account is approved.',
+            'warning_waived' => 'Banij waives the activation payment: the partner pays nothing and goes straight to identity verification. Their term starts when the account is approved.',
+            'confirm_title' => 'Waive the activation payment?',
+            'done_due' => 'Package assigned. The partner is asked to pay for it.',
+            'done_waived' => 'Package assigned and the payment waived.',
+            'not_onboarding' => 'This account is not being set up.',
+            'already_paid' => 'This partner has already paid for their package, so it cannot be changed.',
+            'payment_in_flight' => 'A payment from this partner is still being confirmed. Wait for it before changing their package.',
+            'reason_required' => 'Say why the payment is waived.',
+        ],
         'warning' => 'This replaces the account\'s current term and grants real entitlement for nothing.',
     ],
 

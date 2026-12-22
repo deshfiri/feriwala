@@ -32,6 +32,7 @@ import {
     Landmark,
     Layers,
     LayoutGrid,
+    ListChecks,
     Library,
     LifeBuoy,
     MapPin,
@@ -171,6 +172,7 @@ import {
 import { index as referrals } from '@/routes/referrals';
 import { edit as securitySettings } from '@/routes/security';
 import { index as staffDirectory } from '@/routes/staff';
+import { status as onboardingStatus } from '@/routes/onboarding';
 import { show as subscription } from '@/routes/subscription';
 import { show as wallet } from '@/routes/wallet';
 import { go as websiteGo, index as websites } from '@/routes/websites';
@@ -282,7 +284,68 @@ export function useNavigation(): {
     const partnerItems = (from: NavItem[], drop: string[] = []): NavItem[] =>
         from.filter((item) => !drop.includes(item.title));
 
-    const partnerGroups: NavGroup[] =
+    /*
+     * Until the business is activated only setting up is open (D103): the
+     * stepper, the package and its invoices, support and the person's own
+     * settings. The routes refuse everything else either way; this keeps the
+     * sidebar from offering doors that only lead back to the stepper.
+     */
+    const settingUp = account?.isActivated === false;
+    const settingsItems: NavItem[] = [
+        {
+            title: t('nav.profile'),
+            href: profileSettings(),
+            icon: UserRound,
+        },
+        {
+            title: t('nav.security'),
+            href: securitySettings(),
+            icon: ShieldCheck,
+        },
+        {
+            title: t('nav.appearance'),
+            href: appearanceSettings(),
+            icon: Palette,
+        },
+    ];
+    const setupGroups: NavGroup[] =
+        account === null || account === undefined
+            ? []
+            : [
+                  {
+                      label: t('nav.groups.workspace'),
+                      items: [
+                          ...section(t('nav.groups.business'), Building2, [
+                              {
+                                  title: t('nav.subscription'),
+                                  href: subscription(),
+                                  icon: CreditCard,
+                              },
+                              {
+                                  title: t('package.documents.title'),
+                                  href: invoices(),
+                                  icon: Receipt,
+                              },
+                          ]),
+                          ...(account.managesSupport
+                              ? [
+                                    {
+                                        title: t('nav.support'),
+                                        href: partnerSupport(),
+                                        icon: LifeBuoy,
+                                    },
+                                ]
+                              : []),
+                          ...section(
+                              t('nav.groups.settings'),
+                              Settings,
+                              settingsItems,
+                          ).map((item) => ({ ...item, footer: true })),
+                      ],
+                  },
+              ];
+
+    const tradingGroups: NavGroup[] =
         account === null || account === undefined
             ? []
             : [
@@ -656,6 +719,7 @@ export function useNavigation(): {
                       ],
                   },
               ];
+    const partnerGroups: NavGroup[] = settingUp ? setupGroups : tradingGroups;
 
     /*
      * Supplier Management's lines. "Products & Offers" and "Payments" each
@@ -793,11 +857,17 @@ export function useNavigation(): {
         {
             label: t('nav.groups.overview'),
             items: [
-                {
-                    title: t('nav.dashboard'),
-                    href: account ? dashboard() : adminDashboard(),
-                    icon: LayoutGrid,
-                },
+                settingUp
+                    ? {
+                          title: t('nav.account_setup'),
+                          href: onboardingStatus(),
+                          icon: ListChecks,
+                      }
+                    : {
+                          title: t('nav.dashboard'),
+                          href: account ? dashboard() : adminDashboard(),
+                          icon: LayoutGrid,
+                      },
             ],
         },
         ...partnerGroups,

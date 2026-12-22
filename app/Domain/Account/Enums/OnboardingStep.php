@@ -4,6 +4,7 @@ namespace App\Domain\Account\Enums;
 
 use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingState;
 
 /**
  * The steps of the onboarding stepper (§33.4), in the order of D39: register,
@@ -63,38 +64,13 @@ enum OnboardingStep: string
     }
 
     /**
-     * The step an account is on.
-     *
-     * Read from the account rather than its status alone: once the package is
-     * paid for and KYC is in, the partner fills in personal details, then the
-     * business, then submits — none of which is a status (D39). An account
-     * still on the earlier order (KYC before the package, not yet paid) stays on
-     * the KYC step until its KYC is approved and package selection opens.
+     * The step an account is on: the first one its records do not show as done
+     * (D103). Read from what happened rather than from the status, so a step
+     * Banij completed on the partner's behalf is passed straight away.
      */
-    public static function forAccount(BusinessAccount $account, ActivationRequirements $requirements): self
+    public static function forAccount(BusinessAccount $account, ?ActivationRequirements $requirements = null): self
     {
-        $status = $account->status;
-
-        if ($account->isActivated() || $status === AccountStatus::ApprovalPending) {
-            return self::Approval;
-        }
-
-        $kycLane = in_array($status, [
-            AccountStatus::KycSubmitted,
-            AccountStatus::KycUnderReview,
-            AccountStatus::KycApproved,
-        ], true);
-
-        if ($kycLane && $requirements->activationPaid($account)) {
-            return match (true) {
-                $account->personal_details_completed_at === null => self::Details,
-                $account->business_setup_completed_at === null => self::Business,
-                ! $account->hasSubmittedApplication() => self::Review,
-                default => self::Approval,
-            };
-        }
-
-        return self::forStatus($status);
+        return app(OnboardingState::class)->facts($account)->currentStep();
     }
 
     /**

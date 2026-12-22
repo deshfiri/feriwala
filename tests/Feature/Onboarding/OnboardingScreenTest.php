@@ -11,7 +11,7 @@ it('is closed to guests', function () {
 });
 
 it('shows an unactivated account its progress', function () {
-    $account = testBusinessAccount(AccountStatus::KycPending);
+    $account = testPaidOnboardingAccount(AccountStatus::KycPending);
     $user = $account->owner;
 
     $this->actingAs($user)
@@ -26,15 +26,13 @@ it('shows an unactivated account its progress', function () {
         );
 });
 
-it('stays reachable after activation', function () {
-    // Someone just activated should see that, not a 404 on the page that has
-    // been guiding them.
+it('sends an activated account to its Dashboard', function () {
+    // Nothing is left to set up, and the whole panel is open (D103).
     $user = testBusinessAccount(AccountStatus::Active)->owner;
 
     $this->actingAs($user)
         ->get(route('onboarding.status'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->where('progress.is_complete', true));
+        ->assertRedirect(route('dashboard'));
 });
 
 it('is not indexable', function () {

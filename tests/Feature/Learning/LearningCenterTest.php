@@ -237,6 +237,8 @@ describe('managing videos', function () {
     it('schedules a video with a time to come, and the minute sweep publishes it and tells Partners once', function () {
         Queue::fake();
         $at = CarbonImmutable::now()->addHour();
+        // Still being set up: the Learning Center is not open to it yet (D103).
+        $settingUp = testBusinessAccount(AccountStatus::KycPending);
 
         $this->actingAs($this->staff)
             ->post(route('admin.learning-center.videos.store'), learningPayload(['published_at' => $at->toIso8601String(), 'notify_partners' => '1']))
@@ -262,7 +264,8 @@ describe('managing videos', function () {
         $job->handle();
         $job->handle();
 
-        expect($this->partner->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1);
+        expect($this->partner->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1)
+            ->and($settingUp->owner->notifications()->count())->toBe(0);
 
         // The bell opens the video.
         $row = collect(app(RecentNotifications::class)->forUser($this->partner))->first();
@@ -592,12 +595,12 @@ describe('the Partner\'s Learning Center', function () {
                 ->has('video.related', 2));
     });
 
-    it('is open to an account still onboarding: every Partner may learn', function () {
+    it('opens on activation, like the rest of the Partner panel (D103)', function () {
         $video = learningVideo();
         $onboarding = testBusinessAccount(AccountStatus::KycPending);
 
-        $this->actingAs($onboarding->owner)->get(route('learning.index'))->assertOk();
-        $this->actingAs($onboarding->owner)->get(route('learning.show', $video->public_id))->assertOk();
+        $this->actingAs($onboarding->owner)->get(route('learning.index'))->assertRedirect(route('onboarding.status'));
+        $this->actingAs($onboarding->owner)->get(route('learning.show', $video->public_id))->assertRedirect(route('onboarding.status'));
     });
 
     it('puts the newest dashboard videos at the bottom of the dashboard', function () {

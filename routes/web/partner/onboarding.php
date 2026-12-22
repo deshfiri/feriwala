@@ -53,36 +53,46 @@ Route::post('verification/mobile', [MobileVerificationController::class, 'verify
     ->name('verification.mobile.verify');
 
 // KYC (§7). Documents save one at a time so a rejected upload never
-// costs the applicant the ones that were fine.
-Route::get('kyc', [KycController::class, 'create'])->name('kyc.create');
+// costs the applicant the ones that were fine. Shut until the package is
+// paid for, or Banij waived it (D103); the history and the documents
+// already sent stay readable.
+Route::middleware('onboarding.step:kyc')->group(function () {
+    Route::get('kyc', [KycController::class, 'create'])->name('kyc.create');
+    Route::post('kyc/documents', [KycController::class, 'storeDocument'])->name('kyc.documents.store');
+
+    // A round on a KYC batch (D30): evidence goes into slots, and options are
+    // chosen within groups. Saved one item at a time, like the rest of the form.
+    Route::post('kyc/evidence/file', [KycEvidenceController::class, 'file'])->name('kyc.evidence.file');
+    Route::post('kyc/evidence/value', [KycEvidenceController::class, 'value'])->name('kyc.evidence.value');
+    Route::post('kyc/evidence/remove', [KycEvidenceController::class, 'remove'])->name('kyc.evidence.remove');
+    Route::post('kyc/evidence/choose', [KycEvidenceController::class, 'choose'])->name('kyc.evidence.choose');
+    Route::post('kyc/evidence/deselect', [KycEvidenceController::class, 'deselect'])->name('kyc.evidence.deselect');
+    Route::post('kyc/submit', [KycController::class, 'submit'])->name('kyc.submit');
+    // The country that issued the identity document (D39).
+    Route::put('kyc/issuing-country', [KycController::class, 'issuingCountry'])->name('kyc.issuing-country');
+});
 
 // The applicant's own history (§7.3). Self-scoped from their
 // membership; there is no account identifier in the URL to change.
 Route::get('kyc/history', [KycController::class, 'history'])->name('kyc.history');
-Route::post('kyc/documents', [KycController::class, 'storeDocument'])->name('kyc.documents.store');
-
-// A round on a KYC batch (D30): evidence goes into slots, and options are
-// chosen within groups. Saved one item at a time, like the rest of the form.
-Route::post('kyc/evidence/file', [KycEvidenceController::class, 'file'])->name('kyc.evidence.file');
-Route::post('kyc/evidence/value', [KycEvidenceController::class, 'value'])->name('kyc.evidence.value');
-Route::post('kyc/evidence/remove', [KycEvidenceController::class, 'remove'])->name('kyc.evidence.remove');
-Route::post('kyc/evidence/choose', [KycEvidenceController::class, 'choose'])->name('kyc.evidence.choose');
-Route::post('kyc/evidence/deselect', [KycEvidenceController::class, 'deselect'])->name('kyc.evidence.deselect');
-Route::post('kyc/submit', [KycController::class, 'submit'])->name('kyc.submit');
-// The country that issued the identity document (D39).
-Route::put('kyc/issuing-country', [KycController::class, 'issuingCountry'])->name('kyc.issuing-country');
 
 // Package selection and the combined activation checkout (§8.2, §9).
-Route::get('packages', [PackageSelectionController::class, 'index'])->name('packages.index');
-Route::post('packages/{package}/select', [PackageSelectionController::class, 'select'])->name('packages.select');
+// The package is shut once it is paid for or Banij assigned it, and the
+// checkout once nothing is left to pay (D103).
+Route::middleware('onboarding.step:package')->group(function () {
+    Route::get('packages', [PackageSelectionController::class, 'index'])->name('packages.index');
+    Route::post('packages/{package}/select', [PackageSelectionController::class, 'select'])->name('packages.select');
+});
 
-Route::get('checkout', [CheckoutController::class, 'show'])->name('checkout.show');
-Route::post('checkout', [CheckoutController::class, 'pay'])->name('checkout.pay');
+Route::middleware('onboarding.step:payment')->group(function () {
+    Route::get('checkout', [CheckoutController::class, 'show'])->name('checkout.show');
+    Route::post('checkout', [CheckoutController::class, 'pay'])->name('checkout.pay');
 
-// Holding a coupon code against this checkout (§9). Nothing is spent
-// here — the code is revalidated on every render and again at payment.
-Route::post('checkout/coupon', [CheckoutController::class, 'applyCoupon'])
-    ->name('checkout.coupon');
+    // Holding a coupon code against this checkout (§9). Nothing is spent
+    // here — the code is revalidated on every render and again at payment.
+    Route::post('checkout/coupon', [CheckoutController::class, 'applyCoupon'])
+        ->name('checkout.coupon');
+});
 
 /*
  * Where a gateway sends the person back to (§26.4).
