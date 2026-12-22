@@ -108,7 +108,6 @@ describe('catalogue navigation', () => {
                 isActivated: false,
                 // Even with a package that grants them, nothing opens yet.
                 allowsWholesale: true,
-                allowsDropshipping: true,
                 allowsWebsites: true,
                 viewsOrders: true,
                 managesSupport: true,
