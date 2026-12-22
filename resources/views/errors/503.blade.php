@@ -36,6 +36,7 @@
     $words = [
         'en' => [
             'title' => "We'll be right back",
+            'brand' => $brand,
             'lead' => "{$brand} is being updated for a better experience. Thank you for your patience.",
             'language' => 'Language',
             'change_language' => 'Change language',
@@ -46,7 +47,9 @@
         ],
         'bn' => [
             'title' => 'আমরা শিগগিরই ফিরে আসছি',
-            'lead' => "উন্নত অভিজ্ঞতার জন্য {$brand} আপডেট করা হচ্ছে। ধৈর্য ধরার জন্য ধন্যবাদ।",
+            // Banij's name in Bangla script (owner, 2026-12-22).
+            'brand' => 'বণিজ',
+            'lead' => 'উন্নত অভিজ্ঞতার জন্য বণিজ আপডেট করা হচ্ছে। ধৈর্য ধরার জন্য ধন্যবাদ।',
             'language' => 'ভাষা',
             'change_language' => 'ভাষা বদলান',
             'appearance' => 'থিম',
@@ -76,7 +79,7 @@
     <meta name="robots" content="noindex, nofollow">
     {{-- Checks again on its own, so nobody has to remember to come back. --}}
     <meta http-equiv="refresh" content="60">
-    <title>{{ $brand }} | {{ $words['title'] }}</title>
+    <title>{{ $words['brand'] }} | {{ $words['title'] }}</title>
 
     @include('errors.partials.frame', ['standalone' => true])
 

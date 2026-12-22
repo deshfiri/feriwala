@@ -29,6 +29,9 @@ it('speaks the language and wears the appearance chosen at its foot, keeping bot
     $html = view('errors.503')->render();
 
     expect($html)->toContain('আমরা শিগগিরই ফিরে আসছি')
+        // Banij's name in Bangla script, in Bangla (owner, 2026-12-22).
+        ->and($html)->toContain('উন্নত অভিজ্ঞতার জন্য বণিজ আপডেট করা হচ্ছে।')
+        ->and($html)->toContain('<title>বণিজ |')
         ->and($html)->not->toContain('be right back')
         ->and($html)->toContain('<html lang="bn" class="dark">')
         // Each choice keeps the other.
