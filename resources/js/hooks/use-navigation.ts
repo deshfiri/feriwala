@@ -366,13 +366,6 @@ export function useNavigation(): {
                                                               isActive:
                                                                   onStoreOrders,
                                                           },
-                                                          {
-                                                              title: t(
-                                                                  'nav.unfinished_orders',
-                                                              ),
-                                                              href: unfinishedOrders(),
-                                                              icon: ShoppingCart,
-                                                          },
                                                       ]
                                                     : []),
                                                 ...(account.allowsWholesale ||
@@ -423,13 +416,6 @@ export function useNavigation(): {
                                                               href: storeOrders(),
                                                               icon: Store,
                                                           },
-                                                          {
-                                                              title: t(
-                                                                  'nav.unfinished_orders',
-                                                              ),
-                                                              href: unfinishedOrders(),
-                                                              icon: ShoppingCart,
-                                                          },
                                                       ]
                                                     : []),
                                             ]
@@ -445,6 +431,19 @@ export function useNavigation(): {
                                                     ),
                                                     href: partnerCases(),
                                                     icon: Undo2,
+                                                },
+                                            ]
+                                          : []),
+                                      // Carts left at checkout, last in Orders (owner, 2026-12-22).
+                                      ...(account.allowsWebsites ||
+                                      account.hasWebsites
+                                          ? [
+                                                {
+                                                    title: t(
+                                                        'nav.unfinished_orders',
+                                                    ),
+                                                    href: unfinishedOrders(),
+                                                    icon: ShoppingCart,
                                                 },
                                             ]
                                           : []),
