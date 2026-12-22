@@ -1,0 +1,56 @@
+name: server-reach
+
+# Actions → server-reach → Run workflow. Waits for approval in the `production`
+# environment, then asks the server what could keep a GitHub machine from
+# connecting (scripts/server-reach-report.sh). READS ONLY, and prints only yes,
+# no and how many: this repository is public. Give the addresses a failed
+# deploy printed ("This machine: …"), and it says whether this server blocks
+# them, without printing them back.
+on:
+  workflow_dispatch:
+    inputs:
+      addresses:
+        description: GitHub machine addresses from failed runs, separated by spaces (may be empty)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ask the server
+        env:
+          ADDRESSES: ${{ inputs.addresses }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          # Addresses only: nothing else reaches the server's shell, and none is printed.
+          for ip in $ADDRESSES; do
+            if ! printf '%s' "$ip" | grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$|^[0-9a-fA-F:]{3,39}$'; then echo "Not an address: leave only addresses in the box."; exit 1; fi
+            echo "::add-mask::$ip"
+          done
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          echo "This machine: $(curl -s --max-time 5 https://api.ipify.org || echo unknown)"
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- $ADDRESSES" < scripts/server-reach-report.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
