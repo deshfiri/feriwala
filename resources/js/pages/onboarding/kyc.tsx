@@ -1,5 +1,5 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { History } from 'lucide-react';
 import { useState } from 'react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
@@ -114,20 +114,21 @@ export default function KycForm({
                             label={submission.status_label}
                         />
                     }
-                    action={
+                    controls={
                         // Reachable from the form rather than only from a menu:
                         // "what did they ask me last time" arises here, while the
                         // applicant is looking at a round they were sent back from.
-                        <Link
-                            href={kycHistory()}
-                            className="text-brand inline-flex items-center gap-0.5 font-medium whitespace-nowrap underline-offset-4 hover:underline"
-                        >
-                            {t('kyc.submission.view_history')}
-                            <ChevronRight
-                                className="size-3.5"
-                                aria-hidden="true"
-                            />
-                        </Link>
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={kycHistory()}>
+                                <History aria-hidden="true" />
+                                <span className="hidden sm:inline">
+                                    {t('kyc.submission.view_history')}
+                                </span>
+                                <span className="sm:hidden">
+                                    {t('kyc.submission.history_short')}
+                                </span>
+                            </Link>
+                        </Button>
                     }
                 />
 

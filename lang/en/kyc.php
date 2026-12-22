@@ -23,6 +23,7 @@ return [
             'format' => 'A :mime file is not accepted here. Allowed: :allowed.',
             'too_large' => 'The file is :size KB, which is over the :limit KB limit.',
             'empty_value' => 'Enter a value (up to 255 characters).',
+            'not_a_date' => 'Choose a real date.',
             'batch_unavailable' => 'That requirement set is switched off or retired.',
             'wrong_audience' => 'That requirement set is for a different kind of applicant.',
             'round_begun' => 'This application already has evidence in it, so it cannot be moved to another requirement set.',
@@ -200,6 +201,7 @@ return [
         'rule_any' => 'Any one option',
         'rule_min' => 'At least :count options',
         'kind_sensitive' => 'Sensitive typed value',
+        'kind_date' => 'Date',
     ],
 
     /* Reviewing a round on a batch, group by group. */
@@ -353,6 +355,7 @@ return [
         'privacy' => 'Your documents are encrypted and stored privately. Only authorised reviewers can open them, and every access is recorded.',
         'privacy_short' => 'Encrypted and private. Every access is recorded.',
         'view_history' => 'View my history',
+        'history_short' => 'History',
         'feedback_title' => 'Our reviewer asked for a change',
         'with_team_title' => 'Your documents are with our team.',
         'with_team_description' => 'Nothing more to do for now — we will let you know as soon as they have been checked.',
@@ -407,7 +410,6 @@ return [
 
     /* The applicant's grouped form for a round on a batch version (D30). */
     'batch_form' => [
-        'submit_when_ready' => 'Once everything required is uploaded, you can submit it for review here.',
         'ready' => 'Everything is in. Confirm below and submit it for review.',
         'drop_hint' => 'or drag the file here',
         'your_progress' => 'Your progress',
@@ -447,7 +449,7 @@ return [
         'choose_file' => 'Choose file',
         'uploading' => 'Uploading',
         'limits' => 'Accepted: :types. Up to :size MB.',
-        'value_saved' => 'Saved: :value',
+        'saved' => 'Saved',
         'status_kept' => 'No change needed',
         'status_sent_back' => 'Sent back',
         'sent_back_title' => 'Banij sent your :document back',
@@ -480,6 +482,8 @@ return [
         'still_needed' => 'Still needed',
         'confirm' => 'I confirm these documents are genuine and belong to me or my business.',
         'submit_button' => 'Submit verification',
+        'ready' => 'Everything is in. Ready to submit.',
+        'still_to_finish' => 'Still to finish: :items',
     ],
 
     /*

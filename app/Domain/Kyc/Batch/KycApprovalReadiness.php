@@ -73,7 +73,9 @@ final class KycApprovalReadiness
 
         $selfie = $evidence[KycEvidenceItem::keyFor(KycRoundDefinition::SELFIE_REQUIREMENT, KycRoundDefinition::SELFIE_SLOT)] ?? null;
 
-        if ($selfie !== null && ! $selfie->isAccepted() && ! $selfie->isRejected()) {
+        // Like any optional item, an optional selfie never holds approval up
+        // (Project Owner, 2026-12-23: only what is required decides).
+        if ($selfie !== null && $definition->selfieSlot()['required'] && ! $selfie->isAccepted() && ! $selfie->isRejected()) {
             $problems[] = __('kyc.review.not_reviewed', ['item' => $this->selfieLabel($definition)]);
         }
 

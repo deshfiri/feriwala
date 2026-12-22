@@ -74,4 +74,9 @@ final class KycEvidenceRefused extends RuntimeException
     {
         return new self(__('kyc.batch.refused.empty_value'));
     }
+
+    public static function notADate(): self
+    {
+        return new self(__('kyc.batch.refused.not_a_date'));
+    }
 }

@@ -86,6 +86,7 @@ const newSlot = (): KycBuilderSlot => ({
     max_kb: null,
     value_label: null,
     value_label_bn: null,
+    format: 'text',
     sensitive: false,
 });
 
@@ -1542,9 +1543,13 @@ function SlotEditor({
                         <NativeSelect
                             id={id}
                             value={
-                                slot.evidence === 'value' && slot.sensitive
-                                    ? 'value_sensitive'
-                                    : slot.evidence
+                                slot.evidence === 'value' &&
+                                slot.format === 'date'
+                                    ? 'value_date'
+                                    : slot.evidence === 'value' &&
+                                        slot.sensitive
+                                      ? 'value_sensitive'
+                                      : slot.evidence
                             }
                             onChange={(event) =>
                                 mutate((s) => {
@@ -1552,12 +1557,17 @@ function SlotEditor({
 
                                     // A sensitive typed value is a typed value that is
                                     // masked on screen and revealed only on request.
+                                    // A date is a typed value picked from Banij's
+                                    // own calendar (D106).
                                     s.evidence = (
-                                        kind === 'value_sensitive'
+                                        kind === 'value_sensitive' ||
+                                        kind === 'value_date'
                                             ? 'value'
                                             : kind
                                     ) as KycBuilderSlot['evidence'];
                                     s.sensitive = kind === 'value_sensitive';
+                                    s.format =
+                                        kind === 'value_date' ? 'date' : 'text';
                                     // The old formats may not suit the new kind.
                                     s.mimes = [];
                                 })
@@ -1572,6 +1582,12 @@ function SlotEditor({
                                                   value: 'value_sensitive',
                                                   label: t(
                                                       'kyc.builder.kind_sensitive',
+                                                  ),
+                                              },
+                                              {
+                                                  value: 'value_date',
+                                                  label: t(
+                                                      'kyc.builder.kind_date',
                                                   ),
                                               },
                                           ]

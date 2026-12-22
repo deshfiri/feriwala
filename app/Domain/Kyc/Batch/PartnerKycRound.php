@@ -130,6 +130,7 @@ final class PartnerKycRound implements KycRound
                 ref: KycEvidenceItem::refForField($field->id),
                 verdict: $verdict?->status,
                 note: $verdict?->note,
+                storedDate: KycEvidenceItem::storedDate($field->value),
             );
         }
 

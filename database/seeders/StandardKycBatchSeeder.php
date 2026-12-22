@@ -7,6 +7,7 @@ use App\Domain\Kyc\Actions\CloneKycBatch;
 use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
 use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -17,9 +18,9 @@ use RuntimeException;
  *
  *   Standard KYC (batch, for Partners — with a copy for Vendors)
  *   ├─ Identity Verification (group, any one option)
- *   │   ├─ National ID (option)        → Front image, Back image (slots)
- *   │   ├─ Passport (option)           → Bio page image/PDF
- *   │   └─ Driving Licence (option)    → Front image, Back image
+ *   │   ├─ National ID (option)        → Front, Back, NID number, Date of birth (slots)
+ *   │   ├─ Passport (option)           → Bio page, Passport number, Date of birth, Issue and Expiry dates
+ *   │   └─ Driving Licence (option)    → Front, Back, Licence number, Date of birth, Issue and Expiry dates
  *   └─ Business Verification (group, all options required)
  *       ├─ Trade Licence (option)      → Licence PDF
  *       └─ Business Address (option)   → Address document
@@ -90,7 +91,7 @@ class StandardKycBatchSeeder extends Seeder
         $vendors->types()->update(['audience' => KycAudience::Supplier->value]);
         $publisher->handle($vendors->refresh(), $actor);
 
-        $this->command->info('Standard KYC batches created and published for Partners and for Vendors (switched off): 2 groups, 5 options, 7 slots each.');
+        $this->command->info('Standard KYC batches created and published for Partners and for Vendors (switched off): 2 groups, 5 options, 17 slots each.');
     }
 
     /**
@@ -133,32 +134,7 @@ class StandardKycBatchSeeder extends Seeder
                 'selector_label_bn' => 'পরিচয়ের নথি বাছাই করুন',
                 'rule' => 'any',
                 'required' => true,
-                'requirements' => [
-                    [
-                        'name' => 'National ID',
-                        'name_bn' => 'জাতীয় পরিচয়পত্র',
-                        'required' => true,
-                        'slots' => [
-                            $this->image('Front image', 'সামনের ছবি'),
-                            $this->image('Back image', 'পেছনের ছবি'),
-                        ],
-                    ],
-                    [
-                        'name' => 'Passport',
-                        'name_bn' => 'পাসপোর্ট',
-                        'required' => true,
-                        'slots' => [$this->file('Bio page image/PDF', 'বায়ো পাতার ছবি/পিডিএফ')],
-                    ],
-                    [
-                        'name' => 'Driving Licence',
-                        'name_bn' => 'ড্রাইভিং লাইসেন্স',
-                        'required' => true,
-                        'slots' => [
-                            $this->image('Front image', 'সামনের ছবি'),
-                            $this->image('Back image', 'পেছনের ছবি'),
-                        ],
-                    ],
-                ],
+                'requirements' => IdentityDocuments::options(),
             ],
             [
                 'name' => 'Business Verification',
@@ -185,17 +161,6 @@ class StandardKycBatchSeeder extends Seeder
                     ],
                 ],
             ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function image(string $label, string $labelBn): array
-    {
-        return [
-            'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'image',
-            'required' => true, 'mimes' => ['image/jpeg', 'image/png'], 'max_kb' => 5120,
         ];
     }
 

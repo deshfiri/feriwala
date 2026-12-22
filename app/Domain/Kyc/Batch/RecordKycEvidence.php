@@ -3,6 +3,7 @@
 namespace App\Domain\Kyc\Batch;
 
 use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Kyc\Enums\KycValueFormat;
 use App\Domain\Storage\ManagedStorage;
 use Illuminate\Http\UploadedFile;
 use Symfony\Component\Mime\MimeTypes;
@@ -75,6 +76,11 @@ final class RecordKycEvidence
 
         if ($value === '' || mb_strlen($value) > 255) {
             throw KycEvidenceRefused::emptyValue();
+        }
+
+        // A date answer is a real date, kept one way (D106).
+        if ($slotDefinition['evidence'] === 'value') {
+            $value = KycValueFormat::of($slotDefinition)->normalize($value) ?? throw KycEvidenceRefused::notADate();
         }
 
         $this->select($round, $definition, $requirement);

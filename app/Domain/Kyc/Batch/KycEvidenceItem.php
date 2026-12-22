@@ -36,6 +36,8 @@ final class KycEvidenceItem
         public readonly ?string $verdict = null,
         public readonly ?string $note = null,
         public readonly ?string $ref = null,
+        /** A value stored as a date (YYYY-MM-DD), for a date answer to be shown as one (D106). */
+        public readonly ?string $storedDate = null,
     ) {}
 
     public function key(): string
@@ -50,6 +52,15 @@ final class KycEvidenceItem
     public static function refForField(int $id): string
     {
         return 'field:'.$id;
+    }
+
+    /**
+     * The value when it is a date as Banij stores one, else null. Only a slot
+     * asking for a date ever shows it (D106).
+     */
+    public static function storedDate(?string $value): ?string
+    {
+        return $value !== null && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : null;
     }
 
     public static function keyFor(string $requirement, string $slot): string

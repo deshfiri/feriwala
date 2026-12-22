@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import {
     Camera,
     CheckCircle2,
+    CircleDashed,
     Eye,
     ImageUp,
     Lock,
@@ -79,9 +80,8 @@ export default function BatchKycForm({
     );
     const { openGroups, toggle } = useOneGroupAtATime(groups);
 
-    // One column, the groups the whole width of the form; Submit appears under
-    // the last one once everything required is in (Project Owner, 2026-12-17:
-    // no panel beside it).
+    // One column, the groups the whole width of the form, and Submit under the
+    // last one (Project Owner, 2026-12-17: no panel beside it).
     return (
         <div className="space-y-4 sm:space-y-6" data-test="kyc-form">
             {!batch.editable && (
@@ -126,17 +126,11 @@ export default function BatchKycForm({
                 />
             )}
 
-            {batch.editable &&
-                (batch.complete ? (
-                    <SubmitPanel batch={batch} endpoints={endpoints} />
-                ) : (
-                    <p
-                        className="text-muted-foreground text-center text-sm"
-                        data-test="kyc-submit-later"
-                    >
-                        {t('kyc.batch_form.submit_when_ready')}
-                    </p>
-                ))}
+            {/* Always there; it can be pressed once everything required is in
+                (Project Owner, 2026-12-23). */}
+            {batch.editable && (
+                <SubmitPanel batch={batch} endpoints={endpoints} />
+            )}
         </div>
     );
 }
@@ -597,6 +591,15 @@ function SubmitPanel({
     const confirmId = useId();
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    // The sections still to finish, by name; what the server lists when every
+    // section is done and something else is owed (a selfie of its own).
+    const unfinished = (() => {
+        const sections = batch.groups
+            .filter((group) => group.required && group.status !== 'complete')
+            .map((group) => group.name);
+
+        return sections.length > 0 ? sections : batch.missing;
+    })();
 
     return (
         <SectionCard
@@ -622,34 +625,57 @@ function SubmitPanel({
                     );
                 }}
             >
-                {!batch.complete && batch.missing.length > 0 && (
-                    <div aria-live="polite" className="space-y-1">
-                        <p className="text-sm font-medium">
-                            {t('kyc.batch_form.still_needed')}
-                        </p>
-                        <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-xs">
-                            {batch.missing.map((line) => (
-                                <li key={line}>{line}</li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+                {/* Where it stands, in one line: ready, or the sections still to
+                    finish. Each section shows what it is missing itself, so no
+                    list of every item here (Project Owner, 2026-12-23). */}
+                <p
+                    aria-live="polite"
+                    className="flex items-start gap-2 text-sm font-medium"
+                    data-test="kyc-submit-state"
+                >
+                    {batch.complete ? (
+                        <CheckCircle2
+                            aria-hidden="true"
+                            className="text-success mt-0.5 size-4 shrink-0"
+                        />
+                    ) : (
+                        <CircleDashed
+                            aria-hidden="true"
+                            className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                        />
+                    )}
+                    {batch.complete
+                        ? t('kyc.batch_form.ready')
+                        : t('kyc.batch_form.still_to_finish', {
+                              items: unfinished.join(', '),
+                          })}
+                </p>
 
-                {/* Banij's own tick box, as on every other form. */}
-                <div className="flex items-start gap-2.5">
-                    <Checkbox
-                        id={confirmId}
-                        checked={confirmed}
-                        onCheckedChange={(on) => setConfirmed(on === true)}
-                        disabled={!batch.complete}
-                        className="mt-0.5"
-                    />
-                    <Label
-                        htmlFor={confirmId}
-                        className="text-sm leading-5 font-normal"
+                <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                    {/* Banij's own tick box, as on every other form. */}
+                    <div className="flex items-start gap-2.5">
+                        <Checkbox
+                            id={confirmId}
+                            checked={confirmed}
+                            onCheckedChange={(on) => setConfirmed(on === true)}
+                            disabled={!batch.complete}
+                            className="mt-0.5"
+                        />
+                        <Label
+                            htmlFor={confirmId}
+                            className="text-sm leading-5 font-normal"
+                        >
+                            {t('kyc.batch_form.confirm')}
+                        </Label>
+                    </div>
+
+                    <SubmitButton
+                        processing={processing}
+                        disabled={!batch.complete || !confirmed}
+                        className="shrink-0"
                     >
-                        {t('kyc.batch_form.confirm')}
-                    </Label>
+                        {t('kyc.batch_form.submit_button')}
+                    </SubmitButton>
                 </div>
 
                 {(errors.submission || errors.confirm) && (
@@ -657,13 +683,6 @@ function SubmitPanel({
                         {errors.submission ?? errors.confirm}
                     </p>
                 )}
-
-                <SubmitButton
-                    processing={processing}
-                    disabled={!batch.complete || !confirmed}
-                >
-                    {t('kyc.batch_form.submit_button')}
-                </SubmitButton>
             </form>
         </SectionCard>
     );

@@ -23,6 +23,7 @@ return [
             'format' => ':mime ফাইল এখানে গ্রহণযোগ্য নয়। অনুমোদিত: :allowed।',
             'too_large' => 'ফাইলটি :size KB, যা :limit KB সীমার বেশি।',
             'empty_value' => 'একটি মান লিখুন (সর্বোচ্চ ২৫৫ অক্ষর)।',
+            'not_a_date' => 'একটি সঠিক তারিখ বাছাই করুন।',
             'batch_unavailable' => 'ওই প্রয়োজনীয়তার সেট বন্ধ বা অবসরপ্রাপ্ত।',
             'wrong_audience' => 'ওই প্রয়োজনীয়তার সেট অন্য ধরনের আবেদনকারীর জন্য।',
             'round_begun' => 'এই আবেদনে ইতিমধ্যে প্রমাণ আছে, তাই অন্য প্রয়োজনীয়তার সেটে সরানো যাবে না।',
@@ -200,6 +201,7 @@ return [
         'rule_any' => 'যেকোনো একটি অপশন',
         'rule_min' => 'কমপক্ষে :count টি অপশন',
         'kind_sensitive' => 'স্পর্শকাতর টাইপ করা মান',
+        'kind_date' => 'তারিখ',
     ],
 
     /* Reviewing a round on a batch, group by group. */
@@ -351,6 +353,7 @@ return [
         'privacy' => 'আপনার নথিপত্র এনক্রিপ্ট করে গোপনীয়ভাবে সংরক্ষণ করা হয়। শুধু অনুমোদিত পর্যালোচকরাই এগুলো খুলতে পারেন, এবং প্রতিটি প্রবেশ রেকর্ড করা হয়।',
         'privacy_short' => 'এনক্রিপ্টেড ও গোপন। প্রতিটি প্রবেশ রেকর্ড হয়।',
         'view_history' => 'আমার ইতিহাস দেখুন',
+        'history_short' => 'ইতিহাস',
         'feedback_title' => 'আমাদের পর্যালোচক একটি পরিবর্তন চেয়েছেন',
         'with_team_title' => 'আপনার নথিপত্র আমাদের দলের কাছে আছে।',
         'with_team_description' => 'এখন আর কিছু করার নেই — যাচাই হয়ে গেলেই আমরা আপনাকে জানাব।',
@@ -397,7 +400,6 @@ return [
 
     /* The applicant's grouped form for a round on a batch version (D30). */
     'batch_form' => [
-        'submit_when_ready' => 'প্রয়োজনীয় সব আপলোড হলে এখানে যাচাইয়ের জন্য জমা দিতে পারবেন।',
         'ready' => 'সব দেওয়া হয়েছে। নিচে নিশ্চিত করে যাচাইয়ের জন্য জমা দিন।',
         'drop_hint' => 'অথবা ফাইলটি এখানে টেনে আনুন',
         'your_progress' => 'অগ্রগতি',
@@ -435,7 +437,7 @@ return [
         'choose_file' => 'ফাইল বাছাই করুন',
         'uploading' => 'আপলোড হচ্ছে',
         'limits' => 'গ্রহণযোগ্য: :types। সর্বোচ্চ :size এমবি।',
-        'value_saved' => 'সংরক্ষিত: :value',
+        'saved' => 'সংরক্ষিত',
         'status_kept' => 'পরিবর্তনের দরকার নেই',
         'status_sent_back' => 'ফেরত পাঠানো',
         'sent_back_title' => 'বণিজ আপনার :document ফেরত পাঠিয়েছে',
@@ -468,6 +470,8 @@ return [
         'still_needed' => 'এখনও দরকার',
         'confirm' => 'আমি নিশ্চিত করছি এই নথিগুলো আসল এবং আমার বা আমার ব্যবসার।',
         'submit_button' => 'যাচাই জমা দিন',
+        'ready' => 'সবকিছু দেওয়া হয়েছে। জমা দেওয়ার জন্য প্রস্তুত।',
+        'still_to_finish' => 'এখনও বাকি: :items',
     ],
 
     // Admin → a partner's or vendor's KYC, managed on the screen they fill in.

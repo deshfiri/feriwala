@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Domain\Kyc;
+
+/**
+ * The three documents that prove who someone is, and what each asks for
+ * (Project Owner, 2026-12-23; D106). The same for Partners and Vendors.
+ *
+ *   National ID       → front, back, NID number, date of birth
+ *   Passport          → bio page, passport number, date of birth, issue and expiry dates
+ *   Driving Licence   → front, back, licence number, date of birth, issue and expiry dates
+ *
+ * Shaped as the KYC builder's options ({@see Actions\SaveKycBatchStructure}),
+ * so a seeder and the command that brings a live set up to date build the same
+ * thing. Numbers are sensitive (masked on screen); dates are picked from
+ * Banij's calendar.
+ */
+final class IdentityDocuments
+{
+    public const NATIONAL_ID = 'National ID';
+
+    public const PASSPORT = 'Passport';
+
+    public const DRIVING_LICENCE = 'Driving Licence';
+
+    /**
+     * Every identity document, as builder options.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function options(): array
+    {
+        return [
+            [
+                'name' => self::NATIONAL_ID,
+                'name_bn' => 'জাতীয় পরিচয়পত্র',
+                'required' => true,
+                'slots' => self::slots(self::NATIONAL_ID),
+            ],
+            [
+                'name' => self::PASSPORT,
+                'name_bn' => 'পাসপোর্ট',
+                'required' => true,
+                'slots' => self::slots(self::PASSPORT),
+            ],
+            [
+                'name' => self::DRIVING_LICENCE,
+                'name_bn' => 'ড্রাইভিং লাইসেন্স',
+                'required' => true,
+                'slots' => self::slots(self::DRIVING_LICENCE),
+            ],
+        ];
+    }
+
+    /**
+     * What one document asks for, in order.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function slots(string $document): array
+    {
+        return match ($document) {
+            self::NATIONAL_ID => [
+                self::image('Front image', 'সামনের ছবি'),
+                self::image('Back image', 'পেছনের ছবি'),
+                self::number('NID number', 'এনআইডি নম্বর'),
+                self::date('Date of birth', 'জন্ম তারিখ'),
+            ],
+            self::PASSPORT => [
+                [
+                    'label' => 'Bio page image/PDF', 'label_bn' => 'বায়ো পাতার ছবি/পিডিএফ', 'evidence' => 'file',
+                    'required' => true, 'mimes' => ['image/jpeg', 'image/png', 'application/pdf'], 'max_kb' => 5120,
+                ],
+                self::number('Passport number', 'পাসপোর্ট নম্বর'),
+                self::date('Date of birth', 'জন্ম তারিখ'),
+                self::date('Issue date', 'ইস্যুর তারিখ'),
+                self::date('Expiry date', 'মেয়াদ শেষের তারিখ'),
+            ],
+            self::DRIVING_LICENCE => [
+                self::image('Front image', 'সামনের ছবি'),
+                self::image('Back image', 'পেছনের ছবি'),
+                self::number('Licence number', 'লাইসেন্স নম্বর'),
+                self::date('Date of birth', 'জন্ম তারিখ'),
+                self::date('Issue date', 'ইস্যুর তারিখ'),
+                self::date('Expiry date', 'মেয়াদ শেষের তারিখ'),
+            ],
+            default => [],
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function image(string $label, string $labelBn): array
+    {
+        return [
+            'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'image',
+            'required' => true, 'mimes' => ['image/jpeg', 'image/png'], 'max_kb' => 5120,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function number(string $label, string $labelBn): array
+    {
+        return [
+            'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'value',
+            'required' => true, 'value_label' => $label, 'value_label_bn' => $labelBn,
+            'format' => 'text', 'sensitive' => true,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function date(string $label, string $labelBn): array
+    {
+        return [
+            'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'value',
+            'required' => true, 'value_label' => $label, 'value_label_bn' => $labelBn,
+            'format' => 'date', 'sensitive' => false,
+        ];
+    }
+}

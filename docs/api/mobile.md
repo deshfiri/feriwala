@@ -53,3 +53,7 @@ List endpoints take `page` and `per_page` and return `data`, `links` and `meta` 
 ## Rate limits
 
 120 requests per minute per signed-in person. Failed logins are throttled separately: 5 per minute per email and 30 per quarter-hour per address.
+
+## KYC: typed answers that are dates
+
+In a KYC form (`GET /kyc`, `GET /supplier/kyc`), a slot with `evidence: "value"` may carry `format: "date"` (D106): a date of birth, or a document's issue or expiry date. Show a date picker for it and send the date as `YYYY-MM-DD` to `kyc/evidence/value`; `DD/MM/YYYY` is accepted too, and anything that is not a real date between 1900 and 2100 answers `422`. Its `current` then holds `date` (`YYYY-MM-DD`) and `value_preview` as the date written out ("25 Mar 1990"). A slot without `format`, or with `format: "text"`, is a text box as before.

@@ -1,9 +1,12 @@
 <?php
 
 use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Kyc\Batch\KycApprovalReadiness;
+use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Enums\KycStatus;
+use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycDocument;
@@ -131,6 +134,21 @@ describe('a Partner', function () {
         $this->actingAs($this->applicant)->post(route('kyc.submit'), ['confirm' => 1])->assertSessionHasNoErrors();
 
         expect(KycSubmission::query()->sole()->status)->toBe(KycStatus::Submitted);
+    });
+
+    it('never holds approval up for an optional selfie that was given (owner, 2026-12-23)', function () {
+        // Only what is required decides whether an account can be approved.
+        selfieRuleBatch(KycAudience::Account, 'optional');
+        $this->actingAs($this->applicant)->get(route('kyc.create'));
+        selfieRulePartnerPassport($this, $this->applicant);
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), selfieRuleLive())->assertSessionHasNoErrors();
+        $this->actingAs($this->applicant)->post(route('kyc.submit'), ['confirm' => 1])->assertSessionHasNoErrors();
+
+        $problems = app(KycApprovalReadiness::class)->problems(new PartnerKycRound(KycSubmission::query()->sole(), app(KycDocumentStore::class)));
+
+        // The passport still waits to be looked at; the optional selfie does not.
+        expect(implode(' ', $problems))->toContain('Passport')
+            ->and(implode(' ', $problems))->not->toContain(__('kyc.batch.selfie_label'));
     });
 
     it('neither shows nor accepts a selfie when the batch has it off', function () {
