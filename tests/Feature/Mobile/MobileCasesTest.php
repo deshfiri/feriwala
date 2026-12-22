@@ -167,6 +167,21 @@ describe('returns and exchanges', function () {
         expect(OrderReturn::query()->count())->toBe(0);
     });
 
+    it('finds a case by its order\'s reference typed in small letters without dashes, and never another Partner\'s', function () {
+        $first = caseTestOpenReturn(caseTestDeliveredOrder(), 1);
+        caseTestOpenReturn(caseTestDeliveredOrder(), 1);
+        $search = strtolower(str_replace('-', '', $first->order->reference));
+
+        Sanctum::actingAs($this->partner);
+        $this->getJson(route('mobile.v1.cases.index', ['search' => $search]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.reference', $first->reference);
+
+        Sanctum::actingAs($this->stranger->owner);
+        $this->getJson(route('mobile.v1.cases.index', ['search' => $search]))->assertOk()->assertJsonCount(0, 'data');
+    });
+
     it('is a 404 for another Partner\'s order and case', function () {
         $order = caseTestDeliveredOrder();
         $case = caseTestOpenReturn($order);

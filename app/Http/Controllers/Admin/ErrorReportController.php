@@ -9,6 +9,8 @@ use App\Domain\Audit\Models\ErrorReport;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -39,10 +41,11 @@ class ErrorReportController extends Controller
         return Inertia::render('admin/error-reports/index', [
             'reports' => ErrorReport::query()
                 ->with('user:id,name,email')
-                ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                    ->where('reference', 'ilike', '%'.$search.'%')
-                    ->orWhere('url', 'ilike', '%'.$search.'%')
-                    ->orWhere('exception', 'ilike', '%'.$search.'%')))
+                ->tap(fn (Builder $query) => Search::in($query, $search, [
+                    Search::code('error_reports.reference'),
+                    Search::text('error_reports.url'),
+                    Search::text('error_reports.exception'),
+                ]))
                 ->latest('id')
                 ->paginate(self::PER_PAGE)
                 ->withQueryString()

@@ -94,6 +94,16 @@ describe('saved replies in the reply box', () => {
         expect(field.value).toBe('Your refund for TKT-1 is on its way.');
     });
 
+    it('finds a reply by words of its title however they are joined, as every search box does', () => {
+        const field = setup();
+
+        type(field, '/its-way');
+
+        const options = screen.getAllByRole('option');
+        expect(options).toHaveLength(1);
+        expect(options[0].textContent).toContain('/refund');
+    });
+
     it('moves with the arrows and closes with Esc, leaving what was typed', () => {
         const field = setup();
 

@@ -91,6 +91,9 @@ describe('the reservations screen', function () {
         $filter(['status' => 'committed'])->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1)->where('reservations.data.0.reference', 'ORD-2'));
         $filter(['kind' => 'online_payment'])->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1)->where('reservations.data.0.reference', 'ORD-1'));
         $filter(['search' => 'ord-2'])->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1));
+        // A reference without its dash; the stock's SKU without its dash finds both.
+        $filter(['search' => 'ord2'])->assertInertia(fn (Assert $page) => $page->has('reservations.data', 1)->where('reservations.data.0.reference', 'ORD-2'));
+        $filter(['search' => 'fwkt'])->assertInertia(fn (Assert $page) => $page->has('reservations.data', 2));
         $filter(['status' => 'lost', 'kind' => 'barter'])->assertInertia(fn (Assert $page) => $page
             ->has('reservations.data', 2)
             ->where('filters.status', null)

@@ -29,6 +29,16 @@ it('lists Products before any search, narrows by a term and pages on', function 
         ->and($this->getJson(route('admin.catalog.product-browse', ['page' => 2]))->json())->toMatchArray(['has_more' => false]);
 });
 
+it('finds a Product by words of its name in any order, or a barcode typed with spaces', function () {
+    $this->b->forceFill(['barcode' => '8901234567890'])->save();
+
+    foreach (['jacket denim', '890 1234 567'] as $typed) {
+        $found = $this->actingAs($this->reviewer)->getJson(route('admin.catalog.product-browse', ['q' => $typed]))->json('data');
+
+        expect(collect($found)->pluck('id')->all())->toBe([$this->b->public_id]);
+    }
+});
+
 it('is closed to staff without a reason to choose Products, and to business accounts', function () {
     $this->actingAs(testPlatformStaff(PlatformRole::SmsManager))
         ->getJson(route('admin.catalog.product-browse'))->assertForbidden();

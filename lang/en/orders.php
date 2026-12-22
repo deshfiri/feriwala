@@ -511,7 +511,7 @@ return [
     'admin' => [
         'description' => 'Every order on the platform. Held orders and orders waiting for payment come first.',
         'caption' => 'Orders',
-        'search' => 'Search or scan: order, tracking or consignment ID, customer, phone',
+        'search' => 'Search or scan: order, tracking or consignment ID, customer, phone, or the partner',
         'filter_status' => 'Status',
         'all_statuses' => 'Any status',
         'filter_source' => 'Source',

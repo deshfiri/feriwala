@@ -8,6 +8,7 @@ use App\Domain\Wallet\Enums\WalletTransactionStatus;
 use App\Domain\Wallet\Models\LedgerEntry;
 use App\Domain\Wallet\Models\Wallet;
 use App\Domain\Wallet\Models\WalletTransaction;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder as QueryBuilder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -189,10 +190,10 @@ class WalletStatement
             // means the whole of the 30th, not up to midnight at the start of it.
             ->when($filters['to'] !== '', fn (QueryBuilder $query) => $query
                 ->where('created_at', '<=', Carbon::parse($filters['to'])->endOfDay()))
-            ->when($filters['search'] !== '', fn (QueryBuilder $query) => $query
-                ->where(fn (QueryBuilder $inner) => $inner
-                    ->where('reference', 'ilike', '%'.$filters['search'].'%')
-                    ->orWhere('description', 'ilike', '%'.$filters['search'].'%')))
+            ->when($filters['search'] !== '', fn (QueryBuilder $query) => Search::in($query, $filters['search'], [
+                Search::code('wallet_transactions.reference'),
+                Search::text('wallet_transactions.description'),
+            ]))
 
             // Newest first, with the id as the tie-break: several postings land
             // in the same second, and without it their order changes between

@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Notification\Actions\ArchiveAnnouncement;
 use App\Domain\Notification\Actions\PublishAnnouncement;
@@ -19,8 +20,10 @@ use App\Domain\Notification\MailSettings;
 use App\Domain\Notification\Models\Announcement;
 use App\Domain\Notification\Models\AnnouncementDelivery;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Queries\VendorSearch;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use App\Support\Security\SafeHtml;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,9 +67,10 @@ class NotificationController extends Controller
             ->with(['creator:id,name', 'editor:id,name'])
             ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
             ->when($kind !== null, fn (Builder $query) => $query->where('kind', $kind))
-            ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $match) => $match
-                ->where('email_subject', 'ilike', $this->like($search))
-                ->orWhere('sms_body', 'ilike', $this->like($search))))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [
+                Search::text('email_subject'),
+                Search::text('sms_body'),
+            ]))
             ->orderByRaw("case when status in ('draft', 'scheduled') then 0 else 1 end")
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -206,24 +210,19 @@ class NotificationController extends Controller
     }
 
     /**
-     * Partners or vendors to pick from, for a hand-picked audience: partners by
-     * business name, owner's name, email or mobile; vendors by business name,
-     * contact person, email or mobile.
+     * Partners or vendors to pick from, for a hand-picked audience, found the
+     * way every list finds them ({@see PartnerSearch}, {@see VendorSearch}):
+     * by ID, names, emails or mobile in any form.
      */
     public function recipients(Request $request, string $panel): JsonResponse
     {
         $this->actorFor($request, PermissionAction::Create);
         $side = $this->panel($panel);
         $search = trim((string) $request->query('search', ''));
-        $like = $this->like($search);
 
         if ($side === AnnouncementPanel::Vendor) {
             $vendors = Supplier::query()
-                ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
-                    ->where('business_name', 'ilike', $like)
-                    ->orWhere('contact_person_name', 'ilike', $like)
-                    ->orWhere('email', 'ilike', $like)
-                    ->orWhere('mobile', 'ilike', $like)))
+                ->tap(fn (Builder $query) => Search::in($query, $search, [Search::vendor('suppliers.id')]))
                 ->orderBy('business_name')
                 ->limit(20)
                 ->get();
@@ -238,12 +237,7 @@ class NotificationController extends Controller
 
         $accounts = BusinessAccount::query()
             ->whereNotNull('owner_id')
-            ->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
-                ->where('name', 'ilike', $like)
-                ->orWhereHas('owner', fn ($owner) => $owner
-                    ->where('name', 'ilike', $like)
-                    ->orWhere('email', 'ilike', $like)
-                    ->orWhere('mobile', 'ilike', $like))))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [Search::partner('business_accounts.id')]))
             ->with('owner:id,name,email')
             ->orderBy('name')
             ->limit(20)
@@ -536,11 +530,6 @@ class NotificationController extends Controller
     protected function clean(?string $value): ?string
     {
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
-    }
-
-    protected function like(string $search): string
-    {
-        return '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
     }
 
     protected function may(User $actor, PermissionAction $action): bool

@@ -120,6 +120,21 @@ describe('past requests, as history', function () {
         $this->actingAs(deletionTestPartner())->get(route('admin.deletions.index'))->assertForbidden();
     });
 
+    it('finds a request by the person\'s mobile in any form, or the vendor\'s ID, and never one the reader may not see', function () {
+        $karim = tap(deletionTestPartner(), fn (User $owner) => $owner->forceFill(['mobile' => '+8801912345678'])->save());
+        $vendor = Supplier::factory()->create();
+        AccountDeletionRequest::create(['user_id' => $karim->id, 'reason' => 'Closing the business.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
+        AccountDeletionRequest::create(['user_id' => deletionTestPartner()->id, 'reason' => 'Moving abroad.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
+        AccountDeletionRequest::create(['supplier_id' => $vendor->id, 'reason' => 'We have stopped trading.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
+        $serial = substr((string) DB::table('suppliers')->where('id', $vendor->id)->value('reference'), -6);
+
+        $found = fn (User $viewer, string $typed) => $this->actingAs($viewer)->get(route('admin.deletions.index', ['search' => $typed]))->viewData('page')['props']['requests']['data'];
+
+        expect($found(deletionTestViewer('account.delete'), '01912-345678'))->toHaveCount(1)
+            ->and($found(deletionTestViewer('supplier.delete'), $serial))->toHaveCount(1)
+            ->and($found(deletionTestViewer('account.delete'), $serial))->toBe([]);
+    });
+
     it('shows one as a record, with nothing to decide', function () {
         $request = AccountDeletionRequest::create(['user_id' => deletionTestPartner()->id, 'reason' => 'Closing the business.', 'requested_at' => now(), 'status' => DeletionRequestStatus::Rejected]);
 

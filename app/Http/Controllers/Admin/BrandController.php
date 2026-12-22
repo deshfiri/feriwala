@@ -10,6 +10,7 @@ use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Catalog\SaveBrandRequest;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,11 +62,7 @@ class BrandController extends Controller
 
         $brands = Brand::query()
             ->withCount('products')
-            ->when($search !== '', fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner
-                    ->where('name', 'ilike', '%'.addcslashes($search, '%_\\').'%')
-                    ->orWhere('slug', 'ilike', '%'.addcslashes($search, '%_\\').'%'),
-            ))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [Search::text('brands.name'), Search::code('brands.slug')]))
             ->when($status === 'active', fn (Builder $query) => $query->where('is_active', true))
             ->when($status === 'inactive', fn (Builder $query) => $query->where('is_active', false))
             ->when(

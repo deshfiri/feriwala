@@ -130,6 +130,19 @@ it('narrows the tab counts by the other filters', function () {
             ->where('counts.pending', 1));
 });
 
+it('finds an order however its reference, its customer\'s names or their mobile are typed', function () {
+    $order = adminOrderListOrder(['customer' => ['contact_name' => 'Karim Uddin', 'mobile' => '+8801712345678']]);
+    adminOrderListOrder(['customer' => ['contact_name' => 'Salma Akter', 'mobile' => '+8801898765432']]);
+
+    foreach ([strtolower(str_replace('-', '', $order->reference)), 'uddin karim', '01712-345678'] as $search) {
+        $this->actingAs($this->manager)
+            ->get(route('admin.orders.index', ['search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.data.0.reference', $order->reference));
+    }
+});
+
 it('finds an order by an exact SKU or any part of a product name', function () {
     $panjabi = adminOrderListOrder();
     adminOrderListLine($panjabi, 'SKU-PANJABI-NAVY', 'Cotton Panjabi — Navy');

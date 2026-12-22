@@ -257,6 +257,19 @@ describe('the editor', function () {
             );
     });
 
+    it('finds an account by the last six digits of its Partner ID', function () {
+        $product = catalogEligibilityProduct('FW-1');
+        $account = catalogEligibilityAccount($this->basic);
+        catalogEligibilityAccount($this->basic);
+        $serial = substr((string) DB::table('business_accounts')->where('id', $account->id)->value('partner_number'), -6);
+
+        $this->actingAs($this->manager)
+            ->get(route('admin.catalog.products.edit', [$product->public_id, 'account_search' => $serial]))
+            ->assertInertia(fn (Assert $page) => $page->reloadOnly('account_matches', fn (Assert $reload) => $reload
+                ->has('account_matches', 1)
+                ->where('account_matches.0.id', $account->public_id)));
+    });
+
     it('finds accounts by name only when asked, by partial reload', function () {
         $product = catalogEligibilityProduct('FW-1');
         $account = catalogEligibilityAccount($this->basic);

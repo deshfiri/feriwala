@@ -2,14 +2,12 @@
 
 namespace App\Domain\Account\Queries;
 
-use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Wallet\Models\WalletRestriction;
-use App\Support\References\BusinessId;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -167,23 +165,18 @@ class AccountDirectory
     }
 
     /**
-     * Search across the identifiers a staff member actually has to hand: the
-     * Partner ID (or the one it replaced, D102), the account's public id, its
-     * name, and the owner's name, email or mobile.
+     * Search across the identifiers a staff member actually has to hand
+     * ({@see PartnerSearch}): the Partner ID or its last six digits, the
+     * business and owner names, the emails and the mobile numbers, however
+     * they are written; or the account's public id.
      *
      * @param  Builder<BusinessAccount>  $query
      */
     protected function searchBy(Builder $query, string $search): void
     {
         $query->where(fn (Builder $q) => $q
-            ->where('business_accounts.partner_number', 'ilike', "%{$search}%")
-            ->orWhereIn('business_accounts.id', app(BusinessIds::class)->formerly(BusinessId::PARTNER, $search))
-            ->orWhere('business_accounts.public_id', 'ilike', "%{$search}%")
-            ->orWhere('business_accounts.name', 'ilike', "%{$search}%")
-            ->orWhereHas('owner', fn ($owner) => $owner
-                ->where('name', 'ilike', "%{$search}%")
-                ->orWhere('email', 'ilike', "%{$search}%")
-                ->orWhere('mobile', 'ilike', "%{$search}%")));
+            ->whereIn('business_accounts.id', app(PartnerSearch::class)->ids($search))
+            ->orWhere('business_accounts.public_id', strtoupper(trim($search))));
     }
 
     /**

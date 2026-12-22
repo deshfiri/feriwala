@@ -33,7 +33,7 @@ return [
     'queue' => [
         'title' => 'Activation approvals',
         'description' => 'Accounts that have met every condition and are waiting on us.',
-        'search_placeholder' => 'Search by name, email, or mobile…',
+        'search_placeholder' => 'Partner ID or its last 6 digits, name, business, email or mobile',
         'caption' => 'Accounts awaiting activation approval',
         'empty_title' => 'Nothing waiting',
         'empty_description' => 'No account is currently ready for approval. New ones will appear here.',

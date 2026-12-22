@@ -269,6 +269,17 @@ describe('an account sees only its own', function () {
                 ->where('receipts.total', 0));
     });
 
+    it('finds a receipt by its number in small letters without dashes, or by the end of it', function () {
+        $first = receiptPayment(['gateway_reference' => 'val-a']);
+        receiptPayment(['gateway_reference' => 'val-b']);
+
+        foreach (['rcp'.strtolower(str_replace('-', '', $first->reference)), substr($first->reference, -6)] as $search) {
+            $this->actingAs($this->account->owner)
+                ->get(route('subscription.receipts.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('receipts.data', 1)->where('receipts.data.0.id', $first->public_id));
+        }
+    });
+
     it('shows one of this account\'s receipts', function () {
         $payment = receiptPayment();
 

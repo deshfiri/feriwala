@@ -16,6 +16,7 @@ use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Enums\ReturnCaseType;
 use App\Domain\Order\Enums\ReturnReason;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnEligibility;
 use App\Domain\Website\Enums\WebsiteProductStatus;
@@ -23,6 +24,7 @@ use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Api\Mobile\V1\Cases\Concerns\PresentsCasesToMobile;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
+use App\Support\Search\Search;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -73,17 +75,19 @@ class CaseController extends MobileController
 
         $kind = in_array($request->query('type'), ['return', 'exchange'], true) ? (string) $request->query('type') : null;
         $search = trim((string) $request->query('search', ''));
-        $pattern = '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%';
 
         $cases = OrderReturn::query()
             ->where('business_account_id', $account->id)
             ->where('workflow_version', '>=', 2)
             ->when($kind === 'exchange', fn ($query) => $query->where('case_type', ReturnCaseType::Exchange->value))
             ->when($kind === 'return', fn ($query) => $query->where('case_type', ReturnCaseType::Return->value))
-            ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('reference', 'ilike', $pattern)
-                ->orWhere('exchange_number', 'ilike', $pattern)
-                ->orWhereHas('order', fn ($order) => $order->where('reference', 'ilike', $pattern))))
+            ->when($search !== '', fn ($query) => Search::in($query, $search, [
+                Search::code('order_returns.reference'),
+                Search::code('order_returns.exchange_number'),
+                // The order it is about, by its reference.
+                Search::custom(word: fn ($any, string $word) => $any->orWhereIn('order_returns.order_id', Order::query()->select('orders.id')
+                    ->tap(fn ($orders) => Search::in($orders, $word, [Search::code('orders.reference')])))),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

@@ -12,6 +12,7 @@ use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Exceptions\ActivationBlocked;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
+use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Account\Queries\PendingActivationQuery;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
@@ -54,13 +55,7 @@ class ActivationReviewController extends Controller
             // The owner comes along for the row: the queue shows a business, but
             // a reviewer identifies it by the person behind it.
             ->with('owner:id,name,email,mobile,country')
-            ->when($request->string('search')->toString(), fn ($query, string $search) => $query
-                ->where(fn ($q) => $q
-                    ->where('business_accounts.name', 'ilike', "%{$search}%")
-                    ->orWhereHas('owner', fn ($owner) => $owner
-                        ->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('email', 'ilike', "%{$search}%")
-                        ->orWhere('mobile', 'ilike', "%{$search}%"))))
+            ->when($request->string('search')->toString(), fn ($query, string $search) => app(PartnerSearch::class)->narrow($query, $search, 'business_accounts.id'))
             ->when(
                 in_array($request->string('sort')->toString(), self::SORTABLE, true),
                 fn ($query) => $query->reorder(

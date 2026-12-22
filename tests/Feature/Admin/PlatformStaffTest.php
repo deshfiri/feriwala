@@ -87,6 +87,19 @@ it('filters the directory by a search term', function () {
             ->where('staff.data.0.name', 'Karim Ahmed'));
 });
 
+it('finds staff by words of their name in any order, or their mobile in another form', function () {
+    testPlatformStaff(PlatformRole::SmsManager)->update(['name' => 'Karim Ahmed', 'mobile' => '+8801912345678']);
+    testPlatformStaff(PlatformRole::SeoManager)->update(['name' => 'Fatema Begum']);
+
+    foreach (['ahmed karim', '01912-345678'] as $typed) {
+        $this->actingAs($this->actor)
+            ->get(route('admin.staff.index', ['search' => $typed]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('staff.data', 1)
+                ->where('staff.data.0.name', 'Karim Ahmed'));
+    }
+});
+
 it('shows a staff member\'s effective permissions and role options', function () {
     $subject = testPlatformStaff(PlatformRole::SmsManager);
 
