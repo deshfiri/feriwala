@@ -209,7 +209,7 @@ describe('who is asked', function () {
 
 describe('one submission, however many batches', function () {
     beforeEach(function () {
-        $this->account = testBusinessAccount(AccountStatus::KycPending);
+        $this->account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $this->applicant = $this->account->owner;
         $this->applicant->forceFill(['country' => 'BD'])->save();
 

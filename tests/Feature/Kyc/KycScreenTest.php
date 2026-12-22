@@ -13,7 +13,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 beforeEach(function () {
     Storage::fake(KycDocumentStore::DISK);
 
-    $this->account = testBusinessAccount(AccountStatus::KycPending);
+    $this->account = testPaidOnboardingAccount(AccountStatus::KycPending);
     $this->applicant = $this->account->owner;
     $this->applicant->forceFill(['country' => 'BD'])->save();
 

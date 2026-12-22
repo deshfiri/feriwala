@@ -41,7 +41,7 @@ beforeEach(function () {
     $group = KycBatchGroup::create(['kyc_batch_id' => $batch->id, 'key' => 'identity', 'name' => 'Identity', 'completion_rule' => KycCompletionRule::Any, 'sort_order' => 0]);
     $group->items()->create(['kyc_document_type_id' => $type->id, 'sort_order' => 0]);
 
-    $this->applicant = testBusinessAccount(AccountStatus::KycPending)->owner;
+    $this->applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
     Sanctum::actingAs($this->applicant);
 });
 

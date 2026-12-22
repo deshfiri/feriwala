@@ -100,6 +100,39 @@ describe('catalogue navigation', () => {
         expect(titles).toContain('nav.profile');
     });
 
+    it('shows a partner still being set up only setting up, the package, support and settings (D109)', () => {
+        renderFor({
+            permissions: {},
+            account: {
+                status: 'payment_pending',
+                isActivated: false,
+                // Even with a package that grants them, nothing opens yet.
+                allowsWholesale: true,
+                allowsWebsites: true,
+                viewsOrders: true,
+                managesSupport: true,
+                managesStaff: true,
+            },
+        });
+
+        expect(sidebarTitles).toContain('nav.account_setup');
+        expect(sidebarTitles).toContain('nav.subscription');
+        expect(sidebarTitles).toContain('package.documents.title');
+        expect(sidebarTitles).toContain('nav.support');
+        expect(sidebarTitles).toContain('nav.profile');
+        [
+            'nav.dashboard',
+            'nav.learning_center',
+            'nav.browse_products',
+            'nav.my_products',
+            'nav.content_library',
+            'nav.all_orders',
+            'nav.wallet',
+            'nav.staff',
+            'nav.manage_websites',
+        ].forEach((title) => expect(sidebarTitles).not.toContain(title));
+    });
+
     it('keeps the admin sidebar as it is, with nothing pinned to its foot', () => {
         renderFor({
             permissions: { 'learning_center.view': true },

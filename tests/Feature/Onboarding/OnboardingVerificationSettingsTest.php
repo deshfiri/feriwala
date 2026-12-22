@@ -65,7 +65,7 @@ function verificationSettingsSelfieBatch(KycSelfieMode $selfie): KycBatch
 describe('the KYC selfie', function () {
     it('is the KYC batch\'s to decide, so a choice left on a draft from the old settings is cleared', function () {
         verificationSettingsSelfieBatch(KycSelfieMode::Optional);
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
 
         // Written by the platform-wide or per-partner setting that used to sit
         // outside the batches.
@@ -83,7 +83,7 @@ describe('the KYC selfie', function () {
 
     it('follows the batch whatever the partner\'s old override says', function () {
         verificationSettingsSelfieBatch(KycSelfieMode::Disabled);
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
         $account->forceFill(['kyc_selfie_mode' => KycSelfieMode::Required->value])->save();
 
         $this->actingAs($account->owner)
@@ -118,7 +118,7 @@ describe('the KYC selfie', function () {
     });
 
     it('saves the KYC issuing country, and refuses a code that is not a country', function () {
-        $account = testBusinessAccount(AccountStatus::KycPending);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
 
         $this->actingAs($account->owner)->put(route('kyc.issuing-country'), ['issuing_country' => 'in'])->assertSessionHasNoErrors();
         expect(KycSubmission::query()->where('business_account_id', $account->id)->latest('id')->value('issuing_country'))->toBe('IN');

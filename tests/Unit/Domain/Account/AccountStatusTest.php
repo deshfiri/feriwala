@@ -88,11 +88,20 @@ describe('the activation funnel', function () {
             ->not->toContain(AccountStatus::Active);
     });
 
-    it('never lets an unverified KYC reach package selection', function () {
-        foreach ([AccountStatus::KycPending, AccountStatus::KycSubmitted, AccountStatus::KycUnderReview] as $status) {
+    it('never lets KYC under way reach package selection', function () {
+        foreach ([AccountStatus::KycSubmitted, AccountStatus::KycUnderReview] as $status) {
             expect($status->transitionsTo())
                 ->not->toContain(AccountStatus::PackageSelectionPending);
         }
+    });
+
+    it('sends an account at KYC that has not paid back to its package (D109)', function () {
+        // The package is paid for before identity verification; an account
+        // that reached KYC unpaid under the earlier order goes back to it.
+        expect(AccountStatus::KycPending->transitionsTo())
+            ->toContain(AccountStatus::PackageSelectionPending)
+            ->and(AccountStatus::KycPending->transitionsTo())
+            ->not->toContain(AccountStatus::PaymentPending);
     });
 
     it('lets a user change package before paying', function () {

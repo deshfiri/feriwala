@@ -32,6 +32,7 @@ import ContactVerificationCard, {
     type ContactState,
 } from '@/components/contact-verification-card';
 import ContactVerificationController from '@/actions/App/Http/Controllers/Admin/ContactVerificationController';
+import ActivationStepper from '@/components/onboarding/activation-stepper';
 import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
@@ -42,7 +43,7 @@ import { useUrlTab } from '@/hooks/use-url-tab';
 import { index as accountsIndex } from '@/routes/admin/accounts';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import type { AccountSubscriptionRow } from '@/types';
+import type { AccountSubscriptionRow, OnboardingProgress } from '@/types';
 import RequestKycUpdateDialog, {
     type ConsequenceOption,
     type RequestBatch,
@@ -176,6 +177,7 @@ type Props = {
         verify_mobile?: boolean;
         send_verification_code?: boolean;
         manage_identity: boolean;
+        waive_activation_payment?: boolean;
     };
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState | null;
@@ -187,6 +189,8 @@ type Props = {
     blockers: string[];
     /** Where the KYC stands now, as on a vendor's page. */
     kyc: KycStanding;
+    /** Where the partner is in setting up (D109); null once activated. */
+    onboarding?: OnboardingProgress | null;
 };
 
 /**
@@ -222,6 +226,7 @@ export default function AdminAccountShow({
     can,
     blockers,
     kyc,
+    onboarding = null,
 }: Props) {
     const [editingDetails, setEditingDetails] = useState(false);
     const [tab, setTab] = useUrlTab(
@@ -490,6 +495,15 @@ export default function AdminAccountShow({
                 />
 
                 <SectionTabPanel tab="overview" active={tab}>
+                    {/* The partner's own stepper, from the same records (D109). */}
+                    {onboarding && (
+                        <SectionCard
+                            title={t('account.detail.onboarding')}
+                            description={onboarding.package?.heading}
+                        >
+                            <ActivationStepper steps={onboarding.steps} />
+                        </SectionCard>
+                    )}
                     <SectionCard
                         title={t('account.detail.identity')}
                         actions={
@@ -1131,6 +1145,8 @@ export default function AdminAccountShow({
                 packages={assignablePackages}
                 open={assigning}
                 onOpenChange={setAssigning}
+                onboarding={onboarding !== null}
+                canWaivePayment={can.waive_activation_payment ?? false}
             />
 
             <AccountTypeDialog

@@ -60,7 +60,6 @@ class EnsureBusinessAccountIsActivated
         'staff.invitation.', // joining someone else's account needs no account
         'locale.',
         'notifications.',   // the header bell's read state
-        'learning.',        // the Learning Center: every Partner may learn, activated or not
         'logout',
         'password.',
 
@@ -81,6 +80,11 @@ class EnsureBusinessAccountIsActivated
 
         // Support tickets with Banij: a partner still onboarding needs help most.
         'support.',
+
+        /*
+         * Not the Learning Center: like the rest of the Partner panel it opens
+         * on activation (D109, which closes what was opened on 2026-12-14).
+         */
 
         ...self::PENDING_ROUTE_PREFIXES,
     ];

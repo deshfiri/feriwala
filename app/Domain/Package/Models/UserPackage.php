@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $business_account_id
  * @property int $package_id
  * @property int|null $renews_user_package_id
+ * @property int|null $assigned_by who at Banij assigned it to an account still being set up (D109)
  * @property UserPackageStatus $status
  * @property SubscriptionSource $source
  * @property Money|null $paid_fee

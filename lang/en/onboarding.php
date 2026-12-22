@@ -44,6 +44,24 @@ return [
         'closed' => 'This account is closed.',
     ],
 
+    // A step that is not open yet, or no longer (D109).
+    'locked' => [
+        'package' => 'Your package is already settled. Continue with the next step.',
+        'payment' => 'There is nothing to pay at this step. Continue with the next step.',
+        'kyc' => 'Complete your package payment before verifying your identity.',
+    ],
+
+    // Banij chose the package, or waived its payment (D109).
+    'assigned' => [
+        'heading' => 'Banij has assigned you the :package package',
+        'heading_unnamed' => 'Banij has assigned your package',
+        'due' => 'You do not need to choose a package. Complete the payment for it to continue.',
+        'paid' => 'Your payment for it has been received.',
+        'waived' => 'Banij has waived the payment for it. Continue with your identity verification.',
+        'awaiting_banij' => 'Our team will confirm how it is paid for. We will let you know.',
+        'continue' => 'Continue setting up',
+    ],
+
     'refused' => [
         'not_onboarding' => 'This account is not in onboarding.',
         'pay_first' => 'Complete your package payment first.',
@@ -164,6 +182,7 @@ return [
         'incomplete_description' => 'A few steps remain before you can start trading.',
         'current_status' => 'Current status',
         'complete' => 'Complete',
+        'already_active' => 'Your account is active. Everything is ready to use.',
         'waiting' => 'Waiting for our review',
         'help' => 'Need help?',
         'contact_support' => 'Contact support',

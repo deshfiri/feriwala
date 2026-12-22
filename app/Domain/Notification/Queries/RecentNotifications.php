@@ -214,7 +214,8 @@ class RecentNotifications
             'kyc.update_requested',
             'account.kyc_resubmission_requested' => route('kyc.create'),
 
-            'account.suspended' => route('onboarding.status'),
+            'account.suspended',
+            'account.onboarding_package_assigned' => route('onboarding.status'),
 
             // A partner website that needs a person: the part of its admin page
             // where it is put right, for those who may see it.
