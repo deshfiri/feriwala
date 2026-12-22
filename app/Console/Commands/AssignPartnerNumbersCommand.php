@@ -21,7 +21,7 @@ class AssignPartnerNumbersCommand extends Command
     protected $signature = 'partners:assign-numbers
         {--dry-run : Count the partners that would get a number, and change nothing}';
 
-    protected $description = 'Give every partner account that has no BJ number one (existing numbers are never changed)';
+    protected $description = 'Give every partner account that has no Partner ID one (existing IDs are never changed)';
 
     private const COLLISION_ATTEMPTS = 3;
 

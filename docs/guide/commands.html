@@ -40,7 +40,13 @@
             <tr>
                 <td><code>partners:assign-numbers {--dry-run}</code></td>
                 <td><code>AssignPartnerNumbersCommand</code></td>
-                <td>Gives every business account without a <code>BJ</code> partner number one (<code>BJ</code> plus eleven digits), including soft-deleted accounts so the register has no gaps. <code>--dry-run</code> counts what would change.</td>
+                <td>Gives every business account without a Partner ID one (a business ID, <code>BNJ-P-MMYY-000001</code>, D102; <code>BJ</code> plus eleven digits before the replacement), including soft-deleted accounts so the register has no gaps. <code>--dry-run</code> counts what would change.</td>
+            </tr>
+            <tr>
+                <td><code>business-ids {--apply} {--check}</code></td>
+                <td><code>BusinessIdsCommand</code></td>
+                <td>Replaces every partner's and vendor's ID with a business ID (D102), oldest registration first, each kind from 000001, closed accounts included. Without an option it is a dry run that writes the full old-to-new list to <code>storage/app/business-ids</code>; <code>--check</code> says how things stand.</td>
+                <td>Run on live by the <code>business-ids</code> (dry run, check) and <code>business-ids-apply</code> workflows; the second takes a backup and shows the maintenance page first. One transaction, checked before it is kept (money, every link to an account, IDs all new and unique). Run again, it changes nothing already done.</td>
                 <td>Backfill after the <code>add_partner_number_to_business_accounts</code> migration. Safe to re-run: it fills only a missing number, in one statement that re-checks the column, so a number is never replaced and two concurrent runs cannot both assign. Does not touch <code>updated_at</code>. Exit code is failure if any account could not be placed (re-run).</td>
             </tr>
             <tr>

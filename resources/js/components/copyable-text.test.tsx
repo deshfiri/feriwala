@@ -33,16 +33,16 @@ describe('a copyable identifier', () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.assign(navigator, { clipboard: { writeText } });
 
-        render(<CopyableText value="BJ56987412548" label="Partner ID" />);
+        render(<CopyableText value="BNJ-P-1226-000001" label="Partner ID" />);
 
-        expect(screen.getByText('BJ56987412548')).toBeInTheDocument();
+        expect(screen.getByText('BNJ-P-1226-000001')).toBeInTheDocument();
 
         await act(async () => {
             screen.getByRole('button').click();
         });
 
         expect(writeText).toHaveBeenCalledTimes(1);
-        expect(writeText).toHaveBeenCalledWith('BJ56987412548');
+        expect(writeText).toHaveBeenCalledWith('BNJ-P-1226-000001');
     });
 
     it('shows a toast naming the copied id', async () => {
@@ -50,7 +50,7 @@ describe('a copyable identifier', () => {
             clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
         });
 
-        render(<CopyableText value="BJ56987412548" label="Partner ID" />);
+        render(<CopyableText value="BNJ-P-1226-000001" label="Partner ID" />);
 
         expect(success).not.toHaveBeenCalled();
 
@@ -59,7 +59,9 @@ describe('a copyable identifier', () => {
         });
 
         expect(success).toHaveBeenCalledTimes(1);
-        expect(success).toHaveBeenCalledWith('Partner ID BJ56987412548 copied');
+        expect(success).toHaveBeenCalledWith(
+            'Partner ID BNJ-P-1226-000001 copied',
+        );
     });
 
     it('says nothing when the browser refuses to copy', async () => {
@@ -70,7 +72,7 @@ describe('a copyable identifier', () => {
         });
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
-        render(<CopyableText value="BJ56987412548" label="Partner ID" />);
+        render(<CopyableText value="BNJ-P-1226-000001" label="Partner ID" />);
 
         await act(async () => {
             screen.getByRole('button').click();

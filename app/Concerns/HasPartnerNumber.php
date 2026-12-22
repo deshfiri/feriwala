@@ -2,11 +2,15 @@
 
 namespace App\Concerns;
 
+use App\Domain\Account\BusinessIds\BusinessIds;
+use App\Support\References\BusinessId;
 use App\Support\References\PartnerNumber;
 use RuntimeException;
 
 /**
- * Gives a partner account its identity number the moment it is created.
+ * Gives a partner account its identity number the moment it is created: its
+ * business ID, `BNJ-P-MMYY-000001` (D102), once the IDs partners had before have
+ * been replaced, and until then one of those.
  *
  * Soft-deleted rows are checked too: a number that belonged to a closed account
  * is never handed to another one. A collision is vanishingly unlikely but not
@@ -31,6 +35,12 @@ trait HasPartnerNumber
      */
     public function generatePartnerNumber(): string
     {
+        $businessId = app(BusinessIds::class)->next(BusinessId::PARTNER, now());
+
+        if ($businessId !== null) {
+            return $businessId;
+        }
+
         for ($attempt = 0; $attempt < self::PARTNER_NUMBER_ATTEMPTS; $attempt++) {
             $number = PartnerNumber::generate();
 

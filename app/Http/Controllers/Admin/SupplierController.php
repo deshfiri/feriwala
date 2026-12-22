@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Account\BusinessIds\BusinessIds;
 use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\ContactVerification\ContactVerifications;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
@@ -39,6 +40,7 @@ use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\InternationalMobile;
+use App\Support\References\BusinessId;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -93,6 +95,7 @@ class SupplierController extends Controller
                     ->where('business_name', 'ilike', "%{$search}%")
                     ->orWhere('contact_person_name', 'ilike', "%{$search}%")
                     ->orWhere('reference', 'ilike', "%{$search}%")
+                    ->orWhereIn('id', app(BusinessIds::class)->formerly(BusinessId::VENDOR, $search))
                     ->orWhere('public_id', $search)
                     ->orWhere('email', 'ilike', "%{$search}%")
                     ->orWhere('mobile', 'ilike', '%'.preg_replace('/[^0-9+]/', '', $search).'%')

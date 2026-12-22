@@ -3498,3 +3498,13 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 
 - **Every Bangla line names Banij বণিজ**, with Bangla endings: বণিজের, বণিজে, বণিজকে. Before, 169 lines wrote it in English letters beside 71 that already used বণিজ.
 - **Left in English letters:** the company's legal trading name as typed in Settings, "Powered by Banij" on printed courier labels, and Banij-Webhooks, the name a store's host sees in its logs.
+
+## D102 — One business ID for every partner and vendor (2026-12-22) — **replaces the BJ and BJV numbers**
+
+**Instructed by the Project Owner on 2026-12-22:** replace the existing Partner and Vendor IDs with one standardised business ID across the whole of Banij.
+
+- **The ID.** A partner's is `BNJ-P-MMYY-000001`, a vendor's `BNJ-V-MMYY-000001`: MMYY is the month and year the account registered (Bangladesh time), then a serial for partners and one for vendors. The serial never starts again, not with a new month nor a new year, and none is given twice: closed accounts keep theirs, and one whose account was never saved is not handed out again.
+- **Existing accounts** are numbered by their original registration date, oldest first, each kind from 000001. Only the ID changes: no account is recreated, no key, link, balance, order, login, connection, token or permission changes. It runs in one transaction while nobody can register, and is kept only if every check passes; it is dry-run first, after a backup, and run again it changes nothing already done.
+- **One ID on screen.** The new ID is the only one shown: in the panels, profiles, lists, searches and the vendor app. The IDs used before are kept in a private list, never shown, and a staff search by one still finds its account. Records written before the change, such as audit entries and past reports, keep what they said.
+- **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
+- **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
