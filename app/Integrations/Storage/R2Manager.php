@@ -426,6 +426,16 @@ class R2Manager
     }
 
     /**
+     * Saves one object to a file here, whatever its size.
+     *
+     * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
+     */
+    public function fetchFile(array $credentials, string $key, string $path): void
+    {
+        $this->client($credentials)->getObject(['Bucket' => (string) $credentials['bucket'], 'Key' => $key, 'SaveAs' => $path]);
+    }
+
+    /**
      * The names of everything in a folder of the bucket.
      *
      * @param  array{account_id: ?string, access_key_id: ?string, secret_access_key: ?string, bucket: ?string, endpoint: ?string, region: string, public_domain: ?string, default_visibility: string}  $credentials
