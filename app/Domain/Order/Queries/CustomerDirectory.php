@@ -11,6 +11,7 @@ use App\Domain\Website\Models\WebsiteCustomer;
 use App\Domain\Website\Queries\CustomerAccountOrders;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -63,10 +64,11 @@ class CustomerDirectory
             ->when(($filters['audience'] ?? 'registered') === 'guests', fn (Builder $query) => $query->where('kind', 'website')->whereNull('registered_at'))
             ->when($filters['source'] !== null, fn (Builder $query) => $query->where('kind', $filters['source']))
             ->when($filters['store'] !== null, fn (Builder $query) => $query->where('store_key', $filters['store']))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', "%{$term}%")
-                ->orWhere('phone', 'ilike', "%{$term}%")
-                ->orWhere('email', 'ilike', "%{$term}%")))
+            ->when($term !== null, fn (Builder $query) => Search::in($query, $term, [
+                Search::text('business_customers.name'),
+                Search::phone('business_customers.phone'),
+                Search::text('business_customers.email'),
+            ]))
             ->orderByRaw('last_order_at DESC NULLS LAST')
             ->orderBy('public_id')
             ->paginate($perPage)

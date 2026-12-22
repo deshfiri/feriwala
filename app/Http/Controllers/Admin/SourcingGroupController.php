@@ -14,6 +14,8 @@ use App\Domain\Sourcing\Models\ProductSourcingVariantMapping;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -45,11 +47,11 @@ class SourcingGroupController extends Controller
                 'variantMappings as mappings_count' => fn ($query) => $query->active(),
             ])
             ->when(in_array($status, ['active', 'inactive'], true), fn ($query) => $query->where('is_active', $status === 'active'))
-            ->when($request->string('search')->toString(), fn ($query, string $search) => $query
-                ->where(fn ($inner) => $inner
-                    ->where('code', 'ilike', "%{$search}%")
-                    ->orWhere('name_en', 'ilike', "%{$search}%")
-                    ->orWhere('name_bn', 'ilike', "%{$search}%")))
+            ->tap(fn (Builder $query) => Search::in($query, $request->string('search')->toString(), [
+                Search::code('product_sourcing_groups.code'),
+                Search::text('product_sourcing_groups.name_en'),
+                Search::text('product_sourcing_groups.name_bn'),
+            ]))
             ->orderBy('name_en')
             ->paginate(25)
             ->withQueryString()
@@ -169,9 +171,7 @@ class SourcingGroupController extends Controller
 
         $matches = mb_strlen($search) < 2 ? [] : Product::query()
             ->whereNotIn('id', ProductSourcingGroupProduct::query()->active()->select('product_id'))
-            ->where(fn ($query) => $query
-                ->where('name', 'ilike', "%{$search}%")
-                ->orWhere('sku', 'ilike', "%{$search}%"))
+            ->tap(fn (Builder $query) => Search::in($query, $search, [Search::product('products.id'), Search::code('products.sku')]))
             ->orderBy('name')
             ->limit(10)
             ->get(['id', 'public_id', 'name', 'sku'])

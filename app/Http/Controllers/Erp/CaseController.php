@@ -34,6 +34,7 @@ use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Concerns\RunsCaseActions;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -93,10 +94,13 @@ class CaseController extends Controller
             ->where('workflow_version', '>=', 2)
             ->when($kind === 'exchange', fn ($query) => $query->where('case_type', ReturnCaseType::Exchange->value))
             ->when($kind === 'return', fn ($query) => $query->where('case_type', ReturnCaseType::Return->value))
-            ->when($search !== '', fn ($query) => $query->where(fn ($inner) => $inner
-                ->where('reference', 'ilike', '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%')
-                ->orWhere('exchange_number', 'ilike', '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%')
-                ->orWhereHas('order', fn ($order) => $order->where('reference', 'ilike', '%'.addcslashes(mb_substr($search, 0, 120), '%_\\').'%'))))
+            ->when($search !== '', fn ($query) => Search::in($query, $search, [
+                Search::code('order_returns.reference'),
+                Search::code('order_returns.exchange_number'),
+                // The order it is about, by its reference.
+                Search::custom(word: fn ($any, string $word) => $any->orWhereIn('order_returns.order_id', Order::query()->select('orders.id')
+                    ->tap(fn ($orders) => Search::in($orders, $word, [Search::code('orders.reference')])))),
+            ]))
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()

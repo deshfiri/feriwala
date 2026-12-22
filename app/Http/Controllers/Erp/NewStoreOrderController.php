@@ -17,6 +17,7 @@ use App\Domain\Website\Models\WebsiteCustomer;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
+use App\Support\Search\Search;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -101,19 +102,12 @@ class NewStoreOrderController extends Controller
             return new JsonResponse(['data' => []]);
         }
 
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
-        $digits = preg_replace('/\D+/', '', $search) ?? '';
-
         $customers = WebsiteCustomer::query()
             ->where('website_id', $website->id)
-            ->where(function ($query) use ($like, $digits) {
-                $query->where('name', 'ilike', $like);
-
-                // Typed as 017…, +88017… or 88017…: matched on its last digits.
-                if (strlen($digits) >= 4) {
-                    $query->orWhere('mobile', 'like', '%'.substr($digits, -10).'%');
-                }
-            })
+            ->tap(fn ($query) => Search::in($query, $search, [
+                Search::text('website_customers.name'),
+                Search::phone('website_customers.mobile'),
+            ]))
             ->orderByDesc('last_order_at')
             ->limit(self::CUSTOMER_MATCHES)
             ->get();

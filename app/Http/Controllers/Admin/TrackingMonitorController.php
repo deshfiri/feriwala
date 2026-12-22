@@ -9,6 +9,7 @@ use App\Domain\Website\Models\TrackedEvent;
 use App\Domain\Website\Models\WebsiteTrackingIntegration;
 use App\Domain\Website\Tracking\Actions\RetryTrackingEvents;
 use App\Http\Controllers\Controller;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,7 +42,6 @@ class TrackingMonitorController extends Controller
             ->get();
 
         $search = mb_substr(trim($request->string('search')->toString()), 0, 100);
-        $term = '%'.addcslashes($search, '%_\\').'%';
 
         /*
          * Ten at a time, narrowed by the shop's name or address (2026-12-18:
@@ -49,10 +49,11 @@ class TrackingMonitorController extends Controller
          */
         $integrations = WebsiteTrackingIntegration::query()
             ->with('website:id,public_id,name,subdomain,domain')
-            ->when($search !== '', fn (Builder $query) => $query->whereHas('website', fn (Builder $website) => $website->where(fn (Builder $match) => $match
-                ->where('name', 'ilike', $term)
-                ->orWhere('subdomain', 'ilike', $term)
-                ->orWhere('domain', 'ilike', $term))))
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('website', fn (Builder $website) => Search::in($website, $search, [
+                Search::text('websites.name'),
+                Search::code('websites.subdomain'),
+                Search::code('websites.domain'),
+            ])))
             ->orderByDesc('is_enabled')
             ->orderBy('website_id')
             ->orderBy('id')

@@ -8,7 +8,9 @@ use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Domain\Inventory\Queries\StockAvailability;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -52,10 +54,15 @@ class AvailabilityController extends Controller
 
         $page = Product::query()
             ->with('variants:id,product_id,sku')
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('name', 'ilike', "%{$term}%")
-                ->orWhere('sku', 'ilike', "%{$term}%")
-                ->orWhereHas('variants', fn (Builder $variant) => $variant->where('sku', 'ilike', "%{$term}%"))))
+            ->tap(fn (Builder $query) => Search::in($query, $term, [
+                Search::product('products.id'),
+                Search::code('products.sku'),
+                // A variation's code finds its product.
+                Search::custom(whole: fn (AnyBuilder $any, string $typed) => $any->orWhereIn(
+                    'products.id',
+                    ProductVariant::query()->select('product_variants.product_id')->tap(fn (Builder $variants) => Search::in($variants, $typed, [Search::code('product_variants.sku')])),
+                )),
+            ]))
             ->when($filters['state'] === 'in_stock', fn (Builder $query) => $query->whereExists($this->availableStock(...)))
             ->when($filters['state'] === 'out_of_stock', fn (Builder $query) => $query->whereNotExists($this->availableStock(...)))
             ->orderBy('name')

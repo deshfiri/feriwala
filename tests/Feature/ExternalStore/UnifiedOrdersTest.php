@@ -209,6 +209,18 @@ describe('the list', function () {
             ->and($count(['search' => 'Ayesha']))->toBe(1);
     });
 
+    it('finds an order by its number without dashes, the customer\'s names in any order, or their mobile as typed', function () {
+        $order = unifiedOrdersWebsiteOrder($this->account, 'Ayesha Rahman');
+        unifiedOrdersWebsiteOrder($this->account, 'Rafi Ahmed');
+        $local = substr($order->customer['mobile'], 3);
+
+        $count = fn (string $search) => $this->actingAs($this->owner)->get(route('orders.index', ['search' => $search]))->viewData('page')['props']['orders']['total'];
+
+        expect($count(strtolower(str_replace('-', '', $order->reference))))->toBe(1)
+            ->and($count('rahman ayesha'))->toBe(1)
+            ->and($count(substr($local, 0, 5).'-'.substr($local, 5)))->toBe(1);
+    });
+
     it('ignores a sort column it does not know', function () {
         externalStoreRecordOrder($this->store);
 

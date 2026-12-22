@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Notifications\Support\SupportTicketActivity;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -154,6 +155,24 @@ it('narrows the partner\'s tickets by category, priority, date and unread, keepi
         ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 0)->where('filters.unread', true));
 
     expect($first->public_id)->not->toBe($second->public_id);
+});
+
+it('finds a ticket by its reference without dashes or its subject in any order, and staff find it by the partner\'s mobile', function () {
+    $first = supportTestOpen($this->owner, ['subject' => 'Parcel arrived late']);
+    $second = supportTestOpen($this->owner, ['subject' => 'Wallet question']);
+
+    foreach ([strtolower(str_replace('-', '', $first->reference)), 'late parcel'] as $search) {
+        $this->actingAs($this->owner)
+            ->get(route('support.index', ['search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 1)->where('tickets.data.0.id', $first->public_id));
+    }
+
+    DB::table('users')->where('id', $this->owner->id)->update(['mobile' => '+8801712345678']);
+    supportTestOpen(testBusinessAccount()->owner);
+
+    $this->actingAs(testPlatformStaff(PlatformRole::Admin))
+        ->get(route('admin.support.index', ['search' => '01712-345678']))
+        ->assertInertia(fn (Assert $page) => $page->has('tickets.data', 2)->where('tickets.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all() === collect([$first->public_id, $second->public_id])->sort()->values()->all()));
 });
 
 it('is reachable before the business is activated', function () {

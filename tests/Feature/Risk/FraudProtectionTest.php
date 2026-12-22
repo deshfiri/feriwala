@@ -864,6 +864,22 @@ describe('the admin page', function () {
         expect(RiskListEntry::query()->count())->toBe(0);
     });
 
+    it('finds a list entry by its reason\'s words in any order or a number in Bangla digits, and a website by its Partner\'s ID', function () {
+        $this->actingAs($this->staff)->post(route('admin.fraud-protection.entries.store'), ['kind' => 'mobile', 'effect' => 'block', 'value' => '01712345678', 'reason' => 'Refused three parcels in a row'])->assertSessionHasNoErrors();
+        $this->post(route('admin.fraud-protection.entries.store'), ['kind' => 'mobile', 'effect' => 'block', 'value' => '01898765432', 'reason' => 'Fake address'])->assertSessionHasNoErrors();
+
+        foreach (['parcels refused', '০১৭১২৩৪৫৬৭৮'] as $search) {
+            $this->get(route('admin.fraud-protection.index', ['tab' => 'lists', 'search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('entries.data', 1)->where('entries.data.0.label', '+8801712345678'));
+        }
+
+        Website::factory()->forAccount(websiteTestAccount())->active()->create();
+        DB::table('business_accounts')->where('id', $this->account->id)->update(['partner_number' => 'BNJ-P-1226-004321']);
+
+        $this->get(route('admin.fraud-protection.index', ['tab' => 'websites', 'search' => '004321']))
+            ->assertInertia(fn (Assert $page) => $page->has('websites.data', 1)->where('websites.data.0.id', $this->website->public_id));
+    });
+
     it('switches the SMS code for one website and leaves the others', function () {
         $other = Website::factory()->forAccount(websiteTestAccount())->active()->create();
 

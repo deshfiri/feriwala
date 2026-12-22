@@ -124,6 +124,11 @@ describe('the website availability screen', function () {
         $this->actingAs($viewer)
             ->get(route('admin.inventory.availability.index', ['search' => 'pj-l']))
             ->assertInertia(fn (Assert $page) => $page->has('products.data', 1)->where('products.data.0.sku', 'FW-PJ'));
+
+        // A variation's code without its dashes, in capitals.
+        $this->actingAs($viewer)
+            ->get(route('admin.inventory.availability.index', ['search' => 'FWPJL']))
+            ->assertInertia(fn (Assert $page) => $page->has('products.data', 1)->where('products.data.0.sku', 'FW-PJ'));
     });
 
     it('refuses a partner and staff without inventory', function () {

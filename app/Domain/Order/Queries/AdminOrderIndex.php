@@ -3,7 +3,6 @@
 namespace App\Domain\Order\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Billing\Enums\DeliveryArea;
 use App\Domain\Billing\Enums\GatewayOwnership;
 use App\Domain\Courier\Models\CourierProvider;
@@ -19,6 +18,7 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderPrint;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Website\Models\Website;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -298,20 +298,22 @@ class AdminOrderIndex
                     ? $query->whereIn('orders.id', $printed)
                     : $query->whereNotIn('orders.id', $printed);
             })
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('orders.reference', 'ilike', "%{$term}%")
-                ->orWhere('orders.storefront_order_reference', 'ilike', "%{$term}%")
-                // The partner, by anything they are known by (PartnerSearch).
-                ->orWhereIn('orders.business_account_id', app(PartnerSearch::class)->ids($term) ?? [])
-                ->orWhereIn('orders.website_id', Website::query()->select('id')->where('name', 'ilike', "%{$term}%"))
+            ->when($term !== null, fn (Builder $query) => Search::in($query, $term, [
+                Search::code('orders.reference'),
+                Search::code('orders.storefront_order_reference'),
+                // The partner, by anything they are known by, and the store by its name.
+                Search::partner('orders.business_account_id'),
+                Search::custom(word: fn ($any, string $word) => $any
+                    ->orWhereIn('orders.website_id', Website::query()->select('id')->where('name', 'ilike', Search::contains($word)))),
                 // The customer, by the name or number they gave.
-                ->orWhere('orders.customer->name', 'ilike', "%{$term}%")
-                ->orWhere('orders.customer->mobile', 'ilike', "%{$term}%")
-                ->orWhere('orders.customer->contact_name', 'ilike', "%{$term}%")
+                Search::text('orders.customer->name'),
+                Search::text('orders.customer->contact_name'),
+                Search::phone("orders.customer->>'mobile'"),
                 // The parcel, by the courier's tracking ID or consignment ID.
-                ->orWhereIn('orders.id', Shipment::query()->select('order_id')->where(fn (Builder $parcel) => $parcel
-                    ->where('tracking_number', 'ilike', "%{$term}%")
-                    ->orWhere('external_id', 'ilike', "%{$term}%")))));
+                Search::custom(word: fn ($any, string $word) => $any
+                    ->orWhereIn('orders.id', Shipment::query()->select('order_id')
+                        ->tap(fn (Builder $parcel) => Search::in($parcel, $word, [Search::code('shipments.tracking_number'), Search::code('shipments.external_id')])))),
+            ]));
     }
 
     /**

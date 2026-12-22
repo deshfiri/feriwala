@@ -138,6 +138,17 @@ describe('the wallet screen', function () {
                 ->where('filters.type', 'promotional_credit'));
     });
 
+    it('finds a movement by its reference without dashes, or the words of its description in any order', function () {
+        $topUp = statementCredit($this->wallet, '100.00', 'Bkash top-up for March');
+        statementCredit($this->wallet, '50.00', 'Card top-up');
+
+        foreach ([strtolower(str_replace('-', '', $topUp->reference)), 'march bkash'] as $search) {
+            $this->actingAs($this->owner)
+                ->get(route('wallet.show', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('transactions.data', 1)->where('transactions.data.0.description', 'Bkash top-up for March'));
+        }
+    });
+
     it('drops a filter it does not recognise instead of failing', function () {
         // A mistyped query string should show an unfiltered statement, not a
         // 500 and not an empty one.

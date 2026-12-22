@@ -23,6 +23,7 @@ use App\Domain\Wallet\WalletPaymentMethod;
 use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -384,21 +385,39 @@ class RefundBook
      */
     protected function matching(array $filters): Builder
     {
-        $like = $filters['search'] === null ? null : '%'.addcslashes($filters['search'], '%_\\').'%';
-        // The short code a notice shows is the end of the request's own id.
-        $tail = $filters['search'] === null ? null : '%'.addcslashes((string) preg_replace('/^[A-Z]{3}-/i', '', $filters['search']), '%_\\');
-        $orderType = (new Order)->getMorphClass();
-
         return RefundRequest::query()
             ->when($filters['status'] === self::TO_SEND, fn (Builder $query) => $this->toSend($query))
             ->when($filters['status'] !== null && $filters['status'] !== self::TO_SEND, fn (Builder $query) => $query->where('status', $filters['status']))
-            ->when($like !== null, fn (Builder $query) => $query->where(fn (Builder $any) => $any
-                ->where('public_id', 'ilike', $tail)
-                ->orWhere('gateway_refund_reference', 'ilike', $like)
-                ->orWhereHas('payment', fn (Builder $payment) => $payment->where('reference', 'ilike', $like)
-                    ->orWhere(fn (Builder $change) => $change->where('payable_type', $orderType)
-                        ->whereIn('payable_id', Order::query()->where('reference', 'ilike', $like)->select('id'))))
-                ->orWhereIn('payment_id', Order::query()->where('reference', 'ilike', $like)->whereNotNull('payment_id')->select('payment_id'))
-                ->orWhereHas('businessAccount', fn (Builder $account) => $account->where('name', 'ilike', $like))));
+            ->when($filters['search'] !== null, fn (Builder $query) => Search::in($query, $filters['search'], [
+                // The short code a notice shows (`RFD-1A2B3C4D`) is the end of the request's own id.
+                Search::custom(whole: function ($any, string $typed): void {
+                    $tail = Search::compact((string) preg_replace('/^[A-Z]{3}[\s\-]+/i', '', $typed));
+
+                    if (strlen($tail) >= 4) {
+                        $any->orWhere('refund_requests.public_id', 'ilike', '%'.$tail);
+                    }
+                }),
+                Search::code('refund_requests.gateway_refund_reference'),
+                Search::custom(word: fn ($any, string $word) => $any->orWhereIn('refund_requests.payment_id', $this->paymentsReferenced($word))),
+                Search::partner('refund_requests.business_account_id'),
+            ]));
+    }
+
+    /**
+     * The payments a typed word points at: by their own reference, or by the
+     * reference of the order they were for or that was paid by them.
+     *
+     * @return Builder<Payment>
+     */
+    protected function paymentsReferenced(string $word): Builder
+    {
+        $orders = fn (): Builder => Order::query()->tap(fn (Builder $order) => Search::in($order, $word, [Search::code('orders.reference')]));
+
+        return Payment::query()->select('payments.id')->where(fn (Builder $payment) => $payment
+            ->tap(fn (Builder $own) => Search::in($own, $word, [Search::code('payments.reference')]))
+            ->orWhere(fn (Builder $change) => $change
+                ->where('payments.payable_type', (new Order)->getMorphClass())
+                ->whereIn('payments.payable_id', $orders()->select('orders.id')))
+            ->orWhereIn('payments.id', $orders()->whereNotNull('orders.payment_id')->select('orders.payment_id')));
     }
 }

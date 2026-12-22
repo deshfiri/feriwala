@@ -112,6 +112,13 @@ describe('narrowing the log', function () {
                 ->has('entries.data', 1)
                 ->where('entries.data.0.action', 'wallet.adjusted'));
 
+        // Words in any order, each found somewhere: the reason and the action.
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity-log.index', ['search' => 'credit wallet']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('entries.data', 1)
+                ->where('entries.data.0.action', 'wallet.adjusted'));
+
         // A malformed area is ignored rather than reaching a query.
         $this->actingAs($this->admin)
             ->get(route('admin.activity-log.index', ['module' => "x'; drop"]))

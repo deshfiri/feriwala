@@ -73,6 +73,7 @@ it('finds areas by name, old spelling, district, zone, check and status', functi
     'an old spelling' => [['search' => 'sabhar'], ['Savar']],
     'a district\'s name' => [['search' => 'Gazip'], ['Tongi']],
     'a wildcard is only a character' => [['search' => '%'], []],
+    'an area and its district, Bangla and English, in any order' => [['search' => 'ঢাকা savar'], ['Savar']],
     'a zone' => [['zone' => 'inside_dhaka'], ['Dhanmondi', 'Joydebpur']],
     'a zone of its own' => [['zone' => 'sub_dhaka'], ['Savar']],
     'a district' => [['district' => 'gazipur'], ['Tongi']],

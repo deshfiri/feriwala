@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Rules\DecimalAmountRule;
+use App\Support\Search\Search;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -65,8 +66,7 @@ class SmsController extends Controller
         abort_unless(SmsSettingsPolicy::canView($actor), 403);
 
         $status = SmsStatus::tryFrom($request->string('status')->toString())?->value;
-        // Searched by the digits of the number, however it is typed.
-        $number = (string) preg_replace('/\D+/', '', $request->string('search')->toString());
+        $search = $request->string('search')->toString();
 
         return Inertia::render('admin/sms', [
             'settings' => [
@@ -86,7 +86,8 @@ class SmsController extends Controller
              */
             'messages' => SmsMessageRecord::query()
                 ->when($status !== null, fn ($query) => $query->where('status', $status))
-                ->when($number !== '', fn ($query) => $query->where('recipient', 'like', '%'.$number.'%'))
+                // Searched by the number it went to, however it is typed.
+                ->tap(fn ($query) => Search::in($query, $search, [Search::phone('sms_messages.recipient')]))
                 ->orderByDesc('id')
                 ->paginate(self::MESSAGES_PER_PAGE)
                 ->withQueryString()
