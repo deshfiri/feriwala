@@ -2,9 +2,9 @@
     /*
      * Under maintenance, drawn as Banij's error page is (owner, 2026-12-22): on
      * the page itself, with no logo and no box. In place of the error's number,
-     * two gears turning and a bar moving under them, so it reads at a glance
-     * that Banij is being updated; still for those who ask for less motion.
-     * The message in English and Bangla.
+     * two gears turning, so it reads at a glance that Banij is being updated
+     * (no progress bar: owner, the same day); still for those who ask for less
+     * motion. The message in English, then in Bangla, in the same shape.
      *
      * Always light, whatever theme the visitor chose: nothing of the app is
      * running to read it from. It needs nothing that may be down and loads
@@ -34,17 +34,17 @@
             flex-direction: column;
             align-items: center;
             width: 100%;
-            max-width: 28rem;
+            max-width: 26rem;
             padding-bottom: 4rem;
             text-align: center;
         }
 
-        /* Two gears turning against each other: work in progress. */
+        /* Two gears turning against each other: Banij is being updated. */
         .gears {
             position: relative;
-            width: 6.5rem;
-            height: 4.75rem;
-            margin-bottom: 1.25rem;
+            width: 7.5rem;
+            height: 5.5rem;
+            margin-bottom: 1.75rem;
             color: var(--brand);
         }
 
@@ -60,74 +60,38 @@
         .gear-large {
             top: 0;
             left: 0;
-            width: 4rem;
-            height: 4rem;
+            width: 4.75rem;
+            height: 4.75rem;
         }
 
         .gear-small {
             right: 0;
             bottom: 0;
-            width: 2.75rem;
-            height: 2.75rem;
+            width: 3.125rem;
+            height: 3.125rem;
             opacity: 0.7;
         }
 
-        h1 {
+        /* English, then Bangla, each its title and a line, the same size. */
+        .message h1,
+        .message h2 {
+            margin: 0;
             font-size: 1.25rem;
+            font-weight: 600;
             line-height: 1.3;
         }
 
-        .lead {
-            margin: 0.5rem 0 0;
-            max-width: 24rem;
+        .message p {
+            margin: 0.5rem auto 0;
+            max-width: 23rem;
             text-wrap: pretty;
         }
 
-        /* A bar that keeps moving: the update is under way. */
-        .progress {
+        .message + .message {
             width: 100%;
-            max-width: 15rem;
             margin-top: 1.5rem;
-        }
-
-        .track {
-            position: relative;
-            height: 0.375rem;
-            overflow: hidden;
-            border-radius: 9999px;
-            background: var(--muted);
-        }
-
-        .track::before {
-            content: '';
-            position: absolute;
-            inset: 0 auto 0 0;
-            width: 40%;
-            border-radius: inherit;
-            background: var(--brand);
-        }
-
-        .progress p {
-            margin: 0.5rem 0 0;
-            color: var(--muted-foreground);
-            font-size: 0.8125rem;
-            font-weight: 500;
-        }
-
-        .bn {
-            margin-top: 1.75rem;
-        }
-
-        .bn h2 {
-            margin: 0;
-            font-size: 1.0625rem;
-            font-weight: 600;
-        }
-
-        .bn p {
-            margin: 0.375rem auto 0;
-            max-width: 24rem;
-            text-wrap: pretty;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
         }
 
         @media (prefers-reduced-motion: no-preference) {
@@ -139,23 +103,9 @@
                 animation: turn 4s linear infinite reverse;
             }
 
-            .track::before {
-                animation: slide 1.6s ease-in-out infinite;
-            }
-
             @keyframes turn {
                 to {
                     transform: rotate(360deg);
-                }
-            }
-
-            @keyframes slide {
-                0% {
-                    transform: translateX(-100%);
-                }
-
-                100% {
-                    transform: translateX(250%);
                 }
             }
         }
@@ -169,15 +119,12 @@
             <svg class="gear-small" viewBox="0 0 24 24">{!! $gear !!}</svg>
         </div>
 
-        <h1 id="maintenance-title">We'll be right back</h1>
-        <p class="lead muted">{{ $brand }} is being updated. Your data is safe, and everything will be back shortly.</p>
-
-        <div class="progress" role="status">
-            <div class="track" aria-hidden="true"></div>
-            <p>Updating · <span lang="bn">আপডেট হচ্ছে</span></p>
+        <div class="message">
+            <h1 id="maintenance-title">We'll be right back</h1>
+            <p class="muted">{{ $brand }} is being updated. Your data is safe, and everything will be back shortly.</p>
         </div>
 
-        <div class="bn" lang="bn">
+        <div class="message" lang="bn">
             <h2>আমরা শিগগিরই ফিরে আসছি</h2>
             <p class="muted">{{ $brand }} আপডেট করা হচ্ছে। আপনার তথ্য নিরাপদ, কিছুক্ষণের মধ্যেই সব আবার চালু হবে।</p>
         </div>
