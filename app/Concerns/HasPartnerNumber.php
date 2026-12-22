@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * Gives a partner account its identity number the moment it is created: its
- * business ID, `BNJ-P-MMYY-000001` (D101), once the IDs partners had before have
+ * business ID, `BNJ-P-MMYY-000001` (D102), once the IDs partners had before have
  * been replaced, and until then one of those.
  *
  * Soft-deleted rows are checked too: a number that belonged to a closed account

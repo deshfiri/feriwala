@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Replaces every partner's and vendor's ID with a business ID (D101).
+ * Replaces every partner's and vendor's ID with a business ID (D102).
  *
  * Each kind is numbered on its own, oldest registration first, from 000001; the
  * MMYY is the month the account registered, never the day of the replacement.
@@ -185,7 +185,7 @@ class ReplaceBusinessIds
                     'from_old_format' => $planned['old'],
                     'next_serial' => $planned['next_serial'],
                 ], $plan['kinds']),
-                reason: 'Business IDs BNJ-P / BNJ-V replace the earlier partner and vendor IDs (D101, Project Owner 2026-12-22).',
+                reason: 'Business IDs BNJ-P / BNJ-V replace the earlier partner and vendor IDs (D102, Project Owner 2026-12-22).',
                 module: 'account',
                 isSensitive: true,
             ));

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * D101: every partner and vendor is known by one business ID,
+ * D102: every partner and vendor is known by one business ID,
  * BNJ-P-MMYY-000001 / BNJ-V-MMYY-000001, numbered by registration.
  */
 

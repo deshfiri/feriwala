@@ -149,7 +149,7 @@ class Supplier extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * A vendor's reference is its business ID, `BNJ-V-MMYY-000001` (D101), the
+     * A vendor's reference is its business ID, `BNJ-V-MMYY-000001` (D102), the
      * counterpart of a partner's `BNJ-P-…`. Until the IDs vendors had before
      * are replaced it is one of those, `BJV` and eight digits
      * ({@see VendorNumber}).

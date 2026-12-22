@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Business IDs (D101): replace every partner's and vendor's earlier ID with
+ * Business IDs (D102): replace every partner's and vendor's earlier ID with
  * `BNJ-P-MMYY-000001` / `BNJ-V-MMYY-000001`.
  *
  * - no option: a dry run. Says what would change and what stops it, writes the

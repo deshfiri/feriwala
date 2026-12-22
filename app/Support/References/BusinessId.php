@@ -6,7 +6,7 @@ use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
 /**
- * The one business ID a partner or a vendor is known by (D101):
+ * The one business ID a partner or a vendor is known by (D102):
  * `BNJ-P-1226-000001` for a partner, `BNJ-V-1226-000001` for a vendor.
  *
  * `BNJ`, a letter for which it is, the month and year the account registered

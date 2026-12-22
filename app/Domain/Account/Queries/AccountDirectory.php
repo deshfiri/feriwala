@@ -168,7 +168,7 @@ class AccountDirectory
 
     /**
      * Search across the identifiers a staff member actually has to hand: the
-     * Partner ID (or the one it replaced, D101), the account's public id, its
+     * Partner ID (or the one it replaced, D102), the account's public id, its
      * name, and the owner's name, email or mobile.
      *
      * @param  Builder<BusinessAccount>  $query

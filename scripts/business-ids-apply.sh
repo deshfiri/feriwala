@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replaces every partner's and vendor's ID with a business ID (D101), on the
+# Replaces every partner's and vendor's ID with a business ID (D102), on the
 # server, run by the business-ids-apply workflow.
 #
 # A database backup first, kept with the deploy backups; the maintenance page

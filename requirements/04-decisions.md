@@ -3483,7 +3483,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **Kept for 30 days** after the shopper was last there, then deleted, whatever came of it. Who they are is not written in the API request log.
 - **A partner can switch it off for a shop.** Nothing more is kept then, and the line under the phone box goes.
 
-## D101 — One business ID for every partner and vendor (2026-12-22) — **replaces the BJ and BJV numbers**
+## D102 — One business ID for every partner and vendor (2026-12-22) — **replaces the BJ and BJV numbers**
 
 **Instructed by the Project Owner on 2026-12-22:** replace the existing Partner and Vendor IDs with one standardised business ID across the whole of Banij.
 
