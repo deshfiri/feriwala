@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\ProductBulkController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ProductTrashController;
+use App\Http\Controllers\Admin\SearchWordController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -112,3 +113,11 @@ Route::get('catalog/products/trash/{product}/force-delete', [ProductTrashControl
     ->name('catalog.products.trash.force-delete.impact');
 Route::delete('catalog/products/trash/{product}/force-delete', [ProductTrashController::class, 'forceDestroy'])
     ->name('catalog.products.trash.force-delete');
+
+/*
+ * Words that mean the same to the product search (D98).
+ */
+Route::get('catalog/search-words', [SearchWordController::class, 'index'])->name('catalog.search-words.index');
+Route::post('catalog/search-words', [SearchWordController::class, 'store'])->name('catalog.search-words.store');
+Route::patch('catalog/search-words/{group}', [SearchWordController::class, 'update'])->name('catalog.search-words.update');
+Route::delete('catalog/search-words/{group}', [SearchWordController::class, 'destroy'])->name('catalog.search-words.destroy');

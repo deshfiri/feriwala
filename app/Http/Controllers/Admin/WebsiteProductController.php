@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
 use App\Domain\Catalog\PurchasedProducts;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Http\Controllers\Erp\WebsiteProductController as PartnerWebsiteProductController;
 use Illuminate\Http\JsonResponse;
@@ -36,7 +37,7 @@ class WebsiteProductController extends PartnerWebsiteProductController
 
     /**
      * The products the partner could choose, for the panel: those not on this
-     * storefront yet first, then by name, narrowed by name or BPC.
+     * storefront yet first, then by name, narrowed as the catalogue's search is.
      *
      * `added` names what the panel has added since it opened. Those keep the
      * place they had, or every one added would move the list up and the next
@@ -60,19 +61,21 @@ class WebsiteProductController extends PartnerWebsiteProductController
         // What the partner may sell: eligible in the channel, and — unless the
         // account sells straight from the catalogue — bought. The same two
         // questions the add step asks, so every product here can be added.
-        $products = app(PurchasedProducts::class)->onlySellable(
+        $sellable = app(PurchasedProducts::class)->onlySellable(
             $this->eligibility->query($record->businessAccount, SalesChannel::Dropshipping),
             $record->businessAccount,
-        )
-            ->when($term !== '', fn ($query) => $query->where(fn ($match) => $match
-                ->whereLike('name', '%'.addcslashes($term, '%_\\').'%')
-                ->orWhereLike('sku', '%'.addcslashes($term, '%_\\').'%')))
-            ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
-            ->orderByRaw(
+        );
+
+        // Those not on the website yet first, then the best match.
+        $products = app(ProductSearch::class)->apply(
+            $sellable->orderByRaw(
                 'exists (select 1 from website_products where website_products.product_id = products.id and website_products.website_id = ?)'
                     .($added === [] ? '' : ' and products.public_id not in ('.implode(', ', array_fill(0, count($added), '?')).')'),
                 [$record->id, ...$added],
-            )
+            ),
+            $term,
+        )
+            ->with(['media' => fn ($query) => $query->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')])
             ->orderBy('name')
             ->orderBy('id')
             ->offset(($page - 1) * self::PER_PAGE)

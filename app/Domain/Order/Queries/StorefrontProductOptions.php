@@ -5,6 +5,7 @@ namespace App\Domain\Order\Queries;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Website\Models\Website;
@@ -19,7 +20,10 @@ use Illuminate\Support\Collection;
  */
 class StorefrontProductOptions
 {
-    public function __construct(protected ProductMediaStore $images) {}
+    public function __construct(
+        protected ProductMediaStore $images,
+        protected ProductSearch $search,
+    ) {}
 
     /**
      * Up to 40 published products matching `$search` by name or SKU.
@@ -29,20 +33,17 @@ class StorefrontProductOptions
     public function search(Website $website, string $search): array
     {
         $search = trim($search);
-        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
 
         $selections = WebsiteProduct::query()
             ->where('website_id', $website->id)
             ->published()
-            ->whereHas('product', fn ($query) => $query->when(
-                $search !== '',
-                fn ($products) => $products->where(fn ($match) => $match->where('name', 'ilike', $like)->orWhere('sku', 'ilike', $like)),
-            ))
+            ->whereHas('product')
+            ->when($search !== '', fn ($query) => $this->search->apply($query, $search, 'website_products.product_id'))
             ->with([
                 'product.variants' => fn ($variants) => $variants->where('is_active', true)->with('values'),
                 'product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position'),
             ])
-            ->latest('id')
+            ->orderByDesc('website_products.id')
             ->limit(40)
             ->get();
 

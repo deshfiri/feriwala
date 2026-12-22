@@ -7,6 +7,7 @@ use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Package\Models\Package;
 use App\Domain\Website\Data\WebsitePricingTerms;
 use App\Domain\Website\Models\Website;
@@ -44,6 +45,7 @@ class WebsiteCatalogue
         protected ProductMediaStore $media,
         protected WebsiteCategories $categories,
         protected CatalogImageStore $images,
+        protected ProductSearch $search,
     ) {}
 
     /**
@@ -71,10 +73,7 @@ class WebsiteCatalogue
             ->when($status !== null && $status !== '', fn (Builder $query) => $query->where('status', $status))
             ->when($category !== null && $category !== '', fn (Builder $query) => $query
                 ->whereHas('product.category', fn (Builder $inner) => $inner->where('public_id', $category)))
-            ->when($search !== '', fn (Builder $query) => $query
-                ->whereHas('product', fn (Builder $inner) => $inner
-                    ->where('name', 'ilike', '%'.$search.'%')
-                    ->orWhere('sku', 'ilike', '%'.$search.'%')))
+            ->when($search !== '', fn (Builder $query) => $this->search->apply($query, $search, 'website_products.product_id'))
             ->orderBy('display_order')
             ->orderByDesc('id')
             ->paginate($perPage)

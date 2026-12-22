@@ -9,6 +9,7 @@ use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\Inventory\Enums\PartnerStockMovementType;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
@@ -78,15 +79,11 @@ class MyProductsOverview
     {
         $stockSum = self::STOCK[$stock ?? ''] ?? null;
 
-        $pattern = '%'.addcslashes($search, '%_\\').'%';
-
         /** @var LengthAwarePaginator<int, PartnerStockItem> $page */
         $page = PartnerStockItem::query()
             ->where('partner_stock_items.business_account_id', $account->id)
             ->join('products', 'products.id', '=', 'partner_stock_items.product_id')
-            ->when($search !== '', fn ($query) => $query->where(
-                fn ($inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern),
-            ))
+            ->when($search !== '', fn ($query) => app(ProductSearch::class)->apply($query, $search, 'partner_stock_items.product_id', bestFirst: false))
             ->groupBy('partner_stock_items.product_id')
             // Only what the Partner still has here (owner, 2026-12-18): once every
             // unit is sold, sent to them or gone, the product leaves the list.

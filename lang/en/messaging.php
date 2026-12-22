@@ -65,6 +65,7 @@ return [
                 'order_update' => 'Order update',
                 'customer_code' => 'Customer code',
                 'password_reset' => 'Password reset',
+                'unfinished_order' => 'Unfinished order',
                 'other' => 'SMS',
             ],
         ],
@@ -106,6 +107,10 @@ return [
             'subject' => 'Your order :order was cancelled',
             'body' => 'Your order :order has been cancelled. If you paid for it, your refund is on its way.',
             'sms' => ':shop: your order :order was cancelled.',
+        ],
+        'unfinished_order' => [
+            'sms' => ':shop: your cart is waiting. Finish your order: :url',
+            'whatsapp' => 'Hello :name, this is :shop. You left some items in your cart. You can finish your order here: :url',
         ],
         'payment_link' => [
             'subject' => 'Pay for your order :order',

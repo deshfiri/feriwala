@@ -4,6 +4,7 @@ namespace App\Domain\ContentLibrary\Queries;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Catalog\Search\ProductSearch;
 use App\Domain\ContentLibrary\ContentPresenter;
 use App\Domain\ContentLibrary\Enums\ContentGroup;
 use App\Domain\ContentLibrary\Enums\ContentStatus;
@@ -264,8 +265,7 @@ class AdminContentLibrary
     protected function search(Builder $query, string $search): void
     {
         if ($search !== '') {
-            $pattern = '%'.addcslashes($search, '%_\\').'%';
-            $query->where(fn (Builder $inner) => $inner->where('products.name', 'ilike', $pattern)->orWhere('products.sku', 'ilike', $pattern));
+            app(ProductSearch::class)->apply($query, $search, bestFirst: false);
         }
     }
 

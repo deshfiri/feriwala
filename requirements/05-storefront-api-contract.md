@@ -415,21 +415,30 @@ GET  /products   ?q= &sort= &price_min= &price_max= &category= &brand= &attribut
 GET  /products/facets                same filters, no cursor
 ```
 
-| Parameter                    | Meaning                                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `q`                          | up to 100 characters; matches name, BPC or an active variation's BPC, case-insensitively, literally     |
-| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`; omitted means id order         |
-| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included         |
-| `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works |
-| `brand`                      | brand slug or id                                                                                        |
-| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                               |
-| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                                   |
-| `featured`                   | `true`/`false` — the website's featured flag                                                            |
-| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                          |
-| `status`                     | `published` only; it is the only status this surface ever shows                                         |
+| Parameter                    | Meaning                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `q`                          | up to 100 characters; the words are looked for as described below (D98)                                                                          |
+| `sort`                       | `featured`, `newest`, `price_asc`, `price_desc`, `name`, `best_selling`, `relevance`; omitted means id order, or `relevance` when there is a `q` |
+| `price_min` / `price_max`    | flat Taka (`"2500"` or `"2500.00"`), on the price a customer is charged now, promotion included                                                  |
+| `category`                   | a Banij category and its subcategories (slug or id); a slug from an older shop-made category also works                                          |
+| `brand`                      | brand slug or id                                                                                                                                 |
+| `attributes[<slug>]=<value>` | up to five; a product matches when an active variation carries each value                                                                        |
+| `in_stock`                   | `true`/`false` — the same figure the product's own availability shows                                                                            |
+| `featured`                   | `true`/`false` — the website's featured flag                                                                                                     |
+| `flash_deal`                 | `true`/`false` — a promotion in force now that has an end time                                                                                   |
+| `status`                     | `published` only; it is the only status this surface ever shows                                                                                  |
 
 Every sort ends on a stable tie-breaker, so cursor pages never repeat or skip a product. An unknown
 sort or status, a malformed amount, or `price_min` above `price_max` is `422 validation_failed`.
+
+**What `q` finds (D98, 2026-12-22).** Each word is looked for in the product's name, BPC, active
+variations' BPCs and values, brand, category and keywords, in any order and any case: the word itself or
+its start, a word staff keep as meaning the same (`juta`, `জুতা` and `shoe`), a part of a longer word, and,
+when there is none of those, one that sounds alike or is a letter or two away. The products with the most
+of the words are the answer, as long as that is more than half of them. The website's own promotion title is
+still matched as written. With no `sort` the best matches come first (`relevance`); a cursor given before
+this goes on in the order it began in, and `relevance` without a `q` is id order. Nothing in the answer's
+shape changed.
 
 `best_selling` ranks by the last 30 days of sales on the calling website: paid online orders and
 cash-on-delivery orders the customer confirmed, placed in the window and not since cancelled,
@@ -638,6 +647,39 @@ carries `coupon` (`{code, discount}`, or null) and the same amount in `discount`
 `used_up`, `customer_limit`, `minimum_order` (with `details.minimum`), `no_matching_items` or
 `too_large`. More reasons may be added. `GET /site` says in `checkout.coupons` whether to show a coupon
 box at all; it never lists the codes.
+
+### 6.0.2 What a shopper typed and has not sent (additive, D99)
+
+```
+POST /checkout/unfinished          scope: orders:write   no Idempotency-Key
+```
+
+```json
+{
+    "reference": "9f2c…",
+    "customer": { "mobile": "01712345678", "name": "Karim", "email": null },
+    "delivery": { "area_id": "area:…", "line1": "House 12, Road 5" },
+    "items": [{ "sku": "BPC-1", "quantity": 2 }],
+    "resume_url": "https://shop.example.com/c/Ab12Cd34Ef",
+    "locale": "bn"
+}
+```
+
+Only while `site.checkout.unfinished_orders` is `true`, and only where the checkout says, beside the
+mobile number, that the shop may contact the shopper about the order. A storefront sends it as the
+shopper types, once there is a mobile number; everything but `reference`, `customer.mobile` and `items`
+may be missing. `reference` is the storefront's own opaque name for the basket (16 to 64 letters,
+digits, `-` or `_`): the same one again fills in the same unfinished order. `resume_url` opens that
+basket again on the shopper's own device, at this website's address; it must show no personal details,
+because it may be passed on.
+
+`202 {"data": {"kept": true}}`, or `200 {"data": {"kept": false}}` when the shop keeps none or this one
+was ordered already. `422` with `invalid_mobile_number`, `url_not_this_website` or `validation_failed`,
+or a quote's own refusal when the goods are not on sale. It spends the `tracking` budget, so it never
+holds up an order, and a storefront never shows the shopper an error from it.
+
+It is not an order: no price is promised and nothing is reserved. An order from the same number
+finishes it. What is kept is deleted 30 days after the shopper was last there.
 
 ### 6.1 Submit an order
 
