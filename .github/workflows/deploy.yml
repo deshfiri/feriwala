@@ -27,6 +27,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Reach the server
+        # Many of GitHub's machines on Amazon cannot reach the server (2026-12-22:
+        # 17 of 21 failed, 3 of 97 on Azure). Found out in 20 seconds, before
+        # anything is sent, so a failed run is plainly one that changed nothing.
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if ! ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+              -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" true; then
+            # GitHub's own address, for the server-reach report; never the server's.
+            echo "This machine: $(curl -s --max-time 5 https://api.ipify.org || echo unknown)"
+            echo "::error::Not deployed: this GitHub machine could not reach the server. Nothing was changed on the server. Run the deploy again; another machine usually gets through."
+            exit 1
+          fi
+
       - name: Deploy to the server
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
@@ -45,7 +68,7 @@ jobs:
           # Only the server whose key was saved is trusted.
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" \
-            -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "f=\$(mktemp) && cat > \"\$f\" && DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH") bash \"\$f\"; rc=\$?; rm -f \"\$f\"; exit \$rc" \
             < scripts/deploy.sh
