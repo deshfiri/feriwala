@@ -52,6 +52,7 @@ return [
     'wallets_short' => 'ওয়ালেট',
     'withdrawals' => 'উইথড্র',
     'dashboard' => 'ড্যাশবোর্ড',
+    'account_setup' => 'অ্যাকাউন্ট সেটআপ',
     'verification' => 'যাচাইকরণ',
     'subscription' => 'সাবস্ক্রিপশন',
     'wallet' => 'ওয়ালেট',

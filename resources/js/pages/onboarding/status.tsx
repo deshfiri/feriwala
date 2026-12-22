@@ -57,6 +57,14 @@ export default function OnboardingStatus({
                     </Notice>
                 )}
 
+                {/* Banij chose the package, or waived its payment (D103): why
+                    those steps were not asked of the partner. */}
+                {progress.package && (
+                    <Notice tone="info" title={progress.package.heading}>
+                        <p>{progress.package.body}</p>
+                    </Notice>
+                )}
+
                 {/* Submitted and waiting on Banij (D39): what happens next, and the invoice. */}
                 {progress.pending && (
                     <Notice

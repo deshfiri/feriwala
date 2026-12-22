@@ -198,7 +198,9 @@ describe('who the gate must never touch', function () {
          */
         $account = testAccountWithStaffLimit(0);
 
-        foreach (['onboarding.status', 'packages.index', 'subscription.show', 'profile.edit', 'kyc.history'] as $name) {
+        // The status page is not among them: an activated account goes from it
+        // to its Dashboard (D103).
+        foreach (['packages.index', 'subscription.show', 'profile.edit', 'kyc.history'] as $name) {
             $this->actingAs($account->owner)
                 ->get(route($name))
                 ->assertOk();

@@ -9,6 +9,7 @@ use App\Http\Middleware\DefaultReasonUnlessSecurity;
 use App\Http\Middleware\EnsureAccountIsEntitled;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
+use App\Http\Middleware\EnsureOnboardingStepIsOpen;
 use App\Http\Middleware\EnsurePlatformStaff;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
@@ -140,6 +141,10 @@ return Application::configure(basePath: dirname(__DIR__))
             // The commercial gate, applied to business ERP routes only.
             // Administration is identity plus permission and never uses it.
             'business.activated' => EnsureBusinessAccountIsActivated::class,
+
+            // Each onboarding step shut until the ones before it are done:
+            // `onboarding.step:kyc` (D103). Web and mobile alike.
+            'onboarding.step' => EnsureOnboardingStepIsOpen::class,
 
             /*
              * The entitlement gate: `entitled:staff_limit` (§8.1).

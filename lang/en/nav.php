@@ -63,6 +63,7 @@ return [
     'wallets_short' => 'Wallets',
     'withdrawals' => 'Withdrawals',
     'dashboard' => 'Dashboard',
+    'account_setup' => 'Account setup',
     'verification' => 'Verification',
     'subscription' => 'Subscription',
     'wallet' => 'Wallet',

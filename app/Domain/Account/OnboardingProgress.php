@@ -2,6 +2,7 @@
 
 namespace App\Domain\Account;
 
+use App\Domain\Account\Data\OnboardingFacts;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Enums\OnboardingStep;
 use App\Domain\Account\Models\BusinessAccount;
@@ -19,7 +20,7 @@ use App\Domain\Kyc\Models\KycSubmission;
 class OnboardingProgress
 {
     public function __construct(
-        protected ActivationRequirements $requirements,
+        protected OnboardingState $state,
     ) {}
 
     /**
@@ -28,18 +29,22 @@ class OnboardingProgress
     public function for(BusinessAccount $account): array
     {
         $status = $account->status;
-        $current = OnboardingStep::forAccount($account, $this->requirements);
+        $facts = $this->state->facts($account);
+        $current = $facts->currentStep();
 
         return [
             'is_complete' => $account->isActivated(),
             'current_step' => $current->value,
-            'steps' => $this->steps($account, $current),
-            'action' => $this->requiredAction($account, $current),
+            'steps' => $this->steps($account, $facts, $current),
+            'action' => $this->requiredAction($account, $facts, $current),
             'blocked_reason' => $this->blockedReason($account),
             'feedback' => $this->latestFeedback($account),
             // Submitted and waiting on Banij (D39): what the partner is told, and
             // where their invoice is while they wait.
-            'pending' => $this->pending($account, $current),
+            'pending' => $this->pending($account, $facts, $current),
+            // The package, and how it is paid for, when Banij decided either
+            // (D103): shown so the partner knows why they were not asked.
+            'package' => $this->package($facts),
             'status' => [
                 'value' => $status->value,
                 'label' => $status->label(),
@@ -53,7 +58,7 @@ class OnboardingProgress
      *
      * @return array<int, array<string, mixed>>
      */
-    protected function steps(BusinessAccount $account, OnboardingStep $current): array
+    protected function steps(BusinessAccount $account, OnboardingFacts $facts, OnboardingStep $current): array
     {
         $steps = [];
 
@@ -62,7 +67,7 @@ class OnboardingProgress
                 'key' => $step->value,
                 'label' => $step->label(),
                 'position' => $step->position(),
-                'state' => $this->stateOf($account, $step, $current),
+                'state' => $this->stateOf($account, $facts, $step, $current),
             ];
         }
 
@@ -72,25 +77,26 @@ class OnboardingProgress
     /**
      * done | current | blocked | upcoming
      *
+     * Each step by its own record, not by where it sits: a step Banij finished
+     * ahead of the partner is done even while an earlier one is still open,
+     * and a correction reopens only the part sent back. An upcoming step is
+     * locked until the ones before it are done.
+     *
      * A blocked step is shown in place rather than as an error banner, so the
      * user can see it is their KYC that needs attention and not wonder which
      * part of the process went wrong.
      */
-    protected function stateOf(BusinessAccount $account, OnboardingStep $step, OnboardingStep $current): string
+    protected function stateOf(BusinessAccount $account, OnboardingFacts $facts, OnboardingStep $step, OnboardingStep $current): string
     {
         if ($account->isActivated()) {
             return 'done';
         }
 
-        if ($step->position() < $current->position()) {
-            return 'done';
+        if ($step === $current) {
+            return $this->isBlocked($account) ? 'blocked' : 'current';
         }
 
-        if ($step !== $current) {
-            return 'upcoming';
-        }
-
-        return $this->isBlocked($account) ? 'blocked' : 'current';
+        return $facts->isDone($step) ? 'done' : 'upcoming';
     }
 
     protected function isBlocked(BusinessAccount $account): bool
@@ -119,26 +125,29 @@ class OnboardingProgress
      *
      * @return array{label: string, url: string}|null
      */
-    protected function requiredAction(BusinessAccount $account, OnboardingStep $current): ?array
+    protected function requiredAction(BusinessAccount $account, OnboardingFacts $facts, OnboardingStep $current): ?array
     {
+        if (! $account->status->isOnboarding()) {
+            return null;
+        }
+
         [$label, $route] = match ($current) {
-            OnboardingStep::Registration, OnboardingStep::Verification => match ($account->status) {
-                AccountStatus::EmailVerificationPending => ['verify_email', 'verification.notice'],
-                default => ['verify_mobile', 'verification.mobile'],
-            },
+            OnboardingStep::Registration, OnboardingStep::Verification => $facts->emailVerified
+                ? ['verify_mobile', 'verification.mobile']
+                : ['verify_email', 'verification.notice'],
 
             OnboardingStep::Package => ['choose_package', 'packages.index'],
 
-            OnboardingStep::Payment => $account->status === AccountStatus::PaymentPending
+            // Only a package awaiting payment can be paid for. A package Banij
+            // granted without saying how it is paid for waits on Banij.
+            OnboardingStep::Payment => $facts->hasPendingSubscription
                 ? ['pay', 'checkout.show']
                 : [null, null],
 
             // Nothing to do while the documents are with the reviewers.
-            OnboardingStep::Kyc => match ($account->status) {
-                AccountStatus::KycPending => ['submit_kyc', 'kyc.create'],
-                AccountStatus::KycResubmissionRequired, AccountStatus::KycRejected => ['update_kyc', 'kyc.create'],
-                default => [null, null],
-            },
+            OnboardingStep::Kyc => $facts->kycNeedsCorrection
+                ? ['update_kyc', 'kyc.create']
+                : ['submit_kyc', 'kyc.create'],
 
             OnboardingStep::Details => [$this->awaitsCorrection($account) ? 'correct' : 'details', 'onboarding.details.edit'],
             OnboardingStep::Business => [$this->awaitsCorrection($account) ? 'correct' : 'business', 'onboarding.business.edit'],
@@ -205,18 +214,60 @@ class OnboardingProgress
      *
      * @return array{heading: string, body: string, note: string|null, invoice_url: string}|null
      */
-    protected function pending(BusinessAccount $account, OnboardingStep $current): ?array
+    protected function pending(BusinessAccount $account, OnboardingFacts $facts, OnboardingStep $current): ?array
     {
-        if ($current !== OnboardingStep::Approval || $account->isActivated() || ! $account->hasSubmittedApplication()) {
+        if ($current !== OnboardingStep::Approval || $account->isActivated() || ! $facts->applicationSubmitted) {
             return null;
         }
 
         return [
             'heading' => $this->line('onboarding.pending.heading'),
             'body' => $this->line('onboarding.pending.body'),
-            'note' => $this->requirements->kycApproved($account) ? null : $this->line('onboarding.pending.kyc_in_review'),
+            'note' => $facts->kycApproved ? null : $this->line('onboarding.pending.kyc_in_review'),
             'invoice_url' => route('subscription.invoices.index', absolute: false),
         ];
+    }
+
+    /**
+     * The package Banij assigned and how it is paid for, or null when the
+     * partner chose it themselves (D103).
+     *
+     * @return array{name: string|null, heading: string, body: string}|null
+     */
+    protected function package(OnboardingFacts $facts): ?array
+    {
+        if ($facts->activated || (! $facts->packageAssignedByBanij && ! $facts->paymentWaived)) {
+            return null;
+        }
+
+        $name = $facts->packageName;
+
+        $body = match (true) {
+            $facts->paymentWaived => 'onboarding.assigned.waived',
+            $facts->paid => 'onboarding.assigned.paid',
+            $facts->hasPendingSubscription => 'onboarding.assigned.due',
+            default => 'onboarding.assigned.awaiting_banij',
+        };
+
+        return [
+            'name' => $name,
+            'heading' => $name === null
+                ? $this->line('onboarding.assigned.heading_unnamed')
+                : (string) __('onboarding.assigned.heading', ['package' => $name]),
+            'body' => $this->line($body),
+        ];
+    }
+
+    /**
+     * Where the partner should be sent: the page of the one thing to do next,
+     * or the status page when there is only waiting (D103).
+     */
+    public function nextUrl(BusinessAccount $account): string
+    {
+        $facts = $this->state->facts($account);
+
+        return $this->requiredAction($account, $facts, $facts->currentStep())['url']
+            ?? route('onboarding.status', absolute: false);
     }
 
     protected function line(string $key): string

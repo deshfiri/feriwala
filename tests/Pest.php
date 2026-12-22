@@ -58,6 +58,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Package\Actions\SelectPackage;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -252,6 +253,54 @@ function testBusinessAccount(?AccountStatus $status = null): BusinessAccount
 }
 
 /**
+ * A package the partner has chosen and not yet paid for (§8.2): what the
+ * checkout and the Payment step need to exist.
+ */
+function testPendingPackageChoice(BusinessAccount $account, ?int $assignedBy = null): UserPackage
+{
+    $package = Package::create([
+        'slug' => 'choice-'.Str::lower(Str::random(8)),
+        'name' => 'Chosen package',
+        'fee' => Money::fromDecimal('5000.00'),
+        'currency_code' => 'BDT',
+        'is_active' => true,
+        'is_public' => true,
+    ]);
+
+    return UserPackage::create([
+        'business_account_id' => $account->id,
+        'package_id' => $package->id,
+        'status' => UserPackageStatus::PendingPayment,
+        'paid_fee' => Money::fromDecimal('5000.00'),
+        'currency_code' => 'BDT',
+        'assigned_by' => $assignedBy,
+    ]);
+}
+
+/**
+ * An account still being set up that has chosen its package and paid for it
+ * (D39, D103): identity verification and the application are open to it.
+ * For a step past payment, a bare status is no longer enough.
+ */
+function testPaidOnboardingAccount(AccountStatus $status): BusinessAccount
+{
+    $account = testBusinessAccount($status);
+
+    testPendingPackageChoice($account);
+
+    Payment::create([
+        'business_account_id' => $account->id,
+        'purpose' => PaymentPurpose::Activation,
+        'status' => PaymentStatus::Paid,
+        'amount' => Money::fromDecimal('6000.00'),
+        'currency_code' => 'BDT',
+        'completed_at' => now(),
+    ]);
+
+    return $account->refresh();
+}
+
+/**
  * Give the account's owner the complete billing address every online payment
  * is made with, so a test about paying is not stopped by the address step.
  *
@@ -305,9 +354,14 @@ function testBillingArea(string $name = 'Dhanmondi', string $postcode = '1209'):
  * only the clock is moved, so ordering tests exercise the column the
  * application actually writes.
  */
-function testAccountReadyForActivation(int $readyDaysAgo = 0): BusinessAccount
+function testAccountReadyForActivation(int $readyDaysAgo = 0, ?Package $package = null): BusinessAccount
 {
     $account = testBusinessAccount(AccountStatus::PaymentVerificationPending);
+
+    // The package is chosen before it is paid for, and not after (D103).
+    if ($package !== null) {
+        app(SelectPackage::class)->handle($account, $package);
+    }
 
     KycSubmission::create([
         'business_account_id' => $account->id,
