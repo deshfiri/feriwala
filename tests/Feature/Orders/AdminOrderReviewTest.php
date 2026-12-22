@@ -266,7 +266,7 @@ it('refuses a cancellation without a proper reason, and never cancels a paid ord
  */
 function adminOrderWebsiteOrder(array $overrides = []): Order
 {
-    $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+    $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
     $website = Website::factory()->forAccount($account)->active()->create(['name' => 'Ayesha Fashion']);
 
     $customer = WebsiteCustomer::create([

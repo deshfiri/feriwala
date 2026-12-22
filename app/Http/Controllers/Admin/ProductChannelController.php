@@ -16,10 +16,10 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
- * Switching dropshipping or wholesale on or off for a product (§11.1).
+ * Switching Partner Selling or wholesale on or off for a product (§11.1).
  *
  * One channel per request, named in the URL, so switching wholesale can never
- * touch dropshipping by accident. The permission is asked before anything is
+ * touch Partner Selling by accident. The permission is asked before anything is
  * read, and the action asks again.
  */
 class ProductChannelController extends Controller

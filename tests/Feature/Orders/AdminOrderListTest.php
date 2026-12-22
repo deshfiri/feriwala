@@ -280,7 +280,7 @@ it('never changes or deletes a note once written', function () {
 
 function adminOrderListShopOrder(string $mobile): Order
 {
-    $account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+    $account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
     $website = Website::factory()->forAccount($account)->active()->create();
     $customer = WebsiteCustomer::create(['website_id' => $website->id, 'mobile' => $mobile, 'name' => 'Rahim']);
 

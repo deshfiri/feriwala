@@ -227,7 +227,7 @@ export function useNavigation(): {
 
     const active = account?.status === 'active';
     const buys = Boolean(
-        account?.allowsWholesale || account?.allowsDropshipping,
+        account?.allowsWholesale || account?.allowsPartnerSelling,
     );
 
     /*

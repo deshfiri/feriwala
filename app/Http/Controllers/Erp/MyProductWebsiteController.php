@@ -49,7 +49,7 @@ class MyProductWebsiteController extends Controller
 
         /** @var Product|null $found */
         $found = $this->eligibility
-            ->query($account, SalesChannel::Dropshipping)
+            ->query($account, SalesChannel::PartnerSelling)
             ->where('slug', $product)
             ->first();
 

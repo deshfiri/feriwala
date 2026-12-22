@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
-import { show as dropshippingShow } from '@/routes/catalog/dropshipping';
+import { show as partnerSellingShow } from '@/routes/catalog/partner-selling';
 import { show as wholesaleShow } from '@/routes/catalog/wholesale';
 import type {
     BrowseCard,
@@ -46,7 +46,7 @@ const selectClass =
 /**
  * The central catalogue as a business account browses it (§10, §13).
  *
- * One page shape, two separate screens: the wholesale and dropshipping routes
+ * One page shape, two separate screens: the wholesale and Partner Selling routes
  * each render this with only their own products and their own prices. The list
  * is exactly what the server says this account may see on this channel —
  * searching, filtering and paging are database queries (§39), and nothing here
@@ -291,7 +291,7 @@ export function ProductCard({
     const href =
         channel === 'wholesale'
             ? wholesaleShow(product.slug)
-            : dropshippingShow(product.slug);
+            : partnerSellingShow(product.slug);
 
     return (
         <Link

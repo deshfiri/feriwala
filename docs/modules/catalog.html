@@ -13,10 +13,10 @@
     <p class="lead">The central product catalogue: products, variations, categories, brands, media, quantity price tiers, who may see each product, and the lifecycle that decides whether a partner can sell it. Banij staff author it; partners (business accounts) only read it through eligibility-scoped queries. This page is for developers touching <code>app/Domain/Catalog</code>.</p>
 
     <h2>Purpose</h2>
-    <p>One central catalogue is shared by every wholesale buyer and every dropshipping/storefront partner. A product row is Banij's own record: its base cost, wholesale price, quantity tiers, lifecycle status, per-channel switches and eligibility rules live here, and stock lives in <a href="inventory.html">Inventory</a>, never on the product (a copy would be a second answer to "how many are there").</p>
+    <p>One central catalogue is shared by every wholesale buyer and every Partner Selling/storefront partner. A product row is Banij's own record: its base cost, wholesale price, quantity tiers, lifecycle status, per-channel switches and eligibility rules live here, and stock lives in <a href="inventory.html">Inventory</a>, never on the product (a copy would be a second answer to "how many are there").</p>
     <ul>
         <li><strong>Admin / catalogue staff</strong> create and edit products, variations, categories, brands, attributes, media, pricing, eligibility and publishing (spec §11, §12).</li>
-        <li><strong>Business accounts</strong> (wholesale buyers and dropshipping partners) browse and buy from it, read-only, on the web (<code>catalog.*</code> routes) and on the mobile API (<code>mobile.v1.catalog.*</code>). They never see <code>base_cost</code>.</li>
+        <li><strong>Business accounts</strong> (wholesale buyers and Partner Selling partners) browse and buy from it, read-only, on the web (<code>catalog.*</code> routes) and on the mobile API (<code>mobile.v1.catalog.*</code>). They never see <code>base_cost</code>.</li>
         <li><strong>Partner storefronts</strong> read the catalogue through the frozen Storefront API; see <a href="../api/storefront-api.html">Storefront API</a> and <a href="../storefront-app.html">Storefront app</a>.</li>
     </ul>
     <p>Implements §11 (catalogue, statuses, categories/brands), §12 (admin-only creation), §13 (partner browsing), §14 (order quantities, quantity pricing), §34.3 (SEO/schema fields); touches D4/D26 (flat Taka money) and D34 (what a partner has bought is what it may put on a website).</p>
@@ -62,7 +62,7 @@
         <dt>Lifecycle status</dt>
         <dd>The seven-state <code>products.status</code> (draft, pending_review, active, inactive, out_of_stock, discontinued, archived).</dd>
         <dt>Sales channel</dt>
-        <dd>Dropshipping or wholesale (<code>SalesChannel</code>). Each has its own on/off column, its own package facility and its own browse screen. Called "Partner Selling" in some UI copy for dropshipping.</dd>
+        <dd>Partner Selling or wholesale (<code>SalesChannel</code>). Each has its own on/off column, its own package facility and its own browse screen. Called "Partner Selling" in some UI copy for Partner Selling.</dd>
         <dt>Eligibility</dt>
         <dd>The rule set (active, category/brand on, account can transact, entitling package, package scope, account scope, channel) that decides if an account may see a product.</dd>
         <dt>Price tier</dt>
@@ -82,7 +82,7 @@
         <tbody>
         <tr>
             <td><code>products</code><br><code>Product</code></td>
-            <td>Identity (<code>public_id</code>, <code>slug</code>, <code>sku</code>, <code>barcode</code>, <code>name</code>, descriptions); placement (<code>category_id</code>, <code>brand_id</code>); money (<code>base_cost</code>, <code>wholesale_price</code>, <code>suggested_selling_price</code>, <code>minimum_selling_price</code>, <code>maximum_selling_price</code>); <code>wholesale_pricing_method</code> + <code>wholesale_markup_percentage</code>; order bounds <code>min_order_quantity</code>/<code>max_order_quantity</code>; status columns <code>status</code>, <code>dropshipping_status</code>, <code>wholesale_status</code>; <code>package_scope</code>, <code>account_scope</code>; <code>is_featured</code>/<code>featured_at</code>; SEO (<code>meta_*</code>, <code>mpn</code>, <code>item_condition</code>, <code>social_media_id</code>); logistics (weights in grams, dimensions in cm, <code>ships_by_box</code>, <code>pieces_per_box</code>, box weight/dimensions, <code>is_fragile</code>); <code>published_at</code>; trash (<code>deleted_at</code>, <code>deleted_by</code>, <code>deletion_reason</code>).</td>
+            <td>Identity (<code>public_id</code>, <code>slug</code>, <code>sku</code>, <code>barcode</code>, <code>name</code>, descriptions); placement (<code>category_id</code>, <code>brand_id</code>); money (<code>base_cost</code>, <code>wholesale_price</code>, <code>suggested_selling_price</code>, <code>minimum_selling_price</code>, <code>maximum_selling_price</code>); <code>wholesale_pricing_method</code> + <code>wholesale_markup_percentage</code>; order bounds <code>min_order_quantity</code>/<code>max_order_quantity</code>; status columns <code>status</code>, <code>partner selling_status</code>, <code>wholesale_status</code>; <code>package_scope</code>, <code>account_scope</code>; <code>is_featured</code>/<code>featured_at</code>; SEO (<code>meta_*</code>, <code>mpn</code>, <code>item_condition</code>, <code>social_media_id</code>); logistics (weights in grams, dimensions in cm, <code>ships_by_box</code>, <code>pieces_per_box</code>, box weight/dimensions, <code>is_fragile</code>); <code>published_at</code>; trash (<code>deleted_at</code>, <code>deleted_by</code>, <code>deletion_reason</code>).</td>
             <td>Uses <code>HasPublicId</code> + <code>HasSlug</code> (public id wins route binding), <code>HasStateMachine</code>, <code>SoftDeletes</code>. CHECKs: sku upper-case, prices and bounds non-negative, <code>min_order_quantity &gt;= 1</code>, max &gt;= min, selling-price range, <code>status</code> only the 7 lifecycle values, channel columns only their own two values, scopes <code>all|selected</code> / <code>any|selected</code>, markup 0..1000 and set only when method is <code>percentage</code>. Triggers: <code>public_id</code>/<code>currency_code</code> immutable; <code>published_at</code> set once; hard delete only when status is <code>draft</code>. Model defaults are the least permissive (<code>package_scope=selected</code>, channels disabled, status draft). Logistics via <code>$product-&gt;logistics()</code>.</td>
         </tr>
         <tr>
@@ -127,7 +127,7 @@
         </tr>
         <tr>
             <td><code>product_status_history</code><br><code>ProductStatusChange</code></td>
-            <td><code>product_id</code>, <code>axis</code> (<code>lifecycle|dropshipping|wholesale</code>), <code>from_status</code>, <code>to_status</code>, <code>actor_id</code>, <code>reason</code>; tombstone columns <code>product_public_id</code>, <code>product_sku</code>, <code>product_name</code>, <code>product_status</code>.</td>
+            <td><code>product_id</code>, <code>axis</code> (<code>lifecycle|Partner Selling|wholesale</code>), <code>from_status</code>, <code>to_status</code>, <code>actor_id</code>, <code>reason</code>; tombstone columns <code>product_public_id</code>, <code>product_sku</code>, <code>product_name</code>, <code>product_status</code>.</td>
             <td>Append-only (update/delete triggers). The only updates allowed stamp the tombstone columns and let the FK detach on product purge.</td>
         </tr>
         <tr>
@@ -150,7 +150,7 @@
         <thead><tr><th>Axis (column)</th><th>Cases</th></tr></thead>
         <tbody>
         <tr><td>lifecycle (<code>status</code>)</td><td><code>draft</code>, <code>pending_review</code>, <code>active</code>, <code>inactive</code>, <code>out_of_stock</code>, <code>discontinued</code>, <code>archived</code></td></tr>
-        <tr><td>dropshipping (<code>dropshipping_status</code>)</td><td><code>dropshipping_enabled</code>, <code>dropshipping_disabled</code></td></tr>
+        <tr><td>Partner Selling (<code>partner selling_status</code>)</td><td><code>partner selling_enabled</code>, <code>partner selling_disabled</code></td></tr>
         <tr><td>wholesale (<code>wholesale_status</code>)</td><td><code>wholesale_enabled</code>, <code>wholesale_disabled</code></td></tr>
         </tbody>
     </table>
@@ -187,7 +187,7 @@
         <tbody>
         <tr><td><code>ManageProducts</code></td><td><code>create</code>, <code>update</code>, <code>trash</code>, <code>restore</code>, <code>permanentlyDelete</code>. Only write path for product master data.</td></tr>
         <tr><td><code>TransitionProduct</code></td><td>Lifecycle moves with permission, reason, readiness checks and history.</td></tr>
-        <tr><td><code>SetSalesChannel</code></td><td>Switch dropshipping or wholesale on/off.</td></tr>
+        <tr><td><code>SetSalesChannel</code></td><td>Switch Partner Selling or wholesale on/off.</td></tr>
         <tr><td><code>SetProductEligibility</code></td><td>Package scope + packages + account scope + accounts, in one locked write.</td></tr>
         <tr><td><code>SetPriceTiers</code></td><td>Replace a product's (or a variant's) whole tier set.</td></tr>
         <tr><td><code>ResolveWholesalePricing</code></td><td>Shared step that turns method + base cost + markup into the stored price (server-calculated for percentage).</td></tr>
@@ -238,7 +238,7 @@
         <tr><td><code>catalog.products.barcode</code></td><td>GET <code>.../products/{product}/barcode</code></td><td><code>ProductController@barcode</code></td><td>view</td></tr>
         <tr><td><code>catalog.products.bulk</code></td><td>POST <code>.../products/bulk</code></td><td><code>ProductBulkController</code></td><td>per product/move</td></tr>
         <tr><td><code>catalog.products.status.update</code></td><td>PATCH <code>.../products/{product}/status</code></td><td><code>ProductStatusController@update</code></td><td>per move</td></tr>
-        <tr><td><code>catalog.products.channels.update</code></td><td>PATCH <code>.../products/{product}/channels/{channel}</code> (dropshipping|wholesale)</td><td><code>ProductChannelController@update</code></td><td>publish / unpublish</td></tr>
+        <tr><td><code>catalog.products.channels.update</code></td><td>PATCH <code>.../products/{product}/channels/{channel}</code> (Partner Selling|wholesale)</td><td><code>ProductChannelController@update</code></td><td>publish / unpublish</td></tr>
         <tr><td><code>catalog.products.eligibility.update</code></td><td>PUT <code>.../products/{product}/eligibility</code></td><td><code>ProductEligibilityController@update</code></td><td>edit</td></tr>
         <tr><td><code>catalog.products.price-tiers.update</code></td><td>PUT <code>.../products/{product}/price-tiers</code></td><td><code>ProductPriceTierController@update</code></td><td>edit</td></tr>
         <tr><td><code>catalog.products.variants.store|generate|update|destroy</code></td><td>POST/PATCH/DELETE <code>.../products/{product}/variants[/generate|/{variant}]</code></td><td><code>ProductVariantController</code></td><td>create / edit / delete</td></tr>
@@ -259,10 +259,10 @@
     <table>
         <thead><tr><th>Route name</th><th>Method and URL</th><th>Notes</th></tr></thead>
         <tbody>
-        <tr><td><code>catalog.index</code></td><td>GET <code>/catalog</code></td><td>One workspace: every product this account may use, once, with its modes (wholesale, partner selling).</td></tr>
+        <tr><td><code>catalog.index</code></td><td>GET <code>/catalog</code></td><td>One workspace: every product this account may use, once, with its modes (wholesale, Partner Selling).</td></tr>
         <tr><td><code>catalog.mine</code></td><td>GET <code>/my-products</code></td><td>Only products the account has bought (<code>PurchasedProducts</code>), with owned quantities (D34).</td></tr>
-        <tr><td><code>catalog.show</code></td><td>GET <code>/catalog/{product}</code></td><td>Constrained so <code>wholesale</code>/<code>dropshipping</code> do not match as a product.</td></tr>
-        <tr><td><code>catalog.wholesale.index|show</code>, <code>catalog.dropshipping.index|show</code></td><td>GET <code>/catalog/wholesale[/{product}]</code>, <code>/catalog/dropshipping[/{product}]</code></td><td>One screen per channel through the channel-filtered eligibility query.</td></tr>
+        <tr><td><code>catalog.show</code></td><td>GET <code>/catalog/{product}</code></td><td>Constrained so <code>wholesale</code>/<code>Partner Selling</code> do not match as a product.</td></tr>
+        <tr><td><code>catalog.wholesale.index|show</code>, <code>catalog.partner-selling.index|show</code></td><td>GET <code>/catalog/wholesale[/{product}]</code>, <code>/catalog/partner-selling[/{product}]</code></td><td>One screen per channel through the channel-filtered eligibility query.</td></tr>
         <tr><td><code>catalog.mine.websites.update</code></td><td><code>/my-products/{product}/websites/{website}</code></td><td>Put an already bought product on one of the account's storefronts.</td></tr>
         <tr><td><code>allocated-stock.index</code></td><td>GET <code>/allocated-stock</code></td><td>Stock set aside for this account (see Inventory).</td></tr>
         </tbody>
@@ -273,7 +273,7 @@
         <tbody>
         <tr><td><code>mobile.v1.catalog.index</code></td><td>GET <code>/catalog</code> (<code>?scope=mine</code> for bought only)</td><td><code>CatalogController@index</code></td></tr>
         <tr><td><code>mobile.v1.catalog.wholesale.index|show</code></td><td>GET <code>/catalog/wholesale[/{product}]</code></td><td><code>showWholesale</code></td></tr>
-        <tr><td><code>mobile.v1.catalog.dropshipping.index|show</code></td><td>GET <code>/catalog/dropshipping[/{product}]</code></td><td><code>showDropshipping</code></td></tr>
+        <tr><td><code>mobile.v1.catalog.partner-selling.index|show</code></td><td>GET <code>/catalog/partner-selling[/{product}]</code></td><td><code>showPartner Selling</code></td></tr>
         <tr><td><code>mobile.v1.catalog.show</code></td><td>GET <code>/catalog/{product}</code></td><td><code>show</code></td></tr>
         <tr><td><code>mobile.v1.catalog.mine.index</code></td><td>GET <code>/my-products</code></td><td><code>mine</code></td></tr>
         <tr><td><code>mobile.v1.catalog.mine.websites.update</code></td><td>PUT <code>/my-products/{product}/websites/{website}</code></td><td><code>MyProductWebsiteController@update</code></td></tr>
@@ -300,7 +300,7 @@
     </table>
     <p>Role grants are in <code>PlatformRole</code>: for example Product Manager holds catalog view/create/edit/delete/export plus archive/publish/unpublish; Admin holds the same view/create/edit/delete/export plus <code>manage_settings</code>; Inventory Manager and Content Manager hold <code>catalog.view</code> only (the exact sets are in <code>app/Domain/Access/Enums/PlatformRole.php</code>).</p>
     <p><strong>Business identities are refused first.</strong> <code>CatalogPolicy::allows()</code> returns false for anyone with an account membership (<code>isBusinessIdentity()</code>). The ordered <code>Gate::before</code> in <code>AuthorizationServiceProvider</code> does the same for every <code>catalog.*</code> ability and every model in <code>CatalogPolicy::MODELS</code> (and for <code>inventory.*</code>), before any permission or Super Admin check, so a partner handed a role by mistake still cannot author or read the catalogue admin. <code>CatalogModelPolicy</code> is registered for each catalogue model and only maps Laravel ability names to <code>CatalogPolicy</code>; the record never widens an answer.</p>
-    <p><strong>Self-scoping for partners</strong> is the query, not the UI: every partner list goes through <code>ProductEligibility::query($account, $channel)</code>; an account that cannot transact or has no entitling package gets <code>whereRaw('1 = 0')</code> (an empty catalogue, not an exception). <code>ProductEligibility::refusals()</code> (single product) and <code>query()</code> (SQL) state the same rules and are held to the same answers by tests. A product is visible when: status is active; category (and parent) available; brand, if any, on; account can transact; the account's package is entitling and, if <code>package_scope = selected</code>, listed; if <code>account_scope = selected</code>, the account is listed; and for a channel: the product's channel column is enabled and the package has that facility (<code>PackageFeature::DropshippingEnabled</code> / <code>WholesaleEnabled</code>). Reasons are string constants such as <code>not_active</code>, <code>package_not_eligible</code>, <code>channel_disabled</code>.</p>
+    <p><strong>Self-scoping for partners</strong> is the query, not the UI: every partner list goes through <code>ProductEligibility::query($account, $channel)</code>; an account that cannot transact or has no entitling package gets <code>whereRaw('1 = 0')</code> (an empty catalogue, not an exception). <code>ProductEligibility::refusals()</code> (single product) and <code>query()</code> (SQL) state the same rules and are held to the same answers by tests. A product is visible when: status is active; category (and parent) available; brand, if any, on; account can transact; the account's package is entitling and, if <code>package_scope = selected</code>, listed; if <code>account_scope = selected</code>, the account is listed; and for a channel: the product's channel column is enabled and the package has that facility (<code>PackageFeature::Partner SellingEnabled</code> / <code>WholesaleEnabled</code>). Reasons are string constants such as <code>not_active</code>, <code>package_not_eligible</code>, <code>channel_disabled</code>.</p>
 
     <h2>Money, ledger &amp; audit effects</h2>
     <ul>
@@ -323,7 +323,7 @@
     <h2>Rules, invariants &amp; gotchas</h2>
     <div class="callout callout-warn"><p><strong>Never assign <code>status</code>.</strong> Use <code>TransitionProduct</code> (lifecycle) or <code>SetSalesChannel</code> (channels). Both write <code>product_status_history</code> and an audit row; assigning the attribute skips the transition map, permission check and history.</p></div>
     <ul>
-        <li><strong>Two statuses at once is normal.</strong> A product is Active and Dropshipping Enabled and Wholesale Disabled simultaneously. Only active products are ever offered, and a channel is also needed for that channel's screens.</li>
+        <li><strong>Two statuses at once is normal.</strong> A product is Active and Partner Selling Enabled and Wholesale Disabled simultaneously. Only active products are ever offered, and a channel is also needed for that channel's screens.</li>
         <li><strong>Protected fields have exactly one owning endpoint</strong> (<code>CentralProductFields</code>): <code>status</code>, channel statuses, featured, scopes, <code>currency_code</code>, ids are rejected by the general edit; stock keys (anything matching <code>/stock/i</code>) are rejected everywhere; a list of <code>products</code> is only accepted by bulk actions. The rule is "missing", not "prohibited", so <code>status: null</code> is also refused.</li>
         <li><strong>Percentage pricing:</strong> a posted <code>wholesale_price</code> is ignored for percentage products. A variant that uses a percentage needs its own base cost.</li>
         <li><strong>Variant combinations are immutable.</strong> Add a new variant and switch the old one off. Variants can be deleted only while the product is a draft; their tiers go with them.</li>

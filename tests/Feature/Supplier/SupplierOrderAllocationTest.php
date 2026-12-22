@@ -89,7 +89,7 @@ beforeEach(function () {
     ));
 
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
@@ -105,7 +105,7 @@ beforeEach(function () {
     $this->offer = supplierTestOffer($this->supplier, $this->product, supplierRate: '1000.00', platformRate: '1300.00', preferred: true);
     supplierTestOfferPriceVersion($this->offer);
 
-    // Dropshipping's own selling price, independent of the Supplier's or
+    // Partner Selling's own selling price, independent of the Supplier's or
     // Platform Rate — exactly as an ordinary website product is priced.
     $this->selection = WebsiteProduct::create([
         'website_id' => $this->website->id,

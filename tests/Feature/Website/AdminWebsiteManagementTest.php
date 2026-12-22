@@ -33,7 +33,7 @@ beforeEach(function () {
     Notification::fake();
     Http::fake(fn (HttpRequest $request) => Http::response('ok', 200));
 
-    $this->account = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+    $this->account = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
     $this->website = Website::factory()->forAccount($this->account)->active()->create();
     $this->admin = testPlatformStaff(PlatformRole::Admin);
 });

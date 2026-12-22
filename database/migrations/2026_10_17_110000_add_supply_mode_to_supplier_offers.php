@@ -22,7 +22,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('supplier_offers', function (Blueprint $table) {
-            $table->string('supply_mode', 16)->default('ready_stock')->after('dropshipping_enabled');
+            $table->string('supply_mode', 16)->default('ready_stock')->after('partner_selling_enabled');
             $table->unsignedInteger('lead_time_days')->nullable()->after('supply_mode');
             $table->unsignedInteger('fulfilment_capacity')->nullable()->after('lead_time_days');
             $table->timestamp('expected_availability_at')->nullable()->after('fulfilment_capacity');

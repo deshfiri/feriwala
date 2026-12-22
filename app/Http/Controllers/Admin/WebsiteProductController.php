@@ -62,7 +62,7 @@ class WebsiteProductController extends PartnerWebsiteProductController
         // account sells straight from the catalogue — bought. The same two
         // questions the add step asks, so every product here can be added.
         $sellable = app(PurchasedProducts::class)->onlySellable(
-            $this->eligibility->query($record->businessAccount, SalesChannel::Dropshipping),
+            $this->eligibility->query($record->businessAccount, SalesChannel::PartnerSelling),
             $record->businessAccount,
         );
 

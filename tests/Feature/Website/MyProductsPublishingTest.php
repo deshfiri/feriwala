@@ -26,7 +26,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -200,7 +200,7 @@ describe('the price the owner charges', function () {
     });
 
     it('does not let another partner price on these storefronts', function () {
-        $stranger = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $stranger = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
 
         $this->actingAs($stranger->owner)
             ->put(route('catalog.mine.websites.update', [$this->product->slug, $this->first->public_id]), ['published' => true, 'price' => '2500.00'])
@@ -234,7 +234,7 @@ describe('what the owner may and may not publish', function () {
 
     it('is the owner\'s alone: another partner cannot touch these storefronts', function () {
         websiteTestPurchase($this->account, $this->product, quantity: 20);
-        $stranger = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $stranger = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
 
         myProductsPublish($this->first, $this->product, true, $stranger->owner)->assertNotFound();
 
@@ -242,7 +242,7 @@ describe('what the owner may and may not publish', function () {
     });
 
     it('does not let an owner put a product on sale that another partner bought', function () {
-        $stranger = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
+        $stranger = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1', PackageFeature::ProductPublishLimit->value => null]);
         websiteTestPurchase($stranger, $this->product, quantity: 20);
 
         myProductsPublish($this->first, $this->product, true)->assertSessionHasErrors('website');
@@ -341,7 +341,7 @@ describe('the My Products screen', function () {
     });
 
     it('never shows another partner\'s units or storefronts', function () {
-        $other = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $other = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
         Website::factory()->forAccount($other)->active()->create(['name' => 'Their shop']);
         websiteTestPurchase($other, $this->product, quantity: 99);
         websiteTestPurchase($this->account, $this->product, quantity: 2);

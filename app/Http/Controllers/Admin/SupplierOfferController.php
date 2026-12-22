@@ -164,7 +164,7 @@ class SupplierOfferController extends Controller
             'status' => $offer->status->value,
             'is_preferred' => $offer->is_preferred,
             'wholesale_enabled' => $offer->wholesale_enabled,
-            'dropshipping_enabled' => $offer->dropshipping_enabled,
+            'partner_selling_enabled' => $offer->partner_selling_enabled,
             'supplier_rate' => $offer->supplier_rate->jsonSerialize(),
             'platform_rate' => $offer->platform_rate->jsonSerialize(),
             'platform_margin' => $offer->platformMargin()->jsonSerialize(),

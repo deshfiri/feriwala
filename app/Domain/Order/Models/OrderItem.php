@@ -220,7 +220,7 @@ class OrderItem extends Model
     /**
      * The staff-chosen source currently holding this line, if any
      * ({@see AllocateOrderLineSource}) — separate
-     * from the columns above, which snapshot what a dropshipping/wholesale
+     * from the columns above, which snapshot what a Partner Selling/wholesale
      * line was allocated to at placement time and are never rewritten.
      *
      * Only ever the line's single source before split allocation

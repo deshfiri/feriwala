@@ -625,7 +625,7 @@ return [
             'approved_quantity_hint' => 'Leave blank to open at the :quantity the Vendor offered.',
             'variant_id' => 'Existing variant ID (optional)',
             'wholesale' => 'Wholesale',
-            'dropshipping' => 'Partner Selling',
+            'partner_selling' => 'Partner Selling',
             'reason' => 'Reason (recorded)',
             'record_decision' => 'Record decision',
             'request_correction' => 'Request correction of the whole listing',

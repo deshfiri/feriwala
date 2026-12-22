@@ -51,7 +51,7 @@ describe('the eleven statuses of §11.2', function () {
     it('declares every one, each on exactly one axis', function () {
         expect(array_map(fn (ProductStatus $status) => $status->value, ProductStatus::cases()))->toBe([
             'draft', 'pending_review', 'active', 'inactive', 'out_of_stock', 'discontinued', 'archived',
-            'dropshipping_enabled', 'dropshipping_disabled', 'wholesale_enabled', 'wholesale_disabled',
+            'partner_selling_enabled', 'partner_selling_disabled', 'wholesale_enabled', 'wholesale_disabled',
         ]);
 
         expect(ProductStatus::lifecycle())->toHaveCount(7);

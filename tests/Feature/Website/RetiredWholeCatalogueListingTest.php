@@ -29,7 +29,7 @@ use Symfony\Component\Console\Exception\CommandNotFoundException;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
     $this->account->forceFill(['account_type' => AccountType::NonConditional])->save();
@@ -81,7 +81,7 @@ describe('nothing is listed on its own', function () {
     it('publishes nothing when an account is changed to Non-Conditional', function () {
         $this->seed(RolesAndPermissionsSeeder::class);
         $conditional = websiteTestAccount(extra: [
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
             PackageFeature::ProductPublishLimit->value => null,
         ]);
         $website = Website::factory()->forAccount($conditional)->active()->create();
@@ -170,7 +170,7 @@ describe('nothing is listed on its own', function () {
 describe('the cleanup migration', function () {
     beforeEach(function () {
         $this->second = Website::factory()->forAccount($this->account)->active()->create();
-        $this->theirs = websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']);
+        $this->theirs = websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']);
         $this->third = Website::factory()->forAccount($this->theirs)->active()->create();
 
         $synced = WebsiteSyncStatus::Synced->value;

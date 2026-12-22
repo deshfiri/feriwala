@@ -402,7 +402,7 @@ describe('no way into the catalogue except the administration', function () {
 
     it('leaves the catalogue exactly as it was when a partner arranges their website', function () {
         $account = websiteTestAccount(extra: [
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
             PackageFeature::ProductPublishLimit->value => null,
         ]);
         $website = Website::factory()->forAccount($account)->active()->create();
@@ -434,7 +434,7 @@ describe('no way into the catalogue except the administration', function () {
 
     it('leaves the catalogue exactly as it was when a website takes an order', function () {
         $account = websiteTestAccount(extra: [
-            PackageFeature::DropshippingEnabled->value => '1',
+            PackageFeature::PartnerSellingEnabled->value => '1',
             PackageFeature::ProductPublishLimit->value => null,
         ]);
 
@@ -500,7 +500,7 @@ describe('no way into the catalogue except the administration', function () {
 
     it('keeps a partner\'s two catalogues read-only', function () {
         $partnerRoutes = collect(Route::getRoutes()->getRoutes())
-            ->filter(fn (RoutingRoute $route) => preg_match('/^catalog\.(wholesale|dropshipping)\./', (string) $route->getName()) === 1);
+            ->filter(fn (RoutingRoute $route) => preg_match('/^catalog\.(wholesale|partner-selling)\./', (string) $route->getName()) === 1);
 
         expect($partnerRoutes)->not->toBeEmpty()
             ->and($partnerRoutes->filter(fn (RoutingRoute $route) => catalogueApiWriteMethods($route) !== [])->all())->toBe([]);

@@ -391,7 +391,7 @@ export type CatalogAbilities = {
     disable_channels?: boolean;
 };
 
-export type SalesChannelName = 'dropshipping' | 'wholesale';
+export type SalesChannelName = 'partner_selling' | 'wholesale';
 
 /** One sales channel's state on a product, for the administrator. */
 export type ProductChannelState = {

@@ -32,7 +32,7 @@ use Illuminate\Support\Str;
  */
 beforeEach(function () {
     $this->account = websiteTestAccount(extra: [
-        PackageFeature::DropshippingEnabled->value => '1',
+        PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::ProductPublishLimit->value => null,
     ]);
 
@@ -377,7 +377,7 @@ describe('isolation and freshness', function () {
         $mine = bestSellerSelection('Mine');
         $quiet = bestSellerSelection('Quiet');
 
-        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::DropshippingEnabled->value => '1']))->active()->create();
+        $other = Website::factory()->forAccount(websiteTestAccount(extra: [PackageFeature::PartnerSellingEnabled->value => '1']))->active()->create();
         $theirs = bestSellerSelection('Theirs', $other);
 
         // The same product sold heavily elsewhere.
