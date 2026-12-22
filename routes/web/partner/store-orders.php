@@ -5,6 +5,7 @@ use App\Http\Controllers\Erp\StoreOrderController as ErpStoreOrderController;
 use App\Http\Controllers\Erp\StoreOrderLabelController;
 use App\Http\Controllers\Erp\StoreOrderPaymentLinkController as ErpStoreOrderPaymentLinkController;
 use App\Http\Controllers\Erp\StoreOrderSettlementController as ErpStoreOrderSettlementController;
+use App\Http\Controllers\Erp\UnfinishedOrderController as ErpUnfinishedOrderController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -26,6 +27,11 @@ Route::post('store-orders', [ErpStoreOrderController::class, 'store'])->name('st
 // The New order page (D68): earlier customers to reuse, and an earlier order to repeat.
 Route::get('store-orders/create', [ErpNewStoreOrderController::class, 'create'])->name('store-orders.create');
 Route::get('store-orders/customers', [ErpNewStoreOrderController::class, 'customers'])->name('store-orders.customers');
+// Orders shoppers began and did not place (D99): ahead of the address that takes any order.
+Route::get('store-orders/unfinished', [ErpUnfinishedOrderController::class, 'index'])->name('store-orders.unfinished.index');
+Route::put('store-orders/unfinished/settings', [ErpUnfinishedOrderController::class, 'settings'])->name('store-orders.unfinished.settings');
+Route::post('store-orders/unfinished/{unfinished}/reminder', [ErpUnfinishedOrderController::class, 'remind'])->middleware('throttle:30,1')->name('store-orders.unfinished.remind');
+Route::patch('store-orders/unfinished/{unfinished}', [ErpUnfinishedOrderController::class, 'follow'])->name('store-orders.unfinished.follow');
 // A storefront order opens under Orders (D68); its old address still leads there.
 Route::get('orders/storefront/{order}', [ErpStoreOrderController::class, 'show'])->name('store-orders.show');
 Route::get('store-orders/{order}', fn (string $order) => redirect()->route('store-orders.show', $order, 301));

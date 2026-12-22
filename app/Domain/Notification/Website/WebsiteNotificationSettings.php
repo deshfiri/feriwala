@@ -97,6 +97,7 @@ class WebsiteNotificationSettings
             SmsEvent::WebsiteOrderUpdate->value => 'order_update',
             SmsEvent::StorefrontCustomerVerification->value => 'customer_code',
             SmsEvent::StorefrontPasswordReset->value => 'password_reset',
+            SmsEvent::UnfinishedOrderReminder->value => 'unfinished_order',
         ];
 
         return array_values(SmsMessageRecord::query()

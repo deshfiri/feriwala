@@ -194,6 +194,10 @@ it('searches only the products this website sells', function () {
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $this->product->public_id);
 
+    // As the catalogue's own search finds it: chal is rice.
+    $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'q' => 'chal']))
+        ->assertJsonPath('data.*.id', [$this->product->public_id]);
+
     $this->getJson(route('websites.coupons.products', [$this->website->public_id, 'q' => '%']))->assertJsonCount(0, 'data');
 });
 

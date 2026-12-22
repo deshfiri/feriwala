@@ -1,4 +1,5 @@
 import { index as storeOrders } from '@/routes/store-orders';
+import { index as unfinishedOrders } from '@/routes/store-orders/unfinished';
 import { index as partnerSupport } from '@/routes/support';
 import { index as adminSupport } from '@/routes/admin/support';
 import { index as adminSupportSettings } from '@/routes/admin/support/settings';
@@ -54,12 +55,14 @@ import {
     Share2,
     ShieldCheck,
     ShoppingBag,
+    ShoppingCart,
     SlidersHorizontal,
     Split,
     Factory,
     Store,
     TicketPercent,
     Tag,
+    TextSearch,
     Truck,
     Undo2,
     UserCog,
@@ -96,6 +99,7 @@ import { index as systemHealth } from '@/routes/admin/system-health';
 import { index as billingRules } from '@/routes/admin/billing';
 import { index as productAttributes } from '@/routes/admin/catalog/attributes';
 import { index as productBrands } from '@/routes/admin/catalog/brands';
+import { index as searchWords } from '@/routes/admin/catalog/search-words';
 import { index as productCategories } from '@/routes/admin/catalog/categories';
 import { index as productCatalogue } from '@/routes/admin/catalog/products';
 import { index as deliverySettings } from '@/routes/admin/delivery-settings';
@@ -362,6 +366,13 @@ export function useNavigation(): {
                                                               isActive:
                                                                   onStoreOrders,
                                                           },
+                                                          {
+                                                              title: t(
+                                                                  'nav.unfinished_orders',
+                                                              ),
+                                                              href: unfinishedOrders(),
+                                                              icon: ShoppingCart,
+                                                          },
                                                       ]
                                                     : []),
                                                 ...(account.allowsWholesale ||
@@ -411,6 +422,13 @@ export function useNavigation(): {
                                                               ),
                                                               href: storeOrders(),
                                                               icon: Store,
+                                                          },
+                                                          {
+                                                              title: t(
+                                                                  'nav.unfinished_orders',
+                                                              ),
+                                                              href: unfinishedOrders(),
+                                                              icon: ShoppingCart,
                                                           },
                                                       ]
                                                     : []),
@@ -943,6 +961,11 @@ export function useNavigation(): {
                                       title: t('nav.attributes'),
                                       href: productAttributes(),
                                       icon: SlidersHorizontal,
+                                  },
+                                  {
+                                      title: t('nav.search_words'),
+                                      href: searchWords(),
+                                      icon: TextSearch,
                                   },
                               ],
                           },

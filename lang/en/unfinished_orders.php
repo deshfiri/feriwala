@@ -1,0 +1,87 @@
+<?php
+
+/*
+ * Orders shoppers began at a shop's checkout and did not place (D99).
+ */
+return [
+    'title' => 'Unfinished orders',
+    'description' => 'Shoppers who left their number at your checkout and did not order. Kept for :days days.',
+    'caption' => 'Unfinished orders',
+    'search' => 'Name, number or product',
+    'figures' => [
+        'waiting' => 'Waiting for you',
+        'contacted' => 'Contacted',
+        'ordered' => 'Ordered after all',
+        'ordered_total' => 'Sales from them',
+    ],
+    'columns' => [
+        'customer' => 'Customer',
+        'products' => 'Products',
+        'total' => 'Goods',
+        'storefront' => 'Shop',
+        'left' => 'Left',
+        'status' => 'Status',
+    ],
+    'filters' => [
+        'show' => 'Show',
+        'storefront' => 'Shop',
+        'all_storefronts' => 'All shops',
+        'open' => 'To follow up',
+        'ordered' => 'Ordered',
+        'dismissed' => 'Not interested',
+        'all' => 'All',
+    ],
+    'status' => [
+        'waiting' => 'Waiting',
+        'contacted' => 'Contacted',
+        'ordered' => 'Ordered',
+        'dismissed' => 'Not interested',
+    ],
+    'no_name' => 'No name given',
+    'more_products' => '+:count more',
+    'quantity' => ':count pcs',
+    'sms_sent' => '{1} SMS sent|[2,*] :count SMS sent',
+    'actions' => [
+        'call' => 'Call :name',
+        'whatsapp' => 'WhatsApp :name',
+        'sms' => 'Send SMS to :name',
+        'create' => 'Create order',
+        'contacted' => 'Mark as contacted',
+        'dismiss' => 'Not interested',
+        'more' => 'More for :name',
+        'settings' => 'Settings',
+    ],
+    'confirm_sms' => [
+        'title' => 'Send an SMS to :mobile?',
+        'body' => 'It has a link that opens their cart again. It costs :price from your wallet.',
+        'free' => 'It has a link that opens their cart again.',
+        'send' => 'Send SMS',
+    ],
+    'confirm_dismiss' => 'They leave this list. You can still find them under Not interested.',
+    'settings' => [
+        'title' => 'Unfinished orders settings',
+        'description' => 'Your shoppers see a line under the phone box that you may contact them.',
+        'keeps' => 'Keep unfinished orders',
+        'reminds' => 'Send one SMS by itself',
+        'reminds_help' => 'About 30 minutes after they leave, between 9 am and 9 pm. :price each, from your wallet.',
+    ],
+    'needs_update' => 'New ones appear once your shop runs storefront version 1.6.0 or later.',
+    'empty' => 'Nobody to follow up',
+    'empty_help' => 'When a shopper leaves your checkout without ordering, they appear here after 30 minutes.',
+    'no_matches' => 'Nothing found',
+    'no_matches_help' => 'Try another search or show all.',
+    'done' => [
+        'reminded' => 'SMS on its way.',
+        'contacted' => 'Marked as contacted.',
+        'dismissed' => 'Moved to Not interested.',
+        'saved' => 'Settings saved.',
+    ],
+    'refused' => [
+        'sms_off' => 'Banij has switched these SMS off for now.',
+        'closed' => 'This one is already finished. Refresh the page.',
+        'still_there' => 'They may still be ordering. Try again in a few minutes.',
+        'sms_enough' => 'They have had :most SMS about this already. Call them instead.',
+        'sms_just_now' => 'An SMS went less than :minutes minutes ago.',
+        'no_link' => 'There is no link to send: the shop is not open, or it did not give one.',
+    ],
+];
