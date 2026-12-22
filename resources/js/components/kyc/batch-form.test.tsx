@@ -939,13 +939,19 @@ describe('one group at a time', () => {
 });
 
 describe('submitting', () => {
-    it('offers Submit only once everything required is in', () => {
-        const view = mount(
-            batch([group('any', [nid({ chosen: true }), passport()])]),
-        );
+    it('always shows Submit, and lets it be pressed once everything required is in (owner, 2026-12-23)', () => {
+        const view = mount({
+            ...batch([group('any', [nid({ chosen: true }), passport()])]),
+            missing: ['Identity Verification'],
+        });
 
-        expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
-        expect(view.textContent).toContain('kyc.batch_form.submit_when_ready');
+        const waiting = Array.from(view.querySelectorAll('button')).find(
+            (button) =>
+                button.textContent?.includes('kyc.batch_form.submit_button'),
+        );
+        expect(waiting).toBeDefined();
+        expect(waiting?.disabled).toBe(true);
+        expect(view.textContent).toContain('Identity Verification');
 
         act(() => root.unmount());
         container.remove();
@@ -961,9 +967,7 @@ describe('submitting', () => {
         });
 
         expect(ready.textContent).toContain('kyc.batch_form.submit_button');
-        expect(ready.textContent).not.toContain(
-            'kyc.batch_form.submit_when_ready',
-        );
+        expect(ready.textContent).not.toContain('kyc.batch_form.still_needed');
     });
 });
 

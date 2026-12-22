@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $max_size_kb
  * @property string|null $value_label
  * @property string|null $value_label_bn
+ * @property string|null $value_format
  * @property bool $is_sensitive
  * @property int $sort_order
  * @property CarbonImmutable|null $archived_at

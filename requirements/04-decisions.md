@@ -3526,3 +3526,15 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **The activity log keeps the words of its time.** It is never changed (D33).
 - **The mobile app's two old catalogue addresses** still answer, beside the new `/catalog/partner-selling`, until the app asks the new ones; then they go. The app's own code and words are its developer's to change ([guide](../MOBILE_PARTNER_WEBSITES.md)).
 - **The web's old `/catalog/dropshipping` addresses are gone.** Partners reach the page from the menu.
+
+## D106 — Identity documents ask for their number and dates; Submit always shown (2026-12-23)
+
+**Asked for by the Project Owner on 2026-12-23**, with a picture of the verification page: "for National ID ... front part, back part, ... ID number and their date of birth; for passport ... passport ID, date of birth, and their passport issue and expiry date; also for the driving license", "the identity verification for partner and for vendor will be same", the submit button shown from the start and pressable once everything is provided, and the page in Banij's own look ("current one I don't like").
+
+- **What each identity document asks**, for Partners and Vendors alike: National ID: front, back, NID number, date of birth. Passport: bio page, passport number, date of birth, issue date, expiry date. Driving Licence: front, back, licence number, date of birth, issue date, expiry date. Numbers are masked on screen; dates are not.
+- **A typed answer can be a date.** Staff choose _Date_ as its kind in Verification requirements; the applicant picks it from Banij's own calendar (D96) and it is kept as a date. Something that is not a real date is refused. Whether a document has expired is for staff to judge during review (owner's choice): no date is refused for being in the past or the future.
+- **Sets already in use** get the missing numbers and dates added by `kyc:identity-documents` (report first, then `--apply`, which publishes each set's next version). Nothing staff made is renamed or removed, and a set with other unpublished changes is left for staff. Applicants part-way through keep the version they started; the next round uses the new one.
+- **Submit is always shown**, under the last section. It can be pressed once everything required is in; until then one line says which sections are still to finish.
+- **Only what is required decides approval.** An optional item, an optional selfie included, never holds approval up.
+- **The page:** the history is a button beside the title; numbers and dates sit side by side; a typed answer is kept when the box is left, with a tick, and no Save button.
+- **Still to come, approved the same day:** Identity Verification and Business Verification are each submitted and reviewed on their own, the account activated once both are approved; and when an optional document later becomes required, accounts already approved are asked for it and verified again.

@@ -3,6 +3,7 @@
 namespace App\Domain\Kyc\Actions;
 
 use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Kyc\Enums\KycValueFormat;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycBatchGroupRequirement;
@@ -205,6 +206,9 @@ class BuildBatchDefinition
                     'value_label_bn' => $slot->value_label_bn,
                     'sensitive' => $slot->is_sensitive,
                     'sort' => $slot->sort_order,
+                    // Only a date says what it is: a text answer, as every slot was
+                    // before (D106), leaves the published versions as they were.
+                    ...($slot->value_format === KycValueFormat::Date->value ? ['format' => KycValueFormat::Date->value] : []),
                 ])->values()->all(),
         ];
     }

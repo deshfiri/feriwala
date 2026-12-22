@@ -949,10 +949,10 @@ describe('the example batch, and the hierarchy on screen', function () {
             ->and($identity->items()->count())->toBe(3)
             ->and($business->items()->count())->toBe(2);
 
-        // National ID's front and back are two slots of one option.
+        // National ID's front, back, number and date of birth are slots of one option (D106).
         $nid = KycDocumentType::query()->where('key', 'standard_kyc_national_id')->sole();
 
-        expect($nid->slots()->pluck('label')->all())->toBe(['Front image', 'Back image'])
+        expect($nid->slots()->orderBy('sort_order')->pluck('label')->all())->toBe(['Front image', 'Back image', 'NID number', 'Date of birth'])
             ->and(KycDocumentType::query()->where('kyc_batch_id', $batch->id)->count())->toBe(5);
     });
 
@@ -987,9 +987,9 @@ describe('the example batch, and the hierarchy on screen', function () {
             ->where("{$prefix}.groups.0.rule", 'any')
             ->has("{$prefix}.groups.0.options", 3)
             ->where("{$prefix}.groups.0.options.0.name", 'National ID')
-            ->has("{$prefix}.groups.0.options.0.slots", 2)
+            ->has("{$prefix}.groups.0.options.0.slots", 4)
             ->where("{$prefix}.groups.0.options.1.name", 'Passport')
-            ->has("{$prefix}.groups.0.options.1.slots", 1)
+            ->has("{$prefix}.groups.0.options.1.slots", 5)
             ->where("{$prefix}.groups.1.name", 'Business Verification')
             ->where("{$prefix}.groups.1.rule", 'all')
             ->has("{$prefix}.groups.1.options", 2);
@@ -1001,7 +1001,7 @@ describe('the example batch, and the hierarchy on screen', function () {
             ->assertInertia(fn (Assert $page) => $tree($page, 'outline')
                 ->has('groups', 2)
                 ->has('groups.0.requirements', 3)
-                ->has('groups.0.requirements.0.slots', 2));
+                ->has('groups.0.requirements.0.slots', 4));
     });
 
     it('lets a Passport alone satisfy Identity while Business Verification is still owed', function () {
@@ -1017,6 +1017,13 @@ describe('the example batch, and the hierarchy on screen', function () {
         $this->actingAs($applicant)->post(route('kyc.evidence.file'), [
             'requirement' => 'standard_kyc_passport', 'slot' => 'bio_page_image_pdf', 'file' => adminBatchImage('passport.jpg'),
         ])->assertSessionHasNoErrors();
+
+        // With its number and dates (D106).
+        foreach (['passport_number' => 'A1234567', 'date_of_birth' => '1990-03-25', 'issue_date' => '2020-01-10', 'expiry_date' => '2030-01-09'] as $slot => $value) {
+            $this->actingAs($applicant)->post(route('kyc.evidence.value'), [
+                'requirement' => 'standard_kyc_passport', 'slot' => $slot, 'value' => $value,
+            ])->assertSessionHasNoErrors();
+        }
 
         $this->actingAs($applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page

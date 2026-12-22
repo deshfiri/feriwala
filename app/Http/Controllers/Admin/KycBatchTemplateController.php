@@ -19,6 +19,7 @@ use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Enums\KycEvidenceType;
 use App\Domain\Kyc\Enums\KycSelfieMode;
+use App\Domain\Kyc\Enums\KycValueFormat;
 use App\Domain\Kyc\Exceptions\InvalidKycBatch;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
@@ -387,6 +388,7 @@ class KycBatchTemplateController extends Controller
                 'slots' => array_map(fn (array $slot) => [
                     'label' => KycRoundDefinition::localized($slot, 'label'),
                     'evidence' => $slot['evidence'],
+                    'format' => KycValueFormat::of($slot)->value,
                     'required' => $slot['required'],
                     'sensitive' => $slot['sensitive'],
                 ], $option['slots']),
@@ -427,6 +429,7 @@ class KycBatchTemplateController extends Controller
                     'max_kb' => $slot->max_size_kb,
                     'value_label' => $slot->value_label,
                     'value_label_bn' => $slot->value_label_bn,
+                    'format' => $slot->value_format ?? KycValueFormat::Text->value,
                     'sensitive' => $slot->is_sensitive,
                 ])->values()->all(),
         ];
@@ -450,6 +453,7 @@ class KycBatchTemplateController extends Controller
             'max_kb' => $slot['max_kb'],
             'value_label' => $slot['value_label'],
             'value_label_bn' => $slot['value_label_bn'],
+            'format' => KycValueFormat::of($slot)->value,
             'sensitive' => $slot['sensitive'],
         ];
     }

@@ -60,6 +60,8 @@ export type KycBatchEvidence = {
     /** An image, so it can be shown as a picture. */
     image: boolean;
     value_preview: string | null;
+    /** A date answer's date, YYYY-MM-DD (D106). */
+    date?: string | null;
     verdict: 'accepted' | 'rejected' | null;
     note: string | null;
 };
@@ -74,6 +76,8 @@ export type KycBatchSlot = {
     mimes: string[];
     max_kb: number | null;
     value_label: string | null;
+    /** A typed value's answer: text, or a date from Banij's calendar (D106). */
+    format?: 'text' | 'date';
     sensitive: boolean;
     current: KycBatchEvidence | null;
 };
@@ -179,6 +183,7 @@ export type KycBuilderSlot = {
     max_kb: number | null;
     value_label: string | null;
     value_label_bn: string | null;
+    format?: 'text' | 'date';
     sensitive: boolean;
 };
 

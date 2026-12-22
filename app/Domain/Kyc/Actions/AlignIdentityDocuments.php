@@ -1,0 +1,190 @@
+<?php
+
+namespace App\Domain\Kyc\Actions;
+
+use App\Domain\Audit\Actions\RecordAuditLog;
+use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Kyc\Enums\KycEvidenceType;
+use App\Domain\Kyc\Enums\KycValueFormat;
+use App\Domain\Kyc\IdentityDocuments;
+use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Models\KycBatchGroup;
+use App\Domain\Kyc\Models\KycBatchGroupRequirement;
+use App\Domain\Kyc\Models\KycDocumentType;
+use App\Domain\Kyc\Models\KycRequirementSlot;
+use Illuminate\Database\DatabaseManager;
+
+/**
+ * Brings a requirement set's identity documents up to what Banij asks for
+ * ({@see IdentityDocuments}; Project Owner, 2026-12-23, D106): the number and
+ * dates each one needs beside its pictures. The same for Partners and Vendors.
+ *
+ * Only adds what is missing, and turns a typed date that was asked as text
+ * into a date. Nothing staff made is renamed or taken away: their pictures,
+ * wording and extra items stay. A set holding other changes nobody has
+ * published yet is left for staff, so publishing it never sends out what
+ * someone else had not finished.
+ */
+final class AlignIdentityDocuments
+{
+    public function __construct(
+        private readonly GenerateKycKey $keys,
+        private readonly SaveKycBatchStructure $structure,
+        private readonly PublishKycBatchVersion $publisher,
+        private readonly RecordAuditLog $audit,
+        private readonly DatabaseManager $database,
+    ) {}
+
+    /**
+     * What would change in this set's identity documents.
+     *
+     * @return array{group: string|null, documents: list<array{type: KycDocumentType, name: string, add: list<array<string, mixed>>, to_date: list<KycRequirementSlot>}>, absent: list<string>, waiting: bool}
+     */
+    public function plan(KycBatch $batch): array
+    {
+        $group = $this->identityGroup($batch);
+        $plan = ['group' => $group?->name, 'documents' => [], 'absent' => [], 'waiting' => false];
+
+        if ($group === null) {
+            return $plan;
+        }
+
+        $found = [];
+
+        foreach ($group->items()->with('requirement')->orderBy('sort_order')->get() as $item) {
+            /** @var KycBatchGroupRequirement $item */
+            $type = $item->requirement;
+            $document = $type instanceof KycDocumentType ? self::documentOf($type->name) : null;
+
+            if ($type === null || $document === null) {
+                continue;
+            }
+
+            $found[] = $document;
+            $slots = $type->slots()->active()->get();
+            $byLabel = $slots->keyBy(fn (KycRequirementSlot $slot) => self::normalise($slot->label));
+            $add = [];
+            $toDate = [];
+
+            foreach (IdentityDocuments::slots($document) as $wanted) {
+                if ($wanted['evidence'] !== KycEvidenceType::Value->value) {
+                    continue;
+                }
+
+                $have = $byLabel->get(self::normalise((string) $wanted['label']));
+
+                if ($have === null) {
+                    $add[] = $wanted;
+                } elseif ($wanted['format'] === KycValueFormat::Date->value
+                    && $have->evidence_type === KycEvidenceType::Value
+                    && $have->value_format !== KycValueFormat::Date->value) {
+                    $toDate[] = $have;
+                }
+            }
+
+            if ($add !== [] || $toDate !== []) {
+                $plan['documents'][] = ['type' => $type, 'name' => $type->name, 'add' => $add, 'to_date' => $toDate];
+            }
+        }
+
+        $plan['absent'] = array_values(array_diff(
+            [IdentityDocuments::NATIONAL_ID, IdentityDocuments::PASSPORT, IdentityDocuments::DRIVING_LICENCE],
+            $found,
+        ));
+        $plan['waiting'] = $batch->published_version > 0 && $this->publisher->hasUnpublishedChanges($batch);
+
+        return $plan;
+    }
+
+    /**
+     * Make the changes and publish them as the set's next version. Returns the
+     * version published, or null when nothing needed doing or the set waits on
+     * someone else's changes.
+     */
+    public function apply(KycBatch $batch): ?int
+    {
+        $plan = $this->plan($batch);
+
+        if ($plan['documents'] === [] || $plan['waiting']) {
+            return null;
+        }
+
+        return $this->database->transaction(function () use ($batch, $plan) {
+            foreach ($plan['documents'] as $document) {
+                $type = $document['type'];
+                $position = (int) $type->slots()->active()->max('sort_order');
+
+                foreach ($document['add'] as $slot) {
+                    KycRequirementSlot::create([
+                        'kyc_document_type_id' => $type->id,
+                        'key' => $this->keys->forSlot($type, (string) $slot['label']),
+                        'label' => $slot['label'],
+                        'label_bn' => $slot['label_bn'],
+                        'instructions' => null,
+                        'instructions_bn' => null,
+                        'is_required' => (bool) $slot['required'],
+                        'evidence_type' => KycEvidenceType::Value,
+                        'accepted_mime_types' => null,
+                        'max_size_kb' => null,
+                        'value_label' => $slot['value_label'],
+                        'value_label_bn' => $slot['value_label_bn'],
+                        'value_format' => $slot['format'] === KycValueFormat::Date->value ? KycValueFormat::Date->value : null,
+                        'is_sensitive' => (bool) $slot['sensitive'],
+                        'sort_order' => ++$position,
+                    ]);
+                }
+
+                foreach ($document['to_date'] as $slot) {
+                    $slot->forceFill(['value_format' => KycValueFormat::Date->value])->save();
+                }
+
+                $this->structure->refreshLegacyColumns($type);
+            }
+
+            $this->audit->handle(new AuditEntry(
+                action: 'kyc.identity_documents_aligned',
+                actorType: 'system',
+                actorLabel: 'artisan kyc:identity-documents',
+                auditableType: KycBatch::class,
+                auditableId: $batch->id,
+                after: [
+                    'batch' => $batch->key,
+                    'added' => array_sum(array_map(fn (array $document) => count($document['add']), $plan['documents'])),
+                    'made_dates' => array_sum(array_map(fn (array $document) => count($document['to_date']), $plan['documents'])),
+                ],
+                module: 'kyc',
+            ));
+
+            return $this->publisher->handle($batch->refresh())->version;
+        });
+    }
+
+    /** The group an applicant chooses their identity document in: the first "any one" group. */
+    private function identityGroup(KycBatch $batch): ?KycBatchGroup
+    {
+        return $batch->groups()
+            ->where('completion_rule', KycCompletionRule::Any->value)
+            ->orderBy('sort_order')
+            ->first();
+    }
+
+    /** Which of the three documents a requirement is, by its name, whatever staff spelled. */
+    public static function documentOf(string $name): ?string
+    {
+        $name = self::normalise($name);
+
+        return match (true) {
+            str_contains($name, 'passport') => IdentityDocuments::PASSPORT,
+            str_contains($name, 'driving') => IdentityDocuments::DRIVING_LICENCE,
+            str_contains($name, 'national') || preg_match('/\bnid\b/', $name) === 1 => IdentityDocuments::NATIONAL_ID,
+            default => null,
+        };
+    }
+
+    /** A label to compare: lower case, "license" read as "licence", spaces tidied. */
+    private static function normalise(string $label): string
+    {
+        return (string) preg_replace('/\s+/', ' ', str_replace('license', 'licence', mb_strtolower(trim($label))));
+    }
+}

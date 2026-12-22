@@ -51,6 +51,30 @@ function identityDropdownImage(string $name = 'photo.jpg'): UploadedFile
     return UploadedFile::fake()->image($name)->size(100);
 }
 
+/**
+ * The number and dates an option asks beside its pictures (D106), each with an
+ * answer to give: a date for a date, a document number otherwise.
+ *
+ * @return array<string, string>
+ */
+function identityDropdownDetails(array $option): array
+{
+    return KycDocumentType::query()->where('key', $option['requirement'])->sole()
+        ->slots()->where('evidence_type', 'value')->orderBy('sort_order')->get()
+        ->mapWithKeys(fn ($slot) => [$slot->key => $slot->value_format === 'date' ? '1990-03-25' : 'A1234567'])
+        ->all();
+}
+
+/** Gives an option's number and dates as the signed-in Partner. */
+function identityDropdownPartnerDetails(mixed $test, mixed $applicant, array $option): void
+{
+    foreach (identityDropdownDetails($option) as $slot => $value) {
+        $test->actingAs($applicant)->post(route('kyc.evidence.value'), [
+            'requirement' => $option['requirement'], 'slot' => $slot, 'value' => $value,
+        ])->assertSessionHasNoErrors();
+    }
+}
+
 /** Uploads one slot of an option as the signed-in Partner. */
 function identityDropdownPartnerUpload(mixed $test, mixed $applicant, array $option, int $slot): void
 {
@@ -71,19 +95,20 @@ describe('the seeded Identity group', function () {
             ->and($identity->items()->count())->toBe(3);
     });
 
-    it('offers National ID with two slots, Passport with one and Driving Licence with two', function () {
+    it('offers National ID with four items, Passport with five and Driving Licence with six (D106)', function () {
         $nid = identityDropdownOption('National ID');
         $passport = identityDropdownOption('Passport');
         $licence = identityDropdownOption('Driving Licence');
 
-        expect($nid['slots'])->toHaveCount(2)
-            ->and($passport['slots'])->toHaveCount(1)
-            ->and($licence['slots'])->toHaveCount(2)
+        // Pictures, then the number and dates (D106).
+        expect($nid['slots'])->toHaveCount(4)
+            ->and($passport['slots'])->toHaveCount(5)
+            ->and($licence['slots'])->toHaveCount(6)
             // The National ID and Licence slots are different rows, even if labelled alike.
             ->and(
                 KycDocumentType::query()->whereIn('key', [$nid['requirement'], $licence['requirement']])
                     ->with('slots')->get()->flatMap->slots->pluck('id')->unique()->count()
-            )->toBe(4);
+            )->toBe(10);
     });
 });
 
@@ -116,6 +141,7 @@ describe('a Partner', function () {
 
     it('completes Identity with a Passport alone', function () {
         identityDropdownPartnerUpload($this, $this->applicant, $this->passport, 0);
+        identityDropdownPartnerDetails($this, $this->applicant, $this->passport);
 
         $this->actingAs($this->applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page
@@ -124,9 +150,10 @@ describe('a Partner', function () {
                 ->where('batch.groups.0.selected', [$this->passport['requirement']]));
     });
 
-    it('completes Identity with National ID front and back', function () {
+    it('completes Identity with National ID front, back, number and date of birth', function () {
         identityDropdownPartnerUpload($this, $this->applicant, $this->nid, 0);
         identityDropdownPartnerUpload($this, $this->applicant, $this->nid, 1);
+        identityDropdownPartnerDetails($this, $this->applicant, $this->nid);
 
         $this->actingAs($this->applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page
@@ -142,7 +169,7 @@ describe('a Partner', function () {
         $response->assertInertia(fn (Assert $page) => $page
             ->where('batch.groups.0.satisfied', false)
             ->where('batch.groups.0.options.0.provided', 1)
-            ->where('batch.groups.0.options.0.total', 2));
+            ->where('batch.groups.0.options.0.total', 4));
 
         $missing = json_encode($response->viewData('page')['props']['batch']['missing']);
 
@@ -153,9 +180,10 @@ describe('a Partner', function () {
         expect(KycSubmission::query()->sole()->status->value)->toBe('draft');
     });
 
-    it('completes Identity with Driving Licence front and back', function () {
+    it('completes Identity with Driving Licence front, back, number and dates', function () {
         identityDropdownPartnerUpload($this, $this->applicant, $this->licence, 0);
         identityDropdownPartnerUpload($this, $this->applicant, $this->licence, 1);
+        identityDropdownPartnerDetails($this, $this->applicant, $this->licence);
 
         $this->actingAs($this->applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page
@@ -165,6 +193,7 @@ describe('a Partner', function () {
 
     it('keeps Business Verification independent of a complete Identity group', function () {
         identityDropdownPartnerUpload($this, $this->applicant, $this->passport, 0);
+        identityDropdownPartnerDetails($this, $this->applicant, $this->passport);
 
         $this->actingAs($this->applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page
@@ -233,7 +262,7 @@ describe('a Supplier', function () {
                 ->has('batch.groups.0.options', 3));
     });
 
-    it('completes Identity with Driving Licence front and back, and not with the front alone', function () {
+    it('completes Identity with Driving Licence front, back, number and dates, and not with the front alone', function () {
         $this->post(route('supplier.kyc.evidence.file'), [
             'requirement' => $this->licence['requirement'], 'slot' => $this->licence['slots'][0], 'file' => identityDropdownImage(),
         ])->assertSessionHasNoErrors();
@@ -244,6 +273,16 @@ describe('a Supplier', function () {
         $this->post(route('supplier.kyc.evidence.file'), [
             'requirement' => $this->licence['requirement'], 'slot' => $this->licence['slots'][1], 'file' => identityDropdownImage('back.jpg'),
         ])->assertSessionHasNoErrors();
+
+        // Both pictures are not yet the whole licence: its number and dates too (D106).
+        $this->get(route('supplier.kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page->where('batch.groups.0.satisfied', false));
+
+        foreach (identityDropdownDetails($this->licence) as $slot => $value) {
+            $this->post(route('supplier.kyc.evidence.value'), [
+                'requirement' => $this->licence['requirement'], 'slot' => $slot, 'value' => $value,
+            ])->assertSessionHasNoErrors();
+        }
 
         $this->get(route('supplier.kyc.create'))
             ->assertInertia(fn (Assert $page) => $page

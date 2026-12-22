@@ -24,6 +24,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
+import DateField from '@/components/forms/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
@@ -775,13 +776,21 @@ const FILE_EVIDENCE = ['file', 'image', 'pdf'];
 
 /** Whether a slot takes the whole row rather than half of it. */
 function fullWidth(slots: KycBatchSlot[], slot: KycBatchSlot): boolean {
-    if (!FILE_EVIDENCE.includes(slot.evidence)) {
+    if (slot.evidence === 'declaration') {
         return true;
     }
 
-    const files = slots.filter((one) => FILE_EVIDENCE.includes(one.evidence));
+    // Files pair with files (front and back), typed answers with typed answers
+    // (number and date of birth, issue and expiry dates); the odd one out of
+    // either takes the whole row.
+    const isFile = FILE_EVIDENCE.includes(slot.evidence);
+    const kind = slots.filter(
+        (one) =>
+            FILE_EVIDENCE.includes(one.evidence) === isFile &&
+            one.evidence !== 'declaration',
+    );
 
-    return files.length % 2 === 1 && files[files.length - 1] === slot;
+    return kind.length % 2 === 1 && kind[kind.length - 1] === slot;
 }
 
 function SlotField({
@@ -844,6 +853,19 @@ function SlotField({
         );
     };
 
+    const keepValue = () => {
+        if (value.trim() === '' || request.busy) {
+            return;
+        }
+
+        request.send(endpoints.value, {
+            requirement,
+            slot: slot.key,
+            value,
+        });
+        setValue('');
+    };
+
     const clear = () => {
         setLocalPreview(null);
         setShowStored(false);
@@ -872,6 +894,15 @@ function SlotField({
                     <StatusPill
                         tone="success"
                         label={t('kyc.batch_form.accepted')}
+                    />
+                )}
+                {/* A typed answer is kept as soon as it is given: a tick says so. */}
+                {slot.evidence === 'value' && current && !accepted && (
+                    <Check
+                        className="text-success size-4"
+                        role="img"
+                        aria-label={t('kyc.batch_form.saved')}
+                        data-test="kyc-value-saved"
                     />
                 )}
             </div>
@@ -1096,48 +1127,51 @@ function SlotField({
                 </div>
             )}
 
-            {slot.evidence === 'value' && (
-                <div className="space-y-1.5">
-                    {current?.value_preview && (
-                        <p className="text-muted-foreground text-xs">
-                            {t('kyc.batch_form.value_saved', {
-                                value: current.value_preview,
-                            })}
-                        </p>
-                    )}
-                    {!locked && (
-                        <div className="flex items-end gap-2">
-                            <Input
-                                id={id}
-                                value={value}
-                                autoComplete="off"
-                                maxLength={255}
-                                placeholder={slot.value_label ?? slot.label}
-                                disabled={request.busy}
-                                onChange={(event) =>
-                                    setValue(event.target.value)
-                                }
-                                className="max-w-xs"
-                            />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                disabled={request.busy || value.trim() === ''}
-                                onClick={() => {
-                                    request.send(endpoints.value, {
-                                        requirement,
-                                        slot: slot.key,
-                                        value,
-                                    });
-                                    setValue('');
-                                }}
-                            >
-                                {t('common.actions.save')}
-                            </Button>
-                        </div>
-                    )}
-                </div>
-            )}
+            {slot.evidence === 'value' &&
+                slot.format === 'date' && (
+                    // Banij's own date box; the date is kept as it is picked (D106).
+                    <DateField
+                        id={id}
+                        value={current?.date ?? ''}
+                        disabled={locked || request.busy}
+                        onChange={(picked) =>
+                            picked
+                                ? request.send(endpoints.value, {
+                                      requirement,
+                                      slot: slot.key,
+                                      value: picked,
+                                  })
+                                : clear()
+                        }
+                    />
+                )}
+
+            {slot.evidence === 'value' &&
+                slot.format !== 'date' && (
+                    // Kept when the box is left or Enter is pressed: no Save button
+                    // beside it. What is kept shows masked in the empty box.
+                    <Input
+                        id={id}
+                        value={value}
+                        autoComplete="off"
+                        maxLength={255}
+                        placeholder={
+                            current?.value_preview ??
+                            slot.value_label ??
+                            slot.label
+                        }
+                        disabled={locked || request.busy}
+                        onChange={(event) => setValue(event.target.value)}
+                        onBlur={keepValue}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter') {
+                                event.preventDefault();
+                                keepValue();
+                            }
+                        }}
+                        className={cn(current && 'placeholder:text-foreground')}
+                    />
+                )}
 
             {slot.evidence === 'declaration' && (
                 <div className="flex items-start gap-2.5">
