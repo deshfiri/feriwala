@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Who at Banij assigned a package to an account still being set up (D103).
+ * Who at Banij assigned a package to an account still being set up (D109).
  *
  * Set only on a subscription an administrator chose for the partner: the
  * partner is then not asked to choose a package, and cannot swap it. Null on

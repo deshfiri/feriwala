@@ -6,7 +6,7 @@ use App\Domain\Account\Enums\OnboardingStep;
 use App\Domain\Account\OnboardingState;
 
 /**
- * What is true of one account's onboarding, read from its records (D103).
+ * What is true of one account's onboarding, read from its records (D109).
  *
  * The single answer to "where is this partner": the stepper, the guards on
  * each step's pages, the mobile app and the admin dossier all read it, so a

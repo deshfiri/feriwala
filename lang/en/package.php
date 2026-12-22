@@ -193,7 +193,7 @@ return [
         'submit' => 'Assign',
         'done' => 'Package assigned.',
 
-        // An account still being set up (D103).
+        // An account still being set up (D109).
         'onboarding' => [
             'description' => 'Choose the package this partner will be activated on. They will not be asked to choose one.',
             'payment' => 'Payment',

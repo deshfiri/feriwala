@@ -100,7 +100,7 @@ describe('catalogue navigation', () => {
         expect(titles).toContain('nav.profile');
     });
 
-    it('shows a partner still being set up only setting up, the package, support and settings (D103)', () => {
+    it('shows a partner still being set up only setting up, the package, support and settings (D109)', () => {
         renderFor({
             permissions: {},
             account: {

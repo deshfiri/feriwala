@@ -3509,7 +3509,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **New accounts** get the next serial in the month they register. The old numbering stays only until the existing accounts' IDs are replaced, so the two never run side by side.
 - **Not random any more.** A serial shows how many partners or vendors have joined; the Project Owner chose that over the random numbers (`BJ` plus eleven digits, `BJV` plus eight) it replaces.
 
-## D103 — Onboarding read from what happened, whichever panel did it (2026-12-22) — **amends D39; closes the Learning Center before activation**
+## D109 — Onboarding read from what happened, whichever panel did it (2026-12-22) — **amends D39; closes the Learning Center before activation**
 
 **Instructed by the Project Owner on 2026-12-22** (_Partner Registration, Onboarding & Account Activation Workflow Fix_): keep the nine steps, and let a step Banij completes in the Admin Panel count in the Partner Panel too.
 

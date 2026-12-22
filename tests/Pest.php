@@ -279,7 +279,7 @@ function testPendingPackageChoice(BusinessAccount $account, ?int $assignedBy = n
 
 /**
  * An account still being set up that has chosen its package and paid for it
- * (D39, D103): identity verification and the application are open to it.
+ * (D39, D109): identity verification and the application are open to it.
  * For a step past payment, a bare status is no longer enough.
  */
 function testPaidOnboardingAccount(AccountStatus $status): BusinessAccount
@@ -358,7 +358,7 @@ function testAccountReadyForActivation(int $readyDaysAgo = 0, ?Package $package 
 {
     $account = testBusinessAccount(AccountStatus::PaymentVerificationPending);
 
-    // The package is chosen before it is paid for, and not after (D103).
+    // The package is chosen before it is paid for, and not after (D109).
     if ($package !== null) {
         app(SelectPackage::class)->handle($account, $package);
     }

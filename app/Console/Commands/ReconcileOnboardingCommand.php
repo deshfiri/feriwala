@@ -11,7 +11,7 @@ use Illuminate\Console\Command;
 
 /**
  * `php artisan onboarding:reconcile` — every partner still being set up, the
- * step their records put them on, and whether their status is behind (D103).
+ * step their records put them on, and whether their status is behind (D109).
  *
  * A dry run unless `--apply`. With it, each account's status is brought up to
  * its records by {@see AdvanceOnboarding}, the same action a partner's visit to
@@ -22,7 +22,7 @@ use Illuminate\Console\Command;
  *
  * Activated, suspended and closed accounts are not touched.
  *
- * Also lists the partners an administrator gave a package before D103 without
+ * Also lists the partners an administrator gave a package before D109 without
  * saying how it is paid for: they are not asked to choose again, and wait on
  * Banij to assign it once more with the payment due or waived.
  */
@@ -57,7 +57,7 @@ class ReconcileOnboardingCommand extends Command
                     }
 
                     if ($apply) {
-                        $advance->handle($account, 'Onboarding brought up to date with its records (D103).');
+                        $advance->handle($account, 'Onboarding brought up to date with its records (D109).');
                         $account->refresh();
                     }
 
@@ -89,7 +89,7 @@ class ReconcileOnboardingCommand extends Command
         }
 
         if ($awaitingBanij !== []) {
-            $this->components->warn('Given a package before D103 with no payment decided. Assign it again from their page, with the payment due or waived:');
+            $this->components->warn('Given a package before D109 with no payment decided. Assign it again from their page, with the payment due or waived:');
             $this->table(['Partner', 'Business'], $awaitingBanij);
         }
 

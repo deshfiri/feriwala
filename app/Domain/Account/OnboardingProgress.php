@@ -43,7 +43,7 @@ class OnboardingProgress
             // where their invoice is while they wait.
             'pending' => $this->pending($account, $facts, $current),
             // The package, and how it is paid for, when Banij decided either
-            // (D103): shown so the partner knows why they were not asked.
+            // (D109): shown so the partner knows why they were not asked.
             'package' => $this->package($facts),
             'status' => [
                 'value' => $status->value,
@@ -230,7 +230,7 @@ class OnboardingProgress
 
     /**
      * The package Banij assigned and how it is paid for, or null when the
-     * partner chose it themselves (D103).
+     * partner chose it themselves (D109).
      *
      * @return array{name: string|null, heading: string, body: string}|null
      */
@@ -260,7 +260,7 @@ class OnboardingProgress
 
     /**
      * Where the partner should be sent: the page of the one thing to do next,
-     * or the status page when there is only waiting (D103).
+     * or the status page when there is only waiting (D109).
      */
     public function nextUrl(BusinessAccount $account): string
     {

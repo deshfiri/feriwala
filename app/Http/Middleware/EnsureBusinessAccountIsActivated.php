@@ -83,7 +83,7 @@ class EnsureBusinessAccountIsActivated
 
         /*
          * Not the Learning Center: like the rest of the Partner panel it opens
-         * on activation (D103, which closes what was opened on 2026-12-14).
+         * on activation (D109, which closes what was opened on 2026-12-14).
          */
 
         ...self::PENDING_ROUTE_PREFIXES,

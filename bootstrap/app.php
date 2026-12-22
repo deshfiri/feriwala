@@ -143,7 +143,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'business.activated' => EnsureBusinessAccountIsActivated::class,
 
             // Each onboarding step shut until the ones before it are done:
-            // `onboarding.step:kyc` (D103). Web and mobile alike.
+            // `onboarding.step:kyc` (D109). Web and mobile alike.
             'onboarding.step' => EnsureOnboardingStepIsOpen::class,
 
             /*

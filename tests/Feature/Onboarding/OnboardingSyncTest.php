@@ -22,7 +22,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 
 /*
- * One onboarding, whichever panel moves it (D103).
+ * One onboarding, whichever panel moves it (D109).
  *
  * A step Banij completes is done for the partner too; a step not open yet is
  * shut by its address and its API, not only hidden; and the steps are read

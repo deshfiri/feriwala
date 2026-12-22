@@ -237,7 +237,7 @@ describe('managing videos', function () {
     it('schedules a video with a time to come, and the minute sweep publishes it and tells Partners once', function () {
         Queue::fake();
         $at = CarbonImmutable::now()->addHour();
-        // Still being set up: the Learning Center is not open to it yet (D103).
+        // Still being set up: the Learning Center is not open to it yet (D109).
         $settingUp = testBusinessAccount(AccountStatus::KycPending);
 
         $this->actingAs($this->staff)
@@ -595,7 +595,7 @@ describe('the Partner\'s Learning Center', function () {
                 ->has('video.related', 2));
     });
 
-    it('opens on activation, like the rest of the Partner panel (D103)', function () {
+    it('opens on activation, like the rest of the Partner panel (D109)', function () {
         $video = learningVideo();
         $onboarding = testBusinessAccount(AccountStatus::KycPending);
 

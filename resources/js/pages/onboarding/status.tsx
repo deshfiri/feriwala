@@ -57,7 +57,7 @@ export default function OnboardingStatus({
                     </Notice>
                 )}
 
-                {/* Banij chose the package, or waived its payment (D103): why
+                {/* Banij chose the package, or waived its payment (D109): why
                     those steps were not asked of the partner. */}
                 {progress.package && (
                     <Notice tone="info" title={progress.package.heading}>

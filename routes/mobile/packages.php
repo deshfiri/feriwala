@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route;
 // Choosing a package and living with the subscription (§8). Every one of these
 // is on the §5.4 allow-list (`packages.`, `subscription.`), so none sits behind
 // `mobile.activated`: renewal in particular has to work after a term has lapsed.
-// Shut once the package is paid for or Banij assigned it (D103).
+// Shut once the package is paid for or Banij assigned it (D109).
 Route::middleware('onboarding.step:package')->group(function () {
     Route::get('packages', [PackageController::class, 'index'])->name('packages.index');
     Route::post('packages/{package}/select', [PackageController::class, 'select'])->name('packages.select');

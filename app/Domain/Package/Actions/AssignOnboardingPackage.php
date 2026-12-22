@@ -25,7 +25,7 @@ use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
 
 /**
- * Banij chooses the package for a partner still being set up (D103).
+ * Banij chooses the package for a partner still being set up (D109).
  *
  * The partner is then not asked to choose one, and cannot swap it. What it
  * costs is a separate decision, made here and recorded:

@@ -208,7 +208,7 @@ class BusinessAccountPolicy
     }
 
     /**
-     * Waiving the activation payment of an account still being set up (D103).
+     * Waiving the activation payment of an account still being set up (D109).
      *
      * Standing in for a payment is part of deciding an activation, so it asks
      * for that authority rather than a new, looser permission.

@@ -44,14 +44,14 @@ return [
         'closed' => 'This account is closed.',
     ],
 
-    // A step that is not open yet, or no longer (D103).
+    // A step that is not open yet, or no longer (D109).
     'locked' => [
         'package' => 'Your package is already settled. Continue with the next step.',
         'payment' => 'There is nothing to pay at this step. Continue with the next step.',
         'kyc' => 'Complete your package payment before verifying your identity.',
     ],
 
-    // Banij chose the package, or waived its payment (D103).
+    // Banij chose the package, or waived its payment (D109).
     'assigned' => [
         'heading' => 'Banij has assigned you the :package package',
         'heading_unnamed' => 'Banij has assigned your package',

@@ -65,7 +65,7 @@ enum OnboardingStep: string
 
     /**
      * The step an account is on: the first one its records do not show as done
-     * (D103). Read from what happened rather than from the status, so a step
+     * (D109). Read from what happened rather than from the status, so a step
      * Banij completed on the partner's behalf is passed straight away.
      */
     public static function forAccount(BusinessAccount $account, ?ActivationRequirements $requirements = null): self
