@@ -3413,6 +3413,7 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **On the staff Banij Link only.** A notice says that no connection to the store's hosting opens, since when, and whether the store still calls Banij. A partner's Store status is unchanged (D88), and nobody is sent anything.
 - **Only on evidence.** Every attempt at the present webhook address since the last one that got further failed to connect, over at least an hour, and another store has taken an update since, so it is not Banij's own network. A store that answered with an error, or slowly, was reached and is not named here.
 - **A message to copy**, in the staff member's language, for the partner to send to their host: what Banij sees and what to check, both ways when the store is silent too. It offers the address of Banij's server on request and never states it.
+- **Withdrawn by the Project Owner on 2026-12-22:** "remove that notification ... we do not need this, it's like a hassle for us". Banij Link no longer names the hosting or offers a message for the host; it gives the connection's own one-line reason, as it did before.
 
 ## D94 — Maintenance is Banij's to switch, never the partner's (2026-12-21) — **amends §16.4, P5-15 and D88**
 
