@@ -130,6 +130,17 @@ describe('the product list', function () {
             ->and($skus(['featured' => 'no', 'category' => $this->kitchen->public_id]))->toBe(['FW-B']);
     });
 
+    it('finds a product by its barcode typed with spaces', function () {
+        $this->hose->forceFill(['barcode' => '8941100500012'])->save();
+
+        $skus = collect(catalogUiProps(
+            $this->actingAs($this->manager)->get(route('admin.catalog.products.index', ['search' => '894 1100 500012'])),
+            'products.data',
+        ))->pluck('sku')->all();
+
+        expect($skus)->toBe(['FW-C']);
+    });
+
     it('ignores filter and sort values it does not know', function () {
         $this->actingAs($this->manager)
             ->get(route('admin.catalog.products.index', [

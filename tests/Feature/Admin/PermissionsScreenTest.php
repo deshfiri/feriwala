@@ -51,6 +51,18 @@ it('lists every catalogue permission as system-bound', function () {
         });
 });
 
+it('finds a permission by its words in any order', function () {
+    $this->actingAs(testPlatformStaff(PlatformRole::SystemAdministrator))
+        ->get(route('admin.permissions.index', ['search' => 'view sms']))
+        ->assertInertia(function (Assert $page) {
+            $rows = collect($page->toArray()['props']['permissions']['data']);
+            $said = $rows->map(fn (array $row) => mb_strtolower($row['name'].' '.$row['description']));
+
+            expect($rows->pluck('name'))->toContain('sms.view')
+                ->and($said->every(fn (string $text) => str_contains($text, 'sms') && str_contains($text, 'view')))->toBeTrue();
+        });
+});
+
 it('filters the catalogue by module without a dotted module value swallowing its own parent', function () {
     /*
      * Regression guard mirroring RolesScreensTest's own module-parsing

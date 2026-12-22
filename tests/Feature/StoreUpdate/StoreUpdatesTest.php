@@ -235,6 +235,20 @@ describe('what stores run', function () {
         expect($installed->refresh()->needs)->toBe(['zip']);
     });
 
+    it('finds a store by its name, address or partner, however it is typed', function () {
+        storeUpdateStore();
+        $rupa = storeUpdateStore();
+        $rupa->businessAccount->forceFill(['name' => 'Rupa Fashion House'])->save();
+
+        // Its partner's name in another order; its address spaced out.
+        foreach (['house rupa', implode(' ', str_split((string) $rupa->subdomain, 5))] as $typed) {
+            $this->actingAs($this->admin)->get(route('admin.store-updates.index', ['search' => $typed]))
+                ->assertInertia(fn (Assert $page) => $page
+                    ->has('stores.data', 1)
+                    ->where('stores.data.0.id', $rupa->public_id));
+        }
+    });
+
     it('answers a store that has nothing to do, and one from before this', function () {
         $website = storeUpdateStore();
         storeUpdateCall($website, 'updates', ['version' => '1.1.0'])->assertOk()->assertExactJson(['data' => null]);

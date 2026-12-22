@@ -365,6 +365,17 @@ describe('the screen', function () {
             ->assertInertia(fn (Assert $page) => $page->has('brands.data', 3));
     });
 
+    it('finds a brand by words of its name in any order, or its slug without the dashes', function () {
+        catalogBrand(['name' => 'Walton Electronics', 'slug' => 'walton-bd']);
+        catalogBrand(['name' => 'Samsung Electronics']);
+
+        foreach (['electronics walton', 'waltonbd'] as $typed) {
+            $this->actingAs($this->manager)
+                ->get(route('admin.catalog.brands.index', ['search' => $typed]))
+                ->assertInertia(fn (Assert $page) => $page->has('brands.data', 1)->where('brands.data.0.name', 'Walton Electronics'));
+        }
+    });
+
     it('ignores a sort column it does not offer', function () {
         catalogBrand();
 

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Inventory\Models\PartnerStockCostLot;
 use App\Domain\Inventory\Models\PartnerStockItem;
 use App\Domain\Inventory\Models\PartnerStockTransfer;
@@ -11,6 +10,7 @@ use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Domain\Inventory\Queries\PartnerStockCheck;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Http\Request;
@@ -150,17 +150,17 @@ class PartnerStockController extends Controller
      */
     protected function query(array $filters, Collection $warehouses): EloquentBuilder
     {
-        $term = $filters['search'] === null ? null : '%'.addcslashes($filters['search'], '%_\\').'%';
         $warehouse = $filters['warehouse'] === null ? null : $warehouses->firstWhere('public_id', $filters['warehouse']);
 
         $query = PartnerStockItem::query()
             ->with(['account:id,public_id,name', 'product:id,public_id,name,sku,deleted_at', 'variant:id,public_id,product_id,sku'])
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereIn('business_account_id', app(PartnerSearch::class)->ids((string) $filters['search']) ?? [])
-                // The relation already includes a deleted Product.
-                ->orWhereHas('product', fn (Builder $product) => $product
-                    ->where(fn (Builder $match) => $match->where('name', 'ilike', $term)->orWhere('sku', 'ilike', $term)))
-                ->orWhereHas('variant', fn (Builder $variant) => $variant->where('sku', 'ilike', $term))));
+            // The partner, or the product (a deleted one included) and its codes.
+            ->tap(fn (Builder $query) => Search::in($query, $filters['search'], [
+                Search::partner('partner_stock_items.business_account_id'),
+                Search::product('partner_stock_items.product_id'),
+                Search::code('(SELECT products.sku FROM products WHERE products.id = partner_stock_items.product_id)'),
+                Search::code('(SELECT product_variants.sku FROM product_variants WHERE product_variants.id = partner_stock_items.product_variant_id)'),
+            ]));
 
         if ($filters['warehouse'] !== null) {
             // An unknown warehouse id matches nothing rather than everything.

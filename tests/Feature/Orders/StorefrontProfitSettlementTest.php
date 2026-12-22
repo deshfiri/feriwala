@@ -327,6 +327,22 @@ describe('who earns, and how much', function () {
             ->and(storefrontProfitCredited($account))->toBe('2148.00');
     });
 
+    it('lets staff find a settlement by its order\'s reference without dashes, or by the Partner\'s ID', function () {
+        [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
+        $order = storefrontProfitPlace($website, 1, '2600.00');
+        $other = storefrontProfitPlace($website, 1, '2600.00');
+        storefrontProfitDeliver($order, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        storefrontProfitDeliver($other, CarbonImmutable::parse('2026-11-01 10:00:00'));
+        DB::table('business_accounts')->where('id', $account->id)->update(['partner_number' => 'BNJ-P-1126-004321']);
+
+        $find = fn (string $search) => $this->actingAs($this->staff)->get(route('admin.storefront-profits.index', ['search' => $search]));
+
+        $find(strtolower(str_replace('-', '', $order->reference)))->assertInertia(fn (Assert $page) => $page
+            ->has('profits.data', 1)
+            ->where('profits.data.0.order.reference', $order->reference));
+        $find('004321')->assertInertia(fn (Assert $page) => $page->has('profits.data', 2));
+    });
+
     it('credits a Non-Conditional Partner paid through Banij\'s gateway', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
         $order = storefrontProfitPlace($website, 2, '2600.00', 'online');

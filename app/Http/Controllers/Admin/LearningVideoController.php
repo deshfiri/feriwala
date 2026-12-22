@@ -12,10 +12,12 @@ use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Policies\LearningCenterPolicy;
 use App\Domain\Learning\PrivateR2Videos;
+use App\Domain\Learning\Queries\LearningLibrary;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Learning\SaveLearningVideoRequest;
 use App\Http\Responses\PrivateVideo;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +50,7 @@ class LearningVideoController extends Controller
             ->with(['category', 'thumbnailFile'])
             ->withCount(['progress as completed_count' => fn (Builder $progress) => $progress->whereNotNull('completed_at')])
             ->withCount('progress as started_count')
-            ->when($search !== '', fn (Builder $query) => $query->where('title', 'ilike', '%'.addcslashes($search, '%_\\').'%'))
+            ->tap(fn (Builder $query) => Search::in($query, $search, LearningLibrary::searchFields()))
             ->when(in_array($status, LearningVideoStatus::values(), true), fn (Builder $query) => $query->where('status', $status))
             ->when($category !== '', fn (Builder $query) => $query->whereHas('category', fn (Builder $inner) => $inner->where('public_id', $category)))
             ->when(in_array($sort, ['title', 'published_at', 'views', 'priority'], true),

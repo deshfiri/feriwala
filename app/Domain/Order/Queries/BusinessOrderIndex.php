@@ -12,6 +12,7 @@ use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -158,11 +159,12 @@ class BusinessOrderIndex
             ->when($filters['payment'] !== null, fn (Builder $query) => $query->where('payment_state', $filters['payment']))
             ->when($filters['from'] !== null, fn (Builder $query) => $query->whereDate('placed_at', '>=', $filters['from']))
             ->when($filters['to'] !== null, fn (Builder $query) => $query->whereDate('placed_at', '<=', $filters['to']))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->where('number', 'ilike', "%{$term}%")
-                ->orWhere('secondary_number', 'ilike', "%{$term}%")
-                ->orWhere('customer_name', 'ilike', "%{$term}%")
-                ->orWhere('customer_phone', 'ilike', "%{$term}%")))
+            ->when($term !== null, fn (Builder $query) => Search::in($query, $term, [
+                Search::code('business_orders.number'),
+                Search::code('business_orders.secondary_number'),
+                Search::text('business_orders.customer_name'),
+                Search::phone('business_orders.customer_phone'),
+            ]))
             ->orderBy($column, $direction)
             ->orderBy('kind')
             ->orderBy('public_id', $direction);

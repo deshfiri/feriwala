@@ -2,13 +2,14 @@
 
 namespace App\Domain\Order\Queries;
 
-use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Order\Enums\PartnerPayableStatus;
+use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerPayableEntry;
 use App\Domain\Wallet\Models\WalletTransaction;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
+use App\Support\Search\Search;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -191,18 +192,22 @@ class PartnerPayableBook
      */
     protected function matching(?int $accountId, array $filters): Builder
     {
-        $like = $filters['search'] === null ? null : '%'.addcslashes($filters['search'], '%_\\').'%';
-
         return PartnerPayable::query()
             ->when($accountId !== null, fn (Builder $query) => $query->where('business_account_id', $accountId))
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('status', $filters['status']))
             ->when($filters['from'] !== null, fn (Builder $query) => $query->where('created_at', '>=', Carbon::parse((string) $filters['from'])->startOfDay()))
             ->when($filters['to'] !== null, fn (Builder $query) => $query->where('created_at', '<=', Carbon::parse((string) $filters['to'])->endOfDay()))
-            ->when($like !== null, fn (Builder $query) => $query->where(fn (Builder $any) => $any
-                ->where('reference', 'ilike', $like)
-                ->orWhereHas('order', fn (Builder $order) => $order->where('reference', 'ilike', $like))
-                ->orWhereHas('entries.walletTransaction', fn (Builder $transaction) => $transaction->where('reference', 'ilike', $like))
+            ->when($filters['search'] !== null, fn (Builder $query) => Search::in($query, $filters['search'], [
+                Search::code('partner_payables.reference'),
+                // The order it is for, and the wallet postings that settled it, by their references.
+                Search::custom(word: fn ($any, string $word) => $any
+                    ->orWhereIn('partner_payables.order_id', Order::query()->select('orders.id')
+                        ->tap(fn (Builder $orders) => Search::in($orders, $word, [Search::code('orders.reference')])))
+                    ->orWhereIn('partner_payables.id', PartnerPayableEntry::query()->select('partner_payable_entries.partner_payable_id')
+                        ->whereIn('partner_payable_entries.wallet_transaction_id', WalletTransaction::query()->select('wallet_transactions.id')
+                            ->tap(fn (Builder $postings) => Search::in($postings, $word, [Search::code('wallet_transactions.reference')]))))),
                 // A Partner searches their own records; only staff search by Partner.
-                ->when($accountId === null, fn (Builder $staff) => $staff->orWhereIn('business_account_id', app(PartnerSearch::class)->ids((string) $filters['search']) ?? []))));
+                ...($accountId === null ? [Search::partner('partner_payables.business_account_id')] : []),
+            ]));
     }
 }

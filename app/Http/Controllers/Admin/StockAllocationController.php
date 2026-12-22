@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Inventory\Actions\AllocateStock;
 use App\Domain\Inventory\Actions\ReleaseAllocatedStock;
 use App\Domain\Inventory\Exceptions\InventoryRefused;
@@ -12,7 +11,9 @@ use App\Domain\Inventory\Models\StockItem;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Eloquent\Builder;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -56,12 +57,14 @@ class StockAllocationController extends Controller
                 'item.variant:id,sku',
             ])
             ->when($held, fn (Builder $query) => $query->where('quantity', '>', 0))
-            ->when($term !== null, fn (Builder $query) => $query->where(fn (Builder $inner) => $inner
-                ->whereIn('business_account_id', app(PartnerSearch::class)->ids($term) ?? [])
-                ->orWhereHas('item.product', fn (Builder $product) => $product
-                    ->where('name', 'ilike', "%{$term}%")
-                    ->orWhere('sku', 'ilike', "%{$term}%"))
-                ->orWhereHas('item.variant', fn (Builder $variant) => $variant->where('sku', 'ilike', "%{$term}%"))))
+            // The partner it is set aside for, or the stock row's product or codes.
+            ->tap(fn (Builder $query) => Search::in($query, $term, [
+                Search::partner('stock_allocations.business_account_id'),
+                Search::custom(whole: fn (AnyBuilder $any, string $typed) => $any->orWhereIn(
+                    'stock_allocations.stock_item_id',
+                    StockItem::query()->select('stock_items.id')->tap(fn (Builder $items) => Search::in($items, $typed, StockController::searchFields())),
+                )),
+            ]))
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)

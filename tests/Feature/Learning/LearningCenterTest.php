@@ -295,6 +295,17 @@ describe('managing videos', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('admin/learning-center/videos/index')->where('can.publish', true));
     });
+
+    it('finds a video for staff by words of its title, description or keywords, as partners find it', function () {
+        learningVideo(['title' => 'Welcome to Banij', 'keywords' => ['start']]);
+        learningVideo(['title' => 'Handling orders', 'description' => 'Packing and courier booking']);
+
+        $titles = fn (string $typed) => collect($this->actingAs($this->staff)->get(route('admin.learning-center.videos.index', ['search' => $typed]))
+            ->assertOk()->viewData('page')['props']['videos']['data'])->pluck('title')->all();
+
+        expect($titles('courier orders'))->toBe(['Handling orders'])
+            ->and($titles('start'))->toBe(['Welcome to Banij']);
+    });
 });
 
 describe('video sources', function () {
@@ -555,6 +566,8 @@ describe('the Partner\'s Learning Center', function () {
 
         expect($titles())->toBe(['Welcome to Banij', 'Handling orders', 'Wallet basics'])
             ->and($titles(['search' => 'start']))->toBe(['Welcome to Banij'])
+            // A word of the title and a keyword, in either order.
+            ->and($titles(['search' => 'start banij']))->toBe(['Welcome to Banij'])
             ->and($titles(['category' => LearningCategory::query()->where('slug', 'order-management')->value('public_id')]))->toBe(['Handling orders'])
             ->and($titles(['learning' => 'continue']))->toBe(['Welcome to Banij'])
             ->and($titles(['learning' => 'completed']))->toBe(['Wallet basics'])

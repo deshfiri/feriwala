@@ -9,6 +9,9 @@ use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
 use App\Domain\Learning\VideoLinks;
 use App\Models\User;
+use App\Support\Search\Field;
+use App\Support\Search\Search;
+use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -53,6 +56,20 @@ class LearningLibrary
     }
 
     /**
+     * Where a search for a video looks: its title, description and keywords.
+     *
+     * @return list<Field>
+     */
+    public static function searchFields(): array
+    {
+        return [
+            Search::text('learning_videos.title'),
+            Search::text('learning_videos.description'),
+            Search::custom(word: fn (AnyBuilder $any, string $word) => $any->orWhereRaw('learning_videos.keywords::text ilike ?', [Search::contains($word)])),
+        ];
+    }
+
+    /**
      * @param  array{search?: string|null, category?: string|null, sort?: string|null, learning?: string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
@@ -60,15 +77,7 @@ class LearningLibrary
     {
         $query = LearningVideo::query()->visible()->with(['category', 'thumbnailFile']);
 
-        $search = trim((string) ($filters['search'] ?? ''));
-
-        if ($search !== '') {
-            $like = '%'.addcslashes($search, '\\%_').'%';
-            $query->where(fn (Builder $match) => $match
-                ->where('title', 'ilike', $like)
-                ->orWhere('description', 'ilike', $like)
-                ->orWhereRaw('keywords::text ilike ?', [$like]));
-        }
+        Search::in($query, $filters['search'] ?? null, self::searchFields());
 
         if (is_string($filters['category'] ?? null) && $filters['category'] !== '') {
             $query->whereHas('category', fn (Builder $category) => $category->where('public_id', $filters['category']));

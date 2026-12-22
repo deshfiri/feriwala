@@ -241,6 +241,16 @@ describe('following a return or an exchange', function () {
         $this->actingAs($this->strangerOwner)->post(route('cases.cancel', $mine->public_id))->assertNotFound();
     });
 
+    it('finds a case by its reference or its order\'s, however they are typed', function () {
+        $first = caseTestOpenReturn(caseTestDeliveredOrder(), 1);
+        caseTestOpenReturn(caseTestDeliveredOrder(), 1);
+
+        foreach ([strtolower(str_replace('-', '', $first->reference)), strtolower(str_replace('-', ' ', $first->order->reference))] as $search) {
+            $this->actingAs($this->partner)->get(route('cases.index', ['search' => $search]))
+                ->assertInertia(fn (Assert $page) => $page->has('cases.data', 1)->where('cases.data.0.reference', $first->reference));
+        }
+    });
+
     it('says what happens next in plain words, and what to do', function () {
         $case = caseTestOpenReturn(caseTestDeliveredOrder(), 2);
         $show = fn () => $this->actingAs($this->partner)->get(route('cases.show', $case->public_id));
@@ -385,6 +395,19 @@ describe('My Damages', function () {
         // Another Partner's search finds nothing of these.
         $this->actingAs($this->strangerOwner)->get(route('damages.index', ['search' => $first->reference]))
             ->assertInertia(fn (Assert $page) => $page->has('damages.data', 0));
+    });
+
+    it('finds an item by its order\'s reference without dashes, or the product\'s name in small letters', function () {
+        websiteTestWallet($this->account, '10000.00');
+        $first = caseTestDamagePosted(caseTestDeliveredOrder());
+        caseTestDamagePosted(caseTestDeliveredOrder());
+
+        $list = fn (string $search) => $this->actingAs($this->partner)->get(route('damages.index', ['search' => $search]));
+
+        $list(strtolower(str_replace('-', '', $first->order->reference)))->assertInertia(fn (Assert $page) => $page
+            ->has('damages.data', 1)
+            ->where('damages.data.0.reference', $first->reference));
+        $list(mb_strtolower($first->product_name))->assertInertia(fn (Assert $page) => $page->has('damages.data', 2));
     });
 
     it('is a 404 for another Partner, for the page and for every action', function () {

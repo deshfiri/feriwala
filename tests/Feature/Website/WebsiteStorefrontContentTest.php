@@ -169,6 +169,17 @@ it('narrows a shop\'s messages by what was typed and by read or unread', functio
             ->where('filters', ['search' => '%', 'status' => 'unread']));
 });
 
+it('finds a shop\'s message by the phone number however it is typed, or by words from different fields', function () {
+    $this->website->contactMessages()->create(['name' => 'Rahim', 'email' => 'rahim@example.com', 'phone' => '+8801712345678', 'subject' => 'Size question', 'message' => 'Blue panjabi in XL?']);
+    $this->website->contactMessages()->create(['name' => 'Karim', 'email' => 'karim@example.com', 'phone' => '+8801898765432', 'subject' => 'Delivery', 'message' => 'When will it arrive?']);
+
+    foreach (['01712-345678', 'xl rahim'] as $search) {
+        $this->actingAs($this->account->owner)
+            ->get(route('websites.messages.index', [$this->website->public_id, 'search' => $search]))
+            ->assertInertia(fn (Assert $page) => $page->has('messages.data', 1)->where('messages.data.0.name', 'Rahim'));
+    }
+});
+
 it('shows one shop nothing of another shop\'s messages', function () {
     $other = websiteTestAccount();
     $theirs = Website::factory()->forAccount($other)->active()->create();

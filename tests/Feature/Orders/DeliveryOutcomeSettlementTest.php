@@ -1162,6 +1162,14 @@ describe('the undelivered orders list', function () {
             ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $awaiting->reference));
     });
 
+    it('finds an undelivered order by its reference in small letters without dashes', function () {
+        $awaiting = undeliveredFailedOrder();
+        undeliveredFailedOrder();
+
+        $this->actingAs($this->staff)->get(route('admin.orders.undelivered.index', ['search' => strtolower(str_replace('-', '', $awaiting->reference))]))
+            ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $awaiting->reference));
+    });
+
     it('is only for staff who may see orders', function () {
         $this->actingAs(testPlatformStaff(PlatformRole::ContentManager))
             ->get(route('admin.orders.undelivered.index'))
