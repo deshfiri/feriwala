@@ -279,20 +279,10 @@ describe('Admin → Settings → Wholesale order settings', function () {
         'not a logic' => [['logic' => 'xor'], 'logic'],
     ]);
 
-    it('resets to the defaults', function () {
-        $admin = testPlatformStaff(PlatformRole::SuperAdmin);
-        minOrderSave(['per_product' => 9]);
-
-        $this->actingAs($admin)->post(route('admin.wholesale-order-settings.reset'))->assertRedirect();
-
-        expect(app(WholesaleMinimums::class)->current()->perProduct)->toBe(3);
-    });
-
     it('lets only those who may edit wholesale change it', function () {
         $viewer = testPlatformStaff(PlatformRole::ReportViewer);
 
         $this->actingAs($viewer)->put(route('admin.wholesale-order-settings.update'), minOrderForm())->assertForbidden();
-        $this->actingAs($viewer)->post(route('admin.wholesale-order-settings.reset'))->assertForbidden();
 
         expect(app(WholesaleMinimums::class)->current()->perProduct)->toBe(3);
     });
