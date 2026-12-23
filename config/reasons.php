@@ -58,6 +58,8 @@ return [
         'admin.accounts.password.*',
         // Changing an owner's login email or mobile changes who can sign in.
         'admin.accounts.details.*',
+        // Banij changing a partner's application for them (D117).
+        'admin.accounts.application.*',
         'admin.payments.manual-settlement',
         'admin.wallets.adjustments.*',
         'admin.wallets.reversals.*',

@@ -51,7 +51,24 @@ export default function OnboardingStatus({
                         role="alert"
                         title={progress.blocked_reason}
                     >
-                        {progress.feedback && <p>{progress.feedback}</p>}
+                        {/* Exactly what to fix, with Banij's note on each (D117). */}
+                        {(progress.corrections ?? []).length > 0 && (
+                            <ul className="mb-2 list-disc space-y-0.5 pl-5">
+                                {(progress.corrections ?? []).map((field) => (
+                                    <li key={field.key}>
+                                        <span className="font-medium">
+                                            {field.label}
+                                        </span>
+                                        {field.note && `: ${field.note}`}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {progress.feedback && (
+                            <p className="whitespace-pre-line">
+                                {progress.feedback}
+                            </p>
+                        )}
                     </Notice>
                 )}
 

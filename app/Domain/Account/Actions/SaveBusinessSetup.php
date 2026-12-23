@@ -2,7 +2,9 @@
 
 namespace App\Domain\Account\Actions;
 
+use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\BusinessSetup;
+use App\Domain\Account\Data\StaffEdit;
 use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
@@ -34,9 +36,11 @@ class SaveBusinessSetup
     ) {}
 
     /**
+     * @param  StaffEdit|null  $staff  Banij correcting it on the partner's behalf (D117)
+     *
      * @throws OnboardingRefused
      */
-    public function handle(BusinessAccount $account, BusinessSetup $setup): BusinessAccount
+    public function handle(BusinessAccount $account, BusinessSetup $setup, ?StaffEdit $staff = null): BusinessAccount
     {
         $extension = PreferredDomainExtensions::normalise($setup->domainExtension);
 
@@ -50,17 +54,23 @@ class SaveBusinessSetup
             throw OnboardingRefused::because('domain_name_invalid', 'domain_name');
         }
 
-        return $this->database->transaction(function () use ($account, $setup, $extension, $name): BusinessAccount {
+        return $this->database->transaction(function () use ($account, $setup, $extension, $name, $staff): BusinessAccount {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
-            $this->application->assertEditable($locked);
+            $staff === null ? $this->application->assertEditable($locked) : $this->application->assertStaffEditable($locked);
+            $before = ['business_name' => $locked->name, 'preferred_domain' => $locked->preferredDomain(), 'business_address' => $this->application->businessAddress($locked)?->id];
 
-            // A mobile or email of the business's own counts once it is proved (D113).
-            if ($setup->businessMobile !== null && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
+            // A mobile or email of the business's own counts once it is proved
+            // (D113). Banij's edit passes the business's own contacts through
+            // unchanged (D117); only the partner can prove a new one.
+            $keepsMobile = $staff !== null && $setup->businessMobile === $locked->business_mobile;
+            $keepsEmail = $staff !== null && $setup->businessEmail === $locked->business_email;
+
+            if ($setup->businessMobile !== null && ! $keepsMobile && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
                 throw OnboardingRefused::because('business_mobile_unproved', 'mobile_number');
             }
 
-            if ($setup->businessEmail !== null && ! VerifyBusinessContact::emailProved($locked, $setup->businessEmail)) {
+            if ($setup->businessEmail !== null && ! $keepsEmail && ! VerifyBusinessContact::emailProved($locked, $setup->businessEmail)) {
                 throw OnboardingRefused::because('business_email_unproved', 'email');
             }
 
@@ -106,11 +116,15 @@ class SaveBusinessSetup
                 'preferred_domain_extension' => $extension,
                 'business_setup_completed_at' => now(),
                 'correction_sections' => $this->without($locked->correction_sections, ['business', 'domain']),
+                // Saving the page answers every field asked of it (D117).
+                'correction_fields' => ApplicationFields::without($locked->correction_fields, ApplicationFields::inSections(['business', 'domain'])),
             ])->save();
 
             $this->audit->handle(new AuditEntry(
-                action: 'onboarding.business_setup_saved',
-                actorId: $owner->id,
+                // Banij changed someone's business: what it was, who and why (D117).
+                action: $staff === null ? 'onboarding.business_setup_saved' : 'onboarding.business_setup_saved_by_staff',
+                actorId: $staff === null ? $owner->id : $staff->by->id,
+                before: $staff === null ? null : $before,
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,
                 after: [
@@ -119,9 +133,12 @@ class SaveBusinessSetup
                     'business_mobile_given' => $setup->businessMobile !== null,
                     'business_email_given' => $setup->businessEmail !== null,
                     'business_address_given' => $setup->address !== null,
+                    ...($staff === null ? [] : ['business_address' => $this->application->businessAddress($locked)?->id]),
                 ],
+                reason: $staff?->reason,
                 accountId: $locked->id,
                 module: 'account',
+                isSensitive: $staff !== null,
             ));
 
             return $locked;

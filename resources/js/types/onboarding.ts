@@ -27,6 +27,16 @@ export type OnboardingProgress = {
     blocked_reason: string | null;
     /** The reviewer's message to the applicant. Never their internal note. */
     feedback: string | null;
+    /**
+     * The exact fields a reviewer asked to be fixed, each with its note
+     * (D117). Empty unless a correction of the application is open.
+     */
+    corrections?: {
+        key: string;
+        section: 'personal' | 'business' | 'domain';
+        label: string;
+        note: string | null;
+    }[];
     /** Submitted and waiting on Banij (D39); null otherwise. */
     pending?: {
         heading: string;
