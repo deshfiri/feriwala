@@ -51,6 +51,7 @@ return [
     ],
 
     'detail' => [
+        'open_review' => 'Open activation review',
         'back' => 'Back to partners',
         'title' => 'Business account',
         'back_to_queue' => 'Back to queue',

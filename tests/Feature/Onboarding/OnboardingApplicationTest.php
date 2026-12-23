@@ -2,7 +2,9 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Actions\AdvanceAccountPastVerification;
+use App\Domain\Account\Actions\RequestApplicationCorrection;
 use App\Domain\Account\Actions\SavePersonalDetails;
+use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
@@ -23,6 +25,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Sanctum\Sanctum;
 
 /*
  * Partner onboarding v2 (D39): pay first, then identity, personal details and
@@ -294,13 +297,13 @@ describe('submitting', function () {
 });
 
 describe('a reviewer asking for a correction', function () {
-    it('sends the business details back, tells the partner, and lets them resubmit', function () {
+    it('sends the domain back, tells the partner exactly what to fix, and lets them resubmit', function () {
         $account = testAccountReadyForActivation();
         $reviewer = testPlatformStaff(PlatformRole::Admin);
 
         $this->actingAs($reviewer)
-            ->post(route('admin.activations.request-correction', $account), [
-                'sections' => ['domain'],
+            ->post(route('admin.activations.send-back', $account), [
+                'fields' => ['domain' => 'ready-shop.shop is registered by someone else'],
                 'reason' => 'The preferred domain is already registered.',
                 'feedback' => 'That domain is taken. Please choose another name.',
             ])
@@ -316,34 +319,93 @@ describe('a reviewer asking for a correction', function () {
 
         Notification::assertSentTo($account->owner, ApplicationCorrectionRequested::class);
 
+        // The status page names the field and the note, and leads to it.
         $this->actingAs($account->owner)
             ->get(route('onboarding.status'))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('progress.current_step', 'business')
-                ->where('progress.feedback', 'That domain is taken. Please choose another name.'));
+                ->where('progress.feedback', 'That domain is taken. Please choose another name.')
+                ->where('progress.corrections', [[
+                    'key' => 'domain',
+                    'section' => 'domain',
+                    'label' => 'Preferred domain',
+                    'note' => 'ready-shop.shop is registered by someone else',
+                ]]));
+
+        // The business page shows it beside the domain; the details page has nothing asked of it.
+        // What they gave before stays filled in; only the asked field is marked.
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.business.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('business.name', $account->name)
+                ->where('business.domain_name', 'ready-shop')
+                ->where('correction.fields.0.key', 'domain')
+                ->where('correction.fields.0.note', 'ready-shop.shop is registered by someone else'));
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.details.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('correction', null));
+
+        // Saving the business answers it; submitting clears the request.
+        $this->actingAs($account->owner)
+            ->put(route('onboarding.business.update'), [
+                'name' => $account->name,
+                'domain_name' => 'ready-shop-bd',
+                'domain_extension' => '.shop',
+                'use_personal_mobile' => true,
+                'use_personal_email' => true,
+                'has_address' => false,
+            ])
+            ->assertSessionHasNoErrors();
+
+        expect($account->refresh()->correction_fields)->toBeNull()
+            ->and($account->correction_sections)->toBeNull()
+            ->and($account->preferredDomain())->toBe('ready-shop-bd.shop');
+
+        $this->actingAs($account->owner)
+            ->post(route('onboarding.review.submit'), ['confirm' => true])
+            ->assertSessionHasNoErrors();
+
+        expect($account->refresh()->hasSubmittedApplication())->toBeTrue()
+            ->and($account->correction_feedback)->toBeNull();
     });
 
     it('fills in the reason and the partner\'s message when they are left empty', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs(testPlatformStaff(PlatformRole::Admin))
-            ->post(route('admin.activations.request-correction', $account), [
-                'sections' => ['personal'],
+            ->post(route('admin.activations.send-back', $account), [
+                'fields' => ['legal_name' => null, 'nationality' => null],
             ])
             ->assertSessionHasNoErrors();
 
         expect($account->refresh()->correction_sections)->toBe(['personal'])
+            ->and($account->correction_fields)->toEqual(['legal_name' => null, 'nationality' => null])
             ->and($account->correction_feedback)->toBe(__('reasons.sent_back.application'));
     });
 
-    it('shows the reviewer the whole application', function () {
+    it('shows the reviewer the whole application, and what can be sent back one by one', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs(testPlatformStaff(PlatformRole::Admin))
             ->get(route('admin.activations.show', $account))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('application.domain.address', 'ready-shop.shop')
-                ->where('can_request_correction', true));
+                ->where('send_back.allowed', true)
+                ->has('send_back.fields', count(ApplicationFields::FIELDS))
+                ->where('send_back.kyc_sections', [])
+                ->where('edit.business.name', $account->name));
+    });
+
+    it('gives the app the fields to fix too', function () {
+        $account = testAccountReadyForActivation();
+        app(RequestApplicationCorrection::class)->handle($account, testPlatformStaff(PlatformRole::Admin)->id, ['business_address' => 'No house number'], 'Address incomplete', 'Please complete your address.');
+
+        Sanctum::actingAs($account->owner->refresh());
+
+        $this->getJson(route('mobile.v1.onboarding.status'))
+            ->assertOk()
+            ->assertJsonPath('data.corrections.0.key', 'business_address')
+            ->assertJsonPath('data.corrections.0.note', 'No house number');
     });
 });
 

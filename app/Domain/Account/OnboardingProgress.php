@@ -39,6 +39,9 @@ class OnboardingProgress
             'action' => $this->requiredAction($account, $facts, $current),
             'blocked_reason' => $this->blockedReason($account),
             'feedback' => $this->latestFeedback($account),
+            // The exact fields a reviewer asked to be fixed, each with its note
+            // (D117); empty unless a correction of the application is open.
+            'corrections' => $this->awaitsCorrection($account) ? ApplicationFields::describe($account->correction_fields) : [],
             // Submitted and waiting on Banij (D39): what the partner is told, and
             // where their invoice is while they wait.
             'pending' => $this->pending($account, $facts, $current),
