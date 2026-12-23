@@ -265,7 +265,7 @@ describe('kyc:identity-documents', function () {
         app(PublishKycBatchVersion::class)->handle($batch->refresh(), $this->superAdmin);
 
         $this->artisan('kyc:identity-documents')
-            ->expectsOutputToContain('Trade License: add Expiry date')
+            ->expectsOutputToContain('Trade License: add Trade licence number, Expiry date')
             ->expectsOutputToContain('TIN: rename: TIN')
             ->expectsOutputToContain('BIN: add BIN number')
             ->assertSuccessful();
@@ -276,7 +276,7 @@ describe('kyc:identity-documents', function () {
             ->mapWithKeys(fn (array $document) => [$document['name'] => array_map(fn (array $slot) => $slot['label'].':'.($slot['format'] ?? $slot['evidence']), $document['slots'])]);
 
         expect($business->all())->toBe([
-            'Trade License' => ['Licence copy:file', 'Expiry date:date'],
+            'Trade License' => ['Licence copy:file', 'Trade licence number:value', 'Expiry date:date'],
             'TIN' => ['TIN number:value'],
             'BIN' => ['BIN certificate:file', 'BIN number:value'],
         ]);

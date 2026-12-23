@@ -76,7 +76,7 @@ class RequestKycUpdate
      */
     public function handle(
         BusinessAccount $account,
-        User $requestedBy,
+        ?User $requestedBy,
         string $reason,
         string $instructions,
         ?CarbonImmutable $deadline = null,
@@ -201,7 +201,7 @@ class RequestKycUpdate
      */
     protected function open(
         BusinessAccount $account,
-        User $requestedBy,
+        ?User $requestedBy,
         string $reason,
         string $instructions,
         ?CarbonImmutable $deadline,
@@ -317,7 +317,10 @@ class RequestKycUpdate
 
         $this->audit->handle(new AuditEntry(
             action: 'kyc.update_requested',
-            actorId: $requestedBy->id,
+            actorId: $requestedBy?->id,
+            // Asked by Banij itself when no person did: a document expired (D111).
+            actorType: $requestedBy === null ? 'system' : 'user',
+            actorLabel: $requestedBy === null ? 'Expired document check' : null,
             auditableType: KycSubmission::class,
             auditableId: $submission->id,
             after: [
@@ -343,7 +346,7 @@ class RequestKycUpdate
     protected function createRound(
         BusinessAccount $account,
         int $round,
-        User $requestedBy,
+        ?User $requestedBy,
         string $reason,
         string $instructions,
         ?CarbonImmutable $deadline,
@@ -371,7 +374,7 @@ class RequestKycUpdate
             'deadline_at' => $deadline ?? $this->deadlines->deadlineFrom(),
 
             'requested_at' => now(),
-            'requested_by' => $requestedBy->id,
+            'requested_by' => $requestedBy?->id,
             'request_reason' => $reason,
             'request_instructions' => $instructions,
         ]);

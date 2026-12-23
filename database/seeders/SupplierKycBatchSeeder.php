@@ -128,7 +128,7 @@ class SupplierKycBatchSeeder extends Seeder
                 'required' => true,
                 'requirements' => [
                     // A licence with its expiry date; the TIN and BIN by their numbers (Project Owner, 2026-12-23).
-                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি', IdentityDocuments::slots(IdentityDocuments::TRADE_LICENCE)),
+                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি', [IdentityDocuments::slots(IdentityDocuments::TRADE_LICENCE)[1]]),
                     $this->businessDocument('TIN', 'টিআইএন', 'TIN number', 'টিআইএন নম্বর', 'TIN certificate', 'টিআইএন সনদ'),
                     $this->businessDocument('BIN', 'বিআইএন', 'BIN number', 'বিআইএন নম্বর', 'BIN certificate', 'বিআইএন সনদ'),
                 ],
