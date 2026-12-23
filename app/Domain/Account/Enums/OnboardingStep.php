@@ -8,8 +8,10 @@ use App\Domain\Account\OnboardingState;
 
 /**
  * The steps of the onboarding stepper (§33.4), in the order of D39: register,
- * verify, choose a package, pay, verify identity, personal details, business
- * setup, submit, then verification by Banij.
+ * verify, choose a package, pay, verify identity, business setup, submit,
+ * then verification by Banij. There is no personal details step (D121): the
+ * name and country are given at registration and the document's country in
+ * the identity step, and nothing is asked twice.
  *
  * Deliberately fewer than the 22 account statuses. A user does not need to know
  * the difference between "KYC submitted" and "KYC under review" — both mean
@@ -23,7 +25,6 @@ enum OnboardingStep: string
     case Package = 'package';
     case Payment = 'payment';
     case Kyc = 'kyc';
-    case Details = 'details';
     case Business = 'business';
     case Review = 'review';
     case Approval = 'approval';
@@ -44,10 +45,9 @@ enum OnboardingStep: string
             self::Package => 3,
             self::Payment => 4,
             self::Kyc => 5,
-            self::Details => 6,
-            self::Business => 7,
-            self::Review => 8,
-            self::Approval => 9,
+            self::Business => 6,
+            self::Review => 7,
+            self::Approval => 8,
         };
     }
 

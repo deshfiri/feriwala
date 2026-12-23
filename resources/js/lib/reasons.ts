@@ -59,8 +59,6 @@ export type ReasonContext =
     | 'kyc'
     | 'kyc_send_back'
     | 'correction_general'
-    | 'correction_name'
-    | 'correction_country'
     | 'correction_business_name'
     | 'correction_mobile'
     | 'correction_email'
@@ -500,16 +498,6 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
     correction_general: [
         'detail_incomplete',
         'detail_unclear',
-        'details_not_matching',
-    ],
-    correction_name: [
-        'name_spelling',
-        'name_incomplete',
-        'details_not_matching',
-    ],
-    correction_country: [
-        'country_not_matching',
-        'country_wrong_choice',
         'details_not_matching',
     ],
     correction_business_name: [

@@ -22,10 +22,9 @@ Route::get('onboarding', [OnboardingController::class, 'status'])
 // The application, steps 5 to 7 (D39): personal details, business
 // setup, and the review the partner submits for verification. Each
 // step saves as it is completed; the owner may go back until submitting.
+// No personal details step (D121): an old link goes on to the next step.
 Route::get('onboarding/details', [OnboardingApplicationController::class, 'details'])
     ->name('onboarding.details.edit');
-Route::put('onboarding/details', [OnboardingApplicationController::class, 'updateDetails'])
-    ->name('onboarding.details.update');
 // The owner's own mobile, changed with a code to the new number (D113).
 Route::post('onboarding/details/mobile/code', [OnboardingApplicationController::class, 'sendOwnerMobileCode'])
     ->middleware('throttle:6,1')

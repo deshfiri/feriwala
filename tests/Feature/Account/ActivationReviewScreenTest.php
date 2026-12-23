@@ -396,7 +396,7 @@ describe('requesting corrections', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs($this->approver)
-            ->post(route('admin.activations.send-back', $account), ['fields' => ['legal_name' => null]])
+            ->post(route('admin.activations.send-back', $account), ['fields' => ['business_name' => null]])
             ->assertSessionHasNoErrors();
 
         Notification::assertSentTo(
@@ -474,7 +474,7 @@ describe('suspending', function () {
         // The same role can still send it back for correction.
         $this->actingAs($approveOnly)
             ->post(route('admin.activations.send-back', $account), [
-                'fields' => ['legal_name' => 'Spelled differently on the passport'],
+                'fields' => ['business_name' => 'Use the name on the trade licence'],
                 'reason' => 'Name unclear.',
             ])
             ->assertSessionHasNoErrors()

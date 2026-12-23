@@ -46,9 +46,9 @@ function stateOfStep(array $progress, OnboardingStep $step): string
 }
 
 describe('the stepper (§33.4)', function () {
-    it('always shows all nine steps of D39', function () {
+    it('always shows all eight steps, with no personal details step (D39, D121)', function () {
         expect(collect(progressFor(AccountStatus::Registered)['steps'])->pluck('key')->all())->toBe([
-            'registration', 'verification', 'package', 'payment', 'kyc', 'details', 'business', 'review', 'approval',
+            'registration', 'verification', 'package', 'payment', 'kyc', 'business', 'review', 'approval',
         ]);
     });
 
@@ -72,13 +72,13 @@ describe('the stepper (§33.4)', function () {
     it('collapses the several KYC statuses into one step', function () {
         // A user does not need to know "submitted" from "under review": both
         // mean "we have your documents". Once they are in, the Identity step is
-        // done and the personal details are next, while the review goes on (D39).
+        // done and the business is next, while the review goes on (D39, D121).
         expect(progressFor(AccountStatus::KycPending)['current_step'])->toBe(OnboardingStep::Kyc->value);
 
         foreach ([AccountStatus::KycSubmitted, AccountStatus::KycUnderReview] as $status) {
             $progress = progressFor($status);
 
-            expect($progress['current_step'])->toBe(OnboardingStep::Details->value)
+            expect($progress['current_step'])->toBe(OnboardingStep::Business->value)
                 ->and(stateOfStep($progress, OnboardingStep::Kyc))->toBe('done');
         }
     });
@@ -127,7 +127,7 @@ describe('the required action', function () {
         // Better than a button that does nothing. Documents under review leave
         // the application to fill in meanwhile (D39).
         expect(progressFor(AccountStatus::ApprovalPending)['action'])->toBeNull()
-            ->and(progressFor(AccountStatus::KycUnderReview)['action']['label'])->toBe('Add your personal details');
+            ->and(progressFor(AccountStatus::KycUnderReview)['action']['label'])->toBe('Set up your business');
     });
 });
 
