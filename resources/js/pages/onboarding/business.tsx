@@ -12,7 +12,9 @@ import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import type { StatusTone } from '@/lib/status';
@@ -22,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { readPhone } from '@/lib/phone';
 import { areas, districts } from '@/routes/locations';
 
 type Props = {
@@ -126,6 +129,12 @@ export default function OnboardingBusiness({
             <Head title={t('onboarding.business.title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
+                <PageHeader
+                    title={t('onboarding.business.title')}
+                    description={t('onboarding.business.description')}
+                />
+
                 <form onSubmit={save} className="space-y-6">
                     {correction && (
                         <Notice
@@ -136,10 +145,7 @@ export default function OnboardingBusiness({
                         </Notice>
                     )}
 
-                    <SectionCard
-                        title={t('onboarding.business.heading')}
-                        description={t('onboarding.business.description')}
-                    >
+                    <SectionCard title={t('onboarding.business.shop')}>
                         <FormField
                             label={t('onboarding.business.name')}
                             error={errors.name}
@@ -192,7 +198,11 @@ export default function OnboardingBusiness({
                                     t(
                                         'onboarding.business.use_personal_mobile',
                                         {
-                                            mobile: personal.mobile ?? '',
+                                            mobile:
+                                                readPhone(personal.mobile)
+                                                    ?.shown ??
+                                                personal.mobile ??
+                                                '',
                                         },
                                     ),
                                 )}
@@ -632,7 +642,7 @@ function DomainCheck({
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,8rem)] items-end gap-x-2 gap-y-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto]">
                 <FormField
                     label={t('onboarding.business.domain_name')}
                     error={errors.name}
@@ -687,7 +697,7 @@ function DomainCheck({
                 <Button
                     type="button"
                     variant="outline"
-                    className="col-span-2 sm:col-span-1 sm:mt-6"
+                    className="col-span-2 sm:col-span-1"
                     onClick={() => void check()}
                     disabled={checking || name.trim() === ''}
                 >
