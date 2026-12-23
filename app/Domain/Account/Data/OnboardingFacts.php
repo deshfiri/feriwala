@@ -29,6 +29,8 @@ final readonly class OnboardingFacts
         public bool $hasPendingSubscription,
         public bool $paid,
         public bool $paymentWaived,
+        /** Banij recorded the activation payment as made outside the platform. */
+        public bool $paidOutside,
         public bool $kycSubmitted,
         public bool $kycApproved,
         public bool $kycNeedsCorrection,

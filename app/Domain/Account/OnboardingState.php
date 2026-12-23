@@ -7,6 +7,7 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 
@@ -57,6 +58,8 @@ class OnboardingState
             paid: $paid,
             // Waived by a recorded decision, or the package was given free.
             paymentWaived: $account->activationPaymentIsWaived() || $this->requirements->givenFreeByBanij($account),
+            // Recorded by Banij like a waiver, on a package that was sold.
+            paidOutside: $account->activationPaymentIsWaived() && $pending?->source === SubscriptionSource::Purchase,
             kycSubmitted: ! $kycNeedsCorrection && ($kycApproved || $this->kycInReview($account) || in_array($status, [
                 AccountStatus::KycSubmitted,
                 AccountStatus::KycUnderReview,

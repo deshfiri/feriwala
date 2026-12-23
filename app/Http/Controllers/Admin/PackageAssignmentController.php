@@ -93,7 +93,7 @@ class PackageAssignmentController extends Controller
         $validated = $request->validate([
             'package' => ['required', 'string'],
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
-            'payment' => ['required', 'string', Rule::in(['due', 'waived'])],
+            'payment' => ['required', 'string', Rule::in(AssignOnboardingPackage::PAYMENTS)],
             'promotional' => ['boolean'],
         ]);
 
@@ -103,14 +103,16 @@ class PackageAssignmentController extends Controller
 
         Gate::authorize('assign', $package);
 
-        $waive = $validated['payment'] === 'waived';
+        $payment = $validated['payment'];
 
-        if ($waive) {
+        // Paid outside the platform or given free: both stand in for the
+        // activation payment, which is the activation decision's authority.
+        if ($payment !== AssignOnboardingPackage::PAYMENT_DUE) {
             Gate::authorize('waiveActivationPayment', $account);
 
-            // Assigning needs no reason (D80), but a waived payment is money
-            // Banij chose not to take, so why is asked for, as when an account
-            // is completed by hand.
+            // Assigning needs no reason (D80), but money Banij did not take
+            // through the platform needs a why, as when an account is
+            // completed by hand.
             if (trim($validated['reason']) === __('reasons.not_given')) {
                 throw ValidationException::withMessages(['reason' => __('package.assign.onboarding.reason_required')]);
             }
@@ -122,16 +124,14 @@ class PackageAssignmentController extends Controller
                 package: $package,
                 actor: $this->actor($request),
                 reason: $validated['reason'],
-                waivePayment: $waive,
+                payment: $payment,
                 promotional: (bool) ($validated['promotional'] ?? false),
             );
         } catch (InvalidArgumentException $exception) {
             throw ValidationException::withMessages(['package' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __($waive
-            ? 'package.assign.onboarding.done_waived'
-            : 'package.assign.onboarding.done_due')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('package.assign.onboarding.done_'.$payment)]);
 
         return back();
     }
