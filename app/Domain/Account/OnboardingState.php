@@ -7,6 +7,7 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 
@@ -55,7 +56,10 @@ class OnboardingState
             packageAssignedByBanij: $pending?->assigned_by !== null || $granted !== null,
             hasPendingSubscription: $pending !== null,
             paid: $paid,
-            paymentWaived: $account->activationPaymentIsWaived(),
+            // Waived by a recorded decision, or the package was given free.
+            paymentWaived: $account->activationPaymentIsWaived() || $this->requirements->givenFreeByBanij($account),
+            // Recorded by Banij like a waiver, on a package that was sold.
+            paidOutside: $account->activationPaymentIsWaived() && $pending?->source === SubscriptionSource::Purchase,
             kycSubmitted: ! $kycNeedsCorrection && ($kycApproved || $this->kycInReview($account) || in_array($status, [
                 AccountStatus::KycSubmitted,
                 AccountStatus::KycUnderReview,
@@ -84,10 +88,11 @@ class OnboardingState
     }
 
     /**
-     * A package an administrator granted while the account was still being set
-     * up, before D109 gave that its own path: live, unpaid, and nothing awaiting
-     * the activation payment. Its package is decided; how it is paid for is
-     * Banij's to settle, so the partner is not asked to choose again.
+     * A package an administrator granted live while the account was still
+     * being set up (the path before D109): the package is decided, and as it was
+     * given for nothing the payment counts as done too
+     * ({@see ActivationRequirements::givenFreeByBanij()}). The partner is asked
+     * for neither.
      */
     public function onboardingGrant(BusinessAccount $account): ?UserPackage
     {

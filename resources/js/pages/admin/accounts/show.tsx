@@ -58,6 +58,7 @@ import SignInAccessDialog, { type Person } from './sign-in-access-dialog';
 import WithdrawKycRequestDialog from './withdraw-kyc-request-dialog';
 import SuspensionDialog from './suspension-dialog';
 import CompleteAccountDialog from './complete-account-dialog';
+import RemovePackageDialog from './remove-package-dialog';
 import EditDetailsDialog, { type EditableDetails } from './edit-details-dialog';
 
 type Owner = {
@@ -178,6 +179,7 @@ type Props = {
         send_verification_code?: boolean;
         manage_identity: boolean;
         waive_activation_payment?: boolean;
+        remove_package?: boolean;
     };
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState | null;
@@ -242,6 +244,7 @@ export default function AdminAccountShow({
         null,
     );
     const [assigning, setAssigning] = useState(false);
+    const [removingPackage, setRemovingPackage] = useState(false);
     const [completing, setCompleting] = useState(false);
     const [changingAccountType, setChangingAccountType] = useState(false);
     const [suspending, setSuspending] = useState<
@@ -558,14 +561,31 @@ export default function AdminAccountShow({
                     <SectionCard
                         title={t('account.detail.subscription')}
                         actions={
-                            assignablePackages.length > 0 ? (
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => setAssigning(true)}
-                                >
-                                    {t('package.assign.action')}
-                                </Button>
+                            assignablePackages.length > 0 ||
+                            can.remove_package ? (
+                                <div className="flex flex-wrap gap-2">
+                                    {/* Only before activation, and never once paid for (D109). */}
+                                    {can.remove_package && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setRemovingPackage(true)
+                                            }
+                                        >
+                                            {t('package.remove.action')}
+                                        </Button>
+                                    )}
+                                    {assignablePackages.length > 0 && (
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() => setAssigning(true)}
+                                        >
+                                            {t('package.assign.action')}
+                                        </Button>
+                                    )}
+                                </div>
                             ) : undefined
                         }
                     >
@@ -1147,6 +1167,13 @@ export default function AdminAccountShow({
                 onOpenChange={setAssigning}
                 onboarding={onboarding !== null}
                 canWaivePayment={can.waive_activation_payment ?? false}
+            />
+
+            <RemovePackageDialog
+                accountId={business.id}
+                packageName={subscription?.package ?? null}
+                open={removingPackage}
+                onOpenChange={setRemovingPackage}
             />
 
             <AccountTypeDialog

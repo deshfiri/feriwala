@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
+use App\Http\Controllers\Admin\PackageRemovalController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -19,6 +20,11 @@ use Illuminate\Support\Facades\Route;
  */
 Route::post('accounts/{account}/package', PackageAssignmentController::class)
     ->name('accounts.assign-package');
+
+// Taking a package away from a partner still being set up, so another can be
+// assigned (D109). Never an activated partner's.
+Route::delete('accounts/{account}/package', PackageRemovalController::class)
+    ->name('accounts.remove-package');
 
 Route::post('identities/{user}/lock', [IdentityAccessController::class, 'lock'])
     ->name('identities.lock');

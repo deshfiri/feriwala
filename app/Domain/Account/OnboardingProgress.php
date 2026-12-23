@@ -243,6 +243,7 @@ class OnboardingProgress
         $name = $facts->packageName;
 
         $body = match (true) {
+            $facts->paidOutside => 'onboarding.assigned.paid',
             $facts->paymentWaived => 'onboarding.assigned.waived',
             $facts->paid => 'onboarding.assigned.paid',
             $facts->hasPendingSubscription => 'onboarding.assigned.due',
