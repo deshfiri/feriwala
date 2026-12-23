@@ -55,6 +55,15 @@ class SaveBusinessSetup
             $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
             $this->application->assertEditable($locked);
 
+            // A mobile or email of the business's own counts once it is proved (D113).
+            if ($setup->businessMobile !== null && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
+                throw OnboardingRefused::because('business_mobile_unproved', 'mobile_number');
+            }
+
+            if ($setup->businessEmail !== null && ! VerifyBusinessContact::emailProved($locked, $setup->businessEmail)) {
+                throw OnboardingRefused::because('business_email_unproved', 'email');
+            }
+
             $owner = $locked->owner ?? throw OnboardingRefused::because('not_onboarding');
             $existingAddress = $this->application->businessAddress($locked);
 
@@ -90,7 +99,9 @@ class SaveBusinessSetup
                 ] : []),
                 'name' => trim($setup->businessName),
                 'business_mobile' => $setup->businessMobile,
+                'business_mobile_verified_at' => $setup->businessMobile === null ? null : $locked->business_mobile_verified_at,
                 'business_email' => $setup->businessEmail === null ? null : mb_strtolower(trim($setup->businessEmail)),
+                'business_email_verified_at' => $setup->businessEmail === null ? null : $locked->business_email_verified_at,
                 'preferred_domain_name' => $name,
                 'preferred_domain_extension' => $extension,
                 'business_setup_completed_at' => now(),

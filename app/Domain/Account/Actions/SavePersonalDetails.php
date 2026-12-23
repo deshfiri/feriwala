@@ -17,8 +17,9 @@ use App\Support\Localization\InternationalMobile;
 use Illuminate\Database\DatabaseManager;
 
 /**
- * Onboarding step 5 (D39): the owner's legal name, country of residence,
- * nationality, date of birth and residential address.
+ * Onboarding step 5 (D39, D113): the owner's legal name, country of residence
+ * and nationality. Date of birth and address are asked in KYC now; an older
+ * app that still sends them has them saved as before.
  *
  * A Bangladeshi residence goes into the shared address book as the owner's
  * residential address, on the structured BD locations; anywhere else, into the
@@ -51,7 +52,7 @@ class SavePersonalDetails
                 'name' => trim($details->legalName),
                 'country' => strtoupper($details->country),
                 'nationality' => strtoupper($details->nationality),
-                'date_of_birth' => $details->dateOfBirth,
+                ...($details->dateOfBirth === null ? [] : ['date_of_birth' => $details->dateOfBirth]),
             ])->save();
 
             if ($details->livesInBangladesh() && $details->bdAddress !== null) {
@@ -91,8 +92,6 @@ class SavePersonalDetails
                 $existing === null
                     ? UserAddress::create([...$attributes, 'user_id' => $owner->id, 'type' => AddressType::Present, 'is_default' => true])
                     : $existing->forceFill($attributes)->save();
-            } else {
-                throw OnboardingRefused::because('address_required', 'address');
             }
 
             $locked->forceFill([
