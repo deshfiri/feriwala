@@ -6,10 +6,10 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\Data\CouponDetails;
 use App\Domain\Billing\Enums\DiscountType;
+use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
-use App\Domain\Billing\Exceptions\CouponRefused;
 
 /**
  * Banij's own coupons for the package payment, issued from the admin panel
