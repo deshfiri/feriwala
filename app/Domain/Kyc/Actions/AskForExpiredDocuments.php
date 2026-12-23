@@ -64,7 +64,7 @@ final class AskForExpiredDocuments
                 continue;
             }
 
-            $locale = $account->owner?->locale ?? config('app.locale');
+            $locale = $account->owner->locale ?? config('app.locale');
             $lines = array_map(
                 fn (array $one) => __('kyc.expiry.line', ['document' => $one['name'], 'date' => $one['date']->translatedFormat('j M Y')], $locale),
                 $expired,
