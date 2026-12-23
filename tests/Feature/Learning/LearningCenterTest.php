@@ -293,6 +293,28 @@ describe('managing videos', function () {
         expect(LearningVideo::withTrashed()->find($video->id)?->trashed())->toBeTrue();
     });
 
+    it('never deletes a published video: it is unpublished first, and a draft or scheduled one can go', function () {
+        $published = learningVideo();
+
+        $this->actingAs($this->staff)
+            ->from(route('admin.learning-center.videos.index'))
+            ->delete(route('admin.learning-center.videos.destroy', $published->public_id))
+            ->assertSessionHasErrors(['video' => __('learning.admin.errors.unpublish_first')]);
+        expect($published->refresh()->trashed())->toBeFalse();
+
+        $this->actingAs($this->staff)->post(route('admin.learning-center.videos.status', $published->public_id), ['to' => 'unpublished']);
+        $this->actingAs($this->staff)->delete(route('admin.learning-center.videos.destroy', $published->public_id))->assertSessionHasNoErrors();
+        expect(LearningVideo::withTrashed()->find($published->id)?->trashed())->toBeTrue();
+
+        foreach ([
+            learningVideo(['status' => LearningVideoStatus::Draft, 'published_at' => null]),
+            learningVideo(['status' => LearningVideoStatus::Scheduled, 'published_at' => now()->addDay()]),
+        ] as $video) {
+            $this->actingAs($this->staff)->delete(route('admin.learning-center.videos.destroy', $video->public_id))->assertSessionHasNoErrors();
+            expect(LearningVideo::withTrashed()->find($video->id)?->trashed())->toBeTrue();
+        }
+    });
+
     it('is for staff who may manage the Learning Center only', function () {
         $this->actingAs($this->partner)->get(route('admin.learning-center.videos.index'))->assertForbidden();
         $this->actingAs(testPlatformStaff(PlatformRole::FinanceManager))->get(route('admin.learning-center.videos.index'))->assertForbidden();

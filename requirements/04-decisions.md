@@ -3610,3 +3610,10 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Progress is kept per login:** a partner's under the person, a vendor's under the vendor. The analytics count both as viewers; Partner learning activity still lists businesses only.
 - **"Notify them"** tells, once, the owners of activated partner businesses, approved vendors, or both, by who the video is for. A vendor's bell opens the video in the vendor panel.
 - **Categories are shared.** A category that is off hides its videos from everyone.
+
+## D115 — A published learning video is unpublished before it is deleted (2026-12-23)
+
+**Instructed by the Project Owner on 2026-12-23:** "when video is published can't be deleted; unpublish then delete, or draft or scheduled then can be deleted, and fix the alignment."
+
+- **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
+- **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
