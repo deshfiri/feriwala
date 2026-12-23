@@ -58,9 +58,11 @@ class AlignIdentityDocumentsCommand extends Command
             foreach ($plan['documents'] as $document) {
                 $added = array_map(fn (array $slot) => (string) $slot['label'], $document['add']);
                 $dated = array_map(fn ($slot) => $slot->label, $document['to_date']);
+                $renamed = array_map(fn ($slot) => $slot->label, $document['rename']);
                 $this->line('  • '.$document['name'].': '.implode('; ', array_filter([
                     $added === [] ? null : 'add '.implode(', ', $added),
                     $dated === [] ? null : 'ask as a date: '.implode(', ', $dated),
+                    $renamed === [] ? null : 'rename: '.implode(', ', $renamed),
                 ])));
             }
 

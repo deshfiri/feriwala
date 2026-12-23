@@ -42,7 +42,7 @@ final class AlignIdentityDocuments
     /**
      * What would change in this set's identity documents.
      *
-     * @return array{group: string|null, documents: list<array{type: KycDocumentType, name: string, add: list<array<string, mixed>>, to_date: list<KycRequirementSlot>}>, absent: list<string>, waiting: bool}
+     * @return array{group: string|null, documents: list<array{type: KycDocumentType, name: string, add: list<array<string, mixed>>, to_date: list<KycRequirementSlot>, rename: list<KycRequirementSlot>}>, absent: list<string>, waiting: bool}
      */
     public function plan(KycBatch $batch): array
     {
@@ -69,6 +69,17 @@ final class AlignIdentityDocuments
             $byLabel = $slots->keyBy(fn (KycRequirementSlot $slot) => self::normalise($slot->label));
             $add = [];
             $toDate = [];
+            $rename = [];
+
+            // Named otherwise once ("NID number"): renamed, not asked twice.
+            foreach (IdentityDocuments::RENAMED as $old => [$new]) {
+                $have = $byLabel->get(self::normalise($old));
+
+                if ($have !== null && ! $byLabel->has(self::normalise($new))) {
+                    $rename[] = $have;
+                    $byLabel->put(self::normalise($new), $have);
+                }
+            }
 
             foreach (IdentityDocuments::slots($document) as $wanted) {
                 if ($wanted['evidence'] !== KycEvidenceType::Value->value) {
@@ -86,8 +97,8 @@ final class AlignIdentityDocuments
                 }
             }
 
-            if ($add !== [] || $toDate !== []) {
-                $plan['documents'][] = ['type' => $type, 'name' => $type->name, 'add' => $add, 'to_date' => $toDate];
+            if ($add !== [] || $toDate !== [] || $rename !== []) {
+                $plan['documents'][] = ['type' => $type, 'name' => $type->name, 'add' => $add, 'to_date' => $toDate, 'rename' => $rename];
             }
         }
 
@@ -140,6 +151,19 @@ final class AlignIdentityDocuments
 
                 foreach ($document['to_date'] as $slot) {
                     $slot->forceFill(['value_format' => KycValueFormat::Date->value])->save();
+                }
+
+                foreach ($document['rename'] as $slot) {
+                    foreach (IdentityDocuments::RENAMED as $old => [$new, $newBn]) {
+                        if (self::normalise($slot->label) === self::normalise($old)) {
+                            $slot->forceFill([
+                                'label' => $new,
+                                'label_bn' => $newBn,
+                                'value_label' => $slot->value_label === null ? null : $new,
+                                'value_label_bn' => $slot->value_label_bn === null ? null : $newBn,
+                            ])->save();
+                        }
+                    }
                 }
 
                 $this->structure->refreshLegacyColumns($type);

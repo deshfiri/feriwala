@@ -18,7 +18,7 @@ use RuntimeException;
  *
  *   Standard KYC (batch, for Partners — with a copy for Vendors)
  *   ├─ Identity Verification (group, any one option)
- *   │   ├─ National ID (option)        → Front, Back, NID number, Date of birth (slots)
+ *   │   ├─ National ID (option)        → Front, Back, National ID number, Date of birth (slots)
  *   │   ├─ Passport (option)           → Bio page, Passport number, Date of birth, Issue and Expiry dates
  *   │   └─ Driving Licence (option)    → Front, Back, Licence number, Date of birth, Issue and Expiry dates
  *   └─ Business Verification (group, all options required)

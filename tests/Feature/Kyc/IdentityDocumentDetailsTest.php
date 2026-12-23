@@ -97,7 +97,7 @@ it('asks each identity document for its number and dates, the same for Partners 
     $vendors = identityDetailsSet(KycAudience::Supplier, $this->superAdmin);
 
     expect(identityDetailsAsked($partners))->toBe([
-        'National ID' => ['Front image' => 'image', 'Back image' => 'image', 'NID number' => 'text', 'Date of birth' => 'date'],
+        'National ID' => ['Front image' => 'image', 'Back image' => 'image', 'National ID number' => 'text', 'Date of birth' => 'date'],
         'Passport' => ['Bio page image/PDF' => 'file', 'Passport number' => 'text', 'Date of birth' => 'date', 'Issue date' => 'date', 'Expiry date' => 'date'],
         'Driving Licence' => ['Front image' => 'image', 'Back image' => 'image', 'Licence number' => 'text', 'Date of birth' => 'date', 'Issue date' => 'date', 'Expiry date' => 'date'],
     ])->and(identityDetailsAsked($vendors))->toBe(identityDetailsAsked($partners));
@@ -148,13 +148,13 @@ it('lets staff ask for a date in the builder, and leaves every text answer\'s pu
         'name' => 'National ID',
         'required' => true,
         'slots' => [
-            ['label' => 'NID number', 'evidence' => 'value', 'required' => true, 'sensitive' => true],
+            ['label' => 'National ID number', 'evidence' => 'value', 'required' => true, 'sensitive' => true],
             ['label' => 'Date of birth', 'evidence' => 'value', 'required' => true, 'format' => 'date'],
         ],
     ]]);
 
     expect(KycRequirementSlot::query()->where('label', 'Date of birth')->sole()->value_format)->toBe('date')
-        ->and(KycRequirementSlot::query()->where('label', 'NID number')->sole()->value_format)->toBeNull();
+        ->and(KycRequirementSlot::query()->where('label', 'National ID number')->sole()->value_format)->toBeNull();
 
     $slots = $batch->latestVersion()->definition['groups'][0]['requirements'][0]['slots'];
 
@@ -187,7 +187,7 @@ describe('kyc:identity-documents', function () {
         $vendors = identityDetailsSet(KycAudience::Supplier, $this->superAdmin, identityDetailsOldDocuments());
 
         $this->artisan('kyc:identity-documents')
-            ->expectsOutputToContain('National ID: add NID number, Date of birth')
+            ->expectsOutputToContain('National ID: add National ID number, Date of birth')
             ->expectsOutputToContain('Driving License: add Licence number, Date of birth, Issue date; ask as a date: Expiry date')
             ->expectsOutputToContain('Would be published as version 2. Nothing was changed.')
             ->assertSuccessful();
@@ -231,6 +231,22 @@ describe('kyc:identity-documents', function () {
                 ->where('batch.version', 2)
                 ->has('batch.groups.0.options.0.slots', 4)
                 ->where('batch.groups.0.options.0.slots.0.current.name', 'front.jpg'));
+    });
+
+    it('says National ID, never NID: an item named "NID number" is renamed, not asked twice (owner, 2026-12-23)', function () {
+        $documents = identityDetailsOldDocuments();
+        $documents[0]['slots'][] = ['label' => 'NID number', 'evidence' => 'value', 'required' => true, 'value_label' => 'NID number', 'sensitive' => true];
+        $set = identityDetailsSet(KycAudience::Account, $this->superAdmin, $documents);
+
+        $this->artisan('kyc:identity-documents')
+            ->expectsOutputToContain('National ID: add Date of birth; rename: NID number')
+            ->assertSuccessful();
+
+        $this->artisan('kyc:identity-documents --apply')->assertSuccessful();
+
+        expect(array_keys(identityDetailsAsked($set->refresh())['National ID']))
+            ->toBe(['Front image', 'Back image', 'National ID number', 'Date of birth'])
+            ->and(KycRequirementSlot::query()->where('label', 'like', '%NID%')->exists())->toBeFalse();
     });
 
     it('leaves a set alone while it holds changes nobody has published', function () {

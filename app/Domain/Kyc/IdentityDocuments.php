@@ -6,7 +6,7 @@ namespace App\Domain\Kyc;
  * The three documents that prove who someone is, and what each asks for
  * (Project Owner, 2026-12-23; D106). The same for Partners and Vendors.
  *
- *   National ID       → front, back, NID number, date of birth
+ *   National ID       → front, back, National ID number, date of birth
  *   Passport          → bio page, passport number, date of birth, issue and expiry dates
  *   Driving Licence   → front, back, licence number, date of birth, issue and expiry dates
  *
@@ -22,6 +22,16 @@ final class IdentityDocuments
     public const PASSPORT = 'Passport';
 
     public const DRIVING_LICENCE = 'Driving Licence';
+
+    /**
+     * Items Banij once named otherwise, and their names now: "National ID",
+     * never "NID" (Project Owner, 2026-12-23).
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const RENAMED = [
+        'NID number' => ['National ID number', 'জাতীয় পরিচয়পত্র নম্বর'],
+    ];
 
     /**
      * Every identity document, as builder options.
@@ -63,7 +73,7 @@ final class IdentityDocuments
             self::NATIONAL_ID => [
                 self::image('Front image', 'সামনের ছবি'),
                 self::image('Back image', 'পেছনের ছবি'),
-                self::number('NID number', 'এনআইডি নম্বর'),
+                self::number('National ID number', 'জাতীয় পরিচয়পত্র নম্বর'),
                 self::date('Date of birth', 'জন্ম তারিখ'),
             ],
             self::PASSPORT => [

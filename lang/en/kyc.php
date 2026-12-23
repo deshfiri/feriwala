@@ -89,7 +89,7 @@ return [
         'create' => 'Create',
         'cancel' => 'Cancel',
         'empty_title' => 'No requirement sets yet',
-        'empty_description' => 'Create a requirement set such as "Identity verification", then add groups like "Identity document: any one of NID, passport, driving licence".',
+        'empty_description' => 'Create a requirement set such as "Identity verification", then add groups like "Identity document: any one of National ID, passport, driving licence".',
         'title_edit' => 'Build a requirement set',
         'status_active' => 'On',
         'status_off' => 'Off',
