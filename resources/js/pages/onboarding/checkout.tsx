@@ -182,15 +182,19 @@ export default function Checkout({
                             >
                                 <dt className="text-sm">{line.label}</dt>
                                 <dd>
-                                    <MoneyAmount
-                                        amount={line.amount}
-                                        direction={
-                                            line.is_deduction
-                                                ? 'credit'
-                                                : 'neutral'
-                                        }
-                                        showSign={line.is_deduction}
-                                    />
+                                    {/* A discount comes off: "−৳1,000.00",
+                                        never "+", in the colour of a saving. */}
+                                    {line.is_deduction ? (
+                                        <span className="text-success tabular-nums">
+                                            −
+                                            <MoneyAmount
+                                                amount={line.amount}
+                                                direction="credit"
+                                            />
+                                        </span>
+                                    ) : (
+                                        <MoneyAmount amount={line.amount} />
+                                    )}
                                 </dd>
                             </div>
                         ))}
