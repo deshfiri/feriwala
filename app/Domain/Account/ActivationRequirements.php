@@ -55,6 +55,10 @@ class ActivationRequirements
 
         if (! $this->kycApproved($account)) {
             $reasons[] = 'KYC has not been approved.';
+        } elseif (in_array($account->status, [AccountStatus::KycResubmissionRequired, AccountStatus::KycRejected], true)) {
+            // Sent back after an earlier round was approved (D117): the old
+            // approval no longer stands until the partner answers.
+            $reasons[] = 'The identity documents were sent back for correction.';
         }
 
         if (! $this->activationPaid($account)) {
@@ -105,6 +109,34 @@ class ActivationRequirements
         }
 
         return $this->givenFreeByBanij($account) || $this->activationPaymentSettled($account);
+    }
+
+    /**
+     * How the activation payment was settled, for a reviewer to see: the
+     * payment's reference, Banij's record of a payment outside the platform
+     * or a waiver, or a package given for nothing (D109). Null when unpaid.
+     */
+    public function activationPaymentEvidence(BusinessAccount $account): ?string
+    {
+        $payment = Payment::query()
+            ->where('business_account_id', $account->id)
+            ->where('purpose', PaymentPurpose::Activation)
+            ->settled()
+            ->latest('completed_at')
+            ->first();
+
+        if ($payment !== null) {
+            return $payment->reference;
+        }
+
+        if ($account->activationPaymentIsWaived()) {
+            $by = User::query()->whereKey($account->activation_payment_waived_by)->value('name');
+            $paidOutside = str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform');
+
+            return ($paidOutside ? 'Paid to Banij outside the platform' : 'Waived by Banij').($by === null ? '' : ', recorded by '.$by);
+        }
+
+        return $this->givenFreeByBanij($account) ? 'Package given by Banij, nothing to pay' : null;
     }
 
     /**

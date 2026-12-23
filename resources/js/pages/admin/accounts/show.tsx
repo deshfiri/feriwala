@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import {
     Activity,
     BadgeCheck,
@@ -32,6 +32,12 @@ import ContactVerificationCard, {
     type ContactState,
 } from '@/components/contact-verification-card';
 import ContactVerificationController from '@/actions/App/Http/Controllers/Admin/ContactVerificationController';
+import Notice from '@/components/notice';
+import DetailList, { DetailItem } from '@/components/detail-list';
+import ApplicationDetails, {
+    type ApplicationEditForm,
+    type SubmittedApplication,
+} from '@/components/application/application-details';
 import ActivationStepper from '@/components/onboarding/activation-stepper';
 import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
@@ -193,6 +199,13 @@ type Props = {
     kyc: KycStanding;
     /** Where the partner is in setting up (D109); null once activated. */
     onboarding?: OnboardingProgress | null;
+    /** Everything the partner gave (D117), from the same records as their forms. */
+    application?: SubmittedApplication | null;
+    /** Banij's edit of it, while the account is set up; null otherwise. */
+    application_edit?: ApplicationEditForm | null;
+    /** How the activation payment was settled, until activation. */
+    activation_payment?: string | null;
+    activation_review_url?: string | null;
 };
 
 /**
@@ -229,6 +242,10 @@ export default function AdminAccountShow({
     blockers,
     kyc,
     onboarding = null,
+    application = null,
+    application_edit: applicationEdit = null,
+    activation_payment: activationPayment = null,
+    activation_review_url: activationReviewUrl = null,
 }: Props) {
     const [editingDetails, setEditingDetails] = useState(false);
     const [tab, setTab] = useUrlTab(
@@ -503,9 +520,68 @@ export default function AdminAccountShow({
                         <SectionCard
                             title={t('account.detail.onboarding')}
                             description={onboarding.package?.heading}
+                            actions={
+                                activationReviewUrl ? (
+                                    <Button variant="outline" size="sm" asChild>
+                                        <Link href={activationReviewUrl}>
+                                            {t('account.detail.open_review')}
+                                        </Link>
+                                    </Button>
+                                ) : undefined
+                            }
                         >
-                            <ActivationStepper steps={onboarding.steps} />
+                            <div className="space-y-4">
+                                <ActivationStepper steps={onboarding.steps} />
+                                {/* What the partner is waiting on, as they read it. */}
+                                {onboarding.blocked_reason && (
+                                    <Notice
+                                        tone="warning"
+                                        inset
+                                        title={onboarding.blocked_reason}
+                                    >
+                                        {(onboarding.corrections ?? []).length >
+                                            0 && (
+                                            <ul className="mb-1 list-disc space-y-0.5 pl-5">
+                                                {(
+                                                    onboarding.corrections ?? []
+                                                ).map((field) => (
+                                                    <li key={field.key}>
+                                                        <span className="font-medium">
+                                                            {field.label}
+                                                        </span>
+                                                        {field.note &&
+                                                            `: ${field.note}`}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                        {onboarding.feedback && (
+                                            <p className="whitespace-pre-line">
+                                                {onboarding.feedback}
+                                            </p>
+                                        )}
+                                    </Notice>
+                                )}
+                                {activationPayment && (
+                                    <DetailList>
+                                        <DetailItem
+                                            label={t(
+                                                'activation.conditions.payment',
+                                            )}
+                                        >
+                                            {activationPayment}
+                                        </DetailItem>
+                                    </DetailList>
+                                )}
+                            </div>
                         </SectionCard>
+                    )}
+                    {application && (
+                        <ApplicationDetails
+                            accountId={business.id}
+                            application={application}
+                            edit={applicationEdit}
+                        />
                     )}
                     <SectionCard
                         title={t('account.detail.identity')}

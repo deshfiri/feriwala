@@ -29,6 +29,7 @@ class OpenSupplierKycRound
     public function __construct(
         protected CaptureSupplierKycRequirements $capture,
         protected AssignKycBatch $batches,
+        protected StartSupplierKycFollowUp $followUp,
     ) {}
 
     public function handle(Supplier $supplier): SupplierKycSubmission
@@ -38,6 +39,12 @@ class OpenSupplierKycRound
                 'round' => 1,
                 'status' => SupplierKycStatus::Draft,
             ]);
+
+        // A "verify again" staff rejected is still owed: the active Vendor is
+        // given it again to answer, as a Partner is (D114).
+        if ($round->status === SupplierKycStatus::Rejected && $round->isReverification()) {
+            return $this->followUp->handle($round);
+        }
 
         if (! $round->status->isEditable()) {
             return $round;

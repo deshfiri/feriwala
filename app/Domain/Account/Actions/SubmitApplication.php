@@ -61,6 +61,7 @@ class SubmitApplication
             $locked->forceFill([
                 'application_submitted_at' => now(),
                 'correction_sections' => null,
+                'correction_fields' => null,
                 'correction_feedback' => null,
             ])->save();
 

@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Account;
 
+use App\Domain\Account\ApplicationFields;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -21,10 +22,12 @@ class ApplicationCorrectionRequested extends Notification implements ShouldQueue
 
     /**
      * @param  list<string>  $sections  personal | business | domain
+     * @param  array<string, string|null>  $fields  the exact fields to fix, each with its note (D117)
      */
     public function __construct(
         public readonly array $sections,
         public readonly string $feedback,
+        public readonly array $fields = [],
     ) {}
 
     /**
@@ -37,9 +40,16 @@ class ApplicationCorrectionRequested extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject(__('notification.events')['account.application_correction_requested']['title'] ?? 'Your application needs a correction')
-            ->line($this->feedback)
+            ->line($this->feedback);
+
+        // Each field to fix, with what is wrong with it (D117).
+        foreach (ApplicationFields::describe($this->fields) as $field) {
+            $mail->line('• '.$field['label'].($field['note'] === null ? '' : ': '.$field['note']));
+        }
+
+        return $mail
             ->action(__('onboarding.actions.correct'), route('onboarding.status'))
             ->line(__('notification.events')['account.application_correction_requested']['description'] ?? '');
     }
@@ -52,6 +62,7 @@ class ApplicationCorrectionRequested extends Notification implements ShouldQueue
         return [
             'event' => 'account.application_correction_requested',
             'sections' => $this->sections,
+            'fields' => $this->fields,
             'feedback' => $this->feedback,
         ];
     }

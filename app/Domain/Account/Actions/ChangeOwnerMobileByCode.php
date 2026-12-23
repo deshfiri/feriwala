@@ -19,10 +19,12 @@ use Illuminate\Contracts\Translation\Translator;
 use Illuminate\Database\DatabaseManager;
 
 /**
- * The owner moves to another mobile during onboarding (D113): a code goes to the
- * new number, and only once it is typed back does the account take it, already
- * proved. Until then the old number stays as it was, proved or not, so a typo
- * never leaves the owner without a working number.
+ * The owner proves a mobile during onboarding (D113): a code goes to the
+ * number, and only once it is typed back does the account take it, already
+ * proved. Until then the old number stays as it was, so a typo never leaves
+ * the owner without a working number. Only a mobile not yet verified can be
+ * replaced here; a verified one stays until the account is set up (Project
+ * Owner, 2026-12-23).
  */
 class ChangeOwnerMobileByCode
 {
@@ -40,12 +42,14 @@ class ChangeOwnerMobileByCode
     /**
      * @param  string  $mobile  E.164
      *
-     * @throws OnboardingRefused when another person signs in with it
+     * @throws OnboardingRefused when the owner's mobile is verified already, or another person signs in with it
      * @throws ResendTooSoon
      * @throws SmsEventSwitchedOff
      */
     public function sendCode(User $owner, string $mobile): void
     {
+        $this->assertNotVerified($owner);
+
         if (User::query()->where('mobile', $mobile)->whereKeyNot($owner->id)->exists()) {
             throw OnboardingRefused::because('mobile_taken', 'mobile_number');
         }
@@ -73,10 +77,12 @@ class ChangeOwnerMobileByCode
     }
 
     /**
-     * @throws OnboardingRefused when the code is wrong, or the number was taken meanwhile
+     * @throws OnboardingRefused when the owner's mobile is verified already, the code is wrong, or the number was taken meanwhile
      */
     public function confirm(BusinessAccount $account, User $owner, string $mobile, string $code): void
     {
+        $this->assertNotVerified($owner);
+
         if (! $this->codes->verify(self::PURPOSE, $owner->id.':'.$mobile, trim($code))) {
             throw OnboardingRefused::because('code_wrong', 'code');
         }
@@ -99,5 +105,19 @@ class ChangeOwnerMobileByCode
                 module: 'account',
             ));
         });
+    }
+
+    /**
+     * A verified mobile stays as it is while the account is set up (Project
+     * Owner, 2026-12-23): it is changed in Settings once the account is
+     * active, or by support if it is wrong.
+     *
+     * @throws OnboardingRefused
+     */
+    protected function assertNotVerified(User $owner): void
+    {
+        if ($owner->mobile_verified_at !== null) {
+            throw OnboardingRefused::because('mobile_locked', 'mobile_number');
+        }
     }
 }

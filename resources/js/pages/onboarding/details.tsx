@@ -1,15 +1,21 @@
-import { Head, router, useForm, useHttp } from '@inertiajs/react';
+import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
+import CorrectionNotice, {
+    askedFor,
+    type CorrectionField,
+} from '@/components/onboarding/correction-notice';
 import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import PhoneText from '@/components/phone-text';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -42,7 +48,8 @@ type Props = {
     countries: Option[];
     nationalities: Option[];
     dialling_codes: DiallingCode[];
-    correction: { feedback: string | null } | null;
+    /** What Banij asked to be fixed here (D117): its message and the exact fields. */
+    correction: { feedback: string | null; fields?: CorrectionField[] } | null;
 };
 
 /**
@@ -91,24 +98,29 @@ export default function OnboardingDetails({
             <Head title={t('onboarding.details.title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
+                <PageHeader
+                    title={t('onboarding.details.title')}
+                    description={t('onboarding.details.description')}
+                />
+
                 <form onSubmit={save} className="space-y-6">
                     {correction && (
-                        <Notice
-                            tone="warning"
-                            title={t('onboarding.review.correction')}
-                        >
-                            {correction.feedback}
-                        </Notice>
+                        <CorrectionNotice
+                            fields={correction.fields}
+                            feedback={correction.feedback}
+                        />
                     )}
 
-                    <SectionCard
-                        title={t('onboarding.details.heading')}
-                        description={t('onboarding.details.description')}
-                    >
+                    <SectionCard title={t('onboarding.details.identity')}>
                         <div className="space-y-4">
                             <FormField
                                 label={t('onboarding.details.legal_name')}
                                 error={form.errors.legal_name}
+                                correction={askedFor(
+                                    correction?.fields,
+                                    'legal_name',
+                                )}
                                 required
                             >
                                 {(props) => (
@@ -131,6 +143,10 @@ export default function OnboardingDetails({
                                 <FormField
                                     label={t('onboarding.details.country')}
                                     error={form.errors.country}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'country',
+                                    )}
                                     required
                                 >
                                     {(props) => (
@@ -152,6 +168,10 @@ export default function OnboardingDetails({
                                 <FormField
                                     label={t('onboarding.details.nationality')}
                                     error={form.errors.nationality}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'nationality',
+                                    )}
                                     required
                                 >
                                     {(props) => (
@@ -176,7 +196,20 @@ export default function OnboardingDetails({
                         </div>
                     </SectionCard>
 
-                    <SectionCard title={t('onboarding.details.contact')}>
+                    {/* A verified email or mobile stays as it is while the
+                        account is set up (Project Owner, 2026-12-23): it is
+                        changed in Settings later, or by support if wrong. */}
+                    <SectionCard
+                        title={t('onboarding.details.contact')}
+                        description={t('onboarding.details.contact_locked')}
+                        actions={
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/support">
+                                    {t('onboarding.status.contact_support')}
+                                </Link>
+                            </Button>
+                        }
+                    >
                         <dl className="divide-y">
                             <ContactRow
                                 label={t('onboarding.details.email')}
@@ -188,18 +221,16 @@ export default function OnboardingDetails({
                                 value={<PhoneText number={details.mobile} />}
                                 pill={verifiedPill(details.mobile_verified)}
                                 action={
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => setChanging(true)}
-                                    >
-                                        {t(
-                                            details.mobile_verified
-                                                ? 'onboarding.details.change'
-                                                : 'onboarding.details.verify',
-                                        )}
-                                    </Button>
+                                    details.mobile_verified ? undefined : (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => setChanging(true)}
+                                        >
+                                            {t('onboarding.details.verify')}
+                                        </Button>
+                                    )
                                 }
                             />
                         </dl>
@@ -242,15 +273,19 @@ function ContactRow({
     action?: React.ReactNode;
 }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-            <dt className="text-muted-foreground w-full text-sm sm:w-40">
+        <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+            <dt className="text-muted-foreground col-start-1 row-start-1 text-sm">
                 {label}
             </dt>
-            <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <dd className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                 <span className="font-medium break-all">{value}</span>
                 {pill}
             </dd>
-            {action}
+            {action ? (
+                <div className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
+                    {action}
+                </div>
+            ) : null}
         </div>
     );
 }

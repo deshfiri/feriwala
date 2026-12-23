@@ -8,15 +8,20 @@ import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 
 type Props = {
-    settings: { asks_again: boolean; documents: string[] };
+    settings: {
+        asks_again: boolean;
+        documents: string[];
+        newly_required: boolean;
+    };
     documents: { value: string; label: string }[];
     can: { manage: boolean };
 };
 
 /**
- * Settings → KYC (D111): whether a passport, driving licence or trade licence
- * is asked for again once it reaches its expiry date, and which of them. Shown
- * as text; Edit opens the form (owner, 2026-12-15).
+ * Settings → KYC: whether a passport, driving licence or trade licence is
+ * asked for again once it reaches its expiry date, and which of them (D111);
+ * whether a document made required is asked of accounts verified without it
+ * (D114). Shown as text; Edit opens the form (owner, 2026-12-15).
  */
 export default function KycSettings({ settings, documents, can }: Props) {
     const { t } = useTranslation();
@@ -121,6 +126,54 @@ export default function KycSettings({ settings, documents, can }: Props) {
                                         </p>
                                     )}
                                 </fieldset>
+
+                                <SubmitButton processing={processing}>
+                                    {t('common.actions.save')}
+                                </SubmitButton>
+                            </>
+                        )}
+                    </EditForm>
+                </EditCard>
+
+                <EditCard
+                    title={t('kyc.reverify.title')}
+                    description={t('kyc.reverify.description')}
+                    canEdit={can.manage}
+                    summary={[
+                        {
+                            label: t('kyc.reverify.asks'),
+                            value: settings.newly_required,
+                            wide: true,
+                        },
+                    ]}
+                >
+                    <EditForm
+                        {...KycSettingsController.updateNewlyRequired.form()}
+                        options={{ preserveScroll: true }}
+                        className="space-y-5"
+                    >
+                        {({ processing }) => (
+                            <>
+                                <div className="flex items-center gap-3">
+                                    {/* Unticked sends nothing: the hidden
+                                        false says "off". */}
+                                    <input
+                                        type="hidden"
+                                        name="newly_required"
+                                        value="0"
+                                    />
+                                    <input
+                                        id="kyc-newly-required"
+                                        type="checkbox"
+                                        name="newly_required"
+                                        value="1"
+                                        defaultChecked={settings.newly_required}
+                                        className="accent-brand size-4"
+                                    />
+                                    <Label htmlFor="kyc-newly-required">
+                                        {t('kyc.reverify.asks')}
+                                    </Label>
+                                </div>
 
                                 <SubmitButton processing={processing}>
                                     {t('common.actions.save')}

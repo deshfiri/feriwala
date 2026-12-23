@@ -15,6 +15,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Domain\Supplier\SupplierKycDocumentStore;
 use App\Notifications\Supplier\SupplierApproved;
+use App\Notifications\Supplier\SupplierReverified;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
@@ -48,6 +49,10 @@ class ApproveSupplierKyc
             if ($problems !== []) {
                 throw KycReviewRefused::notReadyToApprove($problems);
             }
+        }
+
+        if ($submission->isReverification()) {
+            return $this->approveAgain($submission, $reviewerId, $decisionNote);
         }
 
         $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $decisionNote) {
@@ -88,6 +93,57 @@ class ApproveSupplierKyc
         });
 
         $supplier->notify((new SupplierApproved)->locale($supplier->locale));
+
+        return $submission->refresh();
+    }
+
+    /**
+     * A round an active Vendor was asked to send again (D114): approving it
+     * approves the round. The Vendor was active throughout and stays so.
+     */
+    protected function approveAgain(SupplierKycSubmission $submission, int $reviewerId, ?string $decisionNote): SupplierKycSubmission
+    {
+        $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $decisionNote) {
+            $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
+            $round = SupplierKycSubmission::query()->lockForUpdate()->findOrFail($submission->id);
+
+            if ($round->status !== SupplierKycStatus::UnderReview) {
+                throw new InvalidArgumentException('This verification is not waiting for a decision.');
+            }
+
+            $round->transitionTo(SupplierKycStatus::Approved)->save();
+            $round->forceFill([
+                'reviewed_at' => now(),
+                'reviewed_by' => $reviewerId,
+                'decision_note' => $decisionNote,
+            ])->save();
+
+            // Suspended by Banij only because the deadline passed: lifted now
+            // the reason is gone, as a Partner's restriction is (§7.4).
+            if ($round->suspended_for_deadline && $locked->status === SupplierStatus::Suspended) {
+                $locked->transitionWithHistory(
+                    SupplierStatus::Approved,
+                    new StatusChange(actorId: $reviewerId, reason: 'KYC verified again: deadline suspension lifted.'),
+                    ['source' => SupplierStatusChangeSource::System],
+                );
+                $round->forceFill(['suspended_for_deadline' => false])->save();
+            }
+
+            $this->audit->handle(new AuditEntry(
+                action: 'supplier_kyc.reverified',
+                actorId: $reviewerId,
+                auditableType: SupplierKycSubmission::class,
+                auditableId: $round->id,
+                before: ['status' => SupplierKycStatus::UnderReview->value],
+                after: ['status' => SupplierKycStatus::Approved->value, 'round' => $round->round],
+                reason: $decisionNote,
+                module: PermissionModule::SupplierKyc->value,
+            ));
+
+            return $locked;
+        });
+
+        $supplier->notify((new SupplierReverified)->locale($supplier->locale));
 
         return $submission->refresh();
     }

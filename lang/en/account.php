@@ -51,6 +51,7 @@ return [
     ],
 
     'detail' => [
+        'open_review' => 'Open activation review',
         'back' => 'Back to partners',
         'title' => 'Business account',
         'back_to_queue' => 'Back to queue',
@@ -115,6 +116,7 @@ return [
         'reason' => 'Internal reason',
         'reason_help' => 'Why we are asking. Recorded in the audit trail and never shown to the account holder.',
         'instructions' => 'Instructions for the account holder',
+        'instructions_prefill' => 'Please verify again: :items. Send it from your verification page.',
         'instructions_help' => 'What they need to do. Sent with the notification — "update your verification" on its own produces the same documents back.',
 
         'deadline' => 'Deadline',
@@ -126,6 +128,7 @@ return [
         'item_choice' => ':options',
         'item_choice_selfie' => ':options, and a selfie',
         'item_or' => ':list or :last',
+        'item_and' => ':list and :last',
         'items_empty' => 'Choose at least one thing to ask for.',
         'items_unknown' => 'That is not something this requirement set asks for. Reload the page and try again.',
         'documents' => 'Documents to ask for',

@@ -3,11 +3,14 @@ import {
     Camera,
     Check,
     CheckCheck,
+    Clock,
     Eye,
     FileText,
     Hash,
     ImageIcon,
     Lock,
+    ShieldCheck,
+    Undo2,
     X,
 } from 'lucide-react';
 import {
@@ -18,6 +21,8 @@ import {
     type ReactNode,
 } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import Notice from '@/components/notice';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import DateField from '@/components/forms/date-field';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';
@@ -123,9 +128,19 @@ export default function BatchReview({
         : undefined;
 
     // Everything not yet judged and still current — "accept the rest".
-    const pending = collectEvidence(batch).filter(
-        (entry) => entry.current.verdict === null,
-    );
+    const evidence = collectEvidence(batch);
+    const pending = evidence.filter((entry) => entry.current.verdict === null);
+    const accepted = evidence.filter(
+        (entry) => entry.current.verdict === 'accepted',
+    ).length;
+    const sentBack = evidence.filter(
+        (entry) => entry.current.verdict === 'rejected',
+    ).length;
+    // Sections are approved on their own (D110).
+    const sections = batch.groups;
+    const sectionsApproved = sections.filter(
+        (group) => group.section?.status === 'approved',
+    ).length;
 
     return (
         <DetailsContext.Provider value={withExpiry}>
@@ -133,92 +148,102 @@ export default function BatchReview({
                 value={{ allowed: review.can_view_sensitive, url: revealUrl }}
             >
                 <div className="space-y-4 sm:space-y-6">
-                    <SectionCard
-                        title={batch.name}
-                        description={t('kyc.review_ui.subtitle', {
-                            version: batch.version,
-                        })}
-                        actions={
-                            review.can_judge && pending.length > 0 ? (
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={busy}
-                                    onClick={() =>
-                                        send(
-                                            pending.map((entry) => ({
-                                                requirement:
-                                                    entry.current.requirement,
-                                                slot: entry.current.slot,
-                                                status: 'accepted' as const,
-                                            })),
-                                        )
-                                    }
-                                >
-                                    {busy ? (
-                                        <Spinner className="size-4" />
-                                    ) : (
-                                        <CheckCheck
-                                            className="size-4"
-                                            aria-hidden="true"
-                                        />
-                                    )}
-                                    {t('kyc.review_ui.accept_all', {
-                                        count: pending.length,
-                                    })}
-                                </Button>
-                            ) : undefined
-                        }
-                    >
-                        <div aria-live="polite" className="space-y-2">
-                            {review.problems.length === 0 ? (
-                                <p className="text-success flex items-center gap-2 text-sm font-medium">
-                                    <Check
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('kyc.review_ui.ready')}
-                                </p>
-                            ) : (
-                                <>
-                                    <p className="text-sm font-medium">
-                                        {t('kyc.review_ui.before_approval')}
-                                    </p>
-                                    <ul className="text-muted-foreground list-disc space-y-0.5 pl-5 text-xs">
-                                        {review.problems.map((line) => (
-                                            <li key={line}>{line}</li>
-                                        ))}
-                                    </ul>
-                                </>
-                            )}
+                    {/* Where the review stands, in Banij's figure cards
+                        (Project Owner, 2026-12-23): no list of small print. */}
+                    <div aria-live="polite" className="space-y-3">
+                        <StatCardGrid>
+                            <StatCard
+                                size="compact"
+                                label={t('kyc.review_ui.figures.to_review')}
+                                value={pending.length}
+                                icon={Clock}
+                                tone={
+                                    pending.length > 0 ? 'warning' : 'success'
+                                }
+                                action={
+                                    review.can_judge && pending.length > 0 ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={busy}
+                                            data-test="kyc-review-accept-all"
+                                            onClick={() =>
+                                                send(
+                                                    pending.map((entry) => ({
+                                                        requirement:
+                                                            entry.current
+                                                                .requirement,
+                                                        slot: entry.current
+                                                            .slot,
+                                                        status: 'accepted' as const,
+                                                    })),
+                                                )
+                                            }
+                                        >
+                                            {busy ? (
+                                                <Spinner className="size-4" />
+                                            ) : (
+                                                <CheckCheck
+                                                    className="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                            )}
+                                            {t(
+                                                'kyc.review_ui.accept_all_short',
+                                            )}
+                                        </Button>
+                                    ) : undefined
+                                }
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('kyc.review_ui.figures.accepted')}
+                                value={accepted}
+                                icon={Check}
+                                tone="success"
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('kyc.review_ui.figures.sent_back')}
+                                value={sentBack}
+                                icon={Undo2}
+                                tone={sentBack > 0 ? 'danger' : 'neutral'}
+                            />
+                            <StatCard
+                                size="compact"
+                                label={t('kyc.review_ui.figures.sections')}
+                                value={t('kyc.review_ui.figures.of', {
+                                    done: sectionsApproved,
+                                    total: sections.length,
+                                })}
+                                icon={ShieldCheck}
+                                tone="brand"
+                            />
+                        </StatCardGrid>
 
-                            {review.corrections.length > 0 && (
-                                <div className="bg-warning-subtle mt-3 space-y-1 rounded-md p-3">
-                                    <p className="text-sm font-medium">
-                                        {t('kyc.review_ui.corrections_title')}
-                                    </p>
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('kyc.review_ui.corrections_help')}
-                                    </p>
-                                    <ul className="list-disc space-y-0.5 pl-5 text-xs">
-                                        {review.corrections.map((line) => (
-                                            <li key={line}>{line}</li>
-                                        ))}
-                                    </ul>
-                                </div>
-                            )}
+                        {review.corrections.length > 0 && (
+                            <Notice
+                                tone="warning"
+                                title={t('kyc.review_ui.corrections_title')}
+                            >
+                                <ul className="list-disc space-y-0.5 pl-5">
+                                    {review.corrections.map((line) => (
+                                        <li key={line}>{line}</li>
+                                    ))}
+                                </ul>
+                            </Notice>
+                        )}
 
-                            {error && (
-                                <p
-                                    role="alert"
-                                    className="text-danger text-sm font-medium"
-                                >
-                                    {error}
-                                </p>
-                            )}
-                        </div>
-                    </SectionCard>
+                        {error && (
+                            <p
+                                role="alert"
+                                className="text-danger text-sm font-medium"
+                            >
+                                {error}
+                            </p>
+                        )}
+                    </div>
 
                     {batch.groups.map((group) => (
                         <ReviewGroup
@@ -378,31 +403,15 @@ function ReviewGroup({
             },
         );
 
-    const rule =
-        group.rule === 'any'
-            ? t('kyc.batch_form.any_one')
-            : group.rule === 'min'
-              ? t('kyc.batch_form.min_of', {
-                    count: group.needed,
-                    total: group.offered,
-                })
-              : group.options.some((option) => !option.required)
-                ? t('kyc.batch_form.all_required_some')
-                : t('kyc.batch_form.all_required');
-
-    // In a choosing group, what the applicant did not choose does not count:
-    // named in one line, not drawn as empty boxes to read past.
+    // In a choosing group, what the applicant did not choose does not count,
+    // and is not shown (Project Owner, 2026-12-23: no small print).
     const shown = group.options.filter(
         (option) => !group.choose || option.chosen,
-    );
-    const skipped = group.options.filter(
-        (option) => group.choose && !option.chosen,
     );
 
     return (
         <SectionCard
             title={group.name}
-            description={rule}
             actions={
                 <StatusPill
                     tone={group.satisfied ? 'success' : 'warning'}
@@ -439,19 +448,6 @@ function ReviewGroup({
                     </p>
                 )}
                 {extra}
-                {skipped.length > 0 && (
-                    <p
-                        className="text-muted-foreground bg-muted/30 px-4 py-2.5 text-xs sm:px-5"
-                        data-test="kyc-review-not-chosen"
-                    >
-                        {t('kyc.review_ui.not_chosen_list', {
-                            options: skipped
-                                .map((option) => option.name)
-                                .join(', '),
-                        })}
-                    </p>
-                )}
-
                 {/* The section on its own: sent or not, and the decision on
                     it (D110). */}
                 {section && (

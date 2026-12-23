@@ -16,6 +16,7 @@ use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Domain\Supplier\Models\SupplierStatusChange;
 use App\Domain\Supplier\SupplierKycDocumentStore;
 use App\Notifications\Supplier\SupplierKycSubmitted;
+use App\Notifications\Supplier\SupplierReverificationSubmitted;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
@@ -68,6 +69,31 @@ class SubmitSupplierKyc
 
             $isResubmission = $submission->status === SupplierKycStatus::CorrectionRequired;
 
+            // Asked to verify again while active (D114): the Vendor keeps trading,
+            // so only the round moves.
+            if ($submission->isReverification()) {
+                if ($locked->status !== SupplierStatus::Approved) {
+                    throw new InvalidArgumentException('The Vendor is not in a state that allows KYC submission.');
+                }
+
+                $submission->transitionTo(SupplierKycStatus::Submitted)->save();
+                $submission->forceFill(['submitted_at' => now()])->save();
+                $submission->transitionTo(SupplierKycStatus::UnderReview)->save();
+
+                $this->audit->handle(new AuditEntry(
+                    action: 'supplier_kyc.reverification_submitted',
+                    actorId: null,
+                    actorType: 'supplier',
+                    actorLabel: $locked->business_name,
+                    auditableType: SupplierKycSubmission::class,
+                    auditableId: $submission->id,
+                    after: ['status' => SupplierKycStatus::UnderReview->value, 'round' => $submission->round],
+                    module: PermissionModule::SupplierKyc->value,
+                ));
+
+                return $submission->refresh();
+            }
+
             $submission->transitionTo(SupplierKycStatus::Submitted)->save();
             $submission->forceFill(['submitted_at' => now()])->save();
             $submission->transitionTo(SupplierKycStatus::UnderReview)->save();
@@ -100,7 +126,7 @@ class SubmitSupplierKyc
             return $submission->refresh();
         });
 
-        $supplier->notify((new SupplierKycSubmitted)->locale($supplier->locale));
+        $supplier->notify(($submission->isReverification() ? new SupplierReverificationSubmitted : new SupplierKycSubmitted)->locale($supplier->locale));
         StaffQueue::SupplierKyc->announce($submission);
 
         return $submission;

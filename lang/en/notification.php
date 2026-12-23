@@ -257,6 +257,37 @@ return [
             'description' => 'Sign in with your email address or mobile number and the password our team gave you. If you have not received a password yet, use the set-password link we sent separately.',
         ],
 
+        // An active vendor asked to verify part of their KYC again (D114).
+        'supplier.kyc_update_requested' => [
+            'title' => 'Please verify part of your account again',
+            'description' => 'Banij needs an updated document from you. Open your verification to see what is needed. Your account keeps working meanwhile.',
+        ],
+
+        'supplier.reverification_submitted' => [
+            'title' => 'We received your updated verification',
+            'description' => 'Our team will check it and let you know. Your account keeps working meanwhile.',
+        ],
+
+        'supplier.reverified' => [
+            'title' => 'Your updated verification is approved',
+            'description' => 'Thank you. Your verification is up to date.',
+        ],
+
+        'supplier.kyc_deadline_approaching' => [
+            'title' => 'Your verification is due soon',
+            'description' => 'Please send the verification Banij asked for before the deadline.',
+        ],
+
+        'supplier.kyc_deadline_missed' => [
+            'title' => 'The deadline to verify again has passed',
+            'description' => 'Please send the verification Banij asked for as soon as you can.',
+        ],
+
+        'supplier.reverification_rejected' => [
+            'title' => 'Your updated verification was not approved',
+            'description' => 'Read the note, then send it again from your verification page.',
+        ],
+
         'supplier.kyc_verified' => [
             'title' => 'Your KYC documents are verified',
             'description' => 'Every document you sent is verified. Your account is now waiting for activation; we will let you know as soon as it is active.',

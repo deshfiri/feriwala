@@ -12,7 +12,7 @@ use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Models\User;
 use App\Notifications\Account\AccountSuspended;
-use App\Notifications\Account\KycResubmissionRequested;
+use App\Notifications\Account\ApplicationCorrectionRequested;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -202,12 +202,44 @@ describe('the account page', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/activations/show')
-                ->has('conditions', 3)
+                ->has('conditions', 4)
+                ->where('conditions.3.key', 'application')
+                ->where('conditions.3.met', true)
                 ->where('account.is_ready', true)
                 ->where('account.unmet', [])
                 ->where('account.can_approve', true)
                 ->where('account.can_suspend', true),
             );
+    });
+
+    it('counts a payment Banij recorded by hand as met, and says how it was settled', function () {
+        // The package was assigned by hand and the partner had paid Banij
+        // outside the platform (D109): no online payment exists.
+        $account = testAccountReadyForActivation();
+        Payment::query()->where('business_account_id', $account->id)->delete();
+        $account->forceFill([
+            'activation_payment_waived_at' => now(),
+            'activation_payment_waived_by' => $this->approver->id,
+            'activation_payment_waiver_reason' => 'Paid outside the platform: bKash to the office',
+        ])->save();
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('conditions.2.key', 'payment')
+                ->where('conditions.2.met', true)
+                ->where('conditions.2.detail', 'Paid to Banij outside the platform, recorded by '.$this->approver->name)
+                ->where('account.is_ready', true),
+            );
+
+        // Waived outright reads as a waiver.
+        $account->forceFill(['activation_payment_waiver_reason' => 'Launch offer'])->save();
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('conditions.2.met', true)
+                ->where('conditions.2.detail', 'Waived by Banij, recorded by '.$this->approver->name));
     });
 
     it('names every unmet condition, not just the first', function () {
@@ -321,67 +353,98 @@ describe('approving', function () {
 });
 
 describe('requesting corrections', function () {
-    it('sends an account back to fix its evidence', function () {
+    it('sends exactly the fields that are wrong back to the partner, each with its note (D117)', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs($this->approver)
-            ->post(route('admin.activations.request-resubmission', $account), [
-                'reason' => 'Trade licence is expired.',
-                'feedback' => 'Please upload a current trade licence.',
+            ->post(route('admin.activations.send-back', $account), [
+                'fields' => ['business_name' => 'Use the name on your trade licence', 'domain' => null],
+                'reason' => 'Name does not match the licence.',
+                'feedback' => 'Two details need fixing.',
             ])
-            ->assertRedirect(route('admin.activations.index'));
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('admin.activations.show', $account));
 
-        expect($account->fresh()->status)->toBe(AccountStatus::KycResubmissionRequired)
-            ->and($account->fresh()->approval_pending_at)->toBeNull();
+        $account->refresh();
+
+        expect($account->status)->toBe(AccountStatus::KycApproved)
+            ->and($account->approval_pending_at)->toBeNull()
+            ->and($account->hasSubmittedApplication())->toBeFalse()
+            ->and($account->correction_sections)->toBe(['business', 'domain'])
+            // Stored as JSON, whose keys come back in its own order.
+            ->and($account->correction_fields)->toEqual(['business_name' => 'Use the name on your trade licence', 'domain' => null])
+            ->and($account->business_setup_completed_at)->toBeNull()
+            ->and($account->personal_details_completed_at)->not->toBeNull();
+
+        Notification::assertSentTo(
+            $account->owner,
+            ApplicationCorrectionRequested::class,
+            fn (ApplicationCorrectionRequested $notification) => $notification->feedback === 'Two details need fixing.'
+                && $notification->fields === ['business_name' => 'Use the name on your trade licence', 'domain' => null],
+        );
+        expect(AuditLog::where('action', 'account.application_correction_requested')->count())->toBe(1);
     });
 
-    it('tells the applicant a default message when nothing was written', function () {
+    it('tells the partner a default message when nothing was written', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs($this->approver)
-            ->post(route('admin.activations.request-resubmission', $account))
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('admin.activations.index'));
+            ->post(route('admin.activations.send-back', $account), ['fields' => ['legal_name' => null]])
+            ->assertSessionHasNoErrors();
+
+        Notification::assertSentTo(
+            $account->owner,
+            ApplicationCorrectionRequested::class,
+            fn (ApplicationCorrectionRequested $notification) => $notification->feedback === __('reasons.sent_back.application'),
+        );
+    });
+
+    it('refuses a send-back that names nothing, or a field that does not exist', function () {
+        $account = testAccountReadyForActivation();
+
+        $this->actingAs($this->approver)
+            ->post(route('admin.activations.send-back', $account), ['fields' => [], 'reason' => 'x'])
+            ->assertSessionHasErrors('send_back');
+        $this->actingAs($this->approver)
+            ->post(route('admin.activations.send-back', $account), ['fields' => ['password' => 'x'], 'reason' => 'x'])
+            ->assertSessionHasErrors('send_back');
+
+        expect($account->fresh()->status)->toBe(AccountStatus::ApprovalPending);
+    });
+
+    it('cannot send back documents that were never approved by sections, and says so', function () {
+        // A round from before sections (no batch version) cannot be reopened one part at a time.
+        $account = testAccountReadyForActivation();
+
+        $this->actingAs($this->approver)
+            ->post(route('admin.activations.send-back', $account), ['kyc_sections' => ['business' => 'x'], 'reason' => 'x'])
+            ->assertSessionHasErrors(['send_back' => __('activation.send_back.errors.kyc_not_approved')]);
+
+        expect($account->fresh()->status)->toBe(AccountStatus::ApprovalPending);
+    });
+
+    it('keeps an account whose documents were sent back out of the queue, and will not approve it', function () {
+        // Stranded by the old "Send back for corrections" (D117): approved KYC,
+        // submitted application, status waiting on documents.
+        $account = testAccountReadyForActivation();
+        $account->forceFill(['status' => AccountStatus::KycResubmissionRequired, 'approval_pending_at' => null])->save();
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 0));
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('account.is_ready', false)
+                ->where('account.unmet', ['The identity documents were sent back for correction.'])
+                ->where('conditions.1.met', false));
+
+        $this->actingAs($this->approver)
+            ->post(route('admin.activations.approve', $account))
+            ->assertSessionHasErrors('activation');
 
         expect($account->fresh()->status)->toBe(AccountStatus::KycResubmissionRequired);
-
-        Notification::assertSentTo(
-            $account->owner,
-            KycResubmissionRequested::class,
-            fn (KycResubmissionRequested $notification) => $notification->feedback
-                === __('reasons.sent_back.kyc_resubmit'),
-        );
-    });
-
-    it('tells the applicant what to fix', function () {
-        $account = testAccountReadyForActivation();
-
-        $this->actingAs($this->approver)
-            ->post(route('admin.activations.request-resubmission', $account), [
-                'reason' => 'Trade licence is expired.',
-                'feedback' => 'Please upload a current trade licence.',
-                'internal_note' => 'Third attempt.',
-            ]);
-
-        Notification::assertSentTo(
-            $account->owner,
-            KycResubmissionRequested::class,
-            // The internal note must not travel with it (§7.3).
-            fn (KycResubmissionRequested $notification) => $notification->feedback
-                === 'Please upload a current trade licence.',
-        );
-    });
-
-    it('records its own audit entry', function () {
-        $account = testAccountReadyForActivation();
-
-        $this->actingAs($this->approver)
-            ->post(route('admin.activations.request-resubmission', $account), [
-                'reason' => 'Trade licence is expired.',
-                'feedback' => 'Please upload a current trade licence.',
-            ]);
-
-        expect(AuditLog::where('action', 'account.kyc_resubmission_requested')->count())->toBe(1);
     });
 });
 
@@ -400,12 +463,13 @@ describe('suspending', function () {
             ])
             ->assertForbidden();
 
-        // The same role can still ask for corrections.
+        // The same role can still send it back for correction.
         $this->actingAs($approveOnly)
-            ->post(route('admin.activations.request-resubmission', $account), [
-                'reason' => 'Documents unclear.',
-                'feedback' => 'Please send a clearer photograph.',
+            ->post(route('admin.activations.send-back', $account), [
+                'fields' => ['legal_name' => 'Spelled differently on the passport'],
+                'reason' => 'Name unclear.',
             ])
+            ->assertSessionHasNoErrors()
             ->assertRedirect();
     });
 
