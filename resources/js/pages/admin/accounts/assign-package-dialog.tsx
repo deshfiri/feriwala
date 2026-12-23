@@ -107,32 +107,29 @@ export default function AssignPackageDialog({
                                         {t('package.assign.onboarding.payment')}
                                     </legend>
 
-                                    {choices.map((choice) => (
-                                        <label
-                                            key={choice}
-                                            className="border-border has-checked:border-brand has-checked:bg-brand-subtle flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors"
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="payment"
-                                                value={choice}
-                                                required
-                                                className="accent-brand mt-0.5 size-4"
-                                            />
-                                            <span className="grid gap-0.5">
-                                                <span className="font-medium">
-                                                    {t(
-                                                        `package.assign.onboarding.payment_${choice}`,
-                                                    )}
-                                                </span>
-                                                <span className="text-muted-foreground">
-                                                    {t(
-                                                        `package.assign.onboarding.payment_${choice}_help`,
-                                                    )}
-                                                </span>
-                                            </span>
-                                        </label>
-                                    ))}
+                                    {/* One thin line: Paid · Not paid (owner, 2026-12-23). */}
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {choices.map((choice) => (
+                                            <label
+                                                key={choice}
+                                                title={t(
+                                                    `package.assign.onboarding.payment_${choice}_help`,
+                                                )}
+                                                className="border-border has-checked:border-brand has-checked:bg-brand-subtle flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors"
+                                            >
+                                                <input
+                                                    type="radio"
+                                                    name="payment"
+                                                    value={choice}
+                                                    required
+                                                    className="accent-brand size-4"
+                                                />
+                                                {t(
+                                                    `package.assign.onboarding.payment_${choice}`,
+                                                )}
+                                            </label>
+                                        ))}
+                                    </div>
 
                                     <InputError message={errors.payment} />
                                 </fieldset>
