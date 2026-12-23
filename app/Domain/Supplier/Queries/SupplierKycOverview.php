@@ -28,6 +28,7 @@ class SupplierKycOverview
      * @return array{
      *     batch: array<string, mixed>|null,
      *     supplier_status: string,
+     *     verify_again: array{instructions: string|null, deadline_at: string|null}|null,
      *     round: array<string, mixed>,
      *     history: list<array<string, mixed>>,
      *     requirements: list<array<string, mixed>>,
@@ -47,6 +48,10 @@ class SupplierKycOverview
         return [
             'batch' => $batch,
             'supplier_status' => $supplier->status->value,
+            // Asked to verify part of it again while active (D114).
+            'verify_again' => $round->status->isEditable() && $round->isReverification()
+                ? ['instructions' => $round->request_instructions, 'deadline_at' => $round->deadline_at?->toIso8601String()]
+                : null,
             'round' => [
                 'id' => $round->public_id,
                 'status' => $round->status->value,

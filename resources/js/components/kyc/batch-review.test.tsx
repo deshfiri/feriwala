@@ -144,10 +144,13 @@ afterEach(() => {
 });
 
 describe('BatchReview', () => {
-    it('says what stands in the way of approval and what the applicant will be told', () => {
+    it('counts what is left to review in figure cards, and says what the applicant will be told', () => {
         const text = mount(batch()).textContent ?? '';
 
-        expect(text).toContain('Slot front — not reviewed yet');
+        // One not yet reviewed, none accepted, one sent back: no list of small print.
+        expect(text).toContain('kyc.review_ui.figures.to_review1');
+        expect(text).toContain('kyc.review_ui.figures.sent_back1');
+        expect(text).not.toContain('not reviewed yet');
         expect(text).toContain('Identity — Passport — Slot back: Blurred.');
     });
 

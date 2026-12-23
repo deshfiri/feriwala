@@ -994,4 +994,14 @@ return [
             'evidence' => 'Some KYC documents are not verified yet. Review them first. :problems',
         ],
     ],
+
+    // An active vendor asked to verify part of their KYC again (D114).
+    'reverification' => [
+        'asked_title' => 'Asked to verify again',
+        'block_listings' => 'No new product listings',
+        'withdrawals_held' => 'Withdrawals are on hold until you verify again. Open your verification to send it.',
+        'listings_held' => 'New product listings are on hold until you verify again. Open your verification to send it.',
+        'days_left' => ':days day(s) left to send it.',
+        'suspended_note' => 'The deadline to verify again has passed. Send your verification to have your account active again.',
+    ],
 ];

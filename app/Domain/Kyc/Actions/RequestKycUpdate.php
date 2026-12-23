@@ -71,6 +71,7 @@ class RequestKycUpdate
      * @param  list<string>|null  $items  which verifications to ask for again, as
      *                                    {@see KycVerificationItems} names them;
      *                                    null asks for the whole batch
+     * @param  string  $askedBy  the check that asked, when no person did
      *
      * @throws InvalidArgumentException
      */
@@ -84,6 +85,7 @@ class RequestKycUpdate
         ?array $consequences = null,
         ?KycBatch $batch = null,
         ?array $items = null,
+        string $askedBy = 'Expired document check',
     ): KycSubmission {
         $reason = trim($reason);
         $instructions = trim($instructions);
@@ -146,6 +148,7 @@ class RequestKycUpdate
                 $consequences,
                 $batch,
                 $items,
+                $askedBy,
             )
         );
 
@@ -209,6 +212,7 @@ class RequestKycUpdate
         ?array $consequences = null,
         ?KycBatch $batch = null,
         ?array $items = null,
+        string $askedBy = 'Expired document check',
     ): KycSubmission {
         /*
          * The **account** is locked, not the latest round.
@@ -318,9 +322,10 @@ class RequestKycUpdate
         $this->audit->handle(new AuditEntry(
             action: 'kyc.update_requested',
             actorId: $requestedBy?->id,
-            // Asked by Banij itself when no person did: a document expired (D111).
+            // Asked by Banij itself when no person did: a document expired
+            // (D111) or became required (D114).
             actorType: $requestedBy === null ? 'system' : 'user',
-            actorLabel: $requestedBy === null ? 'Expired document check' : null,
+            actorLabel: $requestedBy === null ? $askedBy : null,
             auditableType: KycSubmission::class,
             auditableId: $submission->id,
             after: [
