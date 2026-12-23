@@ -10,7 +10,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import ToggleSwitch from '@/components/toggle-switch';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -136,7 +135,7 @@ function RulesForm({ settings }: { settings: Settings }) {
         <EditForm
             {...WholesaleOrderSettingsController.update.form()}
             options={{ preserveScroll: true }}
-            className="space-y-5"
+            className="space-y-6"
         >
             {({ errors, processing }) => (
                 <>
@@ -145,122 +144,118 @@ function RulesForm({ settings }: { settings: Settings }) {
                     {flag('order_amount_enabled', amount)}
                     {flag('order_quantity_enabled', quantity)}
 
-                    <div className="flex items-center justify-between gap-4">
-                        <Label>{t('wholesale.settings.enabled')}</Label>
-                        <ToggleSwitch
-                            checked={enabled}
-                            onCheckedChange={setEnabled}
+                    {/* One list: the master switch, then each rule with its value. */}
+                    <div className="divide-border divide-y rounded-lg border">
+                        <SwitchRow
                             label={t('wholesale.settings.enabled')}
+                            on={enabled}
+                            onToggle={setEnabled}
+                            strong
                         />
+
+                        {/* Greyed while the rules are off, but still sent:
+                            switching them off keeps the values for later. */}
+                        <div
+                            className={cn(
+                                'divide-border divide-y transition-opacity',
+                                !enabled && 'opacity-60',
+                            )}
+                        >
+                            <SwitchRow
+                                label={t('wholesale.settings.per_product')}
+                                on={perProduct}
+                                onToggle={setPerProduct}
+                                error={errors.per_product}
+                            >
+                                <UnitField
+                                    id="per-product"
+                                    name="per_product"
+                                    defaultValue={String(settings.per_product)}
+                                    suffix={t('wholesale.settings.pcs')}
+                                    off={!perProduct}
+                                    whole
+                                />
+                            </SwitchRow>
+
+                            <SwitchRow
+                                label={t('wholesale.settings.order_amount')}
+                                on={amount}
+                                onToggle={setAmount}
+                                error={errors.order_amount}
+                            >
+                                {/* The amount as typed, exactly: the server reads it as Taka. */}
+                                <UnitField
+                                    id="order-amount"
+                                    name="order_amount"
+                                    defaultValue={settings.order_amount.amount}
+                                    prefix="৳"
+                                    off={!amount}
+                                />
+                            </SwitchRow>
+
+                            <SwitchRow
+                                label={t('wholesale.settings.order_quantity')}
+                                on={quantity}
+                                onToggle={setQuantity}
+                                error={errors.order_quantity}
+                            >
+                                <UnitField
+                                    id="order-quantity"
+                                    name="order_quantity"
+                                    defaultValue={String(
+                                        settings.order_quantity,
+                                    )}
+                                    suffix={t('wholesale.settings.pcs')}
+                                    off={!quantity}
+                                    whole
+                                />
+                            </SwitchRow>
+                        </div>
                     </div>
 
-                    {/* Greyed while the rules are off, but still sent: switching
-                        them off keeps the values for when they are back on. */}
-                    <div
+                    <fieldset
                         className={cn(
-                            'space-y-4 transition-opacity',
+                            'grid gap-3 transition-opacity',
                             !enabled && 'opacity-60',
                         )}
                     >
-                        <RuleRow
-                            id="per-product"
-                            label={t('wholesale.settings.per_product')}
-                            on={perProduct}
-                            onToggle={setPerProduct}
-                            error={errors.per_product}
-                        >
-                            <Input
-                                id="per-product"
-                                name="per_product"
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                step={1}
-                                required
-                                defaultValue={settings.per_product}
-                                readOnly={!perProduct}
-                                className={cn(
-                                    'w-28 text-right tabular-nums',
-                                    !perProduct && 'opacity-60',
-                                )}
-                            />
-                        </RuleRow>
+                        <legend className="mb-3 text-sm font-medium">
+                            {t('wholesale.settings.logic')}
+                        </legend>
 
-                        <RuleRow
-                            id="order-amount"
-                            label={t('wholesale.settings.order_amount')}
-                            on={amount}
-                            onToggle={setAmount}
-                            error={errors.order_amount}
-                        >
-                            {/* The amount as typed, exactly: the server reads it as Taka. */}
-                            <div className="relative w-36">
-                                <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">
-                                    ৳
-                                </span>
-                                <Input
-                                    id="order-amount"
-                                    name="order_amount"
-                                    inputMode="decimal"
-                                    required
-                                    defaultValue={settings.order_amount.amount}
-                                    readOnly={!amount}
-                                    className={cn(
-                                        'pl-7 text-right tabular-nums',
-                                        !amount && 'opacity-60',
-                                    )}
-                                />
-                            </div>
-                        </RuleRow>
-
-                        <RuleRow
-                            id="order-quantity"
-                            label={t('wholesale.settings.order_quantity')}
-                            on={quantity}
-                            onToggle={setQuantity}
-                            error={errors.order_quantity}
-                        >
-                            <Input
-                                id="order-quantity"
-                                name="order_quantity"
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                step={1}
-                                required
-                                defaultValue={settings.order_quantity}
-                                readOnly={!quantity}
-                                className={cn(
-                                    'w-28 text-right tabular-nums',
-                                    !quantity && 'opacity-60',
-                                )}
-                            />
-                        </RuleRow>
-
-                        <div className="grid gap-2">
-                            <Label>{t('wholesale.settings.logic')}</Label>
-                            <div className="grid grid-cols-2 gap-2">
-                                {(['or', 'and'] as const).map((logic) => (
-                                    <label
-                                        key={logic}
-                                        className="border-border has-checked:border-brand has-checked:bg-brand-subtle flex h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors"
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="logic"
-                                            value={logic}
-                                            defaultChecked={
-                                                settings.logic === logic
-                                            }
-                                            className="accent-brand size-4"
-                                        />
-                                        {t(`wholesale.settings.logic_${logic}`)}
-                                    </label>
-                                ))}
-                            </div>
-                            <InputError message={errors.logic} />
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {(['or', 'and'] as const).map((logic) => (
+                                <label
+                                    key={logic}
+                                    className="border-border has-checked:border-brand has-checked:bg-brand-subtle hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors"
+                                >
+                                    <input
+                                        type="radio"
+                                        name="logic"
+                                        value={logic}
+                                        defaultChecked={
+                                            settings.logic === logic
+                                        }
+                                        className="accent-brand mt-0.5 size-4 shrink-0"
+                                    />
+                                    <span className="grid gap-1">
+                                        <span className="text-sm font-medium">
+                                            {t(
+                                                `wholesale.settings.logic_${logic}`,
+                                            )}
+                                        </span>
+                                        <span className="text-muted-foreground text-sm">
+                                            {t(
+                                                `wholesale.settings.logic_${logic}_help`,
+                                            )}
+                                        </span>
+                                    </span>
+                                </label>
+                            ))}
                         </div>
-                    </div>
+
+                        <InputError message={errors.logic} />
+                    </fieldset>
 
                     <SubmitButton processing={processing}>
                         {t('wholesale.settings.save')}
@@ -272,37 +267,100 @@ function RulesForm({ settings }: { settings: Settings }) {
 }
 
 /**
- * One rule: its switch and name on the left, its value on the right, the
- * value field greyed while the rule is off (still sent, so it is kept).
+ * One row of the list: its switch and name on the left, its value (if any)
+ * on the right, every value field the same width so they line up.
  */
-function RuleRow({
+function SwitchRow({
     label,
     on,
     onToggle,
     error,
+    strong = false,
     children,
 }: {
-    id: string;
     label: string;
     on: boolean;
     onToggle: (on: boolean) => void;
     error?: string;
-    children: ReactNode;
+    strong?: boolean;
+    children?: ReactNode;
 }) {
     return (
-        <div className="grid gap-1">
-            <div className="flex items-center justify-between gap-4">
+        <div className="grid gap-1 px-4 py-3">
+            <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                 <div className="flex items-center gap-3">
                     <ToggleSwitch
                         checked={on}
                         onCheckedChange={onToggle}
                         label={label}
                     />
-                    <span className="text-sm font-medium">{label}</span>
+                    <span
+                        className={cn(
+                            'text-sm',
+                            strong ? 'font-semibold' : 'font-medium',
+                        )}
+                    >
+                        {label}
+                    </span>
                 </div>
-                {children}
+                {/* On a phone the value drops under its name, lined up with it. */}
+                {children && <div className="max-sm:ps-14">{children}</div>}
             </div>
             <InputError message={error} />
+        </div>
+    );
+}
+
+/**
+ * A value with its unit inside the field: ৳ before an amount, PCS after a
+ * count. Greyed, never disabled, while its rule is off, so it is still sent
+ * and kept.
+ */
+function UnitField({
+    id,
+    name,
+    defaultValue,
+    prefix,
+    suffix,
+    off,
+    whole = false,
+}: {
+    id: string;
+    name: string;
+    defaultValue: string;
+    prefix?: string;
+    suffix?: string;
+    off: boolean;
+    /** Whole pieces only. */
+    whole?: boolean;
+}) {
+    return (
+        <div className="relative w-40">
+            {prefix && (
+                <span className="text-muted-foreground pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm">
+                    {prefix}
+                </span>
+            )}
+            <Input
+                id={id}
+                name={name}
+                required
+                inputMode={whole ? 'numeric' : 'decimal'}
+                pattern={whole ? '[0-9]*' : undefined}
+                defaultValue={defaultValue}
+                readOnly={off}
+                className={cn(
+                    'h-9 text-right tabular-nums',
+                    prefix && 'pl-8',
+                    suffix && 'pr-12',
+                    off && 'text-muted-foreground',
+                )}
+            />
+            {suffix && (
+                <span className="text-muted-foreground pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-medium">
+                    {suffix}
+                </span>
+            )}
         </div>
     );
 }
