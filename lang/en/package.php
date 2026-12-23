@@ -222,7 +222,6 @@ return [
         'title' => 'Remove this package',
         'description' => 'Take :package away from this partner, so you can assign another or they choose one.',
         'warning' => 'The partner goes back to choosing a package. Any payment decision for it (waived or already paid) is cleared too. A package the partner paid for through Banij cannot be removed.',
-        'confirm_title' => 'Remove the package?',
         'submit' => 'Remove package',
         'done' => 'Package removed.',
         'not_onboarding' => 'Only the package of a partner still being set up can be removed here.',
