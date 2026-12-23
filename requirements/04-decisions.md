@@ -3629,3 +3629,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 - **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
 - **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
+
+## D118 — Coupons for the package payment, issued by Banij (2026-12-23) — **amends D44 for package fees only**
+
+**Asked for by the Project Owner on 2026-12-23:** "make a coupon option for in the package selection payment. We can issue coupons for that from the admin panel, and partner can apply the coupon code on their after selecting the package, and they can do their payment. Okay, make sure the UI is perfect."
+
+- **Staff issue package coupons** under **Settings → Package coupons**, laid out as a website's coupons are: figure cards (active, times used, discount given, ended or off), the list with a switch for each, and one form with _Discount_ and _Limits_ beside a summary. A coupon has a code, an optional name, a percentage or a fixed amount, what it comes off (package fee, registration fee, or both), every package or one, start and end, total uses, uses per partner, a minimum payment, and a largest discount for a percentage. It is changed or switched off, never deleted: a payment that used one names it. Whoever may see packages sees the list; whoever may make packages issues coupons. Every change is audited.
+- **A partner types the code on the checkout**, in its own row of _Your order_ just above the total. The order is worked out again with the discount on its own line; an accepted code shows as a ticket with what it saves and _Remove_; a refused one says why beside the box. Nothing is spent until they pay, as before (§9).
+- **Wholesale orders still take no Banij coupon** (D44). A partner's coupons for their own website are unchanged.
+- **A fixed coupon is flat Taka.** The one amount D24 had left in poisha gets its own Taka column; existing fixed coupons were carried over once in the migration, and nothing divides by 100 any more.
