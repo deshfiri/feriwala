@@ -1,9 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import Notice from '@/components/notice';
-import ActivationStepper from '@/components/onboarding/activation-stepper';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
-import StatusPill from '@/components/status-pill';
+import PageHeader from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { OnboardingProgress } from '@/types';
@@ -28,22 +28,20 @@ export default function OnboardingStatus({
             <Head title={t('onboarding.status.title')} />
 
             <PageContainer width="form">
-                <header className="space-y-1.5 text-center">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {progress.is_complete
-                            ? t('onboarding.status.complete_heading')
-                            : t('onboarding.status.incomplete_heading')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm">
-                        {progress.is_complete
-                            ? t('onboarding.status.complete_description')
-                            : t('onboarding.status.incomplete_description')}
-                    </p>
-                </header>
+                <OnboardingSteps steps={progress.steps} />
 
-                <div className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-5">
-                    <ActivationStepper steps={progress.steps} />
-                </div>
+                <PageHeader
+                    title={
+                        progress.is_complete
+                            ? t('onboarding.status.complete_heading')
+                            : t('onboarding.status.incomplete_heading')
+                    }
+                    description={
+                        progress.is_complete
+                            ? t('onboarding.status.complete_description')
+                            : t('onboarding.status.incomplete_description')
+                    }
+                />
 
                 {/* What is wrong comes before what to do — the reason explains
                     the action. */}
@@ -98,51 +96,56 @@ export default function OnboardingStatus({
                     >
                         <p>{progress.pending.body}</p>
                         {progress.pending.note && (
-                            <p className="text-xs">{progress.pending.note}</p>
+                            <p>{progress.pending.note}</p>
                         )}
                     </Notice>
                 )}
 
-                <section className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-4 shadow-sm sm:p-5">
-                    <div className="min-w-48 flex-1 space-y-1">
-                        <p className="text-muted-foreground text-xs font-medium">
-                            {t('onboarding.status.current_status')}
-                        </p>
-                        <StatusPill
-                            tone={progress.status.tone}
-                            label={progress.status.label}
-                        />
-                    </div>
-
+                {/* The one thing to do next. The stepper above already says
+                    where the account stands, so no status pill repeats it. */}
+                <section
+                    className="bg-card border-border flex flex-wrap items-center gap-4 rounded-xl border p-4 shadow-sm sm:p-5"
+                    data-test="onboarding-next"
+                >
                     {progress.action ? (
-                        <Button asChild className="w-full sm:w-auto">
-                            <Link href={progress.action.url}>
-                                {progress.action.label}
-                                <ArrowRight
-                                    className="size-4"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </Button>
+                        <>
+                            <div className="min-w-48 flex-1 space-y-0.5">
+                                <h2 className="text-muted-foreground text-sm">
+                                    {t('onboarding.status.next_step')}
+                                </h2>
+                                <p className="text-base font-semibold">
+                                    {progress.action.label}
+                                </p>
+                            </div>
+                            <Button asChild className="w-full sm:w-auto">
+                                <Link href={progress.action.url}>
+                                    {t('onboarding.status.continue')}
+                                    <ArrowRight
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </Button>
+                        </>
                     ) : progress.is_complete ? (
-                        <span className="text-success flex items-center gap-1.5 text-sm font-medium">
+                        <p className="text-success flex items-center gap-2 text-sm font-medium">
                             <CheckCircle2
-                                className="size-4"
+                                className="size-5"
                                 aria-hidden="true"
                             />
                             {t('onboarding.status.complete')}
-                        </span>
+                        </p>
                     ) : (
                         /* Saying "nothing to do" is better than a button that
                            does nothing. */
-                        <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                            <Clock className="size-4" aria-hidden="true" />
+                        <p className="text-muted-foreground flex items-center gap-2 text-sm font-medium">
+                            <Clock className="size-5" aria-hidden="true" />
                             {t('onboarding.status.waiting')}
-                        </span>
+                        </p>
                     )}
                 </section>
 
-                <p className="text-muted-foreground text-center text-xs">
+                <p className="text-muted-foreground text-center text-sm">
                     {t('onboarding.status.help')}{' '}
                     <Link
                         href="/support"

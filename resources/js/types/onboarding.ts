@@ -13,6 +13,12 @@ export type OnboardingAction = {
     url: string;
 };
 
+/** What the top of every onboarding page shows: the stepper, and what to do next. */
+export type OnboardingOutline = {
+    steps: OnboardingStep[];
+    action: OnboardingAction | null;
+};
+
 export type OnboardingProgress = {
     is_complete: boolean;
     current_step: string;

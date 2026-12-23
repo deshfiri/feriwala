@@ -51,6 +51,10 @@ type Props = {
         status_label: string;
         awaits_review: boolean;
         can_request_correction: boolean;
+        /** Asked to verify again while active (D114): sent back, never rejected. */
+        is_reverification?: boolean;
+        can_reject?: boolean;
+        request_instructions?: string | null;
         documents: {
             id: string;
             type: string;
@@ -139,19 +143,26 @@ export default function SupplierKycReview({
                   },
               ]
             : []),
-        {
-            key: 'reject',
-            label: t('supplier.admin.suppliers.reject'),
-            route: rejection,
-            fields: [
-                {
-                    name: 'reason',
-                    label: t('supplier.admin.suppliers.reason'),
-                },
-                { name: 'note', label: t('supplier.admin.suppliers.note') },
-            ],
-            variant: 'destructive',
-        },
+        ...(round?.can_reject === false
+            ? []
+            : [
+                  {
+                      key: 'reject' as const,
+                      label: t('supplier.admin.suppliers.reject'),
+                      route: rejection,
+                      fields: [
+                          {
+                              name: 'reason',
+                              label: t('supplier.admin.suppliers.reason'),
+                          },
+                          {
+                              name: 'note',
+                              label: t('supplier.admin.suppliers.note'),
+                          },
+                      ],
+                      variant: 'destructive' as const,
+                  },
+              ]),
     ];
     const [choice, setChoice] = useState<Decision['key']>('approve');
 
@@ -422,6 +433,21 @@ export default function SupplierKycReview({
                                     className="space-y-4"
                                     data-test="vendor-decision"
                                 >
+                                    {round.is_reverification && (
+                                        <Notice
+                                            tone="info"
+                                            title={t(
+                                                'supplier.reverification.asked_title',
+                                            )}
+                                            data-test="vendor-reverification"
+                                        >
+                                            {round.request_instructions && (
+                                                <p className="whitespace-pre-line">
+                                                    {round.request_instructions}
+                                                </p>
+                                            )}
+                                        </Notice>
+                                    )}
                                     {/* Choose first, as on a Partner's review: the
                                 choice decides which fields it needs. */}
                                     <fieldset className="grid gap-1.5">

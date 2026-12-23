@@ -38,7 +38,17 @@ final class SupplierKycRound implements KycRound
             return null;
         }
 
-        return KycRoundDefinition::fromVersion(KycBatchVersion::query()->whereKey($versionId)->firstOrFail());
+        $definition = KycRoundDefinition::fromVersion(KycBatchVersion::query()->whereKey($versionId)->firstOrFail());
+
+        // Asked to verify only some things again (D114): the round is just those.
+        $asked = $this->submission->requested_items;
+
+        return is_array($asked)
+            ? $definition->narrowedTo(
+                array_values(array_filter($asked['requirements'] ?? [], 'is_string')),
+                (bool) ($asked['selfie'] ?? false),
+            )
+            : $definition;
     }
 
     public function audience(): string

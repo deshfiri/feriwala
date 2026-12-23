@@ -11,6 +11,7 @@ use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierProductListing;
+use App\Domain\Supplier\Queries\SupplierKycRestrictions;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Notifications\Supplier\SupplierListingSubmitted;
 use App\Support\StatusHistory\StatusChange;
@@ -38,6 +39,11 @@ class SubmitSupplierListing
     {
         if (! $supplier->isOperational()) {
             throw new InvalidArgumentException('Only an approved Vendor may submit a listing request.');
+        }
+
+        // Asked to verify again, with new listings held until they do (D114).
+        if (app(SupplierKycRestrictions::class)->blocksListings($supplier)) {
+            throw new InvalidArgumentException(__('supplier.reverification.listings_held'));
         }
 
         $listing = $this->database->transaction(function () use ($supplier, $listing) {
