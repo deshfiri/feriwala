@@ -5,6 +5,7 @@ namespace App\Domain\Kyc\Actions;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Exceptions\InvalidKycBatch;
+use App\Domain\Kyc\Jobs\AskForNewlyRequiredKycDocuments;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchVersion;
 use App\Models\User;
@@ -62,6 +63,12 @@ class PublishKycBatchVersion
             ]);
 
             $locked->forceFill(['published_version' => $version->version])->save();
+
+            // Accounts verified without something this version made required
+            // are asked for it, once the version is saved (D114).
+            if ($latest !== null) {
+                AskForNewlyRequiredKycDocuments::dispatch($version->id)->afterCommit();
+            }
 
             // The shape of the change only. No requirement wording, no evidence.
             $this->audit->handle(new AuditEntry(

@@ -215,15 +215,18 @@ return [
 
     /* Reviewing a round on a batch, group by group. */
     'review_ui' => [
-        'not_chosen_list' => 'Not chosen: :options',
+        // Where the review stands, as figure cards (Project Owner, 2026-12-23).
+        'figures' => [
+            'to_review' => 'To review',
+            'accepted' => 'Accepted',
+            'sent_back' => 'Sent back',
+            'sections' => 'Sections approved',
+            'of' => ':done of :total',
+        ],
+        'accept_all_short' => 'Accept all',
         'add_details' => 'Add an expiry date or a staff note',
         'open_new_tab' => 'Open in a new tab',
-        'subtitle' => 'Reviewing against version :version of the requirement set.',
-        'accept_all' => 'Accept the :count not yet reviewed',
-        'ready' => 'Everything owed has been accepted. It can be approved.',
-        'before_approval' => 'Before it can be approved:',
         'corrections_title' => 'The applicant will be told to replace',
-        'corrections_help' => 'Built from the items you rejected and your notes on them.',
         'selfie' => 'Live selfie',
         'not_chosen' => 'Not chosen',
         'accepted' => 'Accepted',
@@ -366,8 +369,8 @@ return [
         'view_history' => 'View my history',
         'history_short' => 'History',
         'feedback_title' => 'Our reviewer asked for a change',
-        'with_team_title' => 'Your documents are with our team.',
-        'with_team_description' => 'Nothing more to do for now — we will let you know as soon as they have been checked.',
+        'with_team_title' => 'Your documents are with our team',
+        'with_team_description' => 'Nothing more to do here for now. We will let you know as soon as they have been checked.',
         'back_to_status' => 'Back to status',
         'all_provided' => 'Everything we need is here.',
         'still_needed' => ':count still needed',
@@ -617,7 +620,7 @@ return [
     // Asking for an expired document again (D111).
     'expiry' => [
         'title' => 'Expired documents',
-        'description' => 'When a document a partner was verified with reaches the expiry date they gave, Banij asks them to verify that section again. They keep trading, and have the usual time to answer.',
+        'description' => 'When a document a partner or vendor was verified with reaches the expiry date they gave, Banij asks them to verify that section again. They keep trading, and have the usual time to answer.',
         'asks_again' => 'Ask for a new document when one expires',
         'documents' => 'For these documents',
         'off' => 'Off: nobody is asked again when a document expires.',
@@ -628,5 +631,14 @@ return [
         'line' => 'Your :document expired on :date.',
         'instructions' => 'Please send a valid one so your verification stays up to date.',
         'names' => ['passport' => 'Passport', 'driving_licence' => 'Driving licence', 'trade_licence' => 'Trade licence'],
+    ],
+
+    // Accounts verified without a document that has since become required (D114).
+    'reverify' => [
+        'title' => 'Documents made required',
+        'description' => 'When a document or section becomes required in a verification set, accounts already verified without it are asked for it. They keep trading while our team checks it.',
+        'asks' => 'Ask verified accounts for a document once it becomes required',
+        'line' => ':document is now required.',
+        'instructions' => 'Please add it and send it for review. Your account keeps working while our team checks it.',
     ],
 ];

@@ -505,16 +505,15 @@ describe('asking a trading partner to verify part of it again', function () {
         KycSubmission::create(['business_account_id' => $this->account->id, 'status' => KycStatus::Approved, 'round' => 1, 'submitted_at' => now(), 'reviewed_at' => now()]);
     });
 
-    it('offers verifications, not documents: identity as one, each business document on its own', function () {
-        $tin = adminBatchKey($this->batch, 'TIN');
-
+    it('offers verifications, not documents: each section as one, identity with its selfie', function () {
         $this->actingAs($this->admin, 'web')->get(route('admin.accounts.show', $this->account->public_id))
             ->assertInertia(fn (Assert $page) => $page
                 ->missing('document_types')
                 ->where('kyc_batches.0.id', $this->batch->public_id)
                 ->where('kyc_batches.0.items.0.key', 'group:identity')
                 ->where('kyc_batches.0.items.0.detail', fn (string $detail) => str_contains($detail, 'National ID or Passport') && str_contains($detail, 'selfie'))
-                ->where('kyc_batches.0.items.1.key', 'requirement:'.$tin)
+                ->where('kyc_batches.0.items.1.key', 'group:business')
+                ->where('kyc_batches.0.items.1.detail', 'TIN')
                 ->has('kyc_batches.0.items', 2));
     });
 
@@ -550,12 +549,13 @@ describe('asking a trading partner to verify part of it again', function () {
                 ->where('rounds.0.verifications.0.status', 'outstanding'));
     });
 
-    it('asks for one business document only, without the selfie', function () {
-        $tin = adminBatchKey($this->batch, 'TIN');
-
+    it('asks for Business only, without the selfie, and still understands one document asked by its own key', function () {
         $this->actingAs($this->admin, 'web')->post(route('admin.kyc.request-update', $this->account), [
-            'reason' => 'Expired', 'instructions' => 'Your TIN again, please.', 'items' => ['requirement:'.$tin],
+            'reason' => 'Expired', 'instructions' => 'Your TIN again, please.', 'items' => ['group:business'],
         ])->assertSessionHasNoErrors();
+
+        expect(KycSubmission::query()->where('business_account_id', $this->account->id)->where('round', 2)->sole()->requested_items['requirements'])
+            ->toBe([adminBatchKey($this->batch, 'TIN')]);
 
         $this->actingAs($this->account->owner)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page

@@ -9,7 +9,9 @@ import Notice from '@/components/notice';
 import CorrectionNotice, {
     type CorrectionField,
 } from '@/components/onboarding/correction-notice';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -108,14 +110,11 @@ export default function OnboardingReview({
             <Head title={t('onboarding.review.title')} />
 
             <PageContainer width="form">
-                <header className="space-y-1.5">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {t('onboarding.review.heading')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm">
-                        {t('onboarding.review.description')}
-                    </p>
-                </header>
+                <OnboardingSteps />
+                <PageHeader
+                    title={t('onboarding.review.heading')}
+                    description={t('onboarding.review.description')}
+                />
 
                 {application.correction && (
                     <CorrectionNotice
@@ -130,7 +129,7 @@ export default function OnboardingReview({
                         OnboardingApplicationController.details.url(),
                     )}
                 >
-                    <DetailList columns={1}>
+                    <DetailList>
                         <DetailItem label={t('onboarding.review.name')}>
                             {application.personal.legal_name}
                         </DetailItem>
@@ -138,11 +137,7 @@ export default function OnboardingReview({
                             {application.personal.email}
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.mobile')}>
-                            <span className="font-mono">
-                                <PhoneText
-                                    number={application.personal.mobile}
-                                />
-                            </span>
+                            <PhoneText number={application.personal.mobile} />
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.country')}>
                             <CountryText
@@ -177,21 +172,21 @@ export default function OnboardingReview({
                         OnboardingApplicationController.business.url(),
                     )}
                 >
-                    <DetailList columns={1}>
+                    <DetailList>
                         <DetailItem label={t('onboarding.review.name')}>
                             {application.business.name}
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.domain')}>
-                            <span className="font-mono break-all">
-                                {application.domain.address}
+                            <span className="break-all">
+                                {application.domain.address ?? (
+                                    <span className="text-muted-foreground">
+                                        {t('common.saved.not_set')}
+                                    </span>
+                                )}
                             </span>
                         </DetailItem>
                         <DetailItem label={t('onboarding.review.mobile')}>
-                            <span className="font-mono">
-                                <PhoneText
-                                    number={application.business.mobile}
-                                />
-                            </span>{' '}
+                            <PhoneText number={application.business.mobile} />{' '}
                             {application.business.mobile_is_personal && (
                                 <span className="text-muted-foreground text-xs">
                                     {t('onboarding.review.personal_mobile')}
@@ -212,12 +207,11 @@ export default function OnboardingReview({
                     </DetailList>
                 </SectionCard>
 
-                <SectionCard title={t('onboarding.review.kyc')}>
-                    <div className="flex flex-wrap gap-2">
-                        <StatusPill
-                            tone={application.paid ? 'success' : 'warning'}
-                            label={`${t('onboarding.review.payment')}: ${application.paid ? t('onboarding.review.paid') : '—'}`}
-                        />
+                {/* Identity verification on its own: the payment is a step
+                    of its own on the stepper above, not part of it. */}
+                <SectionCard
+                    title={t('onboarding.review.kyc')}
+                    badge={
                         <StatusPill
                             tone={
                                 application.kyc_approved
@@ -226,15 +220,26 @@ export default function OnboardingReview({
                                       ? 'info'
                                       : 'warning'
                             }
-                            label={`${t('onboarding.review.kyc')}: ${
+                            label={
                                 application.kyc_approved
                                     ? t('onboarding.review.kyc_approved')
                                     : application.kyc_submitted
                                       ? t('onboarding.review.kyc_submitted')
                                       : t('onboarding.review.kyc_missing')
-                            }`}
+                            }
                         />
-                    </div>
+                    }
+                    actions={
+                        application.kyc_submitted ? undefined : editLink('/kyc')
+                    }
+                >
+                    <p className="text-sm">
+                        {application.kyc_approved
+                            ? t('onboarding.review.kyc_note_approved')
+                            : application.kyc_submitted
+                              ? t('onboarding.pending.kyc_in_review')
+                              : t('onboarding.review.kyc_note_missing')}
+                    </p>
                 </SectionCard>
 
                 <form onSubmit={submit} className="space-y-4">
