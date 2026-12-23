@@ -3,6 +3,7 @@ import { ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import Notice from '@/components/notice';
 import ActivationStepper from '@/components/onboarding/activation-stepper';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -28,18 +29,18 @@ export default function OnboardingStatus({
             <Head title={t('onboarding.status.title')} />
 
             <PageContainer width="form">
-                <header className="space-y-1.5 text-center">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {progress.is_complete
+                <PageHeader
+                    title={
+                        progress.is_complete
                             ? t('onboarding.status.complete_heading')
-                            : t('onboarding.status.incomplete_heading')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm">
-                        {progress.is_complete
+                            : t('onboarding.status.incomplete_heading')
+                    }
+                    description={
+                        progress.is_complete
                             ? t('onboarding.status.complete_description')
-                            : t('onboarding.status.incomplete_description')}
-                    </p>
-                </header>
+                            : t('onboarding.status.incomplete_description')
+                    }
+                />
 
                 <div className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-5">
                     <ActivationStepper steps={progress.steps} />

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -83,15 +84,14 @@ export default function Checkout({
             <Head title={t('onboarding.checkout.title')} />
 
             <PageContainer width="form">
-                <header className="space-y-1">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {t('onboarding.checkout.heading')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm">
-                        {pkg.name}
-                        {pkg.validity_days && ` · ${pkg.validity_days} days`}
-                    </p>
-                </header>
+                <PageHeader
+                    title={t('onboarding.checkout.heading')}
+                    description={
+                        pkg.validity_days
+                            ? `${pkg.name} · ${pkg.validity_days} days`
+                            : pkg.name
+                    }
+                />
 
                 {/*
                     A checkout that ran out (§9). Said plainly and first,
