@@ -55,7 +55,12 @@ final class AlignIdentityDocuments
 
         $found = [];
 
-        foreach ($group->items()->with('requirement')->orderBy('sort_order')->get() as $item) {
+        // Every group: the identity documents, and the business documents
+        // wherever staff put them.
+        $items = $batch->groups()->orderBy('sort_order')->get()
+            ->flatMap(fn (KycBatchGroup $each) => $each->items()->with('requirement')->orderBy('sort_order')->get());
+
+        foreach ($items as $item) {
             /** @var KycBatchGroupRequirement $item */
             $type = $item->requirement;
             $document = $type instanceof KycDocumentType ? self::documentOf($type->name) : null;
@@ -72,7 +77,7 @@ final class AlignIdentityDocuments
             $rename = [];
 
             // Named otherwise once ("NID number"): renamed, not asked twice.
-            foreach (IdentityDocuments::RENAMED as $old => [$new]) {
+            foreach (IdentityDocuments::RENAMED[$document] ?? [] as $old => [$new]) {
                 $have = $byLabel->get(self::normalise($old));
 
                 if ($have !== null && ! $byLabel->has(self::normalise($new))) {
@@ -154,7 +159,7 @@ final class AlignIdentityDocuments
                 }
 
                 foreach ($document['rename'] as $slot) {
-                    foreach (IdentityDocuments::RENAMED as $old => [$new, $newBn]) {
+                    foreach (IdentityDocuments::RENAMED[self::documentOf($document['name']) ?? ''] ?? [] as $old => [$new, $newBn]) {
                         if (self::normalise($slot->label) === self::normalise($old)) {
                             $slot->forceFill([
                                 'label' => $new,
@@ -281,12 +286,15 @@ final class AlignIdentityDocuments
             ->first();
     }
 
-    /** Which of the three documents a requirement is, by its name, whatever staff spelled. */
+    /** Which document a requirement is, by its name, whatever staff spelled. */
     public static function documentOf(string $name): ?string
     {
         $name = self::normalise($name);
 
         return match (true) {
+            str_contains($name, 'trade licence') || str_contains($name, 'business licence') => IdentityDocuments::TRADE_LICENCE,
+            preg_match('/\btin\b/', $name) === 1 => IdentityDocuments::TIN,
+            preg_match('/\bbin\b/', $name) === 1 => IdentityDocuments::BIN,
             str_contains($name, 'passport') => IdentityDocuments::PASSPORT,
             str_contains($name, 'driving') => IdentityDocuments::DRIVING_LICENCE,
             str_contains($name, 'national') || preg_match('/\bnid\b/', $name) === 1 => IdentityDocuments::NATIONAL_ID,

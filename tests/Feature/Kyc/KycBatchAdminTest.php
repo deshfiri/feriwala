@@ -1044,6 +1044,10 @@ describe('the example batch, and the hierarchy on screen', function () {
         $this->actingAs($applicant)->post(route('kyc.evidence.file'), [
             'requirement' => 'standard_kyc_trade_licence', 'slot' => 'licence_pdf', 'file' => UploadedFile::fake()->create('licence.pdf', 50, 'application/pdf'),
         ])->assertSessionHasNoErrors();
+        // With its expiry date (D106).
+        $this->actingAs($applicant)->post(route('kyc.evidence.value'), [
+            'requirement' => 'standard_kyc_trade_licence', 'slot' => 'expiry_date', 'value' => '2030-06-30',
+        ])->assertSessionHasNoErrors();
 
         $this->actingAs($applicant)->get(route('kyc.create'))
             ->assertInertia(fn (Assert $page) => $page->where('batch.groups.1.done', 1)->where('batch.complete', false));

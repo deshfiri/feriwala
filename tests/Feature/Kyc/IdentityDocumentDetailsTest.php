@@ -249,6 +249,39 @@ describe('kyc:identity-documents', function () {
             ->and(KycRequirementSlot::query()->where('label', 'like', '%NID%')->exists())->toBeFalse();
     });
 
+    it('asks a trade licence for its expiry date, and the TIN and BIN for their numbers (owner, 2026-12-23)', function () {
+        $batch = KycBatch::create([
+            'key' => 'business_details', 'name' => 'Business details', 'audience' => KycAudience::Supplier,
+            'is_active' => true, 'is_default' => true, 'selfie_mode' => 'disabled',
+        ]);
+        app(SaveKycBatchStructure::class)->handle($batch, [
+            ['name' => 'Identity Verification', 'rule' => 'any', 'required' => true, 'requirements' => IdentityDocuments::options()],
+            ['name' => 'Business Verification', 'rule' => 'all', 'required' => true, 'requirements' => [
+                ['name' => 'Trade License', 'required' => true, 'slots' => [['label' => 'Licence copy', 'evidence' => 'file', 'required' => true]]],
+                ['name' => 'TIN', 'required' => false, 'slots' => [['label' => 'TIN', 'evidence' => 'value', 'required' => true, 'value_label' => 'TIN']]],
+                ['name' => 'BIN', 'required' => false, 'slots' => [['label' => 'BIN certificate', 'evidence' => 'file', 'required' => true]]],
+            ]],
+        ], $this->superAdmin);
+        app(PublishKycBatchVersion::class)->handle($batch->refresh(), $this->superAdmin);
+
+        $this->artisan('kyc:identity-documents')
+            ->expectsOutputToContain('Trade License: add Expiry date')
+            ->expectsOutputToContain('TIN: rename: TIN')
+            ->expectsOutputToContain('BIN: add BIN number')
+            ->assertSuccessful();
+
+        $this->artisan('kyc:identity-documents --apply')->assertSuccessful();
+
+        $business = collect($batch->refresh()->latestVersion()->definition['groups'][1]['requirements'])
+            ->mapWithKeys(fn (array $document) => [$document['name'] => array_map(fn (array $slot) => $slot['label'].':'.($slot['format'] ?? $slot['evidence']), $document['slots'])]);
+
+        expect($business->all())->toBe([
+            'Trade License' => ['Licence copy:file', 'Expiry date:date'],
+            'TIN' => ['TIN number:value'],
+            'BIN' => ['BIN certificate:file', 'BIN number:value'],
+        ]);
+    });
+
     it('leaves a set alone while it holds changes nobody has published', function () {
         $partners = identityDetailsSet(KycAudience::Account, $this->superAdmin, identityDetailsOldDocuments());
         $partners->forceFill(['selfie_mode' => 'optional'])->save();

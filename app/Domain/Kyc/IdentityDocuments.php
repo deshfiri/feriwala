@@ -23,14 +23,24 @@ final class IdentityDocuments
 
     public const DRIVING_LICENCE = 'Driving Licence';
 
+    /** Business documents: a licence's expiry date, the TIN's and BIN's numbers (Project Owner, 2026-12-23). */
+    public const TRADE_LICENCE = 'Trade Licence';
+
+    public const TIN = 'TIN';
+
+    public const BIN = 'BIN';
+
     /**
-     * Items Banij once named otherwise, and their names now: "National ID",
-     * never "NID" (Project Owner, 2026-12-23).
+     * Items Banij once named otherwise, by document, and their names now:
+     * "National ID", never "NID"; a number called by what it is (Project
+     * Owner, 2026-12-23).
      *
-     * @var array<string, array{0: string, 1: string}>
+     * @var array<string, array<string, array{0: string, 1: string}>>
      */
     public const RENAMED = [
-        'NID number' => ['National ID number', 'জাতীয় পরিচয়পত্র নম্বর'],
+        self::NATIONAL_ID => ['NID number' => ['National ID number', 'জাতীয় পরিচয়পত্র নম্বর']],
+        self::TIN => ['TIN' => ['TIN number', 'টিআইএন নম্বর']],
+        self::BIN => ['BIN' => ['BIN number', 'বিআইএন নম্বর']],
     ];
 
     /**
@@ -94,6 +104,13 @@ final class IdentityDocuments
                 self::date('Issue date', 'ইস্যুর তারিখ'),
                 self::date('Expiry date', 'মেয়াদ শেষের তারিখ'),
             ],
+            // A business document keeps the copy staff asked for; these are
+            // the details it is asked for beside it.
+            self::TRADE_LICENCE => [
+                self::date('Expiry date', 'মেয়াদ শেষের তারিখ'),
+            ],
+            self::TIN => [self::number('TIN number', 'টিআইএন নম্বর', sensitive: false)],
+            self::BIN => [self::number('BIN number', 'বিআইএন নম্বর', sensitive: false)],
             default => [],
         };
     }
@@ -112,12 +129,12 @@ final class IdentityDocuments
     /**
      * @return array<string, mixed>
      */
-    private static function number(string $label, string $labelBn): array
+    private static function number(string $label, string $labelBn, bool $sensitive = true): array
     {
         return [
             'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'value',
             'required' => true, 'value_label' => $label, 'value_label_bn' => $labelBn,
-            'format' => 'text', 'sensitive' => true,
+            'format' => 'text', 'sensitive' => $sensitive,
         ];
     }
 

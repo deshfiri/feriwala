@@ -148,10 +148,14 @@ class StandardKycBatchSeeder extends Seeder
                         'name' => 'Trade Licence',
                         'name_bn' => 'ট্রেড লাইসেন্স',
                         'required' => true,
-                        'slots' => [[
-                            'label' => 'Licence PDF', 'label_bn' => 'লাইসেন্স পিডিএফ', 'evidence' => 'pdf',
-                            'required' => true, 'mimes' => ['application/pdf'], 'max_kb' => 5120,
-                        ]],
+                        'slots' => [
+                            [
+                                'label' => 'Licence PDF', 'label_bn' => 'লাইসেন্স পিডিএফ', 'evidence' => 'pdf',
+                                'required' => true, 'mimes' => ['application/pdf'], 'max_kb' => 5120,
+                            ],
+                            // With its expiry date (Project Owner, 2026-12-23).
+                            ...IdentityDocuments::slots(IdentityDocuments::TRADE_LICENCE),
+                        ],
                     ],
                     [
                         'name' => 'Business Address',
