@@ -27,7 +27,7 @@ export default function OnboardingStatus({
         <>
             <Head title={t('onboarding.status.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <header className="space-y-1.5 text-center">
                     <h1 className="text-xl font-semibold tracking-tight">
                         {progress.is_complete

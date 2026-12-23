@@ -48,7 +48,7 @@ export default function Packages({
         <>
             <Head title={t('package.choose.page_title')} />
 
-            <PageContainer className="mx-auto max-w-5xl">
+            <PageContainer width="form">
                 <header className="space-y-1 text-center">
                     <h1 className="text-xl font-semibold tracking-tight">
                         {t('package.choose.title')}

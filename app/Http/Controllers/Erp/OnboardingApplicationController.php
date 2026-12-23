@@ -2,13 +2,15 @@
 
 namespace App\Http\Controllers\Erp;
 
-use App\Domain\Account\Actions\ChangeOwnerMobile;
+use App\Domain\Account\Actions\ChangeOwnerMobileByCode;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\SubmitApplication;
+use App\Domain\Account\Actions\VerifyBusinessContact;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Exceptions\OnboardingRefused;
+use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\PreferredDomainExtensions;
@@ -16,6 +18,7 @@ use App\Domain\Account\Queries\PreferredDomainCheck;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Location\AddressPlaceInput;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Notification\Exceptions\SmsEventSwitchedOff;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\Countries;
@@ -53,27 +56,19 @@ class OnboardingApplicationController extends Controller
             return $redirect;
         }
 
-        $residential = $this->application->residentialAddress($account);
-        $foreign = $this->application->foreignAddress($account);
         $mobile = $this->mobiles->split($owner->mobile, (string) ($owner->country ?? 'BD'));
 
         return Inertia::render('onboarding/details', [
             'details' => [
                 'legal_name' => $owner->name,
                 'email' => $owner->email,
+                'email_verified' => $owner->email_verified_at !== null,
+                'mobile' => $owner->mobile,
                 'mobile_country' => $mobile['country'] ?? ($owner->country ?? 'BD'),
                 'mobile_number' => $mobile['national'] ?? $owner->mobile,
                 'mobile_verified' => $owner->mobile_verified_at !== null,
                 'country' => $owner->country ?? $this->countries->default(),
                 'nationality' => $owner->nationality,
-                'date_of_birth' => $owner->date_of_birth?->toDateString(),
-                'bd_address' => $residential === null ? null : $this->bdAddress($residential),
-                'foreign_address' => $foreign === null ? null : [
-                    'line_1' => $foreign->line_1,
-                    'line_2' => $foreign->line_2,
-                    'city' => $foreign->city,
-                    'postcode' => $foreign->postcode,
-                ],
             ],
             'countries' => $this->countries->options(),
             'nationalities' => $this->nationalities(),
@@ -82,61 +77,103 @@ class OnboardingApplicationController extends Controller
         ]);
     }
 
-    public function updateDetails(Request $request, SavePersonalDetails $save, ChangeOwnerMobile $changeMobile): RedirectResponse
+    public function updateDetails(Request $request, SavePersonalDetails $save): RedirectResponse
     {
-        [$owner, $account] = $this->context($request);
+        [, $account] = $this->context($request);
 
         $validated = $request->validate([
             'legal_name' => ['required', 'string', 'min:2', 'max:255'],
-            'mobile_country' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
-            'mobile_number' => ['required', 'string', 'max:20'],
             'country' => ['required', 'string', 'size:2', Rule::in($this->countries->codes())],
             'nationality' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
-            'date_of_birth' => ['required', 'date', 'before:-18 years', 'after:1900-01-01'],
-            ...AddressPlaceInput::rules(['exclude_unless:country,BD']),
-            'detailed_address' => ['exclude_unless:country,BD', 'required', 'string', 'max:500'],
-            'postcode' => ['nullable', 'string', 'max:20'],
-            'line_1' => ['exclude_if:country,BD', 'required', 'string', 'max:255'],
-            'line_2' => ['exclude_if:country,BD', 'nullable', 'string', 'max:255'],
-            'city' => ['exclude_if:country,BD', 'required', 'string', 'max:120'],
         ]);
-
-        $mobile = $this->mobiles->normalise($validated['mobile_country'], $validated['mobile_number'])
-            ?? throw ValidationException::withMessages(['mobile_number' => __('onboarding.refused.mobile_invalid')]);
-
-        $bd = strtoupper($validated['country']) === 'BD';
 
         try {
             $save->handle($account, new PersonalDetails(
                 legalName: $validated['legal_name'],
                 country: $validated['country'],
                 nationality: $validated['nationality'],
-                dateOfBirth: $validated['date_of_birth'],
-                bdAddress: $bd ? [
-                    ...app(AddressPlaceInput::class)->resolve($validated),
-                    'detailed_address' => $validated['detailed_address'],
-                    'postcode' => $validated['postcode'] ?? null,
-                ] : null,
-                foreignAddress: $bd ? null : [
-                    'line_1' => $validated['line_1'],
-                    'line_2' => $validated['line_2'] ?? null,
-                    'city' => $validated['city'],
-                    'postcode' => $validated['postcode'] ?? null,
-                ],
             ));
-
-            // A new number is verified before anything else (D39): the code is
-            // on its way, and the verification screen takes it.
-            if ($changeMobile->handle($account, $owner, $mobile)) {
-                Inertia::flash('toast', ['type' => 'success', 'message' => __('onboarding.details.mobile_changed')]);
-
-                return to_route('verification.mobile');
-            }
         } catch (OnboardingRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
 
         return to_route('onboarding.business.edit');
+    }
+
+    /**
+     * A code to the owner's new mobile (D113). The number on the account does
+     * not change until the code comes back.
+     */
+    public function sendOwnerMobileCode(Request $request, ChangeOwnerMobileByCode $change): JsonResponse
+    {
+        [$owner, $account] = $this->context($request);
+        $this->assertEditable($account);
+        $mobile = $this->mobileFrom($request);
+
+        $this->refusedAsErrors(fn () => $change->sendCode($owner, $mobile));
+
+        return new JsonResponse(['sent' => true, 'mobile' => $mobile]);
+    }
+
+    public function confirmOwnerMobile(Request $request, ChangeOwnerMobileByCode $change): RedirectResponse
+    {
+        [$owner, $account] = $this->context($request);
+        $this->assertEditable($account);
+        $mobile = $this->mobileFrom($request);
+        $code = (string) $request->validate(['code' => ['required', 'string', 'max:12']])['code'];
+
+        $this->refusedAsErrors(fn () => $change->confirm($account, $owner, $mobile, $code));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('onboarding.contact.mobile_changed')]);
+
+        return back();
+    }
+
+    /** A code to a mobile of the business's own (D113). */
+    public function sendBusinessMobileCode(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $this->assertEditable($account);
+        $mobile = $this->mobileFrom($request);
+
+        $this->refusedAsErrors(fn () => $verify->sendMobileCode($account, $mobile));
+
+        return new JsonResponse(['sent' => true, 'mobile' => $mobile]);
+    }
+
+    public function confirmBusinessMobile(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $this->assertEditable($account);
+        $mobile = $this->mobileFrom($request);
+        $code = (string) $request->validate(['code' => ['required', 'string', 'max:12']])['code'];
+
+        $this->refusedAsErrors(fn () => $verify->confirmMobile($account, $mobile, $code));
+
+        return new JsonResponse(['verified' => true, 'mobile' => $mobile]);
+    }
+
+    /** A link to an email of the business's own (D113). */
+    public function sendBusinessEmailLink(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $this->assertEditable($account);
+        $email = (string) $request->validate(['email' => ['required', 'email:rfc', 'max:191']])['email'];
+
+        $this->refusedAsErrors(fn () => $verify->sendEmailLink($account, $email));
+
+        return new JsonResponse(['sent' => true]);
+    }
+
+    /**
+     * Whether the business email has been proved yet, for the page to ask while
+     * it waits for the link to be opened.
+     */
+    public function businessContactState(Request $request): JsonResponse
+    {
+        [, $account] = $this->context($request);
+
+        return new JsonResponse($this->proved($account));
     }
 
     public function business(Request $request): Response|RedirectResponse
@@ -170,6 +207,7 @@ class OnboardingApplicationController extends Controller
                 'address' => $address === null ? null : $this->bdAddress($address),
             ],
             'personal' => ['mobile' => $owner->mobile, 'email' => $owner->email],
+            'proved' => $this->proved($account),
             'extensions' => $this->extensions->enabled(),
             'dialling_codes' => $this->mobiles->options(),
             'correction' => $this->correction($account, 'business', 'domain'),
@@ -223,9 +261,8 @@ class OnboardingApplicationController extends Controller
     }
 
     /**
-     * What Banij can say about a preferred domain (D39): valid or not, offered
-     * or not, already asked for on Banij or not — and otherwise "not verified".
-     * Never "available": there is no registrar check, and staff verify by hand.
+     * Whether a preferred domain can be had (D113): valid, offered, not taken
+     * on Banij and not registered, as its registry says.
      */
     public function checkDomain(Request $request, PreferredDomainCheck $check): JsonResponse
     {
@@ -268,6 +305,51 @@ class OnboardingApplicationController extends Controller
         }
 
         return to_route('onboarding.status');
+    }
+
+    /**
+     * The business mobile and email that are proved, as stored.
+     *
+     * @return array{mobile: string|null, email: string|null}
+     */
+    protected function proved(BusinessAccount $account): array
+    {
+        return [
+            'mobile' => $account->business_mobile_verified_at === null ? null : $account->business_mobile,
+            'email' => $account->business_email_verified_at === null ? null : $account->business_email,
+        ];
+    }
+
+    /** A mobile number from the form, in E.164. */
+    protected function mobileFrom(Request $request): string
+    {
+        $validated = $request->validate([
+            'mobile_country' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
+            'mobile_number' => ['required', 'string', 'max:20'],
+        ]);
+
+        return $this->mobiles->normalise($validated['mobile_country'], $validated['mobile_number'])
+            ?? throw ValidationException::withMessages(['mobile_number' => __('onboarding.refused.mobile_invalid')]);
+    }
+
+    /** Only while the application can still be changed. */
+    protected function assertEditable(BusinessAccount $account): void
+    {
+        $this->refusedAsErrors(fn () => $this->application->assertEditable($account));
+    }
+
+    /** A refusal said on the field it is about. */
+    protected function refusedAsErrors(callable $work): void
+    {
+        try {
+            $work();
+        } catch (OnboardingRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        } catch (ResendTooSoon $wait) {
+            throw ValidationException::withMessages(['code' => $wait->getMessage()]);
+        } catch (SmsEventSwitchedOff) {
+            throw ValidationException::withMessages(['mobile_number' => __('onboarding.contact.sms_off')]);
+        }
     }
 
     /**

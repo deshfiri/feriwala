@@ -2,6 +2,8 @@
 
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Actions\AdvanceAccountPastVerification;
+use App\Domain\Account\Actions\SavePersonalDetails;
+use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Address\Enums\ClientAddressType;
@@ -131,67 +133,58 @@ describe('the order', function () {
 });
 
 describe('personal details', function () {
-    it('saves a Bangladeshi residence on the structured locations, and the facts from the ID', function () {
+    it('saves the name and the facts from the ID, and asks nothing KYC asks', function () {
         $account = onboardingApplicant();
-        $chain = addressTestLocationChain();
 
         $this->actingAs($account->owner)
-            ->put(route('onboarding.details.update'), onboardingDetailsPayload($chain))
+            ->put(route('onboarding.details.update'), ['legal_name' => 'Ayesha Rahman', 'country' => 'BD', 'nationality' => 'BD'])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('onboarding.business.edit'));
 
         $owner = $account->owner->fresh();
-        $address = SharedAddress::query()->where('owner_id', $account->id)->where('type', ClientAddressType::Residential->value)->sole();
 
         expect($owner->name)->toBe('Ayesha Rahman')
             ->and($owner->nationality)->toBe('BD')
-            ->and($owner->date_of_birth->toDateString())->toBe('1992-04-12')
-            ->and($address->district_id)->toBe($chain['district']->id)
+            ->and($owner->date_of_birth)->toBeNull()
+            ->and(SharedAddress::query()->where('owner_id', $account->id)->where('type', ClientAddressType::Residential->value)->exists())->toBeFalse()
             ->and($account->fresh()->personal_details_completed_at)->not->toBeNull();
 
         $audit = json_encode(AuditLog::query()->where('action', 'onboarding.personal_details_saved')->sole()->after, JSON_THROW_ON_ERROR);
-        expect($audit)->not->toContain('Ayesha')->and($audit)->not->toContain('1992');
+        expect($audit)->not->toContain('Ayesha');
     });
 
-    it('keeps a residence abroad as a typed address', function () {
+    it('never changes the mobile from the form: that takes a code', function () {
         $account = onboardingApplicant();
-
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.details.update'), [
-                ...onboardingDetailsPayload(addressTestLocationChain(), ['country' => 'AE']),
-                'line_1' => 'Flat 1203, Marina Tower',
-                'city' => 'Dubai',
-            ])
-            ->assertSessionHasNoErrors();
-
-        expect($account->owner->fresh()->country)->toBe('AE')
-            ->and(SharedAddress::query()->where('owner_id', $account->id)->where('type', 'residential')->exists())->toBeFalse();
-    });
-
-    it('verifies a changed mobile number again before anything else', function () {
-        $account = onboardingApplicant();
+        $before = $account->owner->mobile;
 
         $this->actingAs($account->owner)
             ->put(route('onboarding.details.update'), onboardingDetailsPayload(addressTestLocationChain(), [
                 'mobile_country' => 'AE',
                 'mobile_number' => '050 123 4567',
             ]))
-            ->assertRedirect(route('verification.mobile'));
+            ->assertSessionHasNoErrors();
 
-        $owner = $account->owner->fresh();
-
-        expect($owner->mobile)->toBe('+971501234567')
-            ->and($owner->mobile_verified_at)->toBeNull();
+        expect($account->owner->fresh()->mobile)->toBe($before);
     });
 
-    it('refuses someone under eighteen', function () {
+    it('still saves a birth date and address an older app sends', function () {
         $account = onboardingApplicant();
+        $chain = addressTestLocationChain();
 
-        $this->actingAs($account->owner)
-            ->put(route('onboarding.details.update'), onboardingDetailsPayload(addressTestLocationChain(), [
-                'date_of_birth' => now()->subYears(17)->toDateString(),
-            ]))
-            ->assertSessionHasErrors('date_of_birth');
+        app(SavePersonalDetails::class)->handle($account, new PersonalDetails(
+            legalName: 'Ayesha Rahman',
+            country: 'BD',
+            nationality: 'BD',
+            dateOfBirth: '1992-04-12',
+            bdAddress: [
+                'division_id' => $chain['division']->id, 'district_id' => $chain['district']->id,
+                'upazila_id' => $chain['upazila']->id, 'union_id' => $chain['union']->id,
+                'detailed_address' => 'House 4, Road 2', 'postcode' => '1216',
+            ],
+        ));
+
+        expect($account->owner->fresh()->date_of_birth->toDateString())->toBe('1992-04-12')
+            ->and(SharedAddress::query()->where('owner_id', $account->id)->where('type', ClientAddressType::Residential->value)->exists())->toBeTrue();
     });
 });
 
@@ -223,19 +216,25 @@ describe('business setup', function () {
             ->assertSessionHasErrors('domain_extension');
     });
 
-    it('stores a separate business mobile in E.164', function () {
+    it('stores a separate business mobile in E.164 once it is proved', function () {
         $account = onboardingApplicant();
         $account->forceFill(['personal_details_completed_at' => now()])->save();
+        $payload = onboardingBusinessPayload(['use_personal_mobile' => false, 'mobile_country' => 'BD', 'mobile_number' => '01811112222']);
 
         $this->actingAs($account->owner)
-            ->put(route('onboarding.business.update'), onboardingBusinessPayload([
-                'use_personal_mobile' => false,
-                'mobile_country' => 'BD',
-                'mobile_number' => '01811112222',
-            ]))
+            ->put(route('onboarding.business.update'), $payload)
+            ->assertSessionHasErrors('mobile_number');
+
+        expect($account->fresh()->business_setup_completed_at)->toBeNull();
+
+        $account->forceFill(['business_mobile' => '+8801811112222', 'business_mobile_verified_at' => now()])->save();
+
+        $this->actingAs($account->owner)
+            ->put(route('onboarding.business.update'), $payload)
             ->assertSessionHasNoErrors();
 
-        expect($account->fresh()->business_mobile)->toBe('+8801811112222');
+        expect($account->fresh()->business_mobile)->toBe('+8801811112222')
+            ->and($account->fresh()->business_setup_completed_at)->not->toBeNull();
     });
 });
 
