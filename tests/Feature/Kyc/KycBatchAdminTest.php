@@ -952,7 +952,7 @@ describe('the example batch, and the hierarchy on screen', function () {
         // National ID's front, back, number and date of birth are slots of one option (D106).
         $nid = KycDocumentType::query()->where('key', 'standard_kyc_national_id')->sole();
 
-        expect($nid->slots()->orderBy('sort_order')->pluck('label')->all())->toBe(['Front image', 'Back image', 'NID number', 'Date of birth'])
+        expect($nid->slots()->orderBy('sort_order')->pluck('label')->all())->toBe(['Front image', 'Back image', 'National ID number', 'Date of birth'])
             ->and(KycDocumentType::query()->where('kyc_batch_id', $batch->id)->count())->toBe(5);
     });
 
