@@ -11,8 +11,11 @@ use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycBatchGroupRequirement;
+use App\Domain\Kyc\Models\KycBatchVersion;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycRequirementSlot;
+use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Supplier\Models\SupplierKycSubmission;
 use Illuminate\Database\DatabaseManager;
 
 /**
@@ -158,6 +161,91 @@ final class AlignIdentityDocuments
 
             return $this->publisher->handle($batch->refresh())->version;
         });
+    }
+
+    /**
+     * Verifications of this set still being filled in (nothing sent yet) on an
+     * older version that the newest only adds to: moved onto the newest, so
+     * the applicant is asked for the new number and dates too, and keeps
+     * everything already given (Project Owner, 2026-12-23).
+     *
+     * @return array{partners: int, vendors: int}
+     */
+    public function moveUnsentRounds(KycBatch $batch, bool $apply): array
+    {
+        $latest = $batch->latestVersion();
+
+        if ($latest === null) {
+            return ['partners' => 0, 'vendors' => 0];
+        }
+
+        $moved = ['partners' => 0, 'vendors' => 0];
+
+        foreach (['partners' => KycSubmission::class, 'vendors' => SupplierKycSubmission::class] as $side => $model) {
+            $rounds = $model::query()
+                ->where('kyc_batch_id', $batch->id)
+                ->where('status', 'draft')
+                ->whereNull('submitted_at')
+                ->whereNull('section_waiting_at')
+                ->whereNull('sections')
+                ->whereNotNull('kyc_batch_version_id')
+                ->where('kyc_batch_version_id', '!=', $latest->id)
+                ->get();
+
+            foreach ($rounds as $round) {
+                $from = KycBatchVersion::query()->find($round->kyc_batch_version_id);
+
+                if ($from === null || ! self::onlyAdds($from->definition, $latest->definition)) {
+                    continue;
+                }
+
+                $moved[$side]++;
+
+                if ($apply) {
+                    $round->forceFill(['kyc_batch_version_id' => $latest->id])->save();
+                }
+            }
+        }
+
+        if ($apply && $moved !== ['partners' => 0, 'vendors' => 0]) {
+            $this->audit->handle(new AuditEntry(
+                action: 'kyc.unsent_rounds_moved',
+                actorType: 'system',
+                actorLabel: 'artisan kyc:identity-documents',
+                auditableType: KycBatch::class,
+                auditableId: $batch->id,
+                after: ['batch' => $batch->key, 'version' => $latest->version, ...$moved],
+                module: 'kyc',
+            ));
+        }
+
+        return $moved;
+    }
+
+    /**
+     * Whether a newer version keeps every group, document and item of the
+     * older one where it was, so what was given still fits.
+     *
+     * @param  array<string, mixed>  $older
+     * @param  array<string, mixed>  $newer
+     */
+    public static function onlyAdds(array $older, array $newer): bool
+    {
+        $items = function (array $definition): array {
+            $keys = [];
+
+            foreach ($definition['groups'] ?? [] as $group) {
+                foreach ($group['requirements'] ?? [] as $requirement) {
+                    foreach ($requirement['slots'] ?? [] as $slot) {
+                        $keys[] = $group['key'].'/'.$requirement['key'].'/'.$slot['key'];
+                    }
+                }
+            }
+
+            return $keys;
+        };
+
+        return array_diff($items($older), $items($newer)) === [];
     }
 
     /** The group an applicant chooses their identity document in: the first "any one" group. */

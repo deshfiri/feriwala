@@ -109,10 +109,14 @@ export default function KycForm({
                             : t('kyc.submission.help')
                     }
                     status={
-                        <StatusPill
-                            tone={submission.status_tone}
-                            label={submission.status_label}
-                        />
+                        // Still being filled in says nothing worth a pill
+                        // (Project Owner, 2026-12-23: "remove this draft").
+                        submission.status !== 'draft' && (
+                            <StatusPill
+                                tone={submission.status_tone}
+                                label={submission.status_label}
+                            />
+                        )
                     }
                     controls={
                         // Reachable from the form rather than only from a menu:
