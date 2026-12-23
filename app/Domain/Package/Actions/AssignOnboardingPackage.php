@@ -82,7 +82,9 @@ class AssignOnboardingPackage
 
             $waivedBefore = $locked->activationPaymentIsWaived();
 
-            if ($this->requirements->activationPaid($locked) && ! $waivedBefore) {
+            // Only money actually received ties the package down: a waiver or
+            // a package given free can be replaced.
+            if ($this->requirements->activationPaymentSettled($locked)) {
                 throw new InvalidArgumentException((string) __('package.assign.onboarding.already_paid'));
             }
 
