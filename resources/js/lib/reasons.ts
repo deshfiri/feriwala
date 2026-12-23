@@ -58,6 +58,14 @@ export type ReasonContext =
     | 'listing_review'
     | 'kyc'
     | 'kyc_send_back'
+    | 'correction_general'
+    | 'correction_name'
+    | 'correction_country'
+    | 'correction_business_name'
+    | 'correction_mobile'
+    | 'correction_email'
+    | 'correction_address'
+    | 'correction_domain'
     | 'access'
     | 'permission_change'
     | 'role_change'
@@ -488,6 +496,47 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'wrong_document',
         'document_expired_resend',
         'details_not_matching',
+    ],
+    correction_general: [
+        'detail_incomplete',
+        'detail_unclear',
+        'details_not_matching',
+    ],
+    correction_name: [
+        'name_spelling',
+        'name_incomplete',
+        'details_not_matching',
+    ],
+    correction_country: [
+        'country_not_matching',
+        'country_wrong_choice',
+        'details_not_matching',
+    ],
+    correction_business_name: [
+        'business_name_unclear',
+        'business_name_shop_sign',
+        'business_name_not_allowed',
+    ],
+    correction_mobile: [
+        'mobile_unreachable',
+        'mobile_not_theirs',
+        'mobile_use_business',
+    ],
+    correction_email: [
+        'email_bounced',
+        'email_mistyped',
+        'email_not_theirs',
+        'email_use_business',
+    ],
+    correction_address: [
+        'address_incomplete',
+        'address_not_found',
+        'address_area_wrong',
+    ],
+    correction_domain: [
+        'domain_taken',
+        'domain_not_suitable',
+        'domain_misspelled',
     ],
     access: [
         'role_change',

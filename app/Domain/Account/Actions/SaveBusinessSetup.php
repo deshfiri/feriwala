@@ -12,6 +12,7 @@ use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Address\Actions\SaveSharedAddress;
 use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
+use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use Illuminate\Database\DatabaseManager;
@@ -60,22 +61,24 @@ class SaveBusinessSetup
             $staff === null ? $this->application->assertEditable($locked) : $this->application->assertStaffEditable($locked);
             $before = ['business_name' => $locked->name, 'preferred_domain' => $locked->preferredDomain(), 'business_address' => $this->application->businessAddress($locked)?->id];
 
-            // A mobile or email of the business's own counts once it is proved
-            // (D113). Banij's edit passes the business's own contacts through
-            // unchanged (D117); only the partner can prove a new one.
-            $keepsMobile = $staff !== null && $setup->businessMobile === $locked->business_mobile;
-            $keepsEmail = $staff !== null && $setup->businessEmail === $locked->business_email;
+            $email = $setup->businessEmail === null ? null : mb_strtolower(trim($setup->businessEmail));
+            $mobileChanged = $setup->businessMobile !== $locked->business_mobile;
+            $emailChanged = $email !== $locked->business_email;
 
-            if ($setup->businessMobile !== null && ! $keepsMobile && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
+            // A mobile or email of the business's own counts once its holder
+            // proved it (D113). One Banij enters on the partner's behalf counts
+            // as proved by Banij, on record with who and why (D120).
+            if ($staff === null && $setup->businessMobile !== null && ! VerifyBusinessContact::mobileProved($locked, $setup->businessMobile)) {
                 throw OnboardingRefused::because('business_mobile_unproved', 'mobile_number');
             }
 
-            if ($setup->businessEmail !== null && ! $keepsEmail && ! VerifyBusinessContact::emailProved($locked, $setup->businessEmail)) {
+            if ($staff === null && $email !== null && ! VerifyBusinessContact::emailProved($locked, $email)) {
                 throw OnboardingRefused::because('business_email_unproved', 'email');
             }
 
             $owner = $locked->owner ?? throw OnboardingRefused::because('not_onboarding');
             $existingAddress = $this->application->businessAddress($locked);
+            $addressChanged = $setup->address !== null && $this->addressChanged($existingAddress, $setup->address);
 
             if ($setup->address !== null) {
                 $this->sharedAddresses->handle(
@@ -100,6 +103,17 @@ class SaveBusinessSetup
             // A staff check vouches only for the domain it looked at.
             $domainChanged = $locked->preferredDomain() !== $name.$extension;
 
+            // The partner saving the page answers everything asked of it;
+            // Banij's edit answers what it changed (D117, D120).
+            $fixed = $staff === null ? ApplicationFields::inSections(['business', 'domain']) : array_keys(array_filter([
+                'business_name' => trim($setup->businessName) !== $locked->name,
+                'business_mobile' => $mobileChanged,
+                'business_email' => $emailChanged,
+                'business_address' => $addressChanged,
+                'domain' => $domainChanged,
+            ]));
+            $open = ApplicationFields::afterFixing($locked->correction_sections, $locked->correction_fields, $fixed);
+
             $locked->forceFill([
                 ...($domainChanged ? [
                     'preferred_domain_check_result' => null,
@@ -109,15 +123,22 @@ class SaveBusinessSetup
                 ] : []),
                 'name' => trim($setup->businessName),
                 'business_mobile' => $setup->businessMobile,
-                'business_mobile_verified_at' => $setup->businessMobile === null ? null : $locked->business_mobile_verified_at,
-                'business_email' => $setup->businessEmail === null ? null : mb_strtolower(trim($setup->businessEmail)),
-                'business_email_verified_at' => $setup->businessEmail === null ? null : $locked->business_email_verified_at,
+                'business_mobile_verified_at' => match (true) {
+                    $setup->businessMobile === null => null,
+                    $staff !== null && $mobileChanged => now(),
+                    default => $locked->business_mobile_verified_at,
+                },
+                'business_email' => $email,
+                'business_email_verified_at' => match (true) {
+                    $email === null => null,
+                    $staff !== null && $emailChanged => now(),
+                    default => $locked->business_email_verified_at,
+                },
                 'preferred_domain_name' => $name,
                 'preferred_domain_extension' => $extension,
                 'business_setup_completed_at' => now(),
-                'correction_sections' => $this->without($locked->correction_sections, ['business', 'domain']),
-                // Saving the page answers every field asked of it (D117).
-                'correction_fields' => ApplicationFields::without($locked->correction_fields, ApplicationFields::inSections(['business', 'domain'])),
+                'correction_sections' => $open['sections'],
+                'correction_fields' => $open['fields'],
             ])->save();
 
             $this->audit->handle(new AuditEntry(
@@ -133,7 +154,8 @@ class SaveBusinessSetup
                     'business_mobile_given' => $setup->businessMobile !== null,
                     'business_email_given' => $setup->businessEmail !== null,
                     'business_address_given' => $setup->address !== null,
-                    ...($staff === null ? [] : ['business_address' => $this->application->businessAddress($locked)?->id]),
+                    // Which fields Banij changed, never the mobile or email themselves.
+                    ...($staff === null ? [] : ['business_address' => $this->application->businessAddress($locked)?->id, 'changed' => $fixed]),
                 ],
                 reason: $staff?->reason,
                 accountId: $locked->id,
@@ -146,14 +168,17 @@ class SaveBusinessSetup
     }
 
     /**
-     * @param  list<string>|null  $sections
-     * @param  list<string>  $remove
-     * @return list<string>|null
+     * Whether an address as given differs from the one on record.
+     *
+     * @param  array{division_id: int, district_id: int, upazila_id: int|null, union_id: int|null, area_id?: int|null, detailed_address: string, postcode: string|null}  $given
      */
-    protected function without(?array $sections, array $remove): ?array
+    protected function addressChanged(?SharedAddress $existing, array $given): bool
     {
-        $kept = array_values(array_diff($sections ?? [], $remove));
+        if ($existing === null) {
+            return true;
+        }
 
-        return $kept === [] ? null : $kept;
+        return [$existing->division_id, $existing->district_id, $existing->upazila_id, $existing->union_id, $existing->area_id, $existing->detailed_address, $existing->postcode]
+            !== [$given['division_id'], $given['district_id'], $given['upazila_id'], $given['union_id'], $given['area_id'] ?? null, trim($given['detailed_address']), $given['postcode']];
     }
 }

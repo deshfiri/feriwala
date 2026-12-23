@@ -9,6 +9,7 @@ import {
     Undo2,
 } from 'lucide-react';
 import { useState } from 'react';
+import AccountSummary from '@/components/admin/account-summary';
 import ApplicationDetails, {
     type ApplicationEditForm,
     type SubmittedApplication,
@@ -23,7 +24,6 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PagedList from '@/components/paged-list';
 import SectionCard from '@/components/section-card';
-import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -87,12 +87,6 @@ export default function AdminActivationsShow({
     const formatDateTime = (value: string | null) =>
         value === null ? '—' : new Date(value).toLocaleString(locale);
 
-    // A condition's evidence is a reference, a sentence, or a moment.
-    const evidence = (detail: string | null) =>
-        detail !== null && /^\d{4}-\d{2}-\d{2}T/.test(detail)
-            ? formatDateTime(detail)
-            : (detail ?? undefined);
-
     const correction = application?.correction ?? null;
     const canSendBack = send_back?.allowed ?? false;
 
@@ -154,26 +148,20 @@ export default function AdminActivationsShow({
                     </Notice>
                 )}
 
-                <StatCardGrid>
-                    {conditions.map((condition) => (
-                        <StatCard
-                            key={condition.key}
-                            label={t(`activation.conditions.${condition.key}`)}
-                            value={
-                                condition.met
-                                    ? t('activation.detail.met')
-                                    : t('activation.detail.unmet')
-                            }
-                            hint={evidence(condition.detail)}
-                            icon={
-                                CONDITION_ICONS[
-                                    condition.key as keyof typeof CONDITION_ICONS
-                                ] ?? BadgeCheck
-                            }
-                            tone={condition.met ? 'success' : 'warning'}
-                        />
-                    ))}
-                </StatCardGrid>
+                {/* The same thin figure cards as a partner's account page
+                    (D120): each says its answer in a word or two. */}
+                <AccountSummary
+                    items={conditions.map((condition) => ({
+                        key: condition.key,
+                        label: t(`activation.conditions.${condition.key}`),
+                        value: t(`activation.state.${condition.state}`),
+                        icon:
+                            CONDITION_ICONS[
+                                condition.key as keyof typeof CONDITION_ICONS
+                            ] ?? BadgeCheck,
+                        tone: condition.met ? 'success' : 'warning',
+                    }))}
+                />
 
                 <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
                     <div className="space-y-4 sm:space-y-6 lg:col-span-2">

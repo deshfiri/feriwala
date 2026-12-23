@@ -205,6 +205,11 @@ describe('the account page', function () {
                 ->has('conditions', 4)
                 ->where('conditions.3.key', 'application')
                 ->where('conditions.3.met', true)
+                // Each card says its answer in a word or two (D120).
+                ->where('conditions.0.state', 'verified')
+                ->where('conditions.1.state', 'approved')
+                ->where('conditions.2.state', 'paid')
+                ->where('conditions.3.state', 'submitted')
                 ->where('account.is_ready', true)
                 ->where('account.unmet', [])
                 ->where('account.can_approve', true)
@@ -229,6 +234,7 @@ describe('the account page', function () {
                 ->where('conditions.2.key', 'payment')
                 ->where('conditions.2.met', true)
                 ->where('conditions.2.detail', 'Paid to Banij outside the platform, recorded by '.$this->approver->name)
+                ->where('conditions.2.state', 'paid_outside')
                 ->where('account.is_ready', true),
             );
 
@@ -239,7 +245,8 @@ describe('the account page', function () {
             ->get(route('admin.activations.show', $account))
             ->assertInertia(fn (Assert $page) => $page
                 ->where('conditions.2.met', true)
-                ->where('conditions.2.detail', 'Waived by Banij, recorded by '.$this->approver->name));
+                ->where('conditions.2.detail', 'Waived by Banij, recorded by '.$this->approver->name)
+                ->where('conditions.2.state', 'waived'));
     });
 
     it('names every unmet condition, not just the first', function () {
@@ -417,7 +424,7 @@ describe('requesting corrections', function () {
         $account = testAccountReadyForActivation();
 
         $this->actingAs($this->approver)
-            ->post(route('admin.activations.send-back', $account), ['kyc_sections' => ['business' => 'x'], 'reason' => 'x'])
+            ->post(route('admin.activations.send-back', $account), ['kyc_documents' => ['trade_licence' => 'x'], 'reason' => 'x'])
             ->assertSessionHasErrors(['send_back' => __('activation.send_back.errors.kyc_not_approved')]);
 
         expect($account->fresh()->status)->toBe(AccountStatus::ApprovalPending);
@@ -438,7 +445,8 @@ describe('requesting corrections', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('account.is_ready', false)
                 ->where('account.unmet', ['The identity documents were sent back for correction.'])
-                ->where('conditions.1.met', false));
+                ->where('conditions.1.met', false)
+                ->where('conditions.1.state', 'sent_back'));
 
         $this->actingAs($this->approver)
             ->post(route('admin.activations.approve', $account))

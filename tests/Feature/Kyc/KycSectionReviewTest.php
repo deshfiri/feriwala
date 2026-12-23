@@ -78,13 +78,14 @@ function sectionReviewSet(KycAudience $audience, User $by): KycBatch
 /**
  * The keys the round uses: sections, and each document with its slots.
  *
- * @return array{identity: string, business: string, passport: string, bio: string, number: string, tin: string, tin_number: string}
+ * @return array{identity: string, business: string, passport: string, bio: string, number: string, tin: string, tin_number: string, licence: string, licence_image: string}
  */
 function sectionReviewKeys(KycBatch $batch): array
 {
     $groups = $batch->latestVersion()->definition['groups'];
     $passport = $groups[0]['requirements'][0];
     $tin = $groups[1]['requirements'][0];
+    $licence = $groups[1]['requirements'][1];
 
     return [
         'identity' => $groups[0]['key'],
@@ -94,6 +95,8 @@ function sectionReviewKeys(KycBatch $batch): array
         'number' => $passport['slots'][1]['key'],
         'tin' => $tin['key'],
         'tin_number' => $tin['slots'][0]['key'],
+        'licence' => $licence['key'],
+        'licence_image' => $licence['slots'][0]['key'],
     ];
 }
 
@@ -307,7 +310,7 @@ describe('a Vendor', function () {
     });
 });
 
-describe('a section sent back from the activation gate (D117)', function () {
+describe('a document sent back from the activation gate (D117, D120)', function () {
     beforeEach(function () {
         $this->keys = sectionReviewKeys(sectionReviewSet(KycAudience::Account, $this->staff));
         $this->account = testPaidOnboardingAccount(AccountStatus::KycPending);
@@ -316,16 +319,18 @@ describe('a section sent back from the activation gate (D117)', function () {
         $this->actingAs($this->applicant)->get(route('kyc.create'));
     });
 
-    it('reopens only the part Banij names, keeps the rest approved, and comes back to the queue once it is approved again', function () {
-        // Both parts sent and approved: the verification is approved.
+    it('asks again for only the document Banij names, keeps every other one approved, and comes back to the queue once it is approved again', function () {
+        // Both parts sent and approved, Business with a TIN and a trade licence: the verification is approved.
         sectionReviewIdentity($this->actingAs($this->applicant), $this->keys, 'kyc.evidence.file', 'kyc.evidence.value');
         $this->actingAs($this->applicant)->post(route('kyc.evidence.value'), ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'value' => '123456789012']);
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.file'), ['requirement' => $this->keys['licence'], 'slot' => $this->keys['licence_image'], 'file' => UploadedFile::fake()->image('licence.jpg')->size(100)])->assertSessionHasNoErrors();
         $this->actingAs($this->applicant)->post(route('kyc.submit'), ['confirm' => 1])->assertSessionHasNoErrors();
         $round = KycSubmission::query()->sole();
         $this->actingAs($this->staff)->post(route('admin.kyc.evidence-review', $round->public_id), ['verdicts' => [
             ['requirement' => $this->keys['passport'], 'slot' => $this->keys['bio'], 'status' => 'accepted'],
             ['requirement' => $this->keys['passport'], 'slot' => $this->keys['number'], 'status' => 'accepted'],
             ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'status' => 'accepted'],
+            ['requirement' => $this->keys['licence'], 'slot' => $this->keys['licence_image'], 'status' => 'accepted'],
         ]])->assertSessionHasNoErrors();
         $this->actingAs($this->staff)->post(route('admin.kyc.section', $round->public_id), ['section' => $this->keys['identity'], 'outcome' => 'approve'])->assertSessionHasNoErrors();
         $this->actingAs($this->staff)->post(route('admin.kyc.section', $round->public_id), ['section' => $this->keys['business'], 'outcome' => 'approve'])->assertSessionHasNoErrors();
@@ -342,13 +347,28 @@ describe('a section sent back from the activation gate (D117)', function () {
         app(EvaluateActivationReadiness::class)->handle($this->account);
         expect($this->account->refresh()->status)->toBe(AccountStatus::ApprovalPending);
 
-        // The reviewer offers the verification's parts, and sends Business back.
+        // The reviewer offers each part with the documents it requires: the
+        // optional trade licence is not one, since nothing would ask for it again.
         $this->actingAs($this->staff)->get(route('admin.activations.show', $this->account))
-            ->assertInertia(fn (Assert $page) => $page->has('send_back.kyc_sections', 2)->where('send_back.kyc_sections.1.key', $this->keys['business']));
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('send_back.kyc_sections', 2)
+                ->where('send_back.kyc_sections.1.key', $this->keys['business'])
+                ->where('send_back.kyc_sections.0.documents', [['key' => $this->keys['passport'], 'name' => 'Passport']])
+                ->where('send_back.kyc_sections.1.documents', [['key' => $this->keys['tin'], 'name' => 'TIN']]));
 
         $this->actingAs($this->staff)
             ->post(route('admin.activations.send-back', $this->account), [
-                'kyc_sections' => [$this->keys['business'] => 'That TIN belongs to another business'],
+                'kyc_documents' => [$this->keys['licence'] => 'Blurred'],
+                'reason' => 'Licence',
+            ])
+            ->assertSessionHasErrors(['send_back' => __('activation.send_back.errors.kyc_document_not_owed')]);
+        expect($round->refresh()->status)->toBe(KycStatus::Approved);
+
+        // The TIN alone goes back.
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.activations.send-back', $this->account), [
+                'kyc_documents' => [$this->keys['tin'] => 'That TIN belongs to another business'],
                 'reason' => 'TIN mismatch',
             ])
             ->assertSessionHasNoErrors();
@@ -361,7 +381,8 @@ describe('a section sent back from the activation gate (D117)', function () {
         $this->actingAs($this->staff)->get(route('admin.activations.index'))
             ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 0));
 
-        // The partner has exactly one thing to do: Business, with the note; Identity stays approved.
+        // The partner has exactly one thing to do: the TIN, with the note. Identity
+        // stays approved, and the trade licence comes along approved, not asked again.
         $this->actingAs($this->applicant)->get(route('onboarding.status'))
             ->assertInertia(fn (Assert $page) => $page->where('progress.current_step', 'kyc'));
         $this->actingAs($this->applicant)->get(route('kyc.create'))
@@ -370,7 +391,9 @@ describe('a section sent back from the activation gate (D117)', function () {
                 ->where('batch.groups.1.section.status', 'open')
                 ->where('feedback', fn ($feedback) => str_contains((string) $feedback, 'That TIN belongs to another business'))
                 ->where('batch.groups.1.options.0.sent_back', true)
-                ->where('batch.groups.1.options.0.sent_back_note', 'That TIN belongs to another business'));
+                ->where('batch.groups.1.options.0.sent_back_note', 'That TIN belongs to another business')
+                ->where('batch.groups.1.options.1.sent_back', false)
+                ->where('batch.groups.1.options.1.locked', true));
 
         // They send Business again; Banij approves it; the account is back at the gate.
         $this->actingAs($this->applicant)->post(route('kyc.evidence.value'), ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'value' => '987654321098'])->assertSessionHasNoErrors();

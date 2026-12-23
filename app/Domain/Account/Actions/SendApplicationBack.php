@@ -10,11 +10,12 @@ use InvalidArgumentException;
 
 /**
  * The activation page's one "Send back for correction" (D117): exactly what is
- * wrong, field by field and section by section, each with an optional note.
+ * wrong, field by field and document by document (D120), each with a note.
  * Fields of the application reopen the partner's own forms
- * ({@see RequestApplicationCorrection}); sections of the approved verification
- * reopen just those sections of it ({@see SendBackApprovedKycSections}). Both
- * at once are one decision: either all of it is sent, or none.
+ * ({@see RequestApplicationCorrection}); documents of the approved
+ * verification are asked for again, one by one, and nothing else
+ * ({@see SendBackApprovedKycSections}). Both at once are one decision: either
+ * all of it is sent, or none.
  */
 class SendApplicationBack
 {
@@ -26,7 +27,7 @@ class SendApplicationBack
 
     /**
      * @param  array<string, string|null>  $fields  application field => note
-     * @param  array<string, string|null>  $kycSections  verification section => note
+     * @param  array<string, string|null>  $kycDocuments  verification document (requirement key) => note (D120)
      *
      * @throws InvalidArgumentException
      */
@@ -34,20 +35,20 @@ class SendApplicationBack
         BusinessAccount $account,
         User $by,
         array $fields,
-        array $kycSections,
+        array $kycDocuments,
         string $feedback,
         string $reason,
         ?string $internalNote = null,
     ): void {
-        if ($fields === [] && $kycSections === []) {
+        if ($fields === [] && $kycDocuments === []) {
             throw new InvalidArgumentException((string) __('activation.send_back.errors.nothing_chosen'));
         }
 
-        $this->database->transaction(function () use ($account, $by, $fields, $kycSections, $feedback, $reason, $internalNote): void {
+        $this->database->transaction(function () use ($account, $by, $fields, $kycDocuments, $feedback, $reason, $internalNote): void {
             // Documents first: from the gate, that moves the account to the
             // verification step; the application then stays where it is.
-            if ($kycSections !== []) {
-                $this->kyc->handle($account, $kycSections, $by, $feedback, $reason, $internalNote);
+            if ($kycDocuments !== []) {
+                $this->kyc->handle($account, $kycDocuments, $by, $feedback, $reason, $internalNote);
                 $account->refresh();
             }
 

@@ -8,13 +8,26 @@ namespace App\Domain\Account;
  * partner's own forms ask (D113), so each can be fixed there. The sections
  * are what the onboarding steps reopen (D39, D109); the fields are what the
  * partner is asked to fix, each with the reviewer's note.
+ *
+ * The one place a field is named (D120). A field added to the application
+ * gets a line in {@see FIELDS}, its label in `onboarding.correction.fields`,
+ * and, if a list fits it better than the general one, its ready-made reasons
+ * in {@see REASONS}. From these alone it can be sent back from the activation
+ * review, is listed to the partner on their status page and forms and in the
+ * mobile app, and comes off their list when they or Banij fix it. A document
+ * added to the verification needs nothing here: the send-back offers every
+ * document the approved verification requires, from its own definition.
  */
 final class ApplicationFields
 {
-    /** @var array<string, string> field => section */
+    /**
+     * Nationality is not among them: Banij does not need it (Project Owner,
+     * 2026-12-24), so it is neither shown, edited nor sent back by Banij.
+     *
+     * @var array<string, string> field => section
+     */
     public const FIELDS = [
         'legal_name' => 'personal',
-        'nationality' => 'personal',
         'country' => 'personal',
         'business_name' => 'business',
         'business_mobile' => 'business',
@@ -22,6 +35,39 @@ final class ApplicationFields
         'business_address' => 'business',
         'domain' => 'domain',
     ];
+
+    /**
+     * The ready-made reasons offered for a field, a list in
+     * `resources/js/lib/reasons.ts`. A field not named here is offered the
+     * general list.
+     *
+     * @var array<string, string> field => reason list
+     */
+    public const REASONS = [
+        'legal_name' => 'correction_name',
+        'country' => 'correction_country',
+        'business_name' => 'correction_business_name',
+        'business_mobile' => 'correction_mobile',
+        'business_email' => 'correction_email',
+        'business_address' => 'correction_address',
+        'domain' => 'correction_domain',
+    ];
+
+    public const GENERAL_REASONS = 'correction_general';
+
+    /**
+     * Every field as the send-back offers it: its section, its label and its
+     * ready-made reasons.
+     *
+     * @return list<array{key: string, section: string, label: string, reasons: string}>
+     */
+    public static function options(): array
+    {
+        return array_map(
+            fn (string $key) => ['key' => $key, 'section' => self::FIELDS[$key], 'label' => self::label($key), 'reasons' => self::REASONS[$key] ?? self::GENERAL_REASONS],
+            self::keys(),
+        );
+    }
 
     /** @return list<string> */
     public static function keys(): array
@@ -91,5 +137,34 @@ final class ApplicationFields
         $left = array_diff_key($fields ?? [], array_flip($fixed));
 
         return $left === [] ? null : $left;
+    }
+
+    /**
+     * What is still asked of the partner once some fields were fixed (D117,
+     * D120). The fixed fields come off. A section stays open while a field
+     * asked in it is left. A section asked as a whole, with no field named,
+     * closes once anything in it was fixed.
+     *
+     * @param  list<string>|null  $sections
+     * @param  array<string, string|null>|null  $fields
+     * @param  list<string>  $fixed
+     * @return array{sections: list<string>|null, fields: array<string, string|null>|null}
+     */
+    public static function afterFixing(?array $sections, ?array $fields, array $fixed): array
+    {
+        $left = self::without($fields, $fixed);
+        $touched = self::sectionsOf($fixed);
+
+        $open = array_values(array_filter($sections ?? [], function (string $section) use ($fields, $left, $touched): bool {
+            $inSection = self::inSections([$section]);
+
+            if (array_intersect(array_keys($fields ?? []), $inSection) === []) {
+                return ! in_array($section, $touched, true);
+            }
+
+            return array_intersect(array_keys($left ?? []), $inSection) !== [];
+        }));
+
+        return ['sections' => $open === [] ? null : $open, 'fields' => $left];
     }
 }
