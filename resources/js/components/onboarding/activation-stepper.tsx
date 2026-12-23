@@ -1,10 +1,11 @@
 import { AlertTriangle, Check } from 'lucide-react';
+import type { CSSProperties } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { OnboardingStep, OnboardingStepState } from '@/types';
 
 /**
- * The six-step activation stepper (§33.4).
+ * The activation stepper (§33.4).
  *
  * A blocked step is marked in place rather than pulled out into a banner, so
  * someone can see at a glance that it is their KYC needing attention and not
@@ -26,24 +27,21 @@ export default function ActivationStepper({
      * Below `md` the steps run down the card as a timeline, a line joining
      * each marker to the next: nine steps across a phone broke into rows
      * with a line running on to nothing at the end of each. From `md` they
-     * are one row; up to `xl` the gaps are tighter so all nine still fit
-     * beside the rail or on a tablet.
+     * are one row of equal columns, the line drawn from one marker to the
+     * next, so all nine fit in the onboarding column at any width.
      */
     return (
         <ol
             className={cn(
-                'flex flex-wrap items-start gap-x-2 gap-y-4',
-                'max-md:flex-col max-md:flex-nowrap max-md:gap-y-0 md:max-xl:gap-x-1',
+                'flex flex-col md:grid md:grid-cols-[repeat(var(--steps),minmax(0,1fr))]',
                 className,
             )}
+            style={{ '--steps': steps.length } as CSSProperties}
             aria-label={t('onboarding.stepper.aria_label')}
         >
             {steps.map((step, index) => (
-                <li
-                    key={step.key}
-                    className="flex flex-1 items-start gap-2 max-md:flex-none max-md:flex-col max-md:gap-0.5 md:max-xl:gap-1"
-                >
-                    <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 text-center max-md:flex-none max-md:flex-row max-md:gap-3 max-md:text-start">
+                <li key={step.key} className="relative flex flex-col">
+                    <div className="flex items-center gap-3 md:flex-col md:gap-1.5 md:px-1 md:text-center">
                         <StepMarker
                             state={step.state}
                             position={step.position}
@@ -51,7 +49,7 @@ export default function ActivationStepper({
 
                         <span
                             className={cn(
-                                'text-xs leading-tight max-md:text-sm',
+                                'text-sm leading-tight md:text-xs',
                                 step.state === 'current' &&
                                     'text-foreground font-semibold',
                                 step.state === 'blocked' &&
@@ -75,8 +73,8 @@ export default function ActivationStepper({
                         <div
                             aria-hidden="true"
                             className={cn(
-                                'mt-3.5 h-px min-w-4 flex-1',
-                                'max-md:ms-[13.5px] max-md:mt-0 max-md:mb-0.5 max-md:h-3 max-md:w-px max-md:min-w-0 max-md:flex-none md:max-xl:min-w-2',
+                                'my-0.5 ms-[13.5px] h-3 w-px',
+                                'md:absolute md:start-[calc(50%+1.25rem)] md:end-[calc(-50%+1.25rem)] md:top-3.5 md:my-0 md:ms-0 md:h-px md:w-auto',
                                 step.state === 'done'
                                     ? 'bg-success'
                                     : 'bg-border',

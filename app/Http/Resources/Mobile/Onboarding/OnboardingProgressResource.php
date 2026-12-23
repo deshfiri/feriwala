@@ -48,7 +48,7 @@ class OnboardingProgressResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        /** @var array{is_complete: bool, current_step: string, steps: list<array{key: string, label: string, position: int, state: string}>, action: array{label: string, url: string}|null, blocked_reason: string|null, feedback: string|null, pending?: array{heading: string, body: string, note: string|null}|null, status: array{value: string, label: string, tone: string}, package?: array{name: string|null, heading: string, body: string}|null} $progress */
+        /** @var array{is_complete: bool, current_step: string, steps: list<array{key: string, label: string, position: int, state: string}>, action: array{label: string, url: string}|null, blocked_reason: string|null, feedback: string|null, corrections?: list<array{key: string, section: string, label: string, note: string|null}>, pending?: array{heading: string, body: string, note: string|null}|null, status: array{value: string, label: string, tone: string}, package?: array{name: string|null, heading: string, body: string}|null} $progress */
         $progress = $this->resource;
 
         return [
@@ -72,6 +72,17 @@ class OnboardingProgressResource extends JsonResource
             'blocked_reason' => $progress['blocked_reason'],
             /** The reviewer's message to the applicant, never the internal note. */
             'feedback' => $progress['feedback'],
+            /**
+             * The exact fields a reviewer asked to be fixed, each with its note
+             * (D117). Empty unless a correction of the application is open.
+             * `section` is `personal`, `business` or `domain`.
+             */
+            'corrections' => array_map(fn (array $field) => [
+                'key' => $field['key'],
+                'section' => $field['section'],
+                'label' => $field['label'],
+                'note' => $field['note'],
+            ], $progress['corrections'] ?? []),
             /** Submitted and waiting on Banij (D39): the message, with its 24–48 hour estimate; null otherwise. */
             'pending' => ($progress['pending'] ?? null) === null ? null : [
                 'heading' => $progress['pending']['heading'],

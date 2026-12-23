@@ -39,6 +39,9 @@ class OnboardingProgress
             'action' => $this->requiredAction($account, $facts, $current),
             'blocked_reason' => $this->blockedReason($account),
             'feedback' => $this->latestFeedback($account),
+            // The exact fields a reviewer asked to be fixed, each with its note
+            // (D117); empty unless a correction of the application is open.
+            'corrections' => $this->awaitsCorrection($account) ? ApplicationFields::describe($account->correction_fields) : [],
             // Submitted and waiting on Banij (D39): what the partner is told, and
             // where their invoice is while they wait.
             'pending' => $this->pending($account, $facts, $current),
@@ -50,6 +53,24 @@ class OnboardingProgress
                 'label' => $status->label(),
                 'tone' => $status->tone(),
             ],
+        ];
+    }
+
+    /**
+     * The stepper and the one thing to do next, for the top of every
+     * onboarding page (Project Owner, 2026-12-23: "the progress bar will be
+     * in the top, and everything will be bottom of that").
+     *
+     * @return array{steps: array<int, array<string, mixed>>, action: array{label: string, url: string}|null}
+     */
+    public function outline(BusinessAccount $account): array
+    {
+        $facts = $this->state->facts($account);
+        $current = $facts->currentStep();
+
+        return [
+            'steps' => $this->steps($account, $facts, $current),
+            'action' => $this->requiredAction($account, $facts, $current),
         ];
     }
 

@@ -5,7 +5,9 @@ import { useState } from 'react';
 import MobileVerificationController from '@/actions/App/Http/Controllers/Erp/MobileVerificationController';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import {
     InputOTP,
@@ -46,13 +48,16 @@ export default function VerifyMobile({
             <Head title={t('common.verify_mobile.title')} />
 
             <PageContainer width="form">
-                <SectionCard
+                <OnboardingSteps />
+                <PageHeader
                     title={t('common.verify_mobile.title')}
                     description={t('common.verify_mobile.description', {
                         mobile,
                         length: code_length,
                     })}
-                >
+                />
+
+                <SectionCard title={t('onboarding.mobile.number')}>
                     <div className="space-y-6">
                         <p className="text-muted-foreground text-sm">
                             {t('common.verify_mobile.why')}

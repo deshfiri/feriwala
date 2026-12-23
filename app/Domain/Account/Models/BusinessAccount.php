@@ -81,6 +81,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $preferred_domain_name e.g. `rahim-traders`; checked and bought by staff by hand (D9)
  * @property string|null $preferred_domain_extension e.g. `.shop`
  * @property list<string>|null $correction_sections what a reviewer asked to be corrected, until resubmitted
+ * @property array<string, string|null>|null $correction_fields the exact fields to fix, each with its note (D117)
  * @property string|null $correction_feedback what the partner is told about it
  * @property string|null $preferred_domain_check_result `available`|`unavailable`, staff's manual registrar check
  * @property CarbonImmutable|null $preferred_domain_checked_at
@@ -142,6 +143,7 @@ class BusinessAccount extends Model
             'business_email_verified_at' => 'immutable_datetime',
             'application_submitted_at' => 'immutable_datetime',
             'correction_sections' => 'array',
+            'correction_fields' => 'array',
             'preferred_domain_checked_at' => 'immutable_datetime',
         ];
     }

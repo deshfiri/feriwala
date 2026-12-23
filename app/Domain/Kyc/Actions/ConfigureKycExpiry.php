@@ -44,4 +44,24 @@ class ConfigureKycExpiry
             module: 'kyc',
         ));
     }
+
+    /**
+     * Switches asking verified accounts for a document once it becomes
+     * required on or off (D114).
+     */
+    public function newlyRequired(User $actor, bool $asks): void
+    {
+        $before = $this->expiry->asksForNewlyRequired();
+
+        $this->settings->define(KycExpirySettings::NEWLY_REQUIRED, 'kyc', SettingType::Boolean, true, label: 'Ask verified accounts for documents made required');
+        $this->settings->set(KycExpirySettings::NEWLY_REQUIRED, $asks, $actor->id);
+
+        $this->audit->handle(new AuditEntry(
+            action: 'kyc.newly_required_settings_changed',
+            actorId: $actor->id,
+            before: ['asks' => $before],
+            after: ['asks' => $asks],
+            module: 'kyc',
+        ));
+    }
 }

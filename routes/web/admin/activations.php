@@ -15,11 +15,10 @@ Route::get('activations/{account}', [ActivationReviewController::class, 'show'])
 // "reject", and a shared decline endpoint would invite one.
 Route::post('activations/{account}/approve', [ActivationReviewController::class, 'approve'])
     ->name('activations.approve');
-Route::post('activations/{account}/request-resubmission', [ActivationReviewController::class, 'requestResubmission'])
-    ->name('activations.request-resubmission');
-// Part of a submitted application back to the partner (D39).
-Route::post('activations/{account}/request-correction', [ActivationReviewController::class, 'requestCorrection'])
-    ->name('activations.request-correction');
+// Exactly what is wrong, field by field and verification section by section
+// (D117): one send-back, so the partner always has something to fix.
+Route::post('activations/{account}/send-back', [ActivationReviewController::class, 'sendBack'])
+    ->name('activations.send-back');
 // Staff's manual check of the preferred domain (D39); buys nothing.
 Route::put('activations/{account}/domain-check', [ActivationReviewController::class, 'domainCheck'])
     ->name('activations.domain-check');

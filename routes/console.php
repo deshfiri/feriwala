@@ -44,6 +44,7 @@ use App\Domain\Storage\R2StorageSettings;
 use App\Domain\StoreUpdate\Actions\AdvanceStoreRollout;
 use App\Domain\Supplier\Actions\ExpireOverdueFulfilmentCommitments;
 use App\Domain\Supplier\Actions\NotifyExpiringSupplierDocuments;
+use App\Domain\Supplier\Actions\SweepSupplierKycDeadlines;
 use App\Domain\Wallet\Actions\SweepWalletBalances;
 use App\Domain\Wallet\Actions\VerifyLedgerIntegrity;
 use App\Domain\Website\Actions\AnnouncePromotionWindows;
@@ -92,6 +93,17 @@ Schedule::call(fn () => app(SweepKycDeadlines::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Warn and enforce KYC deadlines (§7.4)');
+
+/*
+ * The same for a Vendor asked to verify again (D114): one rule for both.
+ */
+Schedule::call(fn () => app(SweepSupplierKycDeadlines::class)->handle())
+    ->name('supplier-kyc-deadline-sweep')
+    ->dailyAt('02:05')
+    ->timezone(config('app.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Warn and enforce Vendor KYC deadlines (§7.4, D114)');
 
 /*
  * A passport, driving licence or trade licence that has reached its expiry

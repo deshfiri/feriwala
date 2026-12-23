@@ -34,6 +34,15 @@ class SupplierKycSubmissionPolicy
         return $user->can($this->permission(PermissionAction::Review));
     }
 
+    /**
+     * Ask an active Vendor to verify part of their KYC again (D114): whoever
+     * reviews Vendor KYC, as `kyc.verify` lets staff ask a Partner.
+     */
+    public function requestUpdate(User $user): bool
+    {
+        return $user->can($this->permission(PermissionAction::Review));
+    }
+
     protected function permission(PermissionAction $action): string
     {
         return PermissionCatalogue::name(PermissionModule::SupplierKyc, $action);

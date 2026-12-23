@@ -7,6 +7,7 @@ return [
         'current' => 'In progress',
         'blocked' => 'Needs your attention',
         'upcoming' => 'Not started',
+        'position' => 'Step :current of :total',
     ],
 
     // The onboarding order (D39).
@@ -104,6 +105,7 @@ return [
         'address_required' => 'Enter your residential address.',
         'mobile_invalid' => 'Enter a valid mobile number for the selected country.',
         'mobile_unreadable' => 'Your mobile number needs updating before we can save your address. Re-enter it above.',
+        'mobile_locked' => 'Your mobile number is verified, so it cannot be changed here. You can change it in Settings once your account is set up. If it is wrong, contact support.',
         'mobile_taken' => 'This mobile number is already used by another account.',
         'extension_not_offered' => 'Choose one of the extensions offered.',
         'domain_name_invalid' => 'Use only lowercase letters, numbers and hyphens, not starting or ending with a hyphen.',
@@ -141,8 +143,9 @@ return [
         'contact' => 'Contact details',
         'verified' => 'Verified',
         'not_verified' => 'Not verified',
-        'change' => 'Change',
+        'contact_locked' => 'Verified details cannot be changed here. You can change them in Settings once your account is set up. If something is wrong, contact support.',
         'verify' => 'Verify',
+        'identity' => 'As shown on your ID',
     ],
 
     'business' => [
@@ -177,6 +180,7 @@ return [
         'back' => 'Back to personal details',
         'contact' => 'Business contact',
         'contact_hint' => 'A number or email of the business’s own is verified before you continue.',
+        'shop' => 'Your business',
     ],
 
     'review' => [
@@ -187,12 +191,12 @@ return [
         'business' => 'Business',
         'domain' => 'Preferred domain',
         'kyc' => 'Identity verification',
-        'payment' => 'Payment',
         'edit' => 'Edit',
-        'paid' => 'Paid',
         'kyc_submitted' => 'Documents submitted',
         'kyc_approved' => 'Approved',
         'kyc_missing' => 'Not submitted yet',
+        'kyc_note_approved' => 'Your identity documents are checked and approved.',
+        'kyc_note_missing' => 'Send your identity documents before you submit.',
         'personal_mobile' => '(personal)',
         'personal_email' => '(personal)',
         'no_address' => 'Not given',
@@ -221,7 +225,8 @@ return [
         'incomplete_heading' => 'Setting up your account',
         'complete_description' => 'Everything is ready. You can start using Banij.',
         'incomplete_description' => 'A few steps remain before you can start trading.',
-        'current_status' => 'Current status',
+        'next_step' => 'Your next step',
+        'continue' => 'Continue',
         'complete' => 'Complete',
         'already_active' => 'Your account is active. Everything is ready to use.',
         'waiting' => 'Waiting for our review',
@@ -232,13 +237,17 @@ return [
     'checkout' => [
         'title' => 'Checkout',
         'heading' => 'Complete your activation',
+        'description' => 'Check your order, choose how to pay, and you are taken to pay securely.',
+        'order' => 'Your order',
+        'validity' => 'Valid for :days days',
+        'change_package' => 'Change package',
+        'pay_title' => 'Payment method',
         'total_payable' => 'Total payable',
         'pay_with' => 'How would you like to pay?',
         'no_gateway' => 'No payment method is available right now. Please contact support.',
         'pay' => 'Pay :amount',
         'processing' => 'Taking you to pay…',
         'redirect_notice' => 'You will be taken to your bank or wallet to complete this securely.',
-        'choose_different' => 'Choose a different package',
         'address' => [
             'heading' => 'Billing address',
             'description' => 'Online payments are made with your billing address. Add it once: it is kept for every payment after, and you can change it under Settings → Billing address.',
@@ -247,6 +256,23 @@ return [
             'city' => 'City or thana',
             'district' => 'District',
             'postcode' => 'Postcode',
+        ],
+    ],
+
+    // What Banij asked the partner to fix, field by field (D117).
+    'correction' => [
+        'fix_these' => 'Please fix these:',
+        'fix_this' => 'Banij asked you to fix this.',
+        'fix_this_note' => 'Banij asked you to fix this: :note',
+        'fields' => [
+            'legal_name' => 'Legal name',
+            'nationality' => 'Nationality',
+            'country' => 'Country of residence',
+            'business_name' => 'Business name',
+            'business_mobile' => 'Business mobile',
+            'business_email' => 'Business email',
+            'business_address' => 'Business address',
+            'domain' => 'Preferred domain',
         ],
     ],
 ];
