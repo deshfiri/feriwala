@@ -36,6 +36,9 @@ export default function OnboardingSteps({
     return (
         <div
             className="bg-card border-border rounded-xl border p-4 shadow-sm sm:p-5"
+            // The same on every step: kept as it is while the next step
+            // loads, rather than turned to bars and back.
+            data-stays="onboarding-steps"
             data-test="onboarding-steps"
         >
             <div className="space-y-2.5 md:hidden" aria-hidden="true">
