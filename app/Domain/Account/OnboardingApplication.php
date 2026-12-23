@@ -12,6 +12,7 @@ use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Location\Models\BdLocation;
 use App\Models\User;
 use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
@@ -52,6 +53,20 @@ class OnboardingApplication
 
         if ($account->hasSubmittedApplication()) {
             throw OnboardingRefused::because('already_submitted');
+        }
+    }
+
+    /**
+     * Banij staff may correct an application on the partner's behalf at any
+     * point while it is still being set up (D117), submitted or not: the
+     * partner's own lock after submission is about the partner, not Banij.
+     *
+     * @throws OnboardingRefused
+     */
+    public function assertStaffEditable(BusinessAccount $account): void
+    {
+        if (! $account->status->isOnboarding()) {
+            throw OnboardingRefused::because('not_onboarding');
         }
     }
 
@@ -139,7 +154,83 @@ class OnboardingApplication
             'submitted_at' => $account->application_submitted_at?->toIso8601String(),
             'correction' => ($account->correction_sections ?? []) === [] ? null : [
                 'sections' => $account->correction_sections,
+                // The exact fields, each with its note (D117).
+                'fields' => ApplicationFields::describe($account->correction_fields),
                 'feedback' => $account->correction_feedback,
+            ],
+        ];
+    }
+
+    /**
+     * The application as Banij's edit opens it (D117): the values as they are
+     * now and the choices each field offers, the same as the partner's forms.
+     *
+     * @return array<string, mixed>
+     */
+    public function staffForm(BusinessAccount $account): array
+    {
+        $owner = $account->owner;
+        $address = $this->businessAddress($account);
+        $extensions = app(PreferredDomainExtensions::class)->enabled();
+
+        return [
+            'personal' => [
+                'legal_name' => $owner->name ?? '',
+                'country' => $owner->country ?? $this->countries->default(),
+                'nationality' => $owner->nationality ?? '',
+            ],
+            'business' => [
+                'name' => $account->name,
+                'address' => $address === null ? null : $this->addressForm($address),
+            ],
+            'domain' => [
+                'name' => $account->preferred_domain_name ?? '',
+                'extension' => $account->preferred_domain_extension ?? ($extensions[0] ?? '.com'),
+            ],
+            'countries' => $this->countries->options(),
+            'nationalities' => $this->nationalities(),
+            'extensions' => $extensions,
+        ];
+    }
+
+    /**
+     * Nationalities to choose from, as the partner's form and Banij's edit
+     * offer them: the dialling-code list without its codes.
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    public function nationalities(): array
+    {
+        return array_values(array_map(
+            fn (array $option) => ['value' => $option['value'], 'label' => preg_replace('/ \(\+\d+\)$/', '', $option['label']) ?? $option['label']],
+            app(InternationalMobile::class)->options(),
+        ));
+    }
+
+    /**
+     * An address as the area picker reads it back, for the partner's form and
+     * Banij's edit alike.
+     *
+     * @return array<string, mixed>
+     */
+    public function addressForm(SharedAddress $address): array
+    {
+        $option = fn (?BdLocation $location) => $location === null ? null : [
+            'id' => $location->id,
+            'source_id' => $location->source_id,
+            'name_en' => $location->name_en,
+            'name_bn' => $location->name_bn,
+        ];
+
+        return [
+            'detailed_address' => $address->detailed_address,
+            'postcode' => $address->postcode,
+            'location' => [
+                'division' => $option($address->division),
+                'district' => $option($address->district),
+                'upazila' => $option($address->upazila),
+                'union' => $option($address->union),
+                'area' => $address->area?->toOption(),
             ],
         ];
     }
