@@ -1,7 +1,8 @@
 import { useId, type ReactNode } from 'react';
+import CorrectionLine from '@/components/forms/correction-line';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 import { useErrorToast } from '@/hooks/use-error-toast';
+import { cn } from '@/lib/utils';
 
 type FieldRenderProps = {
     id: string;
@@ -30,6 +31,7 @@ export default function FormField({
     error,
     required = false,
     hint,
+    correction,
     className,
 }: {
     label: string;
@@ -40,16 +42,25 @@ export default function FormField({
     required?: boolean;
     /** Secondary note shown after the control, e.g. a format reminder. */
     hint?: string;
+    /**
+     * Banij asked for this field to be fixed (D117): its note, or an empty
+     * string when there is none. Left out when nothing was asked.
+     */
+    correction?: string;
     className?: string;
 }) {
     const id = useId();
+    const correctionId =
+        correction !== undefined ? `${id}-correction` : undefined;
     useErrorToast(error);
     const descriptionId = description ? `${id}-description` : undefined;
     const errorId = error ? `${id}-error` : undefined;
     const hintId = hint ? `${id}-hint` : undefined;
 
     const describedBy =
-        [errorId, descriptionId, hintId].filter(Boolean).join(' ') || undefined;
+        [errorId, correctionId, descriptionId, hintId]
+            .filter(Boolean)
+            .join(' ') || undefined;
 
     return (
         <div className={cn('grid content-start gap-2', className)}>
@@ -83,6 +94,8 @@ export default function FormField({
                 'aria-invalid': error ? true : undefined,
                 'aria-required': required || undefined,
             })}
+
+            <CorrectionLine id={correctionId} note={correction} />
 
             {hint && !error && (
                 <p id={hintId} className="text-muted-foreground text-xs">
