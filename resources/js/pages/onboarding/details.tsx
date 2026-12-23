@@ -334,6 +334,7 @@ function ChangeMobileDialog({
                 <div className="space-y-4">
                     <MobileField
                         label={t('onboarding.contact.new_mobile')}
+                        help=""
                         countries={dialling_codes}
                         country={http.data.mobile_country}
                         number={http.data.mobile_number}
