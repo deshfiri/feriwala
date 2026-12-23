@@ -2,6 +2,7 @@ import type { Auth } from '@/types/auth';
 import type { AccountContext } from '@/types/account';
 import type { Branding } from '@/types/branding';
 import type { HeaderNotification } from '@/types/notification';
+import type { OnboardingOutline } from '@/types/onboarding';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -17,6 +18,11 @@ declare module '@inertiajs/core' {
             branding: Branding;
             auth: Auth;
             sidebarOpen: boolean;
+            /**
+             * The stepper and the next thing to do, on each page of setting
+             * up an account; null elsewhere and once the account is active.
+             */
+            onboarding?: OnboardingOutline | null;
             /**
              * The one business account this person works in, or null for
              * platform staff who have none. Never a list: there is nothing to

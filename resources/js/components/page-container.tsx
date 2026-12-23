@@ -26,7 +26,8 @@ export default function PageContainer({
     children: ReactNode;
     /**
      * `full` for tables and dashboards, `narrow` for forms and detail panels,
-     * `form` for a long form with a panel beside it (KYC verification).
+     * `form` for every onboarding step, registration to KYC: one column the
+     * same width on each step, never stretched across a large screen.
      */
     width?: 'full' | 'narrow' | 'form';
     className?: string;
@@ -40,7 +41,7 @@ export default function PageContainer({
                 width === 'narrow'
                     ? 'max-w-4xl'
                     : width === 'form'
-                      ? 'max-w-5xl'
+                      ? 'max-w-3xl'
                       : 'max-w-[96rem]',
                 className,
             )}

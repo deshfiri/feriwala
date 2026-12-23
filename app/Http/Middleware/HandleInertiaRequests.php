@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Data\AccountContext;
+use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\StaffAllowance;
 use App\Domain\Notification\Events\NotificationsChanged;
 use App\Domain\Notification\Queries\RecentNotifications;
@@ -28,6 +29,23 @@ use Inertia\Support\SessionKey;
 
 class HandleInertiaRequests extends Middleware
 {
+    /**
+     * The pages of setting up an account, each opening with the stepper.
+     *
+     * @var list<string>
+     */
+    protected const ONBOARDING_PAGES = [
+        'onboarding.status',
+        'verification.mobile',
+        'packages.index',
+        'checkout.show',
+        'kyc.create',
+        'kyc.history',
+        'onboarding.details.edit',
+        'onboarding.business.edit',
+        'onboarding.review.show',
+    ];
+
     public function __construct(
         protected StaffAllowance $allowance,
         protected RecentNotifications $notifications,
@@ -345,6 +363,21 @@ class HandleInertiaRequests extends Middleware
                 return WebsiteShortcutController::switcherFor((int) $user->businessAccount->id);
             },
             // Whether the switcher offers adding a website: only with room in the package.
+            /*
+             * The stepper and the next thing to do, on each page of setting up
+             * an account: every step opens with the progress bar at its top
+             * (Project Owner, 2026-12-23). Null everywhere else, and once the
+             * account is activated.
+             */
+            'onboarding' => function () use ($user, $request): ?array {
+                $account = $user?->businessAccount;
+
+                if ($account === null || ! $account->status->isOnboarding() || ! $request->routeIs(self::ONBOARDING_PAGES)) {
+                    return null;
+                }
+
+                return app(OnboardingProgress::class)->outline($account);
+            },
             'website_can_add' => fn (): bool => $user !== null && $request->routeIs('websites.*') && $user->businessAccount !== null
                 && WebsiteShortcutController::canAdd($user->businessAccount),
             'locale' => [
