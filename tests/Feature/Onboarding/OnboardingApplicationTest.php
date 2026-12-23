@@ -130,6 +130,25 @@ describe('the order', function () {
                 ->where('progress.current_step', 'details')
                 ->where('progress.action.url', route('onboarding.details.edit', absolute: false)));
     });
+
+    it('opens every step with the stepper, and drops it once the account is active', function () {
+        $account = onboardingApplicant();
+
+        foreach (['onboarding.status', 'onboarding.details.edit', 'kyc.create', 'kyc.history'] as $page) {
+            $this->actingAs($account->owner)
+                ->get(route($page))
+                ->assertInertia(fn (Assert $inertia) => $inertia
+                    ->has('onboarding.steps', 9)
+                    ->where('onboarding.steps.5.state', 'current')
+                    ->where('onboarding.action.url', route('onboarding.details.edit', absolute: false)));
+        }
+
+        $account->forceFill(['status' => AccountStatus::Active])->saveQuietly();
+
+        $this->actingAs($account->owner->fresh())
+            ->get(route('kyc.history'))
+            ->assertInertia(fn (Assert $inertia) => $inertia->where('onboarding', null));
+    });
 });
 
 describe('personal details', function () {

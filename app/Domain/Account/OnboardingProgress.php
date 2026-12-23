@@ -54,6 +54,24 @@ class OnboardingProgress
     }
 
     /**
+     * The stepper and the one thing to do next, for the top of every
+     * onboarding page (Project Owner, 2026-12-23: "the progress bar will be
+     * in the top, and everything will be bottom of that").
+     *
+     * @return array{steps: array<int, array<string, mixed>>, action: array{label: string, url: string}|null}
+     */
+    public function outline(BusinessAccount $account): array
+    {
+        $facts = $this->state->facts($account);
+        $current = $facts->currentStep();
+
+        return [
+            'steps' => $this->steps($account, $facts, $current),
+            'action' => $this->requiredAction($account, $facts, $current),
+        ];
+    }
+
+    /**
      * Each step with its state.
      *
      * @return array<int, array<string, mixed>>
