@@ -21,9 +21,9 @@ import { useTranslation } from '@/hooks/use-translation';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
 /**
- * One thing that can be asked for again (Project Owner, 2026-12-17): identity
- * as one (whichever document they choose, with the selfie), and each business
- * document on its own (trade licence, proof of address, TIN, BIN).
+ * One thing that can be asked for again: a section of the set (Project Owner,
+ * 2026-12-23). Identity is one (whichever document they choose, with the
+ * selfie), Business is one, Address is one.
  */
 export type VerificationItem = {
     key: string;
@@ -58,6 +58,8 @@ type Props = {
     batches: RequestBatch[];
     /** May choose a batch other than the default (its own permission). */
     canChooseBatch?: boolean;
+    /** Where it is sent: a Vendor's request (D114); a Partner's by default. */
+    form?: object;
 };
 
 /**
@@ -68,10 +70,10 @@ type Props = {
  * instructions travel with the notification, and a request that says only
  * "update your verification" comes back with the same documents attached.
  *
- * Every applicable document starts selected, which is the common case — this is
- * a periodic re-verification more often than a single expired licence. Clearing
- * the lot is refused rather than read as "everything", because a request for
- * nothing is not something an administrator means.
+ * What to ask for comes first, nothing ticked, and the message to the account
+ * is written from what is ticked until staff type their own (Project Owner,
+ * 2026-12-23: "make it convenient"). Sending with nothing ticked is not
+ * possible: a request for nothing is not something an administrator means.
  *
  * Consequences (§7.4) start at "notify only" and stay there unless somebody
  * chooses otherwise. The default has to be the harmless one: a business that
@@ -86,9 +88,14 @@ export default function RequestKycUpdateDialog({
     consequenceOptions,
     batches,
     canChooseBatch = false,
+    form,
 }: Props) {
     const { t } = useTranslation();
     const [selected, setSelected] = useState<string[]>([]);
+    // The message to the account, written from what is ticked until staff
+    // type their own.
+    const [message, setMessage] = useState('');
+    const [typed, setTyped] = useState(false);
     const [consequences, setConsequences] = useState<string[]>([]);
     // Empty means "no choice": the default batch.
     const [batch, setBatch] = useState('');
@@ -104,15 +111,35 @@ export default function RequestKycUpdateDialog({
         if (open) {
             setConsequences([]);
             setBatch('');
+            setMessage('');
+            setTyped(false);
         }
     }, [open]);
 
+    // Nothing ticked to start: staff pick the section they mean.
     useEffect(() => {
         if (open) {
-            setSelected(items.map((item) => item.key));
+            setSelected([]);
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, current?.id]);
+
+    const choose = (next: string[]) => {
+        setSelected(next);
+
+        if (!typed) {
+            const names = items
+                .filter((item) => next.includes(item.key))
+                .map((item) => item.name);
+
+            setMessage(
+                names.length === 0
+                    ? ''
+                    : t('account.kyc_update.instructions_prefill', {
+                          items: names.join(', '),
+                      }),
+            );
+        }
+    };
 
     /*
      * "Notify only" is the absence of the others, not a peer of them. Ticking
@@ -136,10 +163,10 @@ export default function RequestKycUpdateDialog({
         });
 
     const toggle = (key: string) =>
-        setSelected((now) =>
-            now.includes(key)
-                ? now.filter((one) => one !== key)
-                : [...now, key],
+        choose(
+            selected.includes(key)
+                ? selected.filter((one) => one !== key)
+                : [...selected, key],
         );
     const allSelected = items.length > 0 && selected.length === items.length;
 
@@ -154,107 +181,14 @@ export default function RequestKycUpdateDialog({
                 </DialogHeader>
 
                 <Form
-                    {...KycUpdateRequestController.form(accountId)}
+                    {...(form ?? KycUpdateRequestController.form(accountId))}
                     onSuccess={() => onOpenChange(false)}
                     className="space-y-5"
                 >
                     {({ processing, errors }) => (
                         <>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="reason">
-                                    {t('account.kyc_update.reason')}
-                                </Label>
-                                <ReasonTextarea
-                                    context="kyc_update_request"
-                                    id="reason"
-                                    name="reason"
-                                    rows={2}
-                                    required
-                                    maxLength={1000}
-                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
-                                />
-                                <p className="text-muted-foreground text-xs">
-                                    {t('account.kyc_update.reason_help')}
-                                </p>
-                                <InputError message={errors.reason} />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="instructions">
-                                    {t('account.kyc_update.instructions')}
-                                </Label>
-                                <textarea
-                                    id="instructions"
-                                    name="instructions"
-                                    rows={3}
-                                    required
-                                    maxLength={1000}
-                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
-                                />
-                                <p className="text-muted-foreground text-xs">
-                                    {t('account.kyc_update.instructions_help')}
-                                </p>
-                                <InputError message={errors.instructions} />
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="deadline">
-                                    {t('account.kyc_update.deadline')}
-                                </Label>
-                                <DateField
-                                    id="deadline"
-                                    name="deadline"
-                                    min={new Date(Date.now() + 86400000)
-                                        .toISOString()
-                                        .slice(0, 10)}
-                                />
-                                <p className="text-muted-foreground text-xs">
-                                    {t('account.kyc_update.deadline_help')}
-                                </p>
-                                <InputError message={errors.deadline} />
-                            </div>
-
-                            {canChooseBatch && batches.length > 1 && (
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="batch">
-                                        {t('kyc.assign.label')}
-                                    </Label>
-                                    <NativeSelect
-                                        id="batch"
-                                        name="batch"
-                                        value={batch}
-                                        onChange={(event) =>
-                                            setBatch(event.target.value)
-                                        }
-                                    >
-                                        <option value="">
-                                            {batches.some(
-                                                (one) => one.is_default,
-                                            )
-                                                ? t('kyc.assign.use_default')
-                                                : t('kyc.assign.use_earlier')}
-                                        </option>
-                                        {batches.map((option) => (
-                                            <option
-                                                key={option.id}
-                                                value={option.id}
-                                            >
-                                                {option.name}
-                                                {option.is_default
-                                                    ? ` (${t('kyc.builder.default_badge')})`
-                                                    : ''}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
-                                    <p className="text-muted-foreground text-xs">
-                                        {t('kyc.assign.partner_help')}
-                                    </p>
-                                    <InputError message={errors.batch} />
-                                </div>
-                            )}
-
-                            {/* What to ask for again: identity as one, each
-                                business document on its own. */}
+                            {/* What to ask for again, first: each section of
+                                the set as one (Project Owner, 2026-12-23). */}
                             <fieldset className="space-y-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                     <legend className="text-sm font-medium">
@@ -266,7 +200,7 @@ export default function RequestKycUpdateDialog({
                                             variant="ghost"
                                             size="sm"
                                             onClick={() =>
-                                                setSelected(
+                                                choose(
                                                     allSelected
                                                         ? []
                                                         : items.map(
@@ -333,24 +267,101 @@ export default function RequestKycUpdateDialog({
                                                 value={key}
                                             />
                                         ))}
-                                        <p className="text-muted-foreground text-xs">
-                                            {t(
-                                                'account.kyc_update.verifications_help',
-                                            )}
-                                        </p>
                                         <InputError message={errors.items} />
                                     </>
                                 )}
                             </fieldset>
 
+                            <div className="space-y-1.5">
+                                <Label htmlFor="instructions">
+                                    {t('account.kyc_update.instructions')}
+                                </Label>
+                                <textarea
+                                    id="instructions"
+                                    name="instructions"
+                                    value={message}
+                                    onChange={(event) => {
+                                        setMessage(event.target.value);
+                                        setTyped(true);
+                                    }}
+                                    rows={3}
+                                    required
+                                    maxLength={1000}
+                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                />
+                                <InputError message={errors.instructions} />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="reason">
+                                    {t('account.kyc_update.reason')}
+                                </Label>
+                                <ReasonTextarea
+                                    context="kyc_update_request"
+                                    id="reason"
+                                    name="reason"
+                                    rows={2}
+                                    required
+                                    maxLength={1000}
+                                    className="border-input bg-background focus-visible:ring-ring w-full rounded-md border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-hidden"
+                                />
+                                <InputError message={errors.reason} />
+                            </div>
+
+                            <div className="space-y-1.5">
+                                <Label htmlFor="deadline">
+                                    {t('account.kyc_update.deadline')}
+                                </Label>
+                                <DateField
+                                    id="deadline"
+                                    name="deadline"
+                                    min={new Date(Date.now() + 86400000)
+                                        .toISOString()
+                                        .slice(0, 10)}
+                                />
+                                <InputError message={errors.deadline} />
+                            </div>
+
+                            {canChooseBatch && batches.length > 1 && (
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="batch">
+                                        {t('kyc.assign.label')}
+                                    </Label>
+                                    <NativeSelect
+                                        id="batch"
+                                        name="batch"
+                                        value={batch}
+                                        onChange={(event) =>
+                                            setBatch(event.target.value)
+                                        }
+                                    >
+                                        <option value="">
+                                            {batches.some(
+                                                (one) => one.is_default,
+                                            )
+                                                ? t('kyc.assign.use_default')
+                                                : t('kyc.assign.use_earlier')}
+                                        </option>
+                                        {batches.map((option) => (
+                                            <option
+                                                key={option.id}
+                                                value={option.id}
+                                            >
+                                                {option.name}
+                                                {option.is_default
+                                                    ? ` (${t('kyc.builder.default_badge')})`
+                                                    : ''}
+                                            </option>
+                                        ))}
+                                    </NativeSelect>
+                                    <InputError message={errors.batch} />
+                                </div>
+                            )}
+
                             <fieldset className="space-y-2">
                                 <legend className="text-sm font-medium">
                                     {t('account.kyc_update.consequences')}
                                 </legend>
-
-                                <p className="text-muted-foreground text-xs">
-                                    {t('account.kyc_update.consequences_help')}
-                                </p>
 
                                 <ChoiceList
                                     kind="checkbox"

@@ -54,10 +54,16 @@ export default function SupplierKyc({
     history,
     requirements,
     batch = null,
+    verify_again = null,
 }: {
     /** Set for a round on a batch version (D30); null keeps the flat form. */
     batch?: KycBatch | null;
     supplier_status: string;
+    /** Banij asked this active Vendor to verify part of it again (D114). */
+    verify_again?: {
+        instructions: string | null;
+        deadline_at?: string | null;
+    } | null;
     round: Round;
     history: {
         id: string;
@@ -113,6 +119,32 @@ export default function SupplierKyc({
                         )
                     }
                 />
+
+                {/* Asked again by Banij: what for, before the form. */}
+                {verify_again && round.is_editable && (
+                    <Notice
+                        tone="info"
+                        title={t('kyc.submission.verify_again_title')}
+                        data-test="supplier-kyc-verify-again"
+                    >
+                        {verify_again.instructions && (
+                            <p className="whitespace-pre-line">
+                                {verify_again.instructions}
+                            </p>
+                        )}
+                        {verify_again.deadline_at && (
+                            <p className="mt-1.5 font-medium">
+                                {t('kyc.submission.verify_again_due', {
+                                    date: new Date(
+                                        verify_again.deadline_at,
+                                    ).toLocaleDateString(locale, {
+                                        dateStyle: 'medium',
+                                    }),
+                                })}
+                            </p>
+                        )}
+                    </Notice>
+                )}
 
                 {round.decision_note && (
                     <Notice

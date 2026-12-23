@@ -34,6 +34,7 @@ Route::delete('verification-requirements/{batch}', [KycBatchTemplateController::
 // Before "kyc/{submission}", which would take "settings" for a submission.
 Route::get('kyc/settings', [KycSettingsController::class, 'index'])->name('kyc.settings.index');
 Route::put('kyc/settings', [KycSettingsController::class, 'update'])->name('kyc.settings.update');
+Route::put('kyc/settings/newly-required', [KycSettingsController::class, 'updateNewlyRequired'])->name('kyc.settings.newly-required');
 Route::get('kyc', [KycReviewController::class, 'index'])->name('kyc.index');
 Route::get('kyc/{submission}', [KycReviewController::class, 'show'])->name('kyc.show');
 Route::post('kyc/{submission}/decide', [KycReviewController::class, 'decide'])->name('kyc.decide');

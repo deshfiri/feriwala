@@ -362,10 +362,7 @@ export default function AdminKycShow({
 
                     <aside className="space-y-4 sm:space-y-6 lg:sticky lg:top-[calc(var(--header-height)+1.5rem)] lg:self-start">
                         {!mobile && applicantCard}
-                        <SectionCard
-                            title={t('kyc.decision.title')}
-                            description={t('kyc.decision.description')}
-                        >
+                        <SectionCard title={t('kyc.decision.title')}>
                             {!submission.can_review ? (
                                 <p className="text-muted-foreground text-sm">
                                     {t('kyc.decision.not_permitted')}
@@ -391,7 +388,8 @@ export default function AdminKycShow({
                                                 rather than implied by which
                                                 button was pressed. */}
                                             <fieldset className="grid gap-1.5">
-                                                <legend className="mb-1.5 text-sm font-medium">
+                                                {/* The card's own title says it. */}
+                                                <legend className="sr-only">
                                                     {t('kyc.decision.title')}
                                                 </legend>
 

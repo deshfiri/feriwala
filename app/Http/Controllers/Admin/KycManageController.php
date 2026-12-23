@@ -25,6 +25,7 @@ use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycRequirement;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
@@ -243,11 +244,21 @@ class KycManageController extends Controller
                 'status_label' => $round->status->label(),
                 'status_tone' => $this->supplierTone($round->status),
                 'is_editable' => $round->status->isEditable(),
-                'deadline_at' => null,
+                'deadline_at' => $round->deadline_at?->toIso8601String(),
                 // Once the vendor has sent anything, it is reviewed on its own page.
                 'review_url' => $round->status === SupplierKycStatus::Draft ? null : route('admin.suppliers.kyc.review', $supplier->public_id),
             ],
             'feedback' => $round->decision_note,
+            // Approved and active, and allowed to: asking them to verify again,
+            // as a Partner is asked (D114).
+            'verify_again' => $round->status === SupplierKycStatus::Approved
+                && $supplier->status === SupplierStatus::Approved
+                && Gate::allows('requestUpdate', SupplierKycSubmission::class)
+                ? [
+                    'form_url' => route('admin.suppliers.kyc-update', $supplier->public_id),
+                    ...app(KycUpdateRequestOptions::class)->forSupplier($supplier, $this->actor($request)),
+                ]
+                : null,
             'batch' => $this->presenter->present(new SupplierKycRound($round, $this->supplierStore)),
             'requirements' => $round->kyc_batch_version_id !== null ? [] : $round->requirements()->get()
                 ->sortBy(fn (SupplierKycRequirement $requirement) => [$requirement->batch_sort_order, $requirement->sort_order, $requirement->id])
