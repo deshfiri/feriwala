@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Learning;
 
 use App\Domain\Learning\Data\LearningVideoInput;
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Models\LearningCategory;
@@ -48,6 +49,8 @@ class SaveLearningVideoRequest extends FormRequest
             'is_featured' => ['boolean'],
             'show_on_dashboard' => ['boolean'],
             'notify_partners' => ['boolean'],
+            // Who it is for (D112): partners, vendors, or both.
+            'audience' => ['required', Rule::in(LearningAudience::values())],
             'status' => ['required', Rule::in(LearningVideoStatus::values())],
         ];
     }
@@ -78,6 +81,7 @@ class SaveLearningVideoRequest extends FormRequest
             showOnDashboard: $this->boolean('show_on_dashboard'),
             notifyPartners: $this->boolean('notify_partners'),
             status: LearningVideoStatus::from((string) $this->validated('status')),
+            audience: LearningAudience::from((string) $this->validated('audience')),
         );
     }
 

@@ -44,8 +44,8 @@ export type LearningVideoDetail = LearningVideoCard & {
         /** A private R2 file: its signed link may run out, and is asked for again. */
         private: boolean;
     };
-    previous: { id: string; title: string } | null;
-    next: { id: string; title: string } | null;
+    previous: { id: string; title: string; url: string } | null;
+    next: { id: string; title: string; url: string } | null;
     related: LearningVideoCard[];
 };
 

@@ -3,6 +3,7 @@
 namespace App\Domain\Learning\Models;
 
 use App\Concerns\HasPublicId;
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Storage\ManagedStorage;
@@ -35,7 +36,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $published_at
  * @property bool $is_featured
  * @property bool $show_on_dashboard
- * @property bool $notify_partners
+ * @property bool $notify_partners whether those it is for are told when it goes live (partners, vendors or both: D112)
+ * @property LearningAudience $audience who it is for (D112)
  * @property CarbonImmutable|null $notified_at
  * @property LearningVideoStatus $status
  * @property int $views_count
@@ -61,6 +63,7 @@ class LearningVideo extends Model
     {
         return [
             'source' => LearningVideoSource::class,
+            'audience' => LearningAudience::class,
             'status' => LearningVideoStatus::class,
             'keywords' => 'array',
             'priority' => 'integer',
@@ -118,6 +121,17 @@ class LearningVideo extends Model
     public function scopeVisible(Builder $query): Builder
     {
         return self::constrainVisible($query);
+    }
+
+    /**
+     * Only what this side (partners or vendors) is meant to see (D112).
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeFor(Builder $query, LearningAudience $side): Builder
+    {
+        return $query->whereIn('audience', LearningAudience::seenBy($side));
     }
 
     /**
