@@ -145,9 +145,10 @@ it('shows every section and every item to a Super Admin', function () {
             ->component('admin/settings/index')
             ->has('sections', 4)
             ->has('sections.0.items', 6)
-            // KYC settings (D111) joins the platform policy items.
-            ->has('sections.1.items', 9)
+            // KYC settings (D111) and Wholesale order settings (D116) join the platform policy items.
+            ->has('sections.1.items', 10)
             ->where('sections.1.items.1.key', 'storefront_policies')
+            ->where('sections.1.items.2.key', 'wholesale_order_settings')
             ->has('sections.2.items', 3)
             ->where('sections.3.key', 'integrations')
             ->has('sections.3.items', 4)
