@@ -210,6 +210,36 @@ describe('the account page', function () {
             );
     });
 
+    it('counts a payment Banij recorded by hand as met, and says how it was settled', function () {
+        // The package was assigned by hand and the partner had paid Banij
+        // outside the platform (D109): no online payment exists.
+        $account = testAccountReadyForActivation();
+        Payment::query()->where('business_account_id', $account->id)->delete();
+        $account->forceFill([
+            'activation_payment_waived_at' => now(),
+            'activation_payment_waived_by' => $this->approver->id,
+            'activation_payment_waiver_reason' => 'Paid outside the platform: bKash to the office',
+        ])->save();
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('conditions.2.key', 'payment')
+                ->where('conditions.2.met', true)
+                ->where('conditions.2.detail', 'Paid to Banij outside the platform, recorded by '.$this->approver->name)
+                ->where('account.is_ready', true),
+            );
+
+        // Waived outright reads as a waiver.
+        $account->forceFill(['activation_payment_waiver_reason' => 'Launch offer'])->save();
+
+        $this->actingAs($this->approver)
+            ->get(route('admin.activations.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('conditions.2.met', true)
+                ->where('conditions.2.detail', 'Waived by Banij, recorded by '.$this->approver->name));
+    });
+
     it('names every unmet condition, not just the first', function () {
         // Nothing done: unverified, no KYC, no payment, no submitted
         // application (D39). All four must be reported so an administrator
