@@ -3567,3 +3567,13 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 ### Not changed
 
 The nine steps and their order, the 22 statuses, activation only by a person (D39), the idempotent checkout, the KYC review, and the identity documents and details Banij enters on a partner's behalf.
+
+## D113 — Onboarding asks less, checks the domain for real, and proves every contact (2026-12-23) — **amends D39**
+
+**Instructed by the Project Owner on 2026-12-23:** a verified mobile shows as verified and is changed with a code; date of birth and residential address are not asked in personal details because KYC asks them; "make the domain search real, it checks available or not"; a business mobile or email "must be verified with a code or a link"; and every page from registration to setup the same width, in Banij's look.
+
+- **Personal details** asks the legal name, country of residence and nationality. The email and mobile are shown with whether each is verified. The mobile is changed in a dialog: a code goes to the new number, and the account takes it, verified, only when the code comes back. Until then the old number stays.
+- **Date of birth and residential address** are no longer asked there. KYC asks for them. An application that already has them keeps them, and the review screens show them only where given. The mobile app may still send them, and they are saved.
+- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered. Nothing is reserved or bought until the application is approved (D9).
+- **A business mobile or email of its own is proved first:** the mobile by a code, the email by a link that works for an hour without signing in. Business setup does not save, or count as done, with one that is not proved. The owner's own mobile and email need nothing more.
+- **One width for every setup page** (Banij's form width), and the registration card matches it.

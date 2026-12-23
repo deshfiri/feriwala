@@ -1,48 +1,43 @@
-import { Head, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Head, router, useForm, useHttp } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
-import AreaPicker, {
-    type AddressPlace,
-} from '@/components/address-book/area-picker';
 import CountryPicker from '@/components/forms/country-picker';
-import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
+import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
 import PageContainer from '@/components/page-container';
+import PhoneText from '@/components/phone-text';
 import SectionCard from '@/components/section-card';
+import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { areas, districts } from '@/routes/locations';
 
 type Option = { value: string; label: string };
-
-type BdAddress = {
-    detailed_address: string;
-    postcode: string | null;
-    location: AddressPlace;
-};
 
 type Props = {
     details: {
         legal_name: string;
         email: string;
+        email_verified: boolean;
+        mobile: string | null;
         mobile_country: string;
         mobile_number: string;
         mobile_verified: boolean;
         country: string;
         nationality: string | null;
-        date_of_birth: string | null;
-        bd_address: BdAddress | null;
-        foreign_address: {
-            line_1: string;
-            line_2: string | null;
-            city: string;
-            postcode: string | null;
-        } | null;
     };
     countries: Option[];
     nationalities: Option[];
@@ -50,16 +45,13 @@ type Props = {
     correction: { feedback: string | null } | null;
 };
 
-const districtsUrl = districts.url();
-// Stable on purpose: the picker refetches whenever this changes.
-const areasUrl = (district: string) => areas.url({ query: { district } });
-
 /**
- * Onboarding step 5 (D39): who the owner is, as on their ID, and where they live.
+ * Onboarding step 5 (D39, D113): who the owner is, as on their ID.
  *
- * Name, mobile, email and country come filled in from registration. A changed
- * mobile is verified again before anything else. A Bangladeshi residence is
- * picked from the district and area list; anywhere else is typed.
+ * Name, country and nationality are typed here. The email and mobile were
+ * proved at registration and are shown as they are, each with whether it is
+ * verified; the mobile is changed in place, with a code to the new number.
+ * Date of birth and address are asked in KYC.
  */
 export default function OnboardingDetails({
     details,
@@ -69,39 +61,12 @@ export default function OnboardingDetails({
     correction,
 }: Props) {
     const { t } = useTranslation();
+    const [changing, setChanging] = useState(false);
     const form = useForm({
         legal_name: details.legal_name,
-        mobile_country: details.mobile_country,
-        mobile_number: details.mobile_number,
         country: details.country,
         nationality: details.nationality ?? details.country,
-        date_of_birth: details.date_of_birth ?? '',
-        area_id: details.bd_address?.location.area?.id ?? '',
-        detailed_address: details.bd_address?.detailed_address ?? '',
-        postcode:
-            details.bd_address?.postcode ??
-            details.foreign_address?.postcode ??
-            '',
-        line_1: details.foreign_address?.line_1 ?? '',
-        line_2: details.foreign_address?.line_2 ?? '',
-        city: details.foreign_address?.city ?? '',
     });
-    const errors = form.errors as Record<string, string>;
-    const inBangladesh = form.data.country === 'BD';
-
-    // Chooses the calling code too, unless a number is already given.
-    const chooseCountry = (country: string) =>
-        form.setData({
-            ...form.data,
-            country,
-            mobile_country:
-                form.data.mobile_number === '' &&
-                dialling_codes.some((code) => code.value === country)
-                    ? country
-                    : form.data.mobile_country,
-        });
-
-    const setPlace = (area: string) => form.setData('area_id', area);
 
     const save = (event: FormEvent) => {
         event.preventDefault();
@@ -110,91 +75,62 @@ export default function OnboardingDetails({
         });
     };
 
-    const text = (
-        name:
-            | 'legal_name'
-            | 'detailed_address'
-            | 'postcode'
-            | 'line_1'
-            | 'line_2'
-            | 'city',
-        label: string,
-        required = true,
-    ) => (
-        <FormField label={label} error={errors[name]} required={required}>
-            {(props) => (
-                <Input
-                    {...props}
-                    name={name}
-                    value={form.data[name]}
-                    onChange={(event) => form.setData(name, event.target.value)}
-                />
+    const verifiedPill = (verified: boolean) => (
+        <StatusPill
+            tone={verified ? 'success' : 'warning'}
+            label={t(
+                verified
+                    ? 'onboarding.details.verified'
+                    : 'onboarding.details.not_verified',
             )}
-        </FormField>
+        />
     );
 
     return (
         <>
             <Head title={t('onboarding.details.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <form onSubmit={save} className="space-y-6">
+                    {correction && (
+                        <Notice
+                            tone="warning"
+                            title={t('onboarding.review.correction')}
+                        >
+                            {correction.feedback}
+                        </Notice>
+                    )}
+
                     <SectionCard
                         title={t('onboarding.details.heading')}
                         description={t('onboarding.details.description')}
                     >
                         <div className="space-y-4">
-                            {correction && (
-                                <Notice
-                                    tone="warning"
-                                    title={t('onboarding.review.correction')}
-                                >
-                                    {correction.feedback}
-                                </Notice>
-                            )}
-
-                            {text(
-                                'legal_name',
-                                t('onboarding.details.legal_name'),
-                            )}
-
                             <FormField
-                                label={t('onboarding.details.email')}
-                                description={t('onboarding.details.email_help')}
+                                label={t('onboarding.details.legal_name')}
+                                error={form.errors.legal_name}
+                                required
                             >
                                 {(props) => (
                                     <Input
                                         {...props}
-                                        value={details.email}
-                                        readOnly
-                                        disabled
+                                        name="legal_name"
+                                        autoComplete="name"
+                                        value={form.data.legal_name}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'legal_name',
+                                                event.target.value,
+                                            )
+                                        }
                                     />
                                 )}
                             </FormField>
 
-                            <MobileField
-                                label={t('onboarding.mobile.number')}
-                                help={t('onboarding.details.mobile_help')}
-                                countries={dialling_codes}
-                                country={form.data.mobile_country}
-                                number={form.data.mobile_number}
-                                onCountryChange={(value) =>
-                                    form.setData('mobile_country', value)
-                                }
-                                onNumberChange={(value) =>
-                                    form.setData('mobile_number', value)
-                                }
-                                error={
-                                    errors.mobile_number ??
-                                    errors.mobile_country ??
-                                    errors.mobile
-                                }
-                            />
-
                             <div className="grid gap-4 sm:grid-cols-2">
                                 <FormField
                                     label={t('onboarding.details.country')}
-                                    error={errors.country}
+                                    error={form.errors.country}
                                     required
                                 >
                                     {(props) => (
@@ -206,14 +142,16 @@ export default function OnboardingDetails({
                                             )}
                                             value={form.data.country}
                                             options={countries}
-                                            onChange={chooseCountry}
+                                            onChange={(value) =>
+                                                form.setData('country', value)
+                                            }
                                         />
                                     )}
                                 </FormField>
 
                                 <FormField
                                     label={t('onboarding.details.nationality')}
-                                    error={errors.nationality}
+                                    error={form.errors.nationality}
                                     required
                                 >
                                     {(props) => (
@@ -235,85 +173,43 @@ export default function OnboardingDetails({
                                     )}
                                 </FormField>
                             </div>
-
-                            <FormField
-                                label={t('onboarding.details.date_of_birth')}
-                                error={errors.date_of_birth}
-                                required
-                            >
-                                {(props) => (
-                                    <DateField
-                                        {...props}
-                                        name="date_of_birth"
-                                        value={form.data.date_of_birth}
-                                        onChange={(value) =>
-                                            form.setData('date_of_birth', value)
-                                        }
-                                    />
-                                )}
-                            </FormField>
                         </div>
                     </SectionCard>
 
-                    <SectionCard title={t('onboarding.details.address')}>
-                        <div className="space-y-4">
-                            {inBangladesh ? (
-                                <>
-                                    <AreaPicker
-                                        initial={details.bd_address?.location}
-                                        districtsUrl={districtsUrl}
-                                        areasUrl={areasUrl}
-                                        onChange={setPlace}
-                                        error={errors.area_id}
-                                        postcode={details.bd_address?.postcode}
-                                        onPostcodeChange={(postcode) =>
-                                            form.setData('postcode', postcode)
-                                        }
-                                        postcodeError={errors.postcode}
-                                    />
-                                    {text(
-                                        'detailed_address',
-                                        t(
-                                            'onboarding.details.detailed_address',
-                                        ),
-                                    )}
-                                </>
-                            ) : (
-                                <>
-                                    {text(
-                                        'line_1',
-                                        t('onboarding.details.line_1'),
-                                    )}
-                                    {text(
-                                        'line_2',
-                                        t('onboarding.details.line_2'),
-                                        false,
-                                    )}
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        {text(
-                                            'city',
-                                            t('onboarding.details.city'),
+                    <SectionCard title={t('onboarding.details.contact')}>
+                        <dl className="divide-y">
+                            <ContactRow
+                                label={t('onboarding.details.email')}
+                                value={details.email}
+                                pill={verifiedPill(details.email_verified)}
+                            />
+                            <ContactRow
+                                label={t('onboarding.mobile.number')}
+                                value={<PhoneText number={details.mobile} />}
+                                pill={verifiedPill(details.mobile_verified)}
+                                action={
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => setChanging(true)}
+                                    >
+                                        {t(
+                                            details.mobile_verified
+                                                ? 'onboarding.details.change'
+                                                : 'onboarding.details.verify',
                                         )}
-                                        {text(
-                                            'postcode',
-                                            t('onboarding.details.postcode'),
-                                            false,
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                            {errors.address && (
-                                <p className="text-danger text-sm">
-                                    {errors.address}
-                                </p>
-                            )}
-                            {errors.onboarding && (
-                                <Notice tone="danger">
-                                    {errors.onboarding}
-                                </Notice>
-                            )}
-                        </div>
+                                    </Button>
+                                }
+                            />
+                        </dl>
                     </SectionCard>
+
+                    {(form.errors as Record<string, string>).onboarding && (
+                        <Notice tone="danger">
+                            {(form.errors as Record<string, string>).onboarding}
+                        </Notice>
+                    )}
 
                     <div className="flex justify-end">
                         <SubmitButton processing={form.processing}>
@@ -322,6 +218,175 @@ export default function OnboardingDetails({
                     </div>
                 </form>
             </PageContainer>
+
+            <ChangeMobileDialog
+                open={changing}
+                onOpenChange={setChanging}
+                dialling_codes={dialling_codes}
+                country={details.mobile_country}
+                number={details.mobile_verified ? '' : details.mobile_number}
+            />
         </>
+    );
+}
+
+function ContactRow({
+    label,
+    value,
+    pill,
+    action,
+}: {
+    label: string;
+    value: React.ReactNode;
+    pill: React.ReactNode;
+    action?: React.ReactNode;
+}) {
+    return (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
+            <dt className="text-muted-foreground w-full text-sm sm:w-40">
+                {label}
+            </dt>
+            <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                <span className="font-medium break-all">{value}</span>
+                {pill}
+            </dd>
+            {action}
+        </div>
+    );
+}
+
+/**
+ * A new mobile for the owner, proved before it is taken (D113): the number,
+ * a code sent to it, and the code typed back. The current number stays until
+ * then.
+ */
+function ChangeMobileDialog({
+    open,
+    onOpenChange,
+    dialling_codes,
+    country,
+    number,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    dialling_codes: DiallingCode[];
+    country: string;
+    number: string;
+}) {
+    const { t } = useTranslation();
+    const [sentTo, setSentTo] = useState<string | null>(null);
+    const [confirming, setConfirming] = useState(false);
+    const [confirmError, setConfirmError] = useState<string>();
+    const http = useHttp<
+        { mobile_country: string; mobile_number: string },
+        { sent: boolean; mobile: string }
+    >({ mobile_country: country, mobile_number: number });
+
+    const send = () => {
+        setConfirmError(undefined);
+        http.submit(OnboardingApplicationController.sendOwnerMobileCode())
+            .then((answer) => setSentTo(answer.mobile))
+            .catch(() => undefined);
+    };
+
+    const confirm = (code: string) => {
+        setConfirming(true);
+        router.put(
+            OnboardingApplicationController.confirmOwnerMobile.url(),
+            { ...http.data, code },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setSentTo(null);
+                    onOpenChange(false);
+                },
+                onError: (errors) =>
+                    setConfirmError(
+                        errors.code ??
+                            errors.mobile_number ??
+                            errors.onboarding,
+                    ),
+                onFinish: () => setConfirming(false),
+            },
+        );
+    };
+
+    return (
+        <Dialog
+            open={open}
+            onOpenChange={(next) => {
+                if (!next) {
+                    setSentTo(null);
+                }
+                onOpenChange(next);
+            }}
+        >
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('onboarding.contact.change_mobile')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('onboarding.contact.change_mobile_hint')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4">
+                    <MobileField
+                        label={t('onboarding.contact.new_mobile')}
+                        countries={dialling_codes}
+                        country={http.data.mobile_country}
+                        number={http.data.mobile_number}
+                        onCountryChange={(value) => {
+                            setSentTo(null);
+                            http.setData('mobile_country', value);
+                        }}
+                        onNumberChange={(value) => {
+                            setSentTo(null);
+                            http.setData('mobile_number', value);
+                        }}
+                        error={
+                            http.errors.mobile_number ??
+                            http.errors.mobile_country
+                        }
+                        disabled={http.processing || confirming}
+                    />
+
+                    {sentTo === null ? (
+                        <div className="space-y-2">
+                            <Button
+                                type="button"
+                                onClick={send}
+                                disabled={
+                                    http.processing ||
+                                    http.data.mobile_number.trim() === ''
+                                }
+                            >
+                                {http.processing && (
+                                    <Spinner className="size-3.5" />
+                                )}
+                                {t('onboarding.contact.send_code')}
+                            </Button>
+                            {(http.errors as Record<string, string>).code && (
+                                <p className="text-danger text-sm">
+                                    {
+                                        (http.errors as Record<string, string>)
+                                            .code
+                                    }
+                                </p>
+                            )}
+                        </div>
+                    ) : (
+                        <CodeEntry
+                            sentTo={sentTo}
+                            error={confirmError}
+                            processing={confirming}
+                            onConfirm={confirm}
+                            onResend={send}
+                        />
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
     );
 }

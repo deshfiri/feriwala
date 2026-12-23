@@ -14,6 +14,13 @@ Route::get('onboarding', [OnboardingController::class, 'status'])->name('onboard
 Route::get('onboarding/application', [ApplicationController::class, 'show'])->name('onboarding.application.show');
 Route::put('onboarding/application/details', [ApplicationController::class, 'updateDetails'])->name('onboarding.application.details');
 Route::put('onboarding/application/business', [ApplicationController::class, 'updateBusiness'])->name('onboarding.application.business');
+// A mobile or email of the business's own is proved before it counts (D113).
+Route::post('onboarding/application/business/mobile/code', [ApplicationController::class, 'sendBusinessMobileCode'])
+    ->middleware('throttle:6,1')->name('onboarding.application.business.mobile.code');
+Route::post('onboarding/application/business/mobile', [ApplicationController::class, 'confirmBusinessMobile'])
+    ->middleware('throttle:10,1')->name('onboarding.application.business.mobile.confirm');
+Route::post('onboarding/application/business/email/link', [ApplicationController::class, 'sendBusinessEmailLink'])
+    ->middleware('throttle:6,1')->name('onboarding.application.business.email.link');
 Route::get('onboarding/application/domain-check', [ApplicationController::class, 'checkDomain'])
     ->middleware('throttle:30,1')
     ->name('onboarding.application.domain-check');

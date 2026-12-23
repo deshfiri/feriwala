@@ -110,6 +110,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -1754,4 +1755,27 @@ function concurrencyTestForgetCostLots(int $accountId): void
 
     DB::statement('ALTER TABLE partner_stock_lot_movements ENABLE TRIGGER partner_stock_lot_movements_no_delete');
     DB::statement('ALTER TABLE partner_stock_cost_lots ENABLE TRIGGER partner_stock_cost_lots_no_delete');
+}
+
+/**
+ * A domain registry for the tests (D113): IANA's list names one RDAP server
+ * for every ending, which knows only the domains given; every other domain is
+ * free. Nothing reaches the internet.
+ *
+ * @param  list<string>  $registered
+ */
+function onboardingDomainRegistry(array $registered = []): void
+{
+    Cache::forget('domains:rdap-bootstrap');
+
+    Http::fake([
+        'data.iana.org/*' => Http::response(['services' => [[['com', 'shop', 'store', 'net'], ['https://rdap.test/']]]]),
+        'rdap.test/domain/*' => function (Request $request) use ($registered) {
+            $domain = rawurldecode(basename(parse_url($request->url(), PHP_URL_PATH) ?: ''));
+
+            return in_array($domain, $registered, true)
+                ? Http::response(['ldhName' => $domain])
+                : Http::response(['errorCode' => 404], 404);
+        },
+    ]);
 }
