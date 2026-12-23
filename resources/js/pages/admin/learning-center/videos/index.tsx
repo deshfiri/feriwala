@@ -1,5 +1,16 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChartColumn, Film, FolderTree, Pencil, Plus } from 'lucide-react';
+import {
+    Archive,
+    ChartColumn,
+    Eye,
+    EyeOff,
+    Film,
+    FolderTree,
+    MoreVertical,
+    Pencil,
+    Plus,
+    Trash2,
+} from 'lucide-react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
@@ -9,6 +20,13 @@ import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
@@ -16,6 +34,7 @@ import type { StatusTone } from '@/lib/status';
 import { analytics } from '@/routes/admin/learning-center';
 import { index as categoriesIndex } from '@/routes/admin/learning-center/categories';
 import { create, edit, index } from '@/routes/admin/learning-center/videos';
+import { toast } from 'sonner';
 import type { Column, Paginator } from '@/types';
 
 type Row = {
@@ -113,6 +132,11 @@ export default function LearningVideos({
         if (asked) {
             router.delete(LearningVideoController.destroy.url(row.id), {
                 preserveScroll: true,
+                onError: (errors) => {
+                    if (errors.video) {
+                        toast.error(errors.video);
+                    }
+                },
             });
         }
     };
@@ -131,56 +155,110 @@ export default function LearningVideos({
               })
             : t('learning.admin.videos.not_published');
 
-    const actions = (row: Row) => (
-        <div className="flex flex-wrap justify-end gap-1">
-            {can.edit && (
-                <Button variant="ghost" size="sm" asChild>
-                    <Link href={edit(row.id)}>
-                        <Pencil aria-hidden="true" />
-                        {t('learning.admin.actions.edit')}
-                    </Link>
-                </Button>
-            )}
-            {can.publish &&
-                !['published', 'scheduled'].includes(row.status) && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => void status(row, 'published')}
-                    >
-                        {t('learning.admin.actions.publish')}
+    /*
+     * Edit stays a button; publishing, archiving and deleting sit in the row's
+     * menu, so the row keeps one line however long its title. A published
+     * video is unpublished before it can be deleted (owner, 2026-12-23).
+     */
+    const actions = (row: Row) => {
+        const live = ['published', 'scheduled'].includes(row.status);
+        const canPublish = can.publish && !live;
+        const canUnpublish = can.publish && live;
+        const canArchive = can.publish && row.status !== 'archived';
+        const canDelete = can.delete && row.status !== 'published';
+
+        return (
+            <div className="flex flex-nowrap items-center justify-end gap-1">
+                {can.edit && (
+                    <Button variant="ghost" size="sm" asChild>
+                        <Link href={edit(row.id)}>
+                            <Pencil aria-hidden="true" />
+                            {t('learning.admin.actions.edit')}
+                        </Link>
                     </Button>
                 )}
-            {can.publish && ['published', 'scheduled'].includes(row.status) && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void status(row, 'unpublished')}
-                >
-                    {t('learning.admin.actions.unpublish')}
-                </Button>
-            )}
-            {can.publish && row.status !== 'archived' && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void status(row, 'archived')}
-                >
-                    {t('learning.admin.actions.archive')}
-                </Button>
-            )}
-            {can.delete && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-danger"
-                    onClick={() => void remove(row)}
-                >
-                    {t('learning.admin.actions.delete')}
-                </Button>
-            )}
-        </div>
-    );
+                {(canPublish || canUnpublish || canArchive || canDelete) && (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="size-8"
+                                aria-label={t('learning.admin.actions.more', {
+                                    title: row.title,
+                                })}
+                            >
+                                <MoreVertical
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            {canPublish && (
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        void status(row, 'published')
+                                    }
+                                >
+                                    <Eye
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('learning.admin.actions.publish')}
+                                </DropdownMenuItem>
+                            )}
+                            {canUnpublish && (
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        void status(row, 'unpublished')
+                                    }
+                                >
+                                    <EyeOff
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('learning.admin.actions.unpublish')}
+                                </DropdownMenuItem>
+                            )}
+                            {canArchive && (
+                                <DropdownMenuItem
+                                    onSelect={() =>
+                                        void status(row, 'archived')
+                                    }
+                                >
+                                    <Archive
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('learning.admin.actions.archive')}
+                                </DropdownMenuItem>
+                            )}
+                            {canDelete && (
+                                <>
+                                    {(canPublish ||
+                                        canUnpublish ||
+                                        canArchive) && (
+                                        <DropdownMenuSeparator />
+                                    )}
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() => void remove(row)}
+                                    >
+                                        <Trash2
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                        {t('learning.admin.actions.delete')}
+                                    </DropdownMenuItem>
+                                </>
+                            )}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                )}
+            </div>
+        );
+    };
 
     const columns: Column<Row>[] = [
         {
@@ -189,7 +267,7 @@ export default function LearningVideos({
             sortable: true,
             priority: 'primary',
             cell: (row) => (
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex max-w-md min-w-72 items-center gap-3">
                     <div className="bg-muted aspect-video w-24 shrink-0 overflow-hidden rounded-md">
                         {row.thumbnail && (
                             <img
@@ -201,7 +279,12 @@ export default function LearningVideos({
                         )}
                     </div>
                     <div className="min-w-0">
-                        <p className="truncate font-medium">{row.title}</p>
+                        <p
+                            className="line-clamp-2 font-medium break-words"
+                            title={row.title}
+                        >
+                            {row.title}
+                        </p>
                         <p className="text-muted-foreground text-xs">
                             {[
                                 row.source_label,
@@ -218,7 +301,9 @@ export default function LearningVideos({
         {
             key: 'category',
             header: t('learning.admin.videos.columns.category'),
-            cell: (row) => row.category,
+            cell: (row) => (
+                <span className="whitespace-nowrap">{row.category}</span>
+            ),
         },
         {
             key: 'status',
