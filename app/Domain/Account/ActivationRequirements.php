@@ -140,6 +140,24 @@ class ActivationRequirements
     }
 
     /**
+     * How the activation payment stands, in one word for the reviewer's card
+     * (D120): paid, paid outside the platform, waived, a package given for
+     * nothing, or null while it is owed. Met exactly when
+     * {@see activationPaid()} is.
+     *
+     * @return 'paid'|'paid_outside'|'waived'|'free'|null
+     */
+    public function activationPaymentKind(BusinessAccount $account): ?string
+    {
+        return match (true) {
+            $this->activationPaymentSettled($account) => 'paid',
+            $account->activationPaymentIsWaived() => str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform') ? 'paid_outside' : 'waived',
+            $this->givenFreeByBanij($account) => 'free',
+            default => null,
+        };
+    }
+
+    /**
      * Money actually received for the activation: a settled payment. Not a
      * waiver and not a package Banij gave for free.
      */

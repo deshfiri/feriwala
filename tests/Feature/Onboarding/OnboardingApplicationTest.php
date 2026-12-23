@@ -393,12 +393,12 @@ describe('a reviewer asking for a correction', function () {
 
         $this->actingAs(testPlatformStaff(PlatformRole::Admin))
             ->post(route('admin.activations.send-back', $account), [
-                'fields' => ['legal_name' => null, 'nationality' => null],
+                'fields' => ['legal_name' => null, 'country' => null],
             ])
             ->assertSessionHasNoErrors();
 
         expect($account->refresh()->correction_sections)->toBe(['personal'])
-            ->and($account->correction_fields)->toEqual(['legal_name' => null, 'nationality' => null])
+            ->and($account->correction_fields)->toEqual(['legal_name' => null, 'country' => null])
             ->and($account->correction_feedback)->toBe(__('reasons.sent_back.application'));
     });
 

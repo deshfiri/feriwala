@@ -150,14 +150,12 @@ class ActivationReviewController extends Controller
             // already asked for.
             'application' => $this->application->summary($account),
 
-            // What can be sent back, one by one (D117): the application's
-            // fields and the approved verification's sections.
+            // What can be sent back, one by one (D117): every field of the
+            // application and every document the approved verification
+            // requires (D120), each with its ready-made reasons.
             'send_back' => [
                 'allowed' => $account->status->isOnboarding() && $reviewer->can('requestKycResubmission', $account),
-                'fields' => array_map(
-                    fn (string $key) => ['key' => $key, 'section' => ApplicationFields::FIELDS[$key], 'label' => ApplicationFields::label($key)],
-                    ApplicationFields::keys(),
-                ),
+                'fields' => ApplicationFields::options(),
                 'kyc_sections' => $kycSections->available($account),
             ],
 
@@ -223,8 +221,9 @@ class ActivationReviewController extends Controller
         $validated = $request->validate([
             'fields' => ['nullable', 'array'],
             'fields.*' => ['nullable', 'string', 'max:500'],
-            'kyc_sections' => ['nullable', 'array'],
-            'kyc_sections.*' => ['nullable', 'string', 'max:500'],
+            // Single documents of the approved verification (D120).
+            'kyc_documents' => ['nullable', 'array'],
+            'kyc_documents.*' => ['nullable', 'string', 'max:500'],
             'reason' => ['required', 'string', 'max:1000'],
             // Left empty, the partner reads a default message (Project Owner, 2026-12-18).
             'feedback' => ['nullable', 'string', 'max:1000'],
@@ -233,15 +232,15 @@ class ActivationReviewController extends Controller
 
         /** @var array<string, string|null> $fields */
         $fields = array_intersect_key($validated['fields'] ?? [], ApplicationFields::FIELDS);
-        /** @var array<string, string|null> $kycSections */
-        $kycSections = $validated['kyc_sections'] ?? [];
+        /** @var array<string, string|null> $kycDocuments */
+        $kycDocuments = $validated['kyc_documents'] ?? [];
 
         try {
             $sendBack->handle(
                 account: $account,
                 by: $reviewer,
                 fields: $fields,
-                kycSections: $kycSections,
+                kycDocuments: $kycDocuments,
                 feedback: filled($validated['feedback'] ?? null) ? (string) $validated['feedback'] : __('reasons.sent_back.application'),
                 reason: $validated['reason'],
                 internalNote: $validated['internal_note'] ?? null,
@@ -372,7 +371,7 @@ class ActivationReviewController extends Controller
     }
 
     /**
-     * @return array<int, array{key: string, label: string, met: bool, detail: string|null}>
+     * @return array<int, array{key: string, label: string, met: bool, detail: string|null, state: string}>
      */
     protected function conditions(BusinessAccount $account): array
     {
@@ -394,12 +393,21 @@ class ActivationReviewController extends Controller
                 'detail' => $this->requirements->ownerVerified($account)
                     ? null
                     : ($account->owner?->email_verified_at === null ? 'Email not verified' : 'Mobile not verified'),
+                // The card says the answer in a word or two (D120).
+                'state' => $this->requirements->ownerVerified($account)
+                    ? 'verified'
+                    : ($account->owner?->email_verified_at === null ? 'email_unverified' : 'mobile_unverified'),
             ],
             [
                 'key' => 'kyc',
                 'label' => 'KYC approved',
                 'met' => $kyc !== null && ! $kycSentBack,
                 'detail' => $kycSentBack ? 'Sent back for correction' : $kyc?->reviewed_at?->toIso8601String(),
+                'state' => match (true) {
+                    $kycSentBack => 'sent_back',
+                    $kyc !== null => 'approved',
+                    default => 'not_approved',
+                },
             ],
             [
                 'key' => 'payment',
@@ -409,6 +417,7 @@ class ActivationReviewController extends Controller
                 // package Banij gave for nothing (D109).
                 'met' => $this->requirements->activationPaid($account),
                 'detail' => $this->requirements->activationPaymentEvidence($account),
+                'state' => $this->requirements->activationPaymentKind($account) ?? 'unpaid',
             ],
             [
                 'key' => 'application',
@@ -416,6 +425,7 @@ class ActivationReviewController extends Controller
                 // The partner's own submission (D39); a correction takes it back.
                 'met' => $account->hasSubmittedApplication(),
                 'detail' => $account->application_submitted_at?->toIso8601String(),
+                'state' => $account->hasSubmittedApplication() ? 'submitted' : 'not_submitted',
             ],
         ];
     }
