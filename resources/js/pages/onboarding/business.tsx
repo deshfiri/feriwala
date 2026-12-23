@@ -393,6 +393,7 @@ function BusinessMobile({
         <div className="space-y-3">
             <MobileField
                 label={t('onboarding.business.mobile')}
+                help=""
                 countries={dialling_codes}
                 country={country}
                 number={number}
