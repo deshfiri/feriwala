@@ -187,6 +187,7 @@ return [
                 'r2_private_hls' => 'A private R2 video must be one file (.mp4, .webm or .mov). An HLS playlist needs a public link.',
             ],
             'schedule_in_future' => 'Pick a publication time still to come to schedule it.',
+            'unpublish_first' => 'A published video cannot be deleted. Unpublish it first.',
             'category_has_videos' => 'This category still has videos. Move or delete them first.',
         ],
         'flash' => [
