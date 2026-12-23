@@ -110,10 +110,10 @@ class PackageAssignmentController extends Controller
         if ($payment !== AssignOnboardingPackage::PAYMENT_DUE) {
             Gate::authorize('waiveActivationPayment', $account);
 
-            // Assigning needs no reason (D80), but money Banij did not take
-            // through the platform needs a why, as when an account is
-            // completed by hand.
-            if (trim($validated['reason']) === __('reasons.not_given')) {
+            // Assigning needs no reason (D80), and nor does marking it paid
+            // (owner, 2026-12-23). Giving it free, which the dialog no longer
+            // offers, still needs a why.
+            if ($payment === AssignOnboardingPackage::PAYMENT_WAIVED && trim($validated['reason']) === __('reasons.not_given')) {
                 throw ValidationException::withMessages(['reason' => __('package.assign.onboarding.reason_required')]);
             }
         }
