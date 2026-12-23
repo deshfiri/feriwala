@@ -51,6 +51,11 @@ class KycController extends Controller
             // one that keeps the earlier flat list below.
             'batch' => $batch,
             'supplier_status' => $supplier->status->value,
+            // Banij asked this active Vendor to verify part of it again (D114):
+            // what for, shown before the form.
+            'verify_again' => $round->status->isEditable() && $round->isReverification()
+                ? ['instructions' => $round->request_instructions, 'deadline_at' => $round->deadline_at?->toIso8601String()]
+                : null,
             'round' => [
                 'id' => $round->public_id,
                 'status' => $round->status->value,
