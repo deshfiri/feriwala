@@ -154,7 +154,7 @@ describe('applying a code', function () {
     });
 
     it('ignores every figure the browser sends alongside the code', function () {
-        $coupon = wholesaleCouponCode(['discount_type' => DiscountType::Fixed, 'value' => 50000]);
+        $coupon = wholesaleCouponCode(['discount_type' => DiscountType::Fixed, 'value' => 0, 'amount' => Money::fromDecimal('500.00')]);
 
         wholesaleCouponApply([
             'code' => $coupon->code,
@@ -275,7 +275,7 @@ describe('a code checked again on every render', function () {
     });
 
     it('never takes more off than the subtotal', function () {
-        $coupon = wholesaleCouponCode(['discount_type' => DiscountType::Fixed, 'value' => 5000000]);
+        $coupon = wholesaleCouponCode(['discount_type' => DiscountType::Fixed, 'value' => 0, 'amount' => Money::fromDecimal('50000.00')]);
         wholesaleCouponApply(['code' => $coupon->code])->assertSessionHasNoErrors();
 
         $this->get(route('wholesale.checkout.show'))

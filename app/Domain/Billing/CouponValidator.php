@@ -54,8 +54,8 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.missing');
         }
 
-        // Banij's own coupons are no longer offered (D44): no code is one.
-        $coupon = config('payment.platform_coupons') ? Coupon::query()->withCode($code)->first() : null;
+        // Banij's coupons for the package payment (D118).
+        $coupon = config('payment.package_coupons') ? Coupon::query()->withCode($code)->first() : null;
 
         if ($coupon === null) {
             return CouponOutcome::refused('billing.coupons.refused.unknown');
@@ -120,7 +120,7 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.missing');
         }
 
-        // Banij's own coupons are no longer offered (D44): no code is one.
+        // Banij's coupons on wholesale orders are still not offered (D44).
         $coupon = config('payment.platform_coupons') ? Coupon::query()->withCode($code)->first() : null;
 
         if ($coupon === null) {
