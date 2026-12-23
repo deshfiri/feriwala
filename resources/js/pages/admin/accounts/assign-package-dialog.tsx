@@ -48,6 +48,9 @@ type PaymentChoice = 'due' | 'paid' | 'waived';
  * second time: a confirmation opened over this dialog must not be able to
  * lose the submission.
  *
+ * A package given free is recorded as a manual assignment; there is no
+ * separate "promotional" choice (owner, 2026-12-23).
+ *
  * The reason goes to the audit trail and is never shown to the account (§7.3).
  */
 export default function AssignPackageDialog({
@@ -235,21 +238,6 @@ export default function AssignPackageDialog({
 
                                 <InputError message={errors.reason} />
                             </div>
-
-                            {/* A package the partner pays for is a sale, never a promotion. */}
-                            {(!onboarding || payment === 'waived') && (
-                                <label className="flex items-start gap-2 text-sm">
-                                    <input
-                                        type="checkbox"
-                                        name="promotional"
-                                        value="1"
-                                        className="accent-brand mt-0.5"
-                                    />
-                                    <span>
-                                        {t('package.assign.promotional')}
-                                    </span>
-                                </label>
-                            )}
 
                             <p className="bg-muted border-border rounded-md border px-3 py-2.5 text-sm">
                                 {onboarding

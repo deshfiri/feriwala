@@ -189,7 +189,6 @@ return [
         'starts_at' => 'Applies from',
         'expires_at' => 'Ends',
         'expires_help' => 'Leave blank for a term that does not expire.',
-        'promotional' => 'Record this as promotional rather than a manual assignment',
         'submit' => 'Assign',
         'done' => 'Package assigned.',
 
