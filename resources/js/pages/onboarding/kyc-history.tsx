@@ -25,7 +25,7 @@ export default function KycHistory({ rounds }: { rounds: KycHistoryRound[] }) {
         <>
             <Head title={t('kyc.history.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <PageHeader
                     title={t('kyc.history.title')}
                     description={t('kyc.history.description')}

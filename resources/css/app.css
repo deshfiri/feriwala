@@ -551,6 +551,29 @@ html:not(.dark) {
 }
 
 /*
+ * Every dialog's buttons behave the same (2026-12-23, owner: "make sure all
+ * the Banij pop-up UI is same"). A long label wraps onto a second line and the
+ * button may grow taller, instead of pushing the dialog's text and buttons
+ * past its edge, which is what a translated or long label did. Side by side
+ * they share the row, as in every "Are you sure?" (`ConfirmProvider`). Set
+ * here once, for every `DialogFooter`, rather than on each of the hundred.
+ */
+[data-slot='dialog-footer'] > :is(button, a, [data-slot='button']) {
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    min-height: 2.25rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+/* The title never runs under the cross that closes the dialog. */
+[data-slot='dialog-content']:not([data-sheet]) [data-slot='dialog-title'] {
+    padding-inline-end: 1.75rem;
+}
+
+/*
  * A box that paints its own accent: set `--brand-base`, `--brand-on` and
  * `--brand-lifted-on` on it and everything inside follows. Custom properties
  * resolve where they are declared, so the derived tokens — and the Tailwind

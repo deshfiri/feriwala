@@ -20,6 +20,8 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -128,23 +130,44 @@ describe('the KYC selfie', function () {
 });
 
 describe('the preferred-domain check', function () {
-    it('never says a domain is available: only invalid, taken on Banij or not verified', function () {
+    it('asks the domain\'s registry whether it is free, and offers free names when it is not', function () {
+        onboardingDomainRegistry(['rahim-traders.shop', 'rahim-traders.store']);
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
 
         $this->actingAs($account->owner)
             ->getJson(route('onboarding.business.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
             ->assertOk()
-            ->assertJsonPath('status', 'unverified')
+            ->assertJsonPath('status', 'registered')
             ->assertJsonPath('domain', 'rahim-traders.shop')
-            ->assertJsonMissing(['status' => 'available'])
-            ->assertJsonStructure(['disclaimer', 'suggestions']);
+            ->assertJsonStructure(['disclaimer', 'suggestions'])
+            ->assertJsonPath('suggestions.0.domain', 'rahim-traders.com')
+            ->assertJsonPath('suggestions.0.status', 'available')
+            ->assertJsonMissing(['domain' => 'rahim-traders.store']);
+
+        $this->actingAs($account->owner)
+            ->getJson(route('onboarding.business.domain-check', ['name' => 'karim-traders', 'extension' => '.shop']))
+            ->assertJsonPath('status', 'available');
 
         $this->actingAs($account->owner)
             ->getJson(route('onboarding.business.domain-check', ['name' => '-bad-', 'extension' => '.shop']))
             ->assertJsonPath('status', 'invalid');
     });
 
+    it('says it could not confirm when the registry does not answer', function () {
+        Cache::forget('domains:rdap-bootstrap');
+        Http::fake([
+            'data.iana.org/*' => Http::response(['services' => [[['shop'], ['https://rdap.test/']]]]),
+            'rdap.test/*' => Http::response('', 503),
+        ]);
+        $account = testBusinessAccount(AccountStatus::KycSubmitted);
+
+        $this->actingAs($account->owner)
+            ->getJson(route('onboarding.business.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
+            ->assertJsonPath('status', 'unknown');
+    });
+
     it('says a domain another partner already asked for is taken on Banij', function () {
+        onboardingDomainRegistry();
         $other = testBusinessAccount(AccountStatus::ApprovalPending);
         $other->forceFill(['preferred_domain_name' => 'rahim-traders', 'preferred_domain_extension' => '.shop'])->save();
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
@@ -212,9 +235,10 @@ describe('the mobile app', function () {
             'has_address' => false,
         ])->assertOk()->assertJsonPath('application.business.complete', true);
 
-        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'rahim-traders', 'extension' => '.shop']))
+        onboardingDomainRegistry();
+        $this->getJson(route('mobile.v1.onboarding.application.domain-check', ['name' => 'karim-traders', 'extension' => '.shop']))
             ->assertOk()
-            ->assertJsonPath('status', 'unverified')
+            ->assertJsonPath('status', 'available')
             ->assertJsonStructure(['disclaimer']);
     });
 
