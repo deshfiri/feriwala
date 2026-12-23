@@ -78,6 +78,7 @@ return [
 
     'kyc_review' => 'কেওয়াইসি পর্যালোচনা',
     'kyc_batches' => 'যাচাইয়ের প্রয়োজনীয়তা',
+    'kyc_settings' => 'কেওয়াইসি সেটিংস',
     'packages' => 'প্যাকেজ',
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',

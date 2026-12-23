@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\DeletionRequestController;
 use App\Http\Controllers\Admin\KycBatchTemplateController;
 use App\Http\Controllers\Admin\KycReviewController;
+use App\Http\Controllers\Admin\KycSettingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,9 +31,13 @@ Route::patch('verification-requirements/{batch}/active', [KycBatchTemplateContro
 Route::patch('verification-requirements/{batch}/default', [KycBatchTemplateController::class, 'default'])->name('kyc.batch-builder.default');
 Route::delete('verification-requirements/{batch}', [KycBatchTemplateController::class, 'destroy'])->name('kyc.batch-builder.destroy');
 
+// Before "kyc/{submission}", which would take "settings" for a submission.
+Route::get('kyc/settings', [KycSettingsController::class, 'index'])->name('kyc.settings.index');
+Route::put('kyc/settings', [KycSettingsController::class, 'update'])->name('kyc.settings.update');
 Route::get('kyc', [KycReviewController::class, 'index'])->name('kyc.index');
 Route::get('kyc/{submission}', [KycReviewController::class, 'show'])->name('kyc.show');
 Route::post('kyc/{submission}/decide', [KycReviewController::class, 'decide'])->name('kyc.decide');
+Route::post('kyc/{submission}/section', [KycReviewController::class, 'decideSection'])->name('kyc.section');
 Route::post('kyc/{submission}/evidence-review', [KycReviewController::class, 'reviewEvidence'])->name('kyc.evidence-review');
 Route::get('kyc/{submission}/evidence-value', [KycReviewController::class, 'revealValue'])->name('kyc.evidence-value');
 

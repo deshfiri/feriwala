@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * `BusinessAccount` — see `App\Domain\Supplier\Models\Supplier`'s docblock for
  * why this is not the generic Client/Partner KYC engine.
  *
+ * @property array<string, array<string, mixed>>|null $sections
+ * @property CarbonImmutable|null $section_waiting_at
  * @property int $id
  * @property string $public_id
  * @property int $supplier_id
@@ -51,6 +53,8 @@ class SupplierKycSubmission extends Model
         return [
             'status' => SupplierKycStatus::class,
             'selections' => 'array',
+            'sections' => 'array',
+            'section_waiting_at' => 'immutable_datetime',
             'round' => 'integer',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',

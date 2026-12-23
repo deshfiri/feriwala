@@ -6,6 +6,7 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Enums\KycEvidenceType;
+use App\Domain\Kyc\Enums\KycValueFormat;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycBatchGroup;
 use App\Domain\Kyc\Models\KycDocumentType;
@@ -38,7 +39,7 @@ use InvalidArgumentException;
  *             requirements[]: id?, name, name_bn?, instructions?, instructions_bn?, required, enabled?,
  *                             slots[]: id?, label, label_bn?, instructions?, instructions_bn?,
  *                                      required, evidence, mimes?, max_kb?, value_label?,
- *                                      value_label_bn?, sensitive
+ *                                      value_label_bn?, format?, sensitive
  */
 class SaveKycBatchStructure
 {
@@ -222,6 +223,7 @@ class SaveKycBatchStructure
                 'max_size_kb' => $isFile ? ($input['max_kb'] ?? null) : null,
                 'value_label' => $evidence === KycEvidenceType::Value ? $this->blankToNull($input['value_label'] ?? null) : null,
                 'value_label_bn' => $evidence === KycEvidenceType::Value ? $this->blankToNull($input['value_label_bn'] ?? null) : null,
+                'value_format' => $evidence === KycEvidenceType::Value && ($input['format'] ?? null) === KycValueFormat::Date->value ? KycValueFormat::Date->value : null,
                 'is_sensitive' => $evidence === KycEvidenceType::Value && (bool) ($input['sensitive'] ?? false),
                 'sort_order' => $position,
                 'archived_at' => null,
@@ -260,7 +262,7 @@ class SaveKycBatchStructure
      * and rounds that still read them: whether a file or a typed value is asked,
      * which formats are allowed, how large.
      */
-    protected function refreshLegacyColumns(KycDocumentType $type): void
+    public function refreshLegacyColumns(KycDocumentType $type): void
     {
         $slots = $type->slots()->active()->get();
         $files = $slots->filter(fn (KycRequirementSlot $slot) => $slot->evidence_type->takesFile());

@@ -23,6 +23,7 @@ import {
     evidenceReview,
     evidenceValue,
     manage as manageKyc,
+    section as sectionDecision,
 } from '@/routes/admin/suppliers/kyc';
 import { store as correction } from '@/routes/admin/suppliers/kyc/correction';
 import { show as documentShow } from '@/routes/admin/suppliers/kyc/documents';
@@ -298,6 +299,7 @@ export default function SupplierKycReview({
                                 batch={batch}
                                 withExpiry
                                 verdictUrl={evidenceReview.url(supplier.id)}
+                                sectionUrl={sectionDecision.url(supplier.id)}
                                 documentUrl={(id) =>
                                     documentShow.url([supplier.id, id])
                                 }

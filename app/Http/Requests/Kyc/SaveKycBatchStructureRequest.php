@@ -4,6 +4,7 @@ namespace App\Http\Requests\Kyc;
 
 use App\Domain\Kyc\Enums\KycCompletionRule;
 use App\Domain\Kyc\Enums\KycEvidenceType;
+use App\Domain\Kyc\Enums\KycValueFormat;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -66,6 +67,7 @@ class SaveKycBatchStructureRequest extends FormRequest
             'groups.*.requirements.*.slots.*.max_kb' => ['nullable', 'integer', 'min:50', 'max:20480'],
             'groups.*.requirements.*.slots.*.value_label' => ['nullable', 'string', 'max:120'],
             'groups.*.requirements.*.slots.*.value_label_bn' => ['nullable', 'string', 'max:120'],
+            'groups.*.requirements.*.slots.*.format' => ['nullable', Rule::enum(KycValueFormat::class)],
             'groups.*.requirements.*.slots.*.sensitive' => ['nullable', 'boolean'],
         ];
     }

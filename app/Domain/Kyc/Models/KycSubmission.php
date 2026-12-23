@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * onboarding is completed once, by the owner, and an invited staff member has
  * no KYC of their own.
  *
+ * @property array<string, array<string, mixed>>|null $sections
+ * @property CarbonImmutable|null $section_waiting_at
  * @property int $business_account_id
  * @property KycStatus $status
  * @property int|null $kyc_batch_id
@@ -55,6 +57,8 @@ class KycSubmission extends Model
             'purpose' => KycRoundPurpose::class,
             'consequences' => 'array',
             'selections' => 'array',
+            'sections' => 'array',
+            'section_waiting_at' => 'immutable_datetime',
             // What a re-verification asked for, when not the whole batch.
             'requested_items' => 'array',
             'round' => 'integer',

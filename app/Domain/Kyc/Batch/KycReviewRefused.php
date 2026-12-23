@@ -29,6 +29,11 @@ final class KycReviewRefused extends InvalidArgumentException
         return new self(__('kyc.review.refused.not_awaiting_review'));
     }
 
+    public static function sectionApproved(): self
+    {
+        return new self(__('kyc.section.refused.approved'));
+    }
+
     public static function nothingToJudge(): self
     {
         return new self(__('kyc.review.refused.nothing_to_judge'));
