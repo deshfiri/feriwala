@@ -19,9 +19,10 @@ final readonly class PersonalDetails
         public string $legalName,
         public string $country,
         public string $nationality,
-        public string $dateOfBirth,
-        public ?array $bdAddress,
-        public ?array $foreignAddress,
+        // Asked in KYC now (D113): given only by an older app.
+        public ?string $dateOfBirth = null,
+        public ?array $bdAddress = null,
+        public ?array $foreignAddress = null,
     ) {}
 
     public function livesInBangladesh(): bool

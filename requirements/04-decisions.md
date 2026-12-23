@@ -3611,6 +3611,25 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **"Notify them"** tells, once, the owners of activated partner businesses, approved vendors, or both, by who the video is for. A vendor's bell opens the video in the vendor panel.
 - **Categories are shared.** A category that is off hides its videos from everyone.
 
+## D113 — Onboarding asks less, checks the domain for real, and proves every contact (2026-12-23) — **amends D39**
+
+**Instructed by the Project Owner on 2026-12-23:** a verified mobile shows as verified and is changed with a code; date of birth and residential address are not asked in personal details because KYC asks them; "make the domain search real, it checks available or not"; a business mobile or email "must be verified with a code or a link"; and every page from registration to setup the same width, in Banij's look.
+
+- **Personal details** asks the legal name, country of residence and nationality. The email and mobile are shown with whether each is verified. The mobile is changed in a dialog: a code goes to the new number, and the account takes it, verified, only when the code comes back. Until then the old number stays.
+- **Date of birth and residential address** are no longer asked there. KYC asks for them. An application that already has them keeps them, and the review screens show them only where given. The mobile app may still send them, and they are saved.
+- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered. Nothing is reserved or bought until the application is approved (D9).
+- **A business mobile or email of its own is proved first:** the mobile by a code, the email by a link that works for an hour without signing in. Business setup does not save, or count as done, with one that is not proved. The owner's own mobile and email need nothing more.
+- **One width for every setup page** (Banij's form width), and the registration card matches it.
+- **Every pop-up behaves the same** (owner, the same day: "make sure all the Banij pop-up UI is same"): a long button label wraps inside its button, the buttons share the row as in every "Are you sure?", and the title never runs under the close cross. Set once for every dialog, after the KYC "Change your choice?" dialog pushed its text and buttons past its edge.
+- **The district and area pickers** carry the same arrow as every other dropdown.
+
+## D115 — A published learning video is unpublished before it is deleted (2026-12-23)
+
+**Instructed by the Project Owner on 2026-12-23:** "when video is published can't be deleted; unpublish then delete, or draft or scheduled then can be deleted, and fix the alignment."
+
+- **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
+- **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
+
 ## D116 — Wholesale minimum order rules, set in Admin → Settings (2026-12-23)
 
 **Instructed by the Project Owner on 2026-12-23** (_Wholesale Minimum Order System_).
