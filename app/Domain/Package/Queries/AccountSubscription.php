@@ -68,9 +68,6 @@ class AccountSubscription
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    /**
      * The status as a person reads it. A package waiting for activation whose
      * payment Banij recorded as made outside the platform, or waived (D109),
      * is not "awaiting payment": it says which. Its status stays pending
@@ -99,6 +96,9 @@ class AccountSubscription
         ];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function present(UserPackage $subscription, bool $withFeatures = false): array
     {
         $terms = $subscription->terms();
