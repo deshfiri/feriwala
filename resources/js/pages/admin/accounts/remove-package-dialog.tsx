@@ -1,6 +1,4 @@
 import { Form } from '@inertiajs/react';
-import type { FormComponentRef } from '@inertiajs/core';
-import { useRef } from 'react';
 import PackageRemovalController from '@/actions/App/Http/Controllers/Admin/PackageRemovalController';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import InputError from '@/components/input-error';
@@ -15,16 +13,15 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 
 /**
  * Taking away the package of a partner still being set up (D109), so another
  * can be assigned or the partner chooses one. The payment decision that went
- * with it goes too: the next package starts from "the partner pays".
+ * with it goes too: the next package starts from "not paid".
  *
- * Asks why, then "Are you sure?", and only then sends the form, from here
- * rather than by clicking its button again, so the confirmation cannot lose it.
+ * This window is itself the "Are you sure?": it says what happens, asks why,
+ * and its red button acts. No second pop-up on top of it (owner, 2026-12-23).
  */
 export default function RemovePackageDialog({
     accountId,
@@ -38,27 +35,6 @@ export default function RemovePackageDialog({
     onOpenChange: (open: boolean) => void;
 }) {
     const { t } = useTranslation();
-    const confirm = useConfirm();
-    const form = useRef<FormComponentRef>(null);
-    const element = useRef<HTMLDivElement>(null);
-
-    const send = async () => {
-        const node = element.current?.closest('form');
-
-        if (node && !node.reportValidity()) {
-            return;
-        }
-
-        if (
-            await confirm({
-                title: t('package.remove.confirm_title'),
-                description: t('package.remove.warning'),
-                confirmLabel: t('package.remove.submit'),
-            })
-        ) {
-            form.current?.submit();
-        }
-    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -75,13 +51,13 @@ export default function RemovePackageDialog({
                 </DialogHeader>
 
                 <Form
-                    ref={form}
                     {...PackageRemovalController.form(accountId)}
                     options={{ preserveScroll: true }}
                     onSuccess={() => onOpenChange(false)}
+                    className="space-y-4"
                 >
                     {({ errors, processing }) => (
-                        <div ref={element} className="space-y-4">
+                        <>
                             <div className="grid gap-2">
                                 <Label htmlFor="remove-package-reason">
                                     {t('package.assign.reason')}
@@ -112,16 +88,15 @@ export default function RemovePackageDialog({
                                 </Button>
 
                                 <Button
-                                    type="button"
+                                    type="submit"
                                     variant="destructive"
                                     disabled={processing}
-                                    onClick={() => void send()}
                                 >
                                     {processing && <Spinner />}
                                     {t('package.remove.submit')}
                                 </Button>
                             </DialogFooter>
-                        </div>
+                        </>
                     )}
                 </Form>
             </DialogContent>
