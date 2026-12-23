@@ -3600,3 +3600,13 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **"National ID", never "NID"**, in every label Banij writes; an item still called "NID number" is renamed.
 - **The page:** "Draft" is not shown while a verification is being filled in; a section folds only once it is sent, not when it is merely complete; a verification nobody has sent yet moves onto the newest form when that only adds to it, keeping what was given.
 - **Fields everywhere** show focus as a Banij-colour border with a soft light halo, not the thick half-strength ring.
+
+## D112 — A learning video is for partners, vendors or both (2026-12-23) — **amends the Learning Center of 2026-12-14**
+
+**Instructed by the Project Owner on 2026-12-23:** "if we upload a video, we can select that this video for whom, for which section … only that eligible ones will be able to see those."
+
+- **Who it is for:** staff choose _Partners_, _Vendors_ or _Partners and vendors_ on the video's form. Every video made before this is for partners, as it was. The video list shows it and filters by it.
+- **Each sees only theirs.** Partners see videos for partners and for both, in their Learning Center and on their dashboard. Vendors have a Learning Center of their own in the vendor panel, once approved, with videos for vendors and for both. A video meant for the other side is not found at its address, and its progress cannot be recorded, by link or by API.
+- **Progress is kept per login:** a partner's under the person, a vendor's under the vendor. The analytics count both as viewers; Partner learning activity still lists businesses only.
+- **"Notify them"** tells, once, the owners of activated partner businesses, approved vendors, or both, by who the video is for. A vendor's bell opens the video in the vendor panel.
+- **Categories are shared.** A category that is off hides its videos from everyone.
