@@ -150,6 +150,14 @@ class SettingsController extends Controller
                         'route' => 'admin.packages.index',
                         'permission' => PermissionCatalogue::name(PermissionModule::Package, PermissionAction::View),
                     ],
+                    // Coupons for the package payment (D118).
+                    [
+                        'key' => 'package_coupons',
+                        'title' => __('nav.package_coupons'),
+                        'description' => __('settings.hub.items.package_coupons'),
+                        'route' => 'admin.package-coupons.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Package, PermissionAction::View),
+                    ],
                     // Batch → groups → options → evidence slots (D30): the one place
                     // verification is set up, the selfie included.
                     [

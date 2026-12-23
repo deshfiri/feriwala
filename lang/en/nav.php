@@ -93,6 +93,7 @@ return [
     'kyc_batches' => 'Verification requirements',
     'kyc_settings' => 'KYC settings',
     'packages' => 'Packages',
+    'package_coupons' => 'Package coupons',
     'products' => 'Products',
     'product_categories' => 'Product categories',
     'brands' => 'Brands',

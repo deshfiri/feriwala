@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
+use App\Http\Controllers\Admin\PackageCouponController;
 use App\Http\Controllers\Admin\PackageRemovalController;
 use Illuminate\Support\Facades\Route;
 
@@ -45,3 +46,12 @@ Route::patch('packages/{package}/active', [PackageController::class, 'setActive'
     ->name('packages.active');
 Route::post('packages/{package}/archive', [PackageController::class, 'archive'])
     ->name('packages.archive');
+
+/*
+ * Banij's coupons for the package payment (D118): made here, typed by a
+ * partner on the checkout after choosing a package.
+ */
+Route::get('package-coupons', [PackageCouponController::class, 'index'])->name('package-coupons.index');
+Route::post('package-coupons', [PackageCouponController::class, 'store'])->name('package-coupons.store');
+Route::put('package-coupons/{coupon:public_id}', [PackageCouponController::class, 'update'])->name('package-coupons.update');
+Route::patch('package-coupons/{coupon:public_id}', [PackageCouponController::class, 'toggle'])->name('package-coupons.toggle');
