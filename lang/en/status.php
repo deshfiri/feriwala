@@ -618,6 +618,16 @@ return [
         'quarantine' => 'Held for inspection',
     ],
 
+    'learning_audience' => [
+
+        'partners' => 'Partners',
+
+        'vendors' => 'Vendors',
+
+        'everyone' => 'Partners and vendors',
+
+    ],
+
     'learning_video' => [
 
         'draft' => 'Draft',

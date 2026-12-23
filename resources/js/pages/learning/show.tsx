@@ -12,15 +12,14 @@ import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { cn } from '@/lib/utils';
-import {
-    index as learningIndex,
-    show as learningShow,
-} from '@/routes/learning';
+import { index as learningIndex } from '@/routes/learning';
 import type { LearningVideoDetail } from '@/types/learning';
 
 type Props = {
     video: LearningVideoDetail;
     progress_url: string;
+    /** The Learning Center this video belongs to: the partner's, or the vendor panel's (D112). */
+    index_url: string;
 };
 
 type Progress = LearningVideoDetail['progress'];
@@ -32,7 +31,11 @@ type Progress = LearningVideoDetail['progress'];
  * video's details and the one before and after it in its category. Related
  * videos follow.
  */
-export default function LearningVideo({ video, progress_url }: Props) {
+export default function LearningVideo({
+    video,
+    progress_url,
+    index_url,
+}: Props) {
     const { t, locale } = useTranslation();
     const [progress, setProgress] = useState<Progress>(video.progress);
     const onProgress = useCallback(
@@ -56,7 +59,7 @@ export default function LearningVideo({ video, progress_url }: Props) {
                 <PageHeader
                     title={video.title}
                     back={{
-                        href: learningIndex().url,
+                        href: index_url,
                         label: t('learning.show.back'),
                     }}
                     meta={
@@ -241,14 +244,14 @@ function Neighbour({
     video,
 }: {
     direction: 'previous' | 'next';
-    video: { id: string; title: string };
+    video: { id: string; title: string; url: string };
 }) {
     const { t } = useTranslation();
     const Icon = direction === 'previous' ? ChevronLeft : ChevronRight;
 
     return (
         <Link
-            href={learningShow(video.id).url}
+            href={video.url}
             className="hover:bg-muted/60 focus-visible:ring-ring/50 flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors outline-none focus-visible:ring-3"
         >
             <span className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-md">

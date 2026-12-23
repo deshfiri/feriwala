@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property int $learning_video_id
- * @property int $user_id
+ * @property int|null $user_id a partner's person, or null for a vendor (D112)
+ * @property int|null $supplier_id a vendor, or null for a partner's person (D112)
  * @property int|null $business_account_id
  * @property CarbonImmutable $viewed_at
  */

@@ -10,6 +10,7 @@ use App\Domain\Billing\Queries\AccountSpendSummary;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Queries\LearningLibrary;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\PartnerOverview;
@@ -79,7 +80,7 @@ class DashboardController extends Controller
             'lists' => Inertia::defer(fn () => $this->safely(fn () => $overview->lists($filters, $viewsOrders)), 'lists'),
             // The Learning Center's newest videos, for every member alike (decided 2026-12-14).
             'learning' => Inertia::defer(fn () => $this->safely(fn () => [
-                'videos' => $request->user('web') === null ? [] : $learning->dashboard($request->user('web')),
+                'videos' => $request->user('web') === null ? [] : $learning->dashboard(LearningViewer::partner($request->user('web'))),
                 'url' => route('learning.index'),
             ]), 'learning'),
             'generatedAt' => $overview->generatedAt(),

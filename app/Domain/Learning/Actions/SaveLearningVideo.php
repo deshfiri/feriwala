@@ -86,6 +86,7 @@ class SaveLearningVideo
                 'is_featured' => $input->isFeatured,
                 'show_on_dashboard' => $input->showOnDashboard,
                 'notify_partners' => $input->notifyPartners,
+                'audience' => $input->audience,
                 'status' => $status,
                 'updated_by' => $actor->id,
             ]);
@@ -298,6 +299,7 @@ class SaveLearningVideo
             'featured' => $video->is_featured,
             'dashboard' => $video->show_on_dashboard,
             'notify' => $video->notify_partners,
+            'audience' => $video->audience->value,
         ];
     }
 }

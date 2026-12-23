@@ -3,6 +3,7 @@
 namespace App\Domain\Learning\Jobs;
 
 use App\Domain\Learning\Models\LearningVideo;
+use App\Domain\Supplier\Models\Supplier;
 use App\Models\User;
 use App\Notifications\Learning\LearningVideoPublished;
 use Illuminate\Bus\Queueable;
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Tell one batch of Partners of a new learning video (decided 2026-12-14).
+ * Tell one batch of Partners, or of vendors (D112), of a new learning video
+ * (decided 2026-12-14).
  * Each person is claimed in learning_video_notifications before being told, so
  * a retried batch tells nobody twice, and one person's failure is let go —
  * logged — rather than holding the rest back.
@@ -29,11 +31,12 @@ class DeliverLearningVideoNotification implements ShouldQueue
     public int $tries = 3;
 
     /**
-     * @param  list<int>  $userIds
+     * @param  list<int>  $userIds  people of partner businesses, or vendors when `$vendors`
      */
     public function __construct(
         public readonly int $videoId,
         public readonly array $userIds,
+        public readonly bool $vendors = false,
     ) {}
 
     public function handle(): void
@@ -44,10 +47,14 @@ class DeliverLearningVideoNotification implements ShouldQueue
             return;
         }
 
-        foreach (User::query()->whereIn('id', $this->userIds)->get() as $user) {
+        $recipients = $this->vendors
+            ? Supplier::query()->whereIn('id', $this->userIds)->get()
+            : User::query()->whereIn('id', $this->userIds)->get();
+
+        foreach ($recipients as $user) {
             $claimed = DB::table('learning_video_notifications')->insertOrIgnore([
                 'learning_video_id' => $video->id,
-                'user_id' => $user->id,
+                ($this->vendors ? 'supplier_id' : 'user_id') => $user->id,
                 'created_at' => now(),
             ]);
 

@@ -602,6 +602,16 @@ return [
         'quarantine' => 'যাচাইয়ের জন্য আলাদা রাখা',
     ],
 
+    'learning_audience' => [
+
+        'partners' => 'পার্টনার',
+
+        'vendors' => 'ভেন্ডর',
+
+        'everyone' => 'পার্টনার ও ভেন্ডর',
+
+    ],
+
     'learning_video' => [
 
         'draft' => 'খসড়া',

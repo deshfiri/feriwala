@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import { ImageIcon, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import LearningVideoController from '@/actions/App/Http/Controllers/Admin/LearningVideoController';
+import ChoiceGroup from '@/components/forms/choice-group';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
@@ -13,6 +14,7 @@ import {
     durationOfYoutube,
 } from '@/components/learning/detect-duration';
 import { formatDuration } from '@/components/learning/format';
+import InputError from '@/components/input-error';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -43,10 +45,15 @@ type Video = {
     is_featured: boolean;
     show_on_dashboard: boolean;
     notify_partners: boolean;
+    /** Who it is for (D112). */
+    audience: Audience;
     notified_at: string | null;
     status: string;
     views: number;
 };
+
+/** Who sees a learning video in their Learning Center (D112). */
+type Audience = 'partners' | 'vendors' | 'everyone';
 
 /** Where a learning video plays from (decided 2026-12-15); never an upload. */
 type Source =
@@ -71,6 +78,7 @@ type Props = {
     categories: (Option & { enabled: boolean })[];
     sources: Option[];
     statuses: Option[];
+    audiences: Option[];
     metadata_url: string;
     can: { create: boolean; edit: boolean; publish: boolean; delete: boolean };
 };
@@ -95,6 +103,7 @@ export default function LearningVideoForm({
     categories,
     sources,
     statuses,
+    audiences,
     metadata_url,
     can,
 }: Props) {
@@ -117,6 +126,9 @@ export default function LearningVideoForm({
         video?.show_on_dashboard ?? true,
     );
     const [notify, setNotify] = useState(video?.notify_partners ?? false);
+    const [audience, setAudience] = useState<Audience>(
+        video?.audience ?? 'partners',
+    );
     const [removeThumbnail, setRemoveThumbnail] = useState(false);
     // A picture staff chose themselves is never replaced by one read from the link.
     const [pickedThumbnail, setPickedThumbnail] = useState(false);
@@ -603,6 +615,25 @@ export default function LearningVideoForm({
                                 )}
                             >
                                 <div className="grid gap-4">
+                                    <div className="grid gap-1">
+                                        <ChoiceGroup<Audience>
+                                            name="audience"
+                                            label={t(
+                                                'learning.admin.form.audience',
+                                            )}
+                                            columns={3}
+                                            value={audience}
+                                            onChange={setAudience}
+                                            choices={audiences.map(
+                                                (option) => ({
+                                                    value: option.value as Audience,
+                                                    label: option.label,
+                                                }),
+                                            )}
+                                        />
+                                        <InputError message={errors.audience} />
+                                    </div>
+
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         <FormField
                                             label={t(

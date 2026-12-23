@@ -6,9 +6,11 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Learning\Actions\RecordLearningProgress;
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Jobs\DeliverLearningVideoNotification;
+use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
@@ -18,6 +20,7 @@ use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Storage\R2StorageSettings;
+use App\Domain\Supplier\Models\Supplier;
 use App\Integrations\Storage\R2Manager;
 use App\Notifications\Learning\LearningVideoPublished;
 use Aws\Command;
@@ -68,6 +71,7 @@ function learningPayload(array $overrides = []): array
         'is_featured' => '0',
         'show_on_dashboard' => '1',
         'notify_partners' => '0',
+        'audience' => 'partners',
         'status' => 'published',
         ...$overrides,
     ];
@@ -694,7 +698,7 @@ describe('watching', function () {
         $record = app(RecordLearningProgress::class);
 
         // Ten minutes claimed at once, with a ten-second "length": nothing gained, the position kept.
-        $record->handle($this->partner, $this->account, $video, 'progress', 300, 10, 600, [[0, 600]]);
+        $record->handle(LearningViewer::partner($this->partner, $this->account), $video, 'progress', 300, 10, 600, [[0, 600]]);
         $progress = LearningVideoProgress::query()->sole();
 
         expect($progress->watched_seconds)->toBe(0)
@@ -704,13 +708,13 @@ describe('watching', function () {
 
         // Ten seconds later, at most twenty (the fastest speed) can be added.
         $this->travel(10)->seconds();
-        $record->handle($this->partner, $this->account, $video, 'progress', 320, 600, 600, [[0, 600]]);
+        $record->handle(LearningViewer::partner($this->partner, $this->account), $video, 'progress', 320, 600, 600, [[0, 600]]);
 
         expect($progress->refresh()->watched_seconds)->toBe(20)
             ->and($progress->watched_ranges)->toBe([[0, 20]]);
 
         // A second tab reporting at the same moment adds nothing more.
-        $record->handle($this->partner, $this->account, $video, 'progress', 330, 600, 10, [[20, 30]]);
+        $record->handle(LearningViewer::partner($this->partner, $this->account), $video, 'progress', 330, 600, 10, [[20, 30]]);
 
         expect($progress->refresh()->watched_seconds)->toBe(20)
             ->and($progress->watched_ranges)->toBe([[0, 20]])
@@ -739,12 +743,12 @@ describe('analytics', function () {
 
         foreach ([$this->partner, $other->owner] as $user) {
             $account = $user->is($this->partner) ? $this->account : $other;
-            app(RecordLearningProgress::class)->handle($user, $account, $video, 'play', 0, 100, 0);
+            app(RecordLearningProgress::class)->handle(LearningViewer::partner($user, $account), $video, 'play', 0, 100, 0);
         }
 
         foreach (range(0, 9) as $step) {
             $this->travel(10)->seconds();
-            app(RecordLearningProgress::class)->handle($this->partner, $this->account, $video, 'progress', ($step + 1) * 10, 100, 10, [[$step * 10, ($step + 1) * 10]]);
+            app(RecordLearningProgress::class)->handle(LearningViewer::partner($this->partner, $this->account), $video, 'progress', ($step + 1) * 10, 100, 10, [[$step * 10, ($step + 1) * 10]]);
         }
 
         $this->actingAs($this->staff)
@@ -767,5 +771,147 @@ describe('analytics', function () {
         expect($event)->not->toBeNull()
             ->and($event->onOneServer)->toBeTrue()
             ->and($event->withoutOverlapping)->toBeTrue();
+    });
+});
+
+describe('who a video is for (D112)', function () {
+    beforeEach(function () {
+        $this->vendor = Supplier::factory()->create();
+        $this->forPartners = learningVideo(['title' => 'For partners', 'audience' => LearningAudience::Partners]);
+        $this->forVendors = learningVideo(['title' => 'For vendors', 'audience' => LearningAudience::Vendors]);
+        $this->forEveryone = learningVideo(['title' => 'For everyone', 'audience' => LearningAudience::Everyone]);
+    });
+
+    it('saves who a video is for, and refuses anyone else', function () {
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['title' => 'Vendor lesson', 'audience' => 'vendors']))
+            ->assertSessionHasNoErrors();
+
+        expect(LearningVideo::query()->where('title', 'Vendor lesson')->sole()->audience)->toBe(LearningAudience::Vendors);
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['title' => 'Nobody', 'audience' => 'customers']))
+            ->assertSessionHasErrors('audience');
+
+        // Staff can list the videos by who they are for.
+        $this->actingAs($this->staff)
+            ->get(route('admin.learning-center.videos.index', ['audience' => 'vendors']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('videos.data', 2)
+                ->where('videos.data.0.audience', 'vendors')
+                ->where('videos.data.0.audience_label', 'Vendors'));
+    });
+
+    it('shows a partner only what is for partners, and nothing meant for vendors alone', function () {
+        $this->actingAs($this->partner)
+            ->get(route('learning.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('learning/index')
+                ->where('index_url', route('learning.index'))
+                ->where('videos', fn ($videos) => collect($videos)->pluck('title')->sort()->values()->all() === ['For everyone', 'For partners']));
+
+        $this->actingAs($this->partner)->get(route('learning.show', $this->forVendors->public_id))->assertNotFound();
+        $this->actingAs($this->partner)
+            ->postJson(route('learning.progress', $this->forVendors->public_id), ['event' => 'play', 'position' => 0, 'watched' => 0])
+            ->assertNotFound();
+        $this->actingAs($this->partner)->get(route('learning.show', $this->forEveryone->public_id))->assertOk();
+    });
+
+    it('gives an approved vendor their own Learning Center, with only what is for vendors', function () {
+        $this->actingAs($this->vendor, 'supplier')
+            ->get(route('supplier.learning.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('supplier/learning/index')
+                ->where('index_url', route('supplier.learning.index'))
+                ->where('more_url', route('supplier.learning.more'))
+                ->where('videos', fn ($videos) => collect($videos)->pluck('title')->sort()->values()->all() === ['For everyone', 'For vendors'])
+                // The category counts only what vendors may watch.
+                ->where('categories', fn ($categories) => collect($categories)->firstWhere('id', $this->category->public_id)['videos'] === 2)
+                ->where('videos.0.url', fn (string $url) => str_starts_with($url, route('supplier.learning.index'))));
+
+        $this->actingAs($this->vendor, 'supplier')
+            ->get(route('supplier.learning.show', $this->forVendors->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('supplier/learning/show')
+                ->where('progress_url', route('supplier.learning.progress', $this->forVendors->public_id)));
+
+        $this->actingAs($this->vendor, 'supplier')->get(route('supplier.learning.show', $this->forPartners->public_id))->assertNotFound();
+        $this->actingAs($this->vendor, 'supplier')
+            ->postJson(route('supplier.learning.progress', $this->forPartners->public_id), ['event' => 'play', 'position' => 0, 'watched' => 0])
+            ->assertNotFound();
+
+        // Not yet approved: not theirs to open.
+        $pending = Supplier::factory()->underReview()->create();
+        expect($this->actingAs($pending, 'supplier')->get(route('supplier.learning.index'))->isOk())->toBeFalse();
+    });
+
+    it('keeps a vendor\'s progress under their vendor login, and counts them in the analytics', function () {
+        $this->actingAs($this->vendor, 'supplier')
+            ->postJson(route('supplier.learning.progress', $this->forEveryone->public_id), ['event' => 'play', 'position' => 0, 'watched' => 0])
+            ->assertOk();
+        app(RecordLearningProgress::class)->handle(LearningViewer::partner($this->partner, $this->account), $this->forEveryone, 'play', 0, 100, 0);
+
+        $vendorRow = LearningVideoProgress::query()->where('supplier_id', $this->vendor->id)->sole();
+        expect($vendorRow->user_id)->toBeNull()
+            ->and($vendorRow->business_account_id)->toBeNull()
+            ->and(LearningVideoView::query()->where('supplier_id', $this->vendor->id)->count())->toBe(1);
+
+        // The vendor sees their own progress, never the partner's.
+        $this->actingAs($this->vendor, 'supplier')
+            ->get(route('supplier.learning.show', $this->forEveryone->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('video.progress.position_seconds', 0));
+
+        $this->actingAs($this->staff)
+            ->get(route('admin.learning-center.analytics', ['period' => 'all']))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps(fn (Assert $loaded) => $loaded
+                    ->where('report.totals.views', 2)
+                    ->where('report.totals.viewers', 2)
+                    ->where('report.totals.learners', 2)
+                    // Partner activity lists businesses only.
+                    ->has('report.partners', 1)));
+    });
+
+    it('tells only those a video is for, and the vendor\'s bell opens it in their panel', function () {
+        Queue::fake();
+        $suspended = Supplier::factory()->suspended()->create();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['title' => 'Vendors only', 'audience' => 'vendors', 'notify_partners' => '1']))
+            ->assertSessionHasNoErrors();
+        $video = LearningVideo::query()->where('title', 'Vendors only')->sole();
+
+        Queue::assertPushed(DeliverLearningVideoNotification::class, 1);
+        Queue::pushed(DeliverLearningVideoNotification::class)->each->handle();
+
+        expect($this->vendor->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1)
+            ->and($suspended->notifications()->count())->toBe(0)
+            ->and($this->partner->notifications()->count())->toBe(0);
+
+        $this->actingAs($this->vendor, 'supplier')
+            ->get(route('supplier.notifications.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('notifications.0.href', route('supplier.learning.show', $video->public_id)));
+
+        // For both: partners and vendors are each told, once.
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['title' => 'Both', 'audience' => 'everyone', 'notify_partners' => '1']))
+            ->assertSessionHasNoErrors();
+        Queue::pushed(DeliverLearningVideoNotification::class)->each->handle();
+
+        expect($this->vendor->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(2)
+            ->and($this->partner->notifications()->where('type', LearningVideoPublished::class)->count())->toBe(1);
+    });
+
+    it('keeps a video meant for vendors off the partner dashboard', function () {
+        LearningVideo::query()->update(['show_on_dashboard' => true]);
+
+        $this->actingAs($this->partner)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->loadDeferredProps('learning', fn (Assert $loaded) => $loaded
+                    ->where('learning.videos', fn ($videos) => ! collect($videos)->pluck('title')->contains('For vendors'))));
     });
 });

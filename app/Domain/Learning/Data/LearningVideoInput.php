@@ -2,6 +2,7 @@
 
 namespace App\Domain\Learning\Data;
 
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use Carbon\CarbonImmutable;
@@ -32,5 +33,6 @@ readonly class LearningVideoInput
         public bool $showOnDashboard,
         public bool $notifyPartners,
         public LearningVideoStatus $status,
+        public LearningAudience $audience = LearningAudience::Partners,
     ) {}
 }
