@@ -186,6 +186,45 @@ return [
         'insufficient_stock' => 'Only :available available to order.',
     ],
 
+    // Wholesale minimum order rules (D116).
+    'requirements' => [
+        'title' => 'Wholesale order requirements',
+        'per_product' => 'Minimum per product',
+        'order_amount' => 'Minimum order amount',
+        'order_quantity' => 'Minimum order quantity',
+        'of_pieces' => ':current / :required PCS',
+        'or' => 'or',
+        'and' => 'and',
+        'met' => 'Wholesale order requirements met.',
+        'per_product_short' => 'Minimum :min pieces required per product.',
+        'product_minimum_short' => 'Order at least the minimum of each product.',
+        'more_amount' => ':amount more',
+        'more_items' => '{1} :count more item|[2,*] :count more items',
+        'add_more' => 'Add :what to complete your wholesale order.',
+        'state_met' => 'met',
+        'state_not_met' => 'not met yet',
+    ],
+
+    // Admin → Settings → Wholesale order settings (D116).
+    'settings' => [
+        'title' => 'Wholesale order settings',
+        'rules' => 'Minimum order rules',
+        'enabled' => 'Minimum order restrictions',
+        'per_product' => 'Minimum quantity per product',
+        'order_amount' => 'Minimum total order amount',
+        'order_quantity' => 'Minimum total order quantity',
+        'logic' => 'Order validation logic',
+        'logic_or' => 'Amount OR quantity',
+        'logic_and' => 'Amount AND quantity',
+        'logic_or_help' => 'Either one is enough.',
+        'logic_and_help' => 'Both are needed.',
+        'pcs' => 'PCS',
+        'pieces' => ':count PCS',
+        'save' => 'Save changes',
+        'saved' => 'Wholesale order settings saved.',
+        'amount_positive' => 'Enter an amount above zero, or switch this rule off.',
+    ],
+
     'refused' => [
         'destination_missing' => 'Choose whether to store your products at Banij Warehouse or have them delivered.',
         'billing_address_missing' => 'Add a billing address before confirming.',
@@ -193,6 +232,7 @@ return [
         'choose_variation' => 'Choose a variation of this product.',
         'variation_unavailable' => 'That variation is not available.',
         'below_minimum' => 'Order at least :min units of this product.',
+        'stock_below_minimum' => 'Only :available in stock, fewer than the minimum of :min, so this product cannot be ordered now.',
         'above_maximum' => 'Order at most :max units of this product in one order.',
         'insufficient_stock' => 'Only :available units are available to order right now.',
         'cart_full' => 'A cart holds up to :max products. Remove one first.',

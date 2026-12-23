@@ -69,6 +69,8 @@ class WholesaleCartController extends Controller
                 'has_problems' => $quote->hasProblems(),
                 'has_price_changes' => $quote->hasPriceChanges(),
                 'ready_for_checkout' => $quote->isReadyForCheckout(),
+                // The wholesale minimum rules, each met or not (D116).
+                'requirements' => $quote->requirements?->toArray(),
             ],
         ]);
     }
@@ -231,7 +233,8 @@ class WholesaleCartController extends Controller
                     ->implode(' / '),
             ],
             'quantity' => $item->quantity,
-            'min_order_quantity' => $product->min_order_quantity,
+            // The product's own minimum or the wholesale setting's, whichever is higher (D116).
+            'min_order_quantity' => $line->minimum,
             'max_order_quantity' => $product->max_order_quantity,
             'available' => $line->available,
             'unit_price' => $line->unitPrice?->jsonSerialize(),

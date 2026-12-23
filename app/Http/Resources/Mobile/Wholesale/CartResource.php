@@ -30,6 +30,12 @@ class CartResource extends JsonResource
             /** A price moved since the person last saw it; `POST /wholesale/cart/prices` accepts the new prices. */
             'has_price_changes' => $quote->hasPriceChanges(),
             'ready_for_checkout' => $quote->isReadyForCheckout(),
+            /**
+             * The wholesale minimum order rules, each met or not, and what is
+             * still missing in words to show (D116). A rule switched off is null.
+             * `null` for an empty cart.
+             */
+            'requirements' => $quote->requirements?->toArray(),
         ];
     }
 }

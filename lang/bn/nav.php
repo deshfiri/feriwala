@@ -92,6 +92,7 @@ return [
     'system_health' => 'সিস্টেম হেলথ',
     'website_pricing' => 'ওয়েবসাইট মূল্য',
     'storefront_policies' => 'স্টোরফ্রন্ট নীতিমালা',
+    'wholesale_order_settings' => 'পাইকারি অর্ডার সেটিংস',
     'marketing_tracking' => 'মার্কেটিং ও ট্র্যাকিং',
     'referral_settings' => 'পার্টনার নেটওয়ার্ক সেটিংস',
     'referral_commissions' => 'পার্টনার নেটওয়ার্ক',

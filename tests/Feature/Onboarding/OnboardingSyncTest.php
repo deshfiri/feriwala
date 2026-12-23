@@ -250,6 +250,26 @@ describe('a package Banij assigns', function () {
             ->assertInertia(fn (Assert $page) => $page->where('progress.package.body', __('onboarding.assigned.paid')));
     });
 
+    it('shows a package Banij recorded as paid, or gave free, as that on the account page, not as awaiting payment', function (string $payment, string $label) {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => $payment,
+                'reason' => 'Settled with Banij.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('admin.accounts.show', $this->account->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('subscription.status', 'pending_payment')
+                ->where('subscription.status_label', $label)
+                ->where('subscription.status_tone', 'success'));
+    })->with([
+        'paid outside' => ['paid', 'Paid outside the platform'],
+        'free' => ['waived', 'Payment waived'],
+    ]);
+
     it('asks for the payment again when Banij changes its mind from free to paid', function () {
         foreach (['waived', 'due'] as $payment) {
             $this->actingAs($this->superAdmin)

@@ -10,8 +10,11 @@ use App\Domain\Inventory\Queries\StockAvailability;
 use App\Domain\Inventory\StockEnforcement;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Data\CartQuote;
+use App\Domain\Wholesale\Data\WholesaleMinimumRules;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Models\CartItem;
+use App\Domain\Wholesale\WholesaleMinimums;
+use App\Domain\Wholesale\WholesaleOrderRequirements;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
@@ -42,6 +45,8 @@ class PriceCart
         protected WholesalePriceResolver $prices,
         protected StockAvailability $stock,
         protected StockEnforcement $enforcement,
+        protected WholesaleMinimums $minimums,
+        protected WholesaleOrderRequirements $requirements,
     ) {}
 
     public function quote(?Cart $cart, BusinessAccount $account): CartQuote
@@ -74,9 +79,10 @@ class PriceCart
 
         $lines = [];
         $subtotal = Money::zero(Currency::BDT);
+        $rules = $this->minimums->current();
 
         foreach ($items as $item) {
-            $line = $this->line($item, $account, $available);
+            $line = $this->line($item, $account, $available, $rules);
             $lines[] = $line;
 
             if ($line->isPurchasable() && $line->lineTotal !== null) {
@@ -84,17 +90,45 @@ class PriceCart
             }
         }
 
-        return new CartQuote($lines, $subtotal);
+        return new CartQuote($lines, $subtotal, $this->requirements->check($rules, $this->forRequirements($lines)));
+    }
+
+    /**
+     * The lines the wholesale minimum rules count (D116): every line Banij
+     * sells to this account, each at its own minimum, priced as the cart is.
+     *
+     * @param  array<int, CartLineQuote>  $lines
+     * @return list<array{key: string, quantity: int, subtotal: Money, minimum: int}>
+     */
+    protected function forRequirements(array $lines): array
+    {
+        $counted = [];
+
+        foreach ($lines as $line) {
+            if ($line->lineTotal === null) {
+                continue;
+            }
+
+            $counted[] = [
+                'key' => $line->item->product_id.':'.($line->item->product_variant_id ?? '-'),
+                'quantity' => $line->item->quantity,
+                'subtotal' => $line->lineTotal,
+                'minimum' => $line->minimum,
+            ];
+        }
+
+        return $counted;
     }
 
     /**
      * @param  array<string, array{sku: string, in_stock: bool, quantity: int, updated_at: string|null}>  $available
      */
-    protected function line(CartItem $item, BusinessAccount $account, array $available): CartLineQuote
+    protected function line(CartItem $item, BusinessAccount $account, array $available, WholesaleMinimumRules $rules): CartLineQuote
     {
         $product = $item->product;
         $variant = $item->variant;
         $problems = [];
+        $minimum = $rules->minimumFor($product);
 
         $eligible = $this->eligibility->isEligible($product, $account, SalesChannel::Wholesale);
 
@@ -110,7 +144,7 @@ class PriceCart
             $problems[] = CartLineQuote::VARIATION_UNAVAILABLE;
         }
 
-        if ($item->quantity < $product->min_order_quantity) {
+        if ($item->quantity < $minimum) {
             $problems[] = CartLineQuote::BELOW_MINIMUM;
         }
 
@@ -126,7 +160,7 @@ class PriceCart
         }
 
         if (! $eligible) {
-            return new CartLineQuote($item, 0, null, null, null, $item->unit_price_seen, false, $problems);
+            return new CartLineQuote($item, 0, null, null, null, $item->unit_price_seen, false, $problems, $minimum);
         }
 
         $unit = $this->prices->unitPrice($product, $variant, $item->quantity);
@@ -141,6 +175,7 @@ class PriceCart
             unitPriceSeen: $seen,
             priceChanged: $seen !== null && ! $seen->equals($unit),
             problems: $problems,
+            minimum: $minimum,
         );
     }
 }

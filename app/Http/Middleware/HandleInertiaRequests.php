@@ -207,6 +207,9 @@ class HandleInertiaRequests extends Middleware
         // their own orders and holds none of this.
         [PermissionModule::FraudProtection, PermissionAction::View],
 
+        // Admin → Settings → Wholesale order settings (D116).
+        [PermissionModule::Wholesale, PermissionAction::View],
+
         // Three more links gated on abilities that were never shipped (found
         // by NavigationPermissionsTest): Shipments, Integrations and the
         // account verification settings.

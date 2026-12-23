@@ -523,6 +523,7 @@ function Summary({
                                 <StockLine
                                     inStock={product.in_stock}
                                     available={product.available ?? 0}
+                                    minimum={product.min_order_quantity ?? 1}
                                 />
                             ))}
                     </div>
@@ -618,6 +619,9 @@ function Variations({
                                     <StockLine
                                         inStock={variant.in_stock}
                                         available={variant.available ?? 0}
+                                        minimum={
+                                            product.min_order_quantity ?? 1
+                                        }
                                     />
                                 )}
                         </div>
@@ -883,15 +887,35 @@ function AddToCart({
     );
 }
 
-/** In stock with how many this account can order, or out of stock — in words. */
+/**
+ * In stock with how many this account can order, or out of stock, in words.
+ * Some left but fewer than the minimum is said as that (D116): it cannot be
+ * ordered, but it is not out of stock.
+ */
 function StockLine({
     inStock,
     available,
+    minimum = 1,
 }: {
     inStock: boolean;
     available: number;
+    minimum?: number;
 }) {
     const { t } = useTranslation();
+
+    if (!inStock && available > 0 && available < minimum) {
+        return (
+            <span className="inline-flex flex-wrap items-center justify-start gap-2 sm:justify-end">
+                <StatusPill
+                    tone="warning"
+                    label={t('catalog.browse.below_minimum_stock', {
+                        count: available,
+                        min: minimum,
+                    })}
+                />
+            </span>
+        );
+    }
 
     return (
         <span className="inline-flex flex-wrap items-center justify-start gap-2 sm:justify-end">

@@ -3640,6 +3640,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
 - **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
 
+## D116 — Wholesale minimum order rules, set in Admin → Settings (2026-12-23)
+
+**Instructed by the Project Owner on 2026-12-23** (_Wholesale Minimum Order System_).
+
+- **The rules.** Every product (each variation on its own) at least its minimum pieces, **and** the order at least the minimum amount **or** the minimum pieces (or **and**, as the admin chooses). Out of the box: 3 pieces per product, and ৳500 or 6 pieces. A product's own minimum still applies where it is higher.
+- **Admin → Settings → Wholesale order settings.** One switch for all the rules, a switch and a value for each, and the OR/AND choice. Values read as text until Edit; Save changes (no reset button, owner 2026-12-23). Seen with `wholesale.view`, changed with `wholesale.edit`. Quantities are whole pieces of at least one; the amount is above zero.
+- **What counts.** The products' subtotal after any product price; never delivery, payment or COD fees, tax or another charge. Pieces are all products together. The same product or variation on two lines counts as one. With the rules off, a product is ordered at its own minimum (at least one).
+- **Where it holds.** One checker (`WholesaleOrderRequirements`) for the cart, checkout, placing an order, changing one (partner and staff) and the app's cart. The server always works it out again; the browser only shows it. The cart shows each rule met or not, with what is missing, and opens checkout only when all are met. A product with fewer in stock than its minimum cannot be ordered, and says so.
+- **Orders keep their rules.** An order keeps the rules it was placed under (`orders.wholesale_minimums`), and changing it later is held to those, never to today's settings. An order placed before this has none and keeps only each product's own minimum. Settings apply at once to every cart and new order.
+- **Not built:** Banij has no admin screen that creates a wholesale order, so there is none to hold to these rules; staff changing an order are.
+
 ## D117 — Sending an application back names exactly what to fix; Banij can correct it and approve (2026-12-23) — **amends D39 step 8 and D109**
 
 **Instructed by the Project Owner on 2026-12-23:** "if there is some misinformation, we can edit the information and approve that. Also we can send it back to the partner for correction the information for a single specific information … from the partner panel, make it 100% easy … from the account overview we can see all the information about their account … never make duplicate the data."

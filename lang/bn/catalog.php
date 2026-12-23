@@ -412,6 +412,7 @@ return [
         'all_stock' => 'যেকোনো স্টক',
         'in_stock' => 'স্টকে আছে',
         'out_of_stock' => 'স্টক শেষ',
+        'below_minimum_stock' => 'মাত্র :countটি আছে, সর্বনিম্ন :min',
         'price_min' => 'সর্বনিম্ন দাম (৳)',
         'price_max' => 'সর্বোচ্চ দাম (৳)',
         'available_to_order' => ':countটি অর্ডার করা যায়',

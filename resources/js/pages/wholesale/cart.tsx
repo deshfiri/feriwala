@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import WholesaleCartController from '@/actions/App/Http/Controllers/Erp/WholesaleCartController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import QuantityStepper from '@/components/forms/quantity-stepper';
+import OrderRequirements from '@/components/wholesale/order-requirements';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -164,6 +165,14 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                                 <p className="text-muted-foreground mt-3 text-xs">
                                     {t('wholesale.cart.subtotal_help')}
                                 </p>
+
+                                {cart.requirements && (
+                                    <div className="mt-4 border-t pt-4">
+                                        <OrderRequirements
+                                            requirements={cart.requirements}
+                                        />
+                                    </div>
+                                )}
 
                                 <div className="mt-4 space-y-2">
                                     {cart.ready_for_checkout ? (

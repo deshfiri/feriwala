@@ -50,7 +50,8 @@ class CartLineResource extends JsonResource
                     ->implode(' / '),
             ],
             'quantity' => $item->quantity,
-            'min_order_quantity' => $product->min_order_quantity,
+            /** The fewest pieces of this line that may be ordered: the product's own minimum or the wholesale setting's, whichever is higher. */
+            'min_order_quantity' => $line->minimum,
             'max_order_quantity' => $product->max_order_quantity,
             /** Units this account can order now. */
             'available' => $line->available,
