@@ -567,12 +567,6 @@ type DomainCheckResult = {
     status: DomainStatus;
     reason: string | null;
     disclaimer: string;
-    suggestions: {
-        name: string;
-        extension: string;
-        domain: string;
-        status: DomainStatus;
-    }[];
 };
 
 const statusTone: Record<DomainStatus, StatusTone> = {
@@ -604,8 +598,8 @@ function DomainCheck({
     const [checking, setChecking] = useState(false);
     const [result, setResult] = useState<DomainCheckResult | null>(null);
 
-    const check = async (checkName = name, checkExtension = extension) => {
-        if (checkName.trim() === '') {
+    const check = async () => {
+        if (name.trim() === '') {
             return;
         }
 
@@ -615,8 +609,8 @@ function DomainCheck({
             const response = await fetch(
                 OnboardingApplicationController.checkDomain.url({
                     query: {
-                        name: checkName.trim().toLowerCase(),
-                        extension: checkExtension,
+                        name: name.trim().toLowerCase(),
+                        extension,
                     },
                 }),
                 {
@@ -706,72 +700,55 @@ function DomainCheck({
                 </Button>
             </div>
 
-            {result && (
-                <div className="space-y-3 rounded-lg border p-4" role="status">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <span className="font-medium break-all">
-                            {result.domain ?? name}
-                        </span>
-                        <StatusPill
-                            tone={statusTone[result.status]}
-                            label={
-                                result.reason ??
-                                t(
-                                    `onboarding.business.domain_status.${result.status}`,
-                                )
-                            }
-                        />
-                    </div>
-                    {(result.status === 'available' ||
-                        result.status === 'unknown') && (
-                        <p className="text-muted-foreground text-sm">
-                            {result.disclaimer}
-                        </p>
-                    )}
-
-                    {result.status !== 'available' &&
-                        result.suggestions.length > 0 && (
-                            <div className="space-y-2 border-t pt-3">
-                                <p className="text-sm font-medium">
-                                    {t(
-                                        'onboarding.business.domain_alternatives',
-                                    )}
-                                </p>
-                                <ul className="divide-y">
-                                    {result.suggestions.map((suggestion) => (
-                                        <li
-                                            key={suggestion.domain}
-                                            className="flex items-center justify-between gap-3 py-2"
-                                        >
-                                            <span className="text-sm break-all">
-                                                {suggestion.domain}
-                                            </span>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => {
-                                                    onChange(
-                                                        suggestion.name,
-                                                        suggestion.extension,
-                                                    );
-                                                    void check(
-                                                        suggestion.name,
-                                                        suggestion.extension,
-                                                    );
-                                                }}
-                                            >
-                                                {t(
-                                                    'onboarding.business.domain_use',
-                                                )}
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
+            {/* Taken: no names are suggested (Project Owner,
+                2026-12-23); the partner changes their own and checks
+                again. */}
+            {result &&
+                (result.status === 'registered' ||
+                    result.status === 'taken_on_banij') && (
+                    <Notice
+                        tone="warning"
+                        role="status"
+                        title={t(
+                            'onboarding.business.domain_unavailable_title',
                         )}
-                </div>
-            )}
+                        data-test="domain-unavailable"
+                    >
+                        <p>
+                            {t('onboarding.business.domain_unavailable_body')}
+                        </p>
+                    </Notice>
+                )}
+
+            {result &&
+                result.status !== 'registered' &&
+                result.status !== 'taken_on_banij' && (
+                    <div
+                        className="space-y-3 rounded-lg border p-4"
+                        role="status"
+                    >
+                        <div className="flex flex-wrap items-center gap-3">
+                            <span className="font-medium break-all">
+                                {result.domain ?? name}
+                            </span>
+                            <StatusPill
+                                tone={statusTone[result.status]}
+                                label={
+                                    result.reason ??
+                                    t(
+                                        `onboarding.business.domain_status.${result.status}`,
+                                    )
+                                }
+                            />
+                        </div>
+                        {(result.status === 'available' ||
+                            result.status === 'unknown') && (
+                            <p className="text-muted-foreground text-sm">
+                                {result.disclaimer}
+                            </p>
+                        )}
+                    </div>
+                )}
         </div>
     );
 }
