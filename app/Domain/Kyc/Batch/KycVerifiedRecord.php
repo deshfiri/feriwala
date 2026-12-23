@@ -67,7 +67,7 @@ final class KycVerifiedRecord
     }
 
     /**
-     * @param  list<array{0: KycRound, 1: mixed}>  $rounds  newest first, with when each was approved
+     * @param  array<int, array{0: KycRound, 1: mixed}>  $rounds  newest first, with when each was approved
      * @return array<string, Section>
      */
     private function sections(array $rounds): array
