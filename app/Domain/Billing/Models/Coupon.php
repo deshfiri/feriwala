@@ -26,7 +26,8 @@ use RoundingMode;
  * @property string $code
  * @property string $name
  * @property DiscountType $discount_type
- * @property int $value
+ * @property int $value  a percentage coupon's rate, in basis points
+ * @property Money|null $amount  a fixed coupon's amount, flat Taka (D118)
  * @property string $currency_code
  * @property CouponScope $applies_to
  * @property int|null $package_id
@@ -55,6 +56,7 @@ class Coupon extends Model
             'discount_type' => DiscountType::class,
             'applies_to' => CouponScope::class,
             'value' => 'integer',
+            'amount' => MoneyCast::class,
             'minimum_spend' => MoneyCast::class,
             'maximum_discount' => MoneyCast::class,
             'usage_limit' => 'integer',
@@ -137,11 +139,10 @@ class Coupon extends Model
     /**
      * What this coupon takes off a given base.
      *
-     * `value` is dual-purpose and, per D24, is untouched by D26's flat-Taka
-     * conversion: basis points for a percentage coupon (10 000 = 100%), still
-     * poisha for a fixed one. Percentages are **rounded down**, so a discount
-     * is never a unit more generous than the rate says. A cap applies
-     * afterwards, and the result never exceeds the base — a coupon cannot turn
+     * A percentage coupon's rate is in basis points (10 000 = 100%), a fixed
+     * coupon's amount flat Taka (D118). Percentages are **rounded down**, so a
+     * discount is never a unit more generous than the rate says. A cap applies
+     * afterwards, and the result never exceeds the base: a coupon cannot turn
      * a sale into a payout.
      */
     public function discountOn(Money $base): Money
@@ -150,9 +151,7 @@ class Coupon extends Model
 
         $raw = $this->discount_type === DiscountType::Percentage
             ? $base->percentage(self::percentFromBasisPoints($this->value), RoundingMode::TowardsZero)
-            // The one deliberate poisha-to-Taka boundary D24 still calls for:
-            // `value` for a fixed coupon is still stored in minor units.
-            : Money::fromDecimal(bcdiv((string) $this->value, '100', $currency->scale()), $currency);
+            : ($this->amount ?? Money::zero($currency));
 
         $cap = $this->maximum_discount;
 

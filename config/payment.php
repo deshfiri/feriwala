@@ -7,15 +7,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Banij's own coupons (D44)
+    | Banij's own coupons (D44, D118)
     |--------------------------------------------------------------------------
     |
-    | Codes that came off package fees and wholesale orders. No longer offered:
-    | the admin screen is gone and every code is refused. The records stay, for
-    | the payments and invoices that used one. A partner's coupons for their own
-    | website are separate (`website_coupons`).
+    | `package_coupons`: codes staff issue under Settings → Package coupons and
+    | a partner types on the package checkout (D118). On.
+    |
+    | `platform_coupons`: Banij's codes on wholesale orders. Still off (D44):
+    | every wholesale code is refused. A partner's coupons for their own website
+    | are separate (`website_coupons`).
     |
     */
+
+    'package_coupons' => (bool) env('PACKAGE_COUPONS', true),
 
     'platform_coupons' => false,
 
