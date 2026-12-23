@@ -10,11 +10,13 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Package\Actions\AssignPackage;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -37,6 +39,8 @@ function onboardingSyncPackage(): Package
         'fee' => Money::fromDecimal('5000.00'),
         'currency_code' => 'BDT',
         'validity_days' => 365,
+        'required_deposit' => Money::zero(),
+        'minimum_balance' => Money::zero(),
         'is_active' => true,
         'is_public' => true,
     ]);
@@ -168,6 +172,48 @@ describe('a package Banij assigns', function () {
 
         expect(UserPackage::query()->where('business_account_id', $account->id)->sole()->status)
             ->toBe(UserPackageStatus::PendingPayment);
+    });
+
+    it('counts a package Banij gave for nothing as the package and the payment done', function () {
+        // The way before D109: a live promotional term, nothing to pay, and
+        // the partner was still being asked to choose and pay (owner, 2026-12-23).
+        $account = testBusinessAccount(AccountStatus::PaymentPending);
+        KycSubmission::create([
+            'business_account_id' => $account->id,
+            'status' => KycStatus::Approved,
+            'round' => 1,
+        ]);
+        app(AssignPackage::class)->handle(
+            account: $account,
+            package: onboardingSyncPackage(),
+            actor: $this->superAdmin,
+            reason: 'Launch partner.',
+            startsAt: CarbonImmutable::now(),
+            promotional: true,
+        );
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('progress.steps.2.state', 'done')
+                ->where('progress.steps.3.state', 'done')
+                ->where('progress.current_step', 'details')
+                ->where('progress.package.body', __('onboarding.assigned.waived')));
+
+        expect($account->refresh()->status)->toBe(AccountStatus::KycApproved)
+            ->and(Payment::query()->where('business_account_id', $account->id)->exists())->toBeFalse();
+
+        $this->actingAs($account->owner)->get(route('checkout.show'))->assertRedirect();
+        $this->actingAs($account->owner)->get(route('packages.index'))->assertRedirect();
+
+        // Banij can still change it: no money was received for it.
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'due',
+                'reason' => 'Moving them to a paid package.',
+            ])
+            ->assertSessionHasNoErrors();
     });
 
     it('shows the partner\'s steps on their admin page', function () {
