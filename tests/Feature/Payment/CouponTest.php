@@ -21,7 +21,6 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -126,7 +125,8 @@ describe('what a coupon is worth', function () {
     it('takes a fixed amount off as given', function () {
         $coupon = couponTestCoupon([
             'discount_type' => DiscountType::Fixed,
-            'value' => 75000,
+            'value' => 0,
+            'amount' => Money::fromDecimal('750.00', Currency::BDT),
         ]);
 
         $outcome = app(CouponValidator::class)
@@ -146,7 +146,7 @@ describe('what a coupon is worth', function () {
 
     it('never discounts more than the base', function () {
         // A coupon cannot turn a sale into a payout.
-        $coupon = couponTestCoupon(['discount_type' => DiscountType::Fixed, 'value' => 9000000]);
+        $coupon = couponTestCoupon(['discount_type' => DiscountType::Fixed, 'value' => 0, 'amount' => Money::fromDecimal('90000.00', Currency::BDT)]);
 
         $outcome = app(CouponValidator::class)
             ->validate($coupon->code, $this->account, $this->package, ...couponTestFees());
@@ -505,28 +505,100 @@ describe('the checkout', function () {
     });
 });
 
-describe('Banij\'s own coupons, no longer offered', function () {
-    it('refuses every code while they are off, and still keeps what was used', function () {
+describe('package coupons, back for the package payment (D118)', function () {
+    it('accepts a code on the package checkout while wholesale codes stay refused', function () {
         config()->set('payment.platform_coupons', false);
+        config()->set('payment.package_coupons', true);
         couponTestCoupon(['code' => 'LAUNCH']);
 
-        $outcome = app(CouponValidator::class)->validateForWholesale('LAUNCH', $this->account, Money::fromDecimal('5000.00', Currency::BDT));
-
-        expect($outcome->isAccepted)->toBeFalse()
-            ->and(app(CouponValidator::class)->validate('LAUNCH', $this->account, $this->package, ...couponTestFees())->isAccepted)->toBeFalse()
-            ->and((require config_path('payment.php'))['platform_coupons'])->toBeFalse()
-            ->and(Coupon::query()->count())->toBe(1);
+        expect(app(CouponValidator::class)->validate('LAUNCH', $this->account, $this->package, ...couponTestFees())->isAccepted)->toBeTrue()
+            ->and(app(CouponValidator::class)->validateForWholesale('LAUNCH', $this->account, Money::fromDecimal('5000.00', Currency::BDT))->isAccepted)->toBeFalse()
+            ->and((require config_path('payment.php'))['platform_coupons'])->toBeFalse();
     });
 
-    it('has no admin screen or route left', function () {
-        expect(Route::has('admin.billing.coupons.store'))->toBeFalse()
-            ->and(Route::has('admin.billing.coupons.withdraw'))->toBeFalse();
+    it('takes a fixed amount off in Taka, as typed', function () {
+        $coupon = couponTestCoupon(['discount_type' => DiscountType::Fixed, 'value' => 0, 'amount' => Money::fromDecimal('250.50', Currency::BDT)]);
 
+        expect(app(CouponValidator::class)->validate($coupon->code, $this->account, $this->package, ...couponTestFees())->discount?->toDecimal())->toBe('250.50');
+    });
+});
+
+describe('issuing package coupons from the admin panel', function () {
+    beforeEach(function () {
         $this->seed(RolesAndPermissionsSeeder::class);
+        $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
+    });
 
-        $this->actingAs(testPlatformStaff(PlatformRole::PaymentManager))
-            ->get(route('admin.billing.index'))
+    it('lists the package coupons with their figures, never a wholesale one', function () {
+        couponTestCoupon(['code' => 'WELCOME', 'redeemed_count' => 3]);
+        couponTestCoupon(['code' => 'BULK', 'applies_to' => CouponScope::WholesaleOrder]);
+        couponTestCoupon(['code' => 'OLD', 'is_active' => false]);
+
+        $this->actingAs($this->admin)->get(route('admin.package-coupons.index'))
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('admin/billing')->missing('coupons'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/package-coupons')
+                ->has('coupons', 2)
+                ->where('figures.on', 1)
+                ->where('figures.uses', 3)
+                ->where('figures.ended', 1)
+                ->where('coupons.1.state', 'on')
+                ->where('can.manage', true));
+    });
+
+    it('creates a percentage coupon for one package, and a fixed one in Taka', function () {
+        $this->actingAs($this->admin)->post(route('admin.package-coupons.store'), [
+            'code' => 'welcome20', 'type' => 'percent', 'value' => '12.5', 'applies_to' => 'package_fee',
+            'package' => $this->package->slug, 'usage_limit' => 100, 'per_partner' => 1, 'max_discount' => '1000',
+        ])->assertSessionHasNoErrors();
+
+        $percent = Coupon::query()->withCode('WELCOME20')->sole();
+
+        expect($percent->value)->toBe(1250)
+            ->and($percent->amount)->toBeNull()
+            ->and($percent->package_id)->toBe($this->package->id)
+            ->and($percent->maximum_discount?->toDecimal())->toBe('1000.00')
+            ->and($percent->applies_to)->toBe(CouponScope::PackageFee);
+
+        $this->actingAs($this->admin)->post(route('admin.package-coupons.store'), [
+            'code' => 'FLAT500', 'type' => 'fixed', 'value' => '500', 'applies_to' => 'fees',
+        ])->assertSessionHasNoErrors();
+
+        expect(Coupon::query()->withCode('FLAT500')->sole()->amount?->toDecimal())->toBe('500.00');
+    });
+
+    it('refuses a code already in use, an impossible percentage and a wholesale scope', function () {
+        couponTestCoupon(['code' => 'TAKEN']);
+
+        $this->actingAs($this->admin)->post(route('admin.package-coupons.store'), ['code' => 'taken', 'type' => 'percent', 'value' => '10', 'applies_to' => 'fees'])
+            ->assertSessionHasErrors('code');
+        $this->actingAs($this->admin)->post(route('admin.package-coupons.store'), ['code' => 'NEW', 'type' => 'percent', 'value' => '101', 'applies_to' => 'fees'])
+            ->assertSessionHasErrors('value');
+        $this->actingAs($this->admin)->post(route('admin.package-coupons.store'), ['code' => 'NEW', 'type' => 'percent', 'value' => '10', 'applies_to' => 'wholesale_order'])
+            ->assertSessionHasErrors('applies_to');
+
+        expect(Coupon::query()->count())->toBe(1);
+    });
+
+    it('changes a coupon and switches it off, which refuses the code', function () {
+        $coupon = couponTestCoupon(['code' => 'EDITME']);
+
+        $this->actingAs($this->admin)->put(route('admin.package-coupons.update', $coupon->public_id), [
+            'code' => 'EDITME', 'name' => 'Eid', 'type' => 'fixed', 'value' => '300', 'applies_to' => 'package_fee',
+        ])->assertSessionHasNoErrors();
+
+        expect($coupon->refresh()->name)->toBe('Eid')->and($coupon->amount?->toDecimal())->toBe('300.00');
+
+        $this->actingAs($this->admin)->patch(route('admin.package-coupons.toggle', $coupon->public_id), ['is_active' => false])
+            ->assertSessionHasNoErrors();
+
+        expect($coupon->refresh()->is_active)->toBeFalse()
+            ->and(app(CouponValidator::class)->validate('EDITME', $this->account, $this->package, ...couponTestFees())->isAccepted)->toBeFalse();
+    });
+
+    it('is closed to staff who may not see packages', function () {
+        $this->actingAs(testPlatformStaff(PlatformRole::ContentManager))
+            ->get(route('admin.package-coupons.index'))
+            ->assertForbidden();
     });
 });
