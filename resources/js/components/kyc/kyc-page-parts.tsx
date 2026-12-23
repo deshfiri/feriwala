@@ -1,9 +1,13 @@
 import {
     ArrowLeft,
+    Building2,
     CheckCircle2,
     ChevronDown,
+    FileCheck2,
     Globe,
+    IdCard,
     ShieldCheck,
+    type LucideIcon,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import BackLink from '@/components/back-link';
@@ -115,19 +119,57 @@ export function KycPrivacy() {
     );
 }
 
+/** One verification that was sent: its name and what it holds. */
+export type KycSentItem = {
+    key: string;
+    name: string;
+    /** The documents in it, joined: "National ID · Live selfie". */
+    detail?: string | null;
+};
+
+/**
+ * The tile beside a verification, in the tinted squares Banij's figure cards
+ * carry (owner, 2026-12-19): identity, business, or any other step.
+ */
+export function verificationIcon(key: string): {
+    icon: LucideIcon;
+    tile: string;
+} {
+    if (/identity|nid|passport/.test(key)) {
+        return { icon: IdCard, tile: 'bg-brand-subtle text-brand' };
+    }
+
+    return /business|trade|company|tin|bin/.test(key)
+        ? { icon: Building2, tile: 'bg-info-subtle text-info' }
+        : {
+              icon: FileCheck2,
+              tile: 'bg-neutral-status-subtle text-neutral-status',
+          };
+}
+
 /**
  * In place of the form while the documents are with Banij's team, or once
  * they are approved: on the applicant's page and on staff's alike.
+ *
+ * One card in Banij's own build (Project Owner, 2026-12-23): the tinted tile,
+ * the title and what happens next on the left, the way on at the right, and
+ * under them what was sent, each verification on its own row.
  */
 export function KycWithTeam({
     title,
     description,
     action,
+    items = [],
+    status,
     approved = false,
 }: {
     title?: string;
     description: string;
     action?: ReactNode;
+    /** What was sent, one row each. */
+    items?: KycSentItem[];
+    /** Where each sent verification stands: the round's own pill. */
+    status?: ReactNode;
     approved?: boolean;
 }) {
     const { t } = useTranslation();
@@ -136,18 +178,74 @@ export function KycWithTeam({
     return (
         <SectionCard>
             <div
-                className="mx-auto grid max-w-md justify-items-center gap-3 py-4 text-center"
+                className="flex flex-wrap items-start gap-x-4 gap-y-3 sm:items-center"
                 data-test="kyc-with-team"
             >
-                <span className="bg-success-subtle text-success flex size-12 items-center justify-center rounded-full">
-                    <Icon className="size-6" aria-hidden="true" />
+                <span
+                    aria-hidden="true"
+                    className="bg-success-subtle text-success flex size-10 shrink-0 items-center justify-center rounded-lg"
+                >
+                    <Icon className="size-5" />
                 </span>
-                <h2 className="text-base font-semibold">
-                    {title ?? t('kyc.submission.with_team_title')}
-                </h2>
-                <p className="text-muted-foreground text-sm">{description}</p>
-                {action}
+                <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+                    <h2 className="text-base font-semibold tracking-tight">
+                        {title ?? t('kyc.submission.with_team_title')}
+                    </h2>
+                    <p className="text-muted-foreground text-sm text-pretty">
+                        {description}
+                    </p>
+                </div>
+                {action && <div className="w-full sm:w-auto">{action}</div>}
             </div>
+
+            {items.length > 0 && (
+                <ul
+                    className="mt-4 divide-y border-t"
+                    data-test="kyc-sent-items"
+                >
+                    {items.map((item) => {
+                        const { icon: ItemIcon, tile } = verificationIcon(
+                            item.key,
+                        );
+
+                        return (
+                            <li
+                                key={item.key}
+                                className="flex items-start gap-3 pt-3 sm:items-center [&:not(:last-child)]:pb-3"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${tile}`}
+                                >
+                                    <ItemIcon className="size-4" />
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm font-medium">
+                                        {item.name}
+                                    </p>
+                                    {item.detail && (
+                                        <p className="text-muted-foreground text-sm">
+                                            {item.detail}
+                                        </p>
+                                    )}
+                                    {/* Under the names on a small phone, so
+                                        they keep the row's width. */}
+                                    {status && (
+                                        <div className="mt-1.5 sm:hidden">
+                                            {status}
+                                        </div>
+                                    )}
+                                </div>
+                                {status && (
+                                    <div className="shrink-0 max-sm:hidden">
+                                        {status}
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
         </SectionCard>
     );
 }

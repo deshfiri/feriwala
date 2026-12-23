@@ -95,9 +95,10 @@ beforeEach(function () {
 });
 
 describe("the owner's mobile", function () {
-    it('changes only once the code sent to the new number comes back, and is verified then', function () {
+    it('changes an unverified mobile only once the code sent to the new number comes back, and is verified then', function () {
         $account = contactProofApplicant();
         $owner = $account->owner;
+        $owner->forceFill(['mobile_verified_at' => null])->save();
         $number = ['mobile_country' => 'BD', 'mobile_number' => '01822223333'];
 
         $this->actingAs($owner)->postJson(route('onboarding.details.mobile.code'), $number)
@@ -121,8 +122,23 @@ describe("the owner's mobile", function () {
             ->and($owner->fresh()->mobile_verified_at)->not->toBeNull();
     });
 
+    it('keeps a verified mobile as it is while the account is set up', function () {
+        $account = contactProofApplicant();
+        $owner = $account->owner;
+        $number = ['mobile_country' => 'BD', 'mobile_number' => '01822223333'];
+
+        $this->actingAs($owner)->postJson(route('onboarding.details.mobile.code'), $number)
+            ->assertStatus(422)->assertJsonValidationErrors('mobile_number');
+        $this->actingAs($owner)->put(route('onboarding.details.mobile.update'), [...$number, 'code' => '123456'])
+            ->assertSessionHasErrors('mobile_number');
+
+        expect($this->sent)->toBeEmpty()
+            ->and($owner->fresh()->mobile)->toBe('+8801711111111');
+    });
+
     it('refuses a number somebody else signs in with', function () {
         $account = contactProofApplicant();
+        $account->owner->forceFill(['mobile_verified_at' => null])->save();
         testBusinessAccount()->owner->forceFill(['mobile' => '+8801822223333'])->save();
 
         $this->actingAs($account->owner)

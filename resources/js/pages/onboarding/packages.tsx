@@ -2,6 +2,7 @@ import { Form, Head } from '@inertiajs/react';
 import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
@@ -50,6 +51,7 @@ export default function Packages({
             <Head title={t('package.choose.page_title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
                 <PageHeader
                     title={t('package.choose.title')}
                     description={t('package.choose.help')}

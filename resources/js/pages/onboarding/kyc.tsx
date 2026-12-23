@@ -1,5 +1,5 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
-import { History } from 'lucide-react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { ArrowRight, History } from 'lucide-react';
 import { useState } from 'react';
 import SubmitButton from '@/components/forms/submit-button';
 import BatchKycForm from '@/components/kyc/batch-form';
@@ -8,12 +8,14 @@ import {
     KycHeader,
     KycPrivacy,
     KycWithTeam,
+    type KycSentItem,
 } from '@/components/kyc/kyc-page-parts';
 import KycRequirementList, {
     outstandingRequirements,
     type KycRequirement,
 } from '@/components/kyc/requirement-list';
 import Notice from '@/components/notice';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -73,6 +75,36 @@ export default function KycForm({
 
     const outstanding = outstandingRequirements(requirements);
 
+    // The next step, once the documents are sent: straight on, rather than
+    // back to the status page first.
+    const next = usePage().props.onboarding?.action ?? null;
+
+    // What was sent, a row per verification: its name and the documents in
+    // it, the selfie with the identity documents.
+    const selfieWith = batch?.selfie?.slot.current
+        ? (
+              batch.groups.find((group) => group.key.includes('identity')) ??
+              batch.groups[0]
+          )?.key
+        : undefined;
+    const sentItems: KycSentItem[] = batch
+        ? batch.groups.map((group) => ({
+              key: group.key,
+              name: group.name,
+              detail: [
+                  ...group.options
+                      .filter((option) => option.chosen)
+                      .map((option) => option.name),
+                  ...(group.key === selfieWith
+                      ? [t('kyc.batch.selfie_label')]
+                      : []),
+              ].join(' · '),
+          }))
+        : requirements.map((requirement) => ({
+              key: requirement.key,
+              name: requirement.name,
+          }));
+
     // Which country issued the document (D39): saved on its own, as soon as
     // it is chosen, at the top of the identity group.
     const saveCountry = (value: string) => {
@@ -99,6 +131,7 @@ export default function KycForm({
             {/* One column, wide enough for the groups' cards side by side,
                 never the whole width of a large screen. */}
             <PageContainer width="form">
+                <OnboardingSteps />
                 <KycHeader
                     title={t('kyc.submission.title')}
                     description={
@@ -178,12 +211,35 @@ export default function KycForm({
                 {!submission.is_editable ? (
                     <KycWithTeam
                         description={t('kyc.submission.with_team_description')}
+                        items={sentItems}
+                        status={
+                            <StatusPill
+                                tone={submission.status_tone}
+                                label={submission.status_label}
+                            />
+                        }
                         action={
-                            <Button asChild variant="outline" size="sm">
-                                <Link href="/onboarding">
-                                    {t('kyc.submission.back_to_status')}
-                                </Link>
-                            </Button>
+                            next ? (
+                                <Button asChild className="w-full sm:w-auto">
+                                    <Link href={next.url}>
+                                        {next.label}
+                                        <ArrowRight
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="w-full sm:w-auto"
+                                >
+                                    <Link href="/onboarding">
+                                        {t('kyc.submission.back_to_status')}
+                                    </Link>
+                                </Button>
+                            )
                         }
                     />
                 ) : batch ? (
@@ -260,7 +316,9 @@ export default function KycForm({
                         </Form>
                     </>
                 )}
-                <KycPrivacy />
+                {/* Why the documents are safe to send: said while they are
+                    being sent, not after. */}
+                {submission.is_editable && <KycPrivacy />}
             </PageContainer>
         </>
     );
