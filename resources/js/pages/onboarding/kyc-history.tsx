@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
-import { Building2, FileCheck2, IdCard, type LucideIcon } from 'lucide-react';
+import { verificationIcon } from '@/components/kyc/kyc-page-parts';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
@@ -26,6 +27,7 @@ export default function KycHistory({ rounds }: { rounds: KycHistoryRound[] }) {
             <Head title={t('kyc.history.title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
                 <PageHeader
                     title={t('kyc.history.title')}
                     description={t('kyc.history.description')}
@@ -144,23 +146,6 @@ function useStanding(
                 label: t(`kyc.history.status.${verification.status}`),
             };
     }
-}
-
-/**
- * The tile beside a verification, in the tinted squares Banij's figure cards
- * carry (owner, 2026-12-19): identity, business, or any other step.
- */
-function verificationIcon(key: string): { icon: LucideIcon; tile: string } {
-    if (key === 'identity') {
-        return { icon: IdCard, tile: 'bg-brand-subtle text-brand' };
-    }
-
-    return /business|trade|company|tin|bin/.test(key)
-        ? { icon: Building2, tile: 'bg-info-subtle text-info' }
-        : {
-              icon: FileCheck2,
-              tile: 'bg-neutral-status-subtle text-neutral-status',
-          };
 }
 
 function VerificationCard({

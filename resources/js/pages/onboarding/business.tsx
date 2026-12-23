@@ -12,6 +12,7 @@ import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -128,6 +129,7 @@ export default function OnboardingBusiness({
             <Head title={t('onboarding.business.title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
                 <PageHeader
                     title={t('onboarding.business.title')}
                     description={t('onboarding.business.description')}

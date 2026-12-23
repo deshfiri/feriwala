@@ -1,4 +1,4 @@
-import { Head, router, useForm, useHttp } from '@inertiajs/react';
+import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import CountryPicker from '@/components/forms/country-picker';
@@ -9,6 +9,7 @@ import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
+import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import PhoneText from '@/components/phone-text';
@@ -92,6 +93,7 @@ export default function OnboardingDetails({
             <Head title={t('onboarding.details.title')} />
 
             <PageContainer width="form">
+                <OnboardingSteps />
                 <PageHeader
                     title={t('onboarding.details.title')}
                     description={t('onboarding.details.description')}
@@ -179,7 +181,20 @@ export default function OnboardingDetails({
                         </div>
                     </SectionCard>
 
-                    <SectionCard title={t('onboarding.details.contact')}>
+                    {/* A verified email or mobile stays as it is while the
+                        account is set up (Project Owner, 2026-12-23): it is
+                        changed in Settings later, or by support if wrong. */}
+                    <SectionCard
+                        title={t('onboarding.details.contact')}
+                        description={t('onboarding.details.contact_locked')}
+                        actions={
+                            <Button asChild variant="outline" size="sm">
+                                <Link href="/support">
+                                    {t('onboarding.status.contact_support')}
+                                </Link>
+                            </Button>
+                        }
+                    >
                         <dl className="divide-y">
                             <ContactRow
                                 label={t('onboarding.details.email')}
@@ -191,18 +206,16 @@ export default function OnboardingDetails({
                                 value={<PhoneText number={details.mobile} />}
                                 pill={verifiedPill(details.mobile_verified)}
                                 action={
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="outline"
-                                        onClick={() => setChanging(true)}
-                                    >
-                                        {t(
-                                            details.mobile_verified
-                                                ? 'onboarding.details.change'
-                                                : 'onboarding.details.verify',
-                                        )}
-                                    </Button>
+                                    details.mobile_verified ? undefined : (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() => setChanging(true)}
+                                        >
+                                            {t('onboarding.details.verify')}
+                                        </Button>
+                                    )
                                 }
                             />
                         </dl>

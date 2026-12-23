@@ -9,6 +9,8 @@ vi.mock('@inertiajs/react', async () => {
 
     return {
         Head: () => null,
+        // Not setting up an account: no stepper at the top.
+        usePage: () => ({ props: { onboarding: null } }),
         Link: ({ href, children }: { href: string; children?: unknown }) =>
             createElement('a', { href }, children as never),
     };
