@@ -127,9 +127,10 @@ class SupplierKycBatchSeeder extends Seeder
                 'rule' => 'all',
                 'required' => true,
                 'requirements' => [
-                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি'),
-                    $this->businessDocument('TIN', 'টিআইএন', 'TIN', 'টিআইএন', 'TIN certificate', 'টিআইএন সনদ'),
-                    $this->businessDocument('BIN', 'বিআইএন', 'BIN', 'বিআইএন', 'BIN certificate', 'বিআইএন সনদ'),
+                    // A licence with its expiry date; the TIN and BIN by their numbers (Project Owner, 2026-12-23).
+                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি', IdentityDocuments::slots(IdentityDocuments::TRADE_LICENCE)),
+                    $this->businessDocument('TIN', 'টিআইএন', 'TIN number', 'টিআইএন নম্বর', 'TIN certificate', 'টিআইএন সনদ'),
+                    $this->businessDocument('BIN', 'বিআইএন', 'BIN number', 'বিআইএন নম্বর', 'BIN certificate', 'বিআইএন সনদ'),
                 ],
             ],
         ];
@@ -139,9 +140,10 @@ class SupplierKycBatchSeeder extends Seeder
      * A business document: its number, typed, and a copy of the paper. Optional
      * until staff make it required.
      *
+     * @param  array<int, array<string, mixed>>  $more  further details asked beside the copy
      * @return array<string, mixed>
      */
-    private function businessDocument(string $name, string $nameBn, string $valueLabel, string $valueLabelBn, string $copy, string $copyBn): array
+    private function businessDocument(string $name, string $nameBn, string $valueLabel, string $valueLabelBn, string $copy, string $copyBn, array $more = []): array
     {
         return [
             'name' => $name,
@@ -155,6 +157,7 @@ class SupplierKycBatchSeeder extends Seeder
                     'required' => true, 'sensitive' => false,
                 ],
                 $this->file($copy, $copyBn, false),
+                ...$more,
             ],
         ];
     }
