@@ -387,4 +387,10 @@ return [
         'domain' => 'ডোমেইন',
         'hosting' => 'হোস্টিং',
     ],
+
+    // A package waiting for activation whose payment Banij recorded (D109).
+    'status' => [
+        'paid_outside' => 'প্ল্যাটফর্মের বাইরে পরিশোধিত',
+        'payment_waived' => 'পেমেন্ট মওকুফ',
+    ],
 ];
