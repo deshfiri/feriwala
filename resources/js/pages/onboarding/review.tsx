@@ -6,6 +6,9 @@ import PhoneText from '@/components/phone-text';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
+import CorrectionNotice, {
+    type CorrectionField,
+} from '@/components/onboarding/correction-notice';
 import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -46,7 +49,12 @@ type Application = {
     kyc_submitted: boolean;
     kyc_approved: boolean;
     paid: boolean;
-    correction: { sections: string[]; feedback: string | null } | null;
+    correction: {
+        sections: string[];
+        /** The exact fields Banij asked to be fixed (D117). */
+        fields?: CorrectionField[];
+        feedback: string | null;
+    } | null;
 };
 
 /**
@@ -109,12 +117,10 @@ export default function OnboardingReview({
                 />
 
                 {application.correction && (
-                    <Notice
-                        tone="warning"
-                        title={t('onboarding.review.correction')}
-                    >
-                        {application.correction.feedback}
-                    </Notice>
+                    <CorrectionNotice
+                        fields={application.correction.fields}
+                        feedback={application.correction.feedback}
+                    />
                 )}
 
                 <SectionCard

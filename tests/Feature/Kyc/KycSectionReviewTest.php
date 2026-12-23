@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Actions\EvaluateActivationReadiness;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
@@ -303,5 +304,86 @@ describe('a Vendor', function () {
         $this->post(route('supplier.kyc.submit'), ['confirm' => 1, 'section' => $this->keys['business']])->assertSessionHasNoErrors();
 
         expect($this->supplier->refresh()->status)->toBe(SupplierStatus::UnderReview);
+    });
+});
+
+describe('a section sent back from the activation gate (D117)', function () {
+    beforeEach(function () {
+        $this->keys = sectionReviewKeys(sectionReviewSet(KycAudience::Account, $this->staff));
+        $this->account = testPaidOnboardingAccount(AccountStatus::KycPending);
+        $this->applicant = $this->account->owner;
+
+        $this->actingAs($this->applicant)->get(route('kyc.create'));
+    });
+
+    it('reopens only the part Banij names, keeps the rest approved, and comes back to the queue once it is approved again', function () {
+        // Both parts sent and approved: the verification is approved.
+        sectionReviewIdentity($this->actingAs($this->applicant), $this->keys, 'kyc.evidence.file', 'kyc.evidence.value');
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.value'), ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'value' => '123456789012']);
+        $this->actingAs($this->applicant)->post(route('kyc.submit'), ['confirm' => 1])->assertSessionHasNoErrors();
+        $round = KycSubmission::query()->sole();
+        $this->actingAs($this->staff)->post(route('admin.kyc.evidence-review', $round->public_id), ['verdicts' => [
+            ['requirement' => $this->keys['passport'], 'slot' => $this->keys['bio'], 'status' => 'accepted'],
+            ['requirement' => $this->keys['passport'], 'slot' => $this->keys['number'], 'status' => 'accepted'],
+            ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'status' => 'accepted'],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($this->staff)->post(route('admin.kyc.section', $round->public_id), ['section' => $this->keys['identity'], 'outcome' => 'approve'])->assertSessionHasNoErrors();
+        $this->actingAs($this->staff)->post(route('admin.kyc.section', $round->public_id), ['section' => $this->keys['business'], 'outcome' => 'approve'])->assertSessionHasNoErrors();
+        expect($round->refresh()->status)->toBe(KycStatus::Approved);
+
+        // The application is in, and the account waits at the gate.
+        $this->account->refresh()->forceFill([
+            'personal_details_completed_at' => now(),
+            'business_setup_completed_at' => now(),
+            'preferred_domain_name' => 'gate-shop',
+            'preferred_domain_extension' => '.shop',
+            'application_submitted_at' => now(),
+        ])->save();
+        app(EvaluateActivationReadiness::class)->handle($this->account);
+        expect($this->account->refresh()->status)->toBe(AccountStatus::ApprovalPending);
+
+        // The reviewer offers the verification's parts, and sends Business back.
+        $this->actingAs($this->staff)->get(route('admin.activations.show', $this->account))
+            ->assertInertia(fn (Assert $page) => $page->has('send_back.kyc_sections', 2)->where('send_back.kyc_sections.1.key', $this->keys['business']));
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.activations.send-back', $this->account), [
+                'kyc_sections' => [$this->keys['business'] => 'That TIN belongs to another business'],
+                'reason' => 'TIN mismatch',
+            ])
+            ->assertSessionHasNoErrors();
+
+        expect($round->refresh()->status)->toBe(KycStatus::ResubmissionRequired)
+            ->and($this->account->refresh()->status)->toBe(AccountStatus::KycResubmissionRequired);
+        Notification::assertSentTo($this->applicant, KycResubmissionRequested::class, fn ($sent) => str_contains($sent->feedback, 'That TIN belongs to another business'));
+
+        // Out of the queue, and not approvable, while it waits on the partner.
+        $this->actingAs($this->staff)->get(route('admin.activations.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 0));
+
+        // The partner has exactly one thing to do: Business, with the note; Identity stays approved.
+        $this->actingAs($this->applicant)->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page->where('progress.current_step', 'kyc'));
+        $this->actingAs($this->applicant)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('batch.groups.0.section.status', 'approved')
+                ->where('batch.groups.1.section.status', 'open')
+                ->where('feedback', fn ($feedback) => str_contains((string) $feedback, 'That TIN belongs to another business'))
+                ->where('batch.groups.1.options.0.sent_back', true)
+                ->where('batch.groups.1.options.0.sent_back_note', 'That TIN belongs to another business'));
+
+        // They send Business again; Banij approves it; the account is back at the gate.
+        $this->actingAs($this->applicant)->post(route('kyc.evidence.value'), ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'value' => '987654321098'])->assertSessionHasNoErrors();
+        $this->actingAs($this->applicant)->post(route('kyc.submit'), ['confirm' => 1, 'section' => $this->keys['business']])->assertSessionHasNoErrors();
+        $next = KycSubmission::query()->latest('id')->first();
+        $this->actingAs($this->staff)->post(route('admin.kyc.evidence-review', $next->public_id), ['verdicts' => [
+            ['requirement' => $this->keys['tin'], 'slot' => $this->keys['tin_number'], 'status' => 'accepted'],
+        ]])->assertSessionHasNoErrors();
+        $this->actingAs($this->staff)->post(route('admin.kyc.section', $next->public_id), ['section' => $this->keys['business'], 'outcome' => 'approve'])->assertSessionHasNoErrors();
+
+        expect($next->refresh()->status)->toBe(KycStatus::Approved)
+            ->and($this->account->refresh()->status)->toBe(AccountStatus::ApprovalPending);
+        $this->actingAs($this->staff)->get(route('admin.activations.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('accounts.data', 1));
     });
 });

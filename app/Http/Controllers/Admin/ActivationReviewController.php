@@ -5,21 +5,24 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Account\Actions\ActivateAccount;
 use App\Domain\Account\Actions\HoldAccountActivation;
 use App\Domain\Account\Actions\RecordPreferredDomainCheck;
-use App\Domain\Account\Actions\RequestApplicationCorrection;
-use App\Domain\Account\Actions\RequestKycResubmission;
+use App\Domain\Account\Actions\SendApplicationBack;
 use App\Domain\Account\Actions\SuspendAccount;
 use App\Domain\Account\ActivationRequirements;
+use App\Domain\Account\ApplicationFields;
+use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Exceptions\ActivationBlocked;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Account\Queries\PendingActivationQuery;
-use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
+use App\Domain\Kyc\Actions\SendBackApprovedKycSections;
+use App\Domain\Kyc\Batch\KycReviewRefused;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\StateMachine\Exceptions\IllegalStateTransition;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -83,7 +86,7 @@ class ActivationReviewController extends Controller
         ]);
     }
 
-    public function show(Request $request, BusinessAccount $account): Response
+    public function show(Request $request, BusinessAccount $account, SendBackApprovedKycSections $kycSections): Response
     {
         /*
          * `viewDossier`, not `view`. This page lists the status history
@@ -146,8 +149,22 @@ class ActivationReviewController extends Controller
             // the preferred domain to check and buy by hand, and any correction
             // already asked for.
             'application' => $this->application->summary($account),
-            'correction_sections' => OnboardingApplication::SECTIONS,
-            'can_request_correction' => $reviewer->can('requestKycResubmission', $account),
+
+            // What can be sent back, one by one (D117): the application's
+            // fields and the approved verification's sections.
+            'send_back' => [
+                'allowed' => $account->status->isOnboarding() && $reviewer->can('requestKycResubmission', $account),
+                'fields' => array_map(
+                    fn (string $key) => ['key' => $key, 'section' => ApplicationFields::FIELDS[$key], 'label' => ApplicationFields::label($key)],
+                    ApplicationFields::keys(),
+                ),
+                'kyc_sections' => $kycSections->available($account),
+            ],
+
+            // Banij correcting the application for the partner (D117).
+            'edit' => $account->status->isOnboarding() && $reviewer->can('manageIdentity', $account)
+                ? $this->application->staffForm($account)
+                : null,
 
             'history' => $account->statusHistory()->with('changedBy:id,name')->get()
                 ->map(fn ($change) => [
@@ -190,91 +207,52 @@ class ActivationReviewController extends Controller
     }
 
     /**
-     * Send the applicant back to fix their evidence.
-     *
-     * Its own endpoint rather than a branch of a generic "decline", because it
-     * carries different requirements and a different permission from suspension
-     * — and because a route named `decline` invites a fourth outcome nobody
-     * designed.
+     * Send the application back for correction (D117): exactly what is wrong,
+     * field by field and verification section by section, each with an
+     * optional note, as one decision. It replaces the two sends this page had,
+     * one of which only moved the account's status and left the partner with
+     * nothing to fix.
      */
-    public function requestResubmission(
-        Request $request,
-        BusinessAccount $account,
-        RequestKycResubmission $action,
-    ): RedirectResponse {
+    public function sendBack(Request $request, BusinessAccount $account, SendApplicationBack $sendBack): RedirectResponse
+    {
         Gate::authorize('requestKycResubmission', $account);
 
         /** @var User $reviewer */
         $reviewer = $request->user();
 
         $validated = $request->validate([
+            'fields' => ['nullable', 'array'],
+            'fields.*' => ['nullable', 'string', 'max:500'],
+            'kyc_sections' => ['nullable', 'array'],
+            'kyc_sections.*' => ['nullable', 'string', 'max:500'],
             'reason' => ['required', 'string', 'max:1000'],
-            // Left empty, the applicant still reads what to do: a default
-            // message, as the reason defaults (Project Owner, 2026-12-18).
+            // Left empty, the partner reads a default message (Project Owner, 2026-12-18).
             'feedback' => ['nullable', 'string', 'max:1000'],
             'internal_note' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $validated['feedback'] = filled($validated['feedback'] ?? null)
-            ? $validated['feedback']
-            : __('reasons.sent_back.kyc_resubmit');
-
-        $action->handle(
-            account: $account,
-            decidedBy: $reviewer->id,
-            reason: $validated['reason'],
-            feedback: $validated['feedback'],
-            internalNote: $validated['internal_note'] ?? null,
-        );
-
-        return to_route('admin.activations.index')
-            ->with('success', 'Correction requested.');
-    }
-
-    /**
-     * Send part of a submitted application back to the partner (D39): personal
-     * details, business, or the preferred domain. Identity documents keep their
-     * own resubmission request above. The same authority as asking for a KYC
-     * correction.
-     */
-    public function requestCorrection(
-        Request $request,
-        BusinessAccount $account,
-        RequestApplicationCorrection $action,
-    ): RedirectResponse {
-        Gate::authorize('requestKycResubmission', $account);
-
-        /** @var User $reviewer */
-        $reviewer = $request->user();
-
-        $validated = $request->validate([
-            'sections' => ['required', 'array', 'min:1'],
-            'sections.*' => ['string', Rule::in(OnboardingApplication::SECTIONS)],
-            'reason' => ['required', 'string', 'max:1000'],
-            'feedback' => ['nullable', 'string', 'max:1000'],
-            'internal_note' => ['nullable', 'string', 'max:2000'],
-        ]);
-
-        // Left empty, the partner reads a default message (Project Owner, 2026-12-18).
-        $validated['feedback'] = filled($validated['feedback'] ?? null)
-            ? $validated['feedback']
-            : __('reasons.sent_back.application');
+        /** @var array<string, string|null> $fields */
+        $fields = array_intersect_key($validated['fields'] ?? [], ApplicationFields::FIELDS);
+        /** @var array<string, string|null> $kycSections */
+        $kycSections = $validated['kyc_sections'] ?? [];
 
         try {
-            $action->handle(
+            $sendBack->handle(
                 account: $account,
-                decidedBy: $reviewer->id,
-                sections: array_values($validated['sections']),
+                by: $reviewer,
+                fields: $fields,
+                kycSections: $kycSections,
+                feedback: filled($validated['feedback'] ?? null) ? (string) $validated['feedback'] : __('reasons.sent_back.application'),
                 reason: $validated['reason'],
-                feedback: $validated['feedback'],
                 internalNote: $validated['internal_note'] ?? null,
             );
-        } catch (InvalidArgumentException $exception) {
-            throw ValidationException::withMessages(['sections' => $exception->getMessage()]);
+        } catch (InvalidArgumentException|KycReviewRefused|IllegalStateTransition $refused) {
+            throw ValidationException::withMessages(['send_back' => $refused->getMessage()]);
         }
 
-        return to_route('admin.activations.index')
-            ->with('success', 'Correction requested.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('activation.send_back.sent')]);
+
+        return to_route('admin.activations.show', $account);
     }
 
     /**
@@ -404,12 +382,8 @@ class ActivationReviewController extends Controller
             ->latest('reviewed_at')
             ->first();
 
-        $payment = Payment::query()
-            ->where('business_account_id', $account->id)
-            ->where('purpose', PaymentPurpose::Activation)
-            ->settled()
-            ->latest('completed_at')
-            ->first();
+        // Documents sent back after an approval (D117): the approval no longer stands.
+        $kycSentBack = in_array($account->status, [AccountStatus::KycResubmissionRequired, AccountStatus::KycRejected], true);
 
         return [
             [
@@ -424,37 +398,25 @@ class ActivationReviewController extends Controller
             [
                 'key' => 'kyc',
                 'label' => 'KYC approved',
-                'met' => $kyc !== null,
-                'detail' => $kyc?->reviewed_at?->toIso8601String(),
+                'met' => $kyc !== null && ! $kycSentBack,
+                'detail' => $kycSentBack ? 'Sent back for correction' : $kyc?->reviewed_at?->toIso8601String(),
             ],
             [
                 'key' => 'payment',
                 'label' => 'Activation payment verified',
                 // The same rule approval uses: a settled payment, a payment
                 // Banij recorded as paid outside the platform or waived, or a
-                // package Banij gave for nothing (D109). Reading only the
-                // settled payment showed "Not met" for a package assigned by
-                // hand while approval itself went through.
+                // package Banij gave for nothing (D109).
                 'met' => $this->requirements->activationPaid($account),
-                'detail' => $this->paymentEvidence($account, $payment),
+                'detail' => $this->requirements->activationPaymentEvidence($account),
+            ],
+            [
+                'key' => 'application',
+                'label' => 'Application submitted',
+                // The partner's own submission (D39); a correction takes it back.
+                'met' => $account->hasSubmittedApplication(),
+                'detail' => $account->application_submitted_at?->toIso8601String(),
             ],
         ];
-    }
-
-    /** How the activation payment was settled, for the reviewer to see. */
-    protected function paymentEvidence(BusinessAccount $account, ?Payment $payment): ?string
-    {
-        if ($payment !== null) {
-            return $payment->reference;
-        }
-
-        if ($account->activationPaymentIsWaived()) {
-            $by = User::query()->whereKey($account->activation_payment_waived_by)->value('name');
-            $paidOutside = str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform');
-
-            return trim(($paidOutside ? 'Paid to Banij outside the platform' : 'Waived by Banij').($by === null ? '' : ', recorded by '.$by));
-        }
-
-        return $this->requirements->givenFreeByBanij($account) ? 'Package given by Banij, nothing to pay' : null;
     }
 }

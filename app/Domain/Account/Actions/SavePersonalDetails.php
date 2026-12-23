@@ -2,7 +2,9 @@
 
 namespace App\Domain\Account\Actions;
 
+use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\PersonalDetails;
+use App\Domain\Account\Data\StaffEdit;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
@@ -37,16 +39,19 @@ class SavePersonalDetails
     ) {}
 
     /**
+     * @param  StaffEdit|null  $staff  Banij correcting it on the partner's behalf (D117)
+     *
      * @throws OnboardingRefused
      */
-    public function handle(BusinessAccount $account, PersonalDetails $details): BusinessAccount
+    public function handle(BusinessAccount $account, PersonalDetails $details, ?StaffEdit $staff = null): BusinessAccount
     {
-        return $this->database->transaction(function () use ($account, $details): BusinessAccount {
+        return $this->database->transaction(function () use ($account, $details, $staff): BusinessAccount {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->whereKey($account->id)->lockForUpdate()->firstOrFail();
-            $this->application->assertEditable($locked);
+            $staff === null ? $this->application->assertEditable($locked) : $this->application->assertStaffEditable($locked);
 
             $owner = $locked->owner ?? throw OnboardingRefused::because('not_onboarding');
+            $before = ['legal_name' => $owner->name, 'country' => $owner->country, 'nationality' => $owner->nationality];
 
             $owner->forceFill([
                 'name' => trim($details->legalName),
@@ -97,9 +102,11 @@ class SavePersonalDetails
             $locked->forceFill([
                 'personal_details_completed_at' => now(),
                 'correction_sections' => $this->without($locked->correction_sections, 'personal'),
+                // Saving the page answers every field asked of it (D117).
+                'correction_fields' => ApplicationFields::without($locked->correction_fields, ApplicationFields::inSections(['personal'])),
             ])->save();
 
-            $this->audit->handle(new AuditEntry(
+            $this->audit->handle($staff === null ? new AuditEntry(
                 action: 'onboarding.personal_details_saved',
                 actorId: $owner->id,
                 auditableType: BusinessAccount::class,
@@ -108,6 +115,18 @@ class SavePersonalDetails
                 after: ['residence' => strtoupper($details->country), 'address_kind' => $details->livesInBangladesh() ? 'structured' : 'free_text'],
                 accountId: $locked->id,
                 module: 'account',
+            ) : new AuditEntry(
+                // Banij changed someone's details: what they were, what they are, who and why (D117).
+                action: 'onboarding.personal_details_saved_by_staff',
+                actorId: $staff->by->id,
+                auditableType: BusinessAccount::class,
+                auditableId: $locked->id,
+                before: $before,
+                after: ['legal_name' => $owner->name, 'country' => $owner->country, 'nationality' => $owner->nationality],
+                reason: $staff->reason,
+                accountId: $locked->id,
+                module: 'account',
+                isSensitive: true,
             ));
 
             return $locked;
