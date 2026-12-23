@@ -78,6 +78,7 @@ const base = {
         learning: 'all' as const,
     },
     more_url: '/learning/more',
+    index_url: '/learning',
 };
 
 describe('the Learning Center page', () => {
@@ -113,6 +114,26 @@ describe('the Learning Center page', () => {
             expect.objectContaining({
                 only: expect.arrayContaining(['videos']),
             }),
+        );
+    });
+
+    it("filters a vendor's Learning Center at the vendor panel's own address (D112)", () => {
+        render(
+            <LearningCenter
+                {...base}
+                index_url="/vendor/learning"
+                more_url="/vendor/learning/more"
+            />,
+        );
+
+        fireEvent.click(
+            screen.getByRole('tab', { name: 'learning.filter.completed' }),
+        );
+
+        expect(routerGet).toHaveBeenCalledWith(
+            '/vendor/learning',
+            { learning: 'completed' },
+            expect.anything(),
         );
     });
 

@@ -45,7 +45,7 @@ export default function VerifyMobile({
         <>
             <Head title={t('common.verify_mobile.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <SectionCard
                     title={t('common.verify_mobile.title')}
                     description={t('common.verify_mobile.description', {

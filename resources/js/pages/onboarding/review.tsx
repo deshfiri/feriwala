@@ -99,7 +99,7 @@ export default function OnboardingReview({
         <>
             <Head title={t('onboarding.review.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <header className="space-y-1.5">
                     <h1 className="text-xl font-semibold tracking-tight">
                         {t('onboarding.review.heading')}
@@ -148,14 +148,20 @@ export default function OnboardingReview({
                                 country={application.personal.nationality}
                             />
                         </DetailItem>
-                        <DetailItem
-                            label={t('onboarding.review.date_of_birth')}
-                        >
-                            {application.personal.date_of_birth}
-                        </DetailItem>
-                        <DetailItem label={t('onboarding.review.address')}>
-                            {lines(application.personal.address)}
-                        </DetailItem>
+                        {/* Asked in KYC now (D113): shown only where an
+                            earlier application gave them. */}
+                        {application.personal.date_of_birth && (
+                            <DetailItem
+                                label={t('onboarding.review.date_of_birth')}
+                            >
+                                {application.personal.date_of_birth}
+                            </DetailItem>
+                        )}
+                        {application.personal.address.length > 0 && (
+                            <DetailItem label={t('onboarding.review.address')}>
+                                {lines(application.personal.address)}
+                            </DetailItem>
+                        )}
                     </DetailList>
                 </SectionCard>
 

@@ -147,6 +147,18 @@ describe('a package Banij assigns', function () {
         expect($this->account->refresh()->activationPaymentIsWaived())->toBeFalse();
     });
 
+    it('takes "paid" without a reason, as assigning needs none (owner, 2026-12-23)', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'paid',
+                'reason' => '',
+            ])
+            ->assertSessionHasNoErrors();
+
+        expect(onboardingSyncStates($this->account))->toMatchArray(['package' => 'done', 'payment' => 'done']);
+    });
+
     it('asks why a payment is waived', function () {
         $this->actingAs($this->superAdmin)
             ->post(route('admin.accounts.assign-package', $this->account->public_id), [

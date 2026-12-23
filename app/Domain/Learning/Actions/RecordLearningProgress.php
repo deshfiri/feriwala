@@ -2,11 +2,10 @@
 
 namespace App\Domain\Learning\Actions;
 
-use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
 use App\Domain\Learning\Models\LearningVideoView;
-use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 
@@ -58,7 +57,7 @@ class RecordLearningProgress
     /**
      * @param  list<array{0: float|int, 1: float|int}>  $segments  stretches of the video played since the last report, in seconds
      */
-    public function handle(User $user, ?BusinessAccount $account, LearningVideo $video, string $event, int $position, ?int $duration, int $watched, array $segments = []): LearningVideoProgress
+    public function handle(LearningViewer $viewer, LearningVideo $video, string $event, int $position, ?int $duration, int $watched, array $segments = []): LearningVideoProgress
     {
         // Whole seconds, as the database keeps them, so the clock check compares like with like.
         $now = CarbonImmutable::now()->startOfSecond();
@@ -66,9 +65,11 @@ class RecordLearningProgress
         $position = max(0, $duration !== null ? min($position, $duration) : $position);
 
         // The first report makes the row; two tabs reporting at once meet on its unique key.
+        $account = $viewer->account;
+
         LearningVideoProgress::query()->insertOrIgnore([
             'learning_video_id' => $video->id,
-            'user_id' => $user->id,
+            $viewer->column() => $viewer->id(),
             'business_account_id' => $account?->id,
             'watched_ranges' => '[]',
             'started_at' => $now,
@@ -77,18 +78,17 @@ class RecordLearningProgress
             'updated_at' => $now,
         ]);
 
-        return $this->database->transaction(function () use ($user, $account, $video, $event, $position, $duration, $watched, $segments, $now): LearningVideoProgress {
+        return $this->database->transaction(function () use ($viewer, $account, $video, $event, $position, $duration, $watched, $segments, $now): LearningVideoProgress {
             /** @var LearningVideoProgress $progress */
-            $progress = LearningVideoProgress::query()
+            $progress = $viewer->own(LearningVideoProgress::query())
                 ->where('learning_video_id', $video->id)
-                ->where('user_id', $user->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             $allowance = $this->allowance($progress->last_watched_at, $now);
 
             if ($event === 'play') {
-                $this->countView($user, $account, $video, $now);
+                $this->countView($viewer, $video, $now);
             }
 
             $ranges = self::join([...$progress->watched_ranges, ...self::clip($segments, $duration, $allowance)]);
@@ -183,10 +183,9 @@ class RecordLearningProgress
         return $joined;
     }
 
-    protected function countView(User $user, ?BusinessAccount $account, LearningVideo $video, CarbonImmutable $now): void
+    protected function countView(LearningViewer $viewer, LearningVideo $video, CarbonImmutable $now): void
     {
-        $recent = LearningVideoView::query()
-            ->where('user_id', $user->id)
+        $recent = $viewer->own(LearningVideoView::query())
             ->where('learning_video_id', $video->id)
             ->where('viewed_at', '>=', $now->subMinutes(self::VIEW_WINDOW_MINUTES))
             ->exists();
@@ -197,8 +196,8 @@ class RecordLearningProgress
 
         LearningVideoView::create([
             'learning_video_id' => $video->id,
-            'user_id' => $user->id,
-            'business_account_id' => $account?->id,
+            $viewer->column() => $viewer->id(),
+            'business_account_id' => $viewer->account?->id,
             'viewed_at' => $now,
         ]);
 

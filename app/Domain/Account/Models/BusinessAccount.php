@@ -75,6 +75,8 @@ use Illuminate\Support\Carbon;
  * @property CarbonImmutable|null $business_setup_completed_at onboarding step 6 done (D39)
  * @property CarbonImmutable|null $application_submitted_at the partner's "Submit application" (D39)
  * @property string|null $business_mobile E.164; null means the owner's own
+ * @property CarbonImmutable|null $business_mobile_verified_at when its own mobile was proved by code (D113)
+ * @property CarbonImmutable|null $business_email_verified_at when its own email was proved by link (D113)
  * @property string|null $business_email null means the owner's own
  * @property string|null $preferred_domain_name e.g. `rahim-traders`; checked and bought by staff by hand (D9)
  * @property string|null $preferred_domain_extension e.g. `.shop`
@@ -136,6 +138,8 @@ class BusinessAccount extends Model
             'activation_payment_waived_at' => 'immutable_datetime',
             'personal_details_completed_at' => 'immutable_datetime',
             'business_setup_completed_at' => 'immutable_datetime',
+            'business_mobile_verified_at' => 'immutable_datetime',
+            'business_email_verified_at' => 'immutable_datetime',
             'application_submitted_at' => 'immutable_datetime',
             'correction_sections' => 'array',
             'preferred_domain_checked_at' => 'immutable_datetime',

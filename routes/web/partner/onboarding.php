@@ -26,6 +26,13 @@ Route::get('onboarding/details', [OnboardingApplicationController::class, 'detai
     ->name('onboarding.details.edit');
 Route::put('onboarding/details', [OnboardingApplicationController::class, 'updateDetails'])
     ->name('onboarding.details.update');
+// The owner's own mobile, changed with a code to the new number (D113).
+Route::post('onboarding/details/mobile/code', [OnboardingApplicationController::class, 'sendOwnerMobileCode'])
+    ->middleware('throttle:6,1')
+    ->name('onboarding.details.mobile.code');
+Route::put('onboarding/details/mobile', [OnboardingApplicationController::class, 'confirmOwnerMobile'])
+    ->middleware('throttle:10,1')
+    ->name('onboarding.details.mobile.update');
 Route::get('onboarding/business', [OnboardingApplicationController::class, 'business'])
     ->name('onboarding.business.edit');
 Route::put('onboarding/business', [OnboardingApplicationController::class, 'updateBusiness'])
@@ -34,6 +41,19 @@ Route::put('onboarding/business', [OnboardingApplicationController::class, 'upda
 Route::get('onboarding/business/domain-check', [OnboardingApplicationController::class, 'checkDomain'])
     ->middleware('throttle:30,1')
     ->name('onboarding.business.domain-check');
+// A mobile or email of the business's own is proved before it counts (D113).
+Route::post('onboarding/business/mobile/code', [OnboardingApplicationController::class, 'sendBusinessMobileCode'])
+    ->middleware('throttle:6,1')
+    ->name('onboarding.business.mobile.code');
+Route::post('onboarding/business/mobile', [OnboardingApplicationController::class, 'confirmBusinessMobile'])
+    ->middleware('throttle:10,1')
+    ->name('onboarding.business.mobile.confirm');
+Route::post('onboarding/business/email/link', [OnboardingApplicationController::class, 'sendBusinessEmailLink'])
+    ->middleware('throttle:6,1')
+    ->name('onboarding.business.email.link');
+Route::get('onboarding/business/contact', [OnboardingApplicationController::class, 'businessContactState'])
+    ->middleware('throttle:60,1')
+    ->name('onboarding.business.contact');
 Route::get('onboarding/review', [OnboardingApplicationController::class, 'review'])
     ->name('onboarding.review.show');
 Route::post('onboarding/review', [OnboardingApplicationController::class, 'submit'])

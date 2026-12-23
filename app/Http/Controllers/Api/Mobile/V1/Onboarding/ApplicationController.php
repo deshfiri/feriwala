@@ -6,15 +6,18 @@ use App\Domain\Account\Actions\ChangeOwnerMobile;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\SubmitApplication;
+use App\Domain\Account\Actions\VerifyBusinessContact;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Exceptions\OnboardingRefused;
+use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Account\Queries\PreferredDomainCheck;
 use App\Domain\Location\AddressPlaceInput;
+use App\Domain\Notification\Exceptions\SmsEventSwitchedOff;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Resources\Mobile\Onboarding\OnboardingProgressResource;
 use App\Models\User;
@@ -90,13 +93,14 @@ class ApplicationController extends MobileController
             'mobile_number' => ['required', 'string', 'max:20'],
             'country' => ['required', 'string', 'size:2', Rule::in($this->countries->codes())],
             'nationality' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
-            'date_of_birth' => ['required', 'date', 'before:-18 years', 'after:1900-01-01'],
-            ...AddressPlaceInput::rules(['exclude_unless:country,BD']),
-            'detailed_address' => ['exclude_unless:country,BD', 'required', 'string', 'max:500'],
+            // Asked in KYC now (D113). An app that still sends them has them saved.
+            'date_of_birth' => ['nullable', 'date', 'before:-18 years', 'after:1900-01-01'],
+            ...AddressPlaceInput::rules(['exclude_unless:country,BD', 'exclude_without:detailed_address']),
+            'detailed_address' => ['exclude_unless:country,BD', 'nullable', 'string', 'max:500'],
             'postcode' => ['nullable', 'string', 'max:20'],
-            'line_1' => ['exclude_if:country,BD', 'required', 'string', 'max:255'],
+            'line_1' => ['exclude_if:country,BD', 'nullable', 'string', 'max:255'],
             'line_2' => ['exclude_if:country,BD', 'nullable', 'string', 'max:255'],
-            'city' => ['exclude_if:country,BD', 'required', 'string', 'max:120'],
+            'city' => ['exclude_if:country,BD', 'exclude_without:line_1', 'required', 'string', 'max:120'],
         ]);
 
         $mobile = $this->mobiles->normalise($validated['mobile_country'], $validated['mobile_number'])
@@ -109,13 +113,13 @@ class ApplicationController extends MobileController
                 legalName: $validated['legal_name'],
                 country: $validated['country'],
                 nationality: $validated['nationality'],
-                dateOfBirth: $validated['date_of_birth'],
-                bdAddress: $bd ? [
+                dateOfBirth: $validated['date_of_birth'] ?? null,
+                bdAddress: $bd && filled($validated['detailed_address'] ?? null) ? [
                     ...app(AddressPlaceInput::class)->resolve($validated),
                     'detailed_address' => $validated['detailed_address'],
                     'postcode' => $validated['postcode'] ?? null,
                 ] : null,
-                foreignAddress: $bd ? null : [
+                foreignAddress: $bd || blank($validated['line_1'] ?? null) ? null : [
                     'line_1' => $validated['line_1'],
                     'line_2' => $validated['line_2'] ?? null,
                     'city' => $validated['city'],
@@ -187,6 +191,75 @@ class ApplicationController extends MobileController
         }
 
         return new JsonResponse(['application' => $this->application->summary($account->refresh())]);
+    }
+
+    /**
+     * A code to a mobile of the business's own (D113). It counts on the
+     * business step only once {@see confirmBusinessMobile()} has taken it.
+     */
+    public function sendBusinessMobileCode(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $mobile = $this->businessMobile($request);
+
+        $this->asErrors(function () use ($account, $mobile, $verify): void {
+            $this->application->assertEditable($account);
+            $verify->sendMobileCode($account, $mobile);
+        });
+
+        return new JsonResponse(['sent' => true, 'mobile' => $mobile]);
+    }
+
+    public function confirmBusinessMobile(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $mobile = $this->businessMobile($request);
+        $code = (string) $request->validate(['code' => ['required', 'string', 'max:12']])['code'];
+
+        $this->asErrors(function () use ($account, $mobile, $code, $verify): void {
+            $this->application->assertEditable($account);
+            $verify->confirmMobile($account, $mobile, $code);
+        });
+
+        return new JsonResponse(['verified' => true, 'mobile' => $mobile]);
+    }
+
+    /** A link to an email of the business's own (D113), opened from the email itself. */
+    public function sendBusinessEmailLink(Request $request, VerifyBusinessContact $verify): JsonResponse
+    {
+        [, $account] = $this->context($request);
+        $email = (string) $request->validate(['email' => ['required', 'email:rfc', 'max:191']])['email'];
+
+        $this->asErrors(function () use ($account, $email, $verify): void {
+            $this->application->assertEditable($account);
+            $verify->sendEmailLink($account, $email);
+        });
+
+        return new JsonResponse(['sent' => true]);
+    }
+
+    protected function businessMobile(Request $request): string
+    {
+        $validated = $request->validate([
+            'mobile_country' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
+            'mobile_number' => ['required', 'string', 'max:20'],
+        ]);
+
+        return $this->mobiles->normalise($validated['mobile_country'], $validated['mobile_number'])
+            ?? throw ValidationException::withMessages(['mobile_number' => __('onboarding.refused.mobile_invalid')]);
+    }
+
+    protected function asErrors(callable $work): void
+    {
+        try {
+            $work();
+        } catch (OnboardingRefused $refused) {
+            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
+        } catch (ResendTooSoon $wait) {
+            throw ValidationException::withMessages(['code' => $wait->getMessage()]);
+        } catch (SmsEventSwitchedOff) {
+            throw ValidationException::withMessages(['mobile_number' => __('onboarding.contact.sms_off')]);
+        }
     }
 
     /**

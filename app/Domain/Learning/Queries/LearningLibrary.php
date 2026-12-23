@@ -2,13 +2,14 @@
 
 namespace App\Domain\Learning\Queries;
 
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\LearningCache;
+use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
 use App\Domain\Learning\VideoLinks;
-use App\Models\User;
 use App\Support\Search\Field;
 use App\Support\Search\Search;
 use Illuminate\Contracts\Database\Query\Builder as AnyBuilder;
@@ -33,18 +34,19 @@ class LearningLibrary
     public function __construct(protected LearningCache $cache) {}
 
     /**
-     * Enabled categories with how many videos a Partner can watch in each.
+     * Enabled categories with how many videos this viewer's side can watch in
+     * each (D112).
      *
      * @return list<array{id: string, name: string, videos: int}>
      */
-    public function categories(): array
+    public function categories(LearningViewer $viewer): array
     {
         $locale = app()->getLocale();
 
-        return array_values($this->cache->remember('categories:'.$locale, fn () => LearningCategory::query()
+        return array_values($this->cache->remember('categories:'.$viewer->side->value.':'.$locale, fn () => LearningCategory::query()
             ->where('is_enabled', true)
             ->ordered()
-            ->withCount(['videos' => fn (Builder $videos) => LearningVideo::constrainVisible($videos)])
+            ->withCount(['videos' => fn (Builder $videos) => LearningVideo::constrainVisible($videos)->whereIn('audience', LearningAudience::seenBy($viewer->side))])
             ->get()
             ->map(fn (LearningCategory $category) => [
                 'id' => $category->public_id,
@@ -73,9 +75,9 @@ class LearningLibrary
      * @param  array{search?: string|null, category?: string|null, sort?: string|null, learning?: string|null}  $filters
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
-    public function page(User $user, array $filters, int $page = 1): LengthAwarePaginator
+    public function page(LearningViewer $viewer, array $filters, int $page = 1): LengthAwarePaginator
     {
-        $query = LearningVideo::query()->visible()->with(['category', 'thumbnailFile']);
+        $query = LearningVideo::query()->visible()->for($viewer->side)->with(['category', 'thumbnailFile']);
 
         Search::in($query, $filters['search'] ?? null, self::searchFields());
 
@@ -83,7 +85,7 @@ class LearningLibrary
             $query->whereHas('category', fn (Builder $category) => $category->where('public_id', $filters['category']));
         }
 
-        $mine = LearningVideoProgress::query()->where('user_id', $user->id);
+        $mine = $viewer->own(LearningVideoProgress::query());
 
         match ($filters['learning'] ?? 'all') {
             'continue' => $query->whereIn('id', (clone $mine)->whereNull('completed_at')->select('learning_video_id')),
@@ -100,9 +102,9 @@ class LearningLibrary
         };
 
         $videos = $query->paginate(self::PER_PAGE, ['*'], 'page', max(1, $page));
-        $progress = $this->progressFor($user, $videos->getCollection());
+        $progress = $this->progressFor($viewer, $videos->getCollection());
 
-        return $videos->through(fn (LearningVideo $video) => $this->card($video, $progress->get($video->id)));
+        return $videos->through(fn (LearningVideo $video) => $this->card($video, $progress->get($video->id), $viewer->routes()));
     }
 
     /**
@@ -110,10 +112,11 @@ class LearningLibrary
      *
      * @return list<array<string, mixed>>
      */
-    public function dashboard(User $user, int $count = 4): array
+    public function dashboard(LearningViewer $viewer, int $count = 4): array
     {
-        $ids = $this->cache->remember('dashboard:'.$count, fn () => LearningVideo::query()
+        $ids = $this->cache->remember('dashboard:'.$viewer->side->value.':'.$count, fn () => LearningVideo::query()
             ->visible()
+            ->for($viewer->side)
             ->where('show_on_dashboard', true)
             ->orderByDesc('priority')
             ->orderByDesc('published_at')
@@ -122,7 +125,7 @@ class LearningLibrary
             ->pluck('id')
             ->all());
 
-        return $this->cards($user, array_values(array_map('intval', (array) $ids)));
+        return $this->cards($viewer, array_values(array_map('intval', (array) $ids)));
     }
 
     /**
@@ -130,16 +133,17 @@ class LearningLibrary
      *
      * @return array<string, mixed>|null
      */
-    public function featured(User $user): ?array
+    public function featured(LearningViewer $viewer): ?array
     {
-        $id = $this->cache->remember('featured', fn () => LearningVideo::query()
+        $id = $this->cache->remember('featured:'.$viewer->side->value, fn () => LearningVideo::query()
             ->visible()
+            ->for($viewer->side)
             ->where('is_featured', true)
             ->orderByDesc('priority')
             ->orderByDesc('published_at')
             ->value('id'));
 
-        return $id === null ? null : ($this->cards($user, [(int) $id])[0] ?? null);
+        return $id === null ? null : ($this->cards($viewer, [(int) $id])[0] ?? null);
     }
 
     /**
@@ -148,13 +152,14 @@ class LearningLibrary
      *
      * @return array<string, mixed>
      */
-    public function detail(User $user, LearningVideo $video): array
+    public function detail(LearningViewer $viewer, LearningVideo $video): array
     {
         $video->loadMissing(['category', 'thumbnailFile']);
-        $progress = LearningVideoProgress::query()->where('user_id', $user->id)->where('learning_video_id', $video->id)->first();
+        $progress = $viewer->own(LearningVideoProgress::query())->where('learning_video_id', $video->id)->first();
 
         $siblings = LearningVideo::query()
             ->visible()
+            ->for($viewer->side)
             ->where('learning_category_id', $video->learning_category_id)
             ->orderByDesc('priority')
             ->orderByDesc('published_at')
@@ -163,7 +168,7 @@ class LearningLibrary
             ->values();
         $at = $siblings->search($video->id);
 
-        $neighbour = function (int|false $index) use ($siblings): ?array {
+        $neighbour = function (int|false $index) use ($siblings, $viewer): ?array {
             $id = $index === false ? null : $siblings->get($index);
 
             if ($id === null) {
@@ -172,13 +177,17 @@ class LearningLibrary
 
             $other = LearningVideo::query()->find((int) $id);
 
-            return $other === null ? null : ['id' => $other->public_id, 'title' => $other->title];
+            return $other === null ? null : [
+                'id' => $other->public_id,
+                'title' => $other->title,
+                'url' => route($viewer->routes().'show', $other->public_id),
+            ];
         };
 
         $relatedIds = array_values(array_map('intval', $siblings->reject(fn (int $id) => $id === $video->id)->take(4)->all()));
 
         if (count($relatedIds) < 4) {
-            $more = LearningVideo::query()->visible()
+            $more = LearningVideo::query()->visible()->for($viewer->side)
                 ->whereNotIn('id', [$video->id, ...$relatedIds])
                 ->orderByDesc('priority')->orderByDesc('published_at')
                 ->limit(4 - count($relatedIds))->pluck('id')->map(fn ($id) => (int) $id)->all();
@@ -186,13 +195,13 @@ class LearningLibrary
         }
 
         return [
-            ...$this->card($video, $progress),
+            ...$this->card($video, $progress, $viewer->routes()),
             'description' => $video->description,
             'posters' => $this->posters($video),
-            'player' => $this->player($video),
+            'player' => $this->player($video, $viewer->routes()),
             'previous' => $at === false ? null : $neighbour($at > 0 ? $at - 1 : false),
             'next' => $at === false ? null : $neighbour($at + 1 < $siblings->count() ? $at + 1 : false),
-            'related' => $this->cards($user, $relatedIds),
+            'related' => $this->cards($viewer, $relatedIds),
         ];
     }
 
@@ -234,7 +243,7 @@ class LearningLibrary
      *
      * @return array{source: string, provider_id: string|null, embed_url: string|null, src: string|null, hls: bool, private: bool}
      */
-    public function player(LearningVideo $video): array
+    public function player(LearningVideo $video, string $routes = 'learning.'): array
     {
         $embed = $video->source->isEmbed();
         $private = $video->source === LearningVideoSource::R2 && $video->storage_key !== null;
@@ -243,7 +252,7 @@ class LearningLibrary
             'source' => $video->source->value,
             'provider_id' => $video->provider_id,
             'embed_url' => in_array($video->source, [LearningVideoSource::Bunny, LearningVideoSource::CloudflareStream], true) ? $video->url : null,
-            'src' => $embed ? null : ($private ? route('learning.stream', $video->public_id) : $video->url),
+            'src' => $embed ? null : ($private ? route($routes.'stream', $video->public_id) : $video->url),
             'hls' => ! $embed && VideoLinks::isHls($video->url),
             'private' => $private,
         ];
@@ -253,19 +262,19 @@ class LearningLibrary
      * @param  list<int>  $ids
      * @return list<array<string, mixed>>
      */
-    protected function cards(User $user, array $ids): array
+    protected function cards(LearningViewer $viewer, array $ids): array
     {
         if ($ids === []) {
             return [];
         }
 
-        $videos = LearningVideo::query()->visible()->with(['category', 'thumbnailFile'])->whereIn('id', $ids)->get()->keyBy('id');
-        $progress = $this->progressFor($user, $videos->values());
+        $videos = LearningVideo::query()->visible()->for($viewer->side)->with(['category', 'thumbnailFile'])->whereIn('id', $ids)->get()->keyBy('id');
+        $progress = $this->progressFor($viewer, $videos->values());
 
         return array_values(collect($ids)
             ->map(fn (int $id) => $videos->get($id))
             ->filter()
-            ->map(fn (LearningVideo $video) => $this->card($video, $progress->get($video->id)))
+            ->map(fn (LearningVideo $video) => $this->card($video, $progress->get($video->id), $viewer->routes()))
             ->all());
     }
 
@@ -273,10 +282,9 @@ class LearningLibrary
      * @param  Collection<int, LearningVideo>  $videos
      * @return Collection<int, LearningVideoProgress>
      */
-    protected function progressFor(User $user, Collection $videos): Collection
+    protected function progressFor(LearningViewer $viewer, Collection $videos): Collection
     {
-        return LearningVideoProgress::query()
-            ->where('user_id', $user->id)
+        return $viewer->own(LearningVideoProgress::query())
             ->whereIn('learning_video_id', $videos->pluck('id'))
             ->get()
             ->keyBy('learning_video_id');
@@ -285,7 +293,7 @@ class LearningLibrary
     /**
      * @return array<string, mixed>
      */
-    public function card(LearningVideo $video, ?LearningVideoProgress $progress): array
+    public function card(LearningVideo $video, ?LearningVideoProgress $progress, string $routes = 'learning.'): array
     {
         return [
             'id' => $video->public_id,
@@ -301,7 +309,7 @@ class LearningLibrary
                 'position_seconds' => $progress->position_seconds,
                 'completed' => $progress->completed_at !== null,
             ],
-            'url' => route('learning.show', $video->public_id),
+            'url' => route($routes.'show', $video->public_id),
         ];
     }
 }
