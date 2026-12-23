@@ -10,6 +10,7 @@ import MobileField, {
     type DiallingCode,
 } from '@/components/onboarding/mobile-field';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import PhoneText from '@/components/phone-text';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
@@ -91,6 +92,11 @@ export default function OnboardingDetails({
             <Head title={t('onboarding.details.title')} />
 
             <PageContainer width="form">
+                <PageHeader
+                    title={t('onboarding.details.title')}
+                    description={t('onboarding.details.description')}
+                />
+
                 <form onSubmit={save} className="space-y-6">
                     {correction && (
                         <Notice
@@ -101,10 +107,7 @@ export default function OnboardingDetails({
                         </Notice>
                     )}
 
-                    <SectionCard
-                        title={t('onboarding.details.heading')}
-                        description={t('onboarding.details.description')}
-                    >
+                    <SectionCard title={t('onboarding.details.identity')}>
                         <div className="space-y-4">
                             <FormField
                                 label={t('onboarding.details.legal_name')}
@@ -242,15 +245,19 @@ function ContactRow({
     action?: React.ReactNode;
 }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0">
-            <dt className="text-muted-foreground w-full text-sm sm:w-40">
+        <div className="grid min-h-9 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+            <dt className="text-muted-foreground col-start-1 row-start-1 text-sm">
                 {label}
             </dt>
-            <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <dd className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-1 sm:col-start-2 sm:row-start-1">
                 <span className="font-medium break-all">{value}</span>
                 {pill}
             </dd>
-            {action}
+            {action ? (
+                <div className="col-start-2 row-start-1 justify-self-end sm:col-start-3">
+                    {action}
+                </div>
+            ) : null}
         </div>
     );
 }

@@ -143,6 +143,7 @@ return [
         'not_verified' => 'Not verified',
         'change' => 'Change',
         'verify' => 'Verify',
+        'identity' => 'As shown on your ID',
     ],
 
     'business' => [
@@ -177,6 +178,7 @@ return [
         'back' => 'Back to personal details',
         'contact' => 'Business contact',
         'contact_hint' => 'A number or email of the business’s own is verified before you continue.',
+        'shop' => 'Your business',
     ],
 
     'review' => [

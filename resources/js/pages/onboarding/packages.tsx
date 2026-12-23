@@ -3,6 +3,7 @@ import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
+import PageHeader from '@/components/page-header';
 import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -49,14 +50,10 @@ export default function Packages({
             <Head title={t('package.choose.page_title')} />
 
             <PageContainer width="form">
-                <header className="space-y-1 text-center">
-                    <h1 className="text-xl font-semibold tracking-tight">
-                        {t('package.choose.title')}
-                    </h1>
-                    <p className="text-muted-foreground text-sm">
-                        {t('package.choose.help')}
-                    </p>
-                </header>
+                <PageHeader
+                    title={t('package.choose.title')}
+                    description={t('package.choose.help')}
+                />
 
                 {packages.length === 0 ? (
                     <p className="text-muted-foreground py-10 text-center text-sm">
