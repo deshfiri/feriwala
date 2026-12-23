@@ -859,6 +859,45 @@ describe('one group at a time', () => {
         ...view.querySelectorAll<HTMLButtonElement>('h2 button[aria-expanded]'),
     ];
 
+    it('keeps a complete section open until it is sent, then folds it and opens the next (owner, 2026-12-23)', () => {
+        const section = (status: 'open' | 'submitted') => ({
+            status,
+            editable: status === 'open',
+            submitted_at: status === 'open' ? null : '2026-12-23T10:00:00Z',
+            sent_back: false,
+            note: null,
+            missing: [],
+        });
+        const identity = (status: 'open' | 'submitted') =>
+            group('any', [nid({ chosen: true, provided: 2, complete: true })], {
+                status: 'complete',
+                satisfied: true,
+                section: section(status),
+            });
+        const business2 = { ...business(), section: section('open') };
+
+        const view = mount(batch([identity('open'), business2]));
+
+        // Complete, but not yet sent: still open.
+        expect(
+            toggles(view).map((one) => one.getAttribute('aria-expanded')),
+        ).toEqual(['true', 'false']);
+
+        act(() => {
+            root.render(
+                <BatchKycForm
+                    batch={batch([identity('submitted'), business2])}
+                    endpoints={endpoints}
+                />,
+            );
+        });
+
+        // Sent: folded, and Business opens.
+        expect(
+            toggles(view).map((one) => one.getAttribute('aria-expanded')),
+        ).toEqual(['false', 'true']);
+    });
+
     it('opens the first group still to do and folds the rest, each with an arrow to unfold', () => {
         const view = mount(
             batch([

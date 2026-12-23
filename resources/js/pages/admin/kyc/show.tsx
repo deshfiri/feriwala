@@ -125,10 +125,14 @@ export default function AdminKycShow({
                         label: t('kyc.detail.back_to_queue'),
                     }}
                     meta={
-                        <StatusPill
-                            tone={submission.status_tone}
-                            label={submission.status_label}
-                        />
+                        // Still being filled in says nothing worth a pill
+                        // (Project Owner, 2026-12-23: "remove this draft").
+                        submission.status !== 'draft' && (
+                            <StatusPill
+                                tone={submission.status_tone}
+                                label={submission.status_label}
+                            />
+                        )
                     }
                     actions={
                         // The whole business behind this round (P1-79) — its

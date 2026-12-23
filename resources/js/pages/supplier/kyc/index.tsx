@@ -103,10 +103,14 @@ export default function SupplierKyc({
                     title={t('supplier.kyc.title')}
                     description={t('supplier.kyc.description')}
                     status={
-                        <StatusPill
-                            tone={TONES[round.status] ?? 'neutral'}
-                            label={round.status_label}
-                        />
+                        // Still being filled in says nothing worth a pill
+                        // (Project Owner, 2026-12-23: "remove this draft").
+                        round.status !== 'draft' && (
+                            <StatusPill
+                                tone={TONES[round.status] ?? 'neutral'}
+                                label={round.status_label}
+                            />
+                        )
                     }
                 />
 

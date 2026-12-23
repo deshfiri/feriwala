@@ -147,32 +147,36 @@ export default function BatchKycForm({
 }
 
 /**
- * Which groups are unfolded. The first group still to do starts open; when a
- * group is completed it folds up and the next one still to do opens, so the
- * applicant is walked through the batch. Any group can be opened or folded by
- * hand at any time.
+ * Which groups are unfolded. The first group not yet sent starts open. A group
+ * folds up once it has been **sent** (and the next one not yet sent opens),
+ * not when it is merely complete: until then there may be something left to
+ * give, or to check before sending (Project Owner, 2026-12-23). Any group can
+ * be opened or folded by hand at any time.
  */
 function useOneGroupAtATime(groups: KycBatchGroup[]) {
+    // Sent on its own (D110); a group with no section of its own is done once complete.
+    const done = (group: KycBatchGroup) =>
+        group.section
+            ? group.section.status !== 'open'
+            : group.status === 'complete';
     const firstToDo = () =>
-        (groups.find((group) => group.status !== 'complete') ?? groups[0])?.key;
+        (groups.find((group) => !done(group)) ?? groups[0])?.key;
     const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
         const first = firstToDo();
 
         return new Set(first ? [first] : []);
     });
     const previous = useRef(
-        new Map(groups.map((group) => [group.key, group.status])),
+        new Map(groups.map((group) => [group.key, done(group)])),
     );
 
     useEffect(() => {
         const justDone = groups.filter(
-            (group) =>
-                group.status === 'complete' &&
-                previous.current.get(group.key) !== 'complete',
+            (group) => done(group) && previous.current.get(group.key) !== true,
         );
 
         previous.current = new Map(
-            groups.map((group) => [group.key, group.status]),
+            groups.map((group) => [group.key, done(group)]),
         );
 
         if (justDone.length === 0) {
@@ -184,9 +188,7 @@ function useOneGroupAtATime(groups: KycBatchGroup[]) {
 
             justDone.forEach((group) => next.delete(group.key));
 
-            const following = groups.find(
-                (group) => group.status !== 'complete',
-            );
+            const following = groups.find((group) => !done(group));
 
             if (following) {
                 next.add(following.key);

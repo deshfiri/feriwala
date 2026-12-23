@@ -49,7 +49,8 @@ class AlignIdentityDocumentsCommand extends Command
             }
 
             if ($plan['documents'] === []) {
-                $this->line('  • Its identity documents already ask for everything. Nothing to do.');
+                $this->line('  • Its identity documents already ask for everything.');
+                $this->moveUnsent($align, $set);
 
                 continue;
             }
@@ -86,8 +87,30 @@ class AlignIdentityDocumentsCommand extends Command
             }
 
             $this->components->info($set->name.' is published as version '.$version.'.');
+            $this->moveUnsent($align, $set->refresh());
         }
 
         return $failed ? self::FAILURE : self::SUCCESS;
+    }
+
+    /**
+     * Verifications still being filled in, on an older version, move onto the
+     * newest and keep what was given; reported first, moved with --apply.
+     */
+    private function moveUnsent(AlignIdentityDocuments $align, KycBatch $set): void
+    {
+        $apply = (bool) $this->option('apply');
+        $moved = $align->moveUnsentRounds($set, $apply);
+
+        if ($moved['partners'] + $moved['vendors'] === 0) {
+            return;
+        }
+
+        $this->line(sprintf(
+            '  • %s %d verification(s) not yet sent onto version %d, keeping what was given.',
+            $apply ? 'Moved' : 'Would move',
+            $moved['partners'] + $moved['vendors'],
+            $set->published_version,
+        ));
     }
 }

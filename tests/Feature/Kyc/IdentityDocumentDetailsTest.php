@@ -14,6 +14,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycField;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -209,6 +210,27 @@ describe('kyc:identity-documents', function () {
             ->assertSuccessful();
 
         expect($partners->refresh()->published_version)->toBe(2);
+    });
+
+    it('moves a verification not yet sent onto the new version, keeping what was given (owner, 2026-12-23)', function () {
+        $set = identityDetailsSet(KycAudience::Account, $this->superAdmin, identityDetailsOldDocuments());
+        $applicant = testPaidOnboardingAccount(AccountStatus::KycPending)->owner;
+        $this->actingAs($applicant)->get(route('kyc.create'));
+        [$nid, $front] = identityDetailsKeys($set, 'National ID', 'Front image');
+        $this->actingAs($applicant)
+            ->post(route('kyc.evidence.file'), ['requirement' => $nid, 'slot' => $front, 'file' => UploadedFile::fake()->image('front.jpg')->size(100)])
+            ->assertSessionHasNoErrors();
+
+        $this->artisan('kyc:identity-documents --apply')
+            ->expectsOutputToContain('Moved 1 verification(s) not yet sent onto version 2')
+            ->assertSuccessful();
+
+        // The new number and date of birth are asked; the front already given stays.
+        $this->actingAs($applicant)->get(route('kyc.create'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('batch.version', 2)
+                ->has('batch.groups.0.options.0.slots', 4)
+                ->where('batch.groups.0.options.0.slots.0.current.name', 'front.jpg'));
     });
 
     it('leaves a set alone while it holds changes nobody has published', function () {
