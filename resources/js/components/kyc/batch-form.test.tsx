@@ -1009,7 +1009,7 @@ describe('submitting', () => {
         const forms = view.querySelectorAll('[data-test="kyc-section-submit"]');
         expect(forms.length).toBeGreaterThanOrEqual(1);
         expect(submitIn(view)?.disabled).toBe(true);
-        expect(view.textContent).toContain('kyc.section.still_needed');
+        expect(view.textContent).not.toContain('kyc.section.still_needed');
         expect(view.textContent).not.toContain('kyc.batch_form.submit_button');
 
         act(() => root.unmount());

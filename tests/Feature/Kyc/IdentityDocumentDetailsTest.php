@@ -165,6 +165,19 @@ it('lets staff ask for a date in the builder, and leaves every text answer\'s pu
         ->and(app(PublishKycBatchVersion::class)->hasUnpublishedChanges($batch))->toBeFalse();
 });
 
+it('offers staff a document\'s usual details in one click, in both languages (owner, 2026-12-23)', function () {
+    $batch = identityDetailsSet(KycAudience::Account, $this->superAdmin);
+
+    $this->actingAs($this->superAdmin)->get(route('admin.kyc.batch-builder.edit', $batch))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('options.slot_presets', 5)
+            ->where('options.slot_presets.0.key', 'number')
+            ->where('options.slot_presets.0.sensitive', true)
+            ->where('options.slot_presets.4.label', 'Expiry date')
+            ->where('options.slot_presets.4.label_bn', 'মেয়াদ শেষের তারিখ')
+            ->where('options.slot_presets.4.format', 'date'));
+});
+
 describe('kyc:identity-documents', function () {
     /** The documents as sets were before (D106): pictures only, staff's own spelling. */
     function identityDetailsOldDocuments(): array
