@@ -430,9 +430,31 @@ class ActivationReviewController extends Controller
             [
                 'key' => 'payment',
                 'label' => 'Activation payment verified',
-                'met' => $payment !== null,
-                'detail' => $payment?->reference,
+                // The same rule approval uses: a settled payment, a payment
+                // Banij recorded as paid outside the platform or waived, or a
+                // package Banij gave for nothing (D109). Reading only the
+                // settled payment showed "Not met" for a package assigned by
+                // hand while approval itself went through.
+                'met' => $this->requirements->activationPaid($account),
+                'detail' => $this->paymentEvidence($account, $payment),
             ],
         ];
+    }
+
+    /** How the activation payment was settled, for the reviewer to see. */
+    protected function paymentEvidence(BusinessAccount $account, ?Payment $payment): ?string
+    {
+        if ($payment !== null) {
+            return $payment->reference;
+        }
+
+        if ($account->activationPaymentIsWaived()) {
+            $by = User::query()->whereKey($account->activation_payment_waived_by)->value('name');
+            $paidOutside = str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform');
+
+            return trim(($paidOutside ? 'Paid to Banij outside the platform' : 'Waived by Banij').($by === null ? '' : ', recorded by '.$by));
+        }
+
+        return $this->requirements->givenFreeByBanij($account) ? 'Package given by Banij, nothing to pay' : null;
     }
 }
