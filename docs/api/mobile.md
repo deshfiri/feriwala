@@ -61,3 +61,5 @@ In a KYC form (`GET /kyc`, `GET /supplier/kyc`), a slot with `evidence: "value"`
 ## KYC: sections sent on their own
 
 Each group of a KYC form (`batch.groups[]`, such as Identity Verification and Business Verification) carries `section` (D110): `status` (`open`, `submitted`, `approved`), `editable`, `submitted_at`, `sent_back` with the reviewer's `note`, and `missing` (what it still needs). Show a Submit at the foot of each open section, enabled once `missing` is empty, and send `POST kyc/submit` (or `supplier/kyc/submit`) with `confirm: true` and `section: <group key>`. A sent section cannot be changed until staff send it back. Without `section`, every ready section is sent and then the whole round, as before.
+
+`GET /supplier/kyc` also carries `verify_again` (D114): `{ instructions }` when Banij asked an active Vendor to verify part of their KYC again (a document expired, or became required), else `null`. Show the instructions above the form. The round asks only for what was named, the Vendor stays active while they answer, and it is sent with the same `supplier/kyc/submit`.

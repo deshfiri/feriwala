@@ -14,6 +14,7 @@ use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Exceptions\SupplierWithdrawalRefused;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierWithdrawal;
+use App\Domain\Supplier\Queries\SupplierKycRestrictions;
 use App\Domain\Supplier\SupplierWalletService;
 use App\Domain\Supplier\SupplierWithdrawalLimits;
 use App\Notifications\Supplier\SupplierWithdrawalStatusChanged;
@@ -59,6 +60,11 @@ class RequestSupplierWithdrawal
     ): SupplierWithdrawal {
         if (! $supplier->isOperational()) {
             throw SupplierWithdrawalRefused::supplierNotOperational();
+        }
+
+        // Asked to verify again, with withdrawals held until they do (D114).
+        if (app(SupplierKycRestrictions::class)->blocksWithdrawals($supplier)) {
+            throw SupplierWithdrawalRefused::heldForVerification();
         }
 
         if (! $payoutMethod->ownedBy(PayoutOwnerType::Supplier, $supplier->id) || ! $payoutMethod->isActive()) {

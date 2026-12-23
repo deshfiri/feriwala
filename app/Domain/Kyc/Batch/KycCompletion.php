@@ -47,6 +47,20 @@ final class KycCompletion
     }
 
     /**
+     * Whether evidence given for one group would satisfy it, judged as a
+     * required group: what a group newly made required asks of evidence an
+     * account was verified with before (D114).
+     *
+     * @param  array<string, mixed>  $group  a group of a round definition
+     * @param  array<string, KycEvidenceItem>  $evidence
+     * @param  array<int, string>  $chosen  the options chosen in that group
+     */
+    public function satisfies(array $group, array $evidence, array $chosen): bool
+    {
+        return $this->group([...$group, 'required' => true], $evidence, $chosen)['satisfied'];
+    }
+
+    /**
      * Whether one requirement has every required slot filled with evidence that
      * stands.
      *

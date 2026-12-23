@@ -15,6 +15,12 @@ class SupplierWithdrawalRefused extends RuntimeException
         return new self('Only an operational Vendor may request a withdrawal.');
     }
 
+    /** Asked to verify again, with withdrawals held until they do (D114). */
+    public static function heldForVerification(): self
+    {
+        return new self(__('supplier.reverification.withdrawals_held'));
+    }
+
     public static function belowMinimum(Money $requested, Money $minimum): self
     {
         return new self(sprintf(
