@@ -205,7 +205,7 @@ class UploadKycDocumentOnBehalf
     /**
      * A typed value or declaration of a batch round, recorded as the applicant's
      * own would be. The audit entry names the slot and who and why, never the
-     * value: a TIN or a NID number does not belong in the audit log.
+     * value: a TIN or a National ID number does not belong in the audit log.
      *
      * @throws KycUploadRefused
      */

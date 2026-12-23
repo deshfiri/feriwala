@@ -4,9 +4,12 @@ namespace App\Domain\Kyc\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Kyc\Batch\CarryForwardKycEvidence;
+use App\Domain\Kyc\Batch\KycSections;
+use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\KycDeadlines;
+use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycSubmission;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
@@ -83,6 +86,10 @@ class StartKycResubmission
             if ($submission->kyc_batch_version_id !== null) {
                 // What was not sent back comes with it: only that is asked again.
                 $this->carryForward->handle($latest, $submission);
+
+                // A section whose documents all stood is neither sent nor
+                // approved again: only the one sent back is (D110).
+                app(KycSections::class)->adoptAccepted(new PartnerKycRound($submission->refresh(), app(KycDocumentStore::class)));
 
                 return $submission;
             }

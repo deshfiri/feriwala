@@ -91,7 +91,7 @@ class PermissionCatalogue
              *   activate               publish it, switch it on or off, make it the default
              *   assign                 choose it when opening a Partner or Supplier round
              *   review                 accept or send back evidence on a round on a batch
-             *   view_sensitive_data    reveal a typed value (TIN, NID number) in full
+             *   view_sensitive_data    reveal a typed value (TIN, National ID number) in full
              *
              * Nothing here deletes: a batch used by any round is archived, and a
              * published version is immutable.

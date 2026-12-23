@@ -114,12 +114,16 @@ export default function ManageKyc({
                                 tone={subject.status_tone}
                                 label={subject.status_label}
                             />
-                            <StatusPill
-                                tone={submission.status_tone}
-                                label={t('kyc.manage.round_status', {
-                                    status: submission.status_label,
-                                })}
-                            />
+                            {/* Still being filled in says nothing worth a pill
+                                (Project Owner, 2026-12-23: "remove this draft"). */}
+                            {submission.status !== 'draft' && (
+                                <StatusPill
+                                    tone={submission.status_tone}
+                                    label={t('kyc.manage.round_status', {
+                                        status: submission.status_label,
+                                    })}
+                                />
+                            )}
                         </>
                     }
                     description={[

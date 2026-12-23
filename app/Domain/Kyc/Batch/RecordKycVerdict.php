@@ -61,7 +61,17 @@ final class RecordKycVerdict
             throw KycReviewRefused::legacyRound();
         }
 
-        if (! $round->awaitsReview()) {
+        // A section sent on its own is reviewed while the rest is still being
+        // filled in; one already approved is settled (D110).
+        $sections = app(KycSections::class);
+        $group = $sections->groupOf($round, $requirement);
+        $section = $group === null ? null : $sections->section($round, $group);
+
+        if (($section['status'] ?? null) === KycSections::APPROVED) {
+            throw KycReviewRefused::sectionApproved();
+        }
+
+        if (! $round->awaitsReview() && ! ($round->isEditable() && ($section['status'] ?? null) === KycSections::SUBMITTED)) {
             throw KycReviewRefused::notAwaitingReview();
         }
 

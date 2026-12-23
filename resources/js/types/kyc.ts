@@ -60,6 +60,8 @@ export type KycBatchEvidence = {
     /** An image, so it can be shown as a picture. */
     image: boolean;
     value_preview: string | null;
+    /** A date answer's date, YYYY-MM-DD (D106). */
+    date?: string | null;
     verdict: 'accepted' | 'rejected' | null;
     note: string | null;
 };
@@ -74,6 +76,8 @@ export type KycBatchSlot = {
     mimes: string[];
     max_kb: number | null;
     value_label: string | null;
+    /** A typed value's answer: text, or a date from Banij's calendar (D106). */
+    format?: 'text' | 'date';
     sensitive: boolean;
     current: KycBatchEvidence | null;
 };
@@ -121,6 +125,22 @@ export type KycBatchGroup = {
     /** On a correction: nothing in it was sent back, and it carried over whole. */
     kept?: boolean;
     options: KycBatchOption[];
+    /** Sent and reviewed on its own (D110). */
+    section?: KycBatchSection;
+};
+
+/** Where one section of a verification stands (D110). */
+export type KycBatchSection = {
+    status: 'open' | 'submitted' | 'approved';
+    /** The applicant can still change it: the round is open and it is not sent. */
+    editable: boolean;
+    submitted_at: string | null;
+    /** Staff sent it back while the rest was still being filled in. */
+    sent_back: boolean;
+    /** What they said, with what they rejected. */
+    note: string | null;
+    /** What it still needs before it can be sent. */
+    missing: string[];
 };
 
 export type KycBatchSelfie = {
@@ -179,6 +199,7 @@ export type KycBuilderSlot = {
     max_kb: number | null;
     value_label: string | null;
     value_label_bn: string | null;
+    format?: 'text' | 'date';
     sensitive: boolean;
 };
 

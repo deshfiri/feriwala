@@ -3,6 +3,8 @@
 namespace App\Domain\Kyc\Batch;
 
 use App\Domain\Kyc\Enums\KycCompletionRule;
+use App\Domain\Kyc\Enums\KycValueFormat;
+use Carbon\CarbonImmutable;
 
 /**
  * A round as its screen needs it: the batch, its groups, each option and slot
@@ -17,6 +19,7 @@ final class KycRoundPresenter
 {
     public function __construct(
         private readonly KycCompletion $completion,
+        private readonly KycSections $sections,
     ) {}
 
     /**
@@ -36,6 +39,7 @@ final class KycRoundPresenter
         $evidence = $round->evidence();
         $sentBack = $sentBackFrom === null ? [] : $this->sentBack($sentBackFrom);
         $result = $this->completion->evaluate($round);
+        $sections = $this->sections->of($round);
         $groups = [];
 
         foreach ($definition->groups() as $index => $group) {
@@ -109,6 +113,9 @@ final class KycRoundPresenter
                     && $state['satisfied']
                     && array_filter($options, fn (array $option) => $option['sent_back']) === [],
                 'options' => $options,
+                // Sent and reviewed on its own (D110): open while the applicant
+                // fills it in, submitted once sent, approved once staff approve.
+                'section' => $this->section($round, $sections[$group['key']] ?? null),
             ];
         }
 
@@ -153,6 +160,28 @@ final class KycRoundPresenter
     }
 
     /**
+     * Where one section stands, and whether the applicant can still change it.
+     *
+     * @param  array<string, mixed>|null  $section
+     * @return array{status: string, editable: bool, submitted_at: string|null, sent_back: bool, note: string|null, missing: list<string>}
+     */
+    private function section(KycRound $round, ?array $section): array
+    {
+        $status = $section['status'] ?? KycSections::OPEN;
+
+        return [
+            'status' => $status,
+            'editable' => $round->isEditable() && $status === KycSections::OPEN,
+            'submitted_at' => $section['submitted_at'] ?? null,
+            // Staff sent this section back while the rest was still being filled in.
+            'sent_back' => ($section['decision'] ?? null) === KycSections::SENT_BACK_DECISION,
+            'note' => $section['note'] ?? null,
+            // What it still needs before it can be sent.
+            'missing' => $section['missing'] ?? [],
+        ];
+    }
+
+    /**
      * A group with nothing in it is "not started" even when an optional group
      * is technically satisfied; one holding something is "in progress" until the
      * server says it is satisfied.
@@ -185,9 +214,34 @@ final class KycRoundPresenter
             'mimes' => $slot['mimes'],
             'max_kb' => $slot['max_kb'],
             'value_label' => KycRoundDefinition::localized($slot, 'value_label') ?: null,
+            'format' => KycValueFormat::of($slot)->value,
             'sensitive' => $slot['sensitive'],
-            'current' => $item?->toArray(),
+            'current' => $this->current($slot, $item),
         ];
+    }
+
+    /**
+     * What the slot holds. A date answer that is not marked sensitive reads as
+     * the date ("25 Mar 1990"), not as a masked string (D106).
+     *
+     * @param  array<string, mixed>  $slot
+     * @return array<string, mixed>|null
+     */
+    private function current(array $slot, ?KycEvidenceItem $item): ?array
+    {
+        if ($item === null) {
+            return null;
+        }
+
+        $current = $item->toArray();
+
+        if (KycValueFormat::of($slot) === KycValueFormat::Date && ! $slot['sensitive'] && $item->storedDate !== null) {
+            $current['value_preview'] = CarbonImmutable::createFromFormat('!Y-m-d', $item->storedDate)?->translatedFormat('j M Y');
+            // The date itself, so the date box opens on it.
+            $current['date'] = $item->storedDate;
+        }
+
+        return $current;
     }
 
     /**

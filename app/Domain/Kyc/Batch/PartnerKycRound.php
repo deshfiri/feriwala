@@ -78,6 +78,19 @@ final class PartnerKycRound implements KycRound
         $this->submission->forceFill(['selections' => $selections === [] ? null : $selections])->save();
     }
 
+    public function sections(): array
+    {
+        return $this->submission->sections ?? [];
+    }
+
+    public function saveSections(array $sections, bool $waiting): void
+    {
+        $this->submission->forceFill([
+            'sections' => $sections === [] ? null : $sections,
+            'section_waiting_at' => $waiting ? ($this->submission->section_waiting_at ?? now()) : null,
+        ])->save();
+    }
+
     public function evidence(): array
     {
         $verdicts = $this->latestVerdicts();
@@ -130,6 +143,7 @@ final class PartnerKycRound implements KycRound
                 ref: KycEvidenceItem::refForField($field->id),
                 verdict: $verdict?->status,
                 note: $verdict?->note,
+                storedDate: KycEvidenceItem::storedDate($field->value),
             );
         }
 

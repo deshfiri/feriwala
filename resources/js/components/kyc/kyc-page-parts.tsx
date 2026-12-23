@@ -31,6 +31,7 @@ export function KycHeader({
     description,
     status,
     action,
+    controls,
     back,
 }: {
     title: string;
@@ -40,6 +41,8 @@ export function KycHeader({
     status: ReactNode;
     /** At the end of the line: the applicant's history, or staff's way to the review. */
     action?: ReactNode;
+    /** Beside the title, at the right: a button, such as the applicant's history. */
+    controls?: ReactNode;
     /** Staff only: the way back to the partner or vendor. */
     back?: { href: string; label: string };
 }) {
@@ -59,11 +62,16 @@ export function KycHeader({
                     {back.label}
                 </BackLink>
             )}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
-                    {title}
-                </h1>
-                {status}
+            {/* Title and status, and what can be done at the right of the same
+                line (Project Owner, 2026-12-23). */}
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <h1 className="text-xl font-semibold tracking-tight text-balance sm:text-2xl">
+                        {title}
+                    </h1>
+                    {status}
+                </div>
+                {controls && <div className="shrink-0">{controls}</div>}
             </div>
             {(said || action) && (
                 <p className="text-muted-foreground text-sm text-pretty">
