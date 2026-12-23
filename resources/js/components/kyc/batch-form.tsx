@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import {
     Camera,
     CheckCircle2,
-    CircleDashed,
     Clock,
     Eye,
     ImageUp,
@@ -671,29 +670,22 @@ function SectionSubmit({
                 );
             }}
         >
-            {/* Where it stands, in one line: ready, or what it still needs. */}
-            <p
-                aria-live="polite"
-                className="flex items-start gap-2 text-sm font-medium"
-                data-test="kyc-submit-state"
-            >
-                {ready ? (
+            {/* Only once it is complete: the section itself shows what is
+                still empty, and the button waits (Project Owner, 2026-12-23:
+                no "Still needed" list). */}
+            {ready && (
+                <p
+                    aria-live="polite"
+                    className="flex items-start gap-2 text-sm font-medium"
+                    data-test="kyc-submit-state"
+                >
                     <CheckCircle2
                         aria-hidden="true"
                         className="text-success mt-0.5 size-4 shrink-0"
                     />
-                ) : (
-                    <CircleDashed
-                        aria-hidden="true"
-                        className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                    />
-                )}
-                {ready
-                    ? t('kyc.section.ready')
-                    : t('kyc.section.still_needed', {
-                          items: section.missing.join(', '),
-                      })}
-            </p>
+                    {t('kyc.section.ready')}
+                </p>
+            )}
 
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 {/* Banij's own tick box, as on every other form. */}

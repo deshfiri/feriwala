@@ -195,6 +195,18 @@ class KycBatchTemplateController extends Controller
                     fn (KycEvidenceType $type) => ['value' => $type->value, 'label' => __("kyc.batch_builder.evidence_types.{$type->value}")],
                     [KycEvidenceType::Image, KycEvidenceType::File, KycEvidenceType::Pdf, KycEvidenceType::Value, KycEvidenceType::Declaration],
                 ),
+                // One click adds a document's usual details, named in both
+                // languages, every one editable after (Project Owner, 2026-12-23).
+                'slot_presets' => array_map(
+                    fn (array $preset) => [
+                        'key' => $preset[0],
+                        'label' => __("kyc.builder.presets.{$preset[0]}", [], 'en'),
+                        'label_bn' => __("kyc.builder.presets.{$preset[0]}", [], 'bn'),
+                        'format' => $preset[1],
+                        'sensitive' => $preset[2],
+                    ],
+                    [['number', 'text', true], ['name', 'text', false], ['date_of_birth', 'date', false], ['issue_date', 'date', false], ['expiry_date', 'date', false]],
+                ),
                 'packages' => Package::query()->orderBy('name')->get(['public_id', 'name'])
                     ->map(fn (Package $package) => ['value' => $package->public_id, 'label' => $package->name])->all(),
                 'countries' => app(Countries::class)->options(),
