@@ -606,4 +606,20 @@ return [
             'approved' => 'This section is already approved.',
         ],
     ],
+
+    // Asking for an expired document again (D111).
+    'expiry' => [
+        'title' => 'Expired documents',
+        'description' => 'When a document a partner was verified with reaches the expiry date they gave, Banij asks them to verify that section again. They keep trading, and have the usual time to answer.',
+        'asks_again' => 'Ask for a new document when one expires',
+        'documents' => 'For these documents',
+        'off' => 'Off: nobody is asked again when a document expires.',
+        'none' => 'No documents',
+        'saved' => 'KYC settings saved.',
+        'page_title' => 'KYC settings',
+        'page_description' => 'How Banij looks after verification once it is done.',
+        'line' => 'Your :document expired on :date.',
+        'instructions' => 'Please send a valid one so your verification stays up to date.',
+        'names' => ['passport' => 'Passport', 'driving_licence' => 'Driving licence', 'trade_licence' => 'Trade licence'],
+    ],
 ];

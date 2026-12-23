@@ -152,6 +152,14 @@ class SettingsController extends Controller
                         'route' => 'admin.kyc.batch-builder.index',
                         'permission' => PermissionCatalogue::name(PermissionModule::KycBatch, PermissionAction::View),
                     ],
+                    // Asking for an expired document again (D111).
+                    [
+                        'key' => 'kyc_settings',
+                        'title' => __('nav.kyc_settings'),
+                        'description' => __('settings.hub.items.kyc_settings'),
+                        'route' => 'admin.kyc.settings.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Kyc, PermissionAction::ManageSettings),
+                    ],
                     [
                         'key' => 'account_verification_settings',
                         'title' => __('nav.account_verification_settings'),

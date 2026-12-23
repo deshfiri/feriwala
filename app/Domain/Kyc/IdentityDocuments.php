@@ -107,6 +107,7 @@ final class IdentityDocuments
             // A business document keeps the copy staff asked for; these are
             // the details it is asked for beside it.
             self::TRADE_LICENCE => [
+                self::number('Trade licence number', 'ট্রেড লাইসেন্স নম্বর', sensitive: false),
                 self::date('Expiry date', 'মেয়াদ শেষের তারিখ'),
             ],
             self::TIN => [self::number('TIN number', 'টিআইএন নম্বর', sensitive: false)],
