@@ -135,7 +135,7 @@ function RulesForm({ settings }: { settings: Settings }) {
         <EditForm
             {...WholesaleOrderSettingsController.update.form()}
             options={{ preserveScroll: true }}
-            className="space-y-6"
+            className="space-y-4"
         >
             {({ errors, processing }) => (
                 <>
@@ -215,19 +215,19 @@ function RulesForm({ settings }: { settings: Settings }) {
 
                     <fieldset
                         className={cn(
-                            'grid gap-3 transition-opacity',
+                            'grid gap-2 transition-opacity',
                             !enabled && 'opacity-60',
                         )}
                     >
-                        <legend className="mb-3 text-sm font-medium">
+                        <legend className="mb-2 text-sm font-medium">
                             {t('wholesale.settings.logic')}
                         </legend>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="grid gap-2 sm:grid-cols-2">
                             {(['or', 'and'] as const).map((logic) => (
                                 <label
                                     key={logic}
-                                    className="border-border has-checked:border-brand has-checked:bg-brand-subtle hover:bg-muted/50 flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors"
+                                    className="border-border has-checked:border-brand has-checked:bg-brand-subtle hover:bg-muted/50 flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2 transition-colors"
                                 >
                                     <input
                                         type="radio"
@@ -238,13 +238,13 @@ function RulesForm({ settings }: { settings: Settings }) {
                                         }
                                         className="accent-brand mt-0.5 size-4 shrink-0"
                                     />
-                                    <span className="grid gap-1">
+                                    <span className="grid">
                                         <span className="text-sm font-medium">
                                             {t(
                                                 `wholesale.settings.logic_${logic}`,
                                             )}
                                         </span>
-                                        <span className="text-muted-foreground text-sm">
+                                        <span className="text-muted-foreground text-xs">
                                             {t(
                                                 `wholesale.settings.logic_${logic}_help`,
                                             )}
@@ -286,8 +286,8 @@ function SwitchRow({
     children?: ReactNode;
 }) {
     return (
-        <div className="grid gap-1 px-4 py-3">
-            <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="grid gap-1 px-4 py-1.5">
+            <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
                 <div className="flex items-center gap-3">
                     <ToggleSwitch
                         checked={on}
@@ -350,7 +350,7 @@ function UnitField({
                 defaultValue={defaultValue}
                 readOnly={off}
                 className={cn(
-                    'h-9 text-right tabular-nums',
+                    'h-8 text-right tabular-nums',
                     prefix && 'pl-8',
                     suffix && 'pr-12',
                     off && 'text-muted-foreground',
