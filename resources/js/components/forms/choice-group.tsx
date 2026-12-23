@@ -30,8 +30,8 @@ export default function ChoiceGroup<T extends string>({
     choices: Choice<T>[];
     value: T | '';
     onChange: (value: T) => void;
-    /** 1 stacks the cards; 2 sets them side by side from a small screen up. */
-    columns?: 1 | 2;
+    /** 1 stacks the cards; 2 or 3 set them side by side from a small screen up. */
+    columns?: 1 | 2 | 3;
     disabled?: boolean;
     className?: string;
 }) {
@@ -44,6 +44,7 @@ export default function ChoiceGroup<T extends string>({
                 className={cn(
                     'grid auto-rows-fr gap-2',
                     columns === 2 && 'sm:grid-cols-2',
+                    columns === 3 && 'sm:grid-cols-3',
                 )}
             >
                 {choices.map((choice) => {

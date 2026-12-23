@@ -13,6 +13,7 @@ return [
     'nav' => [
         'dashboard' => 'Dashboard',
         'application' => 'Application & KYC',
+        'learning' => 'Learning Center',
         'listings' => 'Product listings',
         'listing_lots' => 'Listing batches',
         'products' => 'My Products',

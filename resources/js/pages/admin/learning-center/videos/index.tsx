@@ -35,6 +35,9 @@ type Row = {
     completed: number;
     featured: boolean;
     priority: number;
+    /** Who it is for (D112): partners, vendors or both. */
+    audience: string;
+    audience_label: string;
 };
 
 type Option = { value: string; label: string };
@@ -45,20 +48,23 @@ type Props = {
         search: string | null;
         status: string | null;
         category: string | null;
+        audience: string | null;
     };
     statuses: Option[];
+    audiences: Option[];
     categories: (Option & { enabled: boolean })[];
     can: { create: boolean; edit: boolean; publish: boolean; delete: boolean };
 };
 
 /**
  * The Learning Center's videos, for staff (decided 2026-12-14): what each is,
- * where it stands, and how Partners watch it.
+ * who it is for (D112), where it stands, and how it is watched.
  */
 export default function LearningVideos({
     videos,
     filters,
     statuses,
+    audiences,
     categories,
     can,
 }: Props) {
@@ -110,6 +116,12 @@ export default function LearningVideos({
             });
         }
     };
+
+    // Who it is for, in the line under its title: a column of its own would push the table past the screen.
+    const forWhom = (row: Row) =>
+        t('learning.admin.videos.for', {
+            audience: row.audience_label.toLocaleLowerCase(locale),
+        });
 
     const published = (row: Row) =>
         row.published_at
@@ -194,6 +206,7 @@ export default function LearningVideos({
                             {[
                                 row.source_label,
                                 formatDuration(row.duration_seconds),
+                                forWhom(row),
                             ]
                                 .filter(Boolean)
                                 .join(' · ')}
@@ -327,8 +340,11 @@ export default function LearningVideos({
                     searchPlaceholder={t('learning.admin.videos.search')}
                     onlyReload={['videos', 'filters']}
                     activeFilters={
-                        [filters.status, filters.category].filter(Boolean)
-                            .length
+                        [
+                            filters.status,
+                            filters.category,
+                            filters.audience,
+                        ].filter(Boolean).length
                     }
                     filters={
                         <div className="flex flex-wrap gap-2">
@@ -384,6 +400,32 @@ export default function LearningVideos({
                                     </option>
                                 ))}
                             </NativeSelect>
+                            <NativeSelect
+                                size="sm"
+                                aria-label={t(
+                                    'learning.admin.videos.columns.audience',
+                                )}
+                                value={filters.audience ?? ''}
+                                onChange={(event) =>
+                                    setFilter(
+                                        'audience',
+                                        event.target.value || undefined,
+                                    )
+                                }
+                                className="w-48"
+                            >
+                                <option value="">
+                                    {t('learning.admin.videos.all_audiences')}
+                                </option>
+                                {audiences.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </NativeSelect>
                         </div>
                     }
                     renderCard={(row) => (
@@ -394,7 +436,7 @@ export default function LearningVideos({
                                         {row.title}
                                     </p>
                                     <p className="text-muted-foreground text-xs">
-                                        {row.category}
+                                        {row.category} · {forWhom(row)}
                                     </p>
                                 </div>
                                 <StatusPill
