@@ -10,7 +10,6 @@ return [
         'verified' => '(verified)',
         'unverified' => '(not verified)',
         'domain' => 'Preferred domain',
-        'domain_manual' => 'Check availability and buy by hand. Nothing is bought automatically. Check again before buying.',
         'domain_not_checked' => 'Not checked yet.',
         'domain_check_available' => 'Checked by :by: available.',
         'domain_check_unavailable' => 'Checked by :by: not available — ask the partner for another name.',
@@ -108,6 +107,23 @@ return [
         'application' => 'Application',
     ],
 
+    // Each condition's answer, on its card (D120).
+    'state' => [
+        'verified' => 'Verified',
+        'email_unverified' => 'Email not verified',
+        'mobile_unverified' => 'Mobile not verified',
+        'approved' => 'Approved',
+        'sent_back' => 'Sent back',
+        'not_approved' => 'Not approved',
+        'paid' => 'Paid',
+        'paid_outside' => 'Paid outside',
+        'waived' => 'Waived',
+        'free' => 'Free package',
+        'unpaid' => 'Not paid',
+        'submitted' => 'Submitted',
+        'not_submitted' => 'Not submitted',
+    ],
+
     // What the partner gave, as staff read it (D117).
     'details' => [
         'issuing_country' => 'Document issued by',
@@ -130,16 +146,17 @@ return [
     'send_back' => [
         'open' => 'Send back for correction',
         'title' => 'Send back for correction',
-        'description' => 'Tick exactly what is wrong. The partner is asked to fix only these, with your note beside each.',
+        'description' => 'Tick exactly what is wrong: any detail, or any single document. The partner fixes only these, with your reason beside each.',
         'sections' => [
             'personal' => 'Personal details',
             'business' => 'Business',
             'domain' => 'Preferred domain',
             'kyc' => 'Identity documents',
         ],
-        'kyc_help' => 'Reopens just this part of their verification. Everything else stays approved.',
-        'note' => 'What is wrong (optional)',
-        'note_for' => 'What is wrong with :field',
+        'note' => 'Add a note (optional)',
+        'note_for' => 'Your note on :field',
+        'reason_for' => 'Reason for :field',
+        'own_note' => 'Only my note',
         'message' => 'Message to the partner',
         'reason' => 'Reason (internal)',
         'internal_note' => 'Internal note (optional)',
@@ -152,7 +169,8 @@ return [
             'nothing_chosen' => 'Tick at least one thing to send back.',
             'kyc_not_approved' => 'The identity documents are not approved, so there is nothing approved to send back. Use the KYC review instead.',
             'kyc_no_sections' => 'These documents were sent before verification had parts, so they cannot be sent back one part at a time. Use the KYC review instead.',
-            'kyc_section_unknown' => 'That part of the verification does not exist.',
+            'kyc_section_unknown' => 'That document is not part of this verification.',
+            'kyc_document_not_owed' => 'That document was optional, so there is nothing to ask for again.',
         ],
     ],
 
@@ -167,6 +185,14 @@ return [
         'description' => 'This changes the partner\'s own details, not a copy. They see the new values in their panel.',
         'extension' => 'Ending',
         'reason' => 'Reason for the change',
+        'use_owner_mobile' => 'Same as the sign-in mobile (:mobile)',
+        'use_owner_email' => 'Same as the sign-in email (:email)',
+        'add_address' => 'Add a business address',
+        'verify_without_code' => 'Verified by Banij, no code needed',
         'saved' => 'Saved. The partner\'s details are updated.',
+        'errors' => [
+            'issuing_country_unknown' => 'Choose a country from the list.',
+            'no_documents' => 'No identity documents were sent yet, so there is no country to correct.',
+        ],
     ],
 ];

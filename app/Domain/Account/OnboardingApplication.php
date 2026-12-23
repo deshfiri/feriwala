@@ -16,6 +16,7 @@ use App\Domain\Location\Models\BdLocation;
 use App\Models\User;
 use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The partner's application (D39): personal details, business setup and the
@@ -178,9 +179,21 @@ class OnboardingApplication
                 'legal_name' => $owner->name ?? '',
                 'country' => $owner->country ?? $this->countries->default(),
                 'nationality' => $owner->nationality ?? '',
+                'email' => $owner->email ?? '',
+                'mobile' => $owner?->mobile,
+                // Whether each is verified, and whether this viewer may verify it by hand (D120).
+                'email_verified' => $owner?->email_verified_at !== null,
+                'mobile_verified' => $owner?->mobile_verified_at !== null,
+                'can_verify_email' => Gate::allows('verifyContactChannel', [$account, 'email']),
+                'can_verify_mobile' => Gate::allows('verifyContactChannel', [$account, 'mobile']),
+                // Null until documents were sent, and then not offered (D120).
+                'issuing_country' => $this->issuingCountryCode($account),
             ],
             'business' => [
                 'name' => $account->name,
+                // Null means the owner's own (D39); Banij may set either (D120).
+                'mobile' => $account->business_mobile,
+                'email' => $account->business_email,
                 'address' => $address === null ? null : $this->addressForm($address),
             ],
             'domain' => [
@@ -190,6 +203,7 @@ class OnboardingApplication
             'countries' => $this->countries->options(),
             'nationalities' => $this->nationalities(),
             'extensions' => $extensions,
+            'dialling_codes' => app(InternationalMobile::class)->options(),
         ];
     }
 
@@ -238,16 +252,20 @@ class OnboardingApplication
     /** The country that issued the identity document on the latest round (D39), by name. */
     protected function issuingCountry(BusinessAccount $account): ?string
     {
+        $code = $this->issuingCountryCode($account);
+
+        return $code === null ? null : (app(InternationalMobile::class)->codes()[$code][1] ?? $code);
+    }
+
+    /** The same country by its code, as Banij's edit offers it (D120). */
+    public function issuingCountryCode(BusinessAccount $account): ?string
+    {
         $code = KycSubmission::query()
             ->where('business_account_id', $account->id)
             ->orderByDesc('round')
             ->value('issuing_country');
 
-        if (! is_string($code)) {
-            return null;
-        }
-
-        return app(InternationalMobile::class)->codes()[$code][1] ?? $code;
+        return is_string($code) ? $code : null;
     }
 
     /**

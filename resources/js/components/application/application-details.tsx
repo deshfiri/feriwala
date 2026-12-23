@@ -161,14 +161,6 @@ export default function ApplicationDetails({
                             application.personal.legal_name ?? dash,
                         )}
                     </DetailItem>
-                    <DetailItem label={t('onboarding.review.nationality')}>
-                        {value(
-                            'nationality',
-                            <CountryText
-                                country={application.personal.nationality}
-                            />,
-                        )}
-                    </DetailItem>
                     <DetailItem label={t('onboarding.review.country')}>
                         {value(
                             'country',
@@ -271,7 +263,6 @@ export default function ApplicationDetails({
 
             <SectionCard
                 title={t('activation.application.domain')}
-                description={t('activation.application.domain_manual')}
                 actions={editButton('domain')}
             >
                 <div className="space-y-3">

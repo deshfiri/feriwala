@@ -56,7 +56,8 @@ class SavePersonalDetails
             $owner->forceFill([
                 'name' => trim($details->legalName),
                 'country' => strtoupper($details->country),
-                'nationality' => strtoupper($details->nationality),
+                // Left out by Banij's edit, which does not ask it: kept as it is (D120).
+                ...($details->nationality === '' ? [] : ['nationality' => strtoupper($details->nationality)]),
                 ...($details->dateOfBirth === null ? [] : ['date_of_birth' => $details->dateOfBirth]),
             ])->save();
 
@@ -99,11 +100,19 @@ class SavePersonalDetails
                     : $existing->forceFill($attributes)->save();
             }
 
+            // The partner saving the page answers everything asked of it;
+            // Banij's edit answers what it changed (D117, D120).
+            $fixed = $staff === null ? ApplicationFields::inSections(['personal']) : array_keys(array_filter([
+                'legal_name' => $owner->name !== $before['legal_name'],
+                'country' => $owner->country !== $before['country'],
+                'nationality' => $owner->nationality !== $before['nationality'],
+            ]));
+            $open = ApplicationFields::afterFixing($locked->correction_sections, $locked->correction_fields, $fixed);
+
             $locked->forceFill([
                 'personal_details_completed_at' => now(),
-                'correction_sections' => $this->without($locked->correction_sections, 'personal'),
-                // Saving the page answers every field asked of it (D117).
-                'correction_fields' => ApplicationFields::without($locked->correction_fields, ApplicationFields::inSections(['personal'])),
+                'correction_sections' => $open['sections'],
+                'correction_fields' => $open['fields'],
             ])->save();
 
             $this->audit->handle($staff === null ? new AuditEntry(
@@ -131,16 +140,5 @@ class SavePersonalDetails
 
             return $locked;
         });
-    }
-
-    /**
-     * @param  list<string>|null  $sections
-     * @return list<string>|null
-     */
-    protected function without(?array $sections, string $section): ?array
-    {
-        $kept = array_values(array_diff($sections ?? [], [$section]));
-
-        return $kept === [] ? null : $kept;
     }
 }

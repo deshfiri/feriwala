@@ -62,6 +62,8 @@ export type ActivationCondition = {
     label: string;
     met: boolean;
     detail: string | null;
+    /** The answer in a word or two, a key of `activation.state` (D120). */
+    state: string;
 };
 
 export type AccountHistoryEntry = {
