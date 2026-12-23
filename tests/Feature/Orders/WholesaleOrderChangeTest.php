@@ -414,6 +414,42 @@ describe('what units cost', function () {
     });
 });
 
+describe('the wholesale minimum order rules (D116)', function () {
+    it('holds a change to the rules the order was placed under, for the business and for staff', function (string $who) {
+        // Placed under: 3 of every product, and ৳1,000 or 6 pieces.
+        $this->order->forceFill(['wholesale_minimums' => ['enabled' => true, 'per_product' => 3, 'order_amount' => '1000.00', 'order_quantity' => 6, 'logic' => 'or']])->save();
+        wholesaleChangeWallet('50000.00');
+        $change = $who === 'staff' ? 'wholesaleChangeByStaff' : 'wholesaleChangeByPartner';
+
+        // 2 pieces: below 3 of the product.
+        expect(fn () => $change([[wholesaleChangeLine(), 2]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->refusal)->toBe('wholesale_requirements')
+            ->and($refused->getMessage())->toContain('3 pieces'));
+
+        // 3 pieces at ৳500 is ৳1,500: the amount is met, so the order is.
+        $change([[wholesaleChangeLine(), 3]]);
+
+        expect(wholesaleChangeLine()->quantity)->toBe(3);
+    })->with(['partner', 'staff']);
+
+    it('refuses a change that leaves neither the amount nor the quantity met, and says what is missing', function () {
+        $this->order->forceFill(['wholesale_minimums' => ['enabled' => true, 'per_product' => null, 'order_amount' => '6000.00', 'order_quantity' => 20, 'logic' => 'or']])->save();
+        wholesaleChangeWallet('50000.00');
+
+        // 8 at ৳500 is ৳4,000 and 8 pieces: short of ৳6,000 and of 20 pieces.
+        expect(fn () => wholesaleChangeByPartner([[wholesaleChangeLine(), 8]]))->toThrow(fn (OrderRevisionRefused $refused) => expect($refused->getMessage())->toContain('৳2,000.00 more or 12 more items'));
+    });
+
+    it('keeps an order placed before the rules to each product\'s own minimum, whatever the settings say now', function () {
+        config()->set('wholesale.minimum_order_enabled_by_default', true);
+        expect($this->order->wholesale_minimums)->toBeNull();
+        wholesaleChangeWallet('50000.00');
+
+        wholesaleChangeByPartner([[wholesaleChangeLine(), 1]]);
+
+        expect(wholesaleChangeLine()->quantity)->toBe(1);
+    });
+});
+
 describe('stock', function () {
     it('refuses more than the shelf holds, and undoes every part of the change', function () {
         wholesaleChangeWallet('90000.00');

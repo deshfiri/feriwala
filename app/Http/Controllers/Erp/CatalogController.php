@@ -26,6 +26,8 @@ use App\Domain\Storage\ManagedStorage;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\WebsiteImageStore;
+use App\Domain\Wholesale\Data\WholesaleMinimumRules;
+use App\Domain\Wholesale\WholesaleMinimums;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -83,7 +85,25 @@ class CatalogController extends Controller
         protected ManagedStorage $storage,
         protected StockEnforcement $enforcement,
         protected ProductSearch $search,
+        protected WholesaleMinimums $minimums,
     ) {}
+
+    /** The wholesale minimum rules, read once for the request. */
+    protected ?WholesaleMinimumRules $minimumRules = null;
+
+    /**
+     * The fewest pieces of a product one wholesale order may hold: its own
+     * minimum or the wholesale setting's, whichever is higher (D116). What a
+     * product is first added at, and what stock must cover for it to be
+     * orderable at all.
+     */
+    protected function wholesaleMinimum(Product $product): int
+    {
+        // Read once per request: every product on a page is held to the same rules.
+        $this->minimumRules ??= $this->minimums->current();
+
+        return $this->minimumRules->minimumFor($product);
+    }
 
     public function wholesale(Request $request): Response
     {
@@ -266,7 +286,7 @@ class CatalogController extends Controller
             'modes' => ['wholesale' => $wholesale, 'partner_selling' => $partnerSelling],
             'wholesale' => $wholesale ? [
                 'price' => $product->wholesale_price->jsonSerialize(),
-                'min_order_quantity' => $product->min_order_quantity,
+                'min_order_quantity' => $this->wholesaleMinimum($product),
                 'max_order_quantity' => $product->max_order_quantity,
                 'in_stock' => $inStock ?? false,
                 'tiers' => $this->quantityPricing($product, null),
@@ -464,7 +484,8 @@ class CatalogController extends Controller
                     ...($wholesale
                         ? [
                             'wholesale_price' => $variant->effectiveWholesalePrice()->jsonSerialize(),
-                            'in_stock' => ($available[$variant->sku] ?? 0) > 0,
+                            // Orderable only with at least the minimum in stock (D116).
+                            'in_stock' => ($available[$variant->sku] ?? 0) >= $this->wholesaleMinimum($product),
                             'available' => $available[$variant->sku] ?? 0,
                             'quantity_pricing' => $this->quantityPricing($product, $variant),
                         ]
@@ -479,7 +500,7 @@ class CatalogController extends Controller
 
             $detail += [
                 'wholesale_price' => $product->wholesale_price->jsonSerialize(),
-                'min_order_quantity' => $product->min_order_quantity,
+                'min_order_quantity' => $this->wholesaleMinimum($product),
                 'max_order_quantity' => $product->max_order_quantity,
 
                 // Resolved by the server at each band's starting quantity, so
@@ -489,7 +510,8 @@ class CatalogController extends Controller
 
                 // What this account can order now (P4-2): the product itself, or
                 // any of its active variations — each variation carries its own.
-                'in_stock' => collect($available)->contains(fn (int $units) => $units > 0),
+                // Orderable only with at least the minimum in stock (D116).
+                'in_stock' => collect($available)->contains(fn (int $units) => $units >= $this->wholesaleMinimum($product)),
                 'available' => $hasVariants ? null : ($available[$product->sku] ?? 0),
             ];
 
@@ -739,7 +761,7 @@ class CatalogController extends Controller
             ...($channel === SalesChannel::Wholesale
                 ? [
                     'wholesale_price' => $product->wholesale_price->jsonSerialize(),
-                    'min_order_quantity' => $product->min_order_quantity,
+                    'min_order_quantity' => $this->wholesaleMinimum($product),
                     'has_quantity_pricing' => (bool) $product->price_tiers_exists,
                     'in_stock' => $inStock ?? false,
                 ]

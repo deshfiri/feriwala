@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Mobile\Catalog;
 
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Wholesale\WholesaleMinimums;
 use App\Http\Resources\Mobile\MoneyResource;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
@@ -56,7 +57,8 @@ class CatalogProductCardResource extends JsonResource
             /** Wholesale terms, or `null` when the product is not buyable wholesale by this account. */
             'wholesale' => $context['wholesale'] ? [
                 'price' => new MoneyResource($product->wholesale_price),
-                'min_order_quantity' => $product->min_order_quantity,
+                /** The fewest pieces that may be ordered: the product's own minimum or the wholesale setting's, whichever is higher. */
+                'min_order_quantity' => app(WholesaleMinimums::class)->current()->minimumFor($product),
                 'max_order_quantity' => $product->max_order_quantity,
                 'in_stock' => $context['in_stock'] ?? false,
                 /** Quantity bands, each priced by the server at its starting quantity. */

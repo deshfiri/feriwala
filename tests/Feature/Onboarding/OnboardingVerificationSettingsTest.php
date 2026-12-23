@@ -130,7 +130,7 @@ describe('the KYC selfie', function () {
 });
 
 describe('the preferred-domain check', function () {
-    it('asks the domain\'s registry whether it is free, and offers free names when it is not', function () {
+    it('asks the domain\'s registry whether it is free, and suggests no other names when it is not', function () {
         onboardingDomainRegistry(['rahim-traders.shop', 'rahim-traders.store']);
         $account = testBusinessAccount(AccountStatus::KycSubmitted);
 
@@ -140,9 +140,7 @@ describe('the preferred-domain check', function () {
             ->assertJsonPath('status', 'registered')
             ->assertJsonPath('domain', 'rahim-traders.shop')
             ->assertJsonStructure(['disclaimer', 'suggestions'])
-            ->assertJsonPath('suggestions.0.domain', 'rahim-traders.com')
-            ->assertJsonPath('suggestions.0.status', 'available')
-            ->assertJsonMissing(['domain' => 'rahim-traders.store']);
+            ->assertJsonPath('suggestions', []);
 
         $this->actingAs($account->owner)
             ->getJson(route('onboarding.business.domain-check', ['name' => 'karim-traders', 'extension' => '.shop']))

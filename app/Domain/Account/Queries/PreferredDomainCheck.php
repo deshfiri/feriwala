@@ -13,8 +13,12 @@ use Illuminate\Support\Facades\DB;
  * and not registered to anyone, as its registry says ({@see
  * DomainRegistrationLookup}). Where the registry cannot say, the answer is
  * "unknown" and staff confirm it during review, as before. Nothing is bought
- * until the application is approved (D9). Other names are offered with their
- * own answers, so a partner can choose one that is free.
+ * until the application is approved (D9).
+ *
+ * No other names are suggested (Project Owner, 2026-12-23): a partner whose
+ * name is taken is told to add a prefix or suffix, or to choose another
+ * extension, and checks again. `suggestions` stays in the answer, always
+ * empty, so the mobile app reading it keeps working.
  */
 class PreferredDomainCheck
 {
@@ -35,7 +39,7 @@ class PreferredDomainCheck
     ) {}
 
     /**
-     * @return array{domain: string|null, status: string, reason: string|null, suggestions: list<array{name: string, extension: string, domain: string, status: string}>}
+     * @return array{domain: string|null, status: string, reason: string|null, suggestions: array{}}
      */
     public function check(BusinessAccount $account, string $name, string $extension): array
     {
@@ -51,28 +55,20 @@ class PreferredDomainCheck
         }
 
         $domain = $name.$extension;
-        $candidates = $this->candidates($name, $extension);
-        $onBanij = $this->takenOnBanij($account, [$domain, ...array_map(fn (array $candidate) => $candidate[0].$candidate[1], $candidates)]);
-        $registered = $this->registry->lookup(array_values(array_diff([$domain, ...array_map(fn (array $candidate) => $candidate[0].$candidate[1], $candidates)], $onBanij)));
-        $status = fn (string $domain): string => in_array($domain, $onBanij, true)
-            ? self::STATUS_TAKEN_ON_BANIJ
-            : match ($registered[$domain] ?? DomainRegistrationLookup::UNKNOWN) {
-                DomainRegistrationLookup::AVAILABLE => self::STATUS_AVAILABLE,
-                DomainRegistrationLookup::REGISTERED => self::STATUS_REGISTERED,
-                default => self::STATUS_UNKNOWN,
-            };
+        $onBanij = $this->takenOnBanij($account, [$domain]);
+        $registered = $onBanij === [] ? $this->registry->lookup([$domain]) : [];
 
         return [
             'domain' => $domain,
-            'status' => $status($domain),
+            'status' => $onBanij !== []
+                ? self::STATUS_TAKEN_ON_BANIJ
+                : match ($registered[$domain] ?? DomainRegistrationLookup::UNKNOWN) {
+                    DomainRegistrationLookup::AVAILABLE => self::STATUS_AVAILABLE,
+                    DomainRegistrationLookup::REGISTERED => self::STATUS_REGISTERED,
+                    default => self::STATUS_UNKNOWN,
+                },
             'reason' => null,
-            // Only names that can be had are worth offering.
-            'suggestions' => array_values(array_filter(array_map(fn (array $candidate) => [
-                'name' => $candidate[0],
-                'extension' => $candidate[1],
-                'domain' => $candidate[0].$candidate[1],
-                'status' => $status($candidate[0].$candidate[1]),
-            ], $candidates), fn (array $suggestion) => $suggestion['status'] === self::STATUS_AVAILABLE)),
+            'suggestions' => [],
         ];
     }
 
@@ -102,32 +98,5 @@ class PreferredDomainCheck
                 ->exists();
 
         return $requestedByAnother || $heldOnBanij ? self::STATUS_TAKEN_ON_BANIJ : self::STATUS_UNKNOWN;
-    }
-
-    /**
-     * The same name on the other offered extensions, then a few common
-     * variations on the chosen one.
-     *
-     * @return list<array{0: string, 1: string}>
-     */
-    protected function candidates(string $name, string $extension): array
-    {
-        $candidates = [];
-
-        foreach ($this->extensions->enabled() as $other) {
-            if ($other !== $extension) {
-                $candidates[] = [$name, $other];
-            }
-        }
-
-        foreach (['shop', 'store', 'bd', 'online'] as $suffix) {
-            $variant = mb_substr($name, 0, 63 - mb_strlen($suffix) - 1).'-'.$suffix;
-
-            if (preg_match('/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/', $variant) === 1) {
-                $candidates[] = [$variant, $extension];
-            }
-        }
-
-        return array_slice($candidates, 0, 6);
     }
 }

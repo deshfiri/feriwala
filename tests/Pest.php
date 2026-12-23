@@ -155,6 +155,11 @@ pest()->extend(TestCase::class)
 |
 */
 
+// The wholesale minimum order rules (D116) are on out of the box. Tests that
+// are not about them order a piece or two, so they run with the rules off;
+// the minimum order tests switch them back on.
+pest()->beforeEach(fn () => config()->set('wholesale.minimum_order_enabled_by_default', false))->in('Feature');
+
 pest()->group('onboarding')->in('Feature/Onboarding');
 pest()->group('kyc')->in('Feature/Kyc');
 pest()->group('package')->in('Feature/Package');

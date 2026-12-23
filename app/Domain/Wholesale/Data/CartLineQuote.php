@@ -44,6 +44,8 @@ readonly class CartLineQuote
         public ?Money $unitPriceSeen,
         public bool $priceChanged,
         public array $problems,
+        /** The fewest pieces this line may hold: the product's own minimum or the wholesale setting's (D116). */
+        public int $minimum = 1,
     ) {}
 
     public function isPurchasable(): bool
