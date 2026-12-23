@@ -57,7 +57,7 @@ return [
         'heading_unnamed' => 'Banij has assigned your package',
         'due' => 'You do not need to choose a package. Complete the payment for it to continue.',
         'paid' => 'Your payment for it has been received.',
-        'waived' => 'Banij has waived the payment for it. Continue with your identity verification.',
+        'waived' => 'Banij has waived the payment for it, so there is nothing to pay. Continue with the next step.',
         'awaiting_banij' => 'Our team will confirm how it is paid for. We will let you know.',
         'continue' => 'Continue setting up',
     ],

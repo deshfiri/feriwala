@@ -21,10 +21,6 @@ use Illuminate\Console\Command;
  * already where its records say is left as it is.
  *
  * Activated, suspended and closed accounts are not touched.
- *
- * Also lists the partners an administrator gave a package before D109 without
- * saying how it is paid for: they are not asked to choose again, and wait on
- * Banij to assign it once more with the payment due or waived.
  */
 class ReconcileOnboardingCommand extends Command
 {
@@ -37,24 +33,19 @@ class ReconcileOnboardingCommand extends Command
     {
         $apply = (bool) $this->option('apply');
         $rows = [];
-        $awaitingBanij = [];
         $moved = 0;
         $seen = 0;
 
         BusinessAccount::query()
             ->whereNotIn('status', $this->notOnboarding())
             ->with('owner')
-            ->chunkById(200, function ($accounts) use ($state, $advance, $apply, &$rows, &$awaitingBanij, &$moved, &$seen): void {
+            ->chunkById(200, function ($accounts) use ($state, $advance, $apply, &$rows, &$moved, &$seen): void {
                 foreach ($accounts as $account) {
                     $seen++;
                     $facts = $state->facts($account);
                     $byRecords = $facts->currentStep();
                     $byStatus = OnboardingStep::forStatus($account->status);
                     $before = $account->status;
-
-                    if ($facts->packageChosen && ! $facts->hasPendingSubscription && ! $facts->paid) {
-                        $awaitingBanij[] = [$account->partner_number ?? '—', $account->name];
-                    }
 
                     if ($apply) {
                         $advance->handle($account, 'Onboarding brought up to date with its records (D109).');
@@ -86,11 +77,6 @@ class ReconcileOnboardingCommand extends Command
             $this->components->info('Every partner being set up is already on the step their records show.');
         } else {
             $this->table(['Partner', 'Business', 'Status', 'Status now', 'Step by status', 'Step by records'], $rows);
-        }
-
-        if ($awaitingBanij !== []) {
-            $this->components->warn('Given a package before D109 with no payment decided. Assign it again from their page, with the payment due or waived:');
-            $this->table(['Partner', 'Business'], $awaitingBanij);
         }
 
         if ($apply) {

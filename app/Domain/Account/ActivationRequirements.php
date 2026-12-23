@@ -8,6 +8,10 @@ use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Package\Actions\AssignOnboardingPackage;
+use App\Domain\Package\Enums\SubscriptionSource;
+use App\Domain\Package\Enums\UserPackageStatus;
+use App\Domain\Package\Models\UserPackage;
 use App\Models\User;
 
 /**
@@ -100,10 +104,40 @@ class ActivationRequirements
             return true;
         }
 
+        return $this->givenFreeByBanij($account) || $this->activationPaymentSettled($account);
+    }
+
+    /**
+     * Money actually received for the activation: a settled payment. Not a
+     * waiver and not a package Banij gave for free.
+     */
+    public function activationPaymentSettled(BusinessAccount $account): bool
+    {
         return Payment::query()
             ->where('business_account_id', $account->id)
             ->where('purpose', PaymentPurpose::Activation)
             ->settled()
+            ->exists();
+    }
+
+    /**
+     * A package an administrator gave the account for nothing, manual or
+     * promotional, while it was still being set up (D109). Banij decided the
+     * partner pays nothing for it, and that recorded grant (audited, with its
+     * reason) is the authorisation: the partner is not asked to pay. A package
+     * the partner is to pay for is assigned awaiting payment instead
+     * ({@see AssignOnboardingPackage}).
+     */
+    public function givenFreeByBanij(BusinessAccount $account): bool
+    {
+        if ($account->isActivated()) {
+            return false;
+        }
+
+        return UserPackage::query()
+            ->where('business_account_id', $account->id)
+            ->whereIn('status', UserPackageStatus::entitling())
+            ->whereIn('source', [SubscriptionSource::Manual, SubscriptionSource::Promotional])
             ->exists();
     }
 

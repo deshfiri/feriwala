@@ -106,11 +106,25 @@ class AdvanceOnboarding
 
             $paid = $this->requirements->activationPaid($locked);
 
-            if ($locked->status === AccountStatus::KycPending && ! $paid
+            // KycApproved too: identity approved, but the package it was paid
+            // or waived for has been taken away by Banij.
+            if (in_array($locked->status, [AccountStatus::KycPending, AccountStatus::KycApproved], true) && ! $paid
                 && $locked->canTransitionTo(AccountStatus::PackageSelectionPending)) {
                 $this->changeStatus->handle($locked, new AccountStatusChange(
                     to: AccountStatus::PackageSelectionPending,
                     reason: 'The package is chosen and paid for before identity verification.',
+                ));
+            }
+
+            // At payment with nothing left to pay for (Banij removed the
+            // package): back to choosing one.
+            if ($locked->status === AccountStatus::PaymentPending && ! $paid
+                && $this->state->pendingSubscription($locked) === null
+                && $this->state->onboardingGrant($locked) === null
+                && $locked->canTransitionTo(AccountStatus::PackageSelectionPending)) {
+                $this->changeStatus->handle($locked, new AccountStatusChange(
+                    to: AccountStatus::PackageSelectionPending,
+                    reason: 'No package is waiting for payment. Choosing one is next.',
                 ));
             }
 
