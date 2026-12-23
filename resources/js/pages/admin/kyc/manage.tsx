@@ -60,9 +60,11 @@ type Props = {
     };
     /** Partners only: the countries a document may be issued in. */
     issuing_countries?: CountryOption[];
-    /** Partners only, once approved: asking them to verify again. */
+    /** Once approved: asking them to verify again (Vendors too, D114). */
     verify_again?: {
-        account_id: string;
+        /** A Partner's account; a Vendor's request is sent to `form_url`. */
+        account_id?: string;
+        form_url?: string;
         batches: RequestBatch[];
         can_choose_batch: boolean;
         consequences: ConsequenceOption[];
@@ -320,7 +322,12 @@ export default function ManageKyc({
                 <RequestKycUpdateDialog
                     open={asking}
                     onOpenChange={setAsking}
-                    accountId={verify_again.account_id}
+                    accountId={verify_again.account_id ?? ''}
+                    form={
+                        verify_again.form_url
+                            ? { action: verify_again.form_url, method: 'post' }
+                            : undefined
+                    }
                     batches={verify_again.batches}
                     canChooseBatch={verify_again.can_choose_batch}
                     consequenceOptions={verify_again.consequences}

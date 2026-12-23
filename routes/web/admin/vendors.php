@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\SupplierAllocationController;
 use App\Http\Controllers\Admin\SupplierCompletionController;
 use App\Http\Controllers\Admin\SupplierController;
 use App\Http\Controllers\Admin\SupplierKycPreviewController;
+use App\Http\Controllers\Admin\SupplierKycUpdateRequestController;
 use App\Http\Controllers\Admin\SupplierListingController;
 use App\Http\Controllers\Admin\SupplierListingLotReviewController;
 use App\Http\Controllers\Admin\SupplierOfferController;
@@ -55,6 +56,9 @@ Route::post('vendors/{supplier}/kyc/evidence-review', [SupplierController::class
     ->name('suppliers.kyc.evidence-review');
 Route::post('vendors/{supplier}/kyc/section', [SupplierController::class, 'decideSection'])
     ->name('suppliers.kyc.section');
+// Asking an active Vendor to verify part of it again, as a Partner is asked (D114).
+Route::post('vendors/{supplier}/kyc-update', SupplierKycUpdateRequestController::class)
+    ->name('suppliers.kyc-update');
 Route::get('vendors/{supplier}/kyc/evidence-value', [SupplierController::class, 'revealValue'])
     ->name('suppliers.kyc.evidence-value');
 Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'])->name('suppliers.approval.store');
