@@ -1,7 +1,6 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 import WholesaleOrderSettingsController from '@/actions/App/Http/Controllers/Admin/WholesaleOrderSettingsController';
-import ConfirmButton from '@/components/confirm/confirm-button';
 import EditCard, { EditForm } from '@/components/edit-card';
 import SubmitButton from '@/components/forms/submit-button';
 import InputError from '@/components/input-error';
@@ -35,7 +34,6 @@ export default function WholesaleOrderSettings({
     can,
 }: {
     settings: Settings;
-    defaults: Settings;
     can: { manage: boolean };
 }) {
     const { t } = useTranslation();
@@ -47,34 +45,7 @@ export default function WholesaleOrderSettings({
             <Head title={t('wholesale.settings.title')} />
 
             <PageContainer width="narrow">
-                <PageHeader
-                    title={t('wholesale.settings.title')}
-                    actions={
-                        can.manage ? (
-                            <ConfirmButton
-                                variant="outline"
-                                size="sm"
-                                confirm={{
-                                    title: t('wholesale.settings.reset_title'),
-                                    description: t(
-                                        'wholesale.settings.reset_description',
-                                    ),
-                                    confirmLabel: t('wholesale.settings.reset'),
-                                    destructive: false,
-                                }}
-                                onClick={() =>
-                                    router.post(
-                                        WholesaleOrderSettingsController.reset.url(),
-                                        {},
-                                        { preserveScroll: true },
-                                    )
-                                }
-                            >
-                                {t('wholesale.settings.reset')}
-                            </ConfirmButton>
-                        ) : undefined
-                    }
-                />
+                <PageHeader title={t('wholesale.settings.title')} />
 
                 <EditCard
                     title={t('wholesale.settings.rules')}

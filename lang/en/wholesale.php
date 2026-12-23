@@ -222,10 +222,6 @@ return [
         'pieces' => ':count PCS',
         'save' => 'Save changes',
         'saved' => 'Wholesale order settings saved.',
-        'reset' => 'Reset to defaults',
-        'reset_title' => 'Reset to the default rules?',
-        'reset_description' => 'Minimum 3 pieces per product, and an order of at least ৳500 or 6 pieces. Applies at once to every cart and new order.',
-        'reset_done' => 'Wholesale order settings reset to the defaults.',
         'amount_positive' => 'Enter an amount above zero, or switch this rule off.',
     ],
 

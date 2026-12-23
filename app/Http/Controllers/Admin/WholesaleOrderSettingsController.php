@@ -46,10 +46,6 @@ class WholesaleOrderSettingsController extends Controller
                 ...$settings,
                 'order_amount' => DecimalAmount::parse($settings['order_amount'], Currency::BDT)->jsonSerialize(),
             ],
-            'defaults' => [
-                ...WholesaleMinimums::DEFAULTS,
-                'order_amount' => DecimalAmount::parse(WholesaleMinimums::DEFAULTS['order_amount'], Currency::BDT)->jsonSerialize(),
-            ],
             'can' => ['manage' => $this->canManage($actor)],
         ]);
     }
@@ -88,19 +84,6 @@ class WholesaleOrderSettingsController extends Controller
         ], $actor);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('wholesale.settings.saved')]);
-
-        return back();
-    }
-
-    public function reset(Request $request): RedirectResponse
-    {
-        $actor = $this->actor($request);
-
-        abort_unless($this->canManage($actor), 403);
-
-        $this->minimums->reset($actor);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('wholesale.settings.reset_done')]);
 
         return back();
     }

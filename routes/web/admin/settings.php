@@ -134,5 +134,3 @@ Route::get('settings/wholesale-orders', [WholesaleOrderSettingsController::class
     ->name('wholesale-order-settings.index');
 Route::put('settings/wholesale-orders', [WholesaleOrderSettingsController::class, 'update'])
     ->name('wholesale-order-settings.update');
-Route::post('settings/wholesale-orders/reset', [WholesaleOrderSettingsController::class, 'reset'])
-    ->name('wholesale-order-settings.reset');

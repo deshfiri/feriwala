@@ -17,7 +17,7 @@ use Throwable;
  * order settings.
  *
  * Every value lives in the settings table; nothing here is fixed in code but
- * the defaults a fresh install starts from and "Reset to defaults" returns to:
+ * the defaults a fresh install starts from:
  * at least 3 pieces of every product, and an order of at least ৳500 or at
  * least 6 pieces. A change applies at once to every cart and every new order;
  * an order already placed keeps the rules it was placed under
@@ -130,10 +130,5 @@ class WholesaleMinimums
             after: $this->settings(),
             module: 'wholesale',
         ));
-    }
-
-    public function reset(User $actor): void
-    {
-        $this->save(self::DEFAULTS, $actor, 'wholesale.minimum_order_reset');
     }
 }
