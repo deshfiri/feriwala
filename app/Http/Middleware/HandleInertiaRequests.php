@@ -41,7 +41,6 @@ class HandleInertiaRequests extends Middleware
         'checkout.show',
         'kyc.create',
         'kyc.history',
-        'onboarding.details.edit',
         'onboarding.business.edit',
         'onboarding.review.show',
     ];

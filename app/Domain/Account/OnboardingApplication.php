@@ -123,7 +123,8 @@ class OnboardingApplication
                 'address' => $residential !== null ? $this->lines($residential) : ($foreign === null ? [] : array_values(array_filter([
                     $foreign->line_1, $foreign->line_2, $foreign->city, $foreign->postcode, $this->countries->nameFor($foreign->country) ?? $foreign->country,
                 ]))),
-                'complete' => $account->personal_details_completed_at !== null,
+                // Given at registration: there is no step to complete (D121).
+                'complete' => true,
             ],
             'business' => [
                 'name' => $account->name,

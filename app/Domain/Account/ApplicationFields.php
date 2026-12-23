@@ -21,14 +21,14 @@ namespace App\Domain\Account;
 final class ApplicationFields
 {
     /**
-     * Nationality is not among them: Banij does not need it (Project Owner,
-     * 2026-12-24), so it is neither shown, edited nor sent back by Banij.
+     * Nothing of the person is among them (D121): their name and country
+     * were given at registration and are never asked again, so Banij
+     * corrects them itself, or sends the identity document back; nationality
+     * is not needed at all (D120).
      *
      * @var array<string, string> field => section
      */
     public const FIELDS = [
-        'legal_name' => 'personal',
-        'country' => 'personal',
         'business_name' => 'business',
         'business_mobile' => 'business',
         'business_email' => 'business',
@@ -44,8 +44,6 @@ final class ApplicationFields
      * @var array<string, string> field => reason list
      */
     public const REASONS = [
-        'legal_name' => 'correction_name',
-        'country' => 'correction_country',
         'business_name' => 'correction_business_name',
         'business_mobile' => 'correction_mobile',
         'business_email' => 'correction_email',

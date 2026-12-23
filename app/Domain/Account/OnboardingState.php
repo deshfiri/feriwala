@@ -68,7 +68,6 @@ class OnboardingState
             ], true)),
             kycApproved: $kycApproved,
             kycNeedsCorrection: $kycNeedsCorrection,
-            detailsComplete: $submitted || $account->personal_details_completed_at !== null,
             businessComplete: $submitted || $account->business_setup_completed_at !== null,
             applicationSubmitted: $submitted,
         );
