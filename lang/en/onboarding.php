@@ -260,4 +260,21 @@ return [
             'postcode' => 'Postcode',
         ],
     ],
+
+    // What Banij asked the partner to fix, field by field (D117).
+    'correction' => [
+        'fix_these' => 'Please fix these:',
+        'fix_this' => 'Banij asked you to fix this.',
+        'fix_this_note' => 'Banij asked you to fix this: :note',
+        'fields' => [
+            'legal_name' => 'Legal name',
+            'nationality' => 'Nationality',
+            'country' => 'Country of residence',
+            'business_name' => 'Business name',
+            'business_mobile' => 'Business mobile',
+            'business_email' => 'Business email',
+            'business_address' => 'Business address',
+            'domain' => 'Preferred domain',
+        ],
+    ],
 ];

@@ -14,6 +14,7 @@ use App\Domain\Account\Enums\AccountType;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Exceptions\ActivationBlocked;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\Queries\AccountDirectory;
 use App\Domain\Account\Queries\AccountDossier;
@@ -300,6 +301,20 @@ class AccountController extends Controller
              * Null once the account is no longer being set up.
              */
             'onboarding' => $account->status->isOnboarding() ? app(OnboardingProgress::class)->for($account) : null,
+
+            /*
+             * Everything the partner gave (D117), read from the same records as
+             * the activation review and their own forms: nothing is copied.
+             * Banij may correct it while the account is being set up.
+             */
+            'application' => app(OnboardingApplication::class)->summary($account),
+            'application_edit' => $account->status->isOnboarding() && $viewer->can('manageIdentity', $account)
+                ? app(OnboardingApplication::class)->staffForm($account)
+                : null,
+            'activation_payment' => $account->isActivated() ? null : app(ActivationRequirements::class)->activationPaymentEvidence($account),
+            'activation_review_url' => $account->status->isOnboarding() && $viewer->can('viewDossier', $account)
+                ? route('admin.activations.show', $account)
+                : null,
         ]);
     }
 

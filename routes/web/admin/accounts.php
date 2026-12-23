@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\ApplicationEditController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\ContactVerificationController;
 use App\Http\Controllers\Admin\DashboardAccessController;
@@ -47,6 +48,14 @@ Route::put('accounts/{account}/password', [ManagedAccountController::class, 'set
     ->name('accounts.password.update');
 Route::put('accounts/{account}/details', [ManagedAccountController::class, 'updateDetails'])
     ->name('accounts.details.update');
+// Banij correcting a partner's application on their behalf (D117): the same
+// records the partner's own forms write, audited with a reason.
+Route::put('accounts/{account}/application/personal', [ApplicationEditController::class, 'personal'])
+    ->name('accounts.application.personal');
+Route::put('accounts/{account}/application/business', [ApplicationEditController::class, 'business'])
+    ->name('accounts.application.business');
+Route::put('accounts/{account}/application/domain', [ApplicationEditController::class, 'domain'])
+    ->name('accounts.application.domain');
 Route::post('accounts/{account}/verify-contact', [ManagedAccountController::class, 'verifyContact'])
     ->name('accounts.verify-contact');
 Route::post('accounts/{account}/contact/{channel}/code', [ContactVerificationController::class, 'sendForAccount'])

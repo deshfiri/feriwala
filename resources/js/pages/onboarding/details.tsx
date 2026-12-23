@@ -5,6 +5,10 @@ import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
 import SubmitButton from '@/components/forms/submit-button';
 import Notice from '@/components/notice';
+import CorrectionNotice, {
+    askedFor,
+    type CorrectionField,
+} from '@/components/onboarding/correction-notice';
 import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
@@ -44,7 +48,8 @@ type Props = {
     countries: Option[];
     nationalities: Option[];
     dialling_codes: DiallingCode[];
-    correction: { feedback: string | null } | null;
+    /** What Banij asked to be fixed here (D117): its message and the exact fields. */
+    correction: { feedback: string | null; fields?: CorrectionField[] } | null;
 };
 
 /**
@@ -101,12 +106,10 @@ export default function OnboardingDetails({
 
                 <form onSubmit={save} className="space-y-6">
                     {correction && (
-                        <Notice
-                            tone="warning"
-                            title={t('onboarding.review.correction')}
-                        >
-                            {correction.feedback}
-                        </Notice>
+                        <CorrectionNotice
+                            fields={correction.fields}
+                            feedback={correction.feedback}
+                        />
                     )}
 
                     <SectionCard title={t('onboarding.details.identity')}>
@@ -114,6 +117,10 @@ export default function OnboardingDetails({
                             <FormField
                                 label={t('onboarding.details.legal_name')}
                                 error={form.errors.legal_name}
+                                correction={askedFor(
+                                    correction?.fields,
+                                    'legal_name',
+                                )}
                                 required
                             >
                                 {(props) => (
@@ -136,6 +143,10 @@ export default function OnboardingDetails({
                                 <FormField
                                     label={t('onboarding.details.country')}
                                     error={form.errors.country}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'country',
+                                    )}
                                     required
                                 >
                                     {(props) => (
@@ -157,6 +168,10 @@ export default function OnboardingDetails({
                                 <FormField
                                     label={t('onboarding.details.nationality')}
                                     error={form.errors.nationality}
+                                    correction={askedFor(
+                                        correction?.fields,
+                                        'nationality',
+                                    )}
                                     required
                                 >
                                     {(props) => (
