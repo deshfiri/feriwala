@@ -12,6 +12,7 @@ use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Notifications\Supplier\SupplierRejected;
+use App\Notifications\Supplier\SupplierReverificationRejected;
 use App\Support\StatusHistory\StatusChange;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
@@ -40,6 +41,13 @@ class RejectSupplierKyc
     ): SupplierKycSubmission {
         if (trim($reason) === '') {
             throw new InvalidArgumentException('Rejecting a Vendor requires a recorded reason.');
+        }
+
+        // A verification an active Vendor was asked for again: the round is
+        // rejected, the Vendor stays active and still owes it, as a Partner
+        // does (D114). The deadline rules decide what follows.
+        if ($submission->isReverification()) {
+            return $this->rejectAgain($submission, $reviewerId, $reason, $userVisibleNote);
         }
 
         $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $reason, $userVisibleNote) {
@@ -82,6 +90,42 @@ class RejectSupplierKyc
         });
 
         $supplier->notify((new SupplierRejected($userVisibleNote))->locale($supplier->locale));
+
+        return $submission->refresh();
+    }
+
+    protected function rejectAgain(SupplierKycSubmission $submission, int $reviewerId, string $reason, ?string $userVisibleNote): SupplierKycSubmission
+    {
+        $supplier = $this->database->transaction(function () use ($submission, $reviewerId, $reason, $userVisibleNote) {
+            $round = SupplierKycSubmission::query()->lockForUpdate()->findOrFail($submission->id);
+
+            if ($round->status !== SupplierKycStatus::UnderReview) {
+                throw new InvalidArgumentException('This verification is not waiting for a decision.');
+            }
+
+            $round->transitionTo(SupplierKycStatus::Rejected)->save();
+            $round->forceFill([
+                'reviewed_at' => now(),
+                'reviewed_by' => $reviewerId,
+                'decision_note' => $userVisibleNote,
+            ])->save();
+
+            $this->audit->handle(new AuditEntry(
+                action: 'supplier_kyc.reverification_rejected',
+                actorId: $reviewerId,
+                auditableType: SupplierKycSubmission::class,
+                auditableId: $round->id,
+                before: ['status' => SupplierKycStatus::UnderReview->value],
+                after: ['status' => SupplierKycStatus::Rejected->value, 'round' => $round->round],
+                reason: $reason,
+                note: $userVisibleNote,
+                module: PermissionModule::SupplierKyc->value,
+            ));
+
+            return Supplier::query()->findOrFail($round->supplier_id);
+        });
+
+        $supplier->notify((new SupplierReverificationRejected($userVisibleNote))->locale($supplier->locale));
 
         return $submission->refresh();
     }

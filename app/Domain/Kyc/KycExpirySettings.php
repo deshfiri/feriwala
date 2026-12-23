@@ -5,18 +5,22 @@ namespace App\Domain\Kyc;
 use App\Domain\Settings\SettingsRepository;
 
 /**
- * Whether Banij asks for a document again once it expires, and for which
- * documents (Project Owner, 2026-12-23; D111).
+ * When Banij asks a verified account to verify again, under Settings → KYC
+ * (Project Owner, 2026-12-23):
  *
- * On by default for the three documents that carry an expiry date: passport,
- * driving licence and trade licence. Staff switch it off, or leave a document
- * out, under Settings → KYC.
+ *  - once a document expires, and for which documents (D111). On by default
+ *    for the three that carry an expiry date: passport, driving licence and
+ *    trade licence.
+ *  - once a document or section becomes required that the account was not
+ *    verified with (D114). On by default.
  */
 class KycExpirySettings
 {
     public const ASKS_AGAIN = 'kyc.expired_documents_ask_again';
 
     public const DOCUMENTS = 'kyc.expired_documents';
+
+    public const NEWLY_REQUIRED = 'kyc.newly_required_ask_again';
 
     /** The documents that can expire, as {@see IdentityDocuments} names them. */
     public const EXPIRING = [
@@ -50,6 +54,14 @@ class KycExpirySettings
         }
 
         return array_values(array_intersect(self::EXPIRING, $value));
+    }
+
+    /** Whether a document made required is asked of accounts verified without it (D114). */
+    public function asksForNewlyRequired(): bool
+    {
+        $value = $this->settings->get(self::NEWLY_REQUIRED);
+
+        return $value === null ? true : (bool) $value;
     }
 
     /** Whether one document is asked for again once it expires. */

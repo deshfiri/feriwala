@@ -73,7 +73,13 @@ class RequestSupplierKycCorrection
             /** @var Supplier $locked */
             $locked = Supplier::query()->lockForUpdate()->findOrFail($submission->supplier_id);
 
-            if (! $locked->status->awaitsDecision()) {
+            // Asked again while active (D114): the round waits on staff, the
+            // Vendor does not.
+            $waiting = $submission->isReverification()
+                ? $submission->status === SupplierKycStatus::UnderReview
+                : $locked->status->awaitsDecision();
+
+            if (! $waiting) {
                 throw new InvalidArgumentException('This Vendor is not awaiting a KYC decision.');
             }
 
@@ -90,11 +96,14 @@ class RequestSupplierKycCorrection
                 app(KycSections::class)->reopenRejected(new SupplierKycRound($submission, $this->store));
             }
 
-            $locked->transitionWithHistory(
-                SupplierStatus::CorrectionRequired,
-                new StatusChange(actorId: $reviewerId, reason: $internalReason ?? $userVisibleFeedback, publicNote: $userVisibleFeedback),
-                ['source' => SupplierStatusChangeSource::Staff],
-            );
+            // The Vendor keeps trading while they fix it.
+            if (! $submission->isReverification()) {
+                $locked->transitionWithHistory(
+                    SupplierStatus::CorrectionRequired,
+                    new StatusChange(actorId: $reviewerId, reason: $internalReason ?? $userVisibleFeedback, publicNote: $userVisibleFeedback),
+                    ['source' => SupplierStatusChangeSource::Staff],
+                );
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'supplier_kyc.correction_requested',

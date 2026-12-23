@@ -17,6 +17,7 @@ use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\RecordKycVerdict;
 use App\Domain\Kyc\Batch\SupplierKycRound;
+use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
@@ -89,8 +90,13 @@ class SupplierController extends Controller
                 $status === self::IN_REVIEW,
                 fn ($query) => $query->where(fn ($inReview) => $inReview
                     ->whereIn('status', [SupplierStatus::UnderReview->value, SupplierStatus::AwaitingApproval->value])
-                    // A section sent on its own waits for staff too (D110).
-                    ->orWhereIn('id', SupplierKycSubmission::query()->whereNotNull('section_waiting_at')->select('supplier_id'))),
+                    // A section sent on its own waits for staff too (D110), and
+                    // so does a verification an active Vendor sent again (D114).
+                    ->orWhereIn('id', SupplierKycSubmission::query()->whereNotNull('section_waiting_at')->select('supplier_id'))
+                    ->orWhereIn('id', SupplierKycSubmission::query()
+                        ->where('purpose', KycRoundPurpose::Reverification->value)
+                        ->where('status', SupplierKycStatus::UnderReview->value)
+                        ->select('supplier_id'))),
             )
             // A vendor by their ID (or its last six digits, or an old one), names, emails or mobile in any form, or the id in their address.
             ->tap(fn (AnyBuilder $query) => Search::in($query, $request->string('search')->toString(), [
@@ -276,7 +282,7 @@ class SupplierController extends Controller
                 'can_verify_email' => Gate::allows('verifyChannel', [$supplier, 'email']),
                 'can_verify_mobile' => Gate::allows('verifyChannel', [$supplier, 'mobile']),
                 'can_deactivate' => $supplier->status !== SupplierStatus::Closed && Gate::allows('deactivate', $supplier),
-                'can_reject' => $supplier->status->awaitsDecision() && Gate::allows('reject', Supplier::class),
+                'can_reject' => $round !== null && self::roundAwaitsDecision($supplier, $round) && Gate::allows('reject', Supplier::class),
                 'can_upload_kyc_document' => Gate::allows('uploadKycDocument', $supplier),
                 'can_verify_contact' => Gate::allows('verify', $supplier),
                 'can_manage_setup' => Gate::allows('update', $supplier),
@@ -287,7 +293,7 @@ class SupplierController extends Controller
                 'can_reactivate' => $supplier->status === SupplierStatus::Suspended && Gate::allows('reactivate', $supplier),
             ],
             // A round waiting for a decision, so the KYC tab can say so.
-            'kyc_awaits_decision' => $round !== null && $supplier->status->awaitsDecision() && Gate::allows('decide', Supplier::class),
+            'kyc_awaits_decision' => $round !== null && self::roundAwaitsDecision($supplier, $round) && Gate::allows('decide', Supplier::class),
             'contact' => app(ContactVerificationState::class)->for($supplier),
             'assigned_products' => app(ProductSuppliersSection::class)->forSupplier($supplier, $reviewer),
             'profile_form' => Gate::allows('update', $supplier) ? $this->profileForm($supplier) : null,
@@ -424,8 +430,12 @@ class SupplierController extends Controller
                 'status' => $round->status->value,
                 'status_label' => $round->status->label(),
                 'submitted_at' => $round->submitted_at?->toIso8601String(),
-                'awaits_review' => $supplier->status->awaitsDecision(),
+                'awaits_review' => self::roundAwaitsDecision($supplier, $round),
                 'can_request_correction' => $round->status->value === 'under_review' && Gate::allows('review', $round),
+                // Asked again while active (D114).
+                'is_reverification' => $round->isReverification(),
+                'can_reject' => true,
+                'request_instructions' => $round->isReverification() ? $round->request_instructions : null,
                 'documents' => $round->documents->map(fn (SupplierKycDocument $document) => [
                     'id' => $document->public_id,
                     'type' => $document->document_type,
@@ -449,6 +459,18 @@ class SupplierController extends Controller
             ],
             'documents' => $round === null ? [] : app(SupplierDocumentStatuses::class)->for($round),
         ]);
+    }
+
+    /**
+     * Whether the Vendor's newest round waits for staff to decide it: a first
+     * verification while the Vendor is under review, or one an active Vendor
+     * was asked for again and has sent (D114).
+     */
+    public static function roundAwaitsDecision(Supplier $supplier, SupplierKycSubmission $round): bool
+    {
+        return $round->isReverification()
+            ? $round->status === SupplierKycStatus::UnderReview
+            : $supplier->status->awaitsDecision();
     }
 
     public function showDocument(Request $request, Supplier $supplier, SupplierKycDocument $document, SupplierKycDocumentStore $store, RecordAuditLog $audit): HttpResponse
@@ -515,6 +537,8 @@ class SupplierController extends Controller
         DecideKycSection $decide,
         RequestSupplierKycCorrection $correction,
         SupplierKycDocumentStore $store,
+        ApproveSupplierKyc $approve,
+        MarkSupplierKycVerified $markVerified,
     ): RedirectResponse {
         $round = $supplier->kycSubmissions()->firstOrFail();
 
@@ -534,7 +558,18 @@ class SupplierController extends Controller
 
         try {
             if ($validated['outcome'] === 'approve') {
-                $decide->approve($batchRound, $round, $validated['section'], $reviewer);
+                // The last section approved approves the verification, as for a
+                // Partner (D114): a Vendor's first is verified and waits to be
+                // activated; one asked for again is approved, the Vendor active.
+                if ($decide->approve($batchRound, $round, $validated['section'], $reviewer) && $batchRound->awaitsReview()) {
+                    if ($round->isReverification()) {
+                        $approve->handle($round->refresh(), $reviewer->id);
+                    } else {
+                        $markVerified->handle($supplier->refresh(), $reviewer->id);
+                    }
+
+                    return back()->with('success', __('kyc.section.round_approved'));
+                }
 
                 return back()->with('success', __('kyc.section.approved'));
             }

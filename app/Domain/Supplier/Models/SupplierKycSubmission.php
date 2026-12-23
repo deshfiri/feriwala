@@ -4,6 +4,8 @@ namespace App\Domain\Supplier\Models;
 
 use App\Concerns\HasPublicId;
 use App\Concerns\HasStateMachine;
+use App\Domain\Kyc\Enums\KycConsequence;
+use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -31,6 +33,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $reviewed_at
  * @property int|null $reviewed_by
  * @property string|null $decision_note
+ * @property KycRoundPurpose $purpose
+ * @property array{requirements?: list<string>, selfie?: bool}|null $requested_items
+ * @property string|null $request_reason
+ * @property string|null $request_instructions
+ * @property CarbonImmutable|null $requested_at
+ * @property int|null $requested_by
+ * @property CarbonImmutable|null $deadline_at
+ * @property array<int, string>|null $consequences
+ * @property CarbonImmutable|null $deadline_warned_at
+ * @property CarbonImmutable|null $deadline_enforced_at
+ * @property bool $suspended_for_deadline
  * @property-read Supplier $supplier
  * @property-read User|null $reviewedBy
  * @property-read Collection<int, SupplierKycDocument> $documents
@@ -43,6 +56,7 @@ class SupplierKycSubmission extends Model
 
     protected $attributes = [
         'status' => SupplierKycStatus::Draft->value,
+        'purpose' => 'onboarding',
     ];
 
     /**
@@ -56,11 +70,68 @@ class SupplierKycSubmission extends Model
             'sections' => 'array',
             'section_waiting_at' => 'immutable_datetime',
             'round' => 'integer',
+            'purpose' => KycRoundPurpose::class,
+            'requested_items' => 'array',
+            'requested_at' => 'immutable_datetime',
+            'deadline_at' => 'immutable_datetime',
+            'consequences' => 'array',
+            'deadline_warned_at' => 'immutable_datetime',
+            'deadline_enforced_at' => 'immutable_datetime',
+            'suspended_for_deadline' => 'boolean',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * Opened because Banij asked an active Vendor to verify part of their KYC
+     * again (D114), rather than the Vendor's first verification.
+     */
+    public function isReverification(): bool
+    {
+        return $this->purpose === KycRoundPurpose::Reverification;
+    }
+
+    /**
+     * Still waiting on the Vendor or on staff: not approved, not rejected.
+     */
+    public function isOpen(): bool
+    {
+        return ! in_array($this->status, [SupplierKycStatus::Approved, SupplierKycStatus::Rejected], true);
+    }
+
+    /** The Vendor still owes it and its deadline has passed. */
+    public function isOverdue(): bool
+    {
+        return $this->deadline_at !== null
+            && $this->deadline_at->isPast()
+            && in_array($this->status, [SupplierKycStatus::Draft, SupplierKycStatus::CorrectionRequired, SupplierKycStatus::Rejected], true);
+    }
+
+    /**
+     * What this round costs the Vendor while it is open, as a Partner's does
+     * (§7.4, D114).
+     *
+     * @return array<int, KycConsequence>
+     */
+    public function consequences(): array
+    {
+        return array_values(array_filter(array_map(
+            static fn (string $value): ?KycConsequence => KycConsequence::tryFrom($value),
+            is_array($this->consequences) ? $this->consequences : [],
+        )));
+    }
+
+    /** Whether this round now imposes `$consequence` on the Vendor. */
+    public function imposes(KycConsequence $consequence): bool
+    {
+        if (! $this->isOpen() || ! $this->isReverification() || ! in_array($consequence, $this->consequences(), true)) {
+            return false;
+        }
+
+        return $consequence->appliesBeforeDeadline() || $this->isOverdue();
     }
 
     /**
