@@ -7,6 +7,7 @@ use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\SubmitApplication;
 use App\Domain\Account\Actions\VerifyBusinessContact;
+use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\BusinessSetup;
 use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Exceptions\OnboardingRefused;
@@ -15,9 +16,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
 use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Account\Queries\PreferredDomainCheck;
-use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Location\AddressPlaceInput;
-use App\Domain\Location\Models\BdLocation;
 use App\Domain\Notification\Exceptions\SmsEventSwitchedOff;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -71,7 +70,7 @@ class OnboardingApplicationController extends Controller
                 'nationality' => $owner->nationality,
             ],
             'countries' => $this->countries->options(),
-            'nationalities' => $this->nationalities(),
+            'nationalities' => $this->application->nationalities(),
             'dialling_codes' => $this->mobiles->options(),
             'correction' => $this->correction($account, 'personal'),
         ]);
@@ -195,7 +194,8 @@ class OnboardingApplicationController extends Controller
             'business' => [
                 // The account was named after its owner at registration; a name
                 // the partner has not chosen yet is offered blank, not as theirs.
-                'name' => $account->business_setup_completed_at === null ? '' : $account->name,
+                // Sent back for correction (D117), it is theirs and stays filled in.
+                'name' => $account->business_setup_completed_at === null && $account->preferred_domain_name === null ? '' : $account->name,
                 'domain_name' => $account->preferred_domain_name ?? '',
                 'domain_extension' => $account->preferred_domain_extension ?? ($this->extensions->enabled()[0] ?? '.com'),
                 'use_personal_mobile' => $account->business_mobile === null,
@@ -204,7 +204,7 @@ class OnboardingApplicationController extends Controller
                 'use_personal_email' => $account->business_email === null,
                 'email' => $account->business_email ?? '',
                 'has_address' => $address !== null,
-                'address' => $address === null ? null : $this->bdAddress($address),
+                'address' => $address === null ? null : $this->application->addressForm($address),
             ],
             'personal' => ['mobile' => $owner->mobile, 'email' => $owner->email],
             'proved' => $this->proved($account),
@@ -382,50 +382,25 @@ class OnboardingApplicationController extends Controller
     }
 
     /**
-     * What a reviewer asked to be corrected in these sections, if anything.
+     * What a reviewer asked to be corrected in these sections, if anything:
+     * their message and the exact fields, each with its note (D117).
      *
-     * @return array{feedback: string|null}|null
+     * @return array{feedback: string|null, fields: list<array{key: string, section: string, label: string, note: string|null}>}|null
      */
     protected function correction(BusinessAccount $account, string ...$sections): ?array
     {
         $asked = array_intersect($sections, $account->correction_sections ?? []);
 
-        return $asked === [] ? null : ['feedback' => $account->correction_feedback];
-    }
-
-    /**
-     * @return array<int, array{value: string, label: string}>
-     */
-    protected function nationalities(): array
-    {
-        return array_values(array_map(
-            fn (array $option) => ['value' => $option['value'], 'label' => preg_replace('/ \(\+\d+\)$/', '', $option['label']) ?? $option['label']],
-            $this->mobiles->options(),
-        ));
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function bdAddress(SharedAddress $address): array
-    {
-        $option = fn (?BdLocation $location) => $location === null ? null : [
-            'id' => $location->id,
-            'source_id' => $location->source_id,
-            'name_en' => $location->name_en,
-            'name_bn' => $location->name_bn,
-        ];
+        if ($asked === []) {
+            return null;
+        }
 
         return [
-            'detailed_address' => $address->detailed_address,
-            'postcode' => $address->postcode,
-            'location' => [
-                'division' => $option($address->division),
-                'district' => $option($address->district),
-                'upazila' => $option($address->upazila),
-                'union' => $option($address->union),
-                'area' => $address->area?->toOption(),
-            ],
+            'feedback' => $account->correction_feedback,
+            'fields' => array_values(array_filter(
+                ApplicationFields::describe($account->correction_fields),
+                fn (array $field) => in_array($field['section'], $sections, true),
+            )),
         ];
     }
 }
