@@ -26,8 +26,8 @@ use RoundingMode;
  * @property string $code
  * @property string $name
  * @property DiscountType $discount_type
- * @property int $value  a percentage coupon's rate, in basis points
- * @property Money|null $amount  a fixed coupon's amount, flat Taka (D118)
+ * @property int $value a percentage coupon's rate, in basis points
+ * @property Money|null $amount a fixed coupon's amount, flat Taka (D118)
  * @property string $currency_code
  * @property CouponScope $applies_to
  * @property int|null $package_id
