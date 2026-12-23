@@ -48,6 +48,17 @@ use InvalidArgumentException;
  */
 class AssignOnboardingPackage
 {
+    /** The partner is asked to pay the activation payment for it. */
+    public const PAYMENT_DUE = 'due';
+
+    /** The partner already paid Banij outside the platform: nothing is asked. */
+    public const PAYMENT_PAID = 'paid';
+
+    /** Banij gives it for nothing: nothing is asked. */
+    public const PAYMENT_WAIVED = 'waived';
+
+    public const PAYMENTS = [self::PAYMENT_DUE, self::PAYMENT_PAID, self::PAYMENT_WAIVED];
+
     public function __construct(
         protected ActivationRequirements $requirements,
         protected AdvanceOnboarding $onboarding,
@@ -63,7 +74,7 @@ class AssignOnboardingPackage
         Package $package,
         User $actor,
         string $reason,
-        bool $waivePayment,
+        string $payment,
         bool $promotional = false,
     ): UserPackage {
         $reason = trim($reason);
@@ -72,7 +83,11 @@ class AssignOnboardingPackage
             throw new InvalidArgumentException('Assigning a package requires a recorded reason.');
         }
 
-        $assigned = $this->database->transaction(function () use ($account, $package, $actor, $reason, $waivePayment, $promotional): UserPackage {
+        if (! in_array($payment, self::PAYMENTS, true)) {
+            throw new InvalidArgumentException('Say whether the partner pays, has already paid, or pays nothing.');
+        }
+
+        $assigned = $this->database->transaction(function () use ($account, $package, $actor, $reason, $payment, $promotional): UserPackage {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->lockForUpdate()->findOrFail($account->id);
 
@@ -80,9 +95,9 @@ class AssignOnboardingPackage
                 throw new InvalidArgumentException((string) __('package.assign.onboarding.not_onboarding'));
             }
 
-            $waivedBefore = $locked->activationPaymentIsWaived();
-
-            if ($this->requirements->activationPaid($locked) && ! $waivedBefore) {
+            // Only money actually received ties the package down: a waiver or
+            // a package given free can be replaced.
+            if ($this->requirements->activationPaymentSettled($locked)) {
                 throw new InvalidArgumentException((string) __('package.assign.onboarding.already_paid'));
             }
 
@@ -100,8 +115,10 @@ class AssignOnboardingPackage
             $replaced = $this->replaceEarlierChoices($locked);
 
             $terms = SubscriptionTerms::capture($package->load(['features', 'charges']));
+            // Sold (to be paid, or paid outside), or given: a revenue report
+            // tells them apart by the source.
             $source = match (true) {
-                ! $waivePayment => SubscriptionSource::Purchase,
+                $payment !== self::PAYMENT_WAIVED => SubscriptionSource::Purchase,
                 $promotional => SubscriptionSource::Promotional,
                 default => SubscriptionSource::Manual,
             };
@@ -112,21 +129,15 @@ class AssignOnboardingPackage
                 'status' => UserPackageStatus::PendingPayment,
                 'source' => $source,
                 'currency_code' => $terms->currencyCode,
-                // The price the partner is asked to pay, or nothing when Banij
-                // waived it: the record never carries a price nobody paid.
-                'paid_fee' => $waivePayment ? Money::zero(Currency::from($terms->currencyCode)) : $package->fee,
+                // The price the partner pays or paid, or nothing when Banij
+                // gives it: the record never carries a price nobody paid.
+                'paid_fee' => $payment === self::PAYMENT_WAIVED ? Money::zero(Currency::from($terms->currencyCode)) : $package->fee,
                 'terms' => $terms->toArray(),
                 'terms_captured_at' => now(),
                 'assigned_by' => $actor->id,
             ]);
 
-            if ($waivePayment && ! $waivedBefore) {
-                $locked->forceFill([
-                    'activation_payment_waived_at' => now(),
-                    'activation_payment_waived_by' => $actor->id,
-                    'activation_payment_waiver_reason' => $reason,
-                ])->save();
-            }
+            $this->recordPaymentDecision($locked, $actor, $payment, $reason);
 
             $this->audit->handle(new AuditEntry(
                 action: 'package.assigned_for_onboarding',
@@ -135,14 +146,14 @@ class AssignOnboardingPackage
                 auditableId: $subscription->id,
                 after: [
                     'package' => $terms->name,
-                    'payment' => $waivePayment ? 'waived' : 'due',
+                    'payment' => $payment,
                     'source' => $source->value,
                     'replaced' => $replaced,
                 ],
                 reason: $reason,
                 accountId: $locked->id,
                 module: 'package',
-                // A payment waived is money Banij chose not to take.
+                // Money Banij chose not to take, or says it took elsewhere.
                 isSensitive: true,
             ));
 
@@ -153,13 +164,43 @@ class AssignOnboardingPackage
 
         // Skips the package and, when waived, the payment: the partner lands on
         // whatever is left to do.
-        $this->onboarding->handle($account, $waivePayment
-            ? 'Package assigned and activation payment waived by Banij.'
-            : 'Package assigned by Banij.');
+        $this->onboarding->handle($account, match ($payment) {
+            self::PAYMENT_WAIVED => 'Package assigned and activation payment waived by Banij.',
+            self::PAYMENT_PAID => 'Package assigned; activation payment received outside the platform.',
+            default => 'Package assigned by Banij.',
+        });
 
-        $account->owner?->notify(new OnboardingPackageAssigned((string) $assigned->terms()?->name, $waivePayment));
+        $account->owner?->notify(new OnboardingPackageAssigned((string) $assigned->terms()?->name, $payment !== self::PAYMENT_DUE));
 
         return $assigned;
+    }
+
+    /**
+     * The payment decision that goes with this package, replacing any earlier
+     * one: a package Banij now says the partner pays for is not left standing
+     * on a waiver given for another.
+     *
+     * Paid outside the platform is recorded like a waiver, with who, when and
+     * why: no payment and no ledger entry is invented for money Banij did not
+     * take through the platform, as when an account is completed by hand.
+     */
+    protected function recordPaymentDecision(BusinessAccount $account, User $actor, string $payment, string $reason): void
+    {
+        if ($payment === self::PAYMENT_DUE) {
+            $account->forceFill([
+                'activation_payment_waived_at' => null,
+                'activation_payment_waived_by' => null,
+                'activation_payment_waiver_reason' => null,
+            ])->save();
+
+            return;
+        }
+
+        $account->forceFill([
+            'activation_payment_waived_at' => now(),
+            'activation_payment_waived_by' => $actor->id,
+            'activation_payment_waiver_reason' => $payment === self::PAYMENT_PAID ? 'Paid outside the platform: '.$reason : $reason,
+        ])->save();
     }
 
     /**
