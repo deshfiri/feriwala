@@ -98,9 +98,7 @@ export default function KycForm({
 
             {/* One column, wide enough for the groups' cards side by side,
                 never the whole width of a large screen. */}
-            <PageContainer
-                width={submission.is_editable && batch ? 'form' : 'narrow'}
-            >
+            <PageContainer width="form">
                 <KycHeader
                     title={t('kyc.submission.title')}
                     description={

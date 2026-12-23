@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * The Learning Center (decided 2026-12-14): every published learning
- * video, to every member of every business account alike. The player
- * reports playback and progress to `learning.progress`.
+ * video meant for partners or for everyone (D112), to every member of every
+ * business account alike. The player reports playback and progress to
+ * `learning.progress`.
  */
 Route::get('learning', [LearningCenterController::class, 'index'])->name('learning.index');
 Route::get('learning/more', [LearningCenterController::class, 'more'])->name('learning.more');

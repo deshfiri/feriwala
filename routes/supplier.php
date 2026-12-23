@@ -19,6 +19,7 @@ use App\Http\Controllers\Supplier\FulfilmentController;
 use App\Http\Controllers\Supplier\KycController;
 use App\Http\Controllers\Supplier\KycDocumentController;
 use App\Http\Controllers\Supplier\KycEvidenceController;
+use App\Http\Controllers\Supplier\LearningCenterController;
 use App\Http\Controllers\Supplier\ListingController;
 use App\Http\Controllers\Supplier\ListingLotController;
 use App\Http\Controllers\Supplier\ListingLotItemController;
@@ -171,6 +172,19 @@ Route::prefix('vendor')
              * guard, not the navigation.
              */
             Route::middleware('supplier.operational')->group(function () {
+                /*
+                 * The Learning Center (D112): the videos meant for vendors, or for everyone.
+                 */
+                Route::get('learning', [LearningCenterController::class, 'index'])->name('learning.index');
+                Route::get('learning/more', [LearningCenterController::class, 'more'])->name('learning.more');
+                Route::get('learning/{video}', [LearningCenterController::class, 'show'])->name('learning.show');
+                Route::get('learning/{video}/stream', [LearningCenterController::class, 'stream'])
+                    ->middleware('throttle:300,1,learning-stream')
+                    ->name('learning.stream');
+                Route::post('learning/{video}/progress', [LearningCenterController::class, 'progress'])
+                    ->middleware('throttle:120,1')
+                    ->name('learning.progress');
+
                 Route::get('listings', [ListingController::class, 'index'])->name('listings.index');
                 Route::get('listings/create', [ListingController::class, 'create'])->name('listings.create');
                 Route::post('listings', [ListingController::class, 'store'])->name('listings.store');

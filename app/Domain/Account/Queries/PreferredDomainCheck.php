@@ -4,19 +4,17 @@ namespace App\Domain\Account\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\PreferredDomainExtensions;
+use App\Integrations\Dns\DomainRegistrationLookup;
 use Illuminate\Support\Facades\DB;
 
 /**
- * What Banij can honestly say about a preferred domain (D39 step 6) — which is
- * not whether it is available.
- *
- * There is no registrar connection (D9, D39), so this never answers
- * "available". It answers what is knowable here: whether the name is a valid
- * domain label, whether the extension is one Banij offers, and whether the
- * domain is already asked for or held by another partner on Banij. Everything
- * else is "not verified": staff check the domain by hand during review and
- * again before buying it. Alternatives are offered either way, so a partner
- * can save a second choice.
+ * Whether a preferred domain can be had (D39 step 6, D113): a valid name on an
+ * extension Banij offers, not asked for or held by another partner on Banij,
+ * and not registered to anyone, as its registry says ({@see
+ * DomainRegistrationLookup}). Where the registry cannot say, the answer is
+ * "unknown" and staff confirm it during review, as before. Nothing is bought
+ * until the application is approved (D9). Other names are offered with their
+ * own answers, so a partner can choose one that is free.
  */
 class PreferredDomainCheck
 {
@@ -24,11 +22,16 @@ class PreferredDomainCheck
 
     public const STATUS_TAKEN_ON_BANIJ = 'taken_on_banij';
 
-    /** Not checked with any registrar: availability is not guaranteed. */
-    public const STATUS_UNVERIFIED = 'unverified';
+    public const STATUS_AVAILABLE = 'available';
+
+    public const STATUS_REGISTERED = 'registered';
+
+    /** The registry did not say: staff confirm it by hand. */
+    public const STATUS_UNKNOWN = 'unknown';
 
     public function __construct(
         protected PreferredDomainExtensions $extensions,
+        protected DomainRegistrationLookup $registry,
     ) {}
 
     /**
@@ -47,15 +50,44 @@ class PreferredDomainCheck
             return ['domain' => null, 'status' => self::STATUS_INVALID, 'reason' => __('onboarding.refused.extension_not_offered'), 'suggestions' => []];
         }
 
+        $domain = $name.$extension;
+        $candidates = $this->candidates($name, $extension);
+        $onBanij = $this->takenOnBanij($account, [$domain, ...array_map(fn (array $candidate) => $candidate[0].$candidate[1], $candidates)]);
+        $registered = $this->registry->lookup(array_values(array_diff([$domain, ...array_map(fn (array $candidate) => $candidate[0].$candidate[1], $candidates)], $onBanij)));
+        $status = fn (string $domain): string => in_array($domain, $onBanij, true)
+            ? self::STATUS_TAKEN_ON_BANIJ
+            : match ($registered[$domain] ?? DomainRegistrationLookup::UNKNOWN) {
+                DomainRegistrationLookup::AVAILABLE => self::STATUS_AVAILABLE,
+                DomainRegistrationLookup::REGISTERED => self::STATUS_REGISTERED,
+                default => self::STATUS_UNKNOWN,
+            };
+
         return [
-            'domain' => $name.$extension,
-            'status' => $this->statusOf($account, $name.$extension),
+            'domain' => $domain,
+            'status' => $status($domain),
             'reason' => null,
-            'suggestions' => $this->suggestions($account, $name, $extension),
+            // Only names that can be had are worth offering.
+            'suggestions' => array_values(array_filter(array_map(fn (array $candidate) => [
+                'name' => $candidate[0],
+                'extension' => $candidate[1],
+                'domain' => $candidate[0].$candidate[1],
+                'status' => $status($candidate[0].$candidate[1]),
+            ], $candidates), fn (array $suggestion) => $suggestion['status'] === self::STATUS_AVAILABLE)),
         ];
     }
 
-    /** Taken on Banij, or not verified — never "available". */
+    /**
+     * Which of these domains another partner on Banij has asked for or holds.
+     *
+     * @param  list<string>  $domains
+     * @return list<string>
+     */
+    protected function takenOnBanij(BusinessAccount $account, array $domains): array
+    {
+        return array_values(array_filter($domains, fn (string $domain) => $this->statusOf($account, $domain) === self::STATUS_TAKEN_ON_BANIJ));
+    }
+
+    /** Asked for or held by another partner on Banij; otherwise not known here. */
     protected function statusOf(BusinessAccount $account, string $domain): string
     {
         $requestedByAnother = BusinessAccount::query()
@@ -69,16 +101,16 @@ class PreferredDomainCheck
                 ->orWhereRaw('lower(requested_address) = ?', [$domain]))
                 ->exists();
 
-        return $requestedByAnother || $heldOnBanij ? self::STATUS_TAKEN_ON_BANIJ : self::STATUS_UNVERIFIED;
+        return $requestedByAnother || $heldOnBanij ? self::STATUS_TAKEN_ON_BANIJ : self::STATUS_UNKNOWN;
     }
 
     /**
      * The same name on the other offered extensions, then a few common
-     * variations on the chosen one — each with what Banij knows about it.
+     * variations on the chosen one.
      *
-     * @return list<array{name: string, extension: string, domain: string, status: string}>
+     * @return list<array{0: string, 1: string}>
      */
-    protected function suggestions(BusinessAccount $account, string $name, string $extension): array
+    protected function candidates(string $name, string $extension): array
     {
         $candidates = [];
 
@@ -96,18 +128,6 @@ class PreferredDomainCheck
             }
         }
 
-        $suggestions = [];
-
-        foreach (array_slice($candidates, 0, 6) as [$candidateName, $candidateExtension]) {
-            $domain = $candidateName.$candidateExtension;
-            $suggestions[] = [
-                'name' => $candidateName,
-                'extension' => $candidateExtension,
-                'domain' => $domain,
-                'status' => $this->statusOf($account, $domain),
-            ];
-        }
-
-        return $suggestions;
+        return array_slice($candidates, 0, 6);
     }
 }

@@ -62,7 +62,39 @@ return [
         'continue' => 'Continue setting up',
     ],
 
+    /*
+     * Proving a mobile or email during onboarding (D113): the owner's new
+     * mobile on personal details, and a business mobile or email of its own.
+     */
+    'contact' => [
+        'change_mobile' => 'Change your mobile number',
+        'change_mobile_hint' => 'We send a code to the new number. Your current number stays until you enter it.',
+        'new_mobile' => 'New mobile number',
+        'send_code' => 'Send code',
+        'send_again' => 'Send again',
+        'code' => 'Code',
+        'code_sent' => 'Enter the 6-digit code we sent to :mobile.',
+        'confirm' => 'Confirm',
+        'send_link' => 'Send link',
+        'link_sent' => 'We sent a link to :email. Open it to verify this address; this page updates by itself.',
+        'mobile_changed' => 'Your mobile number is changed and verified.',
+        'mobile_proved' => 'Mobile number verified.',
+        'email_proved' => 'Your business email is verified.',
+        'email_proved_sign_in' => 'Your business email is verified. Sign in to carry on setting up.',
+        'sms_off' => 'Codes by SMS are switched off at the moment. Use your personal number, or try again later.',
+        'mail' => [
+            'subject' => 'Verify your business email for Banij',
+            'intro' => 'Open the link below to confirm this email address for :business.',
+            'action' => 'Verify email',
+            'expires' => 'The link works for :minutes minutes.',
+            'not_you' => 'If you did not ask for this, you can ignore this email.',
+        ],
+    ],
+
     'refused' => [
+        'code_wrong' => 'That code is wrong or has expired. Send a new one.',
+        'business_mobile_unproved' => 'Verify this mobile number with the code we send before you save.',
+        'business_email_unproved' => 'Verify this email with the link we send before you save.',
         'not_onboarding' => 'This account is not in onboarding.',
         'pay_first' => 'Complete your package payment first.',
         'already_submitted' => 'Your application has been submitted and is being verified.',
@@ -89,7 +121,7 @@ return [
     'details' => [
         'title' => 'Personal details',
         'heading' => 'Your personal details',
-        'description' => 'Check what you gave at registration and add the rest. Your name must match your ID.',
+        'description' => 'Check your name and contact details. Your name must match your ID.',
         'legal_name' => 'Legal full name (as shown on your ID)',
         'email' => 'Email address',
         'email_help' => 'To change your email, use your profile settings.',
@@ -106,6 +138,11 @@ return [
         'city' => 'City',
         'save' => 'Save and continue',
         'mobile_changed' => 'Your mobile number was changed. Enter the code we sent to verify it.',
+        'contact' => 'Contact details',
+        'verified' => 'Verified',
+        'not_verified' => 'Not verified',
+        'change' => 'Change',
+        'verify' => 'Verify',
     ],
 
     'business' => [
@@ -114,19 +151,21 @@ return [
         'description' => 'Only what we need to establish your online store.',
         'name' => 'Business or shop name',
         'domain' => 'Preferred domain name',
-        'domain_help' => 'Enter the name you would like and choose an extension. Our team checks availability during verification and contacts you if it is taken. Nothing is bought until it is approved.',
+        'domain_help' => 'Choose a name and an extension, then check it. Nothing is bought until your application is approved.',
         'domain_name' => 'Name',
         'domain_extension' => 'Extension',
         'domain_preview' => 'Your preferred address: :domain',
         'domain_check' => 'Check name',
         'domain_checking' => 'Checking…',
-        'domain_check_disclaimer' => 'Check manually — availability not guaranteed. This was not checked with a domain registrar. Our team checks availability by hand during verification and contacts you if the name is taken.',
+        'domain_check_disclaimer' => 'Checked with the domain registry just now. It is not reserved for you until your application is approved and our team buys it.',
         'domain_status' => [
-            'unverified' => 'Not checked with a registrar — availability not guaranteed',
-            'taken_on_banij' => 'Already requested or in use on Banij — choose another',
+            'available' => 'Available',
+            'registered' => 'Taken: someone has registered it',
+            'taken_on_banij' => 'Taken on Banij: choose another',
+            'unknown' => 'Could not be confirmed: our team checks it during verification',
             'invalid' => 'Not a valid name',
         ],
-        'domain_alternatives' => 'Other names you could choose',
+        'domain_alternatives' => 'Available instead',
         'domain_use' => 'Use',
         'mobile' => 'Business mobile number',
         'use_personal_mobile' => 'Use my personal mobile number (:mobile)',
@@ -136,6 +175,8 @@ return [
         'address' => 'Business address',
         'save' => 'Save and continue',
         'back' => 'Back to personal details',
+        'contact' => 'Business contact',
+        'contact_hint' => 'A number or email of the business’s own is verified before you continue.',
     ],
 
     'review' => [
