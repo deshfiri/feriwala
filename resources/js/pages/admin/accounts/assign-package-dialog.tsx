@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
-import { useState } from 'react';
+import type { FormComponentRef } from '@inertiajs/core';
+import { useRef, useState } from 'react';
 import PackageAssignmentController from '@/actions/App/Http/Controllers/Admin/PackageAssignmentController';
-import ConfirmButton from '@/components/confirm/confirm-button';
 import DateField from '@/components/forms/date-field';
 import NativeSelect from '@/components/forms/native-select';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -17,11 +17,14 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 
 export type AssignablePackage = { slug: string; name: string };
 
-type PaymentChoice = 'due' | 'waived';
+/** due: the partner pays · paid: already paid outside the platform · waived: free. */
+type PaymentChoice = 'due' | 'paid' | 'waived';
 
 /**
  * Giving an account a package without a sale (§8.3, §32.2).
@@ -35,10 +38,15 @@ type PaymentChoice = 'due' | 'waived';
  * promotion rather than for whatever the package's validity happens to say.
  *
  * For a partner still being set up (D109) it asks something else: the package
- * they will be activated on, and whether they still pay for it or Banij waives
- * the payment. No dates there: the term starts when the account is approved.
- * Waiving is offered only to someone who may decide an activation, and asks
- * "Are you sure?" like any money Banij lets go.
+ * they will be activated on, and how it is paid for. The partner pays; they
+ * already paid Banij outside the platform; or Banij gives it free. The last
+ * two skip the payment step for the partner, are offered only to someone who
+ * may decide an activation, and ask "Are you sure?" first. No dates there:
+ * the term starts when the account is approved.
+ *
+ * The form is sent from here once confirmed, never by clicking its button a
+ * second time: a confirmation opened over this dialog must not be able to
+ * lose the submission.
  *
  * The reason goes to the audit trail and is never shown to the account (§7.3).
  */
@@ -59,13 +67,39 @@ export default function AssignPackageDialog({
     canWaivePayment?: boolean;
 }) {
     const { t } = useTranslation();
+    const confirm = useConfirm();
+    const form = useRef<FormComponentRef>(null);
+    const element = useRef<HTMLDivElement>(null);
     const [payment, setPayment] = useState<PaymentChoice>('due');
 
     const today = new Date().toISOString().slice(0, 10);
-    const waiving = onboarding && payment === 'waived';
     const choices: PaymentChoice[] = canWaivePayment
-        ? ['due', 'waived']
+        ? ['due', 'paid', 'waived']
         : ['due'];
+    const noPayment = onboarding && payment !== 'due';
+
+    const send = async () => {
+        // The browser's own checks first: a required field left empty is
+        // pointed out here, before anything is asked or sent.
+        const node = element.current?.closest('form');
+
+        if (node && !node.reportValidity()) {
+            return;
+        }
+
+        if (
+            noPayment &&
+            !(await confirm({
+                title: t(`package.assign.onboarding.confirm_${payment}`),
+                description: t(`package.assign.onboarding.warning_${payment}`),
+                confirmLabel: t('package.assign.submit'),
+            }))
+        ) {
+            return;
+        }
+
+        form.current?.submit();
+    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -80,13 +114,14 @@ export default function AssignPackageDialog({
                 </DialogHeader>
 
                 <Form
+                    ref={form}
                     {...PackageAssignmentController.form(accountId)}
                     options={{ preserveScroll: true }}
                     onSuccess={() => onOpenChange(false)}
                     className="space-y-4"
                 >
                     {({ errors, processing }) => (
-                        <>
+                        <div ref={element} className="space-y-4">
                             <div className="grid gap-2">
                                 <Label htmlFor="assign-package">
                                     {t('package.assign.package')}
@@ -119,7 +154,11 @@ export default function AssignPackageDialog({
                                     {choices.map((choice) => (
                                         <label
                                             key={choice}
-                                            className="flex items-start gap-2 text-sm"
+                                            className={cn(
+                                                'border-border flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                                                payment === choice &&
+                                                    'border-brand bg-brand-subtle',
+                                            )}
                                         >
                                             <input
                                                 type="radio"
@@ -197,8 +236,8 @@ export default function AssignPackageDialog({
                                 <InputError message={errors.reason} />
                             </div>
 
-                            {/* A paid package is a sale, never a promotion. */}
-                            {(!onboarding || waiving) && (
+                            {/* A package the partner pays for is a sale, never a promotion. */}
+                            {(!onboarding || payment === 'waived') && (
                                 <label className="flex items-start gap-2 text-sm">
                                     <input
                                         type="checkbox"
@@ -229,33 +268,18 @@ export default function AssignPackageDialog({
                                     {t('common.actions.cancel')}
                                 </Button>
 
-                                {waiving ? (
-                                    <ConfirmButton
-                                        type="submit"
-                                        disabled={processing}
-                                        confirm={{
-                                            title: t(
-                                                'package.assign.onboarding.confirm_title',
-                                            ),
-                                            description: t(
-                                                'package.assign.onboarding.warning_waived',
-                                            ),
-                                            confirmLabel: t(
-                                                'package.assign.submit',
-                                            ),
-                                        }}
-                                    >
-                                        {processing && <Spinner />}
-                                        {t('package.assign.submit')}
-                                    </ConfirmButton>
-                                ) : (
-                                    <Button type="submit" disabled={processing}>
-                                        {processing && <Spinner />}
-                                        {t('package.assign.submit')}
-                                    </Button>
-                                )}
+                                {/* Not a submit button: the form is sent
+                                    only by `send`, after its checks. */}
+                                <Button
+                                    type="button"
+                                    disabled={processing}
+                                    onClick={() => void send()}
+                                >
+                                    {processing && <Spinner />}
+                                    {t('package.assign.submit')}
+                                </Button>
                             </DialogFooter>
-                        </>
+                        </div>
                     )}
                 </Form>
             </DialogContent>

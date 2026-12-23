@@ -10,11 +10,13 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Package\Actions\AssignPackage;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -37,6 +39,8 @@ function onboardingSyncPackage(): Package
         'fee' => Money::fromDecimal('5000.00'),
         'currency_code' => 'BDT',
         'validity_days' => 365,
+        'required_deposit' => Money::zero(),
+        'minimum_balance' => Money::zero(),
         'is_active' => true,
         'is_public' => true,
     ]);
@@ -168,6 +172,145 @@ describe('a package Banij assigns', function () {
 
         expect(UserPackage::query()->where('business_account_id', $account->id)->sole()->status)
             ->toBe(UserPackageStatus::PendingPayment);
+    });
+
+    it('counts a package Banij gave for nothing as the package and the payment done', function () {
+        // The way before D109: a live promotional term, nothing to pay, and
+        // the partner was still being asked to choose and pay (owner, 2026-12-23).
+        $account = testBusinessAccount(AccountStatus::PaymentPending);
+        KycSubmission::create([
+            'business_account_id' => $account->id,
+            'status' => KycStatus::Approved,
+            'round' => 1,
+        ]);
+        app(AssignPackage::class)->handle(
+            account: $account,
+            package: onboardingSyncPackage(),
+            actor: $this->superAdmin,
+            reason: 'Launch partner.',
+            startsAt: CarbonImmutable::now(),
+            promotional: true,
+        );
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('progress.steps.2.state', 'done')
+                ->where('progress.steps.3.state', 'done')
+                ->where('progress.current_step', 'details')
+                ->where('progress.package.body', __('onboarding.assigned.waived')));
+
+        expect($account->refresh()->status)->toBe(AccountStatus::KycApproved)
+            ->and(Payment::query()->where('business_account_id', $account->id)->exists())->toBeFalse();
+
+        $this->actingAs($account->owner)->get(route('checkout.show'))->assertRedirect();
+        $this->actingAs($account->owner)->get(route('packages.index'))->assertRedirect();
+
+        // Banij can still change it: no money was received for it.
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'due',
+                'reason' => 'Moving them to a paid package.',
+            ])
+            ->assertSessionHasNoErrors();
+    });
+
+    it('skips the payment when the partner already paid outside the platform, and says it was received', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'paid',
+                'reason' => 'Paid in cash at the Dhaka office.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $account = $this->account->refresh();
+        $subscription = UserPackage::query()->where('business_account_id', $account->id)->sole();
+
+        expect($subscription->source)->toBe(SubscriptionSource::Purchase)
+            ->and($account->activationPaymentIsWaived())->toBeTrue()
+            ->and(Payment::query()->where('business_account_id', $account->id)->exists())->toBeFalse()
+            ->and(onboardingSyncStates($account))->toMatchArray(['package' => 'done', 'payment' => 'done', 'kyc' => 'current']);
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page->where('progress.package.body', __('onboarding.assigned.paid')));
+    });
+
+    it('asks for the payment again when Banij changes its mind from free to paid', function () {
+        foreach (['waived', 'due'] as $payment) {
+            $this->actingAs($this->superAdmin)
+                ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                    'package' => onboardingSyncPackage()->slug,
+                    'payment' => $payment,
+                    'reason' => 'Changing the terms.',
+                ])
+                ->assertSessionHasNoErrors();
+        }
+
+        expect($this->account->refresh()->activationPaymentIsWaived())->toBeFalse()
+            ->and(onboardingSyncStates($this->account))->toMatchArray(['package' => 'done', 'payment' => 'current']);
+    });
+
+    it('removes a package so another can be assigned, and the partner chooses again', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'waived',
+                'reason' => 'Launch partner.',
+            ]);
+
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $this->account->public_id), ['reason' => 'Wrong package chosen.'])
+            ->assertSessionHasNoErrors();
+
+        $account = $this->account->refresh();
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->sole()->status)->toBe(UserPackageStatus::Superseded)
+            ->and($account->activationPaymentIsWaived())->toBeFalse()
+            ->and($account->status)->toBe(AccountStatus::PackageSelectionPending)
+            ->and(AuditLog::query()->where('action', 'package.removed_for_onboarding')->sole()->reason)->toBe('Wrong package chosen.')
+            ->and(onboardingSyncStates($account))->toMatchArray(['package' => 'current', 'payment' => 'upcoming']);
+    });
+
+    it('never removes a package the partner paid for through Banij', function () {
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
+
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $account->public_id), ['reason' => 'Wrong package chosen.'])
+            ->assertSessionHasErrors('reason');
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->sole()->status)->toBe(UserPackageStatus::PendingPayment);
+    });
+
+    it('sends a partner waiting to pay back to choosing a package when Banij removes it', function () {
+        $account = testBusinessAccount(AccountStatus::PaymentPending);
+        testPendingPackageChoice($account, assignedBy: $this->superAdmin->id);
+
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $account->public_id), ['reason' => 'Wrong package chosen.'])
+            ->assertSessionHasNoErrors();
+
+        expect($account->refresh()->status)->toBe(AccountStatus::PackageSelectionPending);
+    });
+
+    it('leaves an activated partner\'s package alone', function () {
+        $active = testAccountWithPackageFeatures([], AccountStatus::Active);
+        $term = UserPackage::query()->where('business_account_id', $active->id)->sole();
+        $term->forceFill(['source' => SubscriptionSource::Promotional])->save();
+
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $active->public_id), ['reason' => 'Wrong package chosen.'])
+            ->assertSessionHasErrors('reason');
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('admin.accounts.show', $active->public_id))
+            ->assertInertia(fn (Assert $page) => $page->where('can.remove_package', false)->where('onboarding', null));
+
+        expect($term->refresh()->status)->toBe(UserPackageStatus::Active)
+            ->and($active->refresh()->status)->toBe(AccountStatus::Active)
+            ->and(app(ActivationRequirements::class)->givenFreeByBanij($active))->toBeFalse();
     });
 
     it('shows the partner\'s steps on their admin page', function () {

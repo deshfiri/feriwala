@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Account\Actions\CompleteAccountManually;
 use App\Domain\Account\Actions\ReactivateAccount;
 use App\Domain\Account\Actions\SuspendAccount;
+use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\ContactVerification\ContactVerificationLog;
 use App\Domain\Account\ContactVerification\ContactVerifications;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
@@ -22,7 +23,9 @@ use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
+use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
+use App\Domain\Package\Models\UserPackage;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\Countries;
@@ -255,6 +258,9 @@ class AccountController extends Controller
                 // Assigning a package with its payment waived (D109).
                 'waive_activation_payment' => $account->status->isOnboarding()
                     && Gate::allows('waiveActivationPayment', $account),
+                // Taking away the package of a partner still being set up
+                // (D109), so another can be assigned. Never once it is paid.
+                'remove_package' => $this->canRemovePackage($account),
             ],
 
             /*
@@ -326,6 +332,29 @@ class AccountController extends Controller
         }
 
         return back()->with('success', __('account.complete_manually.done'));
+    }
+
+    /**
+     * Whether the package of a partner still being set up may be taken away
+     * (D109): they have one, no money was received for it, and the viewer may
+     * hand out packages.
+     */
+    protected function canRemovePackage(BusinessAccount $account): bool
+    {
+        if (! $account->status->isOnboarding()) {
+            return false;
+        }
+
+        $package = UserPackage::query()
+            ->where('business_account_id', $account->id)
+            ->whereIn('status', [UserPackageStatus::PendingPayment, ...UserPackageStatus::entitling()])
+            ->with('package')
+            ->latest('id')
+            ->first()?->package;
+
+        return $package !== null
+            && ! app(ActivationRequirements::class)->activationPaymentSettled($account)
+            && Gate::allows('assign', $package);
     }
 
     protected function isOnOnboardingFunnel(BusinessAccount $account): bool
