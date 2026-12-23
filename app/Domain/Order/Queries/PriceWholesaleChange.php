@@ -20,7 +20,9 @@ use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Tax\Data\TaxCharge;
 use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
+use App\Domain\Wholesale\Data\WholesaleMinimumRules;
 use App\Domain\Wholesale\DiscountShares;
+use App\Domain\Wholesale\WholesaleOrderRequirements;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
@@ -50,6 +52,7 @@ class PriceWholesaleChange
         protected WholesalePriceResolver $prices,
         protected ProductEligibility $eligibility,
         protected TaxEngine $tax,
+        protected WholesaleOrderRequirements $requirements,
     ) {}
 
     /**
@@ -72,6 +75,8 @@ class PriceWholesaleChange
         if (array_filter($entries, fn (array $entry) => $entry['change'] !== RevisionLineChange::Removed) === []) {
             throw OrderRevisionRefused::because('no_lines', 'lines');
         }
+
+        $this->holdToMinimums($order, $entries, $currency);
 
         if ($request->discount !== null) {
             $entries = $this->shareDiscount($entries, $this->amount($request->discount, $currency, 'discount'));
@@ -604,6 +609,47 @@ class PriceWholesaleChange
             return DecimalAmount::parse($value, $currency);
         } catch (Throwable) {
             throw OrderRevisionRefused::because('amount_invalid', $field);
+        }
+    }
+
+    /**
+     * The order as it would be after the change still meets the wholesale
+     * minimum order rules it was placed under (D116), never today's settings.
+     * An order placed before them has none, and only each product's own
+     * minimum (checked above) applies.
+     *
+     * @param  list<array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}>  $entries
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function holdToMinimums(Order $order, array $entries, Currency $currency): void
+    {
+        $rules = WholesaleMinimumRules::fromArray($order->wholesale_minimums);
+
+        if (! $rules->enabled) {
+            return;
+        }
+
+        $lines = [];
+
+        foreach ($entries as $entry) {
+            if ($entry['change'] === RevisionLineChange::Removed) {
+                continue;
+            }
+
+            $lines[] = [
+                'key' => $entry['sku'],
+                'quantity' => $entry['line']->quantity ?? $entry['item']->quantity ?? 0,
+                'subtotal' => $entry['line']->subtotal ?? $entry['item']->line_subtotal ?? Money::zero($currency),
+                // Each product's own minimum is checked where its line is read.
+                'minimum' => $rules->perProduct ?? 1,
+            ];
+        }
+
+        $check = $this->requirements->check($rules, $lines);
+
+        if (! $check->met()) {
+            throw new OrderRevisionRefused('wholesale_requirements', implode(' ', $check->messages()), 'lines');
         }
     }
 

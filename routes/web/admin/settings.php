@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\SmsController;
 use App\Http\Controllers\Admin\SteadfastSettingsController;
 use App\Http\Controllers\Admin\SystemHealthController;
+use App\Http\Controllers\Admin\WholesaleOrderSettingsController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -124,3 +125,14 @@ Route::post('settings/branding/{asset}', [BrandingController::class, 'update'])
 Route::delete('settings/branding/{asset}', [BrandingController::class, 'destroy'])
     ->whereIn('asset', ['logo', 'favicon'])
     ->name('branding.destroy');
+
+/*
+ * The wholesale minimum order rules (D116): seen with `wholesale.view`,
+ * changed with `wholesale.edit`.
+ */
+Route::get('settings/wholesale-orders', [WholesaleOrderSettingsController::class, 'index'])
+    ->name('wholesale-order-settings.index');
+Route::put('settings/wholesale-orders', [WholesaleOrderSettingsController::class, 'update'])
+    ->name('wholesale-order-settings.update');
+Route::post('settings/wholesale-orders/reset', [WholesaleOrderSettingsController::class, 'reset'])
+    ->name('wholesale-order-settings.reset');

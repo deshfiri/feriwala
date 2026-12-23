@@ -34,6 +34,7 @@ use App\Domain\Wholesale\Data\CheckoutQuote;
 use App\Domain\Wholesale\Data\WholesalePaymentQuote;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Queries\PriceCheckout;
+use App\Domain\Wholesale\WholesaleMinimums;
 use App\Integrations\Payment\Gateways\GatewayCredentials;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
@@ -326,6 +327,9 @@ class PlaceWholesaleOrder
             'wholesale_payment_model' => WholesalePaymentModel::Full,
             // Store at Banij Warehouse or deliver, as chosen at checkout (2026-12-14).
             'wholesale_destination' => $quote->destination,
+            // The minimum order rules it was placed under, held to when it is
+            // changed later, whatever the settings say by then (D116).
+            'wholesale_minimums' => ($quote->cart->requirements->rules ?? app(WholesaleMinimums::class)->current())->toArray(),
             'placed_by' => $user->id,
             'cart_id' => $cart->id,
             'payment_id' => $payment->id,

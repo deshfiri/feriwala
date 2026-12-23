@@ -48,6 +48,12 @@ class CartRefused extends RuntimeException
         return new self(__('wholesale.refused.insufficient_stock', ['available' => $available]), 'quantity');
     }
 
+    /** Fewer in stock than the fewest that may be ordered (D116). */
+    public static function stockBelowMinimum(int $available, int $minimum): self
+    {
+        return new self(__('wholesale.refused.stock_below_minimum', ['available' => $available, 'min' => $minimum]), 'quantity');
+    }
+
     public static function cartFull(int $maximum): self
     {
         return new self(__('wholesale.refused.cart_full', ['max' => $maximum]), 'product');

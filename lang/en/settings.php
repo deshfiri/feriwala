@@ -28,6 +28,7 @@ return [
             'fraud_protection' => 'Courier success-rate checks, risk rules, blocked numbers and per-storefront protection.',
             'website_pricing' => 'What partners may charge for what they sell.',
             'marketing_tracking' => 'Every storefront\'s Google, Meta and TikTok tracking: health, queues and errors.',
+            'wholesale_order_settings' => 'Minimum quantity per product, and the minimum order amount or quantity.',
             'storefront_policies' => 'Privacy, terms and delivery & return pages shown on every storefront.',
             'referral_settings' => 'The multi-level Partner Network programme configuration.',
             'packages' => 'The subscription packages accounts can choose from.',
