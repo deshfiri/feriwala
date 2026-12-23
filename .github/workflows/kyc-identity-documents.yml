@@ -1,0 +1,39 @@
+name: kyc-identity-documents
+
+# Actions → kyc-identity-documents → Run workflow. Waits for approval in the
+# `production` environment, then runs `php artisan kyc:identity-documents`: what the
+# identity documents of every switched-on requirement set lack of their number and
+# date fields (D106). Changes nothing; kyc-identity-documents-apply makes the change.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Ask the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan kyc:identity-documents --no-ansi"
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

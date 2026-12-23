@@ -61,7 +61,7 @@ class KycBatchPolicy
         return $this->can($user, PermissionAction::Review);
     }
 
-    /** Revealing a typed value (a TIN, a NID number) in full. */
+    /** Revealing a typed value (a TIN, a National ID number) in full. */
     public function viewSensitive(User $user): bool
     {
         return $this->can($user, PermissionAction::ViewSensitiveData);

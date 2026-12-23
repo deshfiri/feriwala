@@ -48,6 +48,16 @@ final class KycPreviewRound implements KycRound
         throw new BadMethodCallException('A preview cannot be changed.');
     }
 
+    public function sections(): array
+    {
+        return [];
+    }
+
+    public function saveSections(array $sections, bool $waiting): void
+    {
+        throw new BadMethodCallException('A preview cannot be changed.');
+    }
+
     public function evidence(): array
     {
         return [];

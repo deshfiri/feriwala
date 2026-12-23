@@ -8,6 +8,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Kyc\Actions\ReviewKyc;
 use App\Domain\Kyc\Batch\KycApprovalReadiness;
 use App\Domain\Kyc\Batch\KycReviewRefused;
+use App\Domain\Kyc\Batch\KycSections;
 use App\Domain\Kyc\Batch\SupplierKycRound;
 use App\Domain\Supplier\Enums\SupplierKycStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -82,6 +83,12 @@ class RequestSupplierKycCorrection
                 'reviewed_by' => $reviewerId,
                 'decision_note' => $userVisibleFeedback,
             ])->save();
+
+            // The sections holding what was rejected open again; the rest stay
+            // sent or approved (D110).
+            if ($submission->kyc_batch_version_id !== null) {
+                app(KycSections::class)->reopenRejected(new SupplierKycRound($submission, $this->store));
+            }
 
             $locked->transitionWithHistory(
                 SupplierStatus::CorrectionRequired,

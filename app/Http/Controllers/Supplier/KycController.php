@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Kyc\Actions\SendKycSection;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
+use App\Domain\Kyc\Batch\KycSectionRefused;
 use App\Domain\Kyc\Batch\SupplierKycRound;
+use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Actions\SubmitSupplierKyc;
+use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycRequirement;
 use App\Domain\Supplier\SupplierKycDocumentStore;
@@ -157,7 +161,7 @@ class KycController extends Controller
         return back()->with('success', $requirement->name.' saved.');
     }
 
-    public function submit(Request $request, SubmitSupplierKyc $submit, OpenSupplierKycRound $openRound): RedirectResponse
+    public function submit(Request $request, SubmitSupplierKyc $submit, OpenSupplierKycRound $openRound, SendKycSection $sendSection, SupplierKycDocumentStore $store): RedirectResponse
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
@@ -168,10 +172,29 @@ class KycController extends Controller
             $request->validate(['confirm' => ['accepted']]);
         }
 
+        // A section goes to staff only from a Vendor who may send at all.
+        if ($supplier->status === SupplierStatus::VerificationPending) {
+            throw ValidationException::withMessages(['submission' => 'Verify your email and mobile number before submitting KYC.']);
+        }
+
+        $round = $openRound->handle($supplier);
+
+        // One section, Identity or Business, sent on its own (D110); the round
+        // goes once every required section has been sent.
         try {
-            $submit->handle($supplier);
-        } catch (InvalidArgumentException $e) {
+            $all = $sendSection->handle(
+                new SupplierKycRound($round, $store),
+                $request->validate(['section' => ['nullable', 'string', 'max:64']])['section'] ?? null,
+                StaffQueue::SupplierKyc,
+                $round,
+                fn () => $submit->handle($supplier),
+            );
+        } catch (InvalidArgumentException|KycSectionRefused $e) {
             throw ValidationException::withMessages(['submission' => $e->getMessage()]);
+        }
+
+        if (! $all) {
+            return back()->with('success', __('kyc.section.sent'));
         }
 
         return to_route('supplier.dashboard')->with('success', 'Your documents are with our team for review.');

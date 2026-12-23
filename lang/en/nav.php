@@ -91,6 +91,7 @@ return [
 
     'kyc_review' => 'KYC review',
     'kyc_batches' => 'Verification requirements',
+    'kyc_settings' => 'KYC settings',
     'packages' => 'Packages',
     'products' => 'Products',
     'product_categories' => 'Product categories',

@@ -253,6 +253,7 @@ final class KycRoundDefinition
             'max_kb' => self::SELFIE_MAX_KB,
             'value_label' => null,
             'value_label_bn' => null,
+            'format' => 'text',
             'sensitive' => false,
             'sort' => 0,
         ];

@@ -55,6 +55,14 @@ type Options = {
     countries: SelectOption[];
     /** Supplier business types: how a batch for Suppliers is targeted. */
     business_types?: SelectOption[];
+    /** A document's usual details, added in one click (2026-12-23). */
+    slot_presets?: {
+        key: string;
+        label: string;
+        label_bn: string;
+        format: 'text' | 'date';
+        sensitive: boolean;
+    }[];
 };
 
 /** The formats a slot of each kind may be limited to. */
@@ -86,6 +94,7 @@ const newSlot = (): KycBuilderSlot => ({
     max_kb: null,
     value_label: null,
     value_label_bn: null,
+    format: 'text',
     sensitive: false,
 });
 
@@ -1255,7 +1264,7 @@ function RequirementEditor({
     onMove: (to: number) => void;
     onRemove: () => void;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const label = requirement.name || t('kyc.builder.requirement');
     // Outside an all-required group an option is simply offered or off.
     const status: RequirementStatus = showRequired
@@ -1417,19 +1426,58 @@ function RequirementEditor({
                     />
                 ))}
 
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                        mutate((r) => {
-                            r.slots.push(newSlot());
-                        })
-                    }
-                >
-                    <Plus className="size-4" aria-hidden="true" />
-                    {t('kyc.builder.add_slot')}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                            mutate((r) => {
+                                r.slots.push(newSlot());
+                            })
+                        }
+                    >
+                        <Plus className="size-4" aria-hidden="true" />
+                        {t('kyc.builder.add_slot')}
+                    </Button>
+
+                    {/* A document's usual details in one click: its number,
+                        the name on it, its dates. Each is then like any other
+                        item: renamed, required or optional, moved or removed
+                        (Project Owner, 2026-12-23). */}
+                    {(options.slot_presets ?? []).length > 0 && (
+                        <span className="text-muted-foreground ml-1 text-sm">
+                            {t('kyc.builder.quick_add')}
+                        </span>
+                    )}
+                    {(options.slot_presets ?? []).map((preset) => (
+                        <Button
+                            key={preset.key}
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            data-test={`kyc-builder-preset-${preset.key}`}
+                            onClick={() =>
+                                mutate((r) => {
+                                    r.slots.push({
+                                        ...newSlot(),
+                                        label: preset.label,
+                                        label_bn: preset.label_bn,
+                                        evidence: 'value',
+                                        format: preset.format,
+                                        sensitive: preset.sensitive,
+                                        value_label: preset.label,
+                                        value_label_bn: preset.label_bn,
+                                        required: true,
+                                    });
+                                })
+                            }
+                        >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            {locale === 'bn' ? preset.label_bn : preset.label}
+                        </Button>
+                    ))}
+                </div>
             </div>
         </div>
     );
@@ -1542,9 +1590,13 @@ function SlotEditor({
                         <NativeSelect
                             id={id}
                             value={
-                                slot.evidence === 'value' && slot.sensitive
-                                    ? 'value_sensitive'
-                                    : slot.evidence
+                                slot.evidence === 'value' &&
+                                slot.format === 'date'
+                                    ? 'value_date'
+                                    : slot.evidence === 'value' &&
+                                        slot.sensitive
+                                      ? 'value_sensitive'
+                                      : slot.evidence
                             }
                             onChange={(event) =>
                                 mutate((s) => {
@@ -1552,12 +1604,17 @@ function SlotEditor({
 
                                     // A sensitive typed value is a typed value that is
                                     // masked on screen and revealed only on request.
+                                    // A date is a typed value picked from Banij's
+                                    // own calendar (D106).
                                     s.evidence = (
-                                        kind === 'value_sensitive'
+                                        kind === 'value_sensitive' ||
+                                        kind === 'value_date'
                                             ? 'value'
                                             : kind
                                     ) as KycBuilderSlot['evidence'];
                                     s.sensitive = kind === 'value_sensitive';
+                                    s.format =
+                                        kind === 'value_date' ? 'date' : 'text';
                                     // The old formats may not suit the new kind.
                                     s.mimes = [];
                                 })
@@ -1572,6 +1629,12 @@ function SlotEditor({
                                                   value: 'value_sensitive',
                                                   label: t(
                                                       'kyc.builder.kind_sensitive',
+                                                  ),
+                                              },
+                                              {
+                                                  value: 'value_date',
+                                                  label: t(
+                                                      'kyc.builder.kind_date',
                                                   ),
                                               },
                                           ]

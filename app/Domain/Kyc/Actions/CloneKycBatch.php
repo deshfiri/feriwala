@@ -121,7 +121,7 @@ class CloneKycBatch
                 KycRequirementSlot::create([
                     ...$slot->only([
                         'key', 'label', 'label_bn', 'instructions', 'instructions_bn', 'is_required', 'evidence_type',
-                        'accepted_mime_types', 'max_size_kb', 'value_label', 'value_label_bn', 'is_sensitive', 'sort_order',
+                        'accepted_mime_types', 'max_size_kb', 'value_label', 'value_label_bn', 'value_format', 'is_sensitive', 'sort_order',
                     ]),
                     'kyc_document_type_id' => $newType->id,
                 ]);

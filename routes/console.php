@@ -16,6 +16,7 @@ use App\Domain\ExternalStore\Actions\DispatchExternalStoreSyncs;
 use App\Domain\Health\Actions\CheckBackgroundWork;
 use App\Domain\Health\Queries\BackgroundWorkHealth;
 use App\Domain\Inventory\Actions\ReleaseExpiredReservations;
+use App\Domain\Kyc\Actions\AskForExpiredDocuments;
 use App\Domain\Kyc\Actions\SweepKycDeadlines;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Notification\Actions\PublishAnnouncement;
@@ -91,6 +92,18 @@ Schedule::call(fn () => app(SweepKycDeadlines::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Warn and enforce KYC deadlines (§7.4)');
+
+/*
+ * A passport, driving licence or trade licence that has reached its expiry
+ * date: the partner is asked to verify that section again (D111), as staff
+ * would ask by hand. Off, or narrowed to some documents, under Settings → KYC.
+ */
+Schedule::call(fn () => app(AskForExpiredDocuments::class)->handle())
+    ->name('kyc-expired-documents')
+    ->dailyAt('02:15')
+    ->timezone(config('app.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping();
 
 /*
  * Banij's share of Partner-gateway orders (D36): collect what a missed event left

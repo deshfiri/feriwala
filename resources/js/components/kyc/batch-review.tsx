@@ -17,6 +17,7 @@ import {
     useState,
     type ReactNode,
 } from 'react';
+import ConfirmButton from '@/components/confirm/confirm-button';
 import DateField from '@/components/forms/date-field';
 import DocumentViewer from '@/components/kyc/document-viewer';
 import SectionCard from '@/components/section-card';
@@ -26,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import type {
     KycBatchEvidence,
     KycBatchForReview,
@@ -82,8 +84,11 @@ export default function BatchReview({
     verdictUrl,
     documentUrl,
     revealUrl,
+    sectionUrl,
     withExpiry = false,
 }: {
+    /** Where a section is approved or sent back on its own (D110). */
+    sectionUrl?: string;
     batch: KycBatchForReview;
     /** Ask for an expiry date and a staff-only note with each verdict (Suppliers). */
     withExpiry?: boolean;
@@ -220,6 +225,8 @@ export default function BatchReview({
                             key={group.key}
                             group={group}
                             canJudge={review.can_judge}
+                            awaitsReview={review.awaits_review}
+                            sectionUrl={sectionUrl}
                             canOpen={review.can_open_documents}
                             busy={busy}
                             send={send}
@@ -320,7 +327,9 @@ function collectEvidence(
 
 function ReviewGroup({
     group,
-    canJudge,
+    canJudge: mayJudge,
+    awaitsReview = false,
+    sectionUrl,
     canOpen,
     busy,
     send,
@@ -329,6 +338,10 @@ function ReviewGroup({
 }: {
     group: KycBatchGroup;
     canJudge: boolean;
+    /** The whole round has been sent. */
+    awaitsReview?: boolean;
+    /** Where this section is approved or sent back (D110). */
+    sectionUrl?: string;
     canOpen: boolean;
     busy: boolean;
     send: (verdicts: Verdict[], onDone?: () => void) => void;
@@ -336,7 +349,34 @@ function ReviewGroup({
     /** After the documents: the live selfie, in the identity group. */
     extra?: ReactNode;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
+    const [deciding, setDeciding] = useState(false);
+    const [sectionError, setSectionError] = useState<string | null>(null);
+    const section = group.section;
+    // A section is judged once it has been sent, on its own or with the rest,
+    // and not after it is approved (D110).
+    const waiting =
+        section === undefined ||
+        section.status === 'submitted' ||
+        (awaitsReview && section.status === 'open');
+    const canJudge = mayJudge && waiting;
+
+    const decide = (outcome: 'approve' | 'send_back') =>
+        sectionUrl &&
+        router.post(
+            sectionUrl,
+            { section: group.key, outcome },
+            {
+                preserveScroll: true,
+                onStart: () => {
+                    setDeciding(true);
+                    setSectionError(null);
+                },
+                onError: (errors) =>
+                    setSectionError(Object.values(errors)[0] ?? null),
+                onFinish: () => setDeciding(false),
+            },
+        );
 
     const rule =
         group.rule === 'any'
@@ -410,6 +450,83 @@ function ReviewGroup({
                                 .join(', '),
                         })}
                     </p>
+                )}
+
+                {/* The section on its own: sent or not, and the decision on
+                    it (D110). */}
+                {section && (
+                    <div
+                        className="space-y-2 px-4 py-3 sm:px-5"
+                        data-test="kyc-review-section"
+                    >
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <span
+                                className={cn(
+                                    'text-sm font-medium',
+                                    section.status === 'approved'
+                                        ? 'text-success'
+                                        : waiting
+                                          ? 'text-info'
+                                          : 'text-muted-foreground',
+                                )}
+                            >
+                                {section.status === 'approved'
+                                    ? t('kyc.section.staff.approved')
+                                    : waiting
+                                      ? t('kyc.section.staff.waiting', {
+                                            date: section.submitted_at
+                                                ? new Date(
+                                                      section.submitted_at,
+                                                  ).toLocaleDateString(locale, {
+                                                      dateStyle: 'medium',
+                                                  })
+                                                : '',
+                                        })
+                                      : t('kyc.section.staff.not_sent')}
+                            </span>
+                            {sectionUrl && canJudge && (
+                                <div className="flex flex-wrap gap-2">
+                                    <ConfirmButton
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={deciding || busy}
+                                        confirm={{
+                                            title: t(
+                                                'kyc.section.staff.send_back_title',
+                                                { section: group.name },
+                                            ),
+                                            description: t(
+                                                'kyc.section.staff.send_back_help',
+                                            ),
+                                        }}
+                                        onClick={() => decide('send_back')}
+                                        data-test="kyc-section-send-back"
+                                    >
+                                        {t('kyc.section.staff.send_back')}
+                                    </ConfirmButton>
+                                    <ConfirmButton
+                                        type="button"
+                                        size="sm"
+                                        disabled={deciding || busy}
+                                        confirm={{ destructive: false }}
+                                        onClick={() => decide('approve')}
+                                        data-test="kyc-section-approve"
+                                    >
+                                        {t('kyc.section.staff.approve')}
+                                    </ConfirmButton>
+                                </div>
+                            )}
+                        </div>
+                        {sectionError && (
+                            <p
+                                role="alert"
+                                className="text-danger text-sm font-medium"
+                            >
+                                {sectionError}
+                            </p>
+                        )}
+                    </div>
                 )}
             </div>
         </SectionCard>
@@ -765,7 +882,11 @@ function SlotReview({
                         preview={
                             current.value_preview ?? t('kyc.review_ui.declared')
                         }
-                        typed={slot.evidence === 'value'}
+                        // A date that is not secret is already shown whole (D106).
+                        typed={
+                            slot.evidence === 'value' &&
+                            !(slot.format === 'date' && !slot.sensitive)
+                        }
                     />
                 )}
             </div>

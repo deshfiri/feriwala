@@ -52,6 +52,20 @@ interface KycRound
     public function saveSelections(array $selections): void;
 
     /**
+     * Each section's own state (D110): group key to when it was sent and what
+     * staff decided about it.
+     *
+     * @return array<string, array{submitted_at?: string|null, decision?: string|null, decided_at?: string|null, decided_by?: int|null, note?: string|null}>
+     */
+    public function sections(): array;
+
+    /**
+     * @param  array<string, array<string, mixed>>  $sections
+     * @param  bool  $waiting  A section is waiting for staff
+     */
+    public function saveSections(array $sections, bool $waiting): void;
+
+    /**
      * Every piece of current evidence, keyed by {@see KycEvidenceItem::key()}.
      * Superseded evidence is not in it.
      *
