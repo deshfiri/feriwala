@@ -80,6 +80,7 @@ return [
     'kyc_batches' => 'যাচাইয়ের প্রয়োজনীয়তা',
     'kyc_settings' => 'কেওয়াইসি সেটিংস',
     'packages' => 'প্যাকেজ',
+    'package_coupons' => 'প্যাকেজ কুপন',
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',
     'brands' => 'ব্র্যান্ড',
