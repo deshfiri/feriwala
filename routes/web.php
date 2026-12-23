@@ -5,6 +5,7 @@ use App\Http\Controllers\CaseEvidenceController;
 use App\Http\Controllers\ContactVerificationPageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectUploadController;
+use App\Http\Controllers\Erp\BusinessEmailConfirmationController;
 use App\Http\Controllers\Erp\NotificationController;
 use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
@@ -46,6 +47,14 @@ Route::get('tracking/{website}/google-ads-offline.csv', GoogleAdsOfflineConversi
 // Language switching is available to guests as well, so the public site and the
 // login screen can be read in Bangla before an account exists (D6).
 Route::put('locale', [LocaleController::class, 'update'])->name('locale.update');
+
+/*
+ * A business email proved from its emailed link during onboarding (D113),
+ * signed in or not. The link is signed and expires.
+ */
+Route::get('onboarding/business-email', BusinessEmailConfirmationController::class)
+    ->middleware(['signed', 'throttle:10,1', 'noindex'])
+    ->name('onboarding.business.email.confirm');
 
 /*
  * Verifying an email address or mobile number from an emailed link, without

@@ -144,11 +144,13 @@ export default function ApplicationReview({
                                     country={application.personal.nationality}
                                 />
                             </DetailItem>
-                            <DetailItem
-                                label={t('onboarding.review.date_of_birth')}
-                            >
-                                {application.personal.date_of_birth ?? dash}
-                            </DetailItem>
+                            {application.personal.date_of_birth && (
+                                <DetailItem
+                                    label={t('onboarding.review.date_of_birth')}
+                                >
+                                    {application.personal.date_of_birth}
+                                </DetailItem>
+                            )}
                             <DetailItem
                                 label={t('kyc.submission.issuing_country')}
                             >
@@ -156,9 +158,13 @@ export default function ApplicationReview({
                                     country={application.kyc_issuing_country}
                                 />
                             </DetailItem>
-                            <DetailItem label={t('onboarding.review.address')}>
-                                {lines(application.personal.address)}
-                            </DetailItem>
+                            {application.personal.address.length > 0 && (
+                                <DetailItem
+                                    label={t('onboarding.review.address')}
+                                >
+                                    {lines(application.personal.address)}
+                                </DetailItem>
+                            )}
                         </DetailList>
                     </div>
 

@@ -82,7 +82,7 @@ export default function Checkout({
         <>
             <Head title={t('onboarding.checkout.title')} />
 
-            <PageContainer width="narrow">
+            <PageContainer width="form">
                 <header className="space-y-1">
                     <h1 className="text-xl font-semibold tracking-tight">
                         {t('onboarding.checkout.heading')}

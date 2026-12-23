@@ -1,4 +1,4 @@
-import { ChevronsUpDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { Input } from '@/components/ui/input';
@@ -152,7 +152,7 @@ export default function SearchSelect({
                 onClick={start}
                 onKeyDown={onKeyDown}
             />
-            <ChevronsUpDown
+            <ChevronDown
                 className="text-muted-foreground pointer-events-none absolute end-3 top-1/2 size-4 -translate-y-1/2"
                 aria-hidden="true"
             />
