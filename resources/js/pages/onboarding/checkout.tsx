@@ -1,5 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Package as PackageIcon } from 'lucide-react';
+import { Package as PackageIcon, TicketPercent, X } from 'lucide-react';
 import { useState } from 'react';
 import SubmitButton from '@/components/forms/submit-button';
 import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
@@ -11,6 +11,9 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
+import CheckoutController from '@/actions/App/Http/Controllers/Erp/CheckoutController';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import GatewayName from '@/components/gateway-name';
@@ -58,15 +61,26 @@ type Quote = {
  * No total is computed here. The figures arrive calculated and this only
  * renders them (§36.1).
  */
+/** The code held for this checkout, accepted or refused with a reason (D118). */
+type Coupon = {
+    accepted: boolean;
+    code: string | null;
+    name: string | null;
+    discount: Money | null;
+    reason: string | null;
+};
+
 export default function Checkout({
     package: pkg,
     quote,
+    coupon = null,
     deadline,
     gateways,
     payer_address: payerAddress = null,
 }: {
     package: { slug: string; name: string; validity_days: number | null };
     quote: Quote;
+    coupon?: Coupon | null;
     /** Where the last attempt at paying for this got to. */
     deadline: {
         hours: number | null;
@@ -168,15 +182,19 @@ export default function Checkout({
                             >
                                 <dt className="text-sm">{line.label}</dt>
                                 <dd>
-                                    <MoneyAmount
-                                        amount={line.amount}
-                                        direction={
-                                            line.is_deduction
-                                                ? 'credit'
-                                                : 'neutral'
-                                        }
-                                        showSign={line.is_deduction}
-                                    />
+                                    {/* A discount comes off: "−৳1,000.00",
+                                        never "+", in the colour of a saving. */}
+                                    {line.is_deduction ? (
+                                        <span className="text-success tabular-nums">
+                                            −
+                                            <MoneyAmount
+                                                amount={line.amount}
+                                                direction="credit"
+                                            />
+                                        </span>
+                                    ) : (
+                                        <MoneyAmount amount={line.amount} />
+                                    )}
                                 </dd>
                             </div>
                         ))}
@@ -207,6 +225,9 @@ export default function Checkout({
                                 </dd>
                             </div>
                         ))}
+
+                        {/* A coupon code, just above what it changes (D118). */}
+                        <CouponRow coupon={coupon} />
 
                         <div className="bg-muted/60 flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
                             <dt className="text-sm font-semibold">
@@ -347,5 +368,119 @@ export default function Checkout({
                 </Form>
             </PageContainer>
         </>
+    );
+}
+
+/**
+ * The coupon code on the package checkout (D118). Typing one recalculates the
+ * order and spends nothing: it is held when the partner pays. Once accepted it
+ * shows as a ticket with what it saves and a way to take it off; a refusal
+ * says why, beside the box.
+ */
+function CouponRow({ coupon }: { coupon: Coupon | null }) {
+    const { t } = useTranslation();
+    const applied = coupon?.accepted === true;
+
+    return (
+        <div className="px-4 py-3 sm:px-5" data-test="checkout-coupon">
+            <dt className="sr-only">{t('billing.coupons.title')}</dt>
+            <dd>
+                <Form
+                    {...CheckoutController.applyCoupon.form()}
+                    options={{ preserveScroll: true }}
+                    resetOnSuccess={false}
+                >
+                    {({ processing }) =>
+                        applied ? (
+                            <div className="border-success/30 bg-success-subtle flex items-center gap-3 rounded-lg border border-dashed px-3 py-2.5">
+                                <TicketPercent
+                                    className="text-success size-5 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <div className="min-w-0 flex-1" role="status">
+                                    <p className="truncate text-sm font-semibold">
+                                        {t('billing.coupons.applied', {
+                                            code: coupon?.code ?? '',
+                                        })}
+                                    </p>
+                                    {coupon?.discount && (
+                                        <p className="text-success text-sm">
+                                            {t('billing.coupons.you_save', {
+                                                amount: coupon.discount
+                                                    .formatted,
+                                            })}
+                                        </p>
+                                    )}
+                                </div>
+                                <input type="hidden" name="code" value="" />
+                                <Button
+                                    type="submit"
+                                    variant="ghost"
+                                    size="sm"
+                                    disabled={processing}
+                                    data-test="checkout-coupon-remove"
+                                >
+                                    {processing ? (
+                                        <Spinner />
+                                    ) : (
+                                        <X aria-hidden="true" />
+                                    )}
+                                    {t('billing.coupons.remove')}
+                                </Button>
+                            </div>
+                        ) : (
+                            <div className="space-y-1.5">
+                                <label
+                                    htmlFor="coupon-code"
+                                    className="text-sm font-medium"
+                                >
+                                    {t('billing.coupons.title')}
+                                </label>
+                                <div className="flex gap-2">
+                                    <Input
+                                        id="coupon-code"
+                                        name="code"
+                                        defaultValue={coupon?.code ?? ''}
+                                        placeholder={t(
+                                            'billing.coupons.placeholder',
+                                        )}
+                                        autoComplete="off"
+                                        maxLength={40}
+                                        className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
+                                        aria-invalid={
+                                            coupon?.accepted === false
+                                        }
+                                        aria-describedby={
+                                            coupon?.accepted === false
+                                                ? 'coupon-reason'
+                                                : undefined
+                                        }
+                                    />
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        disabled={processing}
+                                        data-test="checkout-coupon-apply"
+                                    >
+                                        {processing && <Spinner />}
+                                        {t('billing.coupons.apply')}
+                                    </Button>
+                                </div>
+                                {coupon?.accepted === false &&
+                                    coupon.reason !== null && (
+                                        <p
+                                            id="coupon-reason"
+                                            role="alert"
+                                            className="text-danger text-sm font-medium"
+                                        >
+                                            {coupon.reason}
+                                        </p>
+                                    )}
+                            </div>
+                        )
+                    }
+                </Form>
+            </dd>
+        </div>
     );
 }

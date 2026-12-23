@@ -163,8 +163,8 @@ pest()->beforeEach(fn () => config()->set('wholesale.minimum_order_enabled_by_de
 pest()->group('onboarding')->in('Feature/Onboarding');
 pest()->group('kyc')->in('Feature/Kyc');
 pest()->group('package')->in('Feature/Package');
-// Banij's own coupons are off (D44); their engine is kept for past payments, and
-// these tests of it run with them on.
+// Banij's coupons on wholesale orders are off (D44); package coupons are on
+// (D118). These tests of the engine run with wholesale codes on too.
 pest()->beforeEach(fn () => config()->set('payment.platform_coupons', true))->in(
     'Feature/Payment/ActivationInvoiceTest.php',
     'Feature/Payment/CouponTest.php',

@@ -156,17 +156,16 @@ function wholesaleChargesTaxByCode(CheckoutQuote $quote): array
 }
 
 /**
- * A fixed wholesale-order coupon. `$value` is the frozen D24 column (still
- * minor-units-shaped and untouched by D26, per Coupon::amountFor()), never
- * the flat-Taka figures this file otherwise uses.
+ * A fixed wholesale-order coupon worth `$amount`, flat Taka (D118).
  */
-function wholesaleChargesApplyCoupon(int $value): void
+function wholesaleChargesApplyCoupon(string $amount): void
 {
     $coupon = Coupon::create([
         'code' => 'BULK'.Str::upper(Str::random(6)),
         'name' => 'Bulk buyer',
         'discount_type' => DiscountType::Fixed,
-        'value' => $value,
+        'value' => 0,
+        'amount' => Money::fromDecimal($amount),
         'currency_code' => 'BDT',
         'applies_to' => CouponScope::WholesaleOrder,
         'per_account_limit' => 1,
@@ -237,7 +236,7 @@ describe('tax', function () {
         TaxRate::factory()->create();
         TaxRule::factory()->create();
         wholesaleChargesDelivery('100.00');
-        wholesaleChargesApplyCoupon(300000);
+        wholesaleChargesApplyCoupon('3000.00');
 
         // Goods 30,000 − 3,000 discount = 27,000 at 15% is 4,050; delivery 100 at 15% is 15.
         $this->get(route('wholesale.checkout.show'))
@@ -292,7 +291,7 @@ describe('tax', function () {
         TaxRule::factory()->forCategory($this->kitchen->slug)->usingCode('vat-reduced')->create();
 
         // 1,000.01 taka off 20,000 of kettles and 10,000 of shirts: 666.68 and 333.33.
-        wholesaleChargesApplyCoupon(100001);
+        wholesaleChargesApplyCoupon('1000.01');
 
         $quote = wholesaleChargesQuote();
 
