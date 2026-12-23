@@ -1480,6 +1480,29 @@ html:not(.dark) {
 }
 
 /*
+ * Field focus, everywhere a person types or picks: the border in Banij's own
+ * colour and a soft, light halo, not the kit's thick ring at half strength
+ * (Project Owner, 2026-12-23: "this border makes some issues"). Still
+ * plainly visible for the keyboard (§33.9); a field in error keeps its red.
+ */
+:is(
+        [data-slot='input'],
+        [data-slot='textarea'],
+        [data-slot='select-trigger'],
+        [data-slot='native-select'],
+        input.focus-visible\:ring-\[3px\],
+        textarea.focus-visible\:ring-\[3px\],
+        select.focus-visible\:ring-\[3px\],
+        [role='combobox'].focus-visible\:ring-\[3px\]
+    ):focus-visible:not([aria-invalid='true']),
+.focus-within\:ring-\[3px\]:focus-within:not([aria-invalid='true']) {
+    border-color: var(--brand);
+    box-shadow:
+        var(--shadow-xs),
+        0 0 0 3px color-mix(in srgb, var(--brand) 12%, transparent);
+}
+
+/*
  * A plain `<select>` a screen still styles by hand (forty-odd of them, in
  * filters and settings forms) stands beside the shared `NativeSelect` with
  * its corner, its soft shadow and, in dark mode, its raised ground rather

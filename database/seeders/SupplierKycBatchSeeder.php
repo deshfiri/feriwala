@@ -8,6 +8,7 @@ use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
 use App\Domain\Kyc\Batch\AssignKycBatch;
 use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -17,9 +18,9 @@ use Illuminate\Database\Seeder;
  *
  *   Supplier KYC (batch, Suppliers)
  *   ├─ Identity Verification (any one, required)
- *   │   ├─ National ID          → front, back
- *   │   ├─ Passport             → bio page
- *   │   └─ Driving Licence      → front, back
+ *   │   ├─ National ID          → front, back, number, date of birth
+ *   │   ├─ Passport             → bio page, number, date of birth, issue and expiry dates
+ *   │   └─ Driving Licence      → front, back, number, date of birth, issue and expiry dates
  *   └─ Business Verification (optional until a document is made required)
  *       ├─ Trade Licence        → number, licence copy     (optional)
  *       ├─ TIN                  → number, certificate      (optional)
@@ -111,38 +112,12 @@ class SupplierKycBatchSeeder extends Seeder
                 'selector_label_bn' => 'পরিচয়ের নথি বাছাই করুন',
                 'rule' => 'any',
                 'required' => true,
-                'requirements' => [
-                    [
-                        'name' => 'National ID',
-                        'name_bn' => 'জাতীয় পরিচয়পত্র',
-                        'instructions' => 'Both sides, in colour, with all four corners visible.',
-                        'instructions_bn' => 'দুই পাশ, রঙিন, চার কোণ দেখা যায় এমন।',
-                        'required' => true,
-                        'slots' => [
-                            $this->image('Front image', 'সামনের ছবি'),
-                            $this->image('Back image', 'পেছনের ছবি'),
-                        ],
-                    ],
-                    [
-                        'name' => 'Passport',
-                        'name_bn' => 'পাসপোর্ট',
-                        'instructions' => 'The page with the photo and personal details.',
-                        'instructions_bn' => 'ছবি ও ব্যক্তিগত তথ্যসহ পাতা।',
-                        'required' => true,
-                        'slots' => [$this->file('Bio page image/PDF', 'বায়ো পাতার ছবি/পিডিএফ', true)],
-                    ],
-                    [
-                        'name' => 'Driving Licence',
-                        'name_bn' => 'ড্রাইভিং লাইসেন্স',
-                        'instructions' => 'Both sides of a licence that has not expired.',
-                        'instructions_bn' => 'মেয়াদ আছে এমন লাইসেন্সের দুই পাশ।',
-                        'required' => true,
-                        'slots' => [
-                            $this->image('Front image', 'সামনের ছবি'),
-                            $this->image('Back image', 'পেছনের ছবি'),
-                        ],
-                    ],
-                ],
+                // The same three documents as Partners (Project Owner, 2026-12-23).
+                'requirements' => array_map(fn (array $option) => [...$option, ...match ($option['name']) {
+                    IdentityDocuments::NATIONAL_ID => ['instructions' => 'Both sides, in colour, with all four corners visible.', 'instructions_bn' => 'দুই পাশ, রঙিন, চার কোণ দেখা যায় এমন।'],
+                    IdentityDocuments::PASSPORT => ['instructions' => 'The page with the photo and personal details.', 'instructions_bn' => 'ছবি ও ব্যক্তিগত তথ্যসহ পাতা।'],
+                    default => ['instructions' => 'Both sides of a licence that has not expired.', 'instructions_bn' => 'মেয়াদ আছে এমন লাইসেন্সের দুই পাশ।'],
+                }], IdentityDocuments::options()),
             ],
             [
                 'name' => 'Business Verification',
@@ -152,9 +127,10 @@ class SupplierKycBatchSeeder extends Seeder
                 'rule' => 'all',
                 'required' => true,
                 'requirements' => [
-                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি'),
-                    $this->businessDocument('TIN', 'টিআইএন', 'TIN', 'টিআইএন', 'TIN certificate', 'টিআইএন সনদ'),
-                    $this->businessDocument('BIN', 'বিআইএন', 'BIN', 'বিআইএন', 'BIN certificate', 'বিআইএন সনদ'),
+                    // A licence with its expiry date; the TIN and BIN by their numbers (Project Owner, 2026-12-23).
+                    $this->businessDocument('Trade Licence', 'ট্রেড লাইসেন্স', 'Trade licence number', 'ট্রেড লাইসেন্স নম্বর', 'Licence copy', 'লাইসেন্সের কপি', [IdentityDocuments::slots(IdentityDocuments::TRADE_LICENCE)[1]]),
+                    $this->businessDocument('TIN', 'টিআইএন', 'TIN number', 'টিআইএন নম্বর', 'TIN certificate', 'টিআইএন সনদ'),
+                    $this->businessDocument('BIN', 'বিআইএন', 'BIN number', 'বিআইএন নম্বর', 'BIN certificate', 'বিআইএন সনদ'),
                 ],
             ],
         ];
@@ -164,9 +140,10 @@ class SupplierKycBatchSeeder extends Seeder
      * A business document: its number, typed, and a copy of the paper. Optional
      * until staff make it required.
      *
+     * @param  array<int, array<string, mixed>>  $more  further details asked beside the copy
      * @return array<string, mixed>
      */
-    private function businessDocument(string $name, string $nameBn, string $valueLabel, string $valueLabelBn, string $copy, string $copyBn): array
+    private function businessDocument(string $name, string $nameBn, string $valueLabel, string $valueLabelBn, string $copy, string $copyBn, array $more = []): array
     {
         return [
             'name' => $name,
@@ -180,18 +157,8 @@ class SupplierKycBatchSeeder extends Seeder
                     'required' => true, 'sensitive' => false,
                 ],
                 $this->file($copy, $copyBn, false),
+                ...$more,
             ],
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function image(string $label, string $labelBn): array
-    {
-        return [
-            'label' => $label, 'label_bn' => $labelBn, 'evidence' => 'image',
-            'required' => true, 'mimes' => ['image/jpeg', 'image/png'], 'max_kb' => 5120,
         ];
     }
 

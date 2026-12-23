@@ -3534,6 +3534,18 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 - **What it may do is text, not boxes to tick:** each area is a card with its count and a tick against each permission. "Allowed" shows only what it has; "All" shows the rest with a dash. A search finds a permission or an area.
 - **Changed in a panel:** "Edit permissions" opens it from the right, with the same search, "Select all", "Clear all", one tick for a whole area, and a reason; nothing changes until Save. A custom role's name and description have their own small window. Who may change what is as before: a custom role by those who manage roles, a fixed role only by a Super Admin, who may still reset it to the default.
 
+## D106 — Identity documents ask for their number and dates; Submit always shown (2026-12-23)
+
+**Asked for by the Project Owner on 2026-12-23**, with a picture of the verification page: "for National ID ... front part, back part, ... ID number and their date of birth; for passport ... passport ID, date of birth, and their passport issue and expiry date; also for the driving license", "the identity verification for partner and for vendor will be same", the submit button shown from the start and pressable once everything is provided, and the page in Banij's own look ("current one I don't like").
+
+- **What each identity document asks**, for Partners and Vendors alike: National ID: front, back, NID number, date of birth. Passport: bio page, passport number, date of birth, issue date, expiry date. Driving Licence: front, back, licence number, date of birth, issue date, expiry date. Numbers are masked on screen; dates are not.
+- **A typed answer can be a date.** Staff choose _Date_ as its kind in Verification requirements; the applicant picks it from Banij's own calendar (D96) and it is kept as a date. Something that is not a real date is refused. Whether a document has expired is for staff to judge during review (owner's choice): no date is refused for being in the past or the future.
+- **Sets already in use** get the missing numbers and dates added by `kyc:identity-documents` (report first, then `--apply`, which publishes each set's next version). Nothing staff made is renamed or removed, and a set with other unpublished changes is left for staff. Applicants part-way through keep the version they started; the next round uses the new one.
+- **Submit is always shown**, under the last section. It can be pressed once everything required is in; until then one line says which sections are still to finish.
+- **Only what is required decides approval.** An optional item, an optional selfie included, never holds approval up.
+- **The page:** the history is a button beside the title; numbers and dates sit side by side; a typed answer is kept when the box is left, with a tick, and no Save button.
+- **Still to come, approved the same day:** when an optional document later becomes required, accounts already approved are asked for it and verified again. Sections sent and reviewed on their own: D110.
+
 ## D107 — A Super Admin manages the staff below them: details, password, delete (2026-12-22) — **amends the account lifecycle rule of 2026-12-06 for staff**
 
 **Instructed by the Project Owner on 2026-12-22:** "let the superadmin delete the lower staffs, also change their password, change their account name, change their email, change their mobile number. So super admin can manage them easily, also delete them. Do that with Banij consistency."
@@ -3567,6 +3579,27 @@ The Project Owner asked that Admin → Partner updates become **Notifications**,
 ### Not changed
 
 The nine steps and their order, the 22 statuses, activation only by a person (D39), the idempotent checkout, the KYC review, and the identity documents and details Banij enters on a partner's behalf.
+
+## D110 — Identity and Business verification are each sent and reviewed on their own (2026-12-23)
+
+**Asked for by the Project Owner on 2026-12-23:** "Identity verification and business verification will have a different submit button", reviewed separately (chosen over sending them one after the other), the account moving on once both are approved; "if any kind of thing is optional, that is not necessary for approve the account. Only required will be depending on the approving or not."
+
+- **Each section has its own Submit**, at its foot, for Partners and Vendors alike, on the web and in the app. It is there from the start and can be pressed once that section holds everything it asks for. A sent section is locked to the applicant and says it is with Banij's team; the other stays open.
+- **Staff review a section as soon as it is sent**, item by item as before, then _Approve section_ (once everything it owes is in and accepted; optional items never hold it up) or _Send back section_ (once something in it is rejected: only that section opens again, with the reviewer's notes, and the applicant is told).
+- **The verification as a whole** stays being filled in until every required section has been sent; then it goes for review exactly as before, so onboarding and the account's status read it as they always did. Approving the last required section approves a Partner's verification, which moves on to activation as before; a Vendor is still approved by the Approve decision. Sending a section back once everything has been sent sends the verification back as before, and in the round that follows a section already approved stays approved.
+- **The review list and the dashboard count** include a verification with one section waiting, named by the section ("Identity Verification sent") and counted from when it was sent.
+- **An app from before sections**, sending everything with one Submit, still works: every ready section is sent with it.
+
+## D111 — Expired documents are asked for again; business documents give their details (2026-12-23)
+
+**Asked for by the Project Owner on 2026-12-23**, while testing D106 and D110: "if passport or driving license is provided, if they are expired ... our system will automatically ask for again identity verification for them"; "in the KYC in the settings ... if the document is expired, we will ask for new document ... or not, and for which ... we can select that and turn off that"; "if uploading business license, we need to give the business license and the business license expiry date; if uploading TIN and BIN, we have to provide the numbers"; "it will never show NID, it will show national ID".
+
+- **An expired document is asked for again.** Every morning Banij looks at each partner's approved verification. A passport, driving licence or trade licence whose expiry date (as the partner gave it) has passed since it was approved asks the partner to verify that section again, Identity or Business: the same request staff send by hand, sent by Banij itself, with the usual time to answer, and the partner is told. One staff approved knowing it had already expired is not asked for again. Vendors: still to come.
+- **Settings → KYC settings** switches this on or off (on by default) and chooses the documents it covers (all three by default).
+- **Business documents give their details:** a trade licence its number and its expiry date (a date from Banij's calendar), the TIN and the BIN their numbers ("TIN number", "BIN number"). `kyc:identity-documents` adds them to sets in use, as it does the identity details.
+- **"National ID", never "NID"**, in every label Banij writes; an item still called "NID number" is renamed.
+- **The page:** "Draft" is not shown while a verification is being filled in; a section folds only once it is sent, not when it is merely complete; a verification nobody has sent yet moves onto the newest form when that only adds to it, keeping what was given.
+- **Fields everywhere** show focus as a Banij-colour border with a soft light halo, not the thick half-strength ring.
 
 ## D113 — Onboarding asks less, checks the domain for real, and proves every contact (2026-12-23) — **amends D39**
 
