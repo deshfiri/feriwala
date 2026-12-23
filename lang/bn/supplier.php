@@ -13,6 +13,7 @@ return [
     'nav' => [
         'dashboard' => 'ড্যাশবোর্ড',
         'application' => 'আবেদন ও কেওয়াইসি',
+        'learning' => 'লার্নিং সেন্টার',
         'listings' => 'পণ্য তালিকাভুক্তি',
         'listing_lots' => 'তালিকাভুক্তির ব্যাচ',
         'products' => 'আমার পণ্য',

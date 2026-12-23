@@ -16,6 +16,12 @@ use Illuminate\Support\Facades\DB;
  */
 class LearningAnalytics
 {
+    /**
+     * One person, partner or vendor (D112): a row holds a user or a vendor,
+     * never both, and a vendor's id is told apart by its sign.
+     */
+    protected const VIEWER = 'coalesce(user_id, -supplier_id)';
+
     public const PERIODS = ['7', '30', '90', 'all'];
 
     /**
@@ -37,10 +43,10 @@ class LearningAnalytics
             'totals' => [
                 'published' => LearningVideo::query()->visible()->count(),
                 'views' => (int) (clone $views)->count(),
-                'viewers' => (int) (clone $views)->distinct()->count('user_id'),
+                'viewers' => (int) (clone $views)->count(DB::raw('distinct '.self::VIEWER)),
                 'average_watch_seconds' => $averageWatch,
                 'completion_rate' => $this->percent($completed, $started),
-                'learners' => (int) (clone $progress)->distinct()->count('user_id'),
+                'learners' => (int) (clone $progress)->count(DB::raw('distinct '.self::VIEWER)),
             ],
             'top_videos' => $this->topVideos($since),
             'partners' => $this->partners($since),
@@ -54,7 +60,7 @@ class LearningAnalytics
     protected function topVideos(?CarbonImmutable $since): array
     {
         $views = DB::table('learning_video_views')
-            ->select('learning_video_id', DB::raw('count(*) as views'), DB::raw('count(distinct user_id) as viewers'))
+            ->select('learning_video_id', DB::raw('count(*) as views'), DB::raw('count(distinct '.self::VIEWER.') as viewers'))
             ->when($since !== null, fn (Builder $q) => $q->where('viewed_at', '>=', $since))
             ->groupBy('learning_video_id');
 

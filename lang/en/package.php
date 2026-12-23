@@ -189,7 +189,6 @@ return [
         'starts_at' => 'Applies from',
         'expires_at' => 'Ends',
         'expires_help' => 'Leave blank for a term that does not expire.',
-        'promotional' => 'Record this as promotional rather than a manual assignment',
         'submit' => 'Assign',
         'done' => 'Package assigned.',
 
@@ -197,8 +196,10 @@ return [
         'onboarding' => [
             'description' => 'Choose the package this partner will be activated on. They will not be asked to choose one.',
             'payment' => 'Payment',
-            'payment_due' => 'The partner pays for it',
-            'payment_paid' => 'The partner has already paid',
+            'payment_due' => 'Not paid',
+            'payment_due_help' => 'The partner is asked to pay before going on.',
+            'payment_paid' => 'Paid',
+            'payment_paid_help' => 'The partner skips the payment step.',
             'payment_waived' => 'Free: Banij waives the payment',
             'warning_due' => 'The partner is asked to pay the activation payment for this package. Their term starts when the account is approved.',
             'warning_waived' => 'Banij waives the activation payment: the partner pays nothing and goes straight to identity verification. Their term starts when the account is approved.',
@@ -222,7 +223,6 @@ return [
         'title' => 'Remove this package',
         'description' => 'Take :package away from this partner, so you can assign another or they choose one.',
         'warning' => 'The partner goes back to choosing a package. Any payment decision for it (waived or already paid) is cleared too. A package the partner paid for through Banij cannot be removed.',
-        'confirm_title' => 'Remove the package?',
         'submit' => 'Remove package',
         'done' => 'Package removed.',
         'not_onboarding' => 'Only the package of a partner still being set up can be removed here.',
