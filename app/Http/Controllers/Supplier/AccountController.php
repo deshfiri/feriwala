@@ -43,10 +43,14 @@ class AccountController extends Controller
                     : '')
             ),
             // Where this Supplier acts on it: their own stock screen for an
-            // availability decision, nowhere for the rest.
-            'href' => str_starts_with((string) ($notification->data['event'] ?? ''), 'decision.stock_update.')
-                ? route('supplier.stock.index')
-                : null,
+            // availability decision, the video for a new one (D112), nowhere for the rest.
+            'href' => match (true) {
+                str_starts_with((string) ($notification->data['event'] ?? ''), 'decision.stock_update.') => route('supplier.stock.index'),
+                ($notification->data['event'] ?? null) === 'learning.video_published' => is_string($notification->data['video'] ?? null)
+                    ? route('supplier.learning.show', $notification->data['video'])
+                    : route('supplier.learning.index'),
+                default => null,
+            },
             'note' => $notification->data['note'] ?? null,
             'read' => $notification->read_at !== null,
             'created_at' => $notification->created_at?->toIso8601String(),

@@ -6,6 +6,7 @@ import {
     ClipboardList,
     Coins,
     CreditCard,
+    GraduationCap,
     LayoutGrid,
     Layers,
     MapPin,
@@ -28,6 +29,7 @@ import { index as addresses } from '@/routes/supplier/addresses';
 import { index as allocations } from '@/routes/supplier/allocations';
 import { index as fulfilment } from '@/routes/supplier/fulfilment';
 import { create as kyc } from '@/routes/supplier/kyc';
+import { index as learning } from '@/routes/supplier/learning';
 import { index as listingLots } from '@/routes/supplier/listing-lots';
 import { index as listings } from '@/routes/supplier/listings';
 import { index as notifications } from '@/routes/supplier/notifications';
@@ -95,6 +97,16 @@ export default function SupplierLayout({
                     href: kyc(),
                     icon: ShieldCheck,
                 },
+                // Videos from Banij for vendors, once approved (D112).
+                ...(account?.operational
+                    ? [
+                          {
+                              title: t('supplier.nav.learning'),
+                              href: learning(),
+                              icon: GraduationCap,
+                          },
+                      ]
+                    : []),
             ],
         },
         {

@@ -6,6 +6,7 @@ use App\Domain\Learning\Actions\ChangeLearningVideoStatus;
 use App\Domain\Learning\Actions\DeleteLearningVideo;
 use App\Domain\Learning\Actions\FetchVideoMetadata;
 use App\Domain\Learning\Actions\SaveLearningVideo;
+use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Models\LearningCategory;
@@ -43,6 +44,7 @@ class LearningVideoController extends Controller
         $search = trim($request->string('search')->toString());
         $status = $request->string('status')->toString();
         $category = $request->string('category')->toString();
+        $audience = $request->string('audience')->toString();
         $sort = $request->string('sort')->toString();
         $direction = $request->string('direction')->toString() === 'asc' ? 'asc' : 'desc';
 
@@ -52,6 +54,7 @@ class LearningVideoController extends Controller
             ->withCount('progress as started_count')
             ->tap(fn (Builder $query) => Search::in($query, $search, LearningLibrary::searchFields()))
             ->when(in_array($status, LearningVideoStatus::values(), true), fn (Builder $query) => $query->where('status', $status))
+            ->when(in_array($audience, LearningAudience::values(), true), fn (Builder $query) => $query->where('audience', $audience))
             ->when($category !== '', fn (Builder $query) => $query->whereHas('category', fn (Builder $inner) => $inner->where('public_id', $category)))
             ->when(in_array($sort, ['title', 'published_at', 'views', 'priority'], true),
                 fn (Builder $query) => $query->orderBy($sort === 'views' ? 'views_count' : $sort, $direction),
@@ -75,12 +78,15 @@ class LearningVideoController extends Controller
                 'completed' => (int) $video->getAttribute('completed_count'),
                 'featured' => $video->is_featured,
                 'priority' => $video->priority,
+                'audience' => $video->audience->value,
+                'audience_label' => $video->audience->label(),
             ]);
 
         return Inertia::render('admin/learning-center/videos/index', [
             'videos' => $videos,
-            'filters' => ['search' => $search === '' ? null : $search, 'status' => $status ?: null, 'category' => $category ?: null],
+            'filters' => ['search' => $search === '' ? null : $search, 'status' => $status ?: null, 'category' => $category ?: null, 'audience' => $audience ?: null],
             'statuses' => $this->options(LearningVideoStatus::cases()),
+            'audiences' => $this->options(LearningAudience::cases()),
             'categories' => $this->categories(),
             'can' => $this->abilities($actor),
         ]);
@@ -181,6 +187,7 @@ class LearningVideoController extends Controller
                 'is_featured' => $video->is_featured,
                 'show_on_dashboard' => $video->show_on_dashboard,
                 'notify_partners' => $video->notify_partners,
+                'audience' => $video->audience->value,
                 'notified_at' => $video->notified_at?->toIso8601String(),
                 'status' => $video->status->value,
                 'views' => $video->views_count,
@@ -188,18 +195,19 @@ class LearningVideoController extends Controller
             'categories' => $this->categories(),
             'sources' => $this->options(LearningVideoSource::cases()),
             'statuses' => $this->options(LearningVideoStatus::cases()),
+            'audiences' => $this->options(LearningAudience::cases()),
             'metadata_url' => route('admin.learning-center.videos.metadata'),
             'can' => $this->abilities($actor),
         ]);
     }
 
     /**
-     * @param  list<LearningVideoStatus|LearningVideoSource>  $cases
+     * @param  list<LearningVideoStatus|LearningVideoSource|LearningAudience>  $cases
      * @return list<array{value: string, label: string}>
      */
     protected function options(array $cases): array
     {
-        return array_map(fn (LearningVideoStatus|LearningVideoSource $case) => ['value' => $case->value, 'label' => $case->label()], $cases);
+        return array_map(fn (LearningVideoStatus|LearningVideoSource|LearningAudience $case) => ['value' => $case->value, 'label' => $case->label()], $cases);
     }
 
     /**

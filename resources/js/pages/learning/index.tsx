@@ -34,6 +34,8 @@ type Props = {
     featured: LearningVideoCard | null;
     filters: LearningFilters;
     more_url: string;
+    /** This Learning Center's own address: the partner's, or the vendor panel's (D112). */
+    index_url: string;
 };
 
 const LEARNING: LearningFilters['learning'][] = [
@@ -46,8 +48,9 @@ const SORTS: LearningFilters['sort'][] = ['newest', 'oldest', 'popular'];
 
 /**
  * The Learning Center (decided 2026-12-14): every video Banij published for
- * its Partners, searched, filtered by category and by this person's own
- * progress, sorted, and loaded a page at a time.
+ * its Partners, or for its vendors in their own panel (D112), searched,
+ * filtered by category and by this person's own progress, sorted, and loaded
+ * a page at a time.
  */
 export default function LearningCenter({
     videos,
@@ -57,6 +60,7 @@ export default function LearningCenter({
     featured,
     filters,
     more_url,
+    index_url,
 }: Props) {
     const { t } = useTranslation();
     const [search, setSearch] = useState(filters.search ?? '');
@@ -82,7 +86,7 @@ export default function LearningCenter({
         const query = { ...filters, search: search || null, ...next };
 
         router.get(
-            learningIndex().url,
+            index_url,
             Object.fromEntries(
                 Object.entries(query).filter(
                     ([, value]) =>
@@ -295,7 +299,7 @@ export default function LearningCenter({
                         action={
                             filtered ? (
                                 <Button variant="outline" asChild>
-                                    <Link href={learningIndex().url}>
+                                    <Link href={index_url}>
                                         {t('learning.empty.clear')}
                                     </Link>
                                 </Button>

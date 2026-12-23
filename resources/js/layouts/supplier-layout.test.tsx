@@ -29,6 +29,7 @@ const english = {
         nav: {
             dashboard: 'Dashboard',
             application: 'Application & KYC',
+            learning: 'Learning Center',
             listings: 'Product listings',
             products: 'Approved products',
             rates: 'Rates',
@@ -60,6 +61,7 @@ const bangla = {
         nav: {
             dashboard: 'ড্যাশবোর্ড',
             application: 'আবেদন ও কেওয়াইসি',
+            learning: 'লার্নিং সেন্টার',
             listings: 'পণ্য তালিকাভুক্তি',
             products: 'অনুমোদিত পণ্য',
             rates: 'রেট',
@@ -142,6 +144,8 @@ function renderLayout(children: ReactNode = 'content') {
 
 // As the sidebar writes them: each word capitalised, joining words not.
 const OPERATIONAL_ONLY = [
+    // Videos from Banij for vendors, once approved (D112).
+    'Learning Center',
     'Product Listings',
     'Approved Products',
     'Stock & Availability',
@@ -248,6 +252,7 @@ describe('the supplier portal navigation', () => {
         for (const name of [
             'ড্যাশবোর্ড',
             'আবেদন ও কেওয়াইসি',
+            'লার্নিং সেন্টার',
             'পণ্য তালিকাভুক্তি',
             'অনুমোদিত পণ্য',
             'মজুত ও প্রাপ্যতা',
