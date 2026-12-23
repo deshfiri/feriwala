@@ -14,6 +14,7 @@ use App\Domain\Wholesale\Exceptions\CartRefused;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Models\CartItem;
 use App\Domain\Wholesale\Queries\PriceCart;
+use App\Domain\Wholesale\WholesaleMinimums;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -43,6 +44,7 @@ class SetCartLine
         protected WholesalePriceResolver $prices,
         protected StockAvailability $stock,
         protected StockEnforcement $enforcement,
+        protected WholesaleMinimums $minimums,
     ) {}
 
     /**
@@ -64,8 +66,11 @@ class SetCartLine
             throw CartRefused::variationUnavailable();
         }
 
-        if ($quantity < max(1, $product->min_order_quantity)) {
-            throw CartRefused::belowMinimum(max(1, $product->min_order_quantity));
+        // The product's own minimum, or the wholesale setting's when higher (D116).
+        $minimum = $this->minimums->current()->minimumFor($product);
+
+        if ($quantity < $minimum) {
+            throw CartRefused::belowMinimum($minimum);
         }
 
         if ($product->max_order_quantity !== null && $quantity > $product->max_order_quantity) {
@@ -79,7 +84,10 @@ class SetCartLine
         )[$sku]['quantity'] ?? 0;
 
         if ($available < $quantity && $this->enforcement->enforced()) {
-            throw CartRefused::insufficientStock($available);
+            // Some in stock, but fewer than the minimum: it cannot be ordered now.
+            throw $available > 0 && $available < $minimum
+                ? CartRefused::stockBelowMinimum($available, $minimum)
+                : CartRefused::insufficientStock($available);
         }
 
         $unit = $this->prices->unitPrice($product, $variant, $quantity);

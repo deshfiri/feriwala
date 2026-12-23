@@ -354,6 +354,18 @@ describe('placing the order (P4-9, P4-10)', function () {
             ->and($history->changed_by)->toBe($this->karim->owner_id);
     });
 
+    it('keeps the wholesale minimum order rules it was placed under (D116)', function () {
+        config()->set('wholesale.minimum_order_enabled_by_default', true);
+
+        expect(wholesaleOrderPlaced()->wholesale_minimums)->toBe([
+            'enabled' => true,
+            'per_product' => 3,
+            'order_amount' => '500.00',
+            'order_quantity' => 6,
+            'logic' => 'or',
+        ]);
+    });
+
     it('tells an Inertia visit to leave for the gateway with a full page load', function () {
         $this->withHeader('X-Inertia', 'true')
             ->post(route('wholesale.orders.store'), ['fingerprint' => wholesaleOrderFingerprint()])

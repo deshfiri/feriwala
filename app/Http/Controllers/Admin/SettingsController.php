@@ -24,7 +24,7 @@ use Inertia\Response;
  * `PermissionCatalogue::matrix()` names several modules with no screen at all
  * today -- CMS, SEO, Backups, Audit logs, generic Notifications, Access
  * (Roles & Permissions, until commit-order item 6), generic Integrations,
- * Reports, Wholesale/Partner Selling settings, Fulfillment, Courier, Commission,
+ * Reports, Partner Selling settings, Fulfillment, Courier, Commission,
  * Settlement. They are deliberately absent from this list rather than shown
  * as disabled placeholders -- no fake forms.
  */
@@ -121,6 +121,13 @@ class SettingsController extends Controller
                         'description' => __('settings.hub.items.website_pricing'),
                         'route' => 'admin.website-pricing.index',
                         'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageSettings),
+                    ],
+                    [
+                        'key' => 'wholesale_order_settings',
+                        'title' => __('nav.wholesale_order_settings'),
+                        'description' => __('settings.hub.items.wholesale_order_settings'),
+                        'route' => 'admin.wholesale-order-settings.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Wholesale, PermissionAction::View),
                     ],
                     [
                         'key' => 'storefront_policies',

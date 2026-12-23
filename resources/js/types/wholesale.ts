@@ -47,6 +47,31 @@ export type CartSummary = {
     has_problems: boolean;
     has_price_changes: boolean;
     ready_for_checkout: boolean;
+    /** The wholesale minimum order rules, each met or not (D116); null for an empty cart. */
+    requirements?: WholesaleRequirements | null;
+};
+
+/** Where a cart stands against the wholesale minimum order rules (D116). A rule switched off is null. */
+export type WholesaleRequirements = {
+    enabled: boolean;
+    met: boolean;
+    logic: 'or' | 'and';
+    per_product: { minimum: number; met: boolean; lines_short: number } | null;
+    order_amount: {
+        required: Money;
+        current: Money;
+        met: boolean;
+        /** Worked out by the server, 0 to 100. */
+        percent: number;
+    } | null;
+    order_quantity: {
+        required: number;
+        current: number;
+        met: boolean;
+        percent: number;
+    } | null;
+    /** What is missing, in words; one "met" sentence when nothing is. */
+    messages: string[];
 };
 
 /** One line on the checkout summary, priced by the server on this request. */
