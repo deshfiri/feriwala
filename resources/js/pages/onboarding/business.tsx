@@ -1,4 +1,5 @@
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import AreaPicker, {
@@ -7,7 +8,7 @@ import AreaPicker, {
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
-import Notice from '@/components/notice';
+import Notice, { noticeTones } from '@/components/notice';
 import CodeEntry from '@/components/onboarding/code-entry';
 import MobileField, {
     type DiallingCode,
@@ -24,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { readPhone } from '@/lib/phone';
 import { areas, districts } from '@/routes/locations';
 
@@ -578,8 +580,9 @@ const statusTone: Record<DomainStatus, StatusTone> = {
 };
 
 /**
- * The preferred domain and its check (D113): asked of the domain's registry,
- * with other names that are free when it is not.
+ * The preferred domain and its check (D113): asked of the domain's registry.
+ * A free name is selected with one press; a taken one says in a line how to
+ * change it (D119), with no other names suggested.
  */
 function DomainCheck({
     name,
@@ -597,6 +600,10 @@ function DomainCheck({
     const { t } = useTranslation();
     const [checking, setChecking] = useState(false);
     const [result, setResult] = useState<DomainCheckResult | null>(null);
+    // A free name is taken up with Select; changing the name lets it go.
+    const [selected, setSelected] = useState(false);
+    const taken =
+        result?.status === 'registered' || result?.status === 'taken_on_banij';
 
     const check = async () => {
         if (name.trim() === '') {
@@ -604,6 +611,7 @@ function DomainCheck({
         }
 
         setChecking(true);
+        setSelected(false);
 
         try {
             const response = await fetch(
@@ -631,6 +639,7 @@ function DomainCheck({
 
     const change = (nextName: string, nextExtension: string) => {
         setResult(null);
+        setSelected(false);
         onChange(nextName, nextExtension);
     };
 
@@ -701,54 +710,84 @@ function DomainCheck({
             </div>
 
             {/* Taken: no names are suggested (Project Owner,
-                2026-12-23); the partner changes their own and checks
-                again. */}
-            {result &&
-                (result.status === 'registered' ||
-                    result.status === 'taken_on_banij') && (
-                    <Notice
-                        tone="warning"
-                        role="status"
-                        title={t(
-                            'onboarding.business.domain_unavailable_title',
-                        )}
-                        data-test="domain-unavailable"
-                    >
-                        <p>
+                2026-12-23), only one thin line on what to change. */}
+            {result && taken && (
+                <div
+                    role="status"
+                    data-test="domain-unavailable"
+                    className={cn(
+                        'flex items-start gap-2 rounded-lg border px-3 py-2 text-sm',
+                        noticeTones.warning.surface,
+                    )}
+                >
+                    <TriangleAlert
+                        aria-hidden="true"
+                        className="text-warning mt-0.5 size-4 shrink-0"
+                    />
+                    <p className="min-w-0">
+                        <span className="font-semibold">
+                            {t('onboarding.business.domain_unavailable_title')}
+                        </span>{' '}
+                        <span className="text-muted-foreground">
                             {t('onboarding.business.domain_unavailable_body')}
-                        </p>
-                    </Notice>
-                )}
+                        </span>
+                    </p>
+                </div>
+            )}
 
-            {result &&
-                result.status !== 'registered' &&
-                result.status !== 'taken_on_banij' && (
-                    <div
-                        className="space-y-3 rounded-lg border p-4"
-                        role="status"
-                    >
-                        <div className="flex flex-wrap items-center gap-3">
-                            <span className="font-medium break-all">
-                                {result.domain ?? name}
-                            </span>
-                            <StatusPill
-                                tone={statusTone[result.status]}
-                                label={
-                                    result.reason ??
-                                    t(
-                                        `onboarding.business.domain_status.${result.status}`,
-                                    )
-                                }
-                            />
-                        </div>
-                        {(result.status === 'available' ||
-                            result.status === 'unknown') && (
-                            <p className="text-muted-foreground text-sm">
-                                {result.disclaimer}
-                            </p>
-                        )}
+            {result && !taken && (
+                <div
+                    className={cn(
+                        'space-y-2 rounded-lg border px-3 py-2',
+                        selected && noticeTones.success.surface,
+                    )}
+                    role="status"
+                >
+                    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+                        <span className="min-w-0 font-medium break-all">
+                            {result.domain ?? name}
+                        </span>
+                        <StatusPill
+                            tone={statusTone[result.status]}
+                            label={
+                                result.reason ??
+                                t(
+                                    `onboarding.business.domain_status.${result.status}`,
+                                )
+                            }
+                        />
+                        {result.status === 'available' &&
+                            (selected ? (
+                                <span
+                                    className="text-success ms-auto inline-flex items-center gap-1.5 text-sm font-medium"
+                                    data-test="domain-selected"
+                                >
+                                    <Check
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                    {t('onboarding.business.domain_selected')}
+                                </span>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="ms-auto"
+                                    onClick={() => setSelected(true)}
+                                    data-test="domain-select"
+                                >
+                                    {t('onboarding.business.domain_select')}
+                                </Button>
+                            ))}
                     </div>
-                )}
+                    {(result.status === 'available' ||
+                        result.status === 'unknown') && (
+                        <p className="text-muted-foreground text-sm">
+                            {result.disclaimer}
+                        </p>
+                    )}
+                </div>
+            )}
         </div>
     );
 }
