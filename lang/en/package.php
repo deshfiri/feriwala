@@ -196,8 +196,10 @@ return [
         'onboarding' => [
             'description' => 'Choose the package this partner will be activated on. They will not be asked to choose one.',
             'payment' => 'Payment',
-            'payment_due' => 'The partner pays for it',
-            'payment_paid' => 'The partner has already paid',
+            'payment_due' => 'Not paid',
+            'payment_due_help' => 'The partner is asked to pay before going on.',
+            'payment_paid' => 'Paid',
+            'payment_paid_help' => 'The partner skips the payment step.',
             'payment_waived' => 'Free: Banij waives the payment',
             'warning_due' => 'The partner is asked to pay the activation payment for this package. Their term starts when the account is approved.',
             'warning_waived' => 'Banij waives the activation payment: the partner pays nothing and goes straight to identity verification. Their term starts when the account is approved.',
