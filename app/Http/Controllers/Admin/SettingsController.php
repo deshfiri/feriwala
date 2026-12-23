@@ -123,18 +123,18 @@ class SettingsController extends Controller
                         'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageSettings),
                     ],
                     [
-                        'key' => 'wholesale_order_settings',
-                        'title' => __('nav.wholesale_order_settings'),
-                        'description' => __('settings.hub.items.wholesale_order_settings'),
-                        'route' => 'admin.wholesale-order-settings.index',
-                        'permission' => PermissionCatalogue::name(PermissionModule::Wholesale, PermissionAction::View),
-                    ],
-                    [
                         'key' => 'storefront_policies',
                         'title' => __('nav.storefront_policies'),
                         'description' => __('settings.hub.items.storefront_policies'),
                         'route' => 'admin.storefront-policies.index',
                         'permission' => PermissionCatalogue::name(PermissionModule::Website, PermissionAction::ManageSettings),
+                    ],
+                    [
+                        'key' => 'wholesale_order_settings',
+                        'title' => __('nav.wholesale_order_settings'),
+                        'description' => __('settings.hub.items.wholesale_order_settings'),
+                        'route' => 'admin.wholesale-order-settings.index',
+                        'permission' => PermissionCatalogue::name(PermissionModule::Wholesale, PermissionAction::View),
                     ],
                     [
                         'key' => 'referral_settings',
