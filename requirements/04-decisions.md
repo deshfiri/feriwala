@@ -3617,7 +3617,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 - **Personal details** asks the legal name, country of residence and nationality. The email and mobile are shown with whether each is verified. The mobile is changed in a dialog: a code goes to the new number, and the account takes it, verified, only when the code comes back. Until then the old number stays.
 - **Date of birth and residential address** are no longer asked there. KYC asks for them. An application that already has them keeps them, and the review screens show them only where given. The mobile app may still send them, and they are saved.
-- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered. Nothing is reserved or bought until the application is approved (D9).
+- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered (withdrawn by D119: no names are suggested). Nothing is reserved or bought until the application is approved (D9).
 - **A business mobile or email of its own is proved first:** the mobile by a code, the email by a link that works for an hour without signing in. Business setup does not save, or count as done, with one that is not proved. The owner's own mobile and email need nothing more.
 - **One width for every setup page** (Banij's form width), and the registration card matches it.
 - **Every pop-up behaves the same** (owner, the same day: "make sure all the Banij pop-up UI is same"): a long button label wraps inside its button, the buttons share the row as in every "Are you sure?", and the title never runs under the close cross. Set once for every dialog, after the KYC "Change your choice?" dialog pushed its text and buttons past its edge.
@@ -3639,3 +3639,10 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 - **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
 - **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
+
+## D119 — No domain names are suggested; a taken name says how to change it (2026-12-23) — **amends D113**
+
+**Instructed by the Project Owner on 2026-12-23:** "remove all automatically generated domain name suggestions and alternative domain recommendations", and encourage the partner to add a prefix or suffix or choose another extension.
+
+- **The domain check answers for the name asked about only.** No other names or extensions are looked up or offered. The answer keeps its `suggestions` field, always empty, so older mobile app versions keep working.
+- **A taken name** (registered by someone, or asked for or held on Banij) shows **Domain unavailable**: "Your preferred domain is already taken. Try adding a prefix or suffix to your domain name, or choose a different domain extension." The partner edits the name or extension and checks again.
