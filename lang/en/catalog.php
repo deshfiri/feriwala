@@ -416,6 +416,7 @@ return [
         'all_stock' => 'Any stock',
         'in_stock' => 'In stock',
         'out_of_stock' => 'Out of stock',
+        'below_minimum_stock' => 'Only :count left, minimum :min',
         'price_min' => 'Lowest price (৳)',
         'price_max' => 'Highest price (৳)',
         'available_to_order' => ':count available to order',

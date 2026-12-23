@@ -6,6 +6,7 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Catalog\Models\ProductVariant;
 use App\Domain\Catalog\ProductDescription;
+use App\Domain\Wholesale\WholesaleMinimums;
 use App\Http\Resources\Mobile\MoneyResource;
 use App\Support\Money\Money;
 use Illuminate\Http\Request;
@@ -40,6 +41,8 @@ class CatalogProductDetailResource extends JsonResource
         $context = $this->context;
         $wholesale = $context['wholesale'];
         $hasVariants = $product->variants->isNotEmpty();
+        // The fewest that may be ordered, and so the stock that must be there (D116).
+        $minimum = app(WholesaleMinimums::class)->current()->minimumFor($product);
 
         return [
             /** The identifier used in the catalogue URLs. */
@@ -72,7 +75,8 @@ class CatalogProductDetailResource extends JsonResource
                         ->implode(' / '),
                     'sku' => $variant->sku,
                     'wholesale_price' => $wholesale ? new MoneyResource($variant->effectiveWholesalePrice()) : null,
-                    'in_stock' => $wholesale ? ($context['available'][$variant->sku] ?? 0) > 0 : null,
+                    /** At least the minimum in stock: fewer cannot be ordered. */
+                    'in_stock' => $wholesale ? ($context['available'][$variant->sku] ?? 0) >= $minimum : null,
                     'available' => $wholesale ? ($context['available'][$variant->sku] ?? 0) : null,
                     'quantity_pricing' => $wholesale ? $this->bands($context['variant_tiers'][$variant->sku] ?? []) : [],
                 ])
@@ -81,10 +85,12 @@ class CatalogProductDetailResource extends JsonResource
             /** Wholesale terms, or `null` when this account may not buy the product wholesale. */
             'wholesale' => $wholesale ? [
                 'price' => new MoneyResource($product->wholesale_price),
-                'min_order_quantity' => $product->min_order_quantity,
+                /** The fewest pieces that may be ordered: the product's own minimum or the wholesale setting's, whichever is higher. */
+                'min_order_quantity' => $minimum,
                 'max_order_quantity' => $product->max_order_quantity,
                 'quantity_pricing' => $this->bands($context['tiers']),
-                'in_stock' => collect($context['available'])->contains(fn (int $units) => $units > 0),
+                /** At least the minimum in stock for the product or one of its variations: fewer cannot be ordered. */
+                'in_stock' => collect($context['available'])->contains(fn (int $units) => $units >= $minimum),
                 /** Units this account can order now; `null` when the product has variations (read each variation). */
                 'available' => $hasVariants ? null : ($context['available'][$product->sku] ?? 0),
             ] : null,

@@ -20,6 +20,8 @@ readonly class CartQuote
     public function __construct(
         public array $lines,
         public Money $subtotal,
+        /** Where the cart stands against the wholesale minimum rules (D116); null for an empty cart. */
+        public ?WholesaleRequirementsCheck $requirements = null,
     ) {}
 
     public static function empty(): self
@@ -59,6 +61,7 @@ readonly class CartQuote
      */
     public function isReadyForCheckout(): bool
     {
-        return ! $this->isEmpty() && ! $this->hasProblems() && ! $this->hasPriceChanges();
+        return ! $this->isEmpty() && ! $this->hasProblems() && ! $this->hasPriceChanges()
+            && ($this->requirements === null || $this->requirements->met());
     }
 }

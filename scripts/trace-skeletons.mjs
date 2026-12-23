@@ -16,6 +16,11 @@
  *
  *   ONLY=/dashboard,/admin/dashboard node scripts/trace-skeletons.mjs …
  *
+ * The onboarding steps are only shown to an account still being set up, each
+ * at its own stage: trace them after the whole partner panel, with ONLY and the
+ * cookie of an account at that stage, so they are not traced as an active
+ * account sees them.
+ *
  * A cookie file holds `name=value` of a signed-in session. Nothing on a screen
  * is written down but class names and sizes, so the files hold nobody's data.
  */
@@ -266,9 +271,12 @@ async function walk(panel, cookie, [width, height], known = []) {
             (route) =>
                 owns(route) &&
                 !route.includes(':') &&
-                !/export|download|login|logout|register|password|\.|two-factor|verify|checkout/.test(
-                    route,
-                ),
+                // A route named in ONLY is wanted even where a walk of
+                // everything passes it by: the payment page, the mobile check.
+                (ONLY.includes(route) ||
+                    !/export|download|login|logout|register|password|\.|two-factor|verify|checkout/.test(
+                        route,
+                    )),
         ),
     ];
     const addresses = {};

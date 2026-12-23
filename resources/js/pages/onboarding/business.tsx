@@ -1,4 +1,5 @@
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
+import { Check, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import OnboardingApplicationController from '@/actions/App/Http/Controllers/Erp/OnboardingApplicationController';
 import AreaPicker, {
@@ -8,7 +9,7 @@ import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
 import CorrectionLine from '@/components/forms/correction-line';
-import Notice from '@/components/notice';
+import Notice, { noticeTones } from '@/components/notice';
 import CorrectionNotice, {
     askedFor,
     type CorrectionField,
@@ -29,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { readPhone } from '@/lib/phone';
 import { areas, districts } from '@/routes/locations';
 
@@ -599,12 +601,6 @@ type DomainCheckResult = {
     status: DomainStatus;
     reason: string | null;
     disclaimer: string;
-    suggestions: {
-        name: string;
-        extension: string;
-        domain: string;
-        status: DomainStatus;
-    }[];
 };
 
 const statusTone: Record<DomainStatus, StatusTone> = {
@@ -616,8 +612,9 @@ const statusTone: Record<DomainStatus, StatusTone> = {
 };
 
 /**
- * The preferred domain and its check (D113): asked of the domain's registry,
- * with other names that are free when it is not.
+ * The preferred domain and its check (D113): asked of the domain's registry.
+ * A free name is selected with one press; a taken one says in a line how to
+ * change it (D119), with no other names suggested.
  */
 function DomainCheck({
     name,
@@ -635,20 +632,25 @@ function DomainCheck({
     const { t } = useTranslation();
     const [checking, setChecking] = useState(false);
     const [result, setResult] = useState<DomainCheckResult | null>(null);
+    // A free name is taken up with Select; changing the name lets it go.
+    const [selected, setSelected] = useState(false);
+    const taken =
+        result?.status === 'registered' || result?.status === 'taken_on_banij';
 
-    const check = async (checkName = name, checkExtension = extension) => {
-        if (checkName.trim() === '') {
+    const check = async () => {
+        if (name.trim() === '') {
             return;
         }
 
         setChecking(true);
+        setSelected(false);
 
         try {
             const response = await fetch(
                 OnboardingApplicationController.checkDomain.url({
                     query: {
-                        name: checkName.trim().toLowerCase(),
-                        extension: checkExtension,
+                        name: name.trim().toLowerCase(),
+                        extension,
                     },
                 }),
                 {
@@ -669,6 +671,7 @@ function DomainCheck({
 
     const change = (nextName: string, nextExtension: string) => {
         setResult(null);
+        setSelected(false);
         onChange(nextName, nextExtension);
     };
 
@@ -738,10 +741,42 @@ function DomainCheck({
                 </Button>
             </div>
 
-            {result && (
-                <div className="space-y-3 rounded-lg border p-4" role="status">
-                    <div className="flex flex-wrap items-center gap-3">
-                        <span className="font-medium break-all">
+            {/* Taken: no names are suggested (Project Owner,
+                2026-12-23), only one thin line on what to change. */}
+            {result && taken && (
+                <div
+                    role="status"
+                    data-test="domain-unavailable"
+                    className={cn(
+                        'flex items-start gap-2 rounded-lg border px-3 py-2 text-sm',
+                        noticeTones.warning.surface,
+                    )}
+                >
+                    <TriangleAlert
+                        aria-hidden="true"
+                        className="text-warning mt-0.5 size-4 shrink-0"
+                    />
+                    <p className="min-w-0">
+                        <span className="font-semibold">
+                            {t('onboarding.business.domain_unavailable_title')}
+                        </span>{' '}
+                        <span className="text-muted-foreground">
+                            {t('onboarding.business.domain_unavailable_body')}
+                        </span>
+                    </p>
+                </div>
+            )}
+
+            {result && !taken && (
+                <div
+                    className={cn(
+                        'space-y-2 rounded-lg border px-3 py-2',
+                        selected && noticeTones.success.surface,
+                    )}
+                    role="status"
+                >
+                    <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2">
+                        <span className="min-w-0 font-medium break-all">
                             {result.domain ?? name}
                         </span>
                         <StatusPill
@@ -753,6 +788,29 @@ function DomainCheck({
                                 )
                             }
                         />
+                        {result.status === 'available' &&
+                            (selected ? (
+                                <span
+                                    className="text-success ms-auto inline-flex items-center gap-1.5 text-sm font-medium"
+                                    data-test="domain-selected"
+                                >
+                                    <Check
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                    {t('onboarding.business.domain_selected')}
+                                </span>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    className="ms-auto"
+                                    onClick={() => setSelected(true)}
+                                    data-test="domain-select"
+                                >
+                                    {t('onboarding.business.domain_select')}
+                                </Button>
+                            ))}
                     </div>
                     {(result.status === 'available' ||
                         result.status === 'unknown') && (
@@ -760,48 +818,6 @@ function DomainCheck({
                             {result.disclaimer}
                         </p>
                     )}
-
-                    {result.status !== 'available' &&
-                        result.suggestions.length > 0 && (
-                            <div className="space-y-2 border-t pt-3">
-                                <p className="text-sm font-medium">
-                                    {t(
-                                        'onboarding.business.domain_alternatives',
-                                    )}
-                                </p>
-                                <ul className="divide-y">
-                                    {result.suggestions.map((suggestion) => (
-                                        <li
-                                            key={suggestion.domain}
-                                            className="flex items-center justify-between gap-3 py-2"
-                                        >
-                                            <span className="text-sm break-all">
-                                                {suggestion.domain}
-                                            </span>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => {
-                                                    onChange(
-                                                        suggestion.name,
-                                                        suggestion.extension,
-                                                    );
-                                                    void check(
-                                                        suggestion.name,
-                                                        suggestion.extension,
-                                                    );
-                                                }}
-                                            >
-                                                {t(
-                                                    'onboarding.business.domain_use',
-                                                )}
-                                            </Button>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )}
                 </div>
             )}
         </div>

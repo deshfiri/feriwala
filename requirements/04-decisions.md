@@ -3617,7 +3617,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 - **Personal details** asks the legal name, country of residence and nationality. The email and mobile are shown with whether each is verified. The mobile is changed in a dialog: a code goes to the new number, and the account takes it, verified, only when the code comes back. Until then the old number stays.
 - **Date of birth and residential address** are no longer asked there. KYC asks for them. An application that already has them keeps them, and the review screens show them only where given. The mobile app may still send them, and they are saved.
-- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered. Nothing is reserved or bought until the application is approved (D9).
+- **The preferred domain is checked with its registry** (RDAP, from IANA's list), replacing D39's "no live check". The answer is **Available**, **Taken** (registered by someone, or asked for or held on Banij) or **Could not be confirmed** (the registry did not answer, or the ending has no RDAP service, such as `.bd`; then staff check during review, as before). When a name is taken, free names are offered (withdrawn by D119: no names are suggested). Nothing is reserved or bought until the application is approved (D9).
 - **A business mobile or email of its own is proved first:** the mobile by a code, the email by a link that works for an hour without signing in. Business setup does not save, or count as done, with one that is not proved. The owner's own mobile and email need nothing more.
 - **One width for every setup page** (Banij's form width), and the registration card matches it.
 - **Every pop-up behaves the same** (owner, the same day: "make sure all the Banij pop-up UI is same"): a long button label wraps inside its button, the buttons share the row as in every "Are you sure?", and the title never runs under the close cross. Set once for every dialog, after the KYC "Change your choice?" dialog pushed its text and buttons past its edge.
@@ -3640,6 +3640,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Delete** is offered, and allowed, only for a draft, scheduled, unpublished or archived video. A published one is refused, by the page and the server: "A published video cannot be deleted. Unpublish it first."
 - **The video list's rows keep one line:** Edit is a button; Publish or Unpublish, Archive and Delete are in the row's menu beside it. A long title wraps inside its column instead of pushing the others off the screen.
 
+## D116 — Wholesale minimum order rules, set in Admin → Settings (2026-12-23)
+
+**Instructed by the Project Owner on 2026-12-23** (_Wholesale Minimum Order System_).
+
+- **The rules.** Every product (each variation on its own) at least its minimum pieces, **and** the order at least the minimum amount **or** the minimum pieces (or **and**, as the admin chooses). Out of the box: 3 pieces per product, and ৳500 or 6 pieces. A product's own minimum still applies where it is higher.
+- **Admin → Settings → Wholesale order settings.** One switch for all the rules, a switch and a value for each, and the OR/AND choice. Values read as text until Edit; Save changes (no reset button, owner 2026-12-23). Seen with `wholesale.view`, changed with `wholesale.edit`. Quantities are whole pieces of at least one; the amount is above zero.
+- **What counts.** The products' subtotal after any product price; never delivery, payment or COD fees, tax or another charge. Pieces are all products together. The same product or variation on two lines counts as one. With the rules off, a product is ordered at its own minimum (at least one).
+- **Where it holds.** One checker (`WholesaleOrderRequirements`) for the cart, checkout, placing an order, changing one (partner and staff) and the app's cart. The server always works it out again; the browser only shows it. The cart shows each rule met or not, with what is missing, and opens checkout only when all are met. A product with fewer in stock than its minimum cannot be ordered, and says so.
+- **Orders keep their rules.** An order keeps the rules it was placed under (`orders.wholesale_minimums`), and changing it later is held to those, never to today's settings. An order placed before this has none and keeps only each product's own minimum. Settings apply at once to every cart and new order.
+- **Not built:** Banij has no admin screen that creates a wholesale order, so there is none to hold to these rules; staff changing an order are.
+
 ## D117 — Sending an application back names exactly what to fix; Banij can correct it and approve (2026-12-23) — **amends D39 step 8 and D109**
 
 **Instructed by the Project Owner on 2026-12-23:** "if there is some misinformation, we can edit the information and approve that. Also we can send it back to the partner for correction the information for a single specific information … from the partner panel, make it 100% easy … from the account overview we can see all the information about their account … never make duplicate the data."
@@ -3660,6 +3671,14 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A partner types the code on the checkout**, in its own row of _Your order_ just above the total. The order is worked out again with the discount on its own line; an accepted code shows as a ticket with what it saves and _Remove_; a refused one says why beside the box. Nothing is spent until they pay, as before (§9).
 - **Wholesale orders still take no Banij coupon** (D44). A partner's coupons for their own website are unchanged.
 - **A fixed coupon is flat Taka.** The one amount D24 had left in poisha gets its own Taka column; existing fixed coupons were carried over once in the migration, and nothing divides by 100 any more.
+
+## D119 — No domain names are suggested; a taken name says how to change it (2026-12-23) — **amends D113**
+
+**Instructed by the Project Owner on 2026-12-23:** "remove all automatically generated domain name suggestions and alternative domain recommendations", and encourage the partner to add a prefix or suffix or choose another extension.
+
+- **The domain check answers for the name asked about only.** No other names or extensions are looked up or offered. The answer keeps its `suggestions` field, always empty, so older mobile app versions keep working.
+- **A taken name** (registered by someone, or asked for or held on Banij) shows **Domain unavailable** on one thin line: "Try a prefix, a suffix or another extension." (shortened by the Project Owner on 2026-12-24, from "Your preferred domain is already taken. Try adding a prefix or suffix to your domain name, or choose a different domain extension."). The partner edits the name or extension and checks again.
+- **A free name has a Select button** (Project Owner, 2026-12-24); pressed, it reads **Selected**. Changing the name or extension, or checking again, lets it go. Selecting changes nothing that is saved, and saving does not require it.
 
 ## D120 — Banij can edit every detail of an application and send back any single thing, each with a ready-made reason (2026-12-24) — **amends D117 and D113**
 

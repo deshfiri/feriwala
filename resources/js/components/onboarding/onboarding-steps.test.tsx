@@ -39,9 +39,12 @@ describe('the progress bar at the top of an onboarding page', () => {
         shared.onboarding = { steps };
         const { container, getByText } = render(<OnboardingSteps />);
 
+        // Kept in place, not turned to bars, while the next step loads.
         expect(
-            container.querySelector('[data-test="onboarding-steps"]'),
-        ).not.toBeNull();
+            container
+                .querySelector('[data-test="onboarding-steps"]')
+                ?.getAttribute('data-stays'),
+        ).toBe('onboarding-steps');
         expect(
             getByText('onboarding.stepper.position {"current":2,"total":3}'),
         ).toBeTruthy();

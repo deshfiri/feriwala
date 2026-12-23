@@ -266,9 +266,12 @@ class ApplicationController extends MobileController
      * Check a preferred domain
      *
      * What Banij can say about it: `invalid`, `taken_on_banij` (another partner
-     * already asked for or uses it), or `unverified` — not checked with any
-     * registrar, availability not guaranteed. Never "available". Alternatives
-     * are suggested either way; `disclaimer` must be shown with the result.
+     * already asked for or uses it), `registered` (its registry says it is
+     * someone's), `available`, or `unknown` (the registry did not say; staff
+     * confirm it). No alternatives are suggested: `suggestions` is always an
+     * empty list, kept for older app versions. When the name is taken, tell the
+     * partner to add a prefix or suffix, or choose another extension.
+     * `disclaimer` must be shown with the result.
      */
     public function checkDomain(Request $request, PreferredDomainCheck $check): JsonResponse
     {

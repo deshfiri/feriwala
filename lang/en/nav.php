@@ -105,6 +105,7 @@ return [
     'system_health' => 'System health',
     'website_pricing' => 'Website pricing',
     'storefront_policies' => 'Storefront policies',
+    'wholesale_order_settings' => 'Wholesale order settings',
     'marketing_tracking' => 'Marketing & tracking',
     'referral_settings' => 'Partner Network settings',
     'referral_commissions' => 'Partner Network',

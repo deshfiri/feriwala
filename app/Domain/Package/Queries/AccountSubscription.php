@@ -4,6 +4,7 @@ namespace App\Domain\Package\Queries;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 
@@ -67,6 +68,35 @@ class AccountSubscription
     }
 
     /**
+     * The status as a person reads it. A package waiting for activation whose
+     * payment Banij recorded as made outside the platform, or waived (D109),
+     * is not "awaiting payment": it says which. Its status stays pending
+     * payment until the account is activated.
+     *
+     * @return array{status_label: string, status_tone: string}
+     */
+    protected function statusShown(UserPackage $subscription): array
+    {
+        $account = $subscription->status === UserPackageStatus::PendingPayment
+            ? BusinessAccount::query()->find($subscription->business_account_id)
+            : null;
+
+        if ($account !== null && $account->activationPaymentIsWaived()) {
+            return [
+                'status_label' => (string) __($subscription->source === SubscriptionSource::Purchase
+                    ? 'package.status.paid_outside'
+                    : 'package.status.payment_waived'),
+                'status_tone' => 'success',
+            ];
+        }
+
+        return [
+            'status_label' => $subscription->status->label(),
+            'status_tone' => $subscription->status->tone(),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function present(UserPackage $subscription, bool $withFeatures = false): array
@@ -81,8 +111,7 @@ class AccountSubscription
             'package' => $terms?->name,
 
             'status' => $subscription->status->value,
-            'status_label' => $subscription->status->label(),
-            'status_tone' => $subscription->status->tone(),
+            ...$this->statusShown($subscription),
             'entitles' => $subscription->status->entitles(),
 
             'source' => $subscription->source->value,

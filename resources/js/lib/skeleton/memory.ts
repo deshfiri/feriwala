@@ -18,9 +18,10 @@ const STORE = 'traces';
  * Changed when the way a trace is written changes, or when screens change so
  * much that a remembered trace would draw the wrong page until it is visited
  * again: the old ones are dropped. 2: the dashboards were laid out anew
- * (2026-12-18).
+ * (2026-12-18). 3: onboarding was laid out anew, with the progress bar on every
+ * step, and every panel traced again (2026-12-23).
  */
-const VERSION = 2;
+const VERSION = 3;
 const KEPT_AT_HAND = 80;
 
 const WIDTHS = [640, 768, 1024, 1280, 1536];

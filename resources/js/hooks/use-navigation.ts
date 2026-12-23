@@ -1335,7 +1335,8 @@ export function useNavigation(): {
                 permissions['backup.view'] ||
                 permissions['audit.view_audit_logs'] ||
                 permissions['fraud_protection.view'] ||
-                permissions['order.view']
+                permissions['order.view'] ||
+                permissions['wholesale.view']
                     ? [
                           {
                               // One plain link: every screen, Verification
