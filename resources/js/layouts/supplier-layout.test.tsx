@@ -320,7 +320,7 @@ describe('the supplier portal navigation', () => {
      * under the rail's own section names, and offers no section the vendor
      * cannot open yet.
      */
-    it("searches only the vendor's own pages, under the rail's sections", async () => {
+    it("searches only the vendor's own pages, each naming the rail's section", async () => {
         page.props.supplierAccount = account();
 
         renderLayout();
@@ -330,15 +330,15 @@ describe('the supplier portal navigation', () => {
         const results = await screen.findByRole('listbox');
 
         expect(
-            within(results)
-                .getAllByRole('group')
-                .map(
-                    (group) =>
-                        document.getElementById(
-                            group.getAttribute('aria-labelledby') as string,
-                        )?.textContent,
-                ),
-        ).toEqual(['Overview', 'Account']);
+            new Set(
+                within(results)
+                    .getAllByRole('option')
+                    .map(
+                        (option) =>
+                            option.querySelector('[data-menu]')?.textContent,
+                    ),
+            ),
+        ).toEqual(new Set(['Overview', 'Account']));
         expect(
             within(results).getByRole('option', { name: 'Application & KYC' }),
         ).toBeInTheDocument();

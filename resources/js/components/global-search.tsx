@@ -1,5 +1,10 @@
 import { router, usePage } from '@inertiajs/react';
-import { Search, SearchX, type LucideIcon } from 'lucide-react';
+import {
+    CornerDownRight,
+    Search,
+    SearchX,
+    type LucideIcon,
+} from 'lucide-react';
 import {
     useCallback,
     useEffect,
@@ -500,8 +505,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 }
 
 /**
- * The pages found, under the menu each sits in: each row the page's name with
- * its line beneath. The row the arrow keys or the pointer are on is
+ * The pages found, one row each, as the owner's reference draws them: the
+ * mark of a page reached from a menu, its name, its line beneath, and the
+ * menu it sits in at the end, in thin rows. The row the arrow keys or the
+ * pointer are on is
  * filled as the rail fills the page you are on, at once, as the rail's is.
  */
 function SearchResults({
@@ -544,74 +551,21 @@ function SearchResults({
                 </div>
             ) : (
                 <div id={listId} role="listbox" aria-label={label}>
-                    {sectionsOf(results).map((section) => {
-                        const headingId = `${listId}-${section.first}`;
-
-                        return (
-                            <div
-                                key={headingId}
-                                role="group"
-                                aria-labelledby={headingId}
-                                className="space-y-0.5"
-                            >
-                                {/*
-                                 * The menu these pages sit in, named once
-                                 * above them, as the rail names its groups.
-                                 */}
-                                <div
-                                    id={headingId}
-                                    aria-hidden="true"
-                                    className="text-muted-foreground truncate px-3 pt-3 pb-1 text-xs font-semibold"
-                                >
-                                    {titleCase(section.title)}
-                                </div>
-                                {section.hits.map(({ hit, index }) => (
-                                    <SearchRow
-                                        key={`${index}-${hit.item.title}`}
-                                        id={optionId(index)}
-                                        index={index}
-                                        hit={hit}
-                                        highlighted={index === highlighted}
-                                        onPick={() => onPick(hit)}
-                                        onReach={() => onReach(index)}
-                                    />
-                                ))}
-                            </div>
-                        );
-                    })}
+                    {results.map((hit, index) => (
+                        <SearchRow
+                            key={`${index}-${hit.item.title}`}
+                            id={optionId(index)}
+                            index={index}
+                            hit={hit}
+                            highlighted={index === highlighted}
+                            onPick={() => onPick(hit)}
+                            onReach={() => onReach(index)}
+                        />
+                    ))}
                 </div>
             )}
         </div>
     );
-}
-
-/**
- * The pages found, in runs under the menu each sits in: one heading per menu
- * rather than its name on every row (owner, 2026-12-25: the chips on every
- * row "looks messy").
- */
-function sectionsOf(results: Hit[]) {
-    const sections: {
-        title: string;
-        first: number;
-        hits: { hit: Hit; index: number }[];
-    }[] = [];
-
-    results.forEach((hit, index) => {
-        const last = sections.at(-1);
-
-        if (last && last.title === hit.module.title) {
-            last.hits.push({ hit, index });
-        } else {
-            sections.push({
-                title: hit.module.title,
-                first: index,
-                hits: [{ hit, index }],
-            });
-        }
-    });
-
-    return sections;
 }
 
 function SearchRow({
@@ -629,13 +583,15 @@ function SearchRow({
     onPick: () => void;
     onReach: () => void;
 }) {
+    const ModuleIcon = hit.module.icon;
+
     return (
         <button
             id={id}
             type="button"
             role="option"
             aria-selected={highlighted}
-            // Named by the page alone; its line is read after.
+            // Named by the page alone; its line and its menu are read after.
             aria-label={titleCase(hit.item.title)}
             aria-describedby={hit.description ? `${id}-about` : undefined}
             data-index={index}
@@ -644,11 +600,20 @@ function SearchRow({
             onClick={onPick}
             onMouseEnter={onReach}
             className={cn(
-                // The name and its line, and nothing else (owner, 2026-12-25).
-                'text-foreground flex h-12 w-full scroll-my-1.5 items-center rounded-lg px-3 text-left outline-hidden first-of-type:scroll-mt-9',
+                // A thin row, name and line close together (owner, 2026-12-25).
+                'text-foreground flex h-11 w-full scroll-my-1.5 items-center gap-2.5 rounded-lg px-3 text-left outline-hidden',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
+            <CornerDownRight
+                aria-hidden="true"
+                className={cn(
+                    'size-3.5 shrink-0',
+                    highlighted
+                        ? 'text-nav-active-foreground/80'
+                        : 'text-muted-foreground',
+                )}
+            />
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm leading-5 font-medium">
                     {titleCase(hit.item.title)}
@@ -666,6 +631,20 @@ function SearchRow({
                         {hit.description}
                     </span>
                 )}
+            </span>
+            <span
+                data-menu=""
+                className={cn(
+                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs',
+                    highlighted
+                        ? 'border-transparent bg-white text-(--nav-base)'
+                        : 'bg-muted/60 text-foreground',
+                )}
+            >
+                {ModuleIcon && (
+                    <ModuleIcon aria-hidden="true" className="size-3" />
+                )}
+                <span className="truncate">{titleCase(hit.module.title)}</span>
             </span>
         </button>
     );
