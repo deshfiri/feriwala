@@ -1,6 +1,20 @@
 import { router } from '@inertiajs/react';
-import { CornerDownLeft, Search, SearchX } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+    ArrowDown,
+    ArrowUp,
+    CornerDownLeft,
+    Search,
+    SearchX,
+} from 'lucide-react';
+import {
+    type ReactNode,
+    useEffect,
+    useLayoutEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -126,6 +140,39 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             ?.scrollIntoView({ block: 'nearest' });
     }, [highlighted]);
 
+    /*
+     * The highlight is one block that slides from row to row under the words,
+     * rather than each row fading its own fill: two rows half lit at once read
+     * as lag and flicker (owner, 2026-12-24: "mouse overing and arrow working
+     * not smooth laggy and glich"). It jumps without sliding when the list is
+     * new: opened, or narrowed by typing.
+     */
+    const [mark, setMark] = useState<{
+        top: number;
+        height: number;
+        slide: boolean;
+    } | null>(null);
+    const markedFor = useRef<string | null>(null);
+
+    useLayoutEffect(() => {
+        const row = isOpen
+            ? listRef.current?.querySelector<HTMLElement>(
+                  `[data-index="${highlighted}"]`,
+              )
+            : null;
+
+        if (!row) {
+            markedFor.current = null;
+            setMark(null);
+
+            return;
+        }
+
+        const slide = markedFor.current === query;
+        markedFor.current = query;
+        setMark({ top: row.offsetTop, height: row.offsetHeight, slide });
+    }, [highlighted, query, isOpen, results.length]);
+
     const visit = (item: NavItem) => {
         setIsOpen(false);
         setQuery('');
@@ -167,8 +214,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
              * and a faint shadow, as it was before the top bar's redesign
              * (brought back 2026-12-15: "add a border like previous"). On a
              * tablet it is as tall as the bar's other controls and wide enough
-             * for its whole placeholder; from `lg`, 38px. The shortcut's key
-             * shows from `lg`, where there is a keyboard.
+             * for its whole placeholder; from `lg`, 40px, a little taller and
+             * longer than the bar's other controls, inside the bar's same 56px
+             * (2026-12-24). The shortcut's key shows from `lg`, where there is
+             * a keyboard.
              */}
             <button
                 type="button"
@@ -179,7 +228,9 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                     // A soft fill on the brand's bar, outlined on hover (2026-12-24).
                     'sm:text-muted-foreground sm:bg-muted sm:hover:border-input sm:hover:bg-muted sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:border-transparent sm:px-3',
                     'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
-                    'md:w-64 lg:h-9.5 lg:pr-1.5 xl:w-80 2xl:w-96',
+                    // Longer as the screen allows, never into the wallet pill:
+                    // at 1280px the Partner's bar has room for 20rem only.
+                    'md:w-72 lg:h-10 lg:pr-2 xl:w-80 min-[90rem]:w-[25rem] 2xl:w-[28rem]',
                 )}
             >
                 <Search
@@ -207,7 +258,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                  */}
                 <DialogContent
                     data-sheet="top"
-                    className="top-[15%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
+                    className="top-[15%] max-w-2xl translate-y-0 gap-0 overflow-hidden p-0 shadow-2xl sm:rounded-2xl [&>button:last-child]:hidden"
                     onKeyDown={onListKeyDown}
                 >
                     <DialogTitle className="sr-only">
@@ -217,10 +268,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         {t('nav.search.description')}
                     </DialogDescription>
 
-                    <div className="border-border flex items-center gap-3 border-b px-4 max-sm:pr-2">
+                    <div className="border-border flex items-center gap-3 border-b px-5 max-sm:px-4 max-sm:pr-2">
                         <Search
                             aria-hidden="true"
-                            className="text-muted-foreground size-4 shrink-0"
+                            className="text-brand size-5 shrink-0"
                         />
                         {/*
                          * 16px on a phone, so focusing it does not zoom the
@@ -244,8 +295,15 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t('nav.search.placeholder')}
                             aria-label={t('nav.search.title')}
-                            className="placeholder:text-muted-foreground h-13 min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm"
+                            className="placeholder:text-muted-foreground h-14 min-w-0 flex-1 bg-transparent text-base outline-hidden sm:h-15"
                         />
+                        {/* The way out, as the bar's field shows its way in. */}
+                        <kbd
+                            aria-hidden="true"
+                            className="bg-muted text-muted-foreground text-2xs hidden h-6 shrink-0 items-center rounded-md border px-2 font-sans leading-none font-medium sm:inline-flex"
+                        >
+                            Esc
+                        </kbd>
                         <DialogClose asChild>
                             <Button
                                 type="button"
@@ -270,7 +328,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                      */}
                     <div
                         ref={listRef}
-                        className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain px-2 pb-2 sm:max-h-[min(26rem,60dvh)]"
+                        className="max-h-[calc(85dvh-3.5rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain px-3 pb-3 sm:max-h-[min(28rem,60dvh)]"
                     >
                         {results.length === 0 ? (
                             <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
@@ -289,7 +347,22 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                                 id={`${id}-list`}
                                 role="listbox"
                                 aria-label={t('nav.search.title')}
+                                className="relative"
                             >
+                                {mark && (
+                                    <span
+                                        aria-hidden="true"
+                                        className={cn(
+                                            'bg-brand pointer-events-none absolute inset-x-0 top-0 rounded-xl ease-out motion-reduce:transition-none',
+                                            mark.slide &&
+                                                'transition-[transform,height] duration-150',
+                                        )}
+                                        style={{
+                                            transform: `translateY(${mark.top}px)`,
+                                            height: mark.height,
+                                        }}
+                                    />
+                                )}
                                 {sections.map((section, sectionIndex) => {
                                     const headingId = `${id}-section-${sectionIndex}`;
 
@@ -309,7 +382,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                                             <div
                                                 id={headingId}
                                                 aria-hidden="true"
-                                                className="text-muted-foreground truncate px-2.5 pt-3 pb-1 text-xs font-semibold"
+                                                className="text-muted-foreground relative truncate px-3 pt-4 pb-1.5 text-xs font-semibold"
                                             >
                                                 {titleCase(section.label)}
                                             </div>
@@ -343,20 +416,56 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         )}
                     </div>
 
-                    {/* Arrow keys and Esc are for a keyboard; a phone has none. */}
-                    <p className="text-muted-foreground bg-surface-subtle border-border hidden border-t px-4 py-2.5 text-xs sm:block">
-                        {t('nav.search.hint')}
-                    </p>
+                    {/*
+                     * Arrow keys, Enter and Esc are for a keyboard; a phone
+                     * has none. Each key as a key, its word beside it, rather
+                     * than a sentence to read (2026-12-24).
+                     */}
+                    <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-5 py-3 text-xs sm:flex">
+                        <span className="flex items-center gap-1.5">
+                            <Key>
+                                <ArrowUp className="size-3" />
+                            </Key>
+                            <Key>
+                                <ArrowDown className="size-3" />
+                            </Key>
+                            {t('nav.search.keys.move')}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <Key>
+                                <CornerDownLeft className="size-3" />
+                            </Key>
+                            {t('nav.search.keys.open')}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <Key>Esc</Key>
+                            {t('nav.search.keys.close')}
+                        </span>
+                    </div>
                 </DialogContent>
             </Dialog>
         </>
     );
 }
 
+/** A key on the keyboard, as the search window's foot names it. */
+function Key({ children }: { children: ReactNode }) {
+    return (
+        <kbd
+            aria-hidden="true"
+            className="bg-card text-foreground inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-sans text-2xs leading-none font-semibold shadow-xs"
+        >
+            {children}
+        </kbd>
+    );
+}
+
 /**
  * One page in the results, as the rail writes it: its icon on a small tile,
  * its name in title case. The row the arrow keys or the pointer are on is
- * lit in the brand's soft tint, with Enter's mark at its end.
+ * filled with the brand, as the rail fills the page you are on (2026-12-24,
+ * one look for "this one" everywhere), by the block that slides beneath the
+ * rows, with Enter's mark at its end.
  */
 function SearchOption({
     id,
@@ -386,22 +495,24 @@ function SearchOption({
             className={cn(
                 // A row the arrow keys reach keeps a little room around it;
                 // the first row of a section brings its heading into view.
-                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden transition-colors first-of-type:scroll-mt-8 max-sm:h-11',
+                // Above the sliding highlight, its words turning white as the
+                // highlight arrives, at its pace.
+                'text-foreground relative flex h-11 w-full scroll-my-2 items-center gap-3 rounded-xl px-2.5 text-left text-sm outline-hidden transition-colors duration-150 ease-out first-of-type:scroll-mt-9 motion-reduce:transition-none',
                 'focus-visible:ring-ring/50 focus-visible:ring-2',
-                highlighted && 'bg-brand-subtle',
+                highlighted && 'text-brand-foreground',
             )}
         >
             {item.icon && (
                 <span
                     aria-hidden="true"
                     className={cn(
-                        'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+                        'flex size-8 shrink-0 items-center justify-center rounded-lg border transition-colors duration-150 ease-out motion-reduce:transition-none',
                         highlighted
-                            ? 'border-brand-border text-brand'
-                            : 'text-muted-foreground',
+                            ? 'text-brand-foreground border-transparent bg-white/20'
+                            : 'bg-card text-muted-foreground',
                     )}
                 >
-                    <item.icon className="size-3.5" />
+                    <item.icon className="size-4" />
                 </span>
             )}
             <span className="min-w-0 flex-1 truncate font-medium">
@@ -410,7 +521,7 @@ function SearchOption({
             {highlighted && (
                 <CornerDownLeft
                     aria-hidden="true"
-                    className="text-brand size-3.5 shrink-0"
+                    className="text-brand-foreground size-4 shrink-0"
                 />
             )}
         </button>

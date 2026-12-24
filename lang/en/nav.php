@@ -188,7 +188,11 @@ return [
         'description' => 'Search the pages you have access to and press Enter to open one.',
         'placeholder' => 'Search pages…',
         'no_results' => 'No page matches ":query".',
-        'hint' => 'Move with the arrow keys, open with Enter, close with Esc.',
+        'keys' => [
+            'move' => 'Move',
+            'open' => 'Open',
+            'close' => 'Close',
+        ],
     ],
 
     'account_menu' => [
