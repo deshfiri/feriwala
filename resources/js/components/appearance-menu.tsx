@@ -74,8 +74,6 @@ export default function AppearanceMenu({ className }: { className?: string }) {
             </HeaderHint>
 
             <DropdownMenuContent
-                // Opens at the pace of Search's panel (motion.css).
-                data-bar-menu=""
                 align="end"
                 sideOffset={8}
                 collisionPadding={8}

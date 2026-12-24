@@ -239,7 +239,9 @@ export default function DatePanel({
                         event.preventDefault();
                         trigger.current?.focus({ preventScroll: true });
                     }}
-                    className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 ease-settle fixed z-50 max-h-[calc(100dvh-1rem)] w-76 overflow-y-auto rounded-xl border shadow-lg duration-150 outline-none motion-reduce:animate-none max-sm:inset-x-2 max-sm:bottom-2 max-sm:w-auto"
+                    // Opens at every menu's pace (motion.css).
+                    data-slot="menu-panel"
+                    className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 fixed z-50 max-h-[calc(100dvh-1rem)] w-76 overflow-y-auto rounded-xl border shadow-lg outline-none motion-reduce:animate-none max-sm:inset-x-2 max-sm:bottom-2 max-sm:w-auto"
                 >
                     <DialogPrimitive.Title className="sr-only">
                         {title ??

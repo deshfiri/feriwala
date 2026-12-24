@@ -21,10 +21,54 @@
     --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Menus, lists and hints. */
+/*
+ * Every menu, list and small panel that opens beside what opened it: the
+ * menus, select lists, search lists, the period and date pickers, Search's
+ * panel. A gentle 0.24s rise from what it hangs from, a little short of full
+ * size, and a quick fade away (owner, 2026-12-25: "make all menus smooth like
+ * this", after Search). A gentler start than a window's, so the fade reads as
+ * one smooth rise rather than a jump to nearly there. It rises from below
+ * when it opens upward, and from the side when it opens beside.
+ */
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'],
 [data-slot='select-content'],
+[data-slot='menu-panel'],
+[data-slot='search-results'] {
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-scale: 0.98;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: -0.25rem;
+
+    &[data-side='top'] {
+        --tw-enter-translate-y: 0.25rem;
+    }
+
+    &[data-side='left'] {
+        --tw-enter-translate-x: 0.25rem;
+        --tw-enter-translate-y: 0;
+    }
+
+    &[data-side='right'] {
+        --tw-enter-translate-x: -0.25rem;
+        --tw-enter-translate-y: 0;
+    }
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.14s;
+        --tw-ease: var(--ease-leave);
+        --tw-exit-scale: 0.98;
+    }
+}
+
+/* A menu grows from the corner it hangs from. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+
+/* Hints. */
 [data-slot='tooltip-content'] {
     --tw-animation-duration: 0.16s;
     --tw-ease: var(--ease-settle);
@@ -45,42 +89,6 @@
     &[data-state='closed'] {
         --tw-animation-duration: 0.14s;
         --tw-ease: var(--ease-leave);
-    }
-}
-
-/*
- * Search's panel, as large as a window: a gentler start than a window's, so
- * its fade reads as one smooth rise rather than a jump to nearly there
- * (owner, 2026-12-25: "make the search popup animation smooth").
- */
-[data-slot='search-results'] {
-    --tw-animation-duration: 0.24s;
-    --tw-ease: var(--default-transition-timing-function);
-
-    &[data-state='closed'] {
-        --tw-animation-duration: 0.14s;
-        --tw-ease: var(--ease-leave);
-    }
-}
-
-/*
- * The top bar's own menus (language, appearance, notifications, the
- * account), at Search's pace beside them: a short rise from their button,
- * growing from the corner they hang from (owner, 2026-12-25: "make the bar
- * menus open smooth like search"). Other menus keep a menu's pace.
- */
-[data-slot='dropdown-menu-content'][data-bar-menu] {
-    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
-    --tw-animation-duration: 0.24s;
-    --tw-ease: var(--default-transition-timing-function);
-    --tw-enter-scale: 0.98;
-    --tw-enter-translate-y: -0.25rem;
-
-    &[data-state='closed'] {
-        --tw-animation-duration: 0.14s;
-        --tw-ease: var(--ease-leave);
-        --tw-exit-scale: 0.98;
-        --tw-exit-translate-y: -0.25rem;
     }
 }
 

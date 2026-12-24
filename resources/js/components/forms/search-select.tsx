@@ -235,9 +235,11 @@ export default function SearchSelect({
                         ref={list}
                         id={listId}
                         role="listbox"
+                        // Opens at every menu's pace (motion.css).
+                        data-slot="menu-panel"
                         style={place ?? undefined}
                         className={cn(
-                            'bg-popover text-popover-foreground z-50 max-h-60 overflow-y-auto rounded-xl border shadow-md',
+                            'bg-popover text-popover-foreground animate-in fade-in-0 z-50 max-h-60 origin-top overflow-y-auto rounded-xl border shadow-md motion-reduce:animate-none',
                             !place && 'absolute mt-1 w-full',
                         )}
                     >

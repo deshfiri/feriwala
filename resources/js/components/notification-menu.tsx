@@ -92,8 +92,6 @@ export default function NotificationMenu() {
              * for its heading, the count and "Mark all as read" on one line.
              */}
             <DropdownMenuContent
-                // Opens at the pace of Search's panel (motion.css).
-                data-bar-menu=""
                 align="end"
                 sideOffset={8}
                 collisionPadding={8}
