@@ -2,7 +2,7 @@
 
 return [
 
-    'title' => 'Websites',
+    'title' => 'My websites',
     'subtitle' => 'Your dedicated storefronts, managed from here.',
     'admin_title' => 'Partner websites',
     'admin_subtitle' => 'Every dedicated storefront on the platform.',
