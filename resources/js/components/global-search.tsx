@@ -550,7 +550,12 @@ function SearchResults({
                     </p>
                 </div>
             ) : (
-                <div id={listId} role="listbox" aria-label={label}>
+                <div
+                    id={listId}
+                    role="listbox"
+                    aria-label={label}
+                    className="space-y-0.5"
+                >
                     {results.map((hit, index) => (
                         <SearchRow
                             key={`${index}-${hit.item.title}`}
@@ -600,8 +605,9 @@ function SearchRow({
             onClick={onPick}
             onMouseEnter={onReach}
             className={cn(
-                // A thin row, name and line close together (owner, 2026-12-25).
-                'text-foreground flex h-11 w-full scroll-my-1.5 items-center gap-2.5 rounded-lg px-3 text-left outline-hidden',
+                // A thin row, name and line close together, a breath between
+                // rows (owner, 2026-12-25).
+                'text-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
@@ -611,7 +617,7 @@ function SearchRow({
                     'size-3.5 shrink-0',
                     highlighted
                         ? 'text-nav-active-foreground/80'
-                        : 'text-muted-foreground',
+                        : 'text-muted-foreground/60',
                 )}
             />
             <span className="min-w-0 flex-1">
@@ -635,10 +641,12 @@ function SearchRow({
             <span
                 data-menu=""
                 className={cn(
-                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs',
+                    // A soft fill rather than a box, so the column of menu
+                    // names stays quiet.
+                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs',
                     highlighted
-                        ? 'border-transparent bg-white text-(--nav-base)'
-                        : 'bg-muted/60 text-foreground',
+                        ? 'bg-white text-(--nav-base)'
+                        : 'bg-muted text-muted-foreground',
                 )}
             >
                 {ModuleIcon && (
