@@ -67,7 +67,8 @@ const thumbRow = 'in-data-[mobile=true]:h-11';
  * fade in only under the pointer: which page is current changes at once, on the
  * menu and the page together, since a fade there showed two menus half filled.
  */
-const railPace = 'duration-200 ease-linear';
+// The rail's pace, as motion.css gives its frame.
+const railPace = 'duration-[240ms]';
 
 const rowMotion = cn(
     // Closing, a row narrows with the rail; opening, the rail uncovers it.
@@ -80,7 +81,7 @@ const rowMotion = cn(
 
 /** What only the open rail shows: gone before a row is too narrow for it. */
 const fadesWithRail =
-    'transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100';
+    'transition-opacity duration-[240ms] group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100';
 
 /** Cut clean, not to "Das…", while the rail closes over a name. */
 const cutClean = 'truncate group-data-[collapsible=icon]:text-clip!';

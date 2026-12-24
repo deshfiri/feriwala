@@ -68,10 +68,15 @@
     transform-origin: var(--radix-dropdown-menu-content-transform-origin);
 }
 
-/* Hints. */
+/*
+ * Hints: on the same gentle curve, a little quicker, as a hint must never be
+ * waited for (owner, 2026-12-25: "all the things of the software smooth like
+ * this").
+ */
 [data-slot='tooltip-content'] {
-    --tw-animation-duration: 0.16s;
-    --tw-ease: var(--ease-settle);
+    --tw-animation-duration: 0.2s;
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-scale: 0.98;
 
     &[data-state='closed'] {
         --tw-animation-duration: 0.1s;
@@ -122,6 +127,36 @@
         height: 0;
         opacity: 0;
     }
+}
+
+/*
+ * Any other section that folds open on a page unfolds the same way. (The
+ * sidebar's are above, given their slide only once the browser has taken
+ * over; on a page, a section that starts open is held still by the library
+ * itself.)
+ */
+[data-slot='collapsible-content']:not(
+        [data-slot='sidebar'] *
+    )[data-state='open'] {
+    animation: sidebar-unfold 0.24s var(--default-transition-timing-function);
+}
+
+[data-slot='collapsible-content']:not(
+        [data-slot='sidebar'] *
+    )[data-state='closed'] {
+    animation: sidebar-fold 0.18s var(--ease-leave);
+}
+
+/*
+ * The rail folding to its icons and back: every part of it together, at
+ * 0.24s on the same curve. The rest of the rail and the bar's logo space take
+ * the same pace in their own files (nav-main, app-sidebar, account-badge,
+ * app-sidebar-header), so nothing falls out of line.
+ */
+[data-slot='sidebar']:not([data-mobile='true']) > div,
+[data-slot='sidebar-group-label'] {
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
 }
 
 /*

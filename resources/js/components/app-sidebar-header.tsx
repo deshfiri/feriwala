@@ -143,7 +143,7 @@ export function AppSidebarHeader({
                  */}
                 <div
                     className={cn(
-                        'relative flex h-full shrink-0 items-center overflow-hidden transition-[width,padding] duration-200 ease-linear lg:w-(--sidebar-width) lg:pr-3 lg:pl-4',
+                        'relative flex h-full shrink-0 items-center overflow-hidden transition-[width,padding] duration-[240ms] lg:w-(--sidebar-width) lg:pr-3 lg:pl-4',
                         collapsed &&
                             'lg:w-(--sidebar-width-icon) lg:pr-0 lg:pl-2',
                     )}
@@ -158,7 +158,7 @@ export function AppSidebarHeader({
                             aria-hidden="true"
                             className={cn(
                                 // White on the brand's bar (2026-12-24).
-                                'h-7 w-auto max-w-24 object-left brightness-0 invert transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
+                                'h-7 w-auto max-w-24 object-left brightness-0 invert transition-[opacity,transform] duration-[240ms] sm:h-8 sm:max-w-40',
                                 collapsed &&
                                     'lg:pointer-events-none lg:-translate-x-1 lg:scale-95 lg:opacity-0',
                             )}
@@ -169,7 +169,7 @@ export function AppSidebarHeader({
                             aria-hidden="true"
                             decoding="async"
                             className={cn(
-                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 brightness-0 invert transition-[opacity,transform] duration-200 ease-out lg:block',
+                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 brightness-0 invert transition-[opacity,transform] duration-[240ms] lg:block',
                                 collapsed && 'lg:scale-100 lg:opacity-100',
                             )}
                         />

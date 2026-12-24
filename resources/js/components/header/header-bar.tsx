@@ -85,7 +85,7 @@ export function HeaderBar({
                 <div
                     aria-hidden="true"
                     className={cn(
-                        'pointer-events-none absolute top-full right-0 left-0 hidden h-4 transition-[left] duration-200 ease-linear lg:flex',
+                        'pointer-events-none absolute top-full right-0 left-0 hidden h-4 transition-[left] duration-[240ms] lg:flex',
                         frameClassName,
                     )}
                 >

@@ -73,7 +73,7 @@ export function AppSidebar({
                     {accountCard && (
                         <div
                             className={cn(
-                                'border-b px-3 py-2.5 transition-[padding] duration-200 ease-linear group-data-[collapsible=icon]:px-2',
+                                'border-b px-3 py-2.5 transition-[padding] duration-[240ms] group-data-[collapsible=icon]:px-2',
                                 railWidth,
                             )}
                         >
