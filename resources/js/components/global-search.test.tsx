@@ -47,7 +47,6 @@ beforeEach(() => {
                     description: 'Search the pages you have access to.',
                     placeholder: 'Search pages…',
                     no_results: 'No page matches ":query".',
-                    keys: { move: 'Move', open: 'Open', close: 'Close' },
                 },
             },
             page_descriptions: {

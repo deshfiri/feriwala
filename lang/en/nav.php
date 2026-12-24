@@ -188,11 +188,6 @@ return [
         'description' => 'Search the pages you have access to and press Enter to open one.',
         'placeholder' => 'Search pages…',
         'no_results' => 'No page matches ":query".',
-        'keys' => [
-            'move' => 'Move',
-            'open' => 'Open',
-            'close' => 'Close',
-        ],
     ],
 
     'account_menu' => [

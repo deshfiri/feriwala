@@ -1,15 +1,11 @@
 import { router, usePage } from '@inertiajs/react';
 import {
-    ArrowDown,
-    ArrowUp,
-    CornerDownLeft,
     CornerDownRight,
     Search,
     SearchX,
     type LucideIcon,
 } from 'lucide-react';
 import {
-    type ReactNode,
     useCallback,
     useEffect,
     useId,
@@ -353,31 +349,6 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         />
     );
 
-    const keys = (
-        // Arrow keys, Enter and Esc are for a keyboard; a phone has none.
-        <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex">
-            <span className="flex items-center gap-1.5">
-                <Key>
-                    <ArrowUp className="size-3" />
-                </Key>
-                <Key>
-                    <ArrowDown className="size-3" />
-                </Key>
-                {t('nav.search.keys.move')}
-            </span>
-            <span className="flex items-center gap-1.5">
-                <Key>
-                    <CornerDownLeft className="size-3" />
-                </Key>
-                {t('nav.search.keys.open')}
-            </span>
-            <span className="flex items-center gap-1.5">
-                <Key>Esc</Key>
-                {t('nav.search.keys.close')}
-            </span>
-        </div>
-    );
-
     return (
         <>
             {/* On a phone, one of the app bar's round icon controls. */}
@@ -461,7 +432,6 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         }}
                     >
                         {list}
-                        {keys}
                     </div>,
                     document.body,
                 )}
@@ -645,7 +615,7 @@ function SearchRow({
                 )}
             />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm leading-5 font-normal">
+                <span className="block truncate text-sm leading-5 font-medium">
                     {titleCase(hit.item.title)}
                 </span>
                 {hit.description && (
@@ -677,17 +647,5 @@ function SearchRow({
                 <span className="truncate">{titleCase(hit.module.title)}</span>
             </span>
         </button>
-    );
-}
-
-/** A key on the keyboard, as the panel's foot names it. */
-function Key({ children }: { children: ReactNode }) {
-    return (
-        <kbd
-            aria-hidden="true"
-            className="bg-card text-foreground text-2xs inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-sans leading-none font-semibold shadow-xs"
-        >
-            {children}
-        </kbd>
     );
 }
