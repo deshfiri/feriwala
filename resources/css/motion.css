@@ -24,7 +24,6 @@
 /* Menus, lists and hints. */
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'],
-[data-slot='search-results'],
 [data-slot='select-content'],
 [data-slot='tooltip-content'] {
     --tw-animation-duration: 0.16s;
@@ -42,6 +41,21 @@
 [data-slot='sheet-overlay'] {
     --tw-animation-duration: 0.22s;
     --tw-ease: var(--ease-settle);
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.14s;
+        --tw-ease: var(--ease-leave);
+    }
+}
+
+/*
+ * Search's panel, as large as a window: a gentler start than a window's, so
+ * its fade reads as one smooth rise rather than a jump to nearly there
+ * (owner, 2026-12-25: "make the search popup animation smooth").
+ */
+[data-slot='search-results'] {
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
 
     &[data-state='closed'] {
         --tw-animation-duration: 0.14s;

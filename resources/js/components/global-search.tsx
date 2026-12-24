@@ -68,6 +68,9 @@ const startsWordsOf = (query: string, text: string) => {
     );
 };
 
+/** How long the panel takes to go: a window's leaving pace in motion.css. */
+const PANEL_LEAVE_MS = 140;
+
 /** Where the bar's field takes over from the phone's search icon. */
 const FIELD_FROM = '(min-width: 40rem)';
 
@@ -98,6 +101,14 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     const [sheetOpen, setSheetOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
+    // The panel stays a moment after closing, so it can fade away rather
+    // than vanish (owner, 2026-12-25: "make the search popup animation
+    // smooth"); `null` once it has gone.
+    const [panel, setPanel] = useState<'open' | 'closed' | null>(null);
+    // The panel is built once the page has settled and then only shown and
+    // hidden: built on the press, its rows took the first frame of the
+    // opening, which then jumped rather than eased in.
+    const [ready, setReady] = useState(false);
     const [place, setPlace] = useState<{
         top: number;
         left: number;
@@ -214,6 +225,24 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         return () => document.removeEventListener('keydown', onKeyDown);
     }, [isOpen, sheetOpen, open, close]);
 
+    useEffect(() => {
+        if (isOpen) {
+            setPanel('open');
+
+            return;
+        }
+
+        setPanel((state) => (state === 'open' ? 'closed' : state));
+
+        // As long as motion.css gives a window to go.
+        const gone = window.setTimeout(
+            () => setPanel((state) => (state === 'closed' ? null : state)),
+            PANEL_LEAVE_MS,
+        );
+
+        return () => window.clearTimeout(gone);
+    }, [isOpen]);
+
     // A press anywhere but the field and its panel closes the panel.
     useEffect(() => {
         if (!isOpen) {
@@ -238,15 +267,30 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 
     // The panel hangs beneath the field: as wide as it, and never narrower
     // than its rows need, nor past the screen's edges.
+    useEffect(() => {
+        const settle = () => setReady(true);
+
+        if (typeof window.requestIdleCallback === 'function') {
+            const idle = window.requestIdleCallback(settle, { timeout: 2000 });
+
+            return () => window.cancelIdleCallback(idle);
+        }
+
+        const later = window.setTimeout(settle, 500);
+
+        return () => window.clearTimeout(later);
+    }, []);
+
     useLayoutEffect(() => {
-        if (!isOpen) {
+        if (!ready && !isOpen) {
             return;
         }
 
         const measure = () => {
             const box = fieldRef.current?.getBoundingClientRect();
 
-            if (!box) {
+            // No field to hang from on a phone, where the sheet is used.
+            if (!box || !window.matchMedia(FIELD_FROM).matches) {
                 return;
             }
 
@@ -266,7 +310,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         window.addEventListener('resize', measure);
 
         return () => window.removeEventListener('resize', measure);
-    }, [isOpen]);
+    }, [ready, isOpen]);
 
     // A stale highlight after the list shrinks would send Enter somewhere the
     // user cannot see; the new list starts at its top.
@@ -418,13 +462,22 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
              * The panel, outside the bar so it keeps the page's own colours,
              * opening at the pace of the bar's menus.
              */}
-            {isOpen &&
+            {(ready || panel) &&
                 place &&
                 createPortal(
                     <div
                         ref={panelRef}
                         data-slot="search-results"
-                        className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 fixed z-50 overflow-hidden rounded-xl border shadow-xl"
+                        data-state={panel ?? undefined}
+                        hidden={panel === null}
+                        className={cn(
+                            // It grows down from beneath the field, its top
+                            // edge first, and lifts away as it goes; nothing
+                            // moves for someone who asks for less motion.
+                            'bg-popover text-popover-foreground fixed z-50 origin-top overflow-hidden rounded-xl border shadow-xl motion-reduce:animate-none',
+                            'data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98 data-[state=open]:slide-in-from-top-1',
+                            'data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=closed]:slide-out-to-top-1 data-[state=closed]:fill-mode-forwards data-[state=closed]:pointer-events-none',
+                        )}
                         style={{
                             top: place.top,
                             left: place.left,

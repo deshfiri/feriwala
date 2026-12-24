@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from '@testing-library/react';
 import { ClipboardList } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NavGroup } from '@/types';
@@ -157,6 +163,26 @@ describe('search pages', () => {
         fireEvent.change(field(), { target: { value: 'rom' } });
 
         expect(screen.queryAllByRole('option')).toHaveLength(0);
+    });
+
+    it('fades the panel away on Esc before it goes', () => {
+        vi.useFakeTimers();
+        render(<GlobalSearch groups={groups} />);
+
+        fireEvent.focus(field());
+        const panel = document.querySelector('[data-slot="search-results"]');
+        expect(panel?.getAttribute('data-state')).toBe('open');
+
+        fireEvent.keyDown(field(), { key: 'Escape' });
+        expect(panel?.getAttribute('data-state')).toBe('closed');
+
+        act(() => vi.advanceTimersByTime(200));
+        expect(
+            document
+                .querySelector('[data-slot="search-results"]')
+                ?.hasAttribute('hidden') ?? true,
+        ).toBe(true);
+        vi.useRealTimers();
     });
 
     it('opens the page the arrow keys reach with Enter', () => {
