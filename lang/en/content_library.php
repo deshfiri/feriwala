@@ -326,7 +326,7 @@ return [
         'image_upload' => 'Image file',
         'image_link' => 'Link to an image',
         'image_url' => 'Image address',
-        'image_url_hint' => 'A JPG, PNG or WebP picture up to :size that opens without signing in. Banij checks it when you save.',
+        'image_url_hint' => 'JPG, PNG or WebP, up to :size, that opens without signing in.',
         'image_unseen' => 'This picture does not open. Check the link.',
         'link_url' => 'Address',
     ],
