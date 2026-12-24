@@ -56,6 +56,9 @@ A partner never asks for a website (D125). Banij staff set it up from the admin 
 the partner's package. Until they have, `data` is empty and the package's slot in `allocations`
 is `pending_setup`: show "Setup pending" and that Banij sets it up, with no button.
 
+A website has an address only once Banij has set its domain up: until then `host` and `url` are
+`null` (show "Not set up yet"). There is no `feriwala.shop` fallback address any more.
+
 `GET /websites/create` and `POST /websites` are deprecated: both always answer `403` with the code
 `website_set_up_by_banij` and a `message` to show. Remove "Request a website" from the app.
 

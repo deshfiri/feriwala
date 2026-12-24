@@ -152,15 +152,14 @@ class SiteController extends StorefrontController
     }
 
     /**
-     * Where the website answers: its subdomain always, and each of its active
-     * custom domains, primary first.
+     * Where the website answers: each of its active domains, primary first.
+     * `subdomain` is kept for older storefronts and is always null: Banij
+     * provides no fallback address (D125).
      *
-     * @return array{primary: string, subdomain: string, aliases: list<string>}
+     * @return array{primary: string|null, subdomain: null, aliases: list<string>}
      */
     protected function hosts(Website $website): array
     {
-        $subdomain = $website->subdomain.'.'.config('website.storefront_domain');
-
         $active = $website->domains()
             ->where('routing_status', DomainRoutingStatus::Active->value)
             ->get()
@@ -170,11 +169,11 @@ class SiteController extends StorefrontController
 
         $primary = $website->domain !== null && in_array($website->domain, $active, true)
             ? $website->domain
-            : ($active[0] ?? $subdomain);
+            : ($active[0] ?? $website->host());
 
         return [
             'primary' => $primary,
-            'subdomain' => $subdomain,
+            'subdomain' => null,
             'aliases' => array_values(array_filter($active, fn (string $host) => $host !== $primary)),
         ];
     }

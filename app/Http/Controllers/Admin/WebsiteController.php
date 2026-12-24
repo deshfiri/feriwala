@@ -314,7 +314,7 @@ class WebsiteController extends Controller
                 // What the storefront keeps in its public site.config.json.
                 'website_id' => $website->public_id,
                 'primary_host' => app(WebsiteAddresses::class)->hosts($website)[0]
-                    ?? $website->subdomain.'.'.config('website.storefront_domain'),
+                    ?? $website->host(),
             ],
         ];
     }

@@ -15,9 +15,7 @@ use App\Domain\Website\Models\WebsiteDomain;
  * The single answer the certificate check, the storefront's stated host and,
  * later, the storefront's credential registry all rely on, so it is strict:
  *
- *   - `{subdomain}.{storefront domain}` belongs to the website holding that
- *     subdomain, unless the website is closed.
- *   - Any other name belongs to a website only through a domain that is
+ *   - A name belongs to a website only through a domain that is
  *     **verified and active**, whose registration is running, on a website
  *     that is not closed.
  *   - Everything else — unknown, unverified, suspended, lapsed, malformed — is
@@ -42,22 +40,7 @@ class ResolveWebsiteHost
             return null;
         }
 
-        $suffix = '.'.mb_strtolower((string) config('website.storefront_domain'));
-
-        if (str_ends_with($name, $suffix)) {
-            $label = substr($name, 0, -strlen($suffix));
-
-            // One label only: `a.b.feriwala.shop` is nobody's subdomain.
-            if ($label === '' || str_contains($label, '.')) {
-                return null;
-            }
-
-            /** @var Website|null $website */
-            $website = Website::query()->where('subdomain', $label)->open()->first();
-
-            return $website === null ? null : new ResolvedWebsiteHost($name, $website, 'subdomain');
-        }
-
+        // No Banij-provided subdomains (D125): only a website's own domain.
         /** @var WebsiteDomain|null $domain */
         $domain = WebsiteDomain::query()
             ->with('website')

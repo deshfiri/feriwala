@@ -94,7 +94,7 @@ type Props = {
     website: {
         id: string;
         name: string;
-        host?: string;
+        host?: string | null;
         logo_url?: string | null;
         status?: string;
         status_label?: string;

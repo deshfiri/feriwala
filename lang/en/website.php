@@ -952,6 +952,7 @@ return [
         'insufficient_balance' => 'Your wallet does not hold enough to pay this. Top it up and try again.',
         'charge_not_outstanding' => 'That charge is not outstanding.',
         'status_does_not_allow' => 'The website cannot be moved that way from where it stands.',
+        'no_address' => 'This website has no address yet. Banij adds its domain first.',
         'set_up_by_banij' => 'Banij sets up your website. Contact Banij support if you need one.',
         'maintenance_managed_by_banij' => 'Banij turns maintenance on and off. Contact Banij support if your shop needs it.',
         'closed' => 'This website is closed.',

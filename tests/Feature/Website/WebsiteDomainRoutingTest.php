@@ -265,25 +265,31 @@ describe('the certificate check', function () {
 
     it('answers nothing without the configured token', function () {
         config(['website.tls.ask_token' => null]);
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'))->assertNotFound();
+        domainRoutingAsk('karim.example')->assertNotFound();
 
         config(['website.tls.ask_token' => 'caddy-ask-token']);
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'), 'wrong')->assertNotFound();
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'), null)->assertNotFound();
+        domainRoutingAsk('karim.example', 'wrong')->assertNotFound();
+        domainRoutingAsk('karim.example', null)->assertNotFound();
     });
 
     it('answers nothing from an address outside the allowed list', function () {
         config(['website.tls.ask_allowed_ips' => ['10.0.0.0/8']]);
 
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'))->assertNotFound();
+        domainRoutingAsk('karim.example')->assertNotFound();
     });
 
-    it('allows a website\'s own subdomain, and refuses a closed website\'s', function () {
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'))->assertOk();
+    it('refuses a website\'s old feriwala.shop subdomain: Banij provides no fallback address (D125)', function () {
+        domainRoutingAsk($this->website->subdomain.'.feriwala.shop')->assertForbidden();
+    });
+
+    it('refuses a closed website\'s domain', function () {
+        $domain = domainRoutingProve($this->domain, $this->staff);
+        $this->routing->activate($domain, $this->staff);
+        domainRoutingAsk('karim.example')->assertOk();
 
         $this->website->forceFill(['status' => WebsiteStatus::Closed])->save();
 
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'))->assertForbidden();
+        domainRoutingAsk('karim.example')->assertForbidden();
     });
 
     it('allows a custom domain only once it is verified, active and registered', function () {
@@ -312,7 +318,6 @@ describe('the certificate check', function () {
         $this->routing->activate($domain, $this->staff);
         $this->website->forceFill(['status' => WebsiteStatus::Suspended])->save();
 
-        domainRoutingAsk($this->website->subdomain.'.'.config('website.storefront_domain'))->assertOk();
         domainRoutingAsk('karim.example')->assertOk();
     });
 

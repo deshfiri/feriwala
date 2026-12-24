@@ -47,7 +47,6 @@ it('allows the website\'s own hosts, however they are spelled', function (string
     'with a trailing dot' => 'https://shop.test./thanks',
     'on the standard port, stated' => 'https://shop.test:443/thanks',
     'an alias it holds' => 'https://alias.test/',
-    'its storefront subdomain' => 'https://nasrin.feriwala.shop/order/done',
 ]);
 
 it('refuses anywhere else, and anything ambiguous', function (string $url) {
@@ -75,6 +74,7 @@ it('refuses anywhere else, and anything ambiguous', function (string $url) {
     'a lapsed registration' => 'https://lapsed.test/',
     'a suspended domain' => 'https://suspended.test/',
     'another website\'s domain' => 'https://theirs.test/',
+    'the old feriwala.shop subdomain (D125)' => 'https://nasrin.feriwala.shop/order/done',
     'a nested storefront subdomain' => 'https://x.nasrin.feriwala.shop/',
     'an address' => 'https://127.0.0.1/',
     'no host' => 'https:///thanks',
@@ -91,14 +91,15 @@ it('stops honouring a domain the moment it stops being the website\'s', function
     expect($addresses->allows($this->website, 'https://alias.test/'))->toBeFalse();
 });
 
-it('sends a customer home to a host the website holds, never to an unverified domain', function () {
+it('sends a customer home to a host the website holds, never to an unverified domain or a Banij subdomain', function () {
     $addresses = app(WebsiteAddresses::class);
 
     expect($addresses->home($this->website))->toBe('https://shop.test/');
 
     WebsiteDomain::query()->where('domain', 'shop.test')->update(['routing_status' => DomainRoutingStatus::Verified->value]);
 
-    expect($addresses->home($this->website))->toBe('https://nasrin.feriwala.shop/');
+    // No fallback address (D125): without a serving domain there is no home.
+    expect($addresses->home($this->website))->toBeNull();
 
     $this->website->forceFill(['status' => WebsiteStatus::Closed])->save();
 

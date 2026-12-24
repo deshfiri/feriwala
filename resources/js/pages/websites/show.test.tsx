@@ -61,7 +61,7 @@ function website(overrides: Partial<WebsiteDetail> = {}): WebsiteDetail {
     return {
         id: '01WEBSITE',
         name: 'Nasrin Fashion',
-        host: 'nasrin.feriwala.shop',
+        host: 'nasrinfashion.com',
         status: 'setup_pending',
         status_label: 'Setup pending',
         is_live: false,

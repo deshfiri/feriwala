@@ -31,7 +31,8 @@ class WebsiteOrderLanding
             $landing = $this->addresses->home($website);
         }
 
-        // A closed website has nowhere to send its customer but here.
+        // A closed website, or one no domain serves (there is no Banij
+        // fallback address, D125), has nowhere to send its customer but here.
         if ($landing === null) {
             return url('/');
         }

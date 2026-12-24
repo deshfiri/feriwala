@@ -302,7 +302,7 @@ function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
 
             <DetailList>
                 <DetailItem label={t('website.allocation.website_address')}>
-                    {card.website ? (
+                    {card.website?.url ? (
                         <a
                             href={card.website.url}
                             target="_blank"

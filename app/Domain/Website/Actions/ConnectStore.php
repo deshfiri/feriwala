@@ -129,7 +129,7 @@ class ConnectStore
         return new ConnectedStore(
             credential: $issued->credential,
             token: $issued->secret,
-            address: $origin !== null ? (string) $website->domain : $website->host(),
+            address: (string) $website->domain,
             local: $origin !== null,
             webhookSecret: null,
             webhookUrl: null,

@@ -583,7 +583,9 @@ describe('taking the order', function () {
         websiteOrderSubmit(['payment' => ['method' => 'online', 'return_url' => 'https://shop.test/thanks']])->assertCreated();
 
         $order = websiteTestOrders()->sole();
-        $home = 'https://'.$this->website->subdomain.'.'.config('website.storefront_domain').'/';
+        // With no domain serving it, the website has no home of its own (D125):
+        // the customer lands on Banij, never on a name that is not the shop's.
+        $home = url('/');
 
         $this->post(route('website-orders.payment.return', $order->public_id))
             ->assertStatus(303)
@@ -594,7 +596,7 @@ describe('taking the order', function () {
 
         $this->post(route('website-orders.payment.return', $order->public_id))
             ->assertStatus(303)
-            ->assertRedirect($home.'?order='.$order->public_id.'&payment=return');
+            ->assertRedirect($home);
 
         // The name now serves another website: the customer is never sent there.
         $domain->delete();
@@ -603,7 +605,7 @@ describe('taking the order', function () {
 
         $this->post(route('website-orders.payment.cancelled', $order->public_id))
             ->assertStatus(303)
-            ->assertRedirect($home.'?order='.$order->public_id.'&payment=cancel');
+            ->assertRedirect($home);
     });
 
     it('refuses an order to a website that is not live', function () {
