@@ -212,6 +212,7 @@ return [
         'due_damaged_goods' => 'Goods were damaged or lost while with the partner.',
         'due_overpaid' => 'The partner was paid more than was due.',
         'due_agreed_fee' => 'A fee the partner agreed to pay.',
+        'due_more_owed' => 'More is owed than was recorded.',
         'due_part_paid_outside' => 'Part of it was paid outside Banij.',
         'due_agreed_discount' => 'Banij agreed to take less.',
         'due_paid_outside' => 'It was paid outside Banij.',
