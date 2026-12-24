@@ -31,6 +31,28 @@ export default function PayableDetail({
                     <DetailItem label={t('payables.fields.original')}>
                         <MoneyAmount amount={payable.original} />
                     </DetailItem>
+                    {isPositive(payable.increased) && (
+                        <DetailItem label={t('payables.fields.increased')}>
+                            <MoneyAmount amount={payable.increased} />
+                        </DetailItem>
+                    )}
+                    {isPositive(payable.reversed) && (
+                        <DetailItem
+                            label={t(
+                                payable.adjusted || payable.kind === 'manual'
+                                    ? 'payables.fields.reversed_staff'
+                                    : 'payables.fields.reversed',
+                            )}
+                        >
+                            <MoneyAmount amount={payable.reversed} />
+                        </DetailItem>
+                    )}
+                    {(isPositive(payable.increased) ||
+                        isPositive(payable.reversed)) && (
+                        <DetailItem label={t('payables.fields.amount')}>
+                            <MoneyAmount amount={payable.amount} />
+                        </DetailItem>
+                    )}
                     <DetailItem label={t('payables.fields.recovered')}>
                         <MoneyAmount amount={payable.recovered} />
                     </DetailItem>
@@ -40,17 +62,6 @@ export default function PayableDetail({
                             className="font-semibold"
                         />
                     </DetailItem>
-                    {isPositive(payable.reversed) && (
-                        <DetailItem
-                            label={t(
-                                payable.kind === 'manual'
-                                    ? 'payables.manual.reversed'
-                                    : 'payables.fields.reversed',
-                            )}
-                        >
-                            <MoneyAmount amount={payable.reversed} />
-                        </DetailItem>
-                    )}
                     {payable.partner && (
                         <DetailItem label={t('payables.fields.partner')}>
                             <Link href={payable.partner.url} className={link}>

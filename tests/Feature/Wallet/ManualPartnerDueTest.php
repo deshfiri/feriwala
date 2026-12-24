@@ -3,9 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Audit\Models\AuditLog;
-use App\Domain\Order\Actions\PartnerPayables;
 use App\Domain\Order\Enums\PartnerPayableStatus;
-use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerPayableEntry;
 use App\Domain\Wallet\Actions\OpenWallet;
@@ -29,8 +27,8 @@ use Tests\TestCase;
  * D122: a due Banij adds for a Partner by hand. It is one more kind of what a
  * Partner owes, so it is taken from the wallet the same way: at once as far as
  * the wallet can spend, the rest from money that arrives later, never below
- * zero, and no more once it is paid. Staff only ever lower or cancel what is
- * still owed; what was taken stays taken.
+ * zero, and no more once it is paid. Adjusting and cancelling it, as any
+ * payable, is tested in PayableAdjustmentTest (D126).
  */
 
 beforeEach(function () {
@@ -138,85 +136,6 @@ it('refuses a due with no partner, no amount or no reason', function (array $ove
     'no reason' => [['reason' => ''], 'reason'],
 ]);
 
-it('lowers only what is still owed, and keeps what was taken', function () {
-    manualDueCredit('300.00');
-    manualDueAdd();
-    $due = manualDue();
-
-    // Not more than is owed, and not to nothing: that is Cancel.
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.lower', $due->public_id), ['remaining' => '700.00', 'reason' => 'Banij agreed to take less.'])
-        ->assertSessionHasErrors('remaining');
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.lower', $due->public_id), ['remaining' => '0.00', 'reason' => 'Banij agreed to take less.'])
-        ->assertSessionHasErrors('remaining');
-
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.lower', $due->public_id), ['remaining' => '400.00', 'reason' => 'Banij agreed to take less.'])
-        ->assertSessionHasNoErrors();
-
-    $due->refresh();
-    $entry = $due->entries->last();
-
-    expect($due->remaining()->toDecimal())->toBe('400.00')
-        ->and($due->recovered_amount->toDecimal())->toBe('300.00')
-        ->and($due->reversed_amount->toDecimal())->toBe('300.00')
-        ->and($entry->type)->toBe(PartnerPayableEntry::REVERSED)
-        ->and($entry->method)->toBe(PartnerPayableEntry::BY_STAFF)
-        ->and($entry->actor_id)->toBe($this->manager->id)
-        ->and($entry->reason)->toBe('Banij agreed to take less.')
-        ->and($this->wallet->refresh()->total->toDecimal())->toBe('0.00')
-        ->and(AuditLog::query()->where('action', 'partner_payable.manual_lowered')->exists())->toBeTrue();
-
-    // What is left is still taken as money arrives.
-    manualDueCredit('500.00');
-    expect($due->refresh()->status)->toBe(PartnerPayableStatus::Paid)
-        ->and($this->wallet->refresh()->total->toDecimal())->toBe('100.00');
-});
-
-it('cancels the rest: closed when part was paid, cancelled when none was', function () {
-    manualDueCredit('300.00');
-    manualDueAdd();
-    $paidInPart = manualDue();
-
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.cancel', $paidInPart->public_id), ['reason' => 'Banij agreed to waive it.'])
-        ->assertSessionHasNoErrors();
-
-    expect($paidInPart->refresh()->remaining()->toDecimal())->toBe('0.00')
-        ->and($paidInPart->recovered_amount->toDecimal())->toBe('300.00')
-        ->and($paidInPart->status)->toBe(PartnerPayableStatus::Paid)
-        ->and(AuditLog::query()->where('action', 'partner_payable.manual_cancelled')->exists())->toBeTrue();
-
-    $untouched = app(PartnerPayables::class)->raiseManual($this->account, Money::fromDecimal('50.00', Currency::BDT), 'Added by mistake for testing.', null, $this->manager, (string) Str::uuid());
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.cancel', $untouched->public_id), ['reason' => 'It was added by mistake.'])
-        ->assertSessionHasNoErrors();
-
-    expect($untouched->refresh()->status)->toBe(PartnerPayableStatus::Reversed);
-
-    $this->actingAs($this->manager)->get(route('admin.partner-payables.index'))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('payables.data.0.status_label', __('payables.manual.cancelled_status'))
-            ->where('payables.data.1.status_label', __('payables.manual.closed_status'))
-            ->where('totals.original.amount', '1050.00')
-            ->where('totals.recovered.amount', '300.00')
-            ->where('totals.outstanding.amount', '0.00'));
-
-    // Nothing is owed any more, so there is nothing to cancel.
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.cancel', $untouched->public_id), ['reason' => 'It was added by mistake.'])
-        ->assertForbidden();
-});
-
-it('never lets staff lower what a sale raised', function () {
-    $payable = app(PartnerPayables::class)->raise(
-        Order::factory()->create(['business_account_id' => $this->account->id]),
-        Money::fromDecimal('120.70', Currency::BDT),
-        ['lines' => []],
-    );
-
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.cancel', $payable->public_id), ['reason' => 'Banij agreed to waive it.'])
-        ->assertForbidden();
-
-    $this->actingAs($this->manager)->get(route('admin.partner-payables.show', $payable->public_id))
-        ->assertInertia(fn (Assert $page) => $page->where('can_lower', false)->where('payable.kind', 'order'));
-});
-
 it('takes the right to adjust wallets, and a confirmed password', function () {
     $reader = testPlatformStaff(PlatformRole::FinanceManager);
 
@@ -255,7 +174,8 @@ it('shows the Partner their due with its reason, and Banij as who added it', fun
     manualDueCredit('300.00');
     manualDueAdd();
     $due = manualDue();
-    manualDueStaff($this->manager)->post(route('admin.partner-payables.lower', $due->public_id), ['remaining' => '500.00', 'reason' => 'Banij agreed to take less.']);
+    manualDueStaff($this->manager)->post(route('admin.partner-payables.adjust', $due->public_id), ['amount' => '800.00', 'reason' => 'Banij agreed to take less.', 'idempotency_key' => (string) Str::uuid()])
+        ->assertSessionHasNoErrors();
 
     $this->actingAs($this->account->owner)->get(route('wallet.payables.index'))
         ->assertInertia(fn (Assert $page) => $page

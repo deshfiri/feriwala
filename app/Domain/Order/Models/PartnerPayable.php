@@ -23,8 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * product's wholesale price (D72), one per order, or a due Banij added by hand
  * (D122), which names no order but why it is owed and who added it.
  *
- * What it was raised for never changes. How much was recovered or undone moves
- * only with an entry that says so ({@see PartnerPayableEntry}), and the database
+ * What it was raised for never changes. Staff may raise it, lower it, set it to
+ * nothing or cancel it (D126): a raise is its own figure, a lowering is let go
+ * of or given back, and each is an adjustment of its own
+ * ({@see PartnerPayableAdjustment}). How much was recovered or undone moves only
+ * with an entry that says so ({@see PartnerPayableEntry}), and the database
  * refuses more than was owed.
  *
  * @property int $id
@@ -36,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PartnerPayableStatus $status
  * @property string $currency_code
  * @property Money $original_amount
+ * @property Money $increased_amount raised by staff since (D126)
  * @property Money $recovered_amount
  * @property Money $reversed_amount
  * @property array{lines: list<array<string, mixed>>, breakdown?: array<string, mixed>} $details
@@ -50,6 +54,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Order|null $order
  * @property-read User|null $raisedBy
  * @property-read Collection<int, PartnerPayableEntry> $entries
+ * @property-read Collection<int, PartnerPayableAdjustment> $adjustments
  */
 class PartnerPayable extends Model
 {
@@ -72,6 +77,7 @@ class PartnerPayable extends Model
         return [
             'status' => PartnerPayableStatus::class,
             'original_amount' => MoneyCast::class,
+            'increased_amount' => MoneyCast::class,
             'recovered_amount' => MoneyCast::class,
             'reversed_amount' => MoneyCast::class,
             'details' => 'array',
@@ -92,10 +98,39 @@ class PartnerPayable extends Model
         return $this->kind === self::MANUAL_DUE;
     }
 
+    /** Everything it was ever raised by: first, and by staff since. */
+    public function due(): Money
+    {
+        return $this->original_amount->plus($this->increased_amount);
+    }
+
+    /** What it stands at now: raised, less what was let go of or given back. */
+    public function amount(): Money
+    {
+        return $this->due()->minus($this->reversed_amount);
+    }
+
     /** What is still owed. */
     public function remaining(): Money
     {
-        return $this->original_amount->minus($this->recovered_amount)->minus($this->reversed_amount);
+        return $this->amount()->minus($this->recovered_amount);
+    }
+
+    /**
+     * Undone by its sale alone, with no hand of staff in it: the sale itself no
+     * longer leaves anything owing. A payable staff set to nothing or cancelled
+     * still stands as charged.
+     */
+    public function wasUndoneBySale(): bool
+    {
+        if ($this->status !== PartnerPayableStatus::Reversed) {
+            return false;
+        }
+
+        // A list loads whether each was adjusted at once, with `withExists`.
+        $adjusted = $this->getAttribute('adjustments_exists');
+
+        return ! (is_bool($adjusted) ? $adjusted : $this->adjustments()->exists());
     }
 
     /**
@@ -137,5 +172,13 @@ class PartnerPayable extends Model
     public function entries(): HasMany
     {
         return $this->hasMany(PartnerPayableEntry::class)->orderBy('id');
+    }
+
+    /**
+     * @return HasMany<PartnerPayableAdjustment, $this>
+     */
+    public function adjustments(): HasMany
+    {
+        return $this->hasMany(PartnerPayableAdjustment::class)->orderBy('id');
     }
 }
