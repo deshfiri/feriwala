@@ -63,6 +63,23 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "Nothing was changed: the site is running as before. Ask before discarding those edits."
     exit 1
 fi
+# When main's history is rewritten (2026-12-24: authors and messages only, no
+# file changed), the commit running here is no longer on main although its
+# files are. Move to the commit on main with exactly the same files, which
+# changes nothing on disk. Any other commit not on main stops here, before the
+# maintenance page.
+git fetch origin main
+if ! git merge-base --is-ancestor HEAD origin/main; then
+    RUNNING_TREE="$(git rev-parse 'HEAD^{tree}')"
+    SAME="$(git log --format='%H %T' origin/main | awk -v t="$RUNNING_TREE" '$2 == t && !found { print $1; found = 1 }')"
+    if [ -z "$SAME" ]; then
+        echo "The code running here ($(git rev-parse --short HEAD)) is not on main."
+        echo "Nothing was changed: the site is running as before. Ask before replacing it."
+        exit 1
+    fi
+    echo "main's history was rewritten: $(git rev-parse --short HEAD) is $(git rev-parse --short "$SAME") on main now, with the same files."
+    git reset -q --hard "$SAME"
+fi
 PREVIOUS="$(git rev-parse HEAD)"
 
 step "Maintenance page on"
