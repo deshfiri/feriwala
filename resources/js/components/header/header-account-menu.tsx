@@ -73,6 +73,8 @@ export function HeaderAccountMenu({
             </DropdownMenuTrigger>
 
             <DropdownMenuContent
+                // Opens at the pace of Search's panel (motion.css).
+                data-bar-menu=""
                 align="end"
                 sideOffset={8}
                 // Never closer than 8px to a phone's edge.

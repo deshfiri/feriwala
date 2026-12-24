@@ -126,6 +126,8 @@ export default function LanguageSwitcher({
             {trigger}
 
             <DropdownMenuContent
+                // In the bar, at the pace of Search's panel (motion.css).
+                data-bar-menu={inHeader ? '' : undefined}
                 align={inMenu ? 'start' : 'end'}
                 side={inMenu ? 'top' : 'bottom'}
                 sideOffset={8}

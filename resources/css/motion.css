@@ -63,6 +63,27 @@
     }
 }
 
+/*
+ * The top bar's own menus (language, appearance, notifications, the
+ * account), at Search's pace beside them: a short rise from their button,
+ * growing from the corner they hang from (owner, 2026-12-25: "make the bar
+ * menus open smooth like search"). Other menus keep a menu's pace.
+ */
+[data-slot='dropdown-menu-content'][data-bar-menu] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-scale: 0.98;
+    --tw-enter-translate-y: -0.25rem;
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.14s;
+        --tw-ease: var(--ease-leave);
+        --tw-exit-scale: 0.98;
+        --tw-exit-translate-y: -0.25rem;
+    }
+}
+
 /* Side panels. The library's own half a second was the slowest thing here. */
 [data-slot='sheet-content'] {
     --tw-animation-duration: 0.3s;
