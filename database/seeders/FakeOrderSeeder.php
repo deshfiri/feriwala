@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 /**
  * One fake, paid wholesale order from Partner 1 with two lines, ready to be
@@ -32,6 +33,12 @@ class FakeOrderSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException(
+                'FakeOrderSeeder creates made-up orders and logins with a known password and must never run in production.'
+            );
+        }
+
         $owner = User::query()->where('email', 'partner1@banij.test')->first();
 
         if ($owner === null) {

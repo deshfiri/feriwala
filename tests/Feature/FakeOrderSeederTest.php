@@ -18,3 +18,12 @@ it('seeds a paid order with two lines for Partner 1, and the fake Partners and S
         ->and($order->total->toDecimal())->toBe('8200.00')
         ->and(Supplier::query()->count())->toBe(5);
 });
+
+it('refuses to run in production', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => (new FakeOrderSeeder)->run())
+        ->toThrow(RuntimeException::class, 'must never run in production');
+
+    expect(Order::query()->count())->toBe(0);
+});
