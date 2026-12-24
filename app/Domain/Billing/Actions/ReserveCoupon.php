@@ -162,6 +162,8 @@ class ReserveCoupon
                 'currency' => $amount->currency->value,
                 'payment' => $payment->reference,
                 'assignment' => $assignment?->public_id,
+                // How the module's own protection capped it (D124): staff only.
+                'protection' => $outcome === null ? [] : $outcome->protection,
             ],
             'reserved_at' => now(),
         ]);

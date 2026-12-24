@@ -12,7 +12,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * The activation checkout: the package, the full breakdown, the coupon's outcome,
  * how long the attempt stays open and the gateways to pay with (§9).
  *
- * @property array{package: Package, quote: ActivationQuote, coupon: CouponOutcome|null, deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool}, gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null} $resource
+ * @property array{package: Package, quote: ActivationQuote, coupon: CouponOutcome|null, given_coupons: list<array{code: string, name: string}>, deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool}, gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null} $resource
  */
 class CheckoutResource extends JsonResource
 {
@@ -20,7 +20,8 @@ class CheckoutResource extends JsonResource
      * @return array{
      *     package: array{slug: string, name: string, validity_days: int|null},
      *     quote: QuoteResource,
-     *     coupon: array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null}|null,
+     *     coupon: array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null, automatic: bool}|null,
+     *     given_coupons: list<array{code: string, name: string}>,
      *     deadline: array{hours: int|null, expires_at: string|null, expired: bool, reconciling: bool},
      *     gateways: list<array{name: string, label: string, fx: array<string, mixed>|null}>,
      *     payer_address: array{gateways: list<string>, current: array<string, string|null>}|null
@@ -40,6 +41,8 @@ class CheckoutResource extends JsonResource
             'quote' => new QuoteResource($this->resource['quote']),
             /** The held coupon code's outcome, with the reason when it is refused. Null when no code was sent. */
             'coupon' => $this->resource['coupon']?->toArray(),
+            /** Coupon codes Banij gave this partner, to offer with a tap. */
+            'given_coupons' => $this->resource['given_coupons'],
             /**
              * Where the last attempt got to. `expires_at` while one is open, `expired` once the
              * last one lapsed, and `reconciling` when money arrived after it closed and staff

@@ -29,16 +29,35 @@ readonly class CouponOutcome
         public ?Money $requested = null,
         public CouponMethod $method = CouponMethod::Manual,
         public ?CouponAssignment $assignment = null,
+        /**
+         * How the module's own protection worked the discount out (D124), for
+         * the purchase's snapshot. Staff only: never sent to a partner.
+         *
+         * @var array<string, mixed>
+         */
+        public array $protection = [],
     ) {}
 
+    /**
+     * @param  array<string, mixed>  $protection
+     */
     public static function accepted(
         Coupon $coupon,
         Money $discount,
         ?Money $requested = null,
         CouponMethod $method = CouponMethod::Manual,
         ?CouponAssignment $assignment = null,
+        array $protection = [],
     ): self {
-        return new self(true, $coupon, $discount, null, $requested ?? $discount, $method, $assignment);
+        return new self(true, $coupon, $discount, null, $requested ?? $discount, $method, $assignment, $protection);
+    }
+
+    /** The same outcome, found by Banij rather than typed (D124). */
+    public function asAutomatic(): self
+    {
+        return $this->method === CouponMethod::Manual
+            ? new self($this->isAccepted, $this->coupon, $this->discount, $this->reason, $this->requested, CouponMethod::Automatic, $this->assignment, $this->protection)
+            : $this;
     }
 
     /**
@@ -58,7 +77,7 @@ readonly class CouponOutcome
     }
 
     /**
-     * @return array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null}
+     * @return array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null, automatic: bool}
      */
     public function toArray(): array
     {
@@ -68,6 +87,7 @@ readonly class CouponOutcome
             'name' => $this->coupon?->name,
             'discount' => $this->discount?->jsonSerialize(),
             'reason' => $this->message(),
+            'automatic' => $this->method === CouponMethod::Automatic,
         ];
     }
 }

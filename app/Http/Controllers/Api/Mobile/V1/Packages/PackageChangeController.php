@@ -7,9 +7,17 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
+use App\Domain\Billing\Actions\ReserveCoupon;
 use App\Domain\Billing\Actions\StartGatewayPayment;
+use App\Domain\Billing\CouponFinder;
+use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
+use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Package\Actions\OpenPackageChange;
+use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
@@ -48,20 +56,32 @@ class PackageChangeController extends MobileController
         protected AccountHoldings $holdings,
         protected PaymentGatewayManager $gateways,
         protected CollectPayerAddress $payerAddress,
+        protected PackageCouponPicker $picker,
+        protected CouponFinder $finder,
+        protected ReserveCoupon $reserveCoupon,
     ) {}
 
     /**
      * Package change options
      *
      * Every other available package with what moving to it would do: direction, the quote after
-     * credit, when it applies and anything blocking it. `409` with `code: no_current_package`
-     * when the account has no running term to move away from.
+     * credit, when it applies and anything blocking it. Pass `coupon` to see each upgrade's
+     * quote with that code (each option carries its own `coupon` outcome); with none, the best
+     * coupon that applies itself is shown unless `skip_automatic=1` is sent. `409` with
+     * `code: no_current_package` when the account has no running term to move away from.
      *
      * @response array{current: array{package: string|null, expires_at: string|null}, options: list<array<string, mixed>>, gateways: list<array{name: string, label: string, fx: mixed}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
      */
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            'coupon' => ['nullable', 'string', 'max:40'],
+            'skip_automatic' => ['nullable', 'boolean'],
+        ]);
+
         $account = $this->businessAccountFor($request);
+        $code = $request->query('coupon');
+        $skipAutomatic = $request->boolean('skip_automatic');
         $current = $this->currentTerm($account);
 
         if ($current === null) {
@@ -76,12 +96,14 @@ class PackageChangeController extends MobileController
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
-            ->map(function (Package $package) use ($current, $counts, $account) {
+            ->map(function (Package $package) use ($current, $counts, $account, $code, $skipAutomatic) {
                 $plan = $this->planner->plan($current, $package, $counts);
+                $coupon = $this->couponOutcome($code, $skipAutomatic, $account, $package, $plan);
 
                 return array_merge($plan->toArray(), [
                     'slug' => $package->slug,
-                    'quote' => $this->quotes->handle($plan, $account)->toArray(),
+                    'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
+                    'coupon' => $coupon?->toArray(),
                 ]);
             })
             ->all();
@@ -92,6 +114,7 @@ class PackageChangeController extends MobileController
                 'expires_at' => $current->expires_at?->toIso8601String(),
             ],
             'options' => $options,
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
                 'label' => (string) config("payment.gateways.{$name}.label", $name),
@@ -144,7 +167,8 @@ class PackageChangeController extends MobileController
 
         // Recalculated from the stored plan rather than trusting the request.
         $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
-        $quote = $this->quotes->handle($plan, $account);
+        $coupon = $this->couponOutcome($request->validated('coupon'), $request->boolean('skip_automatic'), $account, $target, $plan);
+        $quote = $this->quoteFor($plan, $account, $coupon);
 
         if (! $quote->isPayable()) {
             // Nothing to pay: it is settled deliberately, not silently activated here.
@@ -165,10 +189,41 @@ class PackageChangeController extends MobileController
             payable: $change,
         );
 
+        // Held now, when somebody commits to paying (§9, D124).
+        if ($coupon !== null && $coupon->isAccepted && $coupon->coupon !== null && $coupon->discount !== null) {
+            try {
+                $this->reserveCoupon->handle($coupon->coupon, $account, $payment, $coupon->discount, $coupon);
+            } catch (RuntimeException $exception) {
+                throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
+            }
+        }
+
         return new JsonResponse([
             'redirect_url' => $start->handle($payment, $gateway, $request, separateReturns: false),
             'payment_id' => $payment->public_id,
         ]);
+    }
+
+    /** An upgrade's coupon, off what is still owed after the credit; a move down takes none (D124). */
+    protected function couponOutcome(mixed $code, bool $skipAutomatic, BusinessAccount $account, Package $target, PackageChangePlan $plan): ?CouponOutcome
+    {
+        if (! $plan->isUpgrade() || ! $plan->payable()->isPositive()) {
+            return null;
+        }
+
+        return $this->picker->forCode($code, $skipAutomatic, $account, PackagePurchase::upgrade($target, $plan->grossFee, $plan->payable()));
+    }
+
+    protected function quoteFor(PackageChangePlan $plan, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote
+    {
+        $accepted = $coupon?->isAccepted === true;
+
+        return $this->quotes->handle(
+            $plan,
+            $account,
+            discount: $accepted ? $coupon->discount : null,
+            discountDescription: $accepted ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code]) : null,
+        );
     }
 
     protected function noCurrentPackage(): JsonResponse

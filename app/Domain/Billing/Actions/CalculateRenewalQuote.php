@@ -11,6 +11,7 @@ use App\Domain\Settings\SettingsRepository;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\TaxEngine;
 use App\Support\Money\Currency;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
@@ -43,10 +44,15 @@ class CalculateRenewalQuote
         protected TaxEngine $tax,
     ) {}
 
+    /**
+     * @param  Money|null  $discount  a coupon's discount (D124), taken off before tax, never more than the fee
+     */
     public function handle(
         SubscriptionTerms $terms,
         ?BusinessAccount $account = null,
         ?CarbonImmutable $at = null,
+        ?Money $discount = null,
+        ?string $discountDescription = null,
     ): ActivationQuote {
         $currency = Currency::from($terms->currencyCode);
         $at ??= CarbonImmutable::now();
@@ -69,8 +75,16 @@ class CalculateRenewalQuote
             __('package.renewal.line', ['package' => $terms->name]),
         )];
 
+        $taxable = $fee;
+
+        if ($discount !== null && $discount->isPositive()) {
+            $applied = $discount->greaterThan($fee) ? $fee : $discount;
+            $lines[] = new QuoteLine(AllocationType::Discount, $applied, $discountDescription);
+            $taxable = $fee->minus($applied);
+        }
+
         $charge = $this->tax->charge(
-            amount: $fee,
+            amount: $taxable,
             feeType: AllocationType::RenewalFee,
             account: $account,
             at: $at,

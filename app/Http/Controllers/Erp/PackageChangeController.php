@@ -7,9 +7,17 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
+use App\Domain\Billing\Actions\ReserveCoupon;
+use App\Domain\Billing\CouponFinder;
+use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Package\Actions\OpenPackageChange;
+use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
@@ -47,11 +55,17 @@ class PackageChangeController extends Controller
 {
     use ResolvesBusinessAccount;
 
+    /** The checkout an upgrade's coupon is kept under (D124). */
+    public const COUPON_CHECKOUT = 'upgrade';
+
     public function __construct(
         protected PackageChangePlanner $planner,
         protected OpenPackageChange $open,
         protected CalculatePackageChangeQuote $quotes,
         protected AccountHoldings $holdings,
+        protected PackageCouponPicker $picker,
+        protected CouponFinder $finder,
+        protected ReserveCoupon $reserveCoupon,
     ) {}
 
     public function index(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
@@ -71,12 +85,15 @@ class PackageChangeController extends Controller
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
-            ->map(function (Package $package) use ($current, $counts, $account) {
+            ->map(function (Package $package) use ($current, $counts, $account, $request) {
                 $plan = $this->planner->plan($current, $package, $counts);
+                // Each package's own coupon outcome: a code can be for one package and not another.
+                $coupon = $this->couponOutcome($request, $account, $package, $plan);
 
                 return array_merge($plan->toArray(), [
                     'slug' => $package->slug,
-                    'quote' => $this->quotes->handle($plan, $account)->toArray(),
+                    'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
+                    'coupon' => $coupon?->toArray(),
                 ]);
             })
             ->all();
@@ -87,6 +104,9 @@ class PackageChangeController extends Controller
                 'expires_at' => $current->expires_at?->toIso8601String(),
             ],
             'options' => $options,
+            // The code typed for this change, if any (D124).
+            'coupon_code' => $request->session()->get($this->picker->codeKey(self::COUPON_CHECKOUT)),
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
                 'label' => config("payment.gateways.{$name}.label", $name),
@@ -134,7 +154,8 @@ class PackageChangeController extends Controller
 
         // Recalculated from the stored plan rather than trusting the request.
         $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
-        $quote = $this->quotes->handle($plan, $account);
+        $coupon = $this->couponOutcome($request, $account, $target, $plan);
+        $quote = $this->quoteFor($plan, $account, $coupon);
 
         if (! $quote->isPayable()) {
             // Nothing to pay — a downgrade onto a free plan, or an upgrade the
@@ -154,6 +175,17 @@ class PackageChangeController extends Controller
             idempotencyKey: 'package-change:'.$change->public_id,
             payable: $change,
         );
+
+        // The coupon is held now, when somebody commits to paying (§9, D124).
+        if ($coupon !== null && $coupon->isAccepted && $coupon->coupon !== null && $coupon->discount !== null) {
+            try {
+                $this->reserveCoupon->handle($coupon->coupon, $account, $payment, $coupon->discount, $coupon);
+            } catch (RuntimeException $exception) {
+                $this->picker->forget($request->session(), self::COUPON_CHECKOUT);
+
+                throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
+            }
+        }
 
         $payment->forceFill(['gateway' => $validated['gateway']])->save();
 
@@ -181,6 +213,50 @@ class PackageChangeController extends Controller
 
         // Another origin: the browser goes there itself (§26.4).
         return GatewayNavigation::to($redirect->url, $validated['gateway']);
+    }
+
+    /**
+     * Keep a coupon code for an upgrade, or clear it (D124). Nothing is spent:
+     * it is checked again on every render and at payment.
+     */
+    public function applyCoupon(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['code' => ['nullable', 'string', 'max:40']]);
+
+        $this->picker->apply($request->session(), self::COUPON_CHECKOUT, $validated['code'] ?? null);
+
+        return back();
+    }
+
+    /**
+     * The coupon on moving to this package: an upgrade only, and only off
+     * what is still owed after the credit for unused time (D124). A move
+     * down takes no coupon.
+     */
+    protected function couponOutcome(Request $request, BusinessAccount $account, Package $target, PackageChangePlan $plan): ?CouponOutcome
+    {
+        if (! $plan->isUpgrade() || ! $plan->payable()->isPositive()) {
+            return null;
+        }
+
+        return $this->picker->outcome(
+            $request->session(),
+            self::COUPON_CHECKOUT,
+            $account,
+            PackagePurchase::upgrade($target, $plan->grossFee, $plan->payable()),
+        );
+    }
+
+    protected function quoteFor(PackageChangePlan $plan, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote
+    {
+        $accepted = $coupon?->isAccepted === true;
+
+        return $this->quotes->handle(
+            $plan,
+            $account,
+            discount: $accepted ? $coupon->discount : null,
+            discountDescription: $accepted ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code]) : null,
+        );
     }
 
     /**

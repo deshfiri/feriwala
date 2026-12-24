@@ -5,10 +5,12 @@ namespace App\Domain\Billing;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\CouponAccess;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Models\Package;
 use App\Support\Money\Currency;
@@ -39,9 +41,13 @@ class CouponValidator
         protected Entitlements $entitlements,
         protected CouponEligibility $eligibility,
         protected CouponBudget $budgets,
+        protected PackagePriceProtection $protection,
     ) {}
 
     /**
+     * A package coupon on a new partner's first package (D118): the fees it
+     * could come off, before any discount or tax.
+     *
      * @param  Money  $registrationFee  the fees the discount could come off,
      * @param  Money  $packageFee  before any discount or tax
      */
@@ -51,6 +57,24 @@ class CouponValidator
         Package $package,
         Money $registrationFee,
         Money $packageFee,
+        ?CarbonImmutable $at = null,
+    ): CouponOutcome {
+        return $this->validateForPackage($code, $account, PackagePurchase::activation($package, $registrationFee, $packageFee), $at);
+    }
+
+    /**
+     * A package coupon on any of the four package purchases (D124): a new
+     * package, an upgrade, a renewal, or a renewal after the term ran out.
+     *
+     * After the coupon's own window come the purchase it works on, the
+     * packages it is for, and the package's minimum selling price, which
+     * lowers the discount or refuses the code as the coupon says, before the
+     * partner rules, limits and budgets every module shares.
+     */
+    public function validateForPackage(
+        ?string $code,
+        BusinessAccount $account,
+        PackagePurchase $purchase,
         ?CarbonImmutable $at = null,
     ): CouponOutcome {
         $at ??= CarbonImmutable::now();
@@ -80,23 +104,62 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.wholesale_only', $coupon);
         }
 
-        if ($coupon->package_id !== null && $coupon->package_id !== $package->id) {
+        if (! $coupon->worksOn($purchase->kind)) {
+            return CouponOutcome::refused('billing.coupons.refused.not_for_purchase', $coupon);
+        }
+
+        if (! $this->packageAllows($coupon, $purchase->package->id)) {
             return CouponOutcome::refused('billing.coupons.refused.other_package', $coupon);
         }
 
-        if ($coupon->currency_code !== $registrationFee->currency->value) {
+        if ($coupon->currency_code !== $purchase->packageFee->currency->value) {
             // A coupon priced in another currency cannot be applied by
             // converting it here: a rate nobody agreed is not a discount.
             return CouponOutcome::refused('billing.coupons.refused.currency', $coupon);
         }
 
-        $base = $this->baseFor($coupon, $registrationFee, $packageFee);
+        $base = $this->baseFor($coupon, $purchase->registrationFee, $purchase->packageFee);
 
         if (! $base->isPositive()) {
             return CouponOutcome::refused('billing.coupons.refused.nothing_to_discount', $coupon);
         }
 
-        return $this->settle($coupon, $account, $registrationFee->plus($packageFee), $base, $at);
+        // The package's minimum selling price (D124). Never named to the partner.
+        $ceiling = $this->protection->room($purchase, $coupon->applies_to);
+
+        if ($ceiling === null || ! $ceiling->isPositive()) {
+            return CouponOutcome::refused('billing.coupons.refused.not_on_package', $coupon);
+        }
+
+        return $this->settle($coupon, $account, $purchase->eligible(), $base, $at, $ceiling, [
+            'purchase' => $purchase->kind->value,
+            'package' => $purchase->package->slug,
+            'price' => $purchase->price->toDecimal(),
+            'minimum_price' => $purchase->package->minimum_price?->toDecimal(),
+            'most_off' => $ceiling->toDecimal(),
+        ]);
+    }
+
+    /**
+     * Whether the coupon's package lists let it come off this package: kept
+     * off an excluded one, and limited to the chosen ones when it has any.
+     */
+    public function packageAllows(Coupon $coupon, ?int $packageId): bool
+    {
+        $rules = $coupon->packageRules()->pluck('rule', 'package_id');
+
+        // A coupon from before the lists (D118) named one package in its own column.
+        if ($rules->isEmpty()) {
+            return $coupon->package_id === null || $coupon->package_id === $packageId;
+        }
+
+        $rule = $packageId === null ? null : ($rules[$packageId] ?? null);
+
+        if ($rule === CouponPackage::EXCLUDE) {
+            return false;
+        }
+
+        return ! $rules->contains(CouponPackage::INCLUDE) || $rule === CouponPackage::INCLUDE;
     }
 
     /**
@@ -144,8 +207,7 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.not_for_wholesale', $coupon);
         }
 
-        if ($coupon->package_id !== null
-            && $this->entitlements->activePackage($account)?->package_id !== $coupon->package_id) {
+        if (! $this->packageAllows($coupon, $this->entitlements->activePackage($account)?->package_id)) {
             return CouponOutcome::refused('billing.coupons.refused.other_package', $coupon);
         }
 
@@ -165,12 +227,18 @@ class CouponValidator
      * partner rules, the minimum spend and usage limits, and then the budgets,
      * which lower the discount or refuse the code as the coupon says.
      */
+    /**
+     * @param  Money|null  $ceiling  the most the module's own protection lets it take off
+     * @param  array<string, mixed>  $protection  how that most was worked out, for the snapshot
+     */
     protected function settle(
         Coupon $coupon,
         BusinessAccount $account,
         Money $spend,
         Money $base,
         CarbonImmutable $at,
+        ?Money $ceiling = null,
+        array $protection = [],
     ): CouponOutcome {
         $access = $this->eligibility->check($coupon, $account->id, $at);
 
@@ -185,13 +253,24 @@ class CouponValidator
         }
 
         $requested = $coupon->discountOn($base);
-        $discount = $this->withinBudget($coupon, $account, $requested, $at);
+        $allowed = $requested;
+
+        // More than the module's protection allows: lowered to it, or refused.
+        if ($ceiling !== null && $requested->greaterThan($ceiling)) {
+            if ($coupon->over_limit === CouponOverLimit::Refuse) {
+                return CouponOutcome::refused('billing.coupons.refused.not_on_package', $coupon);
+            }
+
+            $allowed = $ceiling;
+        }
+
+        $discount = $this->withinBudget($coupon, $account, $allowed, $at);
 
         if ($discount === null) {
             return CouponOutcome::refused('billing.coupons.refused.budget', $coupon);
         }
 
-        return CouponOutcome::accepted($coupon, $discount, $requested, $access->method, $access->assignment);
+        return CouponOutcome::accepted($coupon, $discount, $requested, $access->method, $access->assignment, $protection);
     }
 
     /**

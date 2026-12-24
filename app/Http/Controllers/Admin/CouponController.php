@@ -10,6 +10,7 @@ use App\Domain\Billing\Data\CouponDetails;
 use App\Domain\Billing\Enums\CouponAudience;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\CouponOverLimit;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\RedemptionStatus;
@@ -17,8 +18,10 @@ use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponAssignment;
 use App\Domain\Billing\Models\CouponEvent;
+use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
 use App\Domain\Billing\Models\CouponRedemption;
+use App\Domain\Billing\PackagePriceProtection;
 use App\Domain\Package\Models\Package;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -77,10 +80,10 @@ class CouponController extends Controller
 
         $coupons = Coupon::query()
             ->inModule($module)
-            ->with('package:id,slug,name')
+            ->with('packageRules.package:id,slug,name')
             ->tap(fn (Builder $query) => Search::in($query, $search, [Search::code('coupons.code'), Search::text('coupons.name')]))
             ->tap(fn (Builder $query) => $this->inState($query, $state, $now))
-            ->when($package !== '', fn (Builder $query) => $query->where('package_id', $packageId ?? 0))
+            ->when($package !== '', fn (Builder $query) => $query->whereHas('packageRules', fn (Builder $rule) => $rule->where('package_id', $packageId ?? 0)->where('rule', CouponPackage::INCLUDE)))
             ->when($partner !== '', fn (Builder $query) => $query->where(fn (Builder $any) => $any
                 ->whereHas('partners', fn (Builder $rule) => $rule->where('business_account_id', $partnerId ?? 0)->where('rule', CouponPartner::INCLUDE))
                 ->orWhereHas('assignments', fn (Builder $given) => $given->where('business_account_id', $partnerId ?? 0)->whereNull('revoked_at'))
@@ -118,6 +121,8 @@ class CouponController extends Controller
             ],
             'states' => array_map(fn (string $one) => ['value' => $one, 'label' => __('billing.package_coupons.state.'.$one)], self::STATES),
             'choices' => $this->choices($module),
+            // Packages no coupon can come off yet, for staff to fix (D124).
+            'pricing' => $module === CouponModule::Package ? $this->pricingProblems() : [],
             'can' => $this->abilities($actor),
         ]);
     }
@@ -126,7 +131,7 @@ class CouponController extends Controller
     {
         Gate::authorize('view', $coupon);
 
-        $coupon->load(['package:id,slug,name', 'partners.businessAccount:id,public_id,name,partner_number']);
+        $coupon->load(['packageRules.package:id,slug,name', 'partners.businessAccount:id,public_id,name,partner_number']);
         $now = CarbonImmutable::now();
         $sums = $this->sums([$coupon->id]);
         $figures = $this->budgets->figures($coupon);
@@ -414,7 +419,11 @@ class CouponController extends Controller
             'percent_off' => $percent ? CouponDetails::percentFrom($coupon->value) : null,
             'amount_off' => $percent ? null : $coupon->amount?->jsonSerialize(),
             'applies_to' => $coupon->applies_to->value,
-            'package' => $coupon->package === null ? null : ['value' => $coupon->package->slug, 'label' => $coupon->package->name],
+            'included_packages' => $this->packageOptions($coupon, CouponPackage::INCLUDE),
+            'excluded_packages' => $this->packageOptions($coupon, CouponPackage::EXCLUDE),
+            'purchases' => $coupon->module === CouponModule::Package ? ($coupon->purchases ?? [CouponPurchase::Activation->value]) : [],
+            'automatic' => $coupon->automatic,
+            'priority' => $coupon->priority,
             'min_spend' => $coupon->minimum_spend?->jsonSerialize(),
             'max_discount' => $coupon->maximum_discount?->jsonSerialize(),
             'usage_limit' => $coupon->usage_limit,
@@ -443,6 +452,39 @@ class CouponController extends Controller
     }
 
     /**
+     * @return list<array{value: string, label: string}>
+     */
+    protected function packageOptions(Coupon $coupon, string $rule): array
+    {
+        $rules = $coupon->relationLoaded('packageRules') ? $coupon->packageRules : $coupon->packageRules()->with('package:id,slug,name')->get();
+
+        return array_values($rules->where('rule', $rule)
+            ->map(fn (CouponPackage $one) => ['value' => $one->package->slug, 'label' => $one->package->name])
+            ->values()
+            ->all());
+    }
+
+    /**
+     * Packages no coupon can come off until staff fix their price (D124):
+     * no minimum selling price yet, or a fee already below it.
+     *
+     * @return list<array{value: string, label: string, problem: string}>
+     */
+    protected function pricingProblems(): array
+    {
+        $protection = app(PackagePriceProtection::class);
+
+        return array_values(Package::query()
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Package $package) => ['value' => $package->slug, 'label' => $package->name, 'problem' => $protection->problem($package)])
+            ->filter(fn (array $row) => $row['problem'] !== null)
+            ->values()
+            ->all());
+    }
+
+    /**
      * @return array{value: string, label: string, note: string|null}
      */
     protected function partnerOption(?BusinessAccount $account): array
@@ -467,6 +509,9 @@ class CouponController extends Controller
                 ->map(fn (BusinessAccount $account) => $this->partnerOption($account))->all(),
             'audiences' => array_map(fn (CouponAudience $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.audience.'.$one->value)], CouponAudience::cases()),
             'over_limits' => array_map(fn (CouponOverLimit $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.over_limit.'.$one->value)], CouponOverLimit::cases()),
+            'purchases' => $module === CouponModule::Package
+                ? array_map(fn (CouponPurchase $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.purchase.'.$one->value)], CouponPurchase::cases())
+                : [],
         ];
     }
 
@@ -527,6 +572,14 @@ class CouponController extends Controller
             'value' => ['required', 'string', 'max:20'],
             'applies_to' => ['required', Rule::in(array_map(fn (CouponScope $scope) => $scope->value, $module->scopes()))],
             'package' => ['nullable', 'string', Rule::exists(Package::class, 'slug')],
+            'included_packages' => ['nullable', 'array', 'max:200'],
+            'included_packages.*' => ['string', 'distinct', Rule::exists(Package::class, 'slug')],
+            'excluded_packages' => ['nullable', 'array', 'max:200'],
+            'excluded_packages.*' => ['string', 'distinct', Rule::exists(Package::class, 'slug')],
+            'purchases' => ['nullable', 'array'],
+            'purchases.*' => ['string', 'distinct', Rule::enum(CouponPurchase::class)],
+            'automatic' => ['sometimes', 'boolean'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'min_spend' => ['nullable', new DecimalAmountRule],
             'max_discount' => ['nullable', new DecimalAmountRule],
             'usage_limit' => ['nullable', 'integer', 'min:1'],
@@ -567,9 +620,8 @@ class CouponController extends Controller
             basisPoints: $basisPoints,
             amount: $amount,
             appliesTo: CouponScope::from($validated['applies_to']),
-            packageId: $module === CouponModule::Package && filled($validated['package'] ?? null)
-                ? Package::query()->where('slug', $validated['package'])->value('id')
-                : null,
+            // Packages are chosen in the lists below (D124); the single package is gone.
+            packageId: null,
             minimumSpend: DecimalAmount::parseOrNull($validated['min_spend'] ?? null),
             maximumDiscount: DecimalAmount::parseOrNull($validated['max_discount'] ?? null),
             usageLimit: isset($validated['usage_limit']) ? (int) $validated['usage_limit'] : null,
@@ -587,6 +639,15 @@ class CouponController extends Controller
             giveBackOnRefund: (bool) ($validated['give_back_on_refund'] ?? true),
             includedPartnerIds: $this->partnerIds($validated['included_partners'] ?? [], 'included_partners'),
             excludedPartnerIds: $this->partnerIds($validated['excluded_partners'] ?? [], 'excluded_partners'),
+            purchases: $module === CouponModule::Package
+                ? array_values(array_key_exists('purchases', $validated) ? ($validated['purchases'] ?? []) : [CouponPurchase::Activation->value])
+                : [],
+            includedPackageIds: $module === CouponModule::Package
+                ? $this->packageIds([...($validated['included_packages'] ?? []), ...(filled($validated['package'] ?? null) ? [$validated['package']] : [])])
+                : [],
+            excludedPackageIds: $module === CouponModule::Package ? $this->packageIds($validated['excluded_packages'] ?? []) : [],
+            automatic: (bool) ($validated['automatic'] ?? false),
+            priority: (int) ($validated['priority'] ?? 0),
         );
     }
 
@@ -606,6 +667,22 @@ class CouponController extends Controller
             throw ValidationException::withMessages([$field => __('billing.package_coupons.refused.partners')]);
         }
 
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * @param  array<int, string>  $slugs
+     * @return list<int>
+     */
+    protected function packageIds(array $slugs): array
+    {
+        if ($slugs === []) {
+            return [];
+        }
+
+        $ids = array_values(Package::query()->whereIn('slug', array_unique($slugs))->pluck('id')->map(fn ($id) => (int) $id)->all());
         sort($ids);
 
         return $ids;

@@ -41,6 +41,16 @@ decimal strings in Taka, for example `"500.00"`.
   `GET /checkout` response.
 - `429` on `/checkout/coupon` (and the wholesale `PUT /wholesale/checkout/coupon`): more than 10
   codes tried in a minute. Wait a minute, then let the partner try again.
+- With no `coupon` sent, the checkout shows the best coupon that applies itself:
+  `coupon.automatic` is `true`. When the partner removes it, send `skip_automatic=1` with
+  `GET /checkout` and `POST /checkout` so it stays off. `POST /checkout/coupon` with an empty code
+  also returns the checkout without one.
+- `given_coupons` lists the codes Banij gave this partner (`code`, `name`). Show them under the
+  coupon box; tapping one sends that code.
+- Renewals (`GET/POST /subscription/renew`) and upgrades (`GET/POST /subscription/change`) take
+  the same `coupon` and `skip_automatic`. On `GET /subscription/change` each option has its own
+  `coupon` outcome, because a code can fit one package and not another. A move down takes no
+  coupon.
 
 ## 2. Wallet top-up (account must be activated)
 

@@ -10,10 +10,13 @@ use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\ReserveCoupon;
 use App\Domain\Billing\Actions\StartGatewayPayment;
+use App\Domain\Billing\CouponFinder;
 use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
@@ -47,6 +50,7 @@ class CheckoutController extends MobileController
 
     public function __construct(
         protected CouponValidator $coupons,
+        protected CouponFinder $finder,
         protected ReserveCoupon $reserveCoupon,
         protected ExpireUnpaidPayments $expiries,
         protected PaymentDeadline $deadline,
@@ -60,16 +64,21 @@ class CheckoutController extends MobileController
      *
      * The breakdown for the package the account has chosen: every line, the total, the
      * gateways available and how long the attempt stays open. Pass `coupon` to see the
-     * total with that code applied (nothing is spent by looking). `409` with
+     * total with that code applied (nothing is spent by looking). With no code, the best
+     * coupon that applies itself is shown (`coupon.automatic` is true); send
+     * `skip_automatic=1` once the partner removes it. `409` with
      * `code: no_package_selected` when no package has been chosen yet.
      *
      * @response CheckoutResource
      */
     public function show(Request $request): CheckoutResource|JsonResponse
     {
-        $request->validate(['coupon' => ['nullable', 'string', 'max:40']]);
+        $request->validate([
+            'coupon' => ['nullable', 'string', 'max:40'],
+            'skip_automatic' => ['nullable', 'boolean'],
+        ]);
 
-        return $this->summary($request, $request->query('coupon'));
+        return $this->summary($request, $request->query('coupon'), $request->boolean('skip_automatic'));
     }
 
     /**
@@ -77,13 +86,14 @@ class CheckoutController extends MobileController
      *
      * Works the checkout out again with the given code and says whether it is accepted, and
      * if not why. Nothing is stored or reserved: send the same code in `POST /checkout` to
-     * pay with it. An empty code returns the checkout without one.
+     * pay with it. An empty code returns the checkout without one, automatic coupons
+     * included.
      *
      * @response CheckoutResource
      */
     public function coupon(CheckoutCouponRequest $request): CheckoutResource|JsonResponse
     {
-        return $this->summary($request, $request->validated('code'));
+        return $this->summary($request, $request->validated('code'), true);
     }
 
     /**
@@ -115,7 +125,7 @@ class CheckoutController extends MobileController
         // onboarding asks for it (D39), so the checkout asks instead.
         $this->payerAddress->requireFrom($account, $request);
 
-        $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package);
+        $coupon = $this->couponOutcome($request->validated('coupon'), $account, $package, $request->boolean('skip_automatic'));
         $quote = $this->quoteFor($package, $account, $coupon);
 
         // Close anything overdue before recording (§9).
@@ -158,7 +168,7 @@ class CheckoutController extends MobileController
         ]);
     }
 
-    protected function summary(Request $request, mixed $code): CheckoutResource|JsonResponse
+    protected function summary(Request $request, mixed $code, bool $skipAutomatic = false): CheckoutResource|JsonResponse
     {
         $account = $this->businessAccountFor($request);
 
@@ -169,7 +179,7 @@ class CheckoutController extends MobileController
             return $this->noPackage();
         }
 
-        $coupon = $this->couponOutcome($code, $account, $package);
+        $coupon = $this->couponOutcome($code, $account, $package, $skipAutomatic);
         $quote = $this->quoteFor($package, $account, $coupon);
 
         // Anything past its deadline is closed before the answer, so the app never offers
@@ -180,6 +190,7 @@ class CheckoutController extends MobileController
             'package' => $package,
             'quote' => $quote,
             'coupon' => $coupon,
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'deadline' => $this->deadlineFor($subscription),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
@@ -199,23 +210,23 @@ class CheckoutController extends MobileController
     }
 
     /**
-     * The coupon, validated against this purchase. Null when no code was sent.
+     * The coupon, validated against this purchase: the code sent, or with none the best
+     * one that applies itself, unless the partner removed it.
      */
-    protected function couponOutcome(mixed $code, BusinessAccount $account, Package $package): ?CouponOutcome
+    protected function couponOutcome(mixed $code, BusinessAccount $account, Package $package, bool $skipAutomatic = false): ?CouponOutcome
     {
-        if (! is_string($code) || trim($code) === '') {
-            return null;
+        $base = $this->quotes->handle($package, account: $account);
+        $purchase = PackagePurchase::activation(
+            $package,
+            $base->amountFor(AllocationType::RegistrationFee),
+            $base->amountFor(AllocationType::PackageFee),
+        );
+
+        if (is_string($code) && trim($code) !== '') {
+            return $this->coupons->validateForPackage(trim($code), $account, $purchase);
         }
 
-        $base = $this->quotes->handle($package, account: $account);
-
-        return $this->coupons->validate(
-            code: trim($code),
-            account: $account,
-            package: $package,
-            registrationFee: $base->amountFor(AllocationType::RegistrationFee),
-            packageFee: $base->amountFor(AllocationType::PackageFee),
-        );
+        return $skipAutomatic ? null : $this->finder->bestForPackage($account, $purchase);
     }
 
     protected function quoteFor(Package $package, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote

@@ -7,9 +7,17 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateRenewalQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
+use App\Domain\Billing\Actions\ReserveCoupon;
 use App\Domain\Billing\Actions\StartGatewayPayment;
+use App\Domain\Billing\CouponFinder;
+use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
+use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Package\Actions\OpenRenewal;
+use App\Domain\Package\Data\SubscriptionTerms;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\Queries\AccountSubscription;
@@ -22,6 +30,7 @@ use App\Support\Money\Currency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Renewing the term an account is on (§8.2, §8.4).
@@ -44,19 +53,29 @@ class RenewalController extends MobileController
         protected CalculateRenewalQuote $quotes,
         protected PaymentGatewayManager $gateways,
         protected CollectPayerAddress $payerAddress,
+        protected PackageCouponPicker $picker,
+        protected CouponFinder $finder,
+        protected ReserveCoupon $reserveCoupon,
     ) {}
 
     /**
      * Renewal
      *
      * Opens the renewal and shows its terms: the package, validity, when the renewed term starts,
-     * the quote and the gateways available. `409` with `code: renewal_unavailable` and a `message`
-     * saying why when the term cannot be renewed now.
+     * the quote and the gateways available. Pass `coupon` to see the quote with that code; with
+     * none, the best coupon that applies itself is shown unless `skip_automatic=1` is sent.
+     * `409` with `code: renewal_unavailable` and a `message` saying why when the term cannot be
+     * renewed now.
      *
-     * @response array{current: SubscriptionResource|null, renewal: array<string, mixed>, quote: array<string, mixed>, gateways: list<array{name: string, label: string, fx: mixed}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
+     * @response array{current: SubscriptionResource|null, renewal: array<string, mixed>, quote: array<string, mixed>, coupon: array<string, mixed>|null, given_coupons: list<array{code: string, name: string}>, gateways: list<array{name: string, label: string, fx: mixed}>, payer_address: array{gateways: list<string>, current: array<string, string|null>}|null}
      */
     public function show(Request $request, AccountSubscription $subscriptions): JsonResponse
     {
+        $request->validate([
+            'coupon' => ['nullable', 'string', 'max:40'],
+            'skip_automatic' => ['nullable', 'boolean'],
+        ]);
+
         $account = $this->businessAccountFor($request);
         $current = $this->currentTerm($account);
 
@@ -75,7 +94,8 @@ class RenewalController extends MobileController
             return $this->unavailable(__('package.renewal.terms_unavailable'));
         }
 
-        $quote = $this->quotes->handle($terms, account: $account);
+        $coupon = $this->couponOutcome($request->query('coupon'), $request->boolean('skip_automatic'), $account, $renewal, $current);
+        $quote = $this->quoteFor($terms, $account, $coupon);
         $currentTerm = $subscriptions->current($account);
 
         return new JsonResponse([
@@ -93,6 +113,8 @@ class RenewalController extends MobileController
                     ->toIso8601String(),
             ],
             'quote' => $quote->toArray(),
+            'coupon' => $coupon?->toArray(),
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
                 'label' => (string) config("payment.gateways.{$name}.label", $name),
@@ -131,8 +153,9 @@ class RenewalController extends MobileController
         // Every payment is made with a complete billing address.
         $this->payerAddress->requireFrom($account, $request);
 
-        // Recalculated here rather than trusting anything submitted.
-        $quote = $this->quotes->handle($terms, account: $account);
+        // Recalculated here rather than trusting anything submitted, the coupon included.
+        $coupon = $this->couponOutcome($request->validated('coupon'), $request->boolean('skip_automatic'), $account, $renewal, $this->currentTerm($account));
+        $quote = $this->quoteFor($terms, $account, $coupon);
 
         if (! $quote->isPayable()) {
             throw ValidationException::withMessages([
@@ -150,10 +173,48 @@ class RenewalController extends MobileController
             payable: $renewal,
         );
 
+        // Held now, when somebody commits to paying (§9, D124).
+        if ($coupon !== null && $coupon->isAccepted && $coupon->coupon !== null && $coupon->discount !== null) {
+            try {
+                $this->reserveCoupon->handle($coupon->coupon, $account, $payment, $coupon->discount, $coupon);
+            } catch (RuntimeException $exception) {
+                throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
+            }
+        }
+
         return new JsonResponse([
             'redirect_url' => $start->handle($payment, (string) $request->validated('gateway'), $request, separateReturns: false),
             'payment_id' => $payment->public_id,
         ]);
+    }
+
+    /** The renewal's coupon: a renewal after the term ran out is the partner coming back (D124). */
+    protected function couponOutcome(mixed $code, bool $skipAutomatic, BusinessAccount $account, UserPackage $renewal, ?UserPackage $current): ?CouponOutcome
+    {
+        $terms = $renewal->terms();
+        $package = $renewal->package;
+
+        if ($terms === null || $package === null) {
+            return null;
+        }
+
+        return $this->picker->forCode($code, $skipAutomatic, $account, PackagePurchase::renewal(
+            $package,
+            $terms->renewalFee ?? $terms->fee,
+            afterExpiry: $current?->status === UserPackageStatus::Expired,
+        ));
+    }
+
+    protected function quoteFor(SubscriptionTerms $terms, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote
+    {
+        $accepted = $coupon?->isAccepted === true;
+
+        return $this->quotes->handle(
+            $terms,
+            account: $account,
+            discount: $accepted ? $coupon->discount : null,
+            discountDescription: $accepted ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code]) : null,
+        );
     }
 
     protected function unavailable(string $message): JsonResponse
