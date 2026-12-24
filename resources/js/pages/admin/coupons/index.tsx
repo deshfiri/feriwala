@@ -3,6 +3,7 @@ import {
     Archive,
     ArchiveRestore,
     ArrowLeft,
+    BarChart3,
     CircleSlash,
     Copy,
     Eye,
@@ -49,6 +50,7 @@ import type { Money } from '@/lib/money';
 import { COUPON_TONES, couponDay as day } from '@/lib/coupons';
 import type { Column, Paginator } from '@/types';
 import CouponController from '@/actions/App/Http/Controllers/Admin/CouponController';
+import CouponReportController from '@/actions/App/Http/Controllers/Admin/CouponReportController';
 import { index as packagesIndex } from '@/routes/admin/packages';
 
 type Props = {
@@ -441,16 +443,29 @@ export default function Coupons({
                 <PageHeader
                     title={t('billing.package_coupons.title')}
                     actions={
-                        can.create ? (
-                            <Button
-                                size="sm"
-                                onClick={() => setEditing({ kind: 'new' })}
-                                data-test="coupon-add"
-                            >
-                                <Plus aria-hidden="true" />
-                                {t('billing.package_coupons.add')}
+                        <div className="flex items-center gap-2">
+                            <Button size="sm" variant="outline" asChild>
+                                <Link
+                                    href={CouponReportController.show.url({
+                                        query: { module },
+                                    })}
+                                    data-test="coupon-reports"
+                                >
+                                    <BarChart3 aria-hidden="true" />
+                                    {t('billing.coupon_reports.open')}
+                                </Link>
                             </Button>
-                        ) : undefined
+                            {can.create && (
+                                <Button
+                                    size="sm"
+                                    onClick={() => setEditing({ kind: 'new' })}
+                                    data-test="coupon-add"
+                                >
+                                    <Plus aria-hidden="true" />
+                                    {t('billing.package_coupons.add')}
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
 
