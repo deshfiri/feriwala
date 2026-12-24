@@ -33,7 +33,7 @@ export type Entry = {
     label?: string;
     description?: string;
     alt?: string;
-    /** A video that is a link to one, not a file. */
+    /** A video or a picture that is a link to one, not a file. */
     linked?: boolean;
     /** `empty` until a picture or video is chosen for it. */
     state: 'empty' | 'waiting' | 'uploading' | 'ready' | 'failed';
@@ -447,9 +447,13 @@ export function useContentUploads({
     return { entries, addBlock, putFiles, change, remove, retry, move };
 }
 
-/** What it is released as: a video is a video, a link to one too. */
+/** What it is released as: a video is a video, a link to one too; so is a picture (D123). */
 export const typeOf = (entry: Entry): string =>
-    entry.linked && entry.type === 'other' ? 'product_video' : entry.type;
+    entry.linked && entry.type === 'other'
+        ? entry.kind === 'image'
+            ? 'product_image'
+            : 'product_video'
+        : entry.type;
 
 export function isAddress(value: string | undefined): boolean {
     try {

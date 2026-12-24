@@ -170,7 +170,8 @@ class PartnerContentLibrary
     {
         return ContentItem::query()->live()
             ->where('product_id', $product->id)
-            ->whereNull('url')
+            // A link is only opened; a picture's link is saved as a picture is (D123).
+            ->where(fn (Builder $query) => $query->whereNull('url')->orWhereNotNull('link_mime_type'))
             ->when($group !== null, fn (Builder $query) => $query->whereIn('type', $group?->typeValues() ?? []))
             ->when($release !== null, fn (Builder $query) => $query->whereHas('release', fn (Builder $of) => $of->where('public_id', $release)))
             ->when($publicIds !== null, fn (Builder $query) => $query->whereIn('public_id', $publicIds ?? []))

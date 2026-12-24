@@ -72,6 +72,7 @@ const row = (values: Partial<ContentRow>): ContentRow => ({
     size: 44040192,
     thumbnail: null,
     link: null,
+    by_link: false,
     published_at: '2026-12-20T10:00:00+06:00',
     is_new: true,
     ...values,

@@ -41,7 +41,9 @@ class ContentItemController extends Controller
     {
         $this->viewer($request);
 
-        return $this->downloads->respond($this->item($item)) ?? $this->downloads->missing();
+        $record = $this->item($item);
+
+        return $this->downloads->respond($record) ?? $this->downloads->missing($record);
     }
 
     /** One thing done to every item chosen. */

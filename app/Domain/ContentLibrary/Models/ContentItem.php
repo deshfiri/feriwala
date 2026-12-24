@@ -31,6 +31,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $original_name
  * @property string|null $body
  * @property string|null $url
+ * @property string|null $link_mime_type what a picture's link gave when it was checked (D123)
  * @property string|null $label
  * @property string|null $description
  * @property string|null $alt
@@ -136,10 +137,16 @@ class ContentItem extends Model
             ->orderBy('id');
     }
 
-    /** Whether there is something to save: a link is only opened. */
+    /** Whether there is something to save: a link is only opened, unless it is a picture's (D123). */
     public function isDownloadable(): bool
     {
-        return $this->url === null;
+        return $this->url === null || $this->isImageLink();
+    }
+
+    /** A picture released by its address on another website (D123). */
+    public function isImageLink(): bool
+    {
+        return $this->url !== null && $this->link_mime_type !== null;
     }
 
     /** "Product Video 05"; without a number until it is published. */
@@ -162,6 +169,7 @@ class ContentItem extends Model
         $mime = (string) $this->file?->mime_type;
 
         return match (true) {
+            $this->isImageLink() => 'image',
             $this->url !== null => 'link',
             $this->body !== null => 'text',
             str_starts_with($mime, 'video/') => 'video',

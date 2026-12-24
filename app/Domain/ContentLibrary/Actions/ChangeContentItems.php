@@ -43,6 +43,7 @@ class ChangeContentItems
             foreach ($items as $item) {
                 $allowed = match (true) {
                     $item->body !== null => ContentType::forText(),
+                    $item->isImageLink() => ContentType::forImageLink(),
                     $item->url !== null => ContentType::forLink(),
                     default => ContentType::forMime((string) $item->file?->mime_type),
                 };
