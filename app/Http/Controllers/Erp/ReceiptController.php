@@ -172,6 +172,10 @@ class ReceiptController extends Controller
         if ($receipt === null) {
             return null;
         }
+        return[
+            'id' => $payment->public_id,
+            'number' => $receipt->number,
+        ];
 
         return [
             'id' => $payment->public_id,

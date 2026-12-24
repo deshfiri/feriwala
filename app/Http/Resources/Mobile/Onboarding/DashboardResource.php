@@ -126,3 +126,4 @@ class DashboardResource extends JsonResource
         ];
     }
 }
+                // 'profit_released' => $this->releasedProfit($kpis['profit_released'] ?? null),
