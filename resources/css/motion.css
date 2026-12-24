@@ -216,13 +216,27 @@
     transition-timing-function: var(--ease-leave);
 }
 
-/* Side panels. The library's own half a second was the slowest thing here. */
+/*
+ * Panels that slide in from an edge: side panels here, and in app.css the
+ * phone's menu and its bottom sheets. The same gentle curve as everything
+ * else (owner, 2026-12-25: "make the side panels smooth like this"), a touch
+ * longer as they travel their whole width, and a quick slide away. A side
+ * panel and the phone's menu come in from faint; a bottom sheet comes in
+ * solid, its shade doing the fading. `--sheet-in` and `--sheet-out` are the
+ * one pace for all of them.
+ */
+:root {
+    --sheet-in: 0.28s;
+    --sheet-out: 0.18s;
+}
+
 [data-slot='sheet-content'] {
-    --tw-animation-duration: 0.3s;
-    --tw-ease: var(--ease-slide);
+    --tw-animation-duration: var(--sheet-in);
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-opacity: 0.5;
 
     &[data-state='closed'] {
-        --tw-animation-duration: 0.2s;
+        --tw-animation-duration: var(--sheet-out);
         --tw-ease: var(--ease-leave);
     }
 }

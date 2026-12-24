@@ -878,13 +878,14 @@ html:not(.dark) {
     padding-top: var(--safe-top);
     padding-bottom: var(--safe-bottom);
     padding-left: var(--safe-left);
-    --tw-animation-duration: 0.3s;
-    --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --tw-animation-duration: var(--sheet-in);
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-opacity: 0.5;
 }
 
 [data-slot='sidebar'][data-mobile='true'][data-state='closed'] {
-    --tw-animation-duration: 0.2s;
-    --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+    --tw-animation-duration: var(--sheet-out);
+    --tw-ease: var(--ease-leave);
 }
 
 /* Its list scrolls on its own, without dragging the page behind it along. */
@@ -1048,13 +1049,13 @@ html:not(.dark) {
         --tw-exit-scale: 1;
         --tw-enter-translate-y: 100%;
         --tw-exit-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     [data-slot='dialog-content']:not([data-sheet])[data-state='closed'] {
-        --tw-animation-duration: 0.2s;
-        --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+        --tw-animation-duration: var(--sheet-out);
+        --tw-ease: var(--ease-leave);
     }
 }
 
@@ -1100,8 +1101,8 @@ html:not(.dark) {
         --tw-enter-scale: 1;
         --tw-enter-translate-x: 0;
         --tw-enter-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     /* Options line up with the page's 16px gutter, the tick at the far end. */
