@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Actions\PartnerPayables;
+use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Exceptions\PartnerDueRefused;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Queries\PartnerPayableBook;
@@ -13,6 +14,7 @@ use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
 use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,11 +26,11 @@ use Inertia\Response;
  * and dues Banij adds by hand (D122).
  *
  * A sale's payable is raised by the sale, recovered from the wallet and undone
- * with the sale, so there is nothing about it for a person to change. A due
- * added by hand is the one a person decides: added for any Partner with a
- * reason, then only lowered or cancelled, and only what is still owed. Each of
- * those takes `wallet.adjust_wallet` and a freshly confirmed password (on the
- * routes), and goes to the audit log with the reason.
+ * with the sale; a due is added here by hand. Either can be adjusted by staff
+ * (D126): raised, lowered (giving back what was paid above the new amount), set
+ * to nothing, or cancelled for good, each after a breakdown of what it will do.
+ * Each takes `wallet.adjust_wallet` and a freshly confirmed password (on the
+ * routes), a reason, and goes to the audit log with every figure it moved.
  */
 class PartnerPayableController extends Controller
 {
@@ -60,7 +62,7 @@ class PartnerPayableController extends Controller
 
         return Inertia::render('admin/partner-payables/show', [
             'payable' => $this->book->detail($payable, forStaff: true),
-            'can_lower' => Gate::allows('lower', $payable),
+            'can_adjust' => Gate::allows('adjust', $payable),
         ]);
     }
 
@@ -101,48 +103,85 @@ class PartnerPayableController extends Controller
             ->with('success', __('payables.manual.flash.added', ['reference' => $payable->reference, 'amount' => $payable->original_amount->format()]));
     }
 
-    /** Lower what is still owed on a due Banij added (D122). */
-    public function lower(Request $request, PartnerPayable $payable): RedirectResponse
+    /**
+     * What an adjustment would do, for the form to show before anything is
+     * done (D126). Writes nothing; the figures are the ones the adjustment
+     * then uses.
+     */
+    public function preview(Request $request, PartnerPayable $payable): JsonResponse
     {
-        Gate::authorize('lower', $payable);
+        Gate::authorize('adjust', $payable);
 
         $currency = Currency::from($payable->currency_code);
         $validated = $request->validate([
-            'remaining' => ['required', new DecimalAmountRule($currency)],
-            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'cancel' => ['sometimes', 'boolean'],
+            'amount' => ['required_unless:cancel,true', 'nullable', new DecimalAmountRule($currency)],
         ]);
-
-        $remaining = DecimalAmount::parse($validated['remaining'], $currency);
-
-        if ($remaining->isZero()) {
-            return back()->withErrors(['remaining' => __('payables.manual.errors.use_cancel')]);
-        }
+        $cancel = (bool) ($validated['cancel'] ?? false);
 
         try {
-            $this->payables->lower($payable, $remaining, trim($validated['reason']), $this->actor($request));
+            $plan = $this->payables->plan($payable, $cancel ? Money::zero($currency) : DecimalAmount::parse((string) $validated['amount'], $currency), $cancel);
         } catch (PartnerDueRefused $refused) {
-            return back()->withErrors(['remaining' => $refused->getMessage()]);
+            return response()->json(['valid' => false, 'message' => $refused->getMessage()]);
         }
 
-        return back()->with('success', __('payables.manual.flash.lowered', ['amount' => $remaining->format()]));
+        if (! $cancel && $plan['amount_after']->equals($plan['amount_before'])) {
+            return response()->json(['valid' => false, 'message' => __('payables.adjust.errors.same', ['amount' => $plan['amount_before']->format()])]);
+        }
+
+        return response()->json([
+            'valid' => true,
+            'preview' => [
+                ...array_map(fn (mixed $value) => $value instanceof Money ? $value->jsonSerialize() : $value, array_diff_key($plan, ['status_after' => true])),
+                'status_after' => $plan['status_after']->value,
+                'status_after_label' => $plan['status_after'] === PartnerPayableStatus::Reversed ? __('payables.adjust.zero_status') : $plan['status_after']->label(),
+                'status_after_tone' => $plan['status_after']->tone(),
+            ],
+        ]);
     }
 
-    /** Cancel what is still owed on a due Banij added (D122). What was taken stays taken. */
+    /** Set any payable to a new amount (D126): raised, lowered or to nothing. */
+    public function adjust(Request $request, PartnerPayable $payable): RedirectResponse
+    {
+        Gate::authorize('adjust', $payable);
+
+        $currency = Currency::from($payable->currency_code);
+        $validated = $request->validate([
+            'amount' => ['required', new DecimalAmountRule($currency)],
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'idempotency_key' => ['required', 'string', 'uuid'],
+        ]);
+
+        $amount = DecimalAmount::parse($validated['amount'], $currency);
+
+        try {
+            $adjustment = $this->payables->adjust($payable, $amount, trim($validated['reason']), $this->actor($request), $validated['idempotency_key']);
+        } catch (PartnerDueRefused $refused) {
+            return back()->withErrors(['amount' => $refused->getMessage()]);
+        }
+
+        return back()->with('success', $adjustment->refunded->isPositive()
+            ? __('payables.adjust.flash.adjusted_refunded', ['amount' => $amount->format(), 'refund' => $adjustment->refunded->format()])
+            : __('payables.adjust.flash.adjusted', ['amount' => $amount->format()]));
+    }
+
+    /** Cancel any payable for good (D126): everything paid goes back to the wallet. */
     public function cancel(Request $request, PartnerPayable $payable): RedirectResponse
     {
-        Gate::authorize('lower', $payable);
+        Gate::authorize('adjust', $payable);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
+            'idempotency_key' => ['required', 'string', 'uuid'],
         ]);
 
         try {
-            $letGo = $this->payables->lower($payable, Money::zero(Currency::from($payable->currency_code)), trim($validated['reason']), $this->actor($request));
+            $adjustment = $this->payables->adjust($payable, Money::zero(Currency::from($payable->currency_code)), trim($validated['reason']), $this->actor($request), $validated['idempotency_key'], cancel: true);
         } catch (PartnerDueRefused $refused) {
             return back()->withErrors(['reason' => $refused->getMessage()]);
         }
 
-        return back()->with('success', __('payables.manual.flash.cancelled', ['amount' => $letGo->format()]));
+        return back()->with('success', __('payables.adjust.flash.cancelled', ['refund' => $adjustment->refunded->format()]));
     }
 
     /**

@@ -288,7 +288,11 @@ class RecentNotifications
             'wallet.due_raised',
             'wallet.due_partly_recovered',
             'wallet.due_settled',
-            'wallet.due_reversed' => is_string($data['payable'] ?? null)
+            'wallet.due_reversed',
+            'wallet.payable_adjusted',
+            'wallet.payable_cancelled',
+            'wallet.due_adjusted',
+            'wallet.due_cancelled' => is_string($data['payable'] ?? null)
                 ? route('wallet.payables.show', $data['payable'])
                 : route('wallet.payables.index'),
 

@@ -129,11 +129,11 @@ export default function PayablesTable({
                 ),
         },
         {
-            key: 'original',
-            header: t('payables.fields.original'),
+            key: 'amount',
+            header: t('payables.fields.amount'),
             align: 'end',
             priority: 'secondary',
-            cell: (row) => <MoneyAmount amount={row.original} />,
+            cell: (row) => <MoneyAmount amount={row.amount} />,
         },
         {
             key: 'recovered',
@@ -300,7 +300,7 @@ export default function PayablesTable({
                         </div>
                         <dl className="grid grid-cols-3 gap-2 text-xs">
                             {(
-                                ['original', 'recovered', 'remaining'] as const
+                                ['amount', 'recovered', 'remaining'] as const
                             ).map((key) => (
                                 <div key={key}>
                                     <dt className="text-muted-foreground">
