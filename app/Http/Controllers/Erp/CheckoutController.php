@@ -221,6 +221,7 @@ class CheckoutController extends Controller
                     $account,
                     $payment,
                     $coupon->discount ?? $quote->amountFor(AllocationType::Discount),
+                    $coupon,
                 );
             } catch (RuntimeException $exception) {
                 // The last slot went between the render and here. Better to

@@ -5,7 +5,7 @@ namespace App\Domain\Billing\Enums;
 /**
  * Where one use of a coupon has got to (§9).
  *
- * Three states, not a boolean, because the interesting one is the middle.
+ * Four states, not a boolean, because the interesting one is the middle.
  * **Reserved** is a slot held by a checkout that has not been paid for: it
  * counts against the usage limit, so two people cannot both spend the last one,
  * and it is given back if the payment never arrives.
@@ -21,12 +21,19 @@ enum RedemptionStatus: string
     /** The checkout expired or failed; the slot went back. */
     case Released = 'released';
 
+    /**
+     * Used, and then the purchase was refunded in full: the use and its budget
+     * went back to the coupon (D124). The row stays, so the history says so.
+     */
+    case Returned = 'returned';
+
     public function label(): string
     {
         return match ($this) {
             self::Reserved => 'Held',
             self::Redeemed => 'Used',
             self::Released => 'Released',
+            self::Returned => 'Given back',
         };
     }
 

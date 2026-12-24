@@ -30,8 +30,9 @@ const MONEY_COLUMN_INVENTORY = [
     'business_accounts' => ['withdrawal_minimum_override', 'withdrawal_maximum_override'],
     'cart_items' => ['unit_price_seen', 'resale_amount'],
     'carts' => ['confirmed_total'],
-    'coupon_redemptions' => ['amount'],
-    'coupons' => ['amount', 'minimum_spend', 'maximum_discount'],
+    'coupon_events' => ['amount'],
+    'coupon_redemptions' => ['amount', 'requested_amount'],
+    'coupons' => ['amount', 'minimum_spend', 'maximum_discount', 'budget_total', 'budget_daily', 'budget_per_partner'],
     // What a delivery costs by zone and weight, and Banij's fee on a successful delivery.
     'delivery_charge_rules' => ['base_charge', 'per_kg_charge'],
     'delivery_success_fees' => ['base_amount', 'fee_amount'],

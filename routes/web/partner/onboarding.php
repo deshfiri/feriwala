@@ -110,6 +110,7 @@ Route::middleware('onboarding.step:payment')->group(function () {
     // Holding a coupon code against this checkout (§9). Nothing is spent
     // here — the code is revalidated on every render and again at payment.
     Route::post('checkout/coupon', [CheckoutController::class, 'applyCoupon'])
+        ->middleware('throttle:coupon-codes')
         ->name('checkout.coupon');
 });
 

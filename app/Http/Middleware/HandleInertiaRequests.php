@@ -193,6 +193,9 @@ class HandleInertiaRequests extends Middleware
         // Product Sourcing Groups under Catalogue.
         [PermissionModule::SourcingGroup, PermissionAction::View],
 
+        // Coupons under Partner finance (D124).
+        [PermissionModule::Coupon, PermissionAction::View],
+
         // The Content Library under Catalogue.
         [PermissionModule::ContentLibrary, PermissionAction::View],
         [PermissionModule::LearningCenter, PermissionAction::View],

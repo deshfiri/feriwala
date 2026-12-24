@@ -1,9 +1,9 @@
 <?php
 
+use App\Http\Controllers\Admin\CouponController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
-use App\Http\Controllers\Admin\PackageCouponController;
 use App\Http\Controllers\Admin\PackageRemovalController;
 use Illuminate\Support\Facades\Route;
 
@@ -48,10 +48,19 @@ Route::post('packages/{package}/archive', [PackageController::class, 'archive'])
     ->name('packages.archive');
 
 /*
- * Banij's coupons for the package payment (D118): made here, typed by a
- * partner on the checkout after choosing a package.
+ * Coupon Management (D124): Banij's package and wholesale coupons, each on its
+ * own tab. A package coupon is typed by a partner on the checkout after
+ * choosing a package (D118). The old package list's address opens it.
  */
-Route::get('package-coupons', [PackageCouponController::class, 'index'])->name('package-coupons.index');
-Route::post('package-coupons', [PackageCouponController::class, 'store'])->name('package-coupons.store');
-Route::put('package-coupons/{coupon:public_id}', [PackageCouponController::class, 'update'])->name('package-coupons.update');
-Route::patch('package-coupons/{coupon:public_id}', [PackageCouponController::class, 'toggle'])->name('package-coupons.toggle');
+Route::get('package-coupons', [CouponController::class, 'legacy'])->name('package-coupons.index');
+Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
+Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
+Route::get('coupons/{coupon:public_id}', [CouponController::class, 'show'])->name('coupons.show');
+Route::put('coupons/{coupon:public_id}', [CouponController::class, 'update'])->name('coupons.update');
+Route::patch('coupons/{coupon:public_id}/active', [CouponController::class, 'toggle'])->name('coupons.toggle');
+Route::post('coupons/{coupon:public_id}/archive', [CouponController::class, 'archive'])->name('coupons.archive');
+Route::post('coupons/{coupon:public_id}/restore', [CouponController::class, 'restore'])->name('coupons.restore');
+Route::post('coupons/{coupon:public_id}/assignments', [CouponController::class, 'assign'])->name('coupons.assign');
+Route::delete('coupons/{coupon:public_id}/assignments/{assignment:public_id}', [CouponController::class, 'revoke'])
+    ->scopeBindings()
+    ->name('coupons.revoke');

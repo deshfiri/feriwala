@@ -7,6 +7,7 @@ use App\Domain\Backup\Enums\BackupStatus;
 use App\Domain\Backup\Models\DatabaseBackup;
 use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\ReconcileGatewayPayments;
+use App\Domain\Billing\Actions\ReleaseStrandedCouponHolds;
 use App\Domain\Billing\Actions\SettleRefund;
 use App\Domain\Billing\Models\PaymentLinkToken;
 use App\Domain\Catalog\Search\ProductSearchIndex;
@@ -208,6 +209,19 @@ Schedule::call(fn () => app(ExpireUnpaidPayments::class)->handle())
     ->onOneServer()
     ->withoutOverlapping()
     ->description('Close unpaid checkouts past their deadline (§9)');
+
+/*
+ * A coupon held by a payment that already failed or was cancelled goes back
+ * (D124). Every path that ends a payment releases its own hold; this catches
+ * one that was missed, so a use and its budget are never stuck.
+ */
+Schedule::call(fn () => app(ReleaseStrandedCouponHolds::class)->handle())
+    ->name('coupon-stranded-holds')
+    ->hourly()
+    ->timezone(config('app.timezone'))
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Give back coupon holds of payments that ended unpaid (D124)');
 
 /*
  * The §24.3 balance check: is every account still holding what it agreed to?

@@ -145,6 +145,7 @@ class CheckoutController extends MobileController
                     $account,
                     $payment,
                     $coupon->discount ?? $quote->amountFor(AllocationType::Discount),
+                    $coupon,
                 );
             } catch (RuntimeException $exception) {
                 throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
