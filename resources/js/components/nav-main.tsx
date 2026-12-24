@@ -413,7 +413,8 @@ function NavChevron({
             className={cn(
                 'ml-auto size-4 shrink-0',
                 className,
-                'transition-[rotate,opacity] duration-200',
+                // Turns at the pace its section unfolds (motion.css).
+                'transition-[rotate,opacity] duration-[240ms]',
                 open && 'rotate-90',
             )}
         />

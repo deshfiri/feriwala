@@ -79,6 +79,51 @@
     }
 }
 
+/*
+ * A section of the sidebar opening and shutting, at a menu's pace: it unfolds
+ * over 0.24s on the same gentle curve, its pages fading in with a short drop
+ * as it does, and folds away with a quick fade (owner, 2026-12-25: "make the
+ * sidebar menu open smooth like this"). Only a section the person opens or
+ * shuts moves: the slide classes are given once the browser has taken over
+ * (`useSlideClasses` in nav-main.tsx), so a page that arrives with a section
+ * open draws it open, still.
+ */
+[data-slot='sidebar']
+    [data-slot='collapsible-content'][class*='animate-collapsible-down'][data-state='open'] {
+    animation: sidebar-unfold 0.24s var(--default-transition-timing-function);
+}
+
+[data-slot='sidebar']
+    [data-slot='collapsible-content'][class*='animate-collapsible-up'][data-state='closed'] {
+    animation: sidebar-fold 0.18s var(--ease-leave);
+}
+
+@keyframes sidebar-unfold {
+    from {
+        height: 0;
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+
+    to {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes sidebar-fold {
+    from {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+    }
+
+    to {
+        height: 0;
+        opacity: 0;
+    }
+}
+
 /* Windows, and the shade behind them and behind side panels. */
 [data-slot='dialog-content'],
 [data-slot='dialog-overlay'],
