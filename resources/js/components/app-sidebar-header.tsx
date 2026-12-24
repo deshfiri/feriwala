@@ -4,11 +4,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import AppearanceMenu from '@/components/appearance-menu';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import GlobalSearch from '@/components/global-search';
-import {
-    HeaderBar,
-    HeaderDivider,
-    headerIconControl,
-} from '@/components/header/header-bar';
+import { HeaderBar, headerIconControl } from '@/components/header/header-bar';
 import LanguageSwitcher from '@/components/language-switcher';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -61,9 +57,10 @@ function crumbsFromNavigation(
  * same in every panel — Banij's admin and Partner panels and the vendor
  * portal (2026-12-15: "make the UI same to same, header to the bottom").
  *
- * One white bar across the whole top of the screen, one frame with the rail;
- * the white page beside it is outlined with its top-left corner rounded
- * ({@see HeaderBar}). On the left, the logo, in a
+ * One bar in Banij's colour across the whole top of the screen, everything in
+ * it white (2026-12-24); beneath it the rail and the page are one sheet with
+ * its top corners rounded at both edges ({@see HeaderBar}). On the left, the
+ * logo, in a
  * space as wide as the rail beneath it (narrowing with the rail), then the rail
  * toggle and breadcrumbs saying where you are. Search in the middle. On the
  * right, the panel's own shortcuts (`tools`: the Partner's wallet balance and
@@ -123,10 +120,6 @@ export function AppSidebarHeader({
         <HeaderBar
             className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
             frame
-            frameClassName={cn(
-                'lg:left-(--sidebar-width)',
-                collapsed && 'lg:left-(--sidebar-width-icon)',
-            )}
         >
             {/*
              * Below `lg`, the menu's 20px mark sits at the page's own edge —
@@ -160,7 +153,8 @@ export function AppSidebarHeader({
                             alt=""
                             aria-hidden="true"
                             className={cn(
-                                'h-7 w-auto max-w-24 object-left transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
+                                // White on the brand's bar (2026-12-24).
+                                'h-7 w-auto max-w-24 object-left brightness-0 invert transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
                                 collapsed &&
                                     'lg:pointer-events-none lg:-translate-x-1 lg:scale-95 lg:opacity-0',
                             )}
@@ -171,7 +165,7 @@ export function AppSidebarHeader({
                             aria-hidden="true"
                             decoding="async"
                             className={cn(
-                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 transition-[opacity,transform] duration-200 ease-out lg:block',
+                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 brightness-0 invert transition-[opacity,transform] duration-200 ease-out lg:block',
                                 collapsed && 'lg:scale-100 lg:opacity-100',
                             )}
                         />
@@ -203,18 +197,22 @@ export function AppSidebarHeader({
             {/*
              * The account's picture ends where the page does: 16px in on a
              * phone, 24px from `sm`. One 4px step between every control, at
-             * every width; the rule before the account stands further off.
+             * every width. From `lg`, language, appearance and the bell sit
+             * together in one outlined group (2026-12-24, the header demo's
+             * Option A), and the account stands a little further off.
              */}
             <div className="flex min-w-0 items-center justify-end gap-1 pr-3 sm:pr-5 lg:pr-4">
                 {tools}
-                <LanguageSwitcher
-                    variant="header"
-                    className="hidden sm:inline-flex"
-                />
-                <AppearanceMenu className="hidden lg:inline-flex" />
-                {notifications}
+                <div className="flex items-center gap-1 lg:gap-0.5 lg:rounded-xl lg:border lg:p-0.5">
+                    <LanguageSwitcher
+                        variant="header"
+                        className="hidden sm:inline-flex"
+                    />
+                    <AppearanceMenu className="hidden lg:inline-flex" />
+                    {notifications}
+                </div>
 
-                <HeaderDivider />
+                <span aria-hidden="true" className="hidden w-1 lg:block" />
 
                 {accountMenu}
             </div>

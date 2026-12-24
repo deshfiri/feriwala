@@ -1663,3 +1663,34 @@ select.rounded-md:not([data-slot]) {
 }
 
 /* === Polish: forms-overlays (end) === */
+
+/*
+ * The top bar in Banij's colour (2026-12-24, the owner's pick from the header
+ * demo, Option A): the whole bar is the brand, and everything drawn in it —
+ * the logo, the icons, search, the wallet pill, the language, theme and bell
+ * controls, the account — is white. Rather than give each control a second
+ * look, the bar repaints the colours they already use: its words and icons
+ * white, its soft fills and rules white at low strength, and a brand-filled
+ * mark (a count, the account's initials) white with the brand inside. Menus,
+ * search's window and hints open outside the bar, so they keep the page's own
+ * colours. The bar takes the base brand in light and dark alike.
+ */
+.banij-bar {
+    background-color: var(--brand-base);
+    color: #fff;
+    --color-foreground: #fff;
+    --color-muted-foreground: rgb(255 255 255 / 0.92);
+    --color-muted: rgb(255 255 255 / 0.16);
+    --color-accent: rgb(255 255 255 / 0.16);
+    --color-accent-foreground: #fff;
+    --color-card: rgb(255 255 255 / 0.14);
+    --color-border: rgb(255 255 255 / 0.3);
+    --color-input: rgb(255 255 255 / 0.5);
+    --color-ring: #fff;
+    --color-brand: #fff;
+    --color-brand-foreground: var(--brand-base);
+    --color-brand-subtle: rgb(255 255 255 / 0.2);
+    --color-brand-border: rgb(255 255 255 / 0.55);
+    --color-sidebar: var(--brand-base);
+    --color-danger: #fff;
+}

@@ -176,7 +176,8 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                 aria-label={t('nav.search.open')}
                 className={cn(
                     'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-[color,background-color,border-color,box-shadow]',
-                    'sm:text-muted-foreground sm:bg-card sm:hover:border-input sm:hover:bg-card sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:px-3 sm:shadow-xs',
+                    // A soft fill on the brand's bar, outlined on hover (2026-12-24).
+                    'sm:text-muted-foreground sm:bg-muted sm:hover:border-input sm:hover:bg-muted sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:border-transparent sm:px-3',
                     'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
                     'md:w-64 lg:h-9.5 lg:pr-1.5 xl:w-80 2xl:w-96',
                 )}
