@@ -91,14 +91,21 @@ export function HeaderBar({
                 >
                     {/*
                      * The top-left corner, at the screen's edge over the rail:
-                     * the bar's colour outside the curve. Inside it nothing is
-                     * drawn, so whatever shows there shows with its corner
-                     * rounded.
+                     * the bar's colour outside the curve. It is a rounded
+                     * box's shadow, clipped to the corner, so the browser
+                     * smooths the curve as it does any rounded corner (a
+                     * gradient's hard edge drew it jagged, 2026-12-24).
+                     * Inside it nothing is drawn, so whatever shows there
+                     * shows with its corner rounded.
                      */}
-                    <span className="size-4 shrink-0 bg-[radial-gradient(circle_at_100%_100%,transparent_1rem,var(--brand-base)_calc(1rem+0.5px))]" />
+                    <span className="relative size-4 shrink-0 overflow-hidden">
+                        <span className="absolute inset-0 rounded-tl-2xl shadow-[0_0_0_1rem_var(--brand-base)]" />
+                    </span>
                     <span className="flex-1" />
                     {/* The top-right corner, the same at the other edge. */}
-                    <span className="size-4 shrink-0 bg-[radial-gradient(circle_at_0%_100%,transparent_1rem,var(--brand-base)_calc(1rem+0.5px))]" />
+                    <span className="relative size-4 shrink-0 overflow-hidden">
+                        <span className="absolute inset-0 rounded-tr-2xl shadow-[0_0_0_1rem_var(--brand-base)]" />
+                    </span>
                 </div>
             )}
         </header>
