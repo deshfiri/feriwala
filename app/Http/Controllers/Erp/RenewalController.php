@@ -7,9 +7,17 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculateRenewalQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
+use App\Domain\Billing\Actions\ReserveCoupon;
+use App\Domain\Billing\CouponFinder;
+use App\Domain\Billing\Data\ActivationQuote;
+use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Package\Actions\OpenRenewal;
+use App\Domain\Package\Data\SubscriptionTerms;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\Queries\AccountSubscription;
@@ -26,6 +34,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
@@ -44,10 +53,16 @@ class RenewalController extends Controller
 {
     use ResolvesBusinessAccount;
 
+    /** The checkout a renewal's coupon is kept under (D124). */
+    public const COUPON_CHECKOUT = 'renewal';
+
     public function __construct(
         protected SubscriptionPolicy $policy,
         protected OpenRenewal $open,
         protected CalculateRenewalQuote $quotes,
+        protected PackageCouponPicker $picker,
+        protected CouponFinder $finder,
+        protected ReserveCoupon $reserveCoupon,
     ) {}
 
     public function show(
@@ -75,7 +90,8 @@ class RenewalController extends Controller
                 ->with('info', __('package.renewal.terms_unavailable'));
         }
 
-        $quote = $this->quotes->handle($terms, account: $account);
+        $coupon = $this->couponOutcome($request, $account, $renewal, $current);
+        $quote = $this->quoteFor($terms, $account, $coupon);
 
         return Inertia::render('settings/renewal', [
             'current' => $subscriptions->current($account),
@@ -92,6 +108,8 @@ class RenewalController extends Controller
                     ->toIso8601String(),
             ],
             'quote' => $quote->toArray(),
+            'coupon' => $coupon?->toArray(),
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
                 'label' => config("payment.gateways.{$name}.label", $name),
@@ -128,8 +146,10 @@ class RenewalController extends Controller
         // Every payment is made with a complete billing address.
         $payerAddress->requireFrom($account, $request);
 
-        // Recalculated here rather than trusting anything submitted.
-        $quote = $this->quotes->handle($terms, account: $account);
+        // Recalculated here rather than trusting anything submitted, the
+        // coupon included (D124).
+        $coupon = $this->couponOutcome($request, $account, $renewal, $this->currentTerm($account));
+        $quote = $this->quoteFor($terms, $account, $coupon);
 
         if (! $quote->isPayable()) {
             throw ValidationException::withMessages([
@@ -146,6 +166,17 @@ class RenewalController extends Controller
             idempotencyKey: 'renewal:'.$renewal->public_id,
             payable: $renewal,
         );
+
+        // The coupon is held now, when somebody commits to paying (§9, D124).
+        if ($coupon !== null && $coupon->isAccepted && $coupon->coupon !== null && $coupon->discount !== null) {
+            try {
+                $this->reserveCoupon->handle($coupon->coupon, $account, $payment, $coupon->discount, $coupon);
+            } catch (RuntimeException $exception) {
+                $this->picker->forget($request->session(), self::COUPON_CHECKOUT);
+
+                throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
+            }
+        }
 
         $payment->forceFill(['gateway' => $validated['gateway']])->save();
 
@@ -184,6 +215,51 @@ class RenewalController extends Controller
      * otherwise — cancelling or expiring does not clear the pointer, and
      * renewing a closed term would carry on from something that had ended.
      */
+    /**
+     * Keep a coupon code for this renewal, or clear it (D124). Nothing is
+     * spent: it is checked again on every render and at payment.
+     */
+    public function applyCoupon(Request $request): RedirectResponse
+    {
+        $validated = $request->validate(['code' => ['nullable', 'string', 'max:40']]);
+
+        $this->picker->apply($request->session(), self::COUPON_CHECKOUT, $validated['code'] ?? null);
+
+        return back();
+    }
+
+    /**
+     * The coupon on this renewal: typed, or the best automatic one. A renewal
+     * after the term ran out is the partner coming back (D124).
+     */
+    protected function couponOutcome(Request $request, BusinessAccount $account, UserPackage $renewal, ?UserPackage $current): ?CouponOutcome
+    {
+        $terms = $renewal->terms();
+        $package = $renewal->package;
+
+        if ($terms === null || $package === null) {
+            return null;
+        }
+
+        return $this->picker->outcome($request->session(), self::COUPON_CHECKOUT, $account, PackagePurchase::renewal(
+            $package,
+            $terms->renewalFee ?? $terms->fee,
+            afterExpiry: $current?->status === UserPackageStatus::Expired,
+        ));
+    }
+
+    protected function quoteFor(SubscriptionTerms $terms, BusinessAccount $account, ?CouponOutcome $coupon): ActivationQuote
+    {
+        $accepted = $coupon?->isAccepted === true;
+
+        return $this->quotes->handle(
+            $terms,
+            account: $account,
+            discount: $accepted ? $coupon->discount : null,
+            discountDescription: $accepted ? (string) __('billing.coupons.line', ['code' => (string) $coupon->coupon?->code]) : null,
+        );
+    }
+
     protected function currentTerm(BusinessAccount $account): ?UserPackage
     {
         $pointed = $account->currentPackage()->with('package')->first();

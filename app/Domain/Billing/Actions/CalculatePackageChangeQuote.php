@@ -9,6 +9,7 @@ use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Tax\Data\TaxBreakdown;
 use App\Domain\Tax\TaxEngine;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
 /**
@@ -33,10 +34,16 @@ class CalculatePackageChangeQuote
         protected TaxEngine $tax,
     ) {}
 
+    /**
+     * @param  Money|null  $discount  a coupon's discount on an upgrade (D124): off what is
+     *                                still owed after the credit, before tax, never more
+     */
     public function handle(
         PackageChangePlan $plan,
         ?BusinessAccount $account = null,
         ?CarbonImmutable $at = null,
+        ?Money $discount = null,
+        ?string $discountDescription = null,
     ): ActivationQuote {
         $at ??= CarbonImmutable::now();
         $currency = $plan->grossFee->currency;
@@ -59,9 +66,17 @@ class CalculatePackageChangeQuote
             );
         }
 
-        // Tax on what is actually being charged for the package, after credit.
+        $taxable = $plan->payable();
+
+        if ($discount !== null && $discount->isPositive() && $taxable->isPositive()) {
+            $applied = $discount->greaterThan($taxable) ? $taxable : $discount;
+            $lines[] = new QuoteLine(AllocationType::Discount, $applied, $discountDescription);
+            $taxable = $taxable->minus($applied);
+        }
+
+        // Tax on what is actually being charged for the package, after credit and coupon.
         $charge = $this->tax->charge(
-            amount: $plan->payable(),
+            amount: $taxable,
             feeType: $plan->isUpgrade() ? AllocationType::PackageFee : AllocationType::RenewalFee,
             account: $account,
             at: $at,

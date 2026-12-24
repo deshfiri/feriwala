@@ -57,6 +57,9 @@ class SavePackageRequest extends FormRequest
             'fee' => ['required', new DecimalAmountRule],
             'registration_fee' => ['nullable', new DecimalAmountRule],
             'renewal_fee' => ['nullable', new DecimalAmountRule],
+            // The least the package may be sold for (D124): no coupon goes below
+            // it, and none works on the package until it is set.
+            'minimum_price' => ['nullable', new DecimalAmountRule],
             'required_deposit' => ['nullable', new DecimalAmountRule],
             'minimum_balance' => ['nullable', new DecimalAmountRule],
             'currency_code' => ['required', 'string', 'size:3'],
@@ -156,13 +159,14 @@ class SavePackageRequest extends FormRequest
     public function packageAttributes(): array
     {
         $currency = Currency::tryFrom((string) $this->string('currency_code')) ?? Currency::base();
-        $attributes = $this->safe()->except(['features', 'charges', 'fee', 'registration_fee', 'renewal_fee', 'required_deposit', 'minimum_balance']);
+        $attributes = $this->safe()->except(['features', 'charges', 'fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance']);
 
         return [
             ...$attributes,
             'fee' => DecimalAmount::parse($this->validated('fee'), $currency),
             'registration_fee' => DecimalAmount::parseOrNull($this->validated('registration_fee'), $currency),
             'renewal_fee' => DecimalAmount::parseOrNull($this->validated('renewal_fee'), $currency),
+            'minimum_price' => DecimalAmount::parseOrNull($this->validated('minimum_price'), $currency),
             'required_deposit' => DecimalAmount::parseOrNull($this->validated('required_deposit'), $currency),
             'minimum_balance' => DecimalAmount::parseOrNull($this->validated('minimum_balance'), $currency),
         ];

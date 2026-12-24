@@ -27,6 +27,7 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionTabs from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
+import Notice from '@/components/notice';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import ToggleSwitch from '@/components/toggle-switch';
@@ -45,6 +46,7 @@ import type { Money } from '@/lib/money';
 import { COUPON_TONES, couponDay as day } from '@/lib/coupons';
 import type { Column, Paginator } from '@/types';
 import CouponController from '@/actions/App/Http/Controllers/Admin/CouponController';
+import { index as packagesIndex } from '@/routes/admin/packages';
 
 type Props = {
     module: 'package' | 'wholesale';
@@ -61,6 +63,8 @@ type Props = {
     };
     states: Option[];
     choices: CouponChoices;
+    /** Packages no coupon can come off yet (D124). */
+    pricing: { value: string; label: string; problem: 'missing' | 'below' }[];
     can: { create: boolean; edit: boolean; archive: boolean; assign: boolean };
 };
 
@@ -82,6 +86,7 @@ export default function Coupons({
     filters,
     states,
     choices,
+    pricing,
     can,
 }: Props) {
     const { t } = useTranslation();
@@ -285,6 +290,11 @@ export default function Coupons({
             cell: (coupon) => (
                 <Link href={coupon.url} className="hover:underline">
                     <strong className="font-mono">{coupon.code}</strong>
+                    {coupon.automatic && (
+                        <span className="text-brand ml-1.5 text-xs">
+                            {t('billing.package_coupons.automatic_on')}
+                        </span>
+                    )}
                     {coupon.name !== coupon.code && (
                         <div className="text-muted-foreground max-w-48 truncate text-xs">
                             {coupon.name}
@@ -308,8 +318,11 @@ export default function Coupons({
                     </span>
                     {module === 'package' && (
                         <div className="text-muted-foreground mt-1 max-w-48 truncate text-xs">
-                            {coupon.package?.label ??
-                                t('billing.package_coupons.all_packages')}
+                            {coupon.included_packages.length > 0
+                                ? coupon.included_packages
+                                      .map((one) => one.label)
+                                      .join(', ')
+                                : t('billing.package_coupons.all_packages')}
                         </div>
                     )}
                 </>
@@ -437,6 +450,31 @@ export default function Coupons({
                             )
                         }
                     />
+                )}
+
+                {pricing.length > 0 && (
+                    <Notice
+                        tone="warning"
+                        title={t('billing.package_coupons.pricing.title')}
+                        data-test="coupon-pricing"
+                    >
+                        <ul className="space-y-0.5">
+                            {pricing.map((one) => (
+                                <li key={one.value}>
+                                    {t(
+                                        `billing.package_coupons.pricing.${one.problem}`,
+                                        { package: one.label },
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                        <Link
+                            href={packagesIndex()}
+                            className="mt-1 inline-block font-medium underline underline-offset-4"
+                        >
+                            {t('billing.package_coupons.pricing.fix')}
+                        </Link>
+                    </Notice>
                 )}
 
                 <StatCardGrid>

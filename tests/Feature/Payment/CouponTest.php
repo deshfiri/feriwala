@@ -83,6 +83,8 @@ beforeEach(function () {
         'name' => 'Growth',
         'slug' => 'growth',
         'fee' => Money::fromDecimal('5000.00', Currency::BDT),
+        // Coupons need a minimum selling price (D124); nothing is held back here.
+        'minimum_price' => Money::fromDecimal('0.00', Currency::BDT),
         'validity_days' => 365,
     ]);
 });
@@ -556,7 +558,7 @@ describe('issuing package coupons from the admin panel', function () {
 
         expect($percent->value)->toBe(1250)
             ->and($percent->amount)->toBeNull()
-            ->and($percent->package_id)->toBe($this->package->id)
+            ->and($percent->packageRules()->pluck('package_id')->all())->toBe([$this->package->id])
             ->and($percent->maximum_discount?->toDecimal())->toBe('1000.00')
             ->and($percent->applies_to)->toBe(CouponScope::PackageFee);
 

@@ -98,6 +98,8 @@ beforeEach(function () {
         'name' => 'Growth',
         'slug' => 'growth',
         'fee' => Money::fromDecimal('5000.00', Currency::BDT),
+        // Coupons need a minimum selling price (D124); nothing is held back here.
+        'minimum_price' => Money::fromDecimal('0.00', Currency::BDT),
         'validity_days' => 365,
     ]);
 });

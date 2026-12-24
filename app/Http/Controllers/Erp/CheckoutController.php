@@ -10,14 +10,18 @@ use App\Domain\Billing\Actions\ExpireUnpaidPayments;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\RecordPaymentLog;
 use App\Domain\Billing\Actions\ReserveCoupon;
+use App\Domain\Billing\CouponFinder;
 use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\PackagePurchase;
 use App\Domain\Billing\Enums\AllocationType;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Models\PaymentLog;
+use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Billing\PaymentDeadline;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
@@ -60,6 +64,8 @@ class CheckoutController extends Controller
 
     public function __construct(
         protected CouponValidator $coupons,
+        protected PackageCouponPicker $picker,
+        protected CouponFinder $finder,
         protected ReserveCoupon $reserveCoupon,
         protected ExpireUnpaidPayments $expiries,
         protected PaymentDeadline $deadline,
@@ -105,6 +111,8 @@ class CheckoutController extends Controller
             ],
             'quote' => $quote->toArray(),
             'coupon' => $coupon?->toArray(),
+            // Coupons staff gave this partner, to use with a tap (D124).
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
             'deadline' => $this->deadlineFor($subscription),
             'gateways' => array_map(fn (string $name) => [
                 'name' => $name,
@@ -129,11 +137,7 @@ class CheckoutController extends Controller
             'code' => ['nullable', 'string', 'max:40'],
         ]);
 
-        $code = trim((string) ($validated['code'] ?? ''));
-
-        $code === ''
-            ? $request->session()->forget(self::COUPON_SESSION_KEY)
-            : $request->session()->put(self::COUPON_SESSION_KEY, $code);
+        $this->picker->apply($request->session(), 'activation', $validated['code'] ?? null);
 
         return back();
     }
@@ -227,7 +231,7 @@ class CheckoutController extends Controller
                 // The last slot went between the render and here. Better to
                 // refuse the checkout than to charge a discounted total against
                 // a coupon that is no longer available.
-                $request->session()->forget(self::COUPON_SESSION_KEY);
+                $this->picker->forget($request->session(), 'activation');
 
                 throw ValidationException::withMessages(['coupon' => $exception->getMessage()]);
             }
@@ -301,7 +305,8 @@ class CheckoutController extends Controller
     /**
      * The coupon held for this checkout, validated against this purchase.
      *
-     * Null when no code is held. A refused code still comes back as an outcome
+     * Null when no code is held and no automatic coupon applies (D124). A
+     * refused code still comes back as an outcome
      * so the screen can say **why** — "that code ended on 30 June" and "that
      * code is for the Enterprise package" are different problems with different
      * next steps.
@@ -312,22 +317,14 @@ class CheckoutController extends Controller
         Package $package,
         CalculateActivationQuote $quotes,
     ): ?CouponOutcome {
-        $code = $request->session()->get(self::COUPON_SESSION_KEY);
-
-        if (! is_string($code) || trim($code) === '') {
-            return null;
-        }
-
         // The undiscounted fees, which is what a coupon is worked out against.
         $base = $quotes->handle($package, account: $account);
 
-        return $this->coupons->validate(
-            code: $code,
-            account: $account,
-            package: $package,
-            registrationFee: $base->amountFor(AllocationType::RegistrationFee),
-            packageFee: $base->amountFor(AllocationType::PackageFee),
-        );
+        return $this->picker->outcome($request->session(), 'activation', $account, PackagePurchase::activation(
+            $package,
+            $base->amountFor(AllocationType::RegistrationFee),
+            $base->amountFor(AllocationType::PackageFee),
+        ));
     }
 
     /**

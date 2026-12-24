@@ -9,6 +9,7 @@ import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import ToggleSwitch from '@/components/toggle-switch';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -36,7 +37,11 @@ export type CouponRow = {
     percent_off: string | null;
     amount_off: Money | null;
     applies_to: string;
-    package: Option | null;
+    included_packages: Option[];
+    excluded_packages: Option[];
+    purchases: string[];
+    automatic: boolean;
+    priority: number;
     min_spend: Money | null;
     max_discount: Money | null;
     usage_limit: number | null;
@@ -69,6 +74,7 @@ export type CouponChoices = {
     partners: PartnerOption[];
     audiences: Option[];
     over_limits: Option[];
+    purchases: Option[];
 };
 
 /** A date with its time needs room to be read whole. */
@@ -108,7 +114,13 @@ export default function CouponForm({
         type: from?.type ?? 'percent',
         value: from?.percent_off ?? from?.amount_off?.amount ?? '',
         applies_to: from?.applies_to ?? choices.scopes[0]?.value ?? '',
-        package: from?.package?.value ?? '',
+        included_packages:
+            from?.included_packages.map((one) => one.value) ?? [],
+        excluded_packages:
+            from?.excluded_packages.map((one) => one.value) ?? [],
+        purchases: from?.purchases ?? ['activation'],
+        automatic: from?.automatic ?? false,
+        priority: from?.priority?.toString() ?? '0',
         starts_at: coupon?.starts_at ?? '',
         expires_at: from?.expires_at ?? '',
         usage_limit: from?.usage_limit?.toString() ?? '',
@@ -133,9 +145,24 @@ export default function CouponForm({
     const wholesale = module === 'wholesale';
     const label = (options: Option[], value: string) =>
         options.find((option) => option.value === value)?.label ?? '';
+    const packageOptions = choices.packages.map((one) => ({
+        value: one.value,
+        label: one.label,
+        note: null,
+    }));
     const packageLabel =
-        label(choices.packages, data.package) ||
-        t('billing.package_coupons.all_packages');
+        data.included_packages.length === 0
+            ? t('billing.package_coupons.all_packages')
+            : data.included_packages
+                  .map((one) => label(choices.packages, one))
+                  .join(', ');
+    const togglePurchase = (value: string, on: boolean) =>
+        setData(
+            'purchases',
+            on
+                ? [...data.purchases, value]
+                : data.purchases.filter((one) => one !== value),
+        );
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -252,37 +279,83 @@ export default function CouponForm({
                             </FormField>
                         )}
                         {!wholesale && (
+                            <fieldset className="grid gap-2 sm:col-span-2">
+                                <legend className="mb-1 text-sm font-medium">
+                                    {t(
+                                        'billing.package_coupons.field.purchases',
+                                    )}
+                                </legend>
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                    {choices.purchases.map((option) => (
+                                        <label
+                                            key={option.value}
+                                            className="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm"
+                                        >
+                                            <Checkbox
+                                                checked={data.purchases.includes(
+                                                    option.value,
+                                                )}
+                                                onCheckedChange={(checked) =>
+                                                    togglePurchase(
+                                                        option.value,
+                                                        checked === true,
+                                                    )
+                                                }
+                                            />
+                                            {option.label}
+                                        </label>
+                                    ))}
+                                </div>
+                                {errors.purchases && (
+                                    <p className="text-danger text-sm font-medium">
+                                        {errors.purchases}
+                                    </p>
+                                )}
+                            </fieldset>
+                        )}
+                        {!wholesale && (
                             <FormField
                                 label={t(
-                                    'billing.package_coupons.field.package',
+                                    'billing.package_coupons.field.included_packages',
                                 )}
-                                error={errors.package}
+                                error={errors.included_packages}
+                                className="min-w-0"
                             >
                                 {(props) => (
-                                    <NativeSelect
-                                        {...props}
-                                        value={data.package}
-                                        onChange={(event) =>
-                                            setData(
-                                                'package',
-                                                event.target.value,
-                                            )
+                                    <PartnerPicker
+                                        id={props.id}
+                                        partners={packageOptions}
+                                        value={data.included_packages}
+                                        onChange={(value) =>
+                                            setData('included_packages', value)
                                         }
-                                    >
-                                        <option value="">
-                                            {t(
-                                                'billing.package_coupons.all_packages',
-                                            )}
-                                        </option>
-                                        {choices.packages.map((option) => (
-                                            <option
-                                                key={option.value}
-                                                value={option.value}
-                                            >
-                                                {option.label}
-                                            </option>
-                                        ))}
-                                    </NativeSelect>
+                                        placeholder={t(
+                                            'billing.package_coupons.empty_limit.packages',
+                                        )}
+                                    />
+                                )}
+                            </FormField>
+                        )}
+                        {!wholesale && (
+                            <FormField
+                                label={t(
+                                    'billing.package_coupons.field.excluded_packages',
+                                )}
+                                error={errors.excluded_packages}
+                                className="min-w-0"
+                            >
+                                {(props) => (
+                                    <PartnerPicker
+                                        id={props.id}
+                                        partners={packageOptions}
+                                        value={data.excluded_packages}
+                                        onChange={(value) =>
+                                            setData('excluded_packages', value)
+                                        }
+                                        placeholder={t(
+                                            'billing.package_coupons.empty_limit.excluded_packages',
+                                        )}
+                                    />
                                 )}
                             </FormField>
                         )}
@@ -355,6 +428,26 @@ export default function CouponForm({
                                 setData('assigned_only', checked)
                             }
                         />
+                        <SwitchRow
+                            label={t('billing.package_coupons.field.automatic')}
+                            checked={data.automatic}
+                            onChange={(checked) =>
+                                setData('automatic', checked)
+                            }
+                        />
+                        {data.automatic && (
+                            <TextField
+                                label={t(
+                                    'billing.package_coupons.field.priority',
+                                )}
+                                error={errors.priority}
+                                type="number"
+                                min={0}
+                                max={1000}
+                                value={data.priority}
+                                onValue={(value) => setData('priority', value)}
+                            />
+                        )}
                         <FormField
                             label={t(
                                 'billing.package_coupons.field.included_partners',

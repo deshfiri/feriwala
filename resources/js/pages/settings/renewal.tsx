@@ -6,6 +6,11 @@ import MoneyAmount from '@/components/money-amount';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { pay } from '@/routes/subscription/renew';
+import RenewalController from '@/actions/App/Http/Controllers/Erp/RenewalController';
+import CheckoutCoupon, {
+    type CheckoutCouponOutcome,
+    type GivenCoupon,
+} from '@/components/checkout-coupon';
 import { show as subscriptionShow } from '@/routes/subscription';
 import type { Money } from '@/lib/money';
 import type { AccountSubscriptionRow } from '@/types';
@@ -38,6 +43,9 @@ type Props = {
         currency: string;
         is_payable: boolean;
     };
+    /** The coupon on this renewal, typed or applied by Banij (D124). */
+    coupon?: CheckoutCouponOutcome | null;
+    given_coupons?: GivenCoupon[];
     gateways: { name: string; label: string; fx?: GatewayFx | null }[];
     /** Null unless the account has no complete billing address yet. */
     payer_address?: PayerAddress | null;
@@ -58,6 +66,8 @@ export default function Renewal({
     current,
     renewal,
     quote,
+    coupon = null,
+    given_coupons: givenCoupons = [],
     gateways,
     payer_address: payerAddress = null,
 }: Props) {
@@ -113,9 +123,9 @@ export default function Renewal({
 
                 <section className="bg-card border-border overflow-hidden rounded-xl border">
                     <dl className="divide-border divide-y">
-                        {quote.lines.map((line) => (
+                        {quote.lines.map((line, index) => (
                             <div
-                                key={line.type}
+                                key={`${line.type}-${index}`}
                                 className="flex items-center justify-between gap-4 px-4 py-2.5"
                             >
                                 <dt className="text-sm">{line.label}</dt>
@@ -132,6 +142,22 @@ export default function Renewal({
                                 </dd>
                             </div>
                         ))}
+
+                        {/* A coupon code, just above what it changes (D124). */}
+                        {(quote.is_payable || coupon !== null) && (
+                            <div className="px-4 py-3">
+                                <dt className="sr-only">
+                                    {t('billing.coupons.title')}
+                                </dt>
+                                <dd>
+                                    <CheckoutCoupon
+                                        form={RenewalController.applyCoupon.form()}
+                                        coupon={coupon}
+                                        given={givenCoupons}
+                                    />
+                                </dd>
+                            </div>
+                        )}
 
                         <div className="bg-muted flex items-center justify-between gap-4 px-4 py-3">
                             <dt className="text-sm font-semibold">

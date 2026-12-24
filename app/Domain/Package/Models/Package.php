@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property Money $fee
  * @property Money|null $registration_fee
  * @property Money|null $renewal_fee
+ * @property Money|null $minimum_price the least it may be sold for; no coupon goes below it (D124)
  * @property Money $required_deposit
  * @property Money $minimum_balance
  * @property string $currency_code
@@ -50,6 +51,7 @@ class Package extends Model
             'fee' => MoneyCast::class,
             'registration_fee' => MoneyCast::class,
             'renewal_fee' => MoneyCast::class,
+            'minimum_price' => MoneyCast::class,
             'required_deposit' => MoneyCast::class,
             'minimum_balance' => MoneyCast::class,
             'is_active' => 'boolean',

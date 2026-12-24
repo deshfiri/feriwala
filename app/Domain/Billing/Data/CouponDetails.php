@@ -8,6 +8,7 @@ use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -25,6 +26,9 @@ final class CouponDetails
     /**
      * @param  list<int>  $includedPartnerIds  only these partners, when any
      * @param  list<int>  $excludedPartnerIds  never these partners
+     * @param  list<string>  $purchases  the package purchases it works on (D124)
+     * @param  list<int>  $includedPackageIds  only these packages, when any
+     * @param  list<int>  $excludedPackageIds  never these packages
      */
     public function __construct(
         public readonly string $code,
@@ -53,6 +57,11 @@ final class CouponDetails
         public readonly bool $giveBackOnRefund = true,
         public readonly array $includedPartnerIds = [],
         public readonly array $excludedPartnerIds = [],
+        public readonly array $purchases = ['activation'],
+        public readonly array $includedPackageIds = [],
+        public readonly array $excludedPackageIds = [],
+        public readonly bool $automatic = false,
+        public readonly int $priority = 0,
     ) {}
 
     public function module(): CouponModule
@@ -63,6 +72,8 @@ final class CouponDetails
     public static function fromCoupon(Coupon $coupon): self
     {
         $partners = $coupon->partners()->get(['business_account_id', 'rule']);
+        $packages = $coupon->packageRules()->get(['package_id', 'rule']);
+        $ids = fn ($rows, string $column) => array_values($rows->pluck($column)->map(fn ($id) => (int) $id)->sort()->values()->all());
 
         return new self(
             code: $coupon->code,
@@ -87,8 +98,13 @@ final class CouponDetails
             budgetPerPartner: $coupon->budget_per_partner,
             overLimit: $coupon->over_limit,
             giveBackOnRefund: $coupon->give_back_on_refund,
-            includedPartnerIds: array_values($partners->where('rule', CouponPartner::INCLUDE)->pluck('business_account_id')->map(fn ($id) => (int) $id)->sort()->values()->all()),
-            excludedPartnerIds: array_values($partners->where('rule', CouponPartner::EXCLUDE)->pluck('business_account_id')->map(fn ($id) => (int) $id)->sort()->values()->all()),
+            includedPartnerIds: $ids($partners->where('rule', CouponPartner::INCLUDE), 'business_account_id'),
+            excludedPartnerIds: $ids($partners->where('rule', CouponPartner::EXCLUDE), 'business_account_id'),
+            purchases: $coupon->purchases ?? ($coupon->module === CouponModule::Package ? ['activation'] : []),
+            includedPackageIds: $ids($packages->where('rule', CouponPackage::INCLUDE), 'package_id'),
+            excludedPackageIds: $ids($packages->where('rule', CouponPackage::EXCLUDE), 'package_id'),
+            automatic: $coupon->automatic,
+            priority: $coupon->priority,
         );
     }
 
@@ -147,6 +163,9 @@ final class CouponDetails
             'budget_per_partner' => $this->budgetPerPartner,
             'over_limit' => $this->overLimit,
             'give_back_on_refund' => $this->giveBackOnRefund,
+            'purchases' => $this->module() === CouponModule::Package ? $this->purchases : null,
+            'automatic' => $this->automatic,
+            'priority' => $this->priority,
             'effective_from' => $this->effectiveFrom,
             'effective_until' => $this->effectiveUntil,
             'is_active' => $this->isActive,
@@ -182,6 +201,11 @@ final class CouponDetails
             'give_back_on_refund' => $this->giveBackOnRefund,
             'included_partners' => $this->includedPartnerIds,
             'excluded_partners' => $this->excludedPartnerIds,
+            'purchases' => $this->module() === CouponModule::Package ? $this->purchases : null,
+            'included_packages' => $this->includedPackageIds,
+            'excluded_packages' => $this->excludedPackageIds,
+            'automatic' => $this->automatic,
+            'priority' => $this->priority,
             'effective_from' => $this->effectiveFrom->toIso8601String(),
             'effective_until' => $this->effectiveUntil?->toIso8601String(),
         ];

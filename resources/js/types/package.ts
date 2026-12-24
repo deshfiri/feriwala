@@ -33,6 +33,8 @@ export type PackageRow = {
     fee: Money;
     registration_fee: Money | null;
     renewal_fee: Money | null;
+    /** The least it may be sold for; no coupon goes below it (D124). */
+    minimum_price: Money | null;
     required_deposit: Money;
     minimum_balance: Money;
     currency_code: string;

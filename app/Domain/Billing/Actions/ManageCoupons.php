@@ -6,10 +6,12 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Billing\CouponHistory;
 use App\Domain\Billing\Data\CouponDetails;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponEvent;
+use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
 use App\Domain\Billing\Models\CouponVersion;
 use App\Models\User;
@@ -56,6 +58,7 @@ class ManageCoupons
             ]);
 
             $this->syncPartners($coupon, $details);
+            $this->syncPackages($coupon, $details);
             $this->keepVersion($coupon, $details, $actor);
 
             $this->history->record($coupon, CouponEvent::CREATED, actorId: $actor->id, details: ['version' => 1]);
@@ -107,6 +110,7 @@ class ManageCoupons
 
             if ($termsChanged) {
                 $this->syncPartners($locked, $details);
+                $this->syncPackages($locked, $details);
                 $this->keepVersion($locked, $details, $actor);
                 $this->history->record($locked, CouponEvent::CHANGED, actorId: $actor->id, details: [
                     'version' => $locked->version,
@@ -215,6 +219,15 @@ class ManageCoupons
         if (array_intersect($details->includedPartnerIds, $details->excludedPartnerIds) !== []) {
             throw new CouponRefused('excluded_partners', __('billing.package_coupons.refused.partner_both'));
         }
+
+        if (array_intersect($details->includedPackageIds, $details->excludedPackageIds) !== []) {
+            throw new CouponRefused('excluded_packages', __('billing.package_coupons.refused.package_both'));
+        }
+
+        // A package coupon works on at least one kind of package purchase (D124).
+        if ($details->module() === CouponModule::Package && $details->purchases === []) {
+            throw new CouponRefused('purchases', __('billing.package_coupons.refused.purchases'));
+        }
     }
 
     /** The partner lists, written to match what was saved. */
@@ -232,6 +245,24 @@ class ManageCoupons
 
         if ($rows !== []) {
             CouponPartner::query()->insert($rows);
+        }
+    }
+
+    /** The package lists, written to match what was saved (D124). */
+    protected function syncPackages(Coupon $coupon, CouponDetails $details): void
+    {
+        $coupon->packageRules()->delete();
+
+        $rows = [];
+
+        foreach ([CouponPackage::INCLUDE => $details->includedPackageIds, CouponPackage::EXCLUDE => $details->excludedPackageIds] as $rule => $ids) {
+            foreach (array_unique($ids) as $id) {
+                $rows[] = ['coupon_id' => $coupon->id, 'package_id' => $id, 'rule' => $rule, 'created_at' => now()];
+            }
+        }
+
+        if ($rows !== []) {
+            CouponPackage::query()->insert($rows);
         }
     }
 

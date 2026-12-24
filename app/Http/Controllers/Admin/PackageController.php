@@ -54,6 +54,7 @@ class PackageController extends Controller
                 'fee' => $package->fee->jsonSerialize(),
                 'registration_fee' => $package->registration_fee?->jsonSerialize(),
                 'renewal_fee' => $package->renewal_fee?->jsonSerialize(),
+                'minimum_price' => $package->minimum_price?->jsonSerialize(),
                 'required_deposit' => $package->required_deposit->jsonSerialize(),
                 'minimum_balance' => $package->minimum_balance->jsonSerialize(),
                 'currency_code' => $package->currency_code,
