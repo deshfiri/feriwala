@@ -16,27 +16,35 @@ enum PartnerPayableStatus: string implements TransitionableState
     case PartiallyPaid = 'partially_paid';
     case Paid = 'paid';
 
-    /** The sale it came from was undone: nothing is owed, and what was taken went back. */
+    /**
+     * Nothing is owed and what was taken went back: the sale it came from was
+     * undone, or staff set it to nothing (D126), which can still be raised again.
+     */
     case Reversed = 'reversed';
 
+    /** Cancelled by staff (D126): nothing owed, everything paid given back, and final. */
+    case Cancelled = 'cancelled';
+
     /**
-     * A paid one opens again only by being undone in part or whole.
+     * A paid one opens again by being undone in part, or raised by staff; one
+     * set to nothing opens again when staff raise it (D126). Cancelled is final.
      *
      * @return array<int, self>
      */
     public function transitionsTo(): array
     {
         return match ($this) {
-            self::Pending => [self::PartiallyPaid, self::Paid, self::Reversed],
-            self::PartiallyPaid => [self::Paid, self::Pending, self::Reversed],
-            self::Paid => [self::Reversed],
-            self::Reversed => [],
+            self::Pending => [self::PartiallyPaid, self::Paid, self::Reversed, self::Cancelled],
+            self::PartiallyPaid => [self::Paid, self::Pending, self::Reversed, self::Cancelled],
+            self::Paid => [self::Reversed, self::PartiallyPaid, self::Pending, self::Cancelled],
+            self::Reversed => [self::Pending, self::PartiallyPaid, self::Paid, self::Cancelled],
+            self::Cancelled => [],
         };
     }
 
     public function isTerminal(): bool
     {
-        return $this === self::Reversed;
+        return $this === self::Cancelled;
     }
 
     /** Whether some of it is still owed. */
@@ -52,6 +60,7 @@ enum PartnerPayableStatus: string implements TransitionableState
             self::PartiallyPaid => 'info',
             self::Paid => 'success',
             self::Reversed => 'neutral',
+            self::Cancelled => 'neutral',
         };
     }
 

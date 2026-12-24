@@ -1,20 +1,21 @@
 <?php
 
 /*
- * What a Partner owes Banij because a sale on their store came to less than the
- * product's wholesale price (D72).
+ * What a Partner owes Banij: because a sale on their store came to less than the
+ * product's wholesale price (D72), or a due Banij added by hand (D122).
  */
 return [
     'title' => 'বকেয়া পাওনা',
-    'description' => 'হোলসেল দামের কমে বিক্রি হওয়া অর্ডারের জন্য বানিজ আপনার কাছে যা পাবে। ওয়ালেটে টাকা এলে পুরোনোটি থেকে আগে কাটা হয়।',
+    'description' => 'বণিজ আপনার কাছে যা পাবে। ওয়ালেটে টাকা এলে পুরোনোটি থেকে আগে কাটা হয়।',
     'admin_title' => 'পার্টনারের বকেয়া',
-    'admin_description' => 'হোলসেল দামের কমে বিক্রির জন্য পার্টনারদের কাছে যা পাওনা, এবং কত আদায় হয়েছে।',
+    'admin_description' => 'পার্টনারদের কাছে বণিজের যা পাওনা, এবং তাদের ওয়ালেট থেকে কত আদায় হয়েছে।',
     'nav' => 'বকেয়া',
 
     'totals' => [
-        'outstanding' => 'এখনো বকেয়া',
+        'original' => 'মোট বকেয়া',
+        'outstanding' => 'বাকি বকেয়া',
         'recovered' => 'আদায় হয়েছে',
-        'reversed' => 'বাতিল হয়েছে',
+        'reversed' => 'বাতিল বা ফেরত',
         'open' => 'খোলা রেকর্ড',
     ],
 
@@ -22,6 +23,10 @@ return [
         'reference' => 'রেফারেন্স',
         'partner' => 'পার্টনার',
         'order' => 'অর্ডার',
+        'for' => 'কীসের জন্য',
+        'reason' => 'কারণ',
+        'staff_reference' => 'রেফারেন্স',
+        'added_by' => 'যোগ করেছেন',
         'product' => 'পণ্য',
         'variant' => 'ধরন',
         'quantity' => 'পরিমাণ',
@@ -32,6 +37,9 @@ return [
         'wholesale_total' => 'মোট হোলসেল দাম',
         'shortfall' => 'ঘাটতি',
         'original' => 'মূল পরিমাণ',
+        'increased' => 'বণিজ বাড়িয়েছে',
+        'amount' => 'পরিমাণ',
+        'reversed_staff' => 'কমানো, ফেরত বা বাতিল',
         'recovered' => 'আদায়',
         'reversed' => 'বাতিল',
         'remaining' => 'বাকি',
@@ -44,8 +52,8 @@ return [
         'to' => 'পর্যন্ত',
     ],
 
-    'search_staff' => 'পার্টনার, অর্ডার বা লেনদেন খুঁজুন',
-    'search_partner' => 'অর্ডার বা লেনদেন খুঁজুন',
+    'search_staff' => 'পার্টনার, অর্ডার, রেফারেন্স বা লেনদেন খুঁজুন',
+    'search_partner' => 'অর্ডার, রেফারেন্স বা লেনদেন খুঁজুন',
     'all_statuses' => 'সব অবস্থা',
     'more_products' => 'এবং আরও :countটি',
     'each' => 'প্রতিটি :price',
@@ -54,7 +62,7 @@ return [
     'back_to_wallet' => 'ওয়ালেটে ফিরুন',
     'summary_title' => 'সারাংশ',
     'empty' => 'কোনো বকেয়া নেই',
-    'empty_body' => 'কোনো বিক্রি হোলসেল দামের কমে হলে যা কম পড়ে তা এখানে দেখা যাবে।',
+    'empty_body' => 'বণিজের কাছে আপনার কোনো বকেয়া থাকলে তা এখানে দেখা যাবে।',
     'empty_filtered' => 'আপনার ফিল্টারের সঙ্গে কোনো রেকর্ড মেলেনি।',
 
     'reason_title' => 'কেন এটি বকেয়া',
@@ -73,6 +81,9 @@ return [
         'recovered_by_partner' => 'পার্টনার ওয়ালেট থেকে পরিশোধ করেছেন',
         'returned' => 'ওয়ালেটে ফেরত দেওয়া হয়েছে',
         'reversed' => 'আর বকেয়া নেই',
+        'reversed_by_staff' => 'বণিজ কমিয়েছে',
+        'increased_by_staff' => 'বণিজ বাড়িয়েছে',
+        'returned_by_staff' => 'বণিজ ওয়ালেটে ফেরত দিয়েছে',
     ],
     'by' => 'করেছেন :name',
 
@@ -107,6 +118,78 @@ return [
     'ledger' => [
         'recovered' => 'হোলসেল দামের ঘাটতি :reference, অর্ডার :order',
         'returned' => 'হোলসেল দামের ঘাটতি :reference ফেরত, অর্ডার :order',
+        'manual_recovered' => 'বকেয়া :reference',
+        'manual_returned' => 'বকেয়া :reference ফেরত',
+        'adjusted' => 'বণিজ বকেয়া :reference বদলেছে, ফেরত',
+    ],
+
+    'manual' => [
+        'label' => 'বণিজের যোগ করা বকেয়া',
+        'by_banij' => 'বণিজ',
+        'reason_title' => 'কেন এটি বকেয়া',
+
+        'add_button' => 'বকেয়া যোগ করুন',
+        'add_title' => 'একটি বকেয়া যোগ করুন',
+        'add_description' => 'পার্টনারের ওয়ালেটে টাকা থাকলে এখনই কাটা হবে, না থাকলে পরিশোধ না হওয়া পর্যন্ত পরে আসা টাকা থেকে কাটা হবে।',
+        'partner' => 'পার্টনার',
+        'partner_placeholder' => 'একজন পার্টনার বেছে নিন',
+        'partners_loading' => 'পার্টনারদের তালিকা আসছে',
+        'amount' => 'পরিমাণ',
+        'reason' => 'কারণ',
+        'reason_help' => 'পার্টনার এটি দেখবেন।',
+        'staff_reference' => 'রেফারেন্স',
+        'staff_reference_help' => 'ঐচ্ছিক। যেমন একটি ইনভয়েস বা কেস নম্বর।',
+        'submit' => 'বকেয়া যোগ করুন',
+
+        'errors' => [
+            'partner' => 'একজন পার্টনার বেছে নিন।',
+            'amount' => 'শূন্যের বেশি একটি পরিমাণ লিখুন।',
+        ],
+
+        'flash' => [
+            'added' => ':amount-এর বকেয়া :reference যোগ হয়েছে।',
+        ],
+    ],
+
+    'adjust' => [
+        'button' => 'পরিমাণ বদলান',
+        'title' => 'পরিমাণ বদলান',
+        'description' => 'এই বকেয়া কত হবে তা লিখুন। বেশি হলে ওয়ালেটে টাকা এলে কাটা হবে; নতুন পরিমাণের বেশি যা পরিশোধ হয়েছে তা ওয়ালেটে ফেরত যাবে।',
+        'cancel_button' => 'বকেয়া বাতিল করুন',
+        'cancel_title' => 'এই বকেয়া বাতিল করুন',
+        'cancel_description' => 'যা পরিশোধ হয়েছে সব ওয়ালেটে ফেরত যাবে, আর কিছু বকেয়া থাকবে না, এবং এটি আর বদলানো যাবে না।',
+        'cancel_submit' => 'বকেয়া বাতিল করুন',
+        'submit' => 'পরিমাণ বদলান',
+        'confirm' => 'এই বকেয়া :amount করবেন?',
+        'confirm_refund' => ':refund পার্টনারের ওয়ালেটে ফেরত যাবে।',
+        'confirm_cancel' => ':reference বাতিল করবেন?',
+        'now' => 'এখন',
+        'amount' => 'পরিমাণ',
+        'new_amount' => 'নতুন পরিমাণ',
+        'paid' => 'পরিশোধিত',
+        'outstanding' => 'বাকি',
+        'reason' => 'কারণ',
+        'reason_help' => 'পার্টনার এটি দেখবেন।',
+        'breakdown' => 'এতে যা হবে',
+        'breakdown_wait' => 'হিসাব করা হচ্ছে…',
+        'change' => 'পরিবর্তন',
+        'to_collect' => 'আদায়ের জন্য যোগ হবে',
+        'let_go' => 'আর বকেয়া থাকবে না',
+        'refund' => 'ওয়ালেটে ফেরত',
+        'outstanding_after' => 'এরপর বাকি',
+        'status_after' => 'এরপর অবস্থা',
+        'zero_status' => 'শূন্য করা হয়েছে',
+        'errors' => [
+            'amount' => 'শূন্য বা তার বেশি লিখুন।',
+            'same' => 'এটি এখন :amount-ই আছে।',
+            'cancelled' => 'এই বকেয়া বাতিল হয়েছে, আর বদলানো যাবে না।',
+            'used' => 'এই ফর্মটি আগেই ব্যবহার হয়েছে। আবার খুলুন।',
+        ],
+        'flash' => [
+            'adjusted' => 'বকেয়া এখন :amount।',
+            'adjusted_refunded' => 'বকেয়া এখন :amount। :refund ওয়ালেটে ফেরত গেছে।',
+            'cancelled' => 'বকেয়া বাতিল হয়েছে। :refund ওয়ালেটে ফেরত গেছে।',
+        ],
     ],
 
     'pay_now' => 'এখনই পরিশোধ করুন',

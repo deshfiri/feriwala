@@ -199,6 +199,7 @@ enum PlatformRole: string
                     Action::SendVerificationCode, Action::VerifyMobile, Action::VerifyEmail,
                 ],
                 Module::Package->value => $manage,
+                Module::Coupon->value => [Action::View, Action::Create, Action::Edit, Action::Archive, Action::Assign],
                 // Sees the templates, builds none and switches none.
                 Module::KycBatch->value => [Action::View],
                 Module::Catalog->value => [...$manage, Action::ManageSettings],
@@ -277,6 +278,7 @@ enum PlatformRole: string
 
             self::PackageManager => [
                 Module::Package->value => [...$manage, Action::Archive, Action::Approve, Action::ManageSettings],
+                Module::Coupon->value => [Action::View, Action::Create, Action::Edit, Action::Archive, Action::Assign],
                 Module::Account->value => [Action::View],
             ],
 

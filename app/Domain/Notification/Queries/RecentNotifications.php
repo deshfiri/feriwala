@@ -280,11 +280,19 @@ class RecentNotifications
                 ? route('wallet.top-up.result', $data['payment'])
                 : route('wallet.show'),
 
-            // What a sale below its wholesale price left owing (D72): its own record.
+            // What a sale below its wholesale price left owing (D72), or a due Banij added (D122): its own record.
             'wallet.payable_raised',
             'wallet.payable_partly_recovered',
             'wallet.payable_settled',
-            'wallet.payable_reversed' => is_string($data['payable'] ?? null)
+            'wallet.payable_reversed',
+            'wallet.due_raised',
+            'wallet.due_partly_recovered',
+            'wallet.due_settled',
+            'wallet.due_reversed',
+            'wallet.payable_adjusted',
+            'wallet.payable_cancelled',
+            'wallet.due_adjusted',
+            'wallet.due_cancelled' => is_string($data['payable'] ?? null)
                 ? route('wallet.payables.show', $data['payable'])
                 : route('wallet.payables.index'),
 

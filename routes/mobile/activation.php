@@ -11,7 +11,7 @@ Route::prefix('checkout')->name('activation.')->group(function () {
     Route::middleware('onboarding.step:payment')->group(function () {
         Route::get('/', [CheckoutController::class, 'show'])->name('checkout.show');
         Route::post('/', [CheckoutController::class, 'pay'])->name('checkout.pay');
-        Route::post('coupon', [CheckoutController::class, 'coupon'])->name('checkout.coupon');
+        Route::post('coupon', [CheckoutController::class, 'coupon'])->middleware('throttle:coupon-codes')->name('checkout.coupon');
     });
 
     Route::get('payment', [PaymentStatusController::class, 'show'])->name('payment.show');

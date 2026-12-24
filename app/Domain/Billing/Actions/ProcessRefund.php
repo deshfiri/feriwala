@@ -72,6 +72,7 @@ class ProcessRefund
         protected LogManager $log,
         protected ReverseQualifyingEvent $referralReversal,
         protected RefundPaymentToWallet $walletRefunds,
+        protected SettleCouponRedemption $coupons,
     ) {}
 
     /**
@@ -492,6 +493,11 @@ class ProcessRefund
         $this->referralReversal->forRefund($payment, $processed);
 
         $this->settleStatus($payment);
+
+        // Refunded in full: the coupon's use and budget go back, when it says so (D124).
+        if ($payment->status === PaymentStatus::Refunded) {
+            $this->coupons->giveBack($payment);
+        }
 
         $this->audit->handle(new AuditEntry(
             action: 'billing.refund_processed',

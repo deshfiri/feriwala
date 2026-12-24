@@ -124,14 +124,21 @@ describe('one record', () => {
     const payable: PartnerPayableDetail = {
         id: 'pb1',
         reference: 'PBL-1',
+        kind: 'order',
         status: 'partially_paid',
         status_label: 'Partially paid',
         status_tone: 'info',
         order: { reference: 'ORD-1', url: '/store-orders/o1' },
+        reason: null,
+        staff_reference: null,
+        raised_by: null,
         partner: null,
         product: 'Cotton panjabi',
         more_products: 0,
         original: money('65.00'),
+        increased: money('0.00'),
+        amount: money('65.00'),
+        adjusted: false,
         recovered: money('20.00'),
         reversed: money('0.00'),
         remaining: money('45.00'),
@@ -187,5 +194,31 @@ describe('one record', () => {
         expect(
             screen.getByRole('link', { name: 'ORD-1' }).getAttribute('href'),
         ).toBe('/store-orders/o1');
+    });
+
+    it('shows a due Banij added by its reason and reference, with no order or products', () => {
+        render(
+            <PayableDetail
+                payable={{
+                    ...payable,
+                    kind: 'manual',
+                    order: null,
+                    reason: 'Courier charge for March, not paid yet.',
+                    staff_reference: 'INV-204',
+                    raised_by: 'Banij',
+                    product: null,
+                    lines: [],
+                }}
+            />,
+        );
+
+        expect(screen.getByText('payables.manual.label')).toBeTruthy();
+        expect(screen.getByText('INV-204')).toBeTruthy();
+        expect(screen.getByText('Banij')).toBeTruthy();
+        expect(
+            screen.getByText('Courier charge for March, not paid yet.'),
+        ).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'ORD-1' })).toBeNull();
+        expect(screen.queryByText('payables.breakdown.total')).toBeNull();
     });
 });

@@ -39,6 +39,8 @@ decimal strings in Taka, for example `"500.00"`.
 - `422` on `gateway`: the gateway is unavailable.
 - `422` on `address.*`: this gateway needs a postal address. See `payer_address` in the
   `GET /checkout` response.
+- `429` on `/checkout/coupon` (and the wholesale `PUT /wholesale/checkout/coupon`): more than 10
+  codes tried in a minute. Wait a minute, then let the partner try again.
 
 ## 2. Wallet top-up (account must be activated)
 

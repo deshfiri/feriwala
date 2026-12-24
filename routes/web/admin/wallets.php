@@ -69,9 +69,23 @@ Route::get('wallets/{wallet}/statement.csv', [AdminWalletController::class, 'exp
 Route::get('wallets/{wallet}/transactions/{transaction}', [AdminWalletController::class, 'transaction'])
     ->name('wallets.transactions.show');
 
-// What Partners owe for sales below their wholesale price (D72). Read-only, with `wallet.view`.
+// What Partners owe for sales below their wholesale price (D72) and dues added by hand (D122), with `wallet.view`.
 Route::get('partner-payables', [PartnerPayableController::class, 'index'])->name('partner-payables.index');
 Route::get('partner-payables/{payable}', [PartnerPayableController::class, 'show'])->name('partner-payables.show');
+
+// A due added by hand (D122): `wallet.adjust_wallet` and a confirmed password.
+Route::post('partner-payables', [PartnerPayableController::class, 'store'])
+    ->middleware(RequirePassword::class)
+    ->name('partner-payables.store');
+// Any payable adjusted or cancelled (D126): the same guard, after a preview that writes nothing.
+Route::post('partner-payables/{payable}/adjustment-preview', [PartnerPayableController::class, 'preview'])
+    ->name('partner-payables.preview');
+Route::post('partner-payables/{payable}/adjust', [PartnerPayableController::class, 'adjust'])
+    ->middleware(RequirePassword::class)
+    ->name('partner-payables.adjust');
+Route::post('partner-payables/{payable}/cancel', [PartnerPayableController::class, 'cancel'])
+    ->middleware(RequirePassword::class)
+    ->name('partner-payables.cancel');
 
 /*
  * The two operations where a person, rather than an event, decides a

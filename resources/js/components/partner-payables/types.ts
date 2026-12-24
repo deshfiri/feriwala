@@ -1,19 +1,32 @@
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 
-/** What a Partner owes for one sale (App\Domain\Order\Queries\PartnerPayableBook). */
+/**
+ * What a Partner owes: for one sale (D72), or a due Banij added by hand (D122)
+ * (App\Domain\Order\Queries\PartnerPayableBook).
+ */
 export type PartnerPayableRow = {
     id: string;
     reference: string;
-    status: 'pending' | 'partially_paid' | 'paid' | 'reversed';
+    /** A sale's payable names its order; a manual due names why it is owed. */
+    kind: 'order' | 'manual';
+    status: 'pending' | 'partially_paid' | 'paid' | 'reversed' | 'cancelled';
     status_label: string;
     status_tone: StatusTone;
-    order: { reference: string; url: string };
+    order: { reference: string; url: string } | null;
+    reason: string | null;
+    staff_reference: string | null;
     /** Staff only: a Partner reads their own records. */
     partner: { name: string; number: string | null; url: string } | null;
     product: string | null;
     more_products: number;
     original: Money;
+    /** Raised by staff since (D126). */
+    increased: Money;
+    /** What it stands at now. */
+    amount: Money;
+    /** Staff adjusted it at some point (D126). */
+    adjusted: boolean;
     recovered: Money;
     reversed: Money;
     remaining: Money;
@@ -37,7 +50,7 @@ export type PartnerPayableLine = {
 
 export type PartnerPayableEntryRow = {
     id: string;
-    type: 'recovered' | 'returned' | 'reversed';
+    type: 'recovered' | 'returned' | 'reversed' | 'increased';
     type_label: string;
     amount: Money;
     reason: string | null;
@@ -47,6 +60,8 @@ export type PartnerPayableEntryRow = {
 };
 
 export type PartnerPayableDetail = PartnerPayableRow & {
+    /** A manual due: the member of staff for staff, "Banij" for the Partner. */
+    raised_by: string | null;
     lines: PartnerPayableLine[];
     breakdown: {
         below_wholesale: Money | null;
@@ -58,6 +73,7 @@ export type PartnerPayableDetail = PartnerPayableRow & {
 
 /** Summed on the server, over the records the filters leave. */
 export type PartnerPayableTotals = {
+    original: Money;
     outstanding: Money;
     recovered: Money;
     reversed: Money;
@@ -87,4 +103,28 @@ export type WalletOwed = {
     top_up: Money;
     has_other_charges: boolean;
     url: string;
+};
+
+/** A Partner a due can be added for (staff only). */
+export type DuePartnerOption = {
+    id: string;
+    label: string;
+    note: string | null;
+    words: string[];
+};
+
+/** What an adjustment would do, worked out on the server (D126). */
+export type PayableAdjustmentPreview = {
+    amount_before: Money;
+    amount_after: Money;
+    paid_before: Money;
+    outstanding_before: Money;
+    increase: Money;
+    let_go: Money;
+    refund: Money;
+    paid_after: Money;
+    outstanding_after: Money;
+    status_after: PartnerPayableRow['status'];
+    status_after_label: string;
+    status_after_tone: StatusTone;
 };

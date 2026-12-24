@@ -1,13 +1,17 @@
 import { CircleCheck, CircleDashed } from 'lucide-react';
+import Notice from '@/components/notice';
+import SectionCard from '@/components/section-card';
+import StatusPill from '@/components/status-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { WholesaleRequirements } from '@/types/wholesale';
 
 /**
- * The wholesale order requirements (D116), compact, inside the order summary:
- * each rule Banij has switched on, met or not, how far along, and in one line
- * what is still missing. Every figure, the bars included, comes from the
- * server; nothing here is counted or totalled.
+ * The wholesale order requirements (D116), a card of their own beside the
+ * order summary: where the order stands in a word at the top, each rule Banij
+ * has switched on, met or not, how far along, and in one notice what is still
+ * missing. Every figure, the bars included, comes from the server; nothing
+ * here is counted or totalled.
  */
 export default function OrderRequirements({
     requirements,
@@ -27,13 +31,21 @@ export default function OrderRequirements({
     const joiner = t(`wholesale.requirements.${requirements.logic}`);
 
     return (
-        <section
-            aria-label={t('wholesale.requirements.title')}
-            className="space-y-3 text-sm"
+        <SectionCard
+            title={t('wholesale.requirements.title')}
+            badge={
+                <StatusPill
+                    tone={requirements.met ? 'success' : 'warning'}
+                    label={t(
+                        requirements.met
+                            ? 'wholesale.requirements.status_met'
+                            : 'wholesale.requirements.status_not_met',
+                    )}
+                />
+            }
+            contentClassName="space-y-4 text-sm"
         >
-            <h3 className="font-medium">{t('wholesale.requirements.title')}</h3>
-
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
                 {per_product && (
                     <Requirement
                         met={per_product.met}
@@ -78,20 +90,15 @@ export default function OrderRequirements({
             </ul>
 
             {requirements.messages.map((message) => (
-                <p
+                <Notice
                     key={message}
-                    role="status"
-                    className={cn(
-                        'rounded-lg px-3 py-2 text-xs font-medium',
-                        requirements.met
-                            ? 'bg-success-subtle text-success'
-                            : 'bg-warning-subtle text-warning',
-                    )}
+                    tone={requirements.met ? 'success' : 'warning'}
+                    inset
                 >
                     {message}
-                </p>
+                </Notice>
             ))}
-        </section>
+        </SectionCard>
     );
 }
 
