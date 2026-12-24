@@ -65,6 +65,28 @@ return [
             'description_amount' => ':amount is no longer owed.',
         ],
 
+        'wallet.payable_adjusted' => [
+            'title' => 'Banij changed what you owe',
+            'description' => 'Anything you paid above the new amount is back in your wallet.',
+            'description_amount' => 'It now stands at :amount. Anything you paid above that is back in your wallet.',
+        ],
+
+        'wallet.payable_cancelled' => [
+            'title' => 'Banij cancelled what you owed',
+            'description' => 'Nothing is owed for it, and everything you paid for it is back in your wallet.',
+        ],
+
+        'wallet.due_adjusted' => [
+            'title' => 'Banij changed a due',
+            'description' => 'Anything you paid above the new amount is back in your wallet.',
+            'description_amount' => 'It now stands at :amount. Anything you paid above that is back in your wallet.',
+        ],
+
+        'wallet.due_cancelled' => [
+            'title' => 'Banij cancelled a due',
+            'description' => 'Nothing is owed for it, and everything you paid for it is back in your wallet.',
+        ],
+
         'wallet.order_refused' => [
             'title' => 'An order could not be taken: wallet balance too low',
             'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',
