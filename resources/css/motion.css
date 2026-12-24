@@ -192,6 +192,30 @@
     }
 }
 
+/*
+ * Pop-up messages (sonner) at the pace of everything else (owner, 2026-12-25:
+ * "make the toasts smooth like this"): a short rise and a fade over 0.24s on
+ * the same curve, rather than sliding up their whole height over 0.4s, and a
+ * quick fade away. Sonner writes its own rules into the page after ours, so
+ * these name the list around each message to stand over them.
+ */
+[data-sonner-toaster] [data-sonner-toast] {
+    transition-property: transform, opacity, height, box-shadow;
+    transition-duration: 0.24s, 0.24s, 0.24s, 0.2s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-mounted='false'] {
+    --y: translateY(0.5rem);
+}
+
+[data-sonner-toaster]
+    [data-sonner-toast][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+    --y: translateY(0.5rem);
+    transition-duration: 0.14s;
+    transition-timing-function: var(--ease-leave);
+}
+
 /* Side panels. The library's own half a second was the slowest thing here. */
 [data-slot='sheet-content'] {
     --tw-animation-duration: 0.3s;
