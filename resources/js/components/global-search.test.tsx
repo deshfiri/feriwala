@@ -76,21 +76,32 @@ afterEach(() => {
 
 const field = () => screen.getByRole('combobox', { name: 'Go to page' });
 
+/** The heading each group of results is shown under. */
+const headings = () =>
+    screen
+        .getAllByRole('group')
+        .map(
+            (group) =>
+                document.getElementById(
+                    group.getAttribute('aria-labelledby') as string,
+                )?.textContent,
+        );
+
 /**
  * Search, redesigned 2026-12-24 to the owner's reference: the pages open in a
  * panel beneath the bar's field, each with its line of words and the menu it
  * sits in.
  */
 describe('search pages', () => {
-    it('lists each page with its line and the menu it sits in', () => {
+    it('lists each page with its line, under the menu it sits in', () => {
         render(<GlobalSearch groups={groups} />);
 
         fireEvent.focus(field());
 
         const row = screen.getByRole('option', { name: /All Orders/ });
         expect(row.textContent).toContain('Every order in one list');
-        expect(row.textContent).toContain('Orders');
         expect(screen.getByText('Orders from websites')).toBeTruthy();
+        expect(headings()).toEqual(['Workspace', 'Orders']);
     });
 
     it('names the menu a page sat under once the menus are flattened', () => {
@@ -113,9 +124,10 @@ describe('search pages', () => {
 
         fireEvent.focus(field());
 
-        const row = screen.getByRole('option', { name: /Storefront Orders/ });
-        expect(row.textContent).toContain('Orders');
-        expect(row.textContent).not.toContain('Workspace');
+        expect(
+            screen.getByRole('option', { name: /Storefront Orders/ }),
+        ).toBeTruthy();
+        expect(headings()).toEqual(['Orders']);
     });
 
     it('leaves the dashboard out', () => {
