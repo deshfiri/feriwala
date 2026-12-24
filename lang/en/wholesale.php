@@ -98,6 +98,7 @@ return [
         'subtotal' => 'Subtotal',
         'discount' => 'Discount',
         'delivery' => 'Delivery',
+        'delivery_discount' => 'Delivery discount',
         'tax' => 'Tax',
         'total' => 'Total',
         'tax_breakdown' => 'Tax breakdown',

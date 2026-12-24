@@ -41,6 +41,7 @@ use RoundingMode;
  * @property int $priority the higher first, when two automatic coupons give the same
  * @property int|null $package_id
  * @property Money|null $minimum_spend
+ * @property int|null $minimum_quantity a wholesale coupon's least number of pieces (D124)
  * @property Money|null $maximum_discount
  * @property int|null $usage_limit
  * @property int|null $per_account_limit
@@ -93,6 +94,7 @@ class Coupon extends Model
             'amount' => MoneyCast::class,
             'minimum_spend' => MoneyCast::class,
             'maximum_discount' => MoneyCast::class,
+            'minimum_quantity' => 'integer',
             'usage_limit' => 'integer',
             'per_account_limit' => 'integer',
             'audience' => CouponAudience::class,
@@ -146,6 +148,22 @@ class Coupon extends Model
     public function packageRules(): HasMany
     {
         return $this->hasMany(CouponPackage::class);
+    }
+
+    /**
+     * @return HasMany<CouponProduct, $this>
+     */
+    public function productRules(): HasMany
+    {
+        return $this->hasMany(CouponProduct::class);
+    }
+
+    /**
+     * @return HasMany<CouponCategory, $this>
+     */
+    public function categoryRules(): HasMany
+    {
+        return $this->hasMany(CouponCategory::class);
     }
 
     /**

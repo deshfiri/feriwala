@@ -434,6 +434,42 @@ export default function CouponShow({
                                     </DetailItem>
                                 </>
                             )}
+                            {coupon.module === 'wholesale' && (
+                                <>
+                                    {(
+                                        [
+                                            ['included_products', 'products'],
+                                            ['excluded_products', 'none'],
+                                            [
+                                                'included_categories',
+                                                'categories',
+                                            ],
+                                            ['excluded_categories', 'none'],
+                                        ] as const
+                                    ).map(([field, empty]) => (
+                                        <DetailItem
+                                            key={field}
+                                            label={t(
+                                                `billing.package_coupons.field.${field}`,
+                                            )}
+                                        >
+                                            {coupon[field].length > 0
+                                                ? coupon[field]
+                                                      .map((one) => one.label)
+                                                      .join(', ')
+                                                : none(empty)}
+                                        </DetailItem>
+                                    ))}
+                                    <DetailItem
+                                        label={t(
+                                            'billing.package_coupons.field.minimum_quantity',
+                                        )}
+                                    >
+                                        {coupon.minimum_quantity ??
+                                            none('pieces')}
+                                    </DetailItem>
+                                </>
+                            )}
                             <DetailItem
                                 label={t(
                                     'billing.package_coupons.field.automatic',

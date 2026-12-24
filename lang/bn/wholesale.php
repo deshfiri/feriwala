@@ -98,6 +98,7 @@ return [
         'subtotal' => 'উপমোট',
         'discount' => 'ছাড়',
         'delivery' => 'ডেলিভারি',
+        'delivery_discount' => 'ডেলিভারি ছাড়',
         'tax' => 'কর',
         'total' => 'মোট',
         'tax_breakdown' => 'করের বিবরণ',

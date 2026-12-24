@@ -1784,3 +1784,22 @@ function onboardingDomainRegistry(array $registered = []): void
         },
     ]);
 }
+
+/**
+ * The general wholesale profit rule (D124), without which no wholesale coupon
+ * works: by default a product only has to cover what it cost.
+ */
+function testWholesaleProfitRule(string $minimumProfit = '0.00', string $operationalCost = '0.00', ?int $basisPoints = null): App\Domain\Wholesale\Models\WholesaleProfitRule
+{
+    $rule = App\Domain\Wholesale\Models\WholesaleProfitRule::query()->updateOrCreate(['scope' => 'global'], [
+        'minimum_profit' => App\Support\Money\Money::fromDecimal($minimumProfit),
+        'minimum_profit_basis_points' => $basisPoints,
+        'operational_cost' => App\Support\Money\Money::fromDecimal($operationalCost),
+        'coupons_allowed' => true,
+    ]);
+
+    app(App\Domain\Wholesale\WholesaleProfitProtection::class)->forget();
+
+    return $rule;
+}
+

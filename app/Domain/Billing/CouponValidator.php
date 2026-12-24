@@ -6,13 +6,19 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\CouponAccess;
 use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Data\WholesaleLine;
+use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponCategory;
 use App\Domain\Billing\Models\CouponPackage;
+use App\Domain\Billing\Models\CouponProduct;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Models\Package;
+use App\Domain\Wholesale\WholesaleDiscountAllocation;
+use App\Domain\Wholesale\WholesaleProfitProtection;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -42,7 +48,11 @@ class CouponValidator
         protected CouponEligibility $eligibility,
         protected CouponBudget $budgets,
         protected PackagePriceProtection $protection,
+        protected WholesaleProfitProtection $wholesaleProtection,
     ) {}
+
+    /** @var array<string, array<int, string>> */
+    private array $ruleCache = [];
 
     /**
      * A package coupon on a new partner's first package (D118): the fees it
@@ -163,22 +173,26 @@ class CouponValidator
     }
 
     /**
-     * Whether a coupon applies to an ERP wholesale checkout, and what it is worth
-     * (§14, P4-6).
+     * Whether a coupon applies to an ERP wholesale checkout or order, and what
+     * it takes off each line and off delivery (§14, D124).
      *
-     * The same engine and the same order of checks as an activation quote, against
-     * the one base a wholesale code comes off: the goods subtotal the server has
-     * just priced. A code restricted to a package applies only while the account
-     * is on that package — read through {@see Entitlements}, so a lapsed
-     * subscription stops qualifying on the day it lapses.
+     * After the coupon's own window and module: the packages a partner must be
+     * on (read through {@see Entitlements}, so a lapsed subscription stops
+     * qualifying on the day it lapses), the products and categories it is for,
+     * the least spend and pieces of those products, and then each line's own
+     * profit ({@see WholesaleProfitProtection}): the discount comes off only
+     * lines that can carry it, each within its room, and is lowered to what
+     * they can carry, or refused, as the coupon says. A delivery coupon comes
+     * off delivery alone, never more than the delivery charge, and only as far
+     * as the order's products can still pay for it. Then the partner rules,
+     * limits and budgets every module shares.
      *
-     * Reads only, like {@see validate()}: checking a code on every checkout render
-     * never spends it.
+     * Reads only: checking a code on every checkout render never spends it.
      */
     public function validateForWholesale(
         ?string $code,
         BusinessAccount $account,
-        Money $subtotal,
+        WholesalePurchase $purchase,
         ?CarbonImmutable $at = null,
     ): CouponOutcome {
         $at ??= CarbonImmutable::now();
@@ -187,14 +201,22 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.missing');
         }
 
-        // Banij's coupons on wholesale orders are still not offered (D44).
         $coupon = config('payment.platform_coupons') ? Coupon::query()->withCode($code)->first() : null;
 
         if ($coupon === null) {
             return CouponOutcome::refused('billing.coupons.refused.unknown');
         }
 
-        if (! $coupon->isOpen($at)) {
+        return $this->wholesaleOutcome($coupon, $account, $purchase, $at);
+    }
+
+    /**
+     * The same checks for a coupon already in hand: one found automatically,
+     * or the one an order was placed with when the order is changed.
+     */
+    public function wholesaleOutcome(Coupon $coupon, BusinessAccount $account, WholesalePurchase $purchase, CarbonImmutable $at, bool $windowChecked = false): CouponOutcome
+    {
+        if (! $windowChecked && ! $coupon->isOpen($at)) {
             return CouponOutcome::refused(
                 $coupon->effective_from->gt($at)
                     ? 'billing.coupons.refused.not_started'
@@ -203,7 +225,9 @@ class CouponValidator
             );
         }
 
-        if ($coupon->module !== CouponModule::Wholesale || $coupon->applies_to !== CouponScope::WholesaleOrder) {
+        $delivery = $coupon->applies_to === CouponScope::WholesaleDelivery;
+
+        if ($coupon->module !== CouponModule::Wholesale || ! in_array($coupon->applies_to, CouponModule::Wholesale->scopes(), true)) {
             return CouponOutcome::refused('billing.coupons.refused.not_for_wholesale', $coupon);
         }
 
@@ -211,15 +235,131 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.other_package', $coupon);
         }
 
-        if ($coupon->currency_code !== $subtotal->currency->value) {
+        if ($coupon->currency_code !== $purchase->currency->value) {
             return CouponOutcome::refused('billing.coupons.refused.currency', $coupon);
         }
 
-        if (! $subtotal->isPositive()) {
-            return CouponOutcome::refused('billing.coupons.refused.nothing_to_discount', $coupon);
+        if (! $this->wholesaleProtection->isConfigured()) {
+            return CouponOutcome::refused('billing.coupons.refused.not_on_order', $coupon);
         }
 
-        return $this->settle($coupon, $account, $subtotal, $subtotal, $at);
+        // The lines the coupon is for, by its product and category lists.
+        $lines = array_values(array_filter($purchase->lines, fn (WholesaleLine $line) => $this->lineAllowed($coupon, $line)));
+
+        if ($lines === []) {
+            return CouponOutcome::refused('billing.coupons.refused.not_on_order', $coupon);
+        }
+
+        $zero = Money::zero($purchase->currency);
+        $spend = array_reduce($lines, fn (Money $sum, WholesaleLine $line) => $sum->plus($line->lineTotal), $zero);
+        $pieces = array_sum(array_map(fn (WholesaleLine $line) => $line->quantity, $lines));
+
+        if ($coupon->minimum_quantity !== null && $pieces < $coupon->minimum_quantity) {
+            return CouponOutcome::refused('billing.coupons.refused.minimum_quantity', $coupon);
+        }
+
+        $rooms = [];
+        $weights = [];
+
+        foreach ($lines as $line) {
+            $rooms[$line->key] = $this->wholesaleProtection->room($line);
+            $weights[$line->key] = $line->lineTotal;
+        }
+
+        $capacity = array_reduce($rooms, fn (Money $sum, Money $room) => $sum->plus($room), $zero);
+
+        if ($delivery) {
+            if (! $purchase->delivery->isPositive()) {
+                return CouponOutcome::refused('billing.coupons.refused.nothing_to_discount', $coupon);
+            }
+
+            // Never more than delivery costs, nor more than the products can pay for.
+            $ceiling = $capacity->greaterThan($purchase->delivery) ? $purchase->delivery : $capacity;
+            $base = $purchase->delivery;
+        } else {
+            // Only lines with room can carry a discount; a percentage is of those.
+            $carrying = array_filter($lines, fn (WholesaleLine $line) => $rooms[$line->key]->isPositive());
+            $base = array_reduce($carrying, fn (Money $sum, WholesaleLine $line) => $sum->plus($line->lineTotal), $zero);
+            $ceiling = $capacity;
+        }
+
+        if (! $base->isPositive() || ! $ceiling->isPositive()) {
+            return CouponOutcome::refused('billing.coupons.refused.not_on_order', $coupon);
+        }
+
+        $outcome = $this->settle($coupon, $account, $spend, $base, $at, $ceiling, [
+            'module' => 'wholesale',
+            'scope' => $coupon->applies_to->value,
+            'eligible_subtotal' => $spend->toDecimal(),
+            'eligible_pieces' => $pieces,
+            'most_off' => $ceiling->toDecimal(),
+            'rooms' => array_map(fn (Money $room) => $room->toDecimal(), $rooms),
+        ], refusal: 'billing.coupons.refused.not_on_order');
+
+        if (! $outcome->isAccepted || $outcome->discount === null) {
+            return $outcome;
+        }
+
+        if ($delivery) {
+            return $outcome->withWholesale([], $outcome->discount);
+        }
+
+        $shares = WholesaleDiscountAllocation::share($outcome->discount, $weights, $rooms, $purchase->currency);
+
+        return $outcome->withWholesale($shares, null);
+    }
+
+    /**
+     * Whether a line's product is one the coupon is for: kept off an excluded
+     * product or category, and limited to the chosen ones when it has any.
+     * A category rule covers the products of the category and of those under it.
+     */
+    public function lineAllowed(Coupon $coupon, WholesaleLine $line): bool
+    {
+        return $this->lineAllowedBy(
+            $this->rulesFor($coupon, 'productRules', 'product_id'),
+            $this->rulesFor($coupon, 'categoryRules', 'category_id'),
+            $line,
+        );
+    }
+
+    /**
+     * The same, against lists given: an order's coupon as it stood when the
+     * order was placed.
+     *
+     * @param  array<int, string>  $products  rule by product id
+     * @param  array<int, string>  $categories  rule by category id
+     */
+    public function lineAllowedBy(array $products, array $categories, WholesaleLine $line): bool
+    {
+        $productRule = $products[$line->product->id] ?? null;
+        $categoryRules = array_map(fn (int $id) => $categories[$id] ?? null, $line->categoryIds());
+
+        if ($productRule === CouponProduct::EXCLUDE || in_array(CouponCategory::EXCLUDE, $categoryRules, true)) {
+            return false;
+        }
+
+        $limited = in_array(CouponProduct::INCLUDE, $products, true) || in_array(CouponCategory::INCLUDE, $categories, true);
+
+        return ! $limited || $productRule === CouponProduct::INCLUDE || in_array(CouponCategory::INCLUDE, $categoryRules, true);
+    }
+
+    /**
+     * A coupon's rules, read once per coupon.
+     *
+     * @return array<int, string>
+     */
+    protected function rulesFor(Coupon $coupon, string $relation, string $column): array
+    {
+        $key = $coupon->id.':'.$relation;
+
+        if (! array_key_exists($key, $this->ruleCache)) {
+            /** @var array<int, string> $rules */
+            $rules = $coupon->{$relation}()->pluck('rule', $column)->all();
+            $this->ruleCache[$key] = $rules;
+        }
+
+        return $this->ruleCache[$key];
     }
 
     /**
@@ -239,6 +379,7 @@ class CouponValidator
         CarbonImmutable $at,
         ?Money $ceiling = null,
         array $protection = [],
+        string $refusal = 'billing.coupons.refused.not_on_package',
     ): CouponOutcome {
         $access = $this->eligibility->check($coupon, $account->id, $at);
 
@@ -258,7 +399,7 @@ class CouponValidator
         // More than the module's protection allows: lowered to it, or refused.
         if ($ceiling !== null && $requested->greaterThan($ceiling)) {
             if ($coupon->over_limit === CouponOverLimit::Refuse) {
-                return CouponOutcome::refused('billing.coupons.refused.not_on_package', $coupon);
+                return CouponOutcome::refused($refusal, $coupon);
             }
 
             $allowed = $ceiling;

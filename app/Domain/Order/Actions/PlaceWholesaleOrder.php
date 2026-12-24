@@ -348,11 +348,13 @@ class PlaceWholesaleOrder
             'subtotal' => $quote->cart->subtotal,
             'discount' => $quote->discount,
             'delivery' => $quote->delivery,
+            // Kept apart from the goods' discount (D124): what a delivery coupon took off.
+            'delivery_discount' => $quote->deliveryDiscount,
             'tax' => $quote->tax->addedTotal(),
             'tax_included' => $quote->tax->includedTotal(),
             'cod_fee' => Money::zero($quote->total->currency),
             'total' => $quote->total,
-            'coupon_code' => $quote->discount->isPositive() ? $quote->coupon?->coupon?->code : null,
+            'coupon_code' => $quote->couponDiscount()->isPositive() ? $quote->coupon?->coupon?->code : null,
             'customer_note' => $note === '' ? null : $note,
             'intended_resale_channel' => $resaleChannel,
             'placed_at' => CarbonImmutable::now(),
@@ -511,12 +513,14 @@ class PlaceWholesaleOrder
     {
         $coupon = $quote->coupon;
 
-        if ($coupon === null || ! $coupon->isAccepted || $coupon->coupon === null || ! $quote->discount->isPositive()) {
+        $amount = $quote->couponDiscount();
+
+        if ($coupon === null || ! $coupon->isAccepted || $coupon->coupon === null || ! $amount->isPositive()) {
             return;
         }
 
         try {
-            $this->coupons->handle($coupon->coupon, $account, $payment, $quote->discount, $coupon);
+            $this->coupons->handle($coupon->coupon, $account, $payment, $amount, $coupon);
         } catch (RuntimeException $exception) {
             throw OrderRefused::couponUnavailable($exception->getMessage());
         }

@@ -22,6 +22,7 @@ readonly class CheckoutQuote
 {
     /**
      * @param  array<int, CheckoutLineCharge>  $lineCharges  each purchasable line's discount share and tax, in cart order
+     * @param  Money  $discount  what the coupon takes off the goods
      */
     public function __construct(
         public CartQuote $cart,
@@ -35,7 +36,15 @@ readonly class CheckoutQuote
         public array $lineCharges = [],
         public ?TaxCharge $deliveryTax = null,
         public ?WholesaleDestination $destination = null,
+        /** What a delivery coupon took off delivery; `delivery` is after it (D124). */
+        public ?Money $deliveryDiscount = null,
     ) {}
+
+    /** All the coupon takes off: the goods' discount and the delivery discount. */
+    public function couponDiscount(): Money
+    {
+        return $this->deliveryDiscount === null ? $this->discount : $this->discount->plus($this->deliveryDiscount);
+    }
 
     /**
      * A digest of everything this checkout would charge and where it would go
@@ -70,6 +79,7 @@ readonly class CheckoutQuote
             'coupon' => $this->coupon !== null && $this->coupon->isAccepted ? $this->coupon->coupon?->code : null,
             'discount' => $this->discount->toDecimal(),
             'delivery' => $this->delivery->toDecimal(),
+            'delivery_discount' => $this->deliveryDiscount?->toDecimal(),
             'tax' => array_map(fn (TaxCharge $charge) => [
                 $charge->code,
                 $charge->rateBasisPoints,

@@ -83,7 +83,8 @@ use LogicException;
  * @property string $currency_code
  * @property Money $subtotal
  * @property Money $discount
- * @property Money $delivery
+ * @property Money $delivery what the partner pays for delivery, after any delivery coupon
+ * @property Money|null $delivery_discount what a delivery coupon took off it (D124)
  * @property DeliveryArea|null $delivery_area the customer delivery area (D37); null on a wholesale order or one placed before the snapshot
  * @property int|null $delivery_district_id the canonical district the area was resolved from
  * @property int|null $delivery_fee_rule_id the fee rule (pricing version) that priced the delivery charge
@@ -167,6 +168,7 @@ class Order extends Model
             'subtotal' => MoneyCast::class,
             'discount' => MoneyCast::class,
             'delivery' => MoneyCast::class,
+            'delivery_discount' => MoneyCast::class,
             'delivery_tax' => MoneyCast::class,
             'delivery_area' => DeliveryArea::class,
             'delivery_breakdown' => 'array',

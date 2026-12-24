@@ -14,6 +14,8 @@ export type CheckoutCouponOutcome = {
     reason: string | null;
     /** Banij chose it: no code was typed (D124). */
     automatic?: boolean;
+    /** A delivery coupon: what it saves comes off delivery. */
+    delivery?: boolean;
 };
 
 export type GivenCoupon = { code: string; name: string };

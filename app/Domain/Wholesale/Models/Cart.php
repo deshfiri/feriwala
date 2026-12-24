@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $user_id
  * @property int $business_account_id
  * @property string|null $coupon_code
+ * @property bool $coupon_off the partner removed a coupon that applied itself (D124)
  * @property string $currency_code
  * @property string|null $payment_method
  * @property WholesaleDestination|null $destination Store at Banij Warehouse or deliver, chosen at checkout
@@ -55,6 +56,7 @@ class Cart extends Model
     {
         return [
             'destination' => WholesaleDestination::class,
+            'coupon_off' => 'boolean',
             'confirmed_at' => 'immutable_datetime',
             'confirmed_total' => MoneyCast::class,
             'created_at' => 'immutable_datetime',

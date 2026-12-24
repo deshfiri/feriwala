@@ -28,6 +28,8 @@ final readonly class WholesaleChangeQuote
         public Money $tax,
         public Money $taxIncluded,
         public Money $total,
+        /** The order's coupon worked out again on the changed lines (D124); null when it was not. */
+        public ?Money $couponDiscount = null,
     ) {}
 
     public function changesLines(): bool

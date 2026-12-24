@@ -24,12 +24,12 @@ enum CouponModule: string
     {
         return match ($this) {
             self::Package => [CouponScope::PackageFee, CouponScope::Fees, CouponScope::RegistrationFee],
-            self::Wholesale => [CouponScope::WholesaleOrder],
+            self::Wholesale => [CouponScope::WholesaleOrder, CouponScope::WholesaleDelivery],
         };
     }
 
     public static function forScope(CouponScope $scope): self
     {
-        return $scope === CouponScope::WholesaleOrder ? self::Wholesale : self::Package;
+        return in_array($scope, [CouponScope::WholesaleOrder, CouponScope::WholesaleDelivery], true) ? self::Wholesale : self::Package;
     }
 }

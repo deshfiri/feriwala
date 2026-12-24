@@ -51,6 +51,10 @@ decimal strings in Taka, for example `"500.00"`.
   the same `coupon` and `skip_automatic`. On `GET /subscription/change` each option has its own
   `coupon` outcome, because a code can fit one package and not another. A move down takes no
   coupon.
+- Wholesale checkout: `coupon` is also set for a coupon Banij applied on its own
+  (`automatic: true`). `coupon.delivery` is true for a delivery coupon, whose `discount` comes
+  off delivery: `delivery` is what is paid after it and `delivery_discount` what it took off.
+  `DELETE /wholesale/checkout/coupon` also keeps automatic coupons off until a code is sent.
 
 ## 2. Wallet top-up (account must be activated)
 
