@@ -516,7 +516,7 @@ class PlaceWholesaleOrder
         }
 
         try {
-            $this->coupons->handle($coupon->coupon, $account, $payment, $quote->discount);
+            $this->coupons->handle($coupon->coupon, $account, $payment, $quote->discount, $coupon);
         } catch (RuntimeException $exception) {
             throw OrderRefused::couponUnavailable($exception->getMessage());
         }

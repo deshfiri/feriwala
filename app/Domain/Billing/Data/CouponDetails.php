@@ -2,20 +2,30 @@
 
 namespace App\Domain\Billing\Data;
 
+use App\Domain\Billing\Enums\CouponAudience;
+use App\Domain\Billing\Enums\CouponModule;
+use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponPartner;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 /**
- * What staff set on a package coupon (D118): the code, what it takes off and
- * what from, which package, and its limits and dates.
+ * What staff set on a coupon (D118, D124): the code, what it takes off and
+ * what from, which package, which partners, its limits, budgets and dates.
+ *
+ * Every optional limit is null when left empty, and null means no limit.
  */
 final class CouponDetails
 {
+    /**
+     * @param  list<int>  $includedPartnerIds  only these partners, when any
+     * @param  list<int>  $excludedPartnerIds  never these partners
+     */
     public function __construct(
         public readonly string $code,
         public readonly string $name,
@@ -33,10 +43,27 @@ final class CouponDetails
         public readonly CarbonImmutable $effectiveFrom,
         public readonly ?CarbonImmutable $effectiveUntil,
         public readonly bool $isActive = true,
+        public readonly ?string $description = null,
+        public readonly CouponAudience $audience = CouponAudience::Anyone,
+        public readonly bool $assignedOnly = false,
+        public readonly ?Money $budgetTotal = null,
+        public readonly ?Money $budgetDaily = null,
+        public readonly ?Money $budgetPerPartner = null,
+        public readonly CouponOverLimit $overLimit = CouponOverLimit::Reduce,
+        public readonly bool $giveBackOnRefund = true,
+        public readonly array $includedPartnerIds = [],
+        public readonly array $excludedPartnerIds = [],
     ) {}
+
+    public function module(): CouponModule
+    {
+        return CouponModule::forScope($this->appliesTo);
+    }
 
     public static function fromCoupon(Coupon $coupon): self
     {
+        $partners = $coupon->partners()->get(['business_account_id', 'rule']);
+
         return new self(
             code: $coupon->code,
             name: $coupon->name,
@@ -52,6 +79,16 @@ final class CouponDetails
             effectiveFrom: $coupon->effective_from,
             effectiveUntil: $coupon->effective_until,
             isActive: $coupon->is_active,
+            description: $coupon->description,
+            audience: $coupon->audience,
+            assignedOnly: $coupon->assigned_only,
+            budgetTotal: $coupon->budget_total,
+            budgetDaily: $coupon->budget_daily,
+            budgetPerPartner: $coupon->budget_per_partner,
+            overLimit: $coupon->over_limit,
+            giveBackOnRefund: $coupon->give_back_on_refund,
+            includedPartnerIds: array_values($partners->where('rule', CouponPartner::INCLUDE)->pluck('business_account_id')->map(fn ($id) => (int) $id)->sort()->values()->all()),
+            excludedPartnerIds: array_values($partners->where('rule', CouponPartner::EXCLUDE)->pluck('business_account_id')->map(fn ($id) => (int) $id)->sort()->values()->all()),
         );
     }
 
@@ -82,7 +119,7 @@ final class CouponDetails
     }
 
     /**
-     * The columns a coupon is saved with.
+     * The columns a coupon is saved with. Its partners are saved beside it.
      *
      * @return array<string, mixed>
      */
@@ -90,7 +127,9 @@ final class CouponDetails
     {
         return [
             'code' => $this->code,
+            'module' => $this->module(),
             'name' => $this->name,
+            'description' => $this->description,
             'discount_type' => $this->type,
             'value' => $this->type === DiscountType::Percentage ? $this->basisPoints : 0,
             'amount' => $this->type === DiscountType::Fixed ? $this->amount : null,
@@ -101,6 +140,13 @@ final class CouponDetails
             'maximum_discount' => $this->type === DiscountType::Percentage ? $this->maximumDiscount : null,
             'usage_limit' => $this->usageLimit,
             'per_account_limit' => $this->perAccountLimit,
+            'audience' => $this->audience,
+            'assigned_only' => $this->assignedOnly,
+            'budget_total' => $this->budgetTotal,
+            'budget_daily' => $this->budgetDaily,
+            'budget_per_partner' => $this->budgetPerPartner,
+            'over_limit' => $this->overLimit,
+            'give_back_on_refund' => $this->giveBackOnRefund,
             'effective_from' => $this->effectiveFrom,
             'effective_until' => $this->effectiveUntil,
             'is_active' => $this->isActive,
@@ -108,7 +154,8 @@ final class CouponDetails
     }
 
     /**
-     * What the audit log keeps: the terms, as plain values.
+     * The terms as plain values: what a version keeps, what the audit log
+     * keeps, and what a purchase's snapshot keeps.
      *
      * @return array<string, mixed>
      */
@@ -116,13 +163,25 @@ final class CouponDetails
     {
         return [
             'code' => $this->code,
+            'module' => $this->module()->value,
             'discount_type' => $this->type->value,
             'percent' => $this->type === DiscountType::Percentage ? self::percentFrom($this->basisPoints) : null,
-            'amount' => $this->amount?->amount,
+            'amount' => $this->type === DiscountType::Fixed ? $this->amount?->amount : null,
             'applies_to' => $this->appliesTo->value,
             'package_id' => $this->packageId,
+            'minimum_spend' => $this->minimumSpend?->amount,
+            'maximum_discount' => $this->type === DiscountType::Percentage ? $this->maximumDiscount?->amount : null,
             'usage_limit' => $this->usageLimit,
             'per_account_limit' => $this->perAccountLimit,
+            'audience' => $this->audience->value,
+            'assigned_only' => $this->assignedOnly,
+            'budget_total' => $this->budgetTotal?->amount,
+            'budget_daily' => $this->budgetDaily?->amount,
+            'budget_per_partner' => $this->budgetPerPartner?->amount,
+            'over_limit' => $this->overLimit->value,
+            'give_back_on_refund' => $this->giveBackOnRefund,
+            'included_partners' => $this->includedPartnerIds,
+            'excluded_partners' => $this->excludedPartnerIds,
             'effective_from' => $this->effectiveFrom->toIso8601String(),
             'effective_until' => $this->effectiveUntil?->toIso8601String(),
         ];

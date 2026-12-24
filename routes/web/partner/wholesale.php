@@ -31,6 +31,7 @@ Route::post('wholesale/cart/prices', [WholesaleCartController::class, 'acceptPri
 Route::get('wholesale/checkout', [WholesaleCheckoutController::class, 'show'])
     ->name('wholesale.checkout.show');
 Route::put('wholesale/checkout/coupon', [WholesaleCheckoutController::class, 'applyCoupon'])
+    ->middleware('throttle:coupon-codes')
     ->name('wholesale.checkout.coupon.apply');
 Route::delete('wholesale/checkout/coupon', [WholesaleCheckoutController::class, 'removeCoupon'])
     ->name('wholesale.checkout.coupon.remove');

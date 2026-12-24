@@ -2,7 +2,9 @@
 
 namespace App\Domain\Billing\Data;
 
+use App\Domain\Billing\Enums\CouponMethod;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponAssignment;
 use App\Support\Money\Money;
 
 /**
@@ -23,11 +25,20 @@ readonly class CouponOutcome
         public ?Coupon $coupon,
         public ?Money $discount,
         public ?string $reason,
+        /** What the coupon asked for before a budget lowered it (D124). */
+        public ?Money $requested = null,
+        public CouponMethod $method = CouponMethod::Manual,
+        public ?CouponAssignment $assignment = null,
     ) {}
 
-    public static function accepted(Coupon $coupon, Money $discount): self
-    {
-        return new self(true, $coupon, $discount, null);
+    public static function accepted(
+        Coupon $coupon,
+        Money $discount,
+        ?Money $requested = null,
+        CouponMethod $method = CouponMethod::Manual,
+        ?CouponAssignment $assignment = null,
+    ): self {
+        return new self(true, $coupon, $discount, null, $requested ?? $discount, $method, $assignment);
     }
 
     /**

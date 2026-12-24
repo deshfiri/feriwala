@@ -4,6 +4,9 @@ namespace App\Domain\Billing\Models;
 
 use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
+use App\Domain\Billing\Enums\CouponAudience;
+use App\Domain\Billing\Enums\CouponModule;
+use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\RedemptionStatus;
@@ -24,7 +27,9 @@ use RoundingMode;
  * @property int $id
  * @property string $public_id
  * @property string $code
+ * @property CouponModule $module
  * @property string $name
+ * @property string|null $description
  * @property DiscountType $discount_type
  * @property int $value a percentage coupon's rate, in basis points
  * @property Money|null $amount a fixed coupon's amount, flat Taka (D118)
@@ -35,10 +40,21 @@ use RoundingMode;
  * @property Money|null $maximum_discount
  * @property int|null $usage_limit
  * @property int|null $per_account_limit
+ * @property CouponAudience $audience
+ * @property bool $assigned_only
+ * @property Money|null $budget_total null is no budget, never ৳0 (D124)
+ * @property Money|null $budget_daily
+ * @property Money|null $budget_per_partner
+ * @property CouponOverLimit $over_limit
+ * @property bool $give_back_on_refund
+ * @property int $version
  * @property int $redeemed_count
  * @property CarbonImmutable $effective_from
  * @property CarbonImmutable|null $effective_until
  * @property bool $is_active
+ * @property CarbonImmutable|null $archived_at
+ * @property int|null $created_by
+ * @property int|null $updated_by
  * @property-read Package|null $package
  */
 class Coupon extends Model
@@ -48,11 +64,25 @@ class Coupon extends Model
     protected $guarded = [];
 
     /**
+     * A coupon made without a module takes the one its scope belongs to
+     * (D124), so a wholesale-scope coupon is never filed as a package one.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (self $coupon): void {
+            if ($coupon->getAttribute('module') === null && $coupon->getAttribute('applies_to') !== null) {
+                $coupon->setAttribute('module', CouponModule::forScope($coupon->applies_to));
+            }
+        });
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'module' => CouponModule::class,
             'discount_type' => DiscountType::class,
             'applies_to' => CouponScope::class,
             'value' => 'integer',
@@ -61,10 +91,19 @@ class Coupon extends Model
             'maximum_discount' => MoneyCast::class,
             'usage_limit' => 'integer',
             'per_account_limit' => 'integer',
+            'audience' => CouponAudience::class,
+            'assigned_only' => 'boolean',
+            'budget_total' => MoneyCast::class,
+            'budget_daily' => MoneyCast::class,
+            'budget_per_partner' => MoneyCast::class,
+            'over_limit' => CouponOverLimit::class,
+            'give_back_on_refund' => 'boolean',
+            'version' => 'integer',
             'redeemed_count' => 'integer',
             'effective_from' => 'immutable_datetime',
             'effective_until' => 'immutable_datetime',
             'is_active' => 'boolean',
+            'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -84,6 +123,53 @@ class Coupon extends Model
     public function redemptions(): HasMany
     {
         return $this->hasMany(CouponRedemption::class);
+    }
+
+    /**
+     * @return HasMany<CouponPartner, $this>
+     */
+    public function partners(): HasMany
+    {
+        return $this->hasMany(CouponPartner::class);
+    }
+
+    /**
+     * @return HasMany<CouponAssignment, $this>
+     */
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(CouponAssignment::class);
+    }
+
+    /**
+     * @return HasMany<CouponVersion, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(CouponVersion::class);
+    }
+
+    /**
+     * @return HasMany<CouponEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(CouponEvent::class);
+    }
+
+    /**
+     * Only one module's coupons (D124).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeInModule(Builder $query, CouponModule $module): void
+    {
+        $query->where('module', $module->value);
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     /**
@@ -111,6 +197,7 @@ class Coupon extends Model
         $at ??= CarbonImmutable::now();
 
         return $this->is_active
+            && $this->archived_at === null
             && $this->effective_from->lte($at)
             && ($this->effective_until === null || $this->effective_until->gt($at));
     }
