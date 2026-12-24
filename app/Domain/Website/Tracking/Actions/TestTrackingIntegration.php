@@ -45,7 +45,7 @@ class TestTrackingIntegration
             eventId: 'banij-test-'.Str::lower(Str::random(12)),
             eventTime: time(),
             source: 'test',
-            pageUrl: 'https://'.$website->host().'/',
+            pageUrl: $website->origin() === null ? null : $website->origin().'/',
             items: [['id' => 'BANIJ-TEST', 'name' => 'Banij test product', 'price' => '100.00', 'quantity' => 1]],
             value: '100.00',
         );

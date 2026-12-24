@@ -14,6 +14,7 @@ use App\Domain\StoreUpdate\Models\StoreRollout;
 use App\Domain\StoreUpdate\Models\StoreUpdate;
 use App\Domain\Website\Api\RequestSignature;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteDomain;
 use App\Integrations\Store\Contracts\HostResolver;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Http\Client\Request as ClientRequest;
@@ -83,6 +84,10 @@ function storeUpdateStore(?string $version = '1.1.0', bool $auto = true): Websit
     static $made = 0;
     // Named so that stores sort the way they were made: a push goes by name.
     $website = Website::factory()->forAccount(websiteTestAccount())->active()->create(['name' => sprintf('Store %03d', ++$made), 'store_auto_update' => $auto]);
+    // Its own domain: the only address a store has (D125).
+    $domain = sprintf('store-%03d.example', $made);
+    WebsiteDomain::factory()->serving()->create(['website_id' => $website->id, 'domain' => $domain]);
+    $website->forceFill(['domain' => $domain])->save();
     [$website->credential, $website->token] = storefrontCredential($website);
 
     if ($version !== null) {

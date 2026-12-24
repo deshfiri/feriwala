@@ -281,22 +281,22 @@ class Website extends Model
     /**
      * The address customers reach this storefront at.
      *
-     * The partner's own domain once there is one, and the subdomain Banij
-     * always provides until then — so a website in development still has an
-     * address to show, rather than a blank where one will eventually be.
+     * Its own domain, which Banij sets up, and nothing until then: there is no
+     * Banij-provided fallback address any more (D125). The `subdomain` column
+     * stays as the website's unique internal label, never an address.
      */
-    public function host(): string
+    public function host(): ?string
     {
-        return $this->domain ?? $this->subdomain.'.'.config('website.storefront_domain');
+        return $this->domain;
     }
 
     /**
      * The address customers type, with its scheme: https, or the plain-http
      * origin of a local address a developer set.
      */
-    public function origin(): string
+    public function origin(): ?string
     {
-        return LocalAddress::originOf($this) ?? 'https://'.$this->host();
+        return LocalAddress::originOf($this) ?? ($this->domain === null ? null : 'https://'.$this->domain);
     }
 
     /**

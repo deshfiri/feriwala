@@ -7,19 +7,16 @@ use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Actions\SettleWebsiteCharge;
-use App\Domain\Website\Actions\SubmitWebsiteRequest;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
 use App\Domain\Website\Queries\WebsiteOverview;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Websites\Concerns\ResolvesOwnWebsite;
-use App\Http\Requests\Mobile\Websites\RequestWebsiteRequest;
 use App\Http\Resources\Mobile\MoneyResource;
 use App\Http\Resources\Mobile\Websites\WebsiteAllocationResource;
 use App\Http\Resources\Mobile\Websites\WebsiteDetailResource;
 use App\Http\Resources\Mobile\Websites\WebsiteResource;
 use App\Support\Money\Currency;
-use App\Support\Money\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,8 +44,8 @@ class WebsiteController extends MobileController
      *
      * The account's websites, newest first (closed ones are gone), with the website
      * slots its package entitles it to (`allocations`, one card each, set up or still
-     * waiting), what it may still ask for (`entitlement`) and whether this person may
-     * ask (`can.create`).
+     * waiting) and what its package allows (`entitlement`). `can.create` is always
+     * `false`: Banij sets websites up (D125).
      *
      * @response array{data: list<WebsiteResource>, allocations: list<WebsiteAllocationResource>, entitlement: array{allowed: bool, expired: bool, limit: int|null, used: int, remaining: int|null}, can: array{create: bool}}
      */
@@ -64,52 +61,49 @@ class WebsiteController extends MobileController
             'data' => WebsiteResource::collection($this->overview->forAccount($account))->resolve($request),
             'allocations' => WebsiteAllocationResource::collection($this->overview->allocationsForAccount($account))->resolve($request),
             'entitlement' => $requestWebsite->allowance($account),
-            'can' => ['create' => $request->user()?->can('create', Website::class) ?? false],
+            // Kept for apps that still read it; Banij sets websites up (D125).
+            'can' => ['create' => false],
         ]);
     }
 
     /**
      * Website request quote
      *
-     * What asking for a new website would involve: the account's allowance, the
-     * wallet's usable balance, and the charges it would raise, priced by the same
-     * call that raises them. Only a person who runs the business may ask (`403`).
+     * No longer offered (D125): Banij sets every website up from its own admin
+     * panel. Always `403` with the code `website_set_up_by_banij` and a message to
+     * show. Remove "Request a website" from the app.
      *
-     * @response array{entitlement: array{allowed: bool, expired: bool, limit: int|null, used: int, remaining: int|null}, storefront_domain: string|null, wallet: array{available: MoneyResource|null, currency: string}, charges: array<string, MoneyResource>}
+     * @deprecated
      */
-    public function create(Request $request, RequestWebsite $quote): JsonResponse
+    public function create(Request $request): JsonResponse
     {
-        $account = $this->businessAccountFor($request);
+        $this->businessAccountFor($request);
 
-        Gate::authorize('create', Website::class);
-
-        return new JsonResponse([
-            'entitlement' => $quote->allowance($account),
-            'storefront_domain' => config('website.storefront_domain'),
-            'wallet' => $this->walletFigures($account),
-            'charges' => array_map(fn (Money $amount) => new MoneyResource($amount), $quote->quote($account)),
-        ]);
+        return $this->setUpByBanij();
     }
 
     /**
      * Request a website
      *
-     * Asks for a dedicated website. It opens in setup pending with its charges due;
-     * paying them moves it on. `403` when this person does not run the business;
-     * `422` when the package allows no more websites or the address is taken or
-     * reserved.
+     * No longer offered (D125): Banij sets every website up from its own admin
+     * panel. Always `403` with the code `website_set_up_by_banij` and a message to
+     * show; nothing is created and nothing is charged.
+     *
+     * @deprecated
      */
-    public function store(RequestWebsiteRequest $request, SubmitWebsiteRequest $submit): JsonResponse
+    public function store(Request $request): JsonResponse
     {
-        $account = $this->businessAccountFor($request);
+        $this->businessAccountFor($request);
 
-        Gate::authorize('create', Website::class);
+        return $this->setUpByBanij();
+    }
 
-        $validated = $request->validated();
-
-        $website = $submit->handle($account, $this->person($request), $validated['name'], $validated['subdomain']);
-
-        return $this->detail($website)->response()->setStatusCode(201);
+    protected function setUpByBanij(): JsonResponse
+    {
+        return new JsonResponse([
+            'code' => 'website_set_up_by_banij',
+            'message' => __('website.refused.set_up_by_banij'),
+        ], 403);
     }
 
     /**

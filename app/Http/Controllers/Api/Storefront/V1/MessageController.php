@@ -186,7 +186,6 @@ class MessageController extends StorefrontController
         $origins = array_filter([
             LocalAddress::originOf($website),
             $website->domain !== null ? 'https://'.$website->domain : null,
-            'https://'.$website->subdomain.'.'.config('website.storefront_domain'),
         ]);
 
         foreach ($origins as $origin) {

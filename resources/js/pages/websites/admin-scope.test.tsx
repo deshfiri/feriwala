@@ -80,7 +80,7 @@ const money = (amount: string) => ({
 const summary: WebsiteSummary = {
     id: '01WEBSITE',
     name: 'Nasrin Fashion',
-    host: 'nasrin.feriwala.shop',
+    host: 'nasrinfashion.com',
     status: 'active',
     status_label: 'Active',
     is_live: true,

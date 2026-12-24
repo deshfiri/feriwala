@@ -31,12 +31,11 @@ beforeEach(function () {
 });
 
 /**
- * The partner's own request, made through My Websites.
+ * The website Banij sets up for the partner (D125).
  */
 function websiteServiceRecordRequest(object $test): Website
 {
-    $test->actingAs($test->account->owner)
-        ->post(route('websites.store'), ['name' => 'Karim Fashion', 'subdomain' => 'karim-fashion'])
+    staffSetsUpWebsite($test->account, 'Karim Fashion', 'karim-fashion')
         ->assertSessionHasNoErrors();
 
     return Website::query()->where('business_account_id', $test->account->id)->sole();

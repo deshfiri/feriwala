@@ -32,7 +32,7 @@ class WebsiteAllocationResource extends JsonResource
             /** Which of the package's website slots this is, from 1. */
             'slot' => $card['slot'],
             'name' => $card['name'],
-            /** @var array{id: string, host: string, url: string}|null */
+            /** Null `host` and `url` until Banij has set its domain up (D125). @var array{id: string, host: string|null, url: string|null}|null */
             'website' => $card['website'],
             /** How long the domain and hosting still run. @var array{domain: array{expires_at: string|null, days_remaining: int|null}|null, hosting: array{expires_at: string|null, days_remaining: int|null}|null} */
             'time_left' => $card['time_left'],

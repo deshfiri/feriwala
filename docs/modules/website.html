@@ -195,7 +195,6 @@
     <table>
         <thead><tr><th>Class (<code>app/Domain/Website/Actions</code>)</th><th>Purpose</th></tr></thead>
         <tbody>
-        <tr><td><code>SubmitWebsiteRequest</code></td><td>Reads the address a partner typed (local URL, plain label, or their own domain), then calls <code>RequestWebsite</code>. Refusals become validation errors on the right field.</td></tr>
         <tr><td><code>RequestWebsite</code></td><td>Entitlement, capacity under an account row lock, website creation, allocation slot, snapshotted fees raised as charges. <code>quote()</code> and <code>allowance()</code> are what the screens show.</td></tr>
         <tr><td><code>AllocatePackageWebsite</code></td><td>Turns a confirmed package purchase into allocation slots with domain and hosting periods; idempotent on <code>(user_package_id, slot)</code>. Called by every path that activates a subscription.</td></tr>
         <tr><td><code>SettleWebsiteCharge</code></td><td>Pays one charge from the wallet under a distributed lock; idempotent.</td></tr>
@@ -222,9 +221,9 @@
         </tbody>
     </table>
 
-    <h3>Flow 1: request, pay, build</h3>
+    <h3>Flow 1: set up, pay, build</h3>
     <ol>
-        <li>The partner submits the request form. <code>SubmitWebsiteRequest</code> interprets the address: a local URL (when allowed) is stored as the domain; a plain label must not be reserved (<code>website.reserved_subdomains</code>) and must be unique; anything else (<code>myshop.com</code>, a URL) is kept in <code>requested_address</code> and the website gets a generated subdomain label. Asking never claims a domain.</li>
+        <li>Banij staff set the website up from the admin panel (<code>admin.websites.store</code>, ability <code>provision</code>): partner, name and address, taken as typed. A partner never asks for one (D125): there is no partner page, route or ability for it, and the app's old <code>GET /websites/create</code> and <code>POST /websites</code> answer <code>403</code> <code>website_set_up_by_banij</code>. Until it is set up, the partner's My Websites shows "Setup pending".</li>
         <li><code>RequestWebsite::handle()</code> checks entitlement (account can transact, package includes <code>PackageFeature::DedicatedWebsite</code>, website limit not reached, slots not all lapsed), then inside one transaction locks the <code>business_accounts</code> row, re-checks, creates the website in <code>setup_pending</code> with the fee snapshot, writes the first history row, attaches an allocation slot (<code>AllocatePackageWebsite::attachWebsite</code>; no slot means the whole request rolls back), and creates a <code>due</code> <code>WebsiteCharge</code> per positive fee. A package that includes the domain or the hosting (<code>PackageFeature::DomainIncluded</code>, <code>HostingIncluded</code>) charges nothing for it.</li>
         <li>A unique-constraint failure becomes <code>WebsiteRefused::subdomainTaken()</code>. After commit: audit <code>website.created</code> and an announcement on the staff queue (<code>StaffQueue::WebsiteRequest</code>).</li>
         <li>The partner pays each charge (<code>websites.charges.pay</code>). <code>SettleWebsiteCharge</code> locks <code>website:charge:{id}</code>, debits the wallet with idempotency key <code>website-charge:{public_id}</code>, marks the charge paid with its <code>wallet_transaction_id</code>, audits <code>website.charge_paid</code>, and when nothing is outstanding moves the website to <code>development</code>. An uncovered wallet moves a <code>setup_pending</code> website to <code>deposit_pending</code> and throws <code>WebsiteRefused::insufficientBalance()</code>.</li>
@@ -308,7 +307,7 @@
     <table>
         <thead><tr><th>Name</th><th>Method and URL</th><th>Controller</th></tr></thead>
         <tbody>
-        <tr><td><code>websites.index</code>, <code>.create</code>, <code>.store</code>, <code>.show</code></td><td>GET/POST <code>/websites</code>, <code>/websites/create</code>, <code>/websites/{website}</code></td><td><code>Erp\WebsiteController</code></td></tr>
+        <tr><td><code>websites.index</code>, <code>.show</code></td><td>GET <code>/websites</code>, <code>/websites/{website}</code></td><td><code>Erp\WebsiteController</code></td></tr>
         <tr><td><code>websites.charges.pay</code></td><td>POST <code>/websites/{website}/charges/{charge}/payment</code></td><td><code>WebsiteController@payCharge</code></td></tr>
         <tr><td><code>websites.settings.edit</code>, <code>.update</code>, <code>.sms-verification.update</code>, <code>.social.update</code>, <code>.image.update</code>, <code>.image.destroy</code> (logo, banner, favicon)</td><td><code>/websites/{website}/settings[...]</code></td><td><code>Erp\WebsiteSettingsController</code></td></tr>
         <tr><td><code>websites.messages.index</code>, <code>.update</code>, <code>.destroy</code></td><td><code>/websites/{website}/messages[/{message}]</code></td><td><code>Erp\WebsiteContactMessageController</code>: the contact-page inbox (staff: <code>admin.websites.messages.*</code>)</td></tr>

@@ -11,6 +11,7 @@ use App\Domain\Order\Models\UnfinishedOrder;
 use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Models\ApiLog;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteDomain;
 use App\Notifications\Website\UnfinishedOrderReminder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Notification;
@@ -24,6 +25,8 @@ beforeEach(function () {
     $this->withoutVite();
     Notification::fake();
     $this->website->refresh();
+    // The shop's own domain, the only address a link may point at (D125).
+    WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'shop.test']);
     [$this->credential, $this->secret] = storefrontCredential($this->website, [CredentialScope::OrdersWrite, CredentialScope::CatalogRead]);
     // Two in the afternoon in Dhaka.
     $this->travelTo(CarbonImmutable::parse('2027-03-01 14:00', 'Asia/Dhaka'));
@@ -45,7 +48,7 @@ function unfinishedSay(array $more = []): TestResponse
 
 function unfinishedLink(): string
 {
-    return 'https://'.test()->website->subdomain.'.'.config('website.storefront_domain').'/c/Ab12Cd34Ef';
+    return 'https://shop.test/c/Ab12Cd34Ef';
 }
 
 /** One whose shopper has left. */

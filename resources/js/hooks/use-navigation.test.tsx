@@ -1351,6 +1351,7 @@ describe('partner manage website', () => {
                 allowsWholesale: false,
                 allowsPartnerSelling: false,
                 allowsWebsites: true,
+                hasWebsites: true,
                 viewsOrders: true,
                 managesStaff: false,
             },
@@ -1365,5 +1366,57 @@ describe('partner manage website', () => {
             typeof manage?.href === 'string' ? manage.href : manage?.href.url,
         ).toBe('/websites/go/manage');
         expect(Boolean(manage?.isActive)).toBe(expected);
+        expect(manage?.locked).toBeUndefined();
+        expect(manage?.badge).toBeUndefined();
     });
+
+    // Always there (D125): locked without a website in the package, and alone
+    // until Banij has set one up.
+    it.each([
+        [false, true],
+        [true, undefined],
+    ])(
+        'shows Manage website when the package allows a website: %s',
+        (allowsWebsites, locked) => {
+            Object.assign(page, { url: '/websites' });
+            page.props = {
+                translations: {},
+                permissions: {},
+                account: {
+                    status: 'active',
+                    allowsWholesale: false,
+                    allowsPartnerSelling: false,
+                    allowsWebsites,
+                    hasWebsites: false,
+                    viewsOrders: true,
+                    managesStaff: false,
+                },
+            };
+            act(() => root.render(<Harness />));
+
+            // My Websites, with Manage website inside it, as always.
+            const group = sidebarItems.find(
+                (item) => item.title === 'nav.websites',
+            );
+            const manage = group?.items?.find(
+                (item) => item.title === 'nav.manage_websites',
+            );
+
+            expect(group?.items).toHaveLength(1);
+            expect(
+                typeof manage?.href === 'string'
+                    ? manage.href
+                    : manage?.href.url,
+            ).toBe('/websites');
+            expect(manage?.locked).toBe(locked);
+            // No tag in the menu: the page itself says setup is pending.
+            expect(manage?.badge).toBeUndefined();
+            expect(Boolean(manage?.isActive)).toBe(true);
+            expect(
+                sidebarItems.some(
+                    (item) => item.title === 'nav.website_products',
+                ),
+            ).toBe(false);
+        },
+    );
 });

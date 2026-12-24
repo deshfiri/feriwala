@@ -41,20 +41,14 @@ class WebsiteAddresses
             return [(string) parse_url($origin, PHP_URL_HOST).(parse_url($origin, PHP_URL_PORT) !== null ? ':'.parse_url($origin, PHP_URL_PORT) : '')];
         }
 
-        $candidates = [
-            $website->domain,
-            $website->subdomain.'.'.config('website.storefront_domain'),
-        ];
-
-        $hosts = [];
-
-        foreach ($candidates as $candidate) {
-            if ($candidate !== null && ($host = $this->ownHost($website, $candidate)) !== null) {
-                $hosts[] = $host;
-            }
+        // Its own domain only: no Banij-provided fallback address (D125).
+        if ($website->domain === null) {
+            return [];
         }
 
-        return array_values(array_unique($hosts));
+        $host = $this->ownHost($website, $website->domain);
+
+        return $host === null ? [] : [$host];
     }
 
     /**

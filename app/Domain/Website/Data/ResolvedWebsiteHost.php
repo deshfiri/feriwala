@@ -14,7 +14,7 @@ use App\Domain\Website\Models\WebsiteDomain;
 final readonly class ResolvedWebsiteHost
 {
     /**
-     * @param  'subdomain'|'primary'|'alias'  $kind
+     * @param  'primary'|'alias'  $kind
      */
     public function __construct(
         public string $host,

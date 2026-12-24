@@ -24,9 +24,8 @@ use Illuminate\Support\Str;
  * register anything; it records that a person did, with the term they bought,
  * which is what the expiry tracking and the renewal reminders read.
  *
- * Registering a domain also makes it the website's address. The subdomain stays
- * as it was: a shop that has answered on `name.feriwala.shop` for months should
- * not stop doing so the day its own domain arrives.
+ * Registering a domain also makes it the website's address, the only one it
+ * has: Banij provides no fallback address (D125).
  */
 class ProvisionWebsiteService
 {
