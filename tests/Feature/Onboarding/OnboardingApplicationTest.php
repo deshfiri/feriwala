@@ -22,9 +22,11 @@ use App\Notifications\Account\ApplicationCorrectionRequested;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\Finder\SplFileInfo;
 
 /*
  * Partner onboarding v2 (D39): pay first, then identity, personal details and
@@ -199,6 +201,22 @@ describe('personal details', function () {
             ->assertSessionHasNoErrors();
 
         expect($account->fresh()->hasSubmittedApplication())->toBeTrue();
+    });
+
+    it('points no page back at the personal details step that is gone (D121)', function () {
+        // Its old address goes on to the next step, so a link to it from the
+        // business page would only reload the business page.
+        $linking = collect(File::allFiles(resource_path('js')))
+            ->map(fn (SplFileInfo $file): string => str_replace(base_path().'/', '', $file->getPathname()))
+            ->reject(fn (string $path): bool => str_starts_with($path, 'resources/js/routes/') || str_starts_with($path, 'resources/js/actions/'))
+            ->filter(fn (string $path): bool => str_contains((string) file_get_contents(base_path($path)), 'OnboardingApplicationController.details'))
+            ->values()
+            ->all();
+
+        expect($linking)->toBe([])
+            ->and(__('onboarding.business.back', [], 'en'))->toBe('Back to identity verification')
+            ->and(__('onboarding.business.back', [], 'bn'))->not->toContain('ব্যক্তিগত')
+            ->and(trans()->has('onboarding.steps.details', 'en', false))->toBeFalse();
     });
 
     it('still saves a birth date and address an older app sends', function () {
