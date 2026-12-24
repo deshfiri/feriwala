@@ -176,7 +176,9 @@ describe('search pages', () => {
         fireEvent.keyDown(field(), { key: 'Escape' });
         expect(panel?.getAttribute('data-state')).toBe('closed');
 
-        act(() => vi.advanceTimersByTime(200));
+        act(() => {
+            vi.advanceTimersByTime(200);
+        });
         expect(
             document
                 .querySelector('[data-slot="search-results"]')
