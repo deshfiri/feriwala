@@ -108,6 +108,34 @@ describe('the wholesale cart summary', () => {
         expect(label.nextElementSibling?.textContent).toBe('1');
     });
 
+    it('shows the total of a line below its minimum, as the subtotal counts it', () => {
+        render(
+            <ConfirmProvider>
+                <WholesaleCart
+                    facility_allowed
+                    cart={{
+                        ...cart,
+                        lines: [
+                            {
+                                ...cart.lines[0],
+                                quantity: 2,
+                                line_total: money('1800.00'),
+                                problems: ['below_minimum'],
+                                purchasable: false,
+                            },
+                        ],
+                        subtotal: money('1800.00'),
+                        has_problems: true,
+                        ready_for_checkout: false,
+                    }}
+                />
+            </ConfirmProvider>,
+        );
+
+        // Once on the line and once as the subtotal.
+        expect(screen.getAllByText('৳1800.00')).toHaveLength(2);
+    });
+
     it.each([
         ['ready', true],
         ['not ready', false],

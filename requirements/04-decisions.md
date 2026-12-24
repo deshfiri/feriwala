@@ -3745,3 +3745,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Typing codes is limited** to 10 a minute per person at every checkout, web and app, so codes cannot be guessed.
 
 **Next:** release 2, package side (minimum selling price per package, coupons on upgrades and renewals, a renewal of an expired package as reactivation, automatic coupons, the payment summary); release 3, wholesale side (switched on, a code box, product and category rules, per-product profit protection, delivery coupons, order edits against the saved snapshot); release 4, reports with CSV export.
+
+## D127 — The wholesale cart's Subtotal matches the minimum order amount (2026-12-24) — **amends §14's cart subtotal; extends D116**
+
+**Asked for by the Project Owner on 2026-12-24:** "make subtotal match the minimum order amount". A cart whose products were all below the per-product minimum showed Subtotal ৳0.00 beside Minimum order amount ৳1,380.00 / ৳500.00.
+
+- **The cart's Subtotal counts every line Banij can still price**, problem or not: the same lines, at the same prices, that the minimum order amount counts. The two figures always agree, on the web and in the app.
+- **A line with no price still counts nowhere.** A product withdrawn from the account has no price, as before.
+- **A problem still closes checkout** until it is fixed or the product is removed. A line below its minimum, over its maximum, short of stock, or on a switched-off variation shows its line total and counts in the Subtotal, but the cart cannot go on. Checkout, coupons and placing the order accept only a ready cart, which has no problem lines, so what anyone pays is unchanged.
+- **Wording:** the "Some products need attention" notice no longer says such a product is left out of the subtotal; it asks to change the quantity or remove the product to go on to checkout.
