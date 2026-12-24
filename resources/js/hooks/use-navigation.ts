@@ -543,16 +543,26 @@ export function useNavigation(): {
                           // once Banij has set one up.
                           ...(!account.hasWebsites
                               ? [
+                                    // My Websites with Manage website inside,
+                                    // as always, even with only the one page.
                                     {
-                                        title: t('nav.manage_websites'),
+                                        title: t('nav.websites'),
                                         href: websites(),
                                         icon: Globe,
-                                        isActive:
-                                            partnerPath === websites().url,
-                                        // Locked without a website in the package.
-                                        ...(account.allowsWebsites
-                                            ? {}
-                                            : { locked: true }),
+                                        items: [
+                                            {
+                                                title: t('nav.manage_websites'),
+                                                href: websites(),
+                                                icon: Globe,
+                                                isActive:
+                                                    partnerPath ===
+                                                    websites().url,
+                                                // Locked without a website in the package.
+                                                ...(account.allowsWebsites
+                                                    ? {}
+                                                    : { locked: true }),
+                                            },
+                                        ],
                                     },
                                 ]
                               : section(t('nav.websites'), Globe, [

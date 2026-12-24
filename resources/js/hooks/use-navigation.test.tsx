@@ -1394,10 +1394,15 @@ describe('partner manage website', () => {
             };
             act(() => root.render(<Harness />));
 
-            const manage = sidebarItems.find(
+            // My Websites, with Manage website inside it, as always.
+            const group = sidebarItems.find(
+                (item) => item.title === 'nav.websites',
+            );
+            const manage = group?.items?.find(
                 (item) => item.title === 'nav.manage_websites',
             );
 
+            expect(group?.items).toHaveLength(1);
             expect(
                 typeof manage?.href === 'string'
                     ? manage.href
