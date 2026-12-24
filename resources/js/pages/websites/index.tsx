@@ -3,24 +3,30 @@ import {
     Globe,
     PackageSearch,
     Palette,
-    Plus,
+    Server,
     Settings2,
     ShoppingBag,
+    Store,
     TicketPercent,
+    Wrench,
 } from 'lucide-react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
-import WebsiteDaysLeft from '@/components/website-days-left';
+import WebsiteDaysLeft, {
+    useDaysLeftWords,
+} from '@/components/website-days-left';
+import WebsiteStatCards from '@/components/website-stat-cards';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
 import { settingsUrl } from '@/lib/website-sections';
-import { create, index, show } from '@/routes/websites';
+import { index, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
 import { storefront as storefrontOrders } from '@/routes/orders';
 import { index as products } from '@/routes/websites/products';
@@ -28,13 +34,13 @@ import type {
     WebsiteAllocationCard,
     WebsiteEntitlement,
     WebsiteOwnerSummary,
+    WebsiteTimeLeft,
 } from '@/types/website';
 
 type Props = {
     allocations: WebsiteAllocationCard[];
     websites: WebsiteOwnerSummary[];
     entitlement: WebsiteEntitlement;
-    can: { create: boolean };
 };
 
 /**
@@ -45,22 +51,25 @@ type Props = {
  * (§16.2). Every figure is the server's — including the days remaining — so
  * this page formats dates and nothing more.
  *
- * What the package allows is said in words before the button rather than by the
- * button being missing: "your package allows one website and you have one" is
- * an answer somebody can act on; a door that is simply not there is not.
+ * A partner never sets a website up: Banij does, from its admin panel (D125).
+ * Until it has, this page says the setup is pending, in the same four cards a
+ * website's own Store status opens with; it never offers a way to ask.
  */
 export default function Websites({
     allocations,
     websites,
     entitlement,
-    can,
 }: Props) {
     const { t, locale } = useTranslation();
 
     const atLimit =
         entitlement.remaining !== null && entitlement.remaining <= 0;
-    const mayRequest =
-        can.create && entitlement.allowed && !entitlement.expired && !atLimit;
+    // The package includes a website and Banij has not set one up yet.
+    const pending =
+        entitlement.allowed &&
+        !entitlement.expired &&
+        websites.length === 0 &&
+        allocations.every((card) => card.status === 'pending_setup');
 
     // Counts in the reader's own digits, as the dates are.
     const count = (value: number) => value.toLocaleString(locale);
@@ -86,6 +95,8 @@ export default function Websites({
     );
 
     const hasAnything = allocations.length > 0 || websites.length > 0;
+    // While setup is pending the cards at the top say it all.
+    const shownAllocations = pending ? [] : allocations;
 
     return (
         <>
@@ -95,17 +106,13 @@ export default function Websites({
                 <PageHeader
                     title={t('website.title')}
                     description={t('website.subtitle')}
-                    actions={
-                        mayRequest ? (
-                            <Button asChild size="sm">
-                                <Link href={create()}>
-                                    <Plus aria-hidden="true" />
-                                    {t('website.index.request')}
-                                </Link>
-                            </Button>
-                        ) : undefined
-                    }
                 />
+
+                {pending && (
+                    <SetupPending
+                        timeLeft={allocations[0]?.time_left ?? null}
+                    />
+                )}
 
                 {!entitlement.allowed && (
                     <Notice tone="warning" role="status">
@@ -119,32 +126,26 @@ export default function Websites({
                     </Notice>
                 )}
 
-                {entitlement.allowed && !entitlement.expired && atLimit && (
-                    <Notice tone="warning" role="status">
-                        {t('website.index.limit_reached', {
-                            limit: count(entitlement.limit ?? 0),
-                        })}
-                    </Notice>
-                )}
+                {entitlement.allowed &&
+                    !entitlement.expired &&
+                    !pending &&
+                    atLimit && (
+                        <Notice tone="warning" role="status">
+                            {t('website.index.limit_reached', {
+                                limit: count(entitlement.limit ?? 0),
+                            })}
+                        </Notice>
+                    )}
 
-                {!hasAnything && (
+                {!hasAnything && !pending && (
                     <EmptyState
                         icon={Globe}
                         title={t('website.index.empty_title')}
                         description={t('website.index.empty_body')}
-                        action={
-                            mayRequest ? (
-                                <Button asChild>
-                                    <Link href={create()}>
-                                        {t('website.index.request')}
-                                    </Link>
-                                </Button>
-                            ) : undefined
-                        }
                     />
                 )}
 
-                {allocations.length > 0 && (
+                {shownAllocations.length > 0 && (
                     <section
                         aria-labelledby="package-websites-title"
                         className="space-y-3"
@@ -162,12 +163,8 @@ export default function Websites({
                         </div>
 
                         <div className="grid gap-4 lg:grid-cols-2">
-                            {allocations.map((card) => (
-                                <AllocationCard
-                                    key={card.id}
-                                    card={card}
-                                    maySetUp={mayRequest}
-                                />
+                            {shownAllocations.map((card) => (
+                                <AllocationCard key={card.id} card={card} />
                             ))}
                         </div>
                     </section>
@@ -266,13 +263,7 @@ export default function Websites({
  * One package-allocated website: who it belongs to, where it lives, and how
  * long its domain and hosting run.
  */
-function AllocationCard({
-    card,
-    maySetUp,
-}: {
-    card: WebsiteAllocationCard;
-    maySetUp: boolean;
-}) {
+function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
     const { t } = useTranslation();
 
     return (
@@ -326,47 +317,93 @@ function AllocationCard({
 
             <WebsiteDaysLeft left={card.time_left} />
 
-            <footer className="mt-auto flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
-                {card.website ? (
-                    <>
-                        <Button
-                            asChild
-                            className="w-full max-sm:col-span-2 sm:w-auto"
-                        >
-                            <Link href={show(card.website.id)}>
-                                <Settings2 aria-hidden="true" />
-                                {t('website.allocation.open')}
-                            </Link>
-                        </Button>
-                        {shortcuts(card.website.id).map(
-                            ({ place, icon: Icon, href }) => (
-                                <Button
-                                    key={place}
-                                    asChild
-                                    variant="outline"
-                                    className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none"
-                                >
-                                    <Link href={href}>
-                                        <Icon aria-hidden="true" />
-                                        {t(`website.menu.${place}`)}
-                                    </Link>
-                                </Button>
-                            ),
-                        )}
-                    </>
-                ) : (
-                    // An expired term is renewed, not set up.
-                    maySetUp &&
-                    card.status !== 'expired' && (
-                        <Button asChild size="sm">
-                            <Link href={create()}>
-                                {t('website.allocation.set_up')}
-                            </Link>
-                        </Button>
-                    )
-                )}
-            </footer>
+            {/* Not set up yet: Banij sets it up (D125), nothing to press. */}
+            {card.website && (
+                <footer className="mt-auto flex flex-wrap gap-2 max-sm:grid max-sm:grid-cols-2">
+                    <Button
+                        asChild
+                        className="w-full max-sm:col-span-2 sm:w-auto"
+                    >
+                        <Link href={show(card.website.id)}>
+                            <Settings2 aria-hidden="true" />
+                            {t('website.allocation.open')}
+                        </Link>
+                    </Button>
+                    {shortcuts(card.website.id).map(
+                        ({ place, icon: Icon, href }) => (
+                            <Button
+                                key={place}
+                                asChild
+                                variant="outline"
+                                className="flex-1 max-sm:gap-1.5 max-sm:px-2 sm:flex-none"
+                            >
+                                <Link href={href}>
+                                    <Icon aria-hidden="true" />
+                                    {t(`website.menu.${place}`)}
+                                </Link>
+                            </Button>
+                        ),
+                    )}
+                </footer>
+            )}
         </article>
+    );
+}
+
+/**
+ * The page before Banij has set the website up: the four cards a website's
+ * Store status opens with, saying setup is pending and who does it, and how
+ * long the package's domain and hosting run.
+ */
+function SetupPending({ timeLeft }: { timeLeft: WebsiteTimeLeft | null }) {
+    const { t } = useTranslation();
+    const words = useDaysLeftWords();
+
+    const term = (kind: 'domain' | 'hosting') => {
+        const left = timeLeft?.[kind] ?? null;
+
+        return left === null
+            ? t('website.allocation.not_set_up')
+            : words(left.days_remaining);
+    };
+
+    return (
+        <section data-test="website-setup-pending" className="space-y-4">
+            <WebsiteStatCards>
+                <StatCard
+                    size="compact"
+                    label={t('website.partner_status.store')}
+                    value={t('website.statuses.setup_pending')}
+                    icon={Store}
+                    tone="warning"
+                />
+                <StatCard
+                    size="compact"
+                    label={t('website.index.set_up_by')}
+                    value={t('website.index.banij')}
+                    icon={Wrench}
+                    tone="brand"
+                />
+                <StatCard
+                    size="compact"
+                    label={t('website.allocation.domain')}
+                    value={term('domain')}
+                    icon={Globe}
+                    tone="info"
+                />
+                <StatCard
+                    size="compact"
+                    label={t('website.allocation.hosting')}
+                    value={term('hosting')}
+                    icon={Server}
+                    tone="info"
+                />
+            </WebsiteStatCards>
+
+            <Notice tone="info" role="status">
+                {t('website.index.setup_pending_body')}
+            </Notice>
+        </section>
     );
 }
 

@@ -54,11 +54,13 @@ return [
 
     'index' => [
         'empty_title' => 'No websites yet',
-        'empty_body' => 'A dedicated website is a public shop of your own, stocked from the Banij catalogue and managed from here.',
-        'request' => 'Request a website',
+        'empty_body' => 'A dedicated website is a public shop of your own, stocked from the Banij catalogue. Banij sets it up for you when your package includes one.',
+        'set_up_by' => 'Set up by',
+        'banij' => 'Banij',
+        'setup_pending_body' => 'Banij is setting up your website. You will manage it here as soon as it is ready.',
         'not_entitled' => 'Your package does not include a dedicated website. Change your package to add one.',
         'limit_reached' => 'Your package allows :limit website(s), and you are using all of them.',
-        'entitlement_expired' => 'Your package website’s domain and hosting period has ended. Renew your package to set up or add a website.',
+        'entitlement_expired' => 'Your package website’s domain and hosting period has ended. Renew your package so Banij can set up your website.',
         'allowance' => ':used of :limit used',
         'allowance_unlimited' => ':used open',
         'outstanding' => ':count charge(s) to pay',
@@ -87,7 +89,6 @@ return [
         'days_left' => ':days days left',
         'expires_today' => 'Expires today',
         'expired_days_ago' => 'Expired :days days ago',
-        'set_up' => 'Set up website',
         'open' => 'Manage website',
         'statuses' => [
             'pending_setup' => 'Pending setup',
@@ -98,15 +99,8 @@ return [
     ],
 
     'create' => [
-        'title' => 'Request a website',
-        'subtitle' => 'Choose a name and an address. Nothing is charged until you pay the charges on the next screen.',
         'name' => 'Website name',
         'name_hint' => 'What your customers will see at the top of the shop.',
-        'subdomain' => 'Address',
-        'subdomain_hint' => 'A shop name such as my-shop, or your own domain such as myshop.com. We will arrange the address with you.',
-        'charges_title' => 'What it costs',
-        'charges_hint' => 'Charges are raised when you ask for the website and are paid from your wallet.',
-        'submit' => 'Request the website',
     ],
 
     'show' => [
@@ -509,7 +503,6 @@ return [
     'menu' => [
         'switch' => 'Choose a website',
         'manage' => 'Manage website',
-        'add' => 'Add website',
         'label' => 'Website menu',
         'open' => 'Menu',
         'visit' => 'View my shop',
@@ -867,7 +860,6 @@ return [
         'message_removed' => 'Message removed.',
         'created_for_partner' => 'The website has been created for the partner. Its charges are due on their account.',
         'deleted' => 'The website has been deleted.',
-        'requested' => 'Your website has been requested. Pay the charges below to start the build.',
         'charge_paid' => 'The charge has been paid from your wallet.',
         'status_changed' => 'The website has been moved.',
         'domain_recorded' => 'The domain registration has been recorded.',
@@ -957,6 +949,7 @@ return [
         'insufficient_balance' => 'Your wallet does not hold enough to pay this. Top it up and try again.',
         'charge_not_outstanding' => 'That charge is not outstanding.',
         'status_does_not_allow' => 'The website cannot be moved that way from where it stands.',
+        'set_up_by_banij' => 'Banij sets up your website. Contact Banij support if you need one.',
         'maintenance_managed_by_banij' => 'Banij turns maintenance on and off. Contact Banij support if your shop needs it.',
         'closed' => 'This website is closed.',
         'busy' => 'Someone else is working on this website. Try again in a moment.',

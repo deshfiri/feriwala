@@ -572,6 +572,27 @@ function websiteTestWallet(BusinessAccount $account, string $credit): Wallet
 }
 
 /**
+ * Banij staff set a website up for the account from the admin panel, the only
+ * way a website comes to be (D125): a partner never asks for one. Runs the same
+ * action a partner's request once ran, so package limits, slots and charges are
+ * exactly what they were. The request is made as a Super Admin; a test that goes
+ * on as the partner signs them in again.
+ */
+function staffSetsUpWebsite(BusinessAccount $account, string $name, string $address): TestResponse
+{
+    if (! app(config('permission.models.role'))::query()->where('name', PlatformRole::SuperAdmin->value)->exists()) {
+        test()->seed(RolesAndPermissionsSeeder::class);
+    }
+
+    return test()->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->post(route('admin.websites.store'), [
+            'account' => $account->public_id,
+            'name' => $name,
+            'domain' => $address,
+        ]);
+}
+
+/**
  * Lets every account take orders without the Conditional wallet-cover check.
  *
  * Only for tests whose subject comes after an order is taken (returns,

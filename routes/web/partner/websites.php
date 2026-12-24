@@ -30,10 +30,7 @@ use Illuminate\Support\Facades\Route;
  */
 Route::get('websites', [WebsiteController::class, 'index'])
     ->name('websites.index');
-Route::get('websites/create', [WebsiteController::class, 'create'])
-    ->name('websites.create');
-Route::post('websites', [WebsiteController::class, 'store'])
-    ->name('websites.store');
+// No create or store: Banij sets every website up from the admin panel (D125).
 // The main menu's way into Manage website and a website's products, coupons and messages (D68).
 Route::get('websites/go/{place}', ErpWebsiteShortcutController::class)
     ->whereIn('place', ['manage', 'products', 'coupons', 'messages'])

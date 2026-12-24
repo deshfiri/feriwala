@@ -380,8 +380,6 @@ class HandleInertiaRequests extends Middleware
 
                 return app(OnboardingProgress::class)->outline($account);
             },
-            'website_can_add' => fn (): bool => $user !== null && $request->routeIs('websites.*') && $user->businessAccount !== null
-                && WebsiteShortcutController::canAdd($user->businessAccount),
             'locale' => [
                 'current' => App::getLocale(),
                 'direction' => Locale::parse(App::getLocale())->direction(),

@@ -6,15 +6,11 @@ import type { WebsiteTimeLeft } from '@/types/website';
 /** Close enough to its renewal to stand out. */
 const SOON = 30;
 
-/**
- * How many days the domain and hosting have left, and the date they must be
- * renewed by. Both are bought from outside, so there is nothing to manage
- * here: to renew, the partner contacts Banij.
- */
-export default function WebsiteDaysLeft({ left }: { left: WebsiteTimeLeft }) {
+/** A term's days left in words: "120 days left", "Expires today", "Does not expire". */
+export function useDaysLeftWords(): (days: number | null) => string {
     const { t, locale } = useTranslation();
 
-    const words = (days: number | null) => {
+    return (days: number | null) => {
         if (days === null) {
             return t('website.allocation.no_expiry');
         }
@@ -31,6 +27,16 @@ export default function WebsiteDaysLeft({ left }: { left: WebsiteTimeLeft }) {
                   days: Math.abs(days).toLocaleString(locale),
               });
     };
+}
+
+/**
+ * How many days the domain and hosting have left, and the date they must be
+ * renewed by. Both are bought from outside, so there is nothing to manage
+ * here: to renew, the partner contacts Banij.
+ */
+export default function WebsiteDaysLeft({ left }: { left: WebsiteTimeLeft }) {
+    const { t, locale } = useTranslation();
+    const words = useDaysLeftWords();
 
     return (
         <dl className="grid gap-3 sm:grid-cols-2" data-test="days-left">

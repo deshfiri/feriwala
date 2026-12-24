@@ -1,7 +1,6 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
-use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Website\Enums\WebsiteChargeStatus;
@@ -9,16 +8,17 @@ use App\Domain\Website\Enums\WebsiteChargeType;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCharge;
-use App\Models\User;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\Sanctum;
 
 /**
- * Asking for a website, paying for it, and who may (§16.2, §16.4, P5-8–P5-10).
+ * Banij setting a website up, the partner paying for it, and who may (§16.2,
+ * §16.4, P5-8–P5-10, D125).
  *
  * Every figure on these screens is the server's. The tests hold the three
  * things a browser must never decide: whether the package includes a website,
@@ -35,15 +35,11 @@ beforeEach(function () {
     websiteTestFee(FeeType::WebsiteHosting, 200000);
 });
 
-describe('asking for a website', function () {
+describe('setting a website up', function () {
     it('opens it in setup pending with the charges it was quoted', function () {
         $account = websiteTestAccount();
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), [
-                'name' => 'Nasrin Fashion',
-                'subdomain' => 'nasrin-fashion',
-            ])
+        staffSetsUpWebsite($account, 'Nasrin Fashion', 'nasrin-fashion')
             ->assertRedirect();
 
         $website = Website::query()->firstOrFail();
@@ -70,8 +66,7 @@ describe('asking for a website', function () {
             PackageFeature::HostingIncluded->value => '1',
         ]);
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Included', 'subdomain' => 'included-shop']);
+        staffSetsUpWebsite($account, 'Included', 'included-shop');
 
         $website = Website::query()->firstOrFail();
 
@@ -84,9 +79,7 @@ describe('asking for a website', function () {
     it('refuses an account whose package does not include one', function () {
         $account = websiteTestAccount(entitled: false);
 
-        $this->actingAs($account->owner)
-            ->from(route('websites.create'))
-            ->post(route('websites.store'), ['name' => 'Nope', 'subdomain' => 'nope-shop'])
+        staffSetsUpWebsite($account, 'Nope', 'nope-shop')
             ->assertSessionHasErrors('package');
 
         expect(Website::query()->count())->toBe(0);
@@ -96,9 +89,7 @@ describe('asking for a website', function () {
         $account = websiteTestAccount(limit: 1);
         Website::factory()->forAccount($account)->create();
 
-        $this->actingAs($account->owner)
-            ->from(route('websites.create'))
-            ->post(route('websites.store'), ['name' => 'Second', 'subdomain' => 'second-shop'])
+        staffSetsUpWebsite($account, 'Second', 'second-shop')
             ->assertSessionHasErrors('package');
 
         expect(Website::query()->count())->toBe(1);
@@ -108,57 +99,52 @@ describe('asking for a website', function () {
         $account = websiteTestAccount(limit: 1);
         Website::factory()->forAccount($account)->create(['status' => WebsiteStatus::Closed]);
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Fresh start', 'subdomain' => 'fresh-start'])
+        staffSetsUpWebsite($account, 'Fresh start', 'fresh-start')
             ->assertRedirect();
 
         expect(Website::query()->where('status', WebsiteStatus::Active->value)->count())->toBe(0)
             ->and(Website::query()->count())->toBe(2);
     });
 
-    it('refuses an address somebody else holds, and the platform\'s own names', function () {
+    it('is never the partner\'s to set up, on the web or in the app (D125)', function () {
         $account = websiteTestAccount();
-        Website::factory()->create(['subdomain' => 'taken-name']);
+        $owner = $account->owner;
 
-        $this->actingAs($account->owner)
-            ->from(route('websites.create'))
-            ->post(route('websites.store'), ['name' => 'Clash', 'subdomain' => 'taken-name'])
-            ->assertSessionHasErrors('subdomain');
+        expect(Route::has('websites.create'))->toBeFalse()
+            ->and(Route::has('websites.store'))->toBeFalse();
 
-        $this->actingAs($account->owner)
-            ->from(route('websites.create'))
-            ->post(route('websites.store'), ['name' => 'Clash', 'subdomain' => 'admin'])
-            ->assertSessionHasErrors('subdomain');
-    });
+        // No page to ask on: "create" is read as a website of theirs, and is not one.
+        $this->actingAs($owner)->get('/websites/create')->assertNotFound();
+        $this->actingAs($owner)
+            ->post('/websites', ['name' => 'Nasrin Fashion', 'subdomain' => 'nasrin-fashion'])
+            ->assertMethodNotAllowed();
 
-    it('accepts any kind of address: a domain, a URL, capitals, underscores', function () {
-        $account = websiteTestAccount(limit: 4);
+        // The list says Banij sets it up; nothing there offers a request.
+        $this->actingAs($owner)
+            ->get(route('websites.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('websites/index')
+                ->missing('can')
+                ->missing('website_can_add'));
 
-        foreach (['MyShop.com', 'https://www.my-shop.com.bd/about?x=1', 'my_shop', 'a'] as $address) {
-            $this->actingAs($account->owner)
-                ->post(route('websites.store'), ['name' => 'Shop '.$address, 'subdomain' => $address])
-                ->assertSessionHasNoErrors()
-                ->assertRedirect();
-        }
+        Sanctum::actingAs($owner);
 
-        $websites = Website::query()->orderBy('id')->get();
+        $this->getJson(route('mobile.v1.websites.index'))
+            ->assertOk()
+            ->assertJsonPath('can.create', false);
 
-        expect($websites->pluck('requested_address')->all())->toBe(['myshop.com', 'www.my-shop.com.bd', 'my_shop', 'a'])
-            // Asking claims nothing: the domain is staff's to verify, and the
-            // platform keys on an ordinary generated label.
-            ->and($websites->pluck('domain')->filter()->all())->toBe([])
-            ->and($websites->pluck('subdomain')->every(fn (string $label) => preg_match('/^[a-z0-9][a-z0-9-]{2,62}$/', $label) === 1))->toBeTrue()
-            ->and($websites->pluck('subdomain')->unique()->count())->toBe(4);
-    });
+        $this->getJson(route('mobile.v1.websites.create'))
+            ->assertForbidden()
+            ->assertJsonPath('code', 'website_set_up_by_banij')
+            ->assertJsonPath('message', __('website.refused.set_up_by_banij'));
 
-    it('is not open to a staff member who does not speak for the business', function () {
-        $account = websiteTestAccount();
+        $this->postJson(route('mobile.v1.websites.store'), ['name' => 'Nasrin Fashion', 'subdomain' => 'nasrin-fashion'])
+            ->assertForbidden()
+            ->assertJsonPath('code', 'website_set_up_by_banij');
 
-        $staff = User::factory()->staffOf($account, AccountRole::Staff)->create();
-
-        $this->actingAs($staff)
-            ->post(route('websites.store'), ['name' => 'Staff', 'subdomain' => 'staff-shop'])
-            ->assertForbidden();
+        expect(Website::query()->count())->toBe(0)
+            ->and(WebsiteCharge::query()->count())->toBe(0);
     });
 });
 
@@ -167,8 +153,7 @@ describe('paying for a website', function () {
         $account = websiteTestAccount();
         $wallet = websiteTestWallet($account, '10000.00');
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Payable', 'subdomain' => 'payable-shop']);
+        staffSetsUpWebsite($account, 'Payable', 'payable-shop');
 
         $website = Website::query()->firstOrFail();
 
