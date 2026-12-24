@@ -537,8 +537,8 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 /**
  * The pages found, one row each, as the owner's reference draws them: the
  * mark of a page reached from a menu, its name, its line beneath, and the
- * menu it sits in at the end, each as tall as the top bar. The row the arrow
- * keys or the pointer are on is
+ * menu it sits in at the end, in thin rows. The row the arrow keys or the
+ * pointer are on is
  * filled as the rail fills the page you are on, at once, as the rail's is.
  */
 function SearchResults({
@@ -630,29 +630,29 @@ function SearchRow({
             onClick={onPick}
             onMouseEnter={onReach}
             className={cn(
-                // As tall as the top bar (owner, 2026-12-25), name and line within.
-                'text-foreground flex h-(--header-height) w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden',
+                // A thin row, name and line close together (owner, 2026-12-25).
+                'text-foreground flex h-11 w-full scroll-my-1.5 items-center gap-2.5 rounded-lg px-3 text-left outline-hidden',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
             <CornerDownRight
                 aria-hidden="true"
                 className={cn(
-                    'size-4 shrink-0',
+                    'size-3.5 shrink-0',
                     highlighted
                         ? 'text-nav-active-foreground/80'
                         : 'text-muted-foreground',
                 )}
             />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
+                <span className="block truncate text-sm leading-5 font-normal">
                     {titleCase(hit.item.title)}
                 </span>
                 {hit.description && (
                     <span
                         id={`${id}-about`}
                         className={cn(
-                            'block truncate text-[0.8125rem]',
+                            'block truncate text-xs leading-4',
                             highlighted
                                 ? 'text-nav-active-foreground/85'
                                 : 'text-muted-foreground',
@@ -665,14 +665,14 @@ function SearchRow({
             <span
                 data-menu=""
                 className={cn(
-                    'inline-flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium',
+                    'inline-flex h-6 max-w-48 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs',
                     highlighted
                         ? 'border-transparent bg-white text-(--nav-base)'
                         : 'bg-muted/60 text-foreground',
                 )}
             >
                 {ModuleIcon && (
-                    <ModuleIcon aria-hidden="true" className="size-3.5" />
+                    <ModuleIcon aria-hidden="true" className="size-3" />
                 )}
                 <span className="truncate">{titleCase(hit.module.title)}</span>
             </span>
