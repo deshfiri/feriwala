@@ -124,16 +124,36 @@
     }
 }
 
-/* Windows, and the shade behind them and behind side panels. */
+/*
+ * Windows, and the shade behind them and behind side panels, at the pace of
+ * Search and every menu (owner, 2026-12-25: "make the dialogs open smooth
+ * like this"): 0.24s on the same gentle curve, and a quick fade away.
+ */
 [data-slot='dialog-content'],
 [data-slot='dialog-overlay'],
 [data-slot='sheet-overlay'] {
-    --tw-animation-duration: 0.22s;
-    --tw-ease: var(--ease-settle);
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
 
     &[data-state='closed'] {
         --tw-animation-duration: 0.14s;
         --tw-ease: var(--ease-leave);
+    }
+}
+
+/*
+ * A window on a computer rises a little into the middle of the screen, a
+ * little short of full size, as a menu rises from its button. On a phone it
+ * is a sheet sliding up from the foot (app.css), which this leaves alone.
+ */
+@media (width >= 40rem) {
+    [data-slot='dialog-content'] {
+        --tw-enter-scale: 0.98;
+        --tw-enter-translate-y: 0.5rem;
+
+        &[data-state='closed'] {
+            --tw-exit-scale: 0.98;
+        }
     }
 }
 
