@@ -1,6 +1,19 @@
 import { router } from '@inertiajs/react';
-import { CornerDownLeft, Search, SearchX } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+    ArrowDown,
+    ArrowUp,
+    CornerDownLeft,
+    Search,
+    SearchX,
+} from 'lucide-react';
+import {
+    type ReactNode,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -347,20 +360,56 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         )}
                     </div>
 
-                    {/* Arrow keys and Esc are for a keyboard; a phone has none. */}
-                    <p className="text-muted-foreground bg-surface-subtle border-border hidden border-t px-4 py-2.5 text-xs sm:block">
-                        {t('nav.search.hint')}
-                    </p>
+                    {/*
+                     * Arrow keys, Enter and Esc are for a keyboard; a phone
+                     * has none. Each key as a key, its word beside it
+                     * (2026-12-24).
+                     */}
+                    <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex">
+                        <span className="flex items-center gap-1.5">
+                            <Key>
+                                <ArrowUp className="size-3" />
+                            </Key>
+                            <Key>
+                                <ArrowDown className="size-3" />
+                            </Key>
+                            {t('nav.search.keys.move')}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <Key>
+                                <CornerDownLeft className="size-3" />
+                            </Key>
+                            {t('nav.search.keys.open')}
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                            <Key>Esc</Key>
+                            {t('nav.search.keys.close')}
+                        </span>
+                    </div>
                 </DialogContent>
             </Dialog>
         </>
     );
 }
 
+/** A key on the keyboard, as the search window's foot names it. */
+function Key({ children }: { children: ReactNode }) {
+    return (
+        <kbd
+            aria-hidden="true"
+            className="bg-card text-foreground text-2xs inline-flex h-5 min-w-5 items-center justify-center rounded-md border px-1 font-sans leading-none font-semibold shadow-xs"
+        >
+            {children}
+        </kbd>
+    );
+}
+
 /**
  * One page in the results, as the rail writes it: its icon on a small tile,
  * its name in title case. The row the arrow keys or the pointer are on is
- * lit in the brand's soft tint, with Enter's mark at its end.
+ * filled as the rail fills the page you are on (2026-12-24: "make the color
+ * field like our sidebar"), at once, as the rail's is, with Enter's mark at
+ * its end.
  */
 function SearchOption({
     id,
@@ -390,19 +439,20 @@ function SearchOption({
             className={cn(
                 // A row the arrow keys reach keeps a little room around it;
                 // the first row of a section brings its heading into view.
-                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden transition-colors first-of-type:scroll-mt-8 max-sm:h-11',
+                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden first-of-type:scroll-mt-8 max-sm:h-11',
                 'focus-visible:ring-ring/50 focus-visible:ring-2',
-                highlighted && 'bg-brand-subtle',
+                highlighted &&
+                    'bg-nav-active text-nav-active-foreground font-semibold',
             )}
         >
             {item.icon && (
                 <span
                     aria-hidden="true"
                     className={cn(
-                        'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors',
+                        'flex size-7 shrink-0 items-center justify-center rounded-md border',
                         highlighted
-                            ? 'border-brand-border text-brand'
-                            : 'text-muted-foreground',
+                            ? 'text-nav-active-foreground border-transparent bg-white/20'
+                            : 'bg-card text-muted-foreground',
                     )}
                 >
                     <item.icon className="size-3.5" />
@@ -414,7 +464,7 @@ function SearchOption({
             {highlighted && (
                 <CornerDownLeft
                     aria-hidden="true"
-                    className="text-brand size-3.5 shrink-0"
+                    className="text-nav-active-foreground size-3.5 shrink-0"
                 />
             )}
         </button>
