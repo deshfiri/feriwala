@@ -1,6 +1,12 @@
 import { Link, type InertiaLinkProps } from '@inertiajs/react';
 import { Pointer } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import Bar from '@/components/skeleton/bar';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -39,7 +45,9 @@ export const BALANCE_SKELETON_MS = 600;
  * anywhere else closes it.
  *
  * It is the first design (owner: "previous was good"): the pill opens on a
- * skeleton, then the amount, then "Details". Only its pace changed: each step
+ * skeleton, then the amount, then "Details". On the brand's bar it is white at
+ * low strength with white words, and grows to what it shows and shrinks back
+ * as it closes (2026-12-24). Only its pace changed: each step
  * fades in unhurried and settles, and it fades out again, as `motion.css`
  * eases; the skeleton is gone before the amount comes, so nothing shows
  * through. The skeleton stays long enough to be read as loading. Nothing moves
@@ -71,6 +79,26 @@ export default function BalancePill({
     const asked = useRef(0);
     const box = useRef<HTMLDivElement>(null);
     const open = state !== 'hidden' && !leaving;
+    // What the pill holds, measured, so the pill can move to its width.
+    const content = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState<number | null>(null);
+
+    useLayoutEffect(() => {
+        const element = content.current;
+
+        if (!element || typeof ResizeObserver === 'undefined') {
+            return;
+        }
+
+        // Its border's two pixels on top of what it holds.
+        const measure = () => setWidth(element.offsetWidth + 2);
+        measure();
+
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, []);
 
     const stopTimer = useCallback(() => {
         if (timer.current !== null) {
@@ -193,94 +221,105 @@ export default function BalancePill({
         startTimer();
     };
 
-    const surface =
-        'bg-card inline-flex h-9 items-center rounded-full border shadow-xs';
-
     return (
         <div
             ref={box}
             className={cn('relative', className)}
             data-test="balance-pill"
         >
-            <button
-                type="button"
-                onClick={reveal}
-                data-test="balance-check"
-                className={cn(
-                    surface,
-                    'hover:border-brand-border hover:bg-brand-subtle/40 focus-visible:ring-ring/50 group gap-2 p-1 pe-3.5 transition-colors focus-visible:ring-2 focus-visible:outline-none',
-                    // Open, the amount takes its place.
-                    state !== 'hidden' && 'hidden',
-                    returned &&
-                        'animate-in fade-in-0 ease-settle duration-[350ms] motion-reduce:animate-none',
-                )}
+            {/*
+             * One pill on the brand's bar (2026-12-24): white at low strength,
+             * its words white. It takes the width of what it holds, and moves
+             * to it at the pace the amount comes in, so it opens by growing
+             * from "Check balance" to the amount, and closes by shrinking
+             * back, rather than jumping from one size to the other.
+             */}
+            <div
+                className="bg-muted ease-settle h-9 overflow-hidden rounded-full border shadow-xs transition-[width] duration-[450ms] motion-reduce:transition-none"
+                style={width === null ? undefined : { width }}
             >
-                <span
-                    aria-hidden="true"
-                    className="bg-brand-subtle text-brand flex size-7 shrink-0 items-center justify-center rounded-full"
-                >
-                    <Pointer className="size-4 transition-transform group-active:scale-90" />
-                </span>
-                <span className="text-sm font-semibold whitespace-nowrap">
-                    {t('header.wallet.check')}
-                </span>
-            </button>
-
-            {state !== 'hidden' && (
-                <div
-                    role="status"
-                    aria-live="polite"
-                    aria-hidden={leaving || undefined}
-                    onPointerEnter={stopTimer}
-                    onPointerLeave={() => open && startTimer()}
-                    onFocus={stopTimer}
-                    onBlur={() => open && startTimer()}
-                    data-test="balance-open"
-                    data-state={open ? 'open' : 'closed'}
-                    className={cn(
-                        surface,
-                        'gap-3 p-1 ps-4 motion-reduce:animate-none',
-                        open
-                            ? 'animate-in fade-in-0 ease-settle duration-[450ms]'
-                            : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-[350ms]',
-                    )}
-                >
-                    <span className="sr-only">{t('header.wallet.label')}</span>
-                    {state === 'loading' && (
-                        <Bar
-                            words={[5]}
-                            label={t('header.wallet.loading')}
-                            className="text-sm font-semibold"
-                        />
-                    )}
-                    {state === 'failed' && (
-                        <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[400ms] motion-reduce:animate-none">
-                            {t('header.wallet.failed')}
-                        </span>
-                    )}
-                    {state === 'shown' && balance && (
-                        <button
-                            type="button"
-                            onClick={hide}
-                            title={t('header.wallet.hide')}
-                            className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-[400ms] motion-reduce:animate-none"
-                        >
-                            {balance.formatted}
-                            <span className="sr-only">
-                                {' '}
-                                ({t('header.wallet.hide')})
-                            </span>
-                        </button>
-                    )}
-                    <Link
-                        href={details}
-                        onClick={hide}
-                        className="bg-brand text-brand-foreground hover:bg-brand/90 inline-flex h-7 items-center rounded-full px-3.5 text-xs font-semibold transition-colors"
+                <div ref={content} className="flex h-full w-max items-center">
+                    <button
+                        type="button"
+                        onClick={reveal}
+                        data-test="balance-check"
+                        className={cn(
+                            'text-foreground focus-visible:ring-ring/50 group flex h-full items-center gap-2 rounded-full p-1 pe-3.5 transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:outline-none',
+                            // Open, the amount takes its place.
+                            state !== 'hidden' && 'hidden',
+                            returned &&
+                                'animate-in fade-in-0 ease-settle duration-[350ms] motion-reduce:animate-none',
+                        )}
                     >
-                        {t('header.wallet.details')}
-                    </Link>
+                        <span
+                            aria-hidden="true"
+                            className="flex size-7 shrink-0 items-center justify-center rounded-full bg-white text-(--brand-base) shadow-xs"
+                        >
+                            <Pointer className="size-4 transition-transform group-active:scale-90" />
+                        </span>
+                        <span className="text-sm font-semibold whitespace-nowrap">
+                            {t('header.wallet.check')}
+                        </span>
+                    </button>
+
+                    {state !== 'hidden' && (
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            aria-hidden={leaving || undefined}
+                            onPointerEnter={stopTimer}
+                            onPointerLeave={() => open && startTimer()}
+                            onFocus={stopTimer}
+                            onBlur={() => open && startTimer()}
+                            data-test="balance-open"
+                            data-state={open ? 'open' : 'closed'}
+                            className={cn(
+                                'flex h-full items-center gap-3 p-1 ps-4 motion-reduce:animate-none',
+                                open
+                                    ? 'animate-in fade-in-0 ease-settle duration-[450ms]'
+                                    : 'animate-out fade-out-0 ease-leave fill-mode-forwards pointer-events-none duration-[350ms]',
+                            )}
+                        >
+                            <span className="sr-only">
+                                {t('header.wallet.label')}
+                            </span>
+                            {state === 'loading' && (
+                                <Bar
+                                    words={[5]}
+                                    label={t('header.wallet.loading')}
+                                    className="text-sm font-semibold"
+                                />
+                            )}
+                            {state === 'failed' && (
+                                <span className="text-danger animate-in fade-in-0 ease-settle text-sm font-medium whitespace-nowrap duration-[400ms] motion-reduce:animate-none">
+                                    {t('header.wallet.failed')}
+                                </span>
+                            )}
+                            {state === 'shown' && balance && (
+                                <button
+                                    type="button"
+                                    onClick={hide}
+                                    title={t('header.wallet.hide')}
+                                    className="text-foreground animate-in fade-in-0 ease-settle rounded-sm text-sm font-semibold whitespace-nowrap tabular-nums duration-[400ms] motion-reduce:animate-none"
+                                >
+                                    {balance.formatted}
+                                    <span className="sr-only">
+                                        {' '}
+                                        ({t('header.wallet.hide')})
+                                    </span>
+                                </button>
+                            )}
+                            <Link
+                                href={details}
+                                onClick={hide}
+                                className="inline-flex h-7 items-center rounded-full bg-white px-3.5 text-xs font-semibold whitespace-nowrap text-(--brand-base) shadow-xs transition-colors hover:bg-white/90"
+                            >
+                                {t('header.wallet.details')}
+                            </Link>
+                        </div>
+                    )}
                 </div>
-            )}
+            </div>
         </div>
     );
 }

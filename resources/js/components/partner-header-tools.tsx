@@ -48,9 +48,8 @@ export default function PartnerHeaderTools() {
                 <BalancePill
                     url={quickView.url()}
                     details={walletShow()}
-                    // Only where the bar has room for its words (owner,
-                    // 2026-12-18), white as before on the brand's bar.
-                    className="banij-bar-plain hidden xl:block"
+                    // Only where the bar has room for its words (owner, 2026-12-18).
+                    className="hidden xl:block"
                 />
             )}
             {account.allowsWholesale && <CartShortcut />}

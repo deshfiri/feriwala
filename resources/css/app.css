@@ -1691,19 +1691,10 @@ select.rounded-md:not([data-slot]) {
 }
 
 /*
- * What keeps the page's own colours inside the bar: the wallet's balance
- * pill, white as it was before the bar took the brand (2026-12-24).
+ * A skeleton in the bar (the wallet pill loading): a light tint of the bar.
+ * Solid, as its rounded ends overlap its middle and a see-through colour
+ * would show the seams.
  */
-.banij-bar .banij-bar-plain {
-    color: var(--foreground);
-    --color-foreground: var(--foreground);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-accent: var(--accent);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-card: var(--card);
-    --color-border: var(--border);
-    --color-input: var(--input);
-    --color-ring: var(--ring);
-    --color-danger: var(--danger);
+.banij-bar [data-skeleton] {
+    --sk: color-mix(in srgb, #fff 45%, var(--brand-base));
 }
