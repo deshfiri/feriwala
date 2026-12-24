@@ -10,7 +10,7 @@ export type PartnerPayableRow = {
     reference: string;
     /** A sale's payable names its order; a manual due names why it is owed. */
     kind: 'order' | 'manual';
-    status: 'pending' | 'partially_paid' | 'paid' | 'reversed';
+    status: 'pending' | 'partially_paid' | 'paid' | 'reversed' | 'cancelled';
     status_label: string;
     status_tone: StatusTone;
     order: { reference: string; url: string } | null;
@@ -21,6 +21,12 @@ export type PartnerPayableRow = {
     product: string | null;
     more_products: number;
     original: Money;
+    /** Raised by staff since (D126). */
+    increased: Money;
+    /** What it stands at now. */
+    amount: Money;
+    /** Staff adjusted it at some point (D126). */
+    adjusted: boolean;
     recovered: Money;
     reversed: Money;
     remaining: Money;
@@ -44,7 +50,7 @@ export type PartnerPayableLine = {
 
 export type PartnerPayableEntryRow = {
     id: string;
-    type: 'recovered' | 'returned' | 'reversed';
+    type: 'recovered' | 'returned' | 'reversed' | 'increased';
     type_label: string;
     amount: Money;
     reason: string | null;
@@ -105,4 +111,20 @@ export type DuePartnerOption = {
     label: string;
     note: string | null;
     words: string[];
+};
+
+/** What an adjustment would do, worked out on the server (D126). */
+export type PayableAdjustmentPreview = {
+    amount_before: Money;
+    amount_after: Money;
+    paid_before: Money;
+    outstanding_before: Money;
+    increase: Money;
+    let_go: Money;
+    refund: Money;
+    paid_after: Money;
+    outstanding_after: Money;
+    status_after: PartnerPayableRow['status'];
+    status_after_label: string;
+    status_after_tone: StatusTone;
 };

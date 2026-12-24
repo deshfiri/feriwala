@@ -571,6 +571,7 @@ return [
         'partially_paid' => 'Partially paid',
         'paid' => 'Paid',
         'reversed' => 'Reversed',
+        'cancelled' => 'Cancelled',
     ],
 
     'charge_party' => [
