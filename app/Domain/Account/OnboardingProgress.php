@@ -170,7 +170,6 @@ class OnboardingProgress
                 ? ['update_kyc', 'kyc.create']
                 : ['submit_kyc', 'kyc.create'],
 
-            OnboardingStep::Details => [$this->awaitsCorrection($account) ? 'correct' : 'details', 'onboarding.details.edit'],
             OnboardingStep::Business => [$this->awaitsCorrection($account) ? 'correct' : 'business', 'onboarding.business.edit'],
             OnboardingStep::Review => ['review', 'onboarding.review.show'],
 

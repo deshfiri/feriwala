@@ -136,7 +136,11 @@ class SaveBusinessSetup
                 },
                 'preferred_domain_name' => $name,
                 'preferred_domain_extension' => $extension,
-                'business_setup_completed_at' => now(),
+                // Banij's edit leaves the step open while the partner is still
+                // asked something on it, so they are taken there (D121).
+                'business_setup_completed_at' => $staff !== null && array_intersect($open['sections'] ?? [], ['business', 'domain']) !== []
+                    ? $locked->business_setup_completed_at
+                    : now(),
                 'correction_sections' => $open['sections'],
                 'correction_fields' => $open['fields'],
             ])->save();

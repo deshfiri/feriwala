@@ -22,7 +22,7 @@ it('shows an unactivated account its progress', function () {
             ->where('progress.current_step', 'kyc')
             ->where('progress.is_complete', false)
             ->where('progress.action.label', 'Verify your identity')
-            ->has('progress.steps', 9),
+            ->has('progress.steps', 8),
         );
 });
 

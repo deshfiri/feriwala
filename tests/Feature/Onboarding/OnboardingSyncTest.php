@@ -209,7 +209,7 @@ describe('a package Banij assigns', function () {
             ->assertInertia(fn (Assert $page) => $page
                 ->where('progress.steps.2.state', 'done')
                 ->where('progress.steps.3.state', 'done')
-                ->where('progress.current_step', 'details')
+                ->where('progress.current_step', 'business')
                 ->where('progress.package.body', __('onboarding.assigned.waived')));
 
         expect($account->refresh()->status)->toBe(AccountStatus::KycApproved)
@@ -349,7 +349,7 @@ describe('a package Banij assigns', function () {
         $this->actingAs($this->superAdmin)
             ->get(route('admin.accounts.show', $this->account->public_id))
             ->assertInertia(fn (Assert $page) => $page
-                ->has('onboarding.steps', 9)
+                ->has('onboarding.steps', 8)
                 ->where('onboarding.current_step', 'package'));
     });
 });
@@ -425,7 +425,7 @@ describe('records the stepper reads', function () {
         $this->actingAs($account->owner)
             ->get(route('onboarding.status'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('progress.current_step', 'details')
+                ->where('progress.current_step', 'business')
                 ->where('progress.steps.4.state', 'done'));
 
         expect($account->refresh()->status)->toBe(AccountStatus::KycSubmitted)

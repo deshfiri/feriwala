@@ -227,7 +227,11 @@ export default function SendBackPanel({
                     </SheetHeader>
 
                     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-4 pb-4">
-                        {SECTIONS.map((section) => (
+                        {SECTIONS.filter((section) =>
+                            options.fields.some(
+                                (field) => field.section === section,
+                            ),
+                        ).map((section) => (
                             <fieldset key={section} className="space-y-3">
                                 <legend className="mb-3 text-sm font-semibold">
                                     {t(

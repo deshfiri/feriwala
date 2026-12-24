@@ -10,7 +10,6 @@ use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Address\Models\SharedAddress;
-use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
@@ -116,34 +115,58 @@ describe('the order', function () {
         expect($account->fresh()->status)->toBe(AccountStatus::PackageSelectionPending);
     });
 
-    it('keeps the personal details step closed until the package is paid for', function () {
-        $account = testBusinessAccount(AccountStatus::PackageSelectionPending);
+    it('sends an old link to the personal details page on to the next step, which asks nothing twice (D121)', function () {
+        // Not paid yet: the package is next.
+        $unpaid = testBusinessAccount(AccountStatus::PackageSelectionPending);
+        $this->actingAs($unpaid->owner)
+            ->get(route('onboarding.details.edit'))
+            ->assertRedirect(route('packages.index', absolute: false));
 
+        // KYC in: the business is next, never the name or country again.
+        $account = onboardingApplicant();
         $this->actingAs($account->owner)
             ->get(route('onboarding.details.edit'))
-            ->assertRedirect(route('onboarding.status'));
+            ->assertRedirect(route('onboarding.business.edit', absolute: false));
     });
 
-    it('walks the stepper through details, business and submit once KYC is in', function () {
+    it('moves an account that stopped at personal details on to business, with nothing to fill in again (D121)', function () {
+        // Under the old order this account was waiting on its personal details.
+        $account = onboardingApplicant();
+        $account->forceFill(['personal_details_completed_at' => null])->save();
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('progress.current_step', 'business')
+                ->where('progress.action.url', route('onboarding.business.edit', absolute: false)));
+
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.business.edit'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('onboarding/business'));
+    });
+
+    it('walks the stepper from identity straight to business and submit (D121)', function () {
         $account = onboardingApplicant();
 
         $this->actingAs($account->owner)
             ->get(route('onboarding.status'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('progress.current_step', 'details')
-                ->where('progress.action.url', route('onboarding.details.edit', absolute: false)));
+                ->where('progress.current_step', 'business')
+                ->where('progress.action.url', route('onboarding.business.edit', absolute: false))
+                ->where('progress.steps', fn ($steps) => ! collect($steps)->contains('key', 'details')));
     });
 
     it('opens every step with the stepper, and drops it once the account is active', function () {
         $account = onboardingApplicant();
 
-        foreach (['onboarding.status', 'onboarding.details.edit', 'kyc.create', 'kyc.history'] as $page) {
+        foreach (['onboarding.status', 'onboarding.business.edit', 'kyc.create', 'kyc.history'] as $page) {
             $this->actingAs($account->owner)
                 ->get(route($page))
                 ->assertInertia(fn (Assert $inertia) => $inertia
-                    ->has('onboarding.steps', 9)
+                    ->has('onboarding.steps', 8)
                     ->where('onboarding.steps.5.state', 'current')
-                    ->where('onboarding.action.url', route('onboarding.details.edit', absolute: false)));
+                    ->where('onboarding.action.url', route('onboarding.business.edit', absolute: false)));
         }
 
         $account->forceFill(['status' => AccountStatus::Active])->saveQuietly();
@@ -155,38 +178,27 @@ describe('the order', function () {
 });
 
 describe('personal details', function () {
-    it('saves the name and the facts from the ID, and asks nothing KYC asks', function () {
+    it('has no page of its own: the name and country from registration are submitted as they are (D121)', function () {
         $account = onboardingApplicant();
+        $account->owner->forceFill(['name' => 'Ayesha Rahman', 'country' => 'BD'])->save();
+        $account->forceFill(['personal_details_completed_at' => null])->save();
+        onboardingCompleteApplication($account);
+        $account->forceFill(['personal_details_completed_at' => null])->save();
+
+        // Nothing to save on a page that is gone.
+        $this->actingAs($account->owner)->put('/onboarding/details', ['legal_name' => 'X'])->assertStatus(405);
 
         $this->actingAs($account->owner)
-            ->put(route('onboarding.details.update'), ['legal_name' => 'Ayesha Rahman', 'country' => 'BD', 'nationality' => 'BD'])
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('onboarding.business.edit'));
-
-        $owner = $account->owner->fresh();
-
-        expect($owner->name)->toBe('Ayesha Rahman')
-            ->and($owner->nationality)->toBe('BD')
-            ->and($owner->date_of_birth)->toBeNull()
-            ->and(SharedAddress::query()->where('owner_id', $account->id)->where('type', ClientAddressType::Residential->value)->exists())->toBeFalse()
-            ->and($account->fresh()->personal_details_completed_at)->not->toBeNull();
-
-        $audit = json_encode(AuditLog::query()->where('action', 'onboarding.personal_details_saved')->sole()->after, JSON_THROW_ON_ERROR);
-        expect($audit)->not->toContain('Ayesha');
-    });
-
-    it('never changes the mobile from the form: that takes a code', function () {
-        $account = onboardingApplicant();
-        $before = $account->owner->mobile;
+            ->get(route('onboarding.review.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('application.personal.legal_name', 'Ayesha Rahman')
+                ->where('application.personal.complete', true));
 
         $this->actingAs($account->owner)
-            ->put(route('onboarding.details.update'), onboardingDetailsPayload(addressTestLocationChain(), [
-                'mobile_country' => 'AE',
-                'mobile_number' => '050 123 4567',
-            ]))
+            ->post(route('onboarding.review.submit'), ['confirm' => 1])
             ->assertSessionHasNoErrors();
 
-        expect($account->owner->fresh()->mobile)->toBe($before);
+        expect($account->fresh()->hasSubmittedApplication())->toBeTrue();
     });
 
     it('still saves a birth date and address an older app sends', function () {
@@ -351,7 +363,7 @@ describe('a reviewer asking for a correction', function () {
                     'note' => 'ready-shop.shop is registered by someone else',
                 ]]));
 
-        // The business page shows it beside the domain; the details page has nothing asked of it.
+        // The business page shows it beside the domain.
         // What they gave before stays filled in; only the asked field is marked.
         $this->actingAs($account->owner)
             ->get(route('onboarding.business.edit'))
@@ -360,10 +372,6 @@ describe('a reviewer asking for a correction', function () {
                 ->where('business.domain_name', 'ready-shop')
                 ->where('correction.fields.0.key', 'domain')
                 ->where('correction.fields.0.note', 'ready-shop.shop is registered by someone else'));
-        $this->actingAs($account->owner)
-            ->get(route('onboarding.details.edit'))
-            ->assertInertia(fn (Assert $page) => $page->where('correction', null));
-
         // Saving the business answers it; submitting clears the request.
         $this->actingAs($account->owner)
             ->put(route('onboarding.business.update'), [
@@ -393,12 +401,12 @@ describe('a reviewer asking for a correction', function () {
 
         $this->actingAs(testPlatformStaff(PlatformRole::Admin))
             ->post(route('admin.activations.send-back', $account), [
-                'fields' => ['legal_name' => null, 'country' => null],
+                'fields' => ['business_name' => null, 'business_email' => null],
             ])
             ->assertSessionHasNoErrors();
 
-        expect($account->refresh()->correction_sections)->toBe(['personal'])
-            ->and($account->correction_fields)->toEqual(['legal_name' => null, 'country' => null])
+        expect($account->refresh()->correction_sections)->toBe(['business'])
+            ->and($account->correction_fields)->toEqual(['business_name' => null, 'business_email' => null])
             ->and($account->correction_feedback)->toBe(__('reasons.sent_back.application'));
     });
 

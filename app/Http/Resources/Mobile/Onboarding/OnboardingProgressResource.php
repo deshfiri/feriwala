@@ -27,8 +27,7 @@ class OnboardingProgressResource extends JsonResource
         'kyc.create' => 'kyc',
         'packages.index' => 'packages',
         'checkout.show' => 'checkout',
-        // The application, onboarding v2 (D39).
-        'onboarding.details.edit' => 'personal_details',
+        // The application, onboarding v2 (D39). No personal details step (D121).
         'onboarding.business.edit' => 'business_setup',
         'onboarding.review.show' => 'review',
     ];

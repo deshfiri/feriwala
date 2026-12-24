@@ -34,7 +34,6 @@ final readonly class OnboardingFacts
         public bool $kycSubmitted,
         public bool $kycApproved,
         public bool $kycNeedsCorrection,
-        public bool $detailsComplete,
         public bool $businessComplete,
         public bool $applicationSubmitted,
     ) {}
@@ -51,7 +50,6 @@ final readonly class OnboardingFacts
             OnboardingStep::Package => $this->packageChosen,
             OnboardingStep::Payment => $this->paid,
             OnboardingStep::Kyc => $this->kycSubmitted && ! $this->kycNeedsCorrection,
-            OnboardingStep::Details => $this->detailsComplete,
             OnboardingStep::Business => $this->businessComplete,
             OnboardingStep::Review => $this->applicationSubmitted,
             OnboardingStep::Approval => false,
@@ -97,7 +95,7 @@ final readonly class OnboardingFacts
         return match ($step) {
             OnboardingStep::Package => $this->verified && ! $this->paid && ! $this->packageAssignedByBanij,
             OnboardingStep::Payment => $this->verified && $this->hasPendingSubscription && ! $this->paid,
-            OnboardingStep::Kyc, OnboardingStep::Details, OnboardingStep::Business, OnboardingStep::Review => $this->paid,
+            OnboardingStep::Kyc, OnboardingStep::Business, OnboardingStep::Review => $this->paid,
             default => true,
         };
     }
