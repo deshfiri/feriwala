@@ -142,17 +142,17 @@ it('takes what Banij fixed off the partner\'s list, and leaves the rest', functi
     app(RequestApplicationCorrection::class)->handle(
         $this->account,
         $this->staff->id,
-        ['legal_name' => 'Spelling', 'domain' => 'Taken'],
+        ['business_name' => 'Spelling', 'domain' => 'Taken'],
         'Two things wrong',
         'Please fix these.',
     );
 
     $this->actingAs($this->staff)
-        ->put(route('admin.accounts.application.personal', $this->account), [
-            ...applicationEditSignIn($this->account),
-            'legal_name' => 'Hasan Khan',
-            'country' => 'BD',
-            'nationality' => 'BD',
+        ->put(route('admin.accounts.application.business', $this->account), [
+            'name' => 'ShopNex Bangladesh',
+            'use_personal_mobile' => true,
+            'use_personal_email' => true,
+            'has_address' => false,
             'reason' => 'Fixed it for them.',
         ])
         ->assertSessionHasNoErrors();
@@ -165,6 +165,22 @@ it('takes what Banij fixed off the partner\'s list, and leaves the rest', functi
     $this->actingAs($account->owner)
         ->get(route('onboarding.status'))
         ->assertInertia(fn (Assert $page) => $page->has('progress.corrections', 1)->where('progress.corrections.0.key', 'domain'));
+});
+
+it('clears an old request to fix the name or country, which has no partner page any more (D121)', function () {
+    $this->account->forceFill([
+        'correction_sections' => ['personal', 'domain'],
+        'correction_fields' => ['legal_name' => 'Spelling', 'country' => null, 'domain' => 'Taken'],
+    ])->save();
+    $other = testAccountReadyForActivation();
+    $other->forceFill(['correction_sections' => ['personal'], 'correction_fields' => ['nationality' => null]])->save();
+
+    (require database_path('migrations/2027_03_09_100000_clear_personal_details_corrections.php'))->up();
+
+    expect($this->account->refresh()->correction_sections)->toBe(['domain'])
+        ->and($this->account->correction_fields)->toBe(['domain' => 'Taken'])
+        ->and($other->refresh()->correction_sections)->toBeNull()
+        ->and($other->correction_fields)->toBeNull();
 });
 
 it('sets a business mobile and email for the partner with no code, proved by Banij on record', function () {
@@ -284,7 +300,13 @@ it('takes off the partner\'s list only what Banij changed, not the rest of the c
         ->assertSessionHasNoErrors();
 
     expect($this->account->refresh()->correction_fields)->toEqual(['business_email' => 'Bounces', 'domain' => 'Taken'])
-        ->and($this->account->correction_sections)->toBe(['business', 'domain']);
+        ->and($this->account->correction_sections)->toBe(['business', 'domain'])
+        ->and($this->account->business_setup_completed_at)->toBeNull();
+
+    // The partner is still taken to the business page for what is left.
+    $this->actingAs($this->account->owner)
+        ->get(route('onboarding.status'))
+        ->assertInertia(fn (Assert $page) => $page->where('progress.current_step', 'business'));
 
     // Saving the domain as it is changes nothing, so it is still asked.
     $this->actingAs($this->staff)

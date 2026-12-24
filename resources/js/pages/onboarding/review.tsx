@@ -123,12 +123,8 @@ export default function OnboardingReview({
                     />
                 )}
 
-                <SectionCard
-                    title={t('onboarding.review.personal')}
-                    actions={editLink(
-                        OnboardingApplicationController.details.url(),
-                    )}
-                >
+                {/* Given at registration (D121): shown, never asked again. */}
+                <SectionCard title={t('onboarding.review.personal')}>
                     <DetailList>
                         <DetailItem label={t('onboarding.review.name')}>
                             {application.personal.legal_name}
@@ -142,11 +138,6 @@ export default function OnboardingReview({
                         <DetailItem label={t('onboarding.review.country')}>
                             <CountryText
                                 country={application.personal.country}
-                            />
-                        </DetailItem>
-                        <DetailItem label={t('onboarding.review.nationality')}>
-                            <CountryText
-                                country={application.personal.nationality}
                             />
                         </DetailItem>
                         {/* Asked in KYC now (D113): shown only where an

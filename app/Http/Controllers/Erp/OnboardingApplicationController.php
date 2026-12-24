@@ -4,16 +4,15 @@ namespace App\Http\Controllers\Erp;
 
 use App\Domain\Account\Actions\ChangeOwnerMobileByCode;
 use App\Domain\Account\Actions\SaveBusinessSetup;
-use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\SubmitApplication;
 use App\Domain\Account\Actions\VerifyBusinessContact;
 use App\Domain\Account\ApplicationFields;
 use App\Domain\Account\Data\BusinessSetup;
-use App\Domain\Account\Data\PersonalDetails;
 use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Exceptions\ResendTooSoon;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\OnboardingApplication;
+use App\Domain\Account\OnboardingProgress;
 use App\Domain\Account\PreferredDomainExtensions;
 use App\Domain\Account\Queries\PreferredDomainCheck;
 use App\Domain\Location\AddressPlaceInput;
@@ -47,56 +46,17 @@ class OnboardingApplicationController extends Controller
         protected PreferredDomainExtensions $extensions,
     ) {}
 
-    public function details(Request $request): Response|RedirectResponse
-    {
-        [$owner, $account] = $this->context($request);
-
-        if (($redirect = $this->unlessEditable($account)) !== null) {
-            return $redirect;
-        }
-
-        $mobile = $this->mobiles->split($owner->mobile, (string) ($owner->country ?? 'BD'));
-
-        return Inertia::render('onboarding/details', [
-            'details' => [
-                'legal_name' => $owner->name,
-                'email' => $owner->email,
-                'email_verified' => $owner->email_verified_at !== null,
-                'mobile' => $owner->mobile,
-                'mobile_country' => $mobile['country'] ?? ($owner->country ?? 'BD'),
-                'mobile_number' => $mobile['national'] ?? $owner->mobile,
-                'mobile_verified' => $owner->mobile_verified_at !== null,
-                'country' => $owner->country ?? $this->countries->default(),
-                'nationality' => $owner->nationality,
-            ],
-            'countries' => $this->countries->options(),
-            'nationalities' => $this->application->nationalities(),
-            'dialling_codes' => $this->mobiles->options(),
-            'correction' => $this->correction($account, 'personal'),
-        ]);
-    }
-
-    public function updateDetails(Request $request, SavePersonalDetails $save): RedirectResponse
+    /**
+     * There is no personal details step any more (D121): the name and country
+     * were given at registration, the document's country in the identity
+     * step, and nothing is asked twice. An old link, a bookmark or an account
+     * that stopped here goes on to its next step.
+     */
+    public function details(Request $request, OnboardingProgress $progress): RedirectResponse
     {
         [, $account] = $this->context($request);
 
-        $validated = $request->validate([
-            'legal_name' => ['required', 'string', 'min:2', 'max:255'],
-            'country' => ['required', 'string', 'size:2', Rule::in($this->countries->codes())],
-            'nationality' => ['required', 'string', 'size:2', Rule::in(array_keys($this->mobiles->codes()))],
-        ]);
-
-        try {
-            $save->handle($account, new PersonalDetails(
-                legalName: $validated['legal_name'],
-                country: $validated['country'],
-                nationality: $validated['nationality'],
-            ));
-        } catch (OnboardingRefused $refused) {
-            throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
-        }
-
-        return to_route('onboarding.business.edit');
+        return redirect($progress->nextUrl($account));
     }
 
     /**
@@ -181,10 +141,6 @@ class OnboardingApplicationController extends Controller
 
         if (($redirect = $this->unlessEditable($account)) !== null) {
             return $redirect;
-        }
-
-        if ($account->personal_details_completed_at === null) {
-            return to_route('onboarding.details.edit');
         }
 
         $address = $this->application->businessAddress($account);

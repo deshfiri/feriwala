@@ -48,10 +48,6 @@ class SubmitApplication
                 throw OnboardingRefused::because('kyc_first');
             }
 
-            if ($locked->personal_details_completed_at === null) {
-                throw OnboardingRefused::because('personal_first');
-            }
-
             if ($locked->business_setup_completed_at === null || $locked->preferredDomain() === null) {
                 throw OnboardingRefused::because('business_first');
             }
