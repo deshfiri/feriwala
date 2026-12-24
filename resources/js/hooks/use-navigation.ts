@@ -178,10 +178,6 @@ import { index as wholesaleOrders } from '@/routes/wholesale/orders';
 import { index as clientWithdrawals } from '@/routes/withdrawals';
 import type { NavGroup, NavItem } from '@/types';
 
-/**
- * Flatten nested sidebar branches for command-palette search.
- * The sidebar can stay grouped while every real destination remains searchable.
- */
 /** The icon each Vendor Finance page carries in the sidebar. */
 const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
     payables: ReceiptText,
@@ -189,16 +185,23 @@ const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
     withdrawals: ArrowDownToLine,
 };
 
+/**
+ * Flatten nested sidebar branches for command-palette search.
+ * The sidebar can stay grouped while every real destination remains searchable;
+ * each page keeps the entry it sits under, which Search names beside it.
+ */
 function flattenNavItems(items: NavItem[]): NavItem[] {
     return items.flatMap((item) => {
         if (!item.items || item.items.length === 0) {
             return [item];
         }
 
+        const menu = { title: item.title, icon: item.icon };
+
         return item.items.flatMap((child) =>
             child.items && child.items.length > 0
                 ? flattenNavItems([child])
-                : [child],
+                : [{ ...child, menu }],
         );
     });
 }

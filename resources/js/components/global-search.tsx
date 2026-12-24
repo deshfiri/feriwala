@@ -1,19 +1,24 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import {
     ArrowDown,
     ArrowUp,
     CornerDownLeft,
+    CornerDownRight,
     Search,
     SearchX,
+    type LucideIcon,
 } from 'lucide-react';
 import {
     type ReactNode,
+    useCallback,
     useEffect,
     useId,
+    useLayoutEffect,
     useMemo,
     useRef,
     useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -23,85 +28,158 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/hooks/use-translation';
+import { linesOf } from '@/lib/interface-lines';
 import { matchesSearch } from '@/lib/search';
 import { titleCase } from '@/lib/title-case';
-import { cn } from '@/lib/utils';
+import { cn, toUrl } from '@/lib/utils';
 import type { NavGroup, NavItem } from '@/types';
 
-/** The matches in one section of the navigation, each with its place in the whole list. */
-type SearchSection = {
-    label: string;
-    items: { item: NavItem; index: number }[];
+/** One page found: the page, the menu it sits in, and its line of words. */
+type Hit = {
+    item: NavItem;
+    /** The menu it sits in: its parent entry, else its section. */
+    module: { title: string; icon?: LucideIcon | null };
+    description?: string;
 };
 
-/**
- * Whether this machine reports a Mac, which decides ⌘ against Ctrl in the hint.
- *
- * Read once at module scope rather than per render, and guarded for SSR where
- * there is no navigator at all.
- */
 const isAppleDevice =
     typeof navigator !== 'undefined' &&
     /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * Jump to any page this person can reach, from the keyboard (§33.2).
+ * The dashboard is one press away on the logo and at the top of the rail, so
+ * Search leaves it out (owner, 2026-12-24: "do not show dashboard on the
+ * search"), in every panel.
+ */
+const isDashboard = (item: NavItem) =>
+    /\/dashboard\/?$/.test(
+        new URL(toUrl(item.href), 'http://localhost').pathname,
+    );
+
+/** Where the bar's field takes over from the phone's search icon. */
+const FIELD_FROM = '(min-width: 40rem)';
+
+/**
+ * Search pages (redesigned 2026-12-24 to the owner's reference): from `sm`,
+ * the bar's field is the search itself. A press or ⌘K / Ctrl K puts the caret
+ * in it, and the pages it finds open in a panel just beneath it, each row the
+ * page's name with one line saying what it is for and, at its end, the menu
+ * it sits in. On a phone, the search icon opens the same list on a sheet from
+ * the top edge, as before.
  *
- * Deliberately a navigator, not a content search. There is no search index
- * behind the ERP yet, and a box that accepts an order number and silently
- * returns nothing is worse than no box — it teaches people the feature is
- * broken. This searches what it can actually deliver: the destinations the
- * panel hands it (`groups`), which are the same pages its rail links to —
- * Banij's own from `useNavigation`, the vendor's from its own portal.
- *
- * The matches sit under the headings of the sections they belong to, written
- * as the rail writes them, so a page is found where it is kept (polish,
- * 2026-12-15). The arrow keys still walk one list, top to bottom.
+ * The lines are `page_descriptions`, keyed as each page's title is keyed; the
+ * search finds them by the title the menus give, so no menu has to carry
+ * them. Words in a line are searched too.
  */
 export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
+    const page = usePage();
     const id = useId();
+    const fieldRef = useRef<HTMLDivElement>(null);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
-    // Set by the arrow keys, so the row they reach is scrolled into view; a
-    // row the pointer reaches is already in view.
     const movedByKey = useRef(false);
 
+    // The panel beneath the bar's field, and the phone's sheet.
     const [isOpen, setIsOpen] = useState(false);
+    const [sheetOpen, setSheetOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
+    const [place, setPlace] = useState<{
+        top: number;
+        left: number;
+        width: number;
+    } | null>(null);
 
-    const { sections, results } = useMemo(() => {
-        const found: SearchSection[] = [];
-        const flat: NavItem[] = [];
+    // Each page's line, by the title the menus give it in this language.
+    const descriptions = useMemo(() => {
+        const byTitle = new Map<string, string>();
+        const tree = linesOf(
+            page.props as Record<string, unknown>,
+        ).page_descriptions;
+
+        const walk = (node: unknown, path: string) => {
+            if (typeof node === 'string') {
+                const title = t(path);
+
+                if (title !== path) {
+                    byTitle.set(title, node);
+                }
+
+                return;
+            }
+
+            if (node && typeof node === 'object') {
+                Object.entries(node).forEach(([key, child]) =>
+                    walk(child, path === '' ? key : `${path}.${key}`),
+                );
+            }
+        };
+
+        walk(tree, '');
+
+        return byTitle;
+        // The lines change with the language only.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [locale]);
+
+    const results = useMemo(() => {
+        const hits: Hit[] = [];
 
         groups.forEach((group) => {
             const sectionMatches = matchesSearch(query, group.label);
-            const matches = group.items
-                // Children are destinations in their own right; someone
-                // searching "document types" should not have to know it sits
-                // under a parent entry.
-                .flatMap((item) => [item, ...(item.items ?? [])])
-                .filter(
-                    (item) =>
-                        sectionMatches || matchesSearch(query, item.title),
-                );
 
-            // A section with nothing in it shows no heading either.
-            if (matches.length > 0) {
-                found.push({
-                    label: group.label,
-                    items: matches.map((item) => ({
-                        item,
-                        index: flat.push(item) - 1,
+            group.items.forEach((entry) => {
+                const rows: Hit[] = [
+                    {
+                        item: entry,
+                        module: entry.menu ?? { title: group.label },
+                    },
+                    ...(entry.items ?? []).map((child) => ({
+                        item: child,
+                        module: { title: entry.title, icon: entry.icon },
                     })),
+                ];
+
+                rows.forEach((row) => {
+                    if (isDashboard(row.item)) {
+                        return;
+                    }
+
+                    const description = descriptions.get(row.item.title);
+
+                    if (
+                        sectionMatches ||
+                        matchesSearch(query, row.item.title) ||
+                        matchesSearch(query, row.module.title) ||
+                        (description !== undefined &&
+                            matchesSearch(query, description))
+                    ) {
+                        hits.push({ ...row, description });
+                    }
                 });
-            }
+            });
         });
 
-        return { sections: found, results: flat };
-    }, [groups, query]);
+        return hits;
+    }, [groups, query, descriptions]);
 
-    // ⌘K / Ctrl+K from anywhere, the shortcut people already expect.
+    const open = useCallback(() => {
+        if (window.matchMedia(FIELD_FROM).matches) {
+            setIsOpen(true);
+            inputRef.current?.focus();
+        } else {
+            setSheetOpen(true);
+        }
+    }, []);
+
+    const close = useCallback(() => {
+        setIsOpen(false);
+        setSheetOpen(false);
+    }, []);
+
+    // ⌘K / Ctrl K: into the field, or out of it again.
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             if (
@@ -109,14 +187,74 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                 (event.metaKey || event.ctrlKey)
             ) {
                 event.preventDefault();
-                setIsOpen((open) => !open);
+
+                if (isOpen || sheetOpen) {
+                    close();
+                    inputRef.current?.blur();
+                } else {
+                    open();
+                }
             }
         };
 
         document.addEventListener('keydown', onKeyDown);
 
         return () => document.removeEventListener('keydown', onKeyDown);
-    }, []);
+    }, [isOpen, sheetOpen, open, close]);
+
+    // A press anywhere but the field and its panel closes the panel.
+    useEffect(() => {
+        if (!isOpen) {
+            return;
+        }
+
+        const onPointer = (event: PointerEvent) => {
+            const target = event.target as Node;
+
+            if (
+                !fieldRef.current?.contains(target) &&
+                !panelRef.current?.contains(target)
+            ) {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener('pointerdown', onPointer);
+
+        return () => document.removeEventListener('pointerdown', onPointer);
+    }, [isOpen]);
+
+    // The panel hangs beneath the field: as wide as it, and never narrower
+    // than its rows need, nor past the screen's edges.
+    useLayoutEffect(() => {
+        if (!isOpen) {
+            return;
+        }
+
+        const measure = () => {
+            const box = fieldRef.current?.getBoundingClientRect();
+
+            if (!box) {
+                return;
+            }
+
+            const width = Math.min(
+                Math.max(box.width, 448),
+                window.innerWidth - 16,
+            );
+            const left = Math.min(
+                Math.max(box.left + box.width / 2 - width / 2, 8),
+                window.innerWidth - width - 8,
+            );
+
+            setPlace({ top: box.bottom + 8, left, width });
+        };
+
+        measure();
+        window.addEventListener('resize', measure);
+
+        return () => window.removeEventListener('resize', measure);
+    }, [isOpen]);
 
     // A stale highlight after the list shrinks would send Enter somewhere the
     // user cannot see; the new list starts at its top.
@@ -128,6 +266,8 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         }
     }, [query]);
 
+    // Only a move by the keyboard brings the row into view, so a row the
+    // pointer rests on never scrolls out from under it.
     useEffect(() => {
         if (!movedByKey.current) {
             return;
@@ -140,12 +280,21 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     }, [highlighted]);
 
     const visit = (item: NavItem) => {
-        setIsOpen(false);
+        close();
         setQuery('');
+        inputRef.current?.blur();
         router.visit(item.href);
     };
 
-    const onListKeyDown = (event: React.KeyboardEvent) => {
+    const onKeyDown = (event: React.KeyboardEvent) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+            inputRef.current?.blur();
+
+            return;
+        }
+
         if (results.length === 0) {
             return;
         }
@@ -153,6 +302,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         if (event.key === 'ArrowDown') {
             event.preventDefault();
             movedByKey.current = true;
+            setIsOpen(true);
             setHighlighted((index) => (index + 1) % results.length);
         }
 
@@ -166,66 +316,148 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 
         if (event.key === 'Enter') {
             event.preventDefault();
-            visit(results[highlighted]);
+            visit(results[highlighted].item);
         }
     };
 
     const optionId = (index: number) => `${id}-option-${index}`;
+    const listId = `${id}-list`;
+
+    const list = (
+        <SearchResults
+            listRef={listRef}
+            listId={listId}
+            label={t('nav.search.title')}
+            results={results}
+            highlighted={highlighted}
+            optionId={optionId}
+            empty={t('nav.search.no_results', { query })}
+            onPick={(hit) => visit(hit.item)}
+            onReach={setHighlighted}
+        />
+    );
+
+    const keys = (
+        // Arrow keys, Enter and Esc are for a keyboard; a phone has none.
+        <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex">
+            <span className="flex items-center gap-1.5">
+                <Key>
+                    <ArrowUp className="size-3" />
+                </Key>
+                <Key>
+                    <ArrowDown className="size-3" />
+                </Key>
+                {t('nav.search.keys.move')}
+            </span>
+            <span className="flex items-center gap-1.5">
+                <Key>
+                    <CornerDownLeft className="size-3" />
+                </Key>
+                {t('nav.search.keys.open')}
+            </span>
+            <span className="flex items-center gap-1.5">
+                <Key>Esc</Key>
+                {t('nav.search.keys.close')}
+            </span>
+        </div>
+    );
 
     return (
         <>
-            {/*
-             * On a phone, one of the app bar's round icon controls. From `sm`,
-             * a field, so it reads as search at a glance: white, a fine border
-             * and a faint shadow, as it was before the top bar's redesign
-             * (brought back 2026-12-15: "add a border like previous"). On a
-             * tablet it is as tall as the bar's other controls and wide enough
-             * for its whole placeholder; from `lg`, 40px, a little taller and
-             * longer than the bar's other controls, inside the bar's same 56px
-             * (2026-12-24). The shortcut's key shows from `lg`, where there is
-             * a keyboard.
-             */}
+            {/* On a phone, one of the app bar's round icon controls. */}
             <button
                 type="button"
-                onClick={() => setIsOpen(true)}
+                onClick={() => setSheetOpen(true)}
                 aria-label={t('nav.search.open')}
-                className={cn(
-                    'text-foreground/80 hover:bg-muted hover:text-foreground max-sm:active:bg-muted flex size-10 items-center justify-center gap-2 rounded-full transition-[color,background-color,border-color,box-shadow]',
-                    // A soft fill on the brand's bar, outlined on hover (2026-12-24).
-                    'sm:text-muted-foreground sm:bg-muted sm:hover:border-input sm:hover:bg-muted sm:w-56 sm:justify-start sm:rounded-lg sm:border sm:border-transparent sm:px-3',
-                    'focus-visible:ring-ring/50 focus-visible:ring-2 focus-visible:outline-hidden',
-                    // Longer as the screen allows, never into the wallet pill:
-                    // at 1280px the Partner's bar has room for 20rem only.
-                    'md:w-72 lg:h-10 lg:pr-2 xl:w-80 min-[90rem]:w-[25rem] 2xl:w-[28rem]',
-                )}
+                className="text-foreground/80 hover:bg-muted hover:text-foreground active:bg-muted focus-visible:ring-ring/50 flex size-10 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:hidden"
+            >
+                <Search aria-hidden="true" className="size-5 shrink-0" />
+            </button>
+
+            {/*
+             * From `sm`, the field itself: a soft fill on the brand's bar,
+             * outlined on hover and while it is in use. As tall as the bar's
+             * other controls on a tablet; from `lg`, 40px, a little taller and
+             * longer than they are, inside the bar's same 56px. Longer as the
+             * screen allows, never into the wallet pill: at 1280px the
+             * Partner's bar has room for 20rem only.
+             */}
+            <div
+                ref={fieldRef}
+                className="relative hidden sm:block sm:w-56 md:w-72 xl:w-80 min-[90rem]:w-[25rem] 2xl:w-[28rem]"
             >
                 <Search
                     aria-hidden="true"
-                    className="size-5 shrink-0 sm:size-4"
+                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
                 />
-                <span className="hidden flex-1 truncate text-left text-sm sm:inline">
-                    {t('nav.search.placeholder')}
-                </span>
+                <input
+                    ref={inputRef}
+                    type="text"
+                    role="combobox"
+                    aria-label={t('nav.search.title')}
+                    aria-expanded={isOpen}
+                    aria-autocomplete="list"
+                    aria-controls={listId}
+                    aria-activedescendant={
+                        isOpen && results.length > 0
+                            ? optionId(highlighted)
+                            : undefined
+                    }
+                    value={query}
+                    onChange={(event) => {
+                        setQuery(event.target.value);
+                        setIsOpen(true);
+                    }}
+                    onFocus={() => setIsOpen(true)}
+                    onKeyDown={onKeyDown}
+                    placeholder={t('nav.search.placeholder')}
+                    className={cn(
+                        'bg-muted text-foreground placeholder:text-muted-foreground hover:border-input focus:border-input h-10 w-full rounded-lg border border-transparent pr-3 pl-9 text-sm transition-[border-color,background-color] outline-none lg:pr-16',
+                        isOpen && 'border-input',
+                    )}
+                />
                 <kbd
                     aria-hidden="true"
-                    className="bg-muted text-muted-foreground text-2xs hidden h-5 shrink-0 items-center rounded-md border px-1.5 font-sans leading-none font-medium lg:inline-flex"
+                    className="bg-muted text-muted-foreground text-2xs pointer-events-none absolute top-1/2 right-2 hidden h-5 -translate-y-1/2 items-center rounded-md border px-1.5 font-sans leading-none font-medium lg:inline-flex"
                 >
                     {isAppleDevice ? '⌘K' : 'Ctrl K'}
                 </kbd>
-            </button>
+            </div>
 
-            <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            {/*
+             * The panel, outside the bar so it keeps the page's own colours,
+             * opening at the pace of the bar's menus.
+             */}
+            {isOpen &&
+                place &&
+                createPortal(
+                    <div
+                        ref={panelRef}
+                        data-slot="search-results"
+                        className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 fixed z-50 overflow-hidden rounded-xl border shadow-xl"
+                        style={{
+                            top: place.top,
+                            left: place.left,
+                            width: place.width,
+                        }}
+                    >
+                        {list}
+                        {keys}
+                    </div>,
+                    document.body,
+                )}
+
+            <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
                 {/*
                  * On a phone, a sheet from the top edge across the whole
                  * screen (`data-sheet="top"`, shaped in app.css): the field
                  * stays above the keyboard, the results run down under it,
-                 * and Cancel closes it as in any phone app. From `sm`, the
-                 * box near the top of the screen.
+                 * and Cancel closes it as in any phone app.
                  */}
                 <DialogContent
                     data-sheet="top"
                     className="top-[15%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden"
-                    onKeyDown={onListKeyDown}
+                    onKeyDown={onKeyDown}
                 >
                     <DialogTitle className="sr-only">
                         {t('nav.search.title')}
@@ -234,24 +466,19 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         {t('nav.search.description')}
                     </DialogDescription>
 
-                    <div className="border-border flex items-center gap-3 border-b px-4 max-sm:pr-2">
+                    <div className="border-border flex items-center gap-3 border-b px-4 pr-2">
                         <Search
                             aria-hidden="true"
                             className="text-muted-foreground size-4 shrink-0"
                         />
-                        {/*
-                         * 16px on a phone, so focusing it does not zoom the
-                         * page. The field keeps the focus while the arrow
-                         * keys move through the list, so it names the row
-                         * they reach.
-                         */}
+                        {/* 16px, so focusing it does not zoom the page. */}
                         <input
                             autoFocus
                             type="text"
                             role="combobox"
                             aria-expanded="true"
                             aria-autocomplete="list"
-                            aria-controls={`${id}-list`}
+                            aria-controls={listId}
                             aria-activedescendant={
                                 results.length > 0
                                     ? optionId(highlighted)
@@ -261,14 +488,14 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                             onChange={(event) => setQuery(event.target.value)}
                             placeholder={t('nav.search.placeholder')}
                             aria-label={t('nav.search.title')}
-                            className="placeholder:text-muted-foreground h-13 min-w-0 flex-1 bg-transparent text-base outline-hidden sm:text-sm"
+                            className="placeholder:text-muted-foreground h-13 min-w-0 flex-1 bg-transparent text-base outline-hidden"
                         />
                         <DialogClose asChild>
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="text-brand hover:text-brand shrink-0 sm:hidden"
+                                className="text-brand hover:text-brand shrink-0"
                                 // Enter here cancels; it must not reach the list's "open the highlighted page".
                                 onKeyDown={(event) => {
                                     if (event.key === 'Enter') {
@@ -281,118 +508,158 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         </DialogClose>
                     </div>
 
-                    {/*
-                     * As tall as the room allows: on a phone, the sheet's
-                     * height less its field; from `sm`, up to 26rem.
-                     */}
-                    <div
-                        ref={listRef}
-                        className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain px-2 pb-2 sm:max-h-[min(26rem,60dvh)]"
-                    >
-                        {results.length === 0 ? (
-                            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-                                <span
-                                    aria-hidden="true"
-                                    className="bg-surface-subtle text-muted-foreground flex size-10 items-center justify-center rounded-xl border"
-                                >
-                                    <SearchX className="size-4" />
-                                </span>
-                                <p className="text-muted-foreground text-sm text-balance">
-                                    {t('nav.search.no_results', { query })}
-                                </p>
-                            </div>
-                        ) : (
-                            <div
-                                id={`${id}-list`}
-                                role="listbox"
-                                aria-label={t('nav.search.title')}
-                            >
-                                {sections.map((section, sectionIndex) => {
-                                    const headingId = `${id}-section-${sectionIndex}`;
-
-                                    return (
-                                        <div
-                                            key={`${sectionIndex}-${section.label}`}
-                                            role="group"
-                                            aria-labelledby={headingId}
-                                            className="space-y-0.5"
-                                        >
-                                            {/*
-                                             * The section's name, as the
-                                             * rail heads it. It names the
-                                             * group for a screen reader, so
-                                             * it is not read again as a row.
-                                             */}
-                                            <div
-                                                id={headingId}
-                                                aria-hidden="true"
-                                                className="text-muted-foreground truncate px-2.5 pt-3 pb-1 text-xs font-semibold"
-                                            >
-                                                {titleCase(section.label)}
-                                            </div>
-
-                                            {section.items.map(
-                                                ({ item, index }) => (
-                                                    <SearchOption
-                                                        key={`${index}-${item.title}`}
-                                                        id={optionId(index)}
-                                                        index={index}
-                                                        item={item}
-                                                        highlighted={
-                                                            index ===
-                                                            highlighted
-                                                        }
-                                                        onPick={() =>
-                                                            visit(item)
-                                                        }
-                                                        onReach={() =>
-                                                            setHighlighted(
-                                                                index,
-                                                            )
-                                                        }
-                                                    />
-                                                ),
-                                            )}
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-
-                    {/*
-                     * Arrow keys, Enter and Esc are for a keyboard; a phone
-                     * has none. Each key as a key, its word beside it
-                     * (2026-12-24).
-                     */}
-                    <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex">
-                        <span className="flex items-center gap-1.5">
-                            <Key>
-                                <ArrowUp className="size-3" />
-                            </Key>
-                            <Key>
-                                <ArrowDown className="size-3" />
-                            </Key>
-                            {t('nav.search.keys.move')}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                            <Key>
-                                <CornerDownLeft className="size-3" />
-                            </Key>
-                            {t('nav.search.keys.open')}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                            <Key>Esc</Key>
-                            {t('nav.search.keys.close')}
-                        </span>
-                    </div>
+                    {list}
                 </DialogContent>
             </Dialog>
         </>
     );
 }
 
-/** A key on the keyboard, as the search window's foot names it. */
+/**
+ * The pages found, one row each, as the owner's reference draws them: the
+ * mark of a page reached from a menu, its name, its line beneath, and the
+ * menu it sits in at the end. The row the arrow keys or the pointer are on is
+ * filled as the rail fills the page you are on, at once, as the rail's is.
+ */
+function SearchResults({
+    listRef,
+    listId,
+    label,
+    results,
+    highlighted,
+    optionId,
+    empty,
+    onPick,
+    onReach,
+}: {
+    listRef: React.RefObject<HTMLDivElement | null>;
+    listId: string;
+    label: string;
+    results: Hit[];
+    highlighted: number;
+    optionId: (index: number) => string;
+    empty: string;
+    onPick: (hit: Hit) => void;
+    onReach: (index: number) => void;
+}) {
+    return (
+        <div
+            ref={listRef}
+            className="max-h-[calc(85dvh-3.25rem-var(--safe-top))] scrollbar-thin overflow-y-auto overscroll-contain p-1.5 sm:max-h-[min(28rem,60dvh)]"
+        >
+            {results.length === 0 ? (
+                <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+                    <span
+                        aria-hidden="true"
+                        className="bg-surface-subtle text-muted-foreground flex size-10 items-center justify-center rounded-xl border"
+                    >
+                        <SearchX className="size-4" />
+                    </span>
+                    <p className="text-muted-foreground text-sm text-balance">
+                        {empty}
+                    </p>
+                </div>
+            ) : (
+                <div id={listId} role="listbox" aria-label={label}>
+                    {results.map((hit, index) => (
+                        <SearchRow
+                            key={`${index}-${hit.item.title}`}
+                            id={optionId(index)}
+                            index={index}
+                            hit={hit}
+                            highlighted={index === highlighted}
+                            onPick={() => onPick(hit)}
+                            onReach={() => onReach(index)}
+                        />
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function SearchRow({
+    id,
+    index,
+    hit,
+    highlighted,
+    onPick,
+    onReach,
+}: {
+    id: string;
+    index: number;
+    hit: Hit;
+    highlighted: boolean;
+    onPick: () => void;
+    onReach: () => void;
+}) {
+    const ModuleIcon = hit.module.icon;
+
+    return (
+        <button
+            id={id}
+            type="button"
+            role="option"
+            aria-selected={highlighted}
+            // Named by the page alone; its line and its menu are read after.
+            aria-label={titleCase(hit.item.title)}
+            aria-describedby={hit.description ? `${id}-about` : undefined}
+            data-index={index}
+            // The field keeps the focus; a press on a row must not take it.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={onPick}
+            onMouseEnter={onReach}
+            className={cn(
+                'text-foreground flex w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 py-2.5 text-left outline-hidden',
+                highlighted && 'bg-nav-active text-nav-active-foreground',
+            )}
+        >
+            <CornerDownRight
+                aria-hidden="true"
+                className={cn(
+                    'size-4 shrink-0',
+                    highlighted
+                        ? 'text-nav-active-foreground/80'
+                        : 'text-muted-foreground',
+                )}
+            />
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                    {titleCase(hit.item.title)}
+                </span>
+                {hit.description && (
+                    <span
+                        id={`${id}-about`}
+                        className={cn(
+                            'block truncate text-[0.8125rem]',
+                            highlighted
+                                ? 'text-nav-active-foreground/85'
+                                : 'text-muted-foreground',
+                        )}
+                    >
+                        {hit.description}
+                    </span>
+                )}
+            </span>
+            <span
+                data-menu=""
+                className={cn(
+                    'inline-flex h-7 max-w-48 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium',
+                    highlighted
+                        ? 'border-transparent bg-white text-(--nav-base)'
+                        : 'bg-muted/60 text-foreground',
+                )}
+            >
+                {ModuleIcon && (
+                    <ModuleIcon aria-hidden="true" className="size-3.5" />
+                )}
+                <span className="truncate">{titleCase(hit.module.title)}</span>
+            </span>
+        </button>
+    );
+}
+
+/** A key on the keyboard, as the panel's foot names it. */
 function Key({ children }: { children: ReactNode }) {
     return (
         <kbd
@@ -401,72 +668,5 @@ function Key({ children }: { children: ReactNode }) {
         >
             {children}
         </kbd>
-    );
-}
-
-/**
- * One page in the results, as the rail writes it: its icon on a small tile,
- * its name in title case. The row the arrow keys or the pointer are on is
- * filled as the rail fills the page you are on (2026-12-24: "make the color
- * field like our sidebar"), at once, as the rail's is, with Enter's mark at
- * its end.
- */
-function SearchOption({
-    id,
-    index,
-    item,
-    highlighted,
-    onPick,
-    onReach,
-}: {
-    id: string;
-    index: number;
-    item: NavItem;
-    highlighted: boolean;
-    onPick: () => void;
-    onReach: () => void;
-}) {
-    return (
-        <button
-            id={id}
-            type="button"
-            role="option"
-            aria-selected={highlighted}
-            data-index={index}
-            onClick={onPick}
-            onMouseEnter={onReach}
-            onFocus={onReach}
-            className={cn(
-                // A row the arrow keys reach keeps a little room around it;
-                // the first row of a section brings its heading into view.
-                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden first-of-type:scroll-mt-8 max-sm:h-11',
-                'focus-visible:ring-ring/50 focus-visible:ring-2',
-                highlighted &&
-                    'bg-nav-active text-nav-active-foreground font-semibold',
-            )}
-        >
-            {item.icon && (
-                <span
-                    aria-hidden="true"
-                    className={cn(
-                        'flex size-7 shrink-0 items-center justify-center rounded-md border',
-                        highlighted
-                            ? 'text-nav-active-foreground border-transparent bg-white/20'
-                            : 'bg-card text-muted-foreground',
-                    )}
-                >
-                    <item.icon className="size-3.5" />
-                </span>
-            )}
-            <span className="min-w-0 flex-1 truncate font-medium">
-                {titleCase(item.title)}
-            </span>
-            {highlighted && (
-                <CornerDownLeft
-                    aria-hidden="true"
-                    className="text-nav-active-foreground size-3.5 shrink-0"
-                />
-            )}
-        </button>
     );
 }

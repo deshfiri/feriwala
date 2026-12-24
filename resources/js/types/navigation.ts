@@ -37,6 +37,12 @@ export type NavItem = {
 
     /** Pinned to the foot of the sidebar instead of sitting in its list. */
     footer?: boolean;
+
+    /**
+     * The menu entry this page sits under, kept when Search flattens the
+     * menus, so Search can name it beside the page (2026-12-24).
+     */
+    menu?: { title: string; icon?: LucideIcon | null };
 };
 
 /**
