@@ -18,3 +18,13 @@ it('seeds five approved Suppliers and five active Partners, once however often i
         ->and(Supplier::query()->where('email', 'supplier3@banij.test')->exists())->toBeTrue()
         ->and(BusinessAccount::query()->whereHas('owner', fn ($q) => $q->where('email', 'partner3@banij.test'))->exists())->toBeTrue();
 });
+
+it('refuses to run in production', function () {
+    // Its ten logins all use the password "password".
+    app()->detectEnvironment(fn () => 'production');
+
+    expect(fn () => (new FakeDataSeeder)->run())
+        ->toThrow(RuntimeException::class, 'must never run in production');
+
+    expect(Supplier::query()->where('email', 'supplier1@banij.test')->exists())->toBeFalse();
+});

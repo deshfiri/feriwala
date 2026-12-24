@@ -9,6 +9,7 @@ use App\Domain\Wallet\Actions\OpenWallet;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 /**
  * Five approved Suppliers and five active Partners with generated names and
@@ -29,6 +30,12 @@ class FakeDataSeeder extends Seeder
 
     public function run(): void
     {
+        if (app()->isProduction()) {
+            throw new RuntimeException(
+                'FakeDataSeeder creates logins with a known password and must never run in production.'
+            );
+        }
+
         for ($n = 1; $n <= self::COUNT; $n++) {
             $this->supplier($n);
             $this->partner($n);
