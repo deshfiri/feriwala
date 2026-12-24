@@ -241,7 +241,11 @@ describe('an account sees only its own', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('finance/receipts')
-                ->has('receipts.data', 1),
+                ->has('receipts.data', 1)
+                // The list shows each receipt's purpose, date and amount, so the row carries them.
+                ->has('receipts.data.0', fn (Assert $row) => $row
+                    ->hasAll(['id', 'number', 'purpose', 'amount', 'paid_at', 'is_sandbox', 'refunded_total'])
+                ),
             );
     });
 
