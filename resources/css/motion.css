@@ -217,6 +217,18 @@
 }
 
 /*
+ * A tab: when another is chosen, its marker (an underline or a raised
+ * ground) and its words fade across at the same pace (owner, 2026-12-25:
+ * "make the tabs switching smooth like this"). The panel that comes into
+ * view rises as a page does (`arrive()`).
+ */
+[role='tab'] {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
+/*
  * Panels that slide in from an edge: side panels here, and in app.css the
  * phone's menu and its bottom sheets. The same gentle curve as everything
  * else (owner, 2026-12-25: "make the side panels smooth like this"), a touch

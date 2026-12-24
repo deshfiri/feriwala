@@ -1,11 +1,27 @@
 import { router } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { arrive } from '@/hooks/use-page-arrival';
 import type { SortDirection, TableSort } from '@/types';
 
 type QueryValue = string | number | undefined;
 
 /** What "clear all" leaves in the address: the tab and the open order. */
 const KEPT_ON_CLEAR = ['tab', 'view'];
+
+/** The filters a list shows as tabs: changing one is a tab switch. */
+const TAB_KEYS = ['tab', 'section'];
+
+/**
+ * A list's rows rise into place after a tab switch, as a page's do (owner,
+ * 2026-12-25: "make the tabs switching smooth like this"): the table on a
+ * computer, the cards on a phone.
+ */
+const raiseRows = () =>
+    arrive(
+        document.querySelectorAll(
+            '[data-slot="data-table-scroll"], [data-rows="cards"]',
+        ),
+    );
 
 /**
  * Keeps search, sort, filters, and page in the URL, and asks the server for the
@@ -75,11 +91,16 @@ export function useTableQuery({
                 }
             });
 
+            const switchesTab = TAB_KEYS.some((key) => key in next);
+
             router.get(window.location.pathname, Object.fromEntries(merged), {
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
                 only: onlyKey ? onlyKey.split(',') : undefined,
+                onSuccess: switchesTab
+                    ? () => requestAnimationFrame(raiseRows)
+                    : undefined,
             });
         },
         [onlyKey],

@@ -21,6 +21,34 @@ const ARRIVAL_FRAMES: Keyframe[] = [
     { opacity: 1, transform: 'none' },
 ];
 
+/** The longest a rise waits for the screen to be steady. */
+const STEADY_CAP_MS = 300;
+
+/**
+ * Calls `go` once the screen is steady: two frames in a row on time, after
+ * whatever drawing a new page or panel needed. A rise started while a frame
+ * still took a tenth of a second skipped most of its way at once (found
+ * 2026-12-25, opening a product's Pricing tab). Never longer than
+ * {@link STEADY_CAP_MS}. Returns a way to stop waiting.
+ */
+function whenSteady(go: () => void): () => void {
+    const began = performance.now();
+    let last = began;
+    let steady = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+        steady = now - last < 25 ? steady + 1 : 0;
+        last = now;
+
+        if (steady >= 2 || now - began > STEADY_CAP_MS) {
+            go();
+        } else {
+            frame = requestAnimationFrame(tick);
+        }
+    });
+
+    return () => cancelAnimationFrame(frame);
+}
+
 /** On the server nothing arrives: the page is simply there. */
 const useBeforePaint =
     typeof window === 'undefined' ? () => {} : useLayoutEffect;
@@ -44,8 +72,8 @@ export function arrive(parts: Iterable<Element | null>): void {
         if (typeof part?.animate === 'function') {
             const animation = part.animate(ARRIVAL_FRAMES, ARRIVAL);
 
-            // Held at its faint first frame until the page has been drawn
-            // once: drawing a new page takes a tenth of a second, and a rise
+            // Held at its faint first frame until the screen is steady:
+            // drawing a new page takes a tenth of a second, and a rise
             // already running spent that unseen and showed up nearly done.
             if (animation && typeof animation.pause === 'function') {
                 animation.pause();
@@ -55,11 +83,7 @@ export function arrive(parts: Iterable<Element | null>): void {
     }
 
     if (held.length > 0) {
-        requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-                held.forEach((animation) => animation.play()),
-            ),
-        );
+        whenSteady(() => held.forEach((animation) => animation.play()));
     }
 }
 
@@ -151,7 +175,7 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
 
     const began = performance.now();
     const held = new Map<Element, Animation>();
-    let frame = 0;
+    let stopWaiting = () => {};
 
     const hold = () => {
         for (const part of partsThatArrive(content)) {
@@ -184,10 +208,8 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
     };
 
     const riseSoon = () => {
-        cancelAnimationFrame(frame);
-        frame = requestAnimationFrame(() => {
-            frame = requestAnimationFrame(rise);
-        });
+        stopWaiting();
+        stopWaiting = whenSteady(rise);
     };
 
     const watcher = new MutationObserver(() => {
@@ -203,7 +225,7 @@ function arrivePage(content: HTMLElement): (() => void) | undefined {
     riseSoon();
 
     return () => {
-        cancelAnimationFrame(frame);
+        stopWaiting();
         rise();
     };
 }
