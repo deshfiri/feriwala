@@ -3,7 +3,10 @@
 namespace App\Domain\Billing;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Data\CouponAccess;
 use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Enums\CouponModule;
+use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Package\Entitlements;
@@ -34,6 +37,8 @@ class CouponValidator
     public function __construct(
         protected FeeRuleResolver $fees,
         protected Entitlements $entitlements,
+        protected CouponEligibility $eligibility,
+        protected CouponBudget $budgets,
     ) {}
 
     /**
@@ -70,8 +75,8 @@ class CouponValidator
             );
         }
 
-        // A wholesale code comes off goods, never off what an account paid to join.
-        if ($coupon->applies_to === CouponScope::WholesaleOrder) {
+        // A wholesale code comes off goods, never off what an account paid to join (D124).
+        if ($coupon->module !== CouponModule::Package || $coupon->applies_to === CouponScope::WholesaleOrder) {
             return CouponOutcome::refused('billing.coupons.refused.wholesale_only', $coupon);
         }
 
@@ -91,8 +96,7 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.nothing_to_discount', $coupon);
         }
 
-        return $this->limitRefusal($coupon, $account, $registrationFee->plus($packageFee))
-            ?? CouponOutcome::accepted($coupon, $coupon->discountOn($base));
+        return $this->settle($coupon, $account, $registrationFee->plus($packageFee), $base, $at);
     }
 
     /**
@@ -136,7 +140,7 @@ class CouponValidator
             );
         }
 
-        if ($coupon->applies_to !== CouponScope::WholesaleOrder) {
+        if ($coupon->module !== CouponModule::Wholesale || $coupon->applies_to !== CouponScope::WholesaleOrder) {
             return CouponOutcome::refused('billing.coupons.refused.not_for_wholesale', $coupon);
         }
 
@@ -153,15 +157,67 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.nothing_to_discount', $coupon);
         }
 
-        return $this->limitRefusal($coupon, $account, $subtotal)
-            ?? CouponOutcome::accepted($coupon, $coupon->discountOn($subtotal));
+        return $this->settle($coupon, $account, $subtotal, $subtotal, $at);
+    }
+
+    /**
+     * The checks every module shares, after the module's own (D124): the
+     * partner rules, the minimum spend and usage limits, and then the budgets,
+     * which lower the discount or refuse the code as the coupon says.
+     */
+    protected function settle(
+        Coupon $coupon,
+        BusinessAccount $account,
+        Money $spend,
+        Money $base,
+        CarbonImmutable $at,
+    ): CouponOutcome {
+        $access = $this->eligibility->check($coupon, $account->id, $at);
+
+        if (! $access->isAllowed()) {
+            return CouponOutcome::refused((string) $access->refusal, $coupon);
+        }
+
+        $limited = $this->limitRefusal($coupon, $account, $spend, $access);
+
+        if ($limited !== null) {
+            return $limited;
+        }
+
+        $requested = $coupon->discountOn($base);
+        $discount = $this->withinBudget($coupon, $account, $requested, $at);
+
+        if ($discount === null) {
+            return CouponOutcome::refused('billing.coupons.refused.budget', $coupon);
+        }
+
+        return CouponOutcome::accepted($coupon, $discount, $requested, $access->method, $access->assignment);
+    }
+
+    /**
+     * The discount the budgets allow: as asked, lowered to what is left, or
+     * null when the coupon refuses rather than lowers, or nothing is left.
+     */
+    public function withinBudget(Coupon $coupon, BusinessAccount $account, Money $requested, ?CarbonImmutable $at = null): ?Money
+    {
+        $room = $this->budgets->room($coupon, $account->id, $at);
+
+        if ($room === null || $requested->lessThanOrEqualTo($room)) {
+            return $requested;
+        }
+
+        if ($coupon->over_limit === CouponOverLimit::Refuse || ! $room->isPositive()) {
+            return null;
+        }
+
+        return $room;
     }
 
     /**
      * The minimum spend and the usage limits, shared by every purchase a coupon
      * can come off. Null when none of them stands in the way.
      */
-    protected function limitRefusal(Coupon $coupon, BusinessAccount $account, Money $spend): ?CouponOutcome
+    protected function limitRefusal(Coupon $coupon, BusinessAccount $account, Money $spend, ?CouponAccess $access = null): ?CouponOutcome
     {
         $minimum = $coupon->minimum_spend;
 
@@ -175,7 +231,11 @@ class CouponValidator
             return CouponOutcome::refused('billing.coupons.refused.exhausted', $coupon);
         }
 
-        if ($coupon->per_account_limit !== null
+        // A partner given the coupon with a number of uses of their own has
+        // that number instead of the coupon's own per-partner limit.
+        $ownUses = $access?->assignment?->uses_allowed !== null;
+
+        if (! $ownUses && $coupon->per_account_limit !== null
             && $coupon->usesBy($account->id) >= $coupon->per_account_limit) {
             return CouponOutcome::refused('billing.coupons.refused.already_used', $coupon);
         }

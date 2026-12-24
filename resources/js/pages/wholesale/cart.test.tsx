@@ -9,8 +9,15 @@ vi.mock('@inertiajs/react', async () => {
 
     return {
         Head: () => null,
-        Link: ({ children }: { children?: unknown }) =>
-            createElement('a', { href: '#' }, children as never),
+        // Keeps what a Button drawn as this link gives it (data-slot, data-tall).
+        Link: ({
+            children,
+            href: _href,
+            ...rest
+        }: {
+            children?: unknown;
+            href?: unknown;
+        }) => createElement('a', { ...rest, href: '#' }, children as never),
         Form: ({
             action,
             children,
@@ -87,6 +94,42 @@ const cart: CartSummary = {
     has_price_changes: false,
     ready_for_checkout: true,
 };
+
+describe('the wholesale cart summary', () => {
+    it('counts the products beside their label', () => {
+        render(
+            <ConfirmProvider>
+                <WholesaleCart facility_allowed cart={cart} />
+            </ConfirmProvider>,
+        );
+
+        const label = screen.getByText('wholesale.cart.lines');
+        expect(label.tagName).toBe('DT');
+        expect(label.nextElementSibling?.textContent).toBe('1');
+    });
+
+    it.each([
+        ['ready', true],
+        ['not ready', false],
+    ])(
+        'stands the checkout button as tall as Buy now when %s',
+        (_state, ready) => {
+            render(
+                <ConfirmProvider>
+                    <WholesaleCart
+                        facility_allowed
+                        cart={{ ...cart, ready_for_checkout: ready }}
+                    />
+                </ConfirmProvider>,
+            );
+
+            const button = screen
+                .getByText('wholesale.cart.checkout')
+                .closest('[data-slot="button"]');
+            expect(button?.hasAttribute('data-tall')).toBe(true);
+        },
+    );
+});
 
 describe('removing a product from the wholesale cart', () => {
     it('asks with a short "Remove", not the product name', async () => {

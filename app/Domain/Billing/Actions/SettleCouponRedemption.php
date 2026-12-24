@@ -2,8 +2,10 @@
 
 namespace App\Domain\Billing\Actions;
 
+use App\Domain\Billing\CouponHistory;
 use App\Domain\Billing\Enums\RedemptionStatus;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponEvent;
 use App\Domain\Billing\Models\CouponRedemption;
 use App\Domain\Billing\Models\Payment;
 use Illuminate\Database\DatabaseManager;
@@ -28,6 +30,7 @@ class SettleCouponRedemption
 {
     public function __construct(
         protected DatabaseManager $database,
+        protected CouponHistory $history,
     ) {}
 
     /**
@@ -44,6 +47,44 @@ class SettleCouponRedemption
     public function release(Payment $payment): ?CouponRedemption
     {
         return $this->move($payment, RedemptionStatus::Released);
+    }
+
+    /**
+     * The purchase was refunded in full. When the coupon says so, its use and
+     * its share of the budgets go back (D124); the row stays, marked given back.
+     * A partial refund leaves the use where it is: the partner still bought.
+     */
+    public function giveBack(Payment $payment): ?CouponRedemption
+    {
+        return $this->database->transaction(function () use ($payment) {
+            $redemption = CouponRedemption::query()
+                ->lockForUpdate()
+                ->where('payment_id', $payment->id)
+                ->first();
+
+            if ($redemption === null || $redemption->status !== RedemptionStatus::Redeemed) {
+                return $redemption;
+            }
+
+            $coupon = Coupon::query()->lockForUpdate()->find($redemption->coupon_id);
+
+            if ($coupon === null || ! $coupon->give_back_on_refund) {
+                return $redemption;
+            }
+
+            $redemption->forceFill([
+                'status' => RedemptionStatus::Returned,
+                'returned_at' => now(),
+            ])->save();
+
+            $coupon->forceFill(['redeemed_count' => max($coupon->redeemed_count - 1, 0)])->save();
+
+            $this->history->record($coupon, CouponEvent::GIVEN_BACK, redemption: $redemption, amount: $redemption->amount, details: [
+                'payment' => $payment->reference,
+            ]);
+
+            return $redemption;
+        });
     }
 
     protected function move(Payment $payment, RedemptionStatus $to): ?CouponRedemption
@@ -70,6 +111,14 @@ class SettleCouponRedemption
             if ($to === RedemptionStatus::Released) {
                 $this->returnSlot($reservation->coupon_id);
             }
+
+            $this->history->record(
+                $reservation->coupon_id,
+                $to === RedemptionStatus::Redeemed ? CouponEvent::USED : CouponEvent::RELEASED,
+                redemption: $reservation,
+                amount: $reservation->amount,
+                details: ['payment' => $payment->reference],
+            );
 
             return $reservation;
         });

@@ -81,6 +81,7 @@ return [
     'kyc_batches' => 'যাচাইয়ের প্রয়োজনীয়তা',
     'kyc_settings' => 'কেওয়াইসি সেটিংস',
     'packages' => 'প্যাকেজ',
+    'coupons' => 'কুপন',
     'package_coupons' => 'প্যাকেজ কুপন',
     'products' => 'পণ্য',
     'product_categories' => 'পণ্যের ক্যাটেগরি',

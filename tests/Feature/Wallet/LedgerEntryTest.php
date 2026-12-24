@@ -199,14 +199,16 @@ describe('the transaction types', function () {
                     LedgerTransactionType::PartnerGatewayReceivableDebit, LedgerTransactionType::SmsChargeDebit,
                     LedgerTransactionType::DeliveryChargeDebit, LedgerTransactionType::CodShortfallDebit,
                     LedgerTransactionType::ExchangeShareDebit, LedgerTransactionType::PartnerPayableDebit,
+                    LedgerTransactionType::ManualDueDebit,
                 ], true));
 
         // The two halves of a balance conversion, the two of paying an order from
         // the wallet, the four case charges (D35) and the platform's share of a
         // Partner-gateway order (D36), a website's SMS (D42), the two
         // delivery-outcome charges (D55), an exchange's price difference
-        // (D35, amended 2027-01-16) and a sale below its wholesale price (D72)
-        // are the platform's own, not part of §23.1's list.
+        // (D35, amended 2027-01-16), a sale below its wholesale price (D72) and
+        // a due Banij added by hand (D122) are the platform's own, not part of
+        // §23.1's list.
         expect($named)->toHaveCount(26);
     });
 

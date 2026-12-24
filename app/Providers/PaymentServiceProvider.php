@@ -56,5 +56,12 @@ class PaymentServiceProvider extends ServiceProvider
             return Limit::perMinute((int) config('payment.storefront_hub.link_rate_limit', 20))
                 ->by('pay-link|'.$request->ip());
         });
+
+        // Typing coupon codes at a checkout (D124): a partner tries a few; many
+        // a minute is somebody guessing codes. Keyed by who is signed in.
+        RateLimiter::for('coupon-codes', function (Request $request) {
+            return Limit::perMinute((int) config('payment.coupon_code_rate_limit', 10))
+                ->by('coupon|'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
+        });
     }
 }

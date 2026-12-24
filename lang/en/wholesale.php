@@ -34,16 +34,14 @@ return [
         'available' => ':count available to order',
 
         'summary' => 'Summary',
-        'lines' => 'Products: :count',
+        'lines' => 'Products',
         'subtotal' => 'Subtotal',
-        'subtotal_help' => 'Before any discount, delivery charge and tax. Lines with a problem are not counted.',
 
         'price_changed' => 'Price changed from :from to :to each',
         'prices_changed_title' => 'Some prices have changed',
         'prices_changed_help' => 'The cart shows today’s prices. Accept them to continue.',
         'accept_prices' => 'Accept new prices',
         'checkout' => 'Proceed to checkout',
-        'checkout_blocked' => 'Fix the products that need attention, and accept any new prices, to continue.',
 
         'problems_title' => 'Some products need attention',
         'problems_help' => 'Change the quantity or remove the product. A product with a problem is left out of the subtotal until then.',
@@ -203,6 +201,8 @@ return [
         'add_more' => 'Add :what to complete your wholesale order.',
         'state_met' => 'met',
         'state_not_met' => 'not met yet',
+        'status_met' => 'Met',
+        'status_not_met' => 'Not met',
     ],
 
     // Admin → Settings → Wholesale order settings (D116).

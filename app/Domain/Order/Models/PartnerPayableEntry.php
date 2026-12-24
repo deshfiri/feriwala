@@ -52,6 +52,9 @@ class PartnerPayableEntry extends Model
     /** Paid by the Partner, who pressed the button. */
     public const BY_PARTNER = 'by_partner';
 
+    /** Lowered or cancelled by Banij, with the reason given (D122). */
+    public const BY_STAFF = 'by_staff';
+
     public const UPDATED_AT = null;
 
     protected $guarded = [];

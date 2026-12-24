@@ -69,6 +69,9 @@ enum PermissionModule: string
     /** Content written once and released to chosen Products (Content Library). */
     case ContentLibrary = 'content_library';
 
+    /** Banij's package and wholesale coupons (Coupon Management, D124). */
+    case Coupon = 'coupon';
+
     /** Learning videos Banij publishes for every Partner (Learning Center, decided 2026-12-14). */
     case LearningCenter = 'learning_center';
 
@@ -134,6 +137,7 @@ enum PermissionModule: string
             self::DeliverySettings => 'Delivery charge settings',
             self::SourcingGroup => 'Product sourcing groups',
             self::ContentLibrary => 'Content library',
+            self::Coupon => 'Coupons',
             self::LearningCenter => 'Learning Center',
             self::ProductSupplier => 'Product vendors',
             self::ReturnCase => 'Returns',
