@@ -13,6 +13,10 @@ use App\Models\User;
  * Staff read every Partner's with the same right as their wallets. A Partner's
  * people read their own business's by membership; paying it moves the business's
  * money, so it takes whoever may ask for a withdrawal.
+ *
+ * Adding a due by hand, lowering it and cancelling it (D122) decide what a
+ * Partner owes, so they take the right that moves a wallet by hand:
+ * `wallet.adjust_wallet`, behind a freshly confirmed password on the routes.
  */
 class PartnerPayablePolicy
 {
@@ -30,6 +34,17 @@ class PartnerPayablePolicy
     {
         return $this->belongsTo($user, $payable)
             && ($user->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false);
+    }
+
+    public function raise(User $user): bool
+    {
+        return WalletPolicy::canAdjust($user);
+    }
+
+    /** Only a due Banij added, and only while some of it is owed. */
+    public function lower(User $user, PartnerPayable $payable): bool
+    {
+        return WalletPolicy::canAdjust($user) && $payable->isManual() && $payable->status->isOwed();
     }
 
     protected function belongsTo(User $user, PartnerPayable $payable): bool

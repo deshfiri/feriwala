@@ -2,9 +2,11 @@
 
 namespace App\Domain\Order\Actions;
 
+use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Enums\PartnerPayableStatus;
+use App\Domain\Order\Exceptions\PartnerDueRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Order\Models\PartnerPayableEntry;
@@ -26,17 +28,20 @@ use Illuminate\Database\DatabaseManager;
 use Throwable;
 
 /**
- * What Partners owe Banij for storefront sales that came to less than the
- * product's wholesale price (D72) — raised, recovered and undone, here and
- * nowhere else.
+ * What Partners owe Banij — for storefront sales that came to less than the
+ * product's wholesale price (D72), and dues Banij adds by hand (D122) — raised,
+ * recovered and undone, here and nowhere else.
  *
- *   - **Raised** once per order, when its profit would have been credited. What
- *     the wallet can pay is taken at once; the rest waits.
+ *   - **Raised** once per order, when its profit would have been credited, or by
+ *     staff for a Partner, with a reason, once per click. What the wallet can pay
+ *     is taken at once; the rest waits.
  *   - **Recovered** as money arrives, whole or in part, never more than is owed
  *     and never more than may be spent: money reserved, held or kept as a
  *     deposit is not touched, and no balance ever goes below zero.
  *   - **Undone** when the sale is: what was never taken is let go, and what was
- *     taken goes back as the kind of money it was.
+ *     taken goes back as the kind of money it was. A due added by hand is only
+ *     ever lowered or cancelled by staff, and only what is still owed: what was
+ *     taken stays taken.
  *
  * Every step locks the payable and then the wallet, writes one append-only entry
  * with its wallet transaction, and carries a key made of the payable and the
@@ -84,6 +89,89 @@ class PartnerPayables
     }
 
     /**
+     * A due Banij adds for a Partner by hand (D122). The same click twice adds
+     * it once: the second finds the first by its key.
+     */
+    public function raiseManual(BusinessAccount $account, Money $amount, string $reason, ?string $staffReference, User $actor, string $idempotencyKey): PartnerPayable
+    {
+        if (! $amount->isPositive()) {
+            throw PartnerDueRefused::because(__('payables.manual.errors.amount'));
+        }
+
+        $payable = $this->database->transaction(function () use ($account, $amount, $reason, $staffReference, $actor, $idempotencyKey): PartnerPayable {
+            $existing = PartnerPayable::query()->where('idempotency_key', $idempotencyKey)->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $payable = PartnerPayable::create([
+                'business_account_id' => $account->id,
+                'order_id' => null,
+                'kind' => PartnerPayable::MANUAL_DUE,
+                'status' => PartnerPayableStatus::Pending,
+                'currency_code' => $amount->currency->value,
+                'original_amount' => $amount,
+                'recovered_amount' => Money::zero($amount->currency),
+                'reversed_amount' => Money::zero($amount->currency),
+                'details' => ['lines' => []],
+                'reason' => $reason,
+                'staff_reference' => $staffReference,
+                'raised_by_id' => $actor->id,
+                'idempotency_key' => $idempotencyKey,
+            ]);
+
+            $this->record($payable, 'partner_payable.manual_raised', $amount, $actor, $reason);
+            $this->tell($payable, PartnerPayableUpdated::RAISED, $amount);
+
+            return $payable;
+        });
+
+        // Taken after it is written, under its own lock, as every credit takes it.
+        $this->recover($payable);
+
+        return $payable->refresh();
+    }
+
+    /**
+     * Staff lowering what is still owed on a due they added (D122): to nothing
+     * cancels the rest. Only ever less, and only what was never taken; what was
+     * taken stays taken.
+     *
+     * @param  Money  $remaining  what is to be owed from now on
+     * @return Money what was let go
+     */
+    public function lower(PartnerPayable $payable, Money $remaining, string $reason, User $actor): Money
+    {
+        return $this->database->transaction(function () use ($payable, $remaining, $reason, $actor): Money {
+            $locked = PartnerPayable::query()->lockForUpdate()->findOrFail($payable->id);
+
+            if (! $locked->isManual()) {
+                throw PartnerDueRefused::because(__('payables.manual.errors.not_manual'));
+            }
+
+            if (! $locked->status->isOwed() || ! $locked->remaining()->isPositive()) {
+                throw PartnerDueRefused::because(__('payables.manual.errors.nothing_owed'));
+            }
+
+            if ($remaining->currency !== $locked->remaining()->currency || $remaining->isNegative() || ! $locked->remaining()->greaterThan($remaining)) {
+                throw PartnerDueRefused::because(__('payables.manual.errors.not_less', ['amount' => $locked->remaining()->format()]));
+            }
+
+            $letGo = $locked->remaining()->minus($remaining);
+            $cancelled = $remaining->isZero();
+
+            $this->enter($locked, PartnerPayableEntry::REVERSED, $letGo, $this->key($locked), null, PartnerPayableEntry::BY_STAFF, $actor, $reason);
+            $locked->forceFill(['reversed_amount' => $locked->reversed_amount->plus($letGo)]);
+            $this->settle($locked);
+            $this->record($locked, $cancelled ? 'partner_payable.manual_cancelled' : 'partner_payable.manual_lowered', $letGo, $actor, $reason);
+            $this->tell($locked, PartnerPayableUpdated::REVERSED, $letGo);
+
+            return $letGo;
+        });
+    }
+
+    /**
      * Take what the wallet can pay of it now.
      *
      * @param  User|null  $actor  the Partner, when they asked for it
@@ -113,11 +201,13 @@ class PartnerPayables
             try {
                 $transaction = $this->wallets->debit(
                     $wallet,
-                    LedgerTransactionType::PartnerPayableDebit,
+                    $locked->isManual() ? LedgerTransactionType::ManualDueDebit : LedgerTransactionType::PartnerPayableDebit,
                     $amount,
                     new PostingContext(
                         source: 'partner_payable',
-                        description: __('payables.ledger.recovered', ['reference' => $locked->reference, 'order' => $locked->order->reference]),
+                        description: $locked->isManual()
+                            ? __('payables.ledger.manual_recovered', ['reference' => $locked->reference])
+                            : __('payables.ledger.recovered', ['reference' => $locked->reference, 'order' => $locked->order?->reference]),
                         idempotencyKey: $key,
                         userId: $actor?->id,
                     ),
@@ -240,7 +330,7 @@ class PartnerPayables
                 $share,
                 new PostingContext(
                     source: 'partner_payable',
-                    description: __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order->reference]),
+                    description: __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order?->reference]),
                     idempotencyKey: $key,
                     reason: $reason,
                     direction: LedgerDirection::Credit,
@@ -303,7 +393,9 @@ class PartnerPayables
             auditableId: $payable->id,
             after: [
                 'reference' => $payable->reference,
-                'order' => $payable->order->reference,
+                'kind' => $payable->kind,
+                'order' => $payable->order?->reference,
+                'staff_reference' => $payable->staff_reference,
                 'amount' => $amount->toDecimal(),
                 'remaining' => $payable->remaining()->toDecimal(),
                 'status' => $payable->status->value,

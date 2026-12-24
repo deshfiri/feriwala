@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { CircleAlert, CircleCheck, Coins, FileText, Undo2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Coins, Receipt, Undo2 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import DateField from '@/components/forms/date-field';
 import MoneyAmount from '@/components/money-amount';
@@ -27,8 +27,9 @@ const ALL = 'all';
 const RELOAD = ['payables', 'totals', 'filters'];
 
 /**
- * What Partners owe for sales below their wholesale price, as a list: one table
- * for staff, who see every Partner, and for a Partner, who sees their own.
+ * What Partners owe, as a list: for sales below their wholesale price and dues
+ * Banij added by hand. One table for staff, who see every Partner, and for a
+ * Partner, who sees their own.
  */
 export default function PayablesTable({
     payables,
@@ -101,21 +102,31 @@ export default function PayablesTable({
               ]
             : []),
         {
-            key: 'order',
-            header: t('payables.fields.order'),
-            cell: (row) => (
-                <div className="min-w-0 text-sm">
-                    <Link
-                        href={row.order.url}
-                        className="whitespace-nowrap underline-offset-4 hover:underline"
-                    >
-                        {row.order.reference}
-                    </Link>
-                    <div className="text-muted-foreground max-w-56 truncate text-xs">
-                        {product(row)}
+            key: 'for',
+            header: t('payables.fields.for'),
+            cell: (row) =>
+                row.order === null ? (
+                    <div className="min-w-0 text-sm">
+                        <span className="whitespace-nowrap">
+                            {t('payables.manual.label')}
+                        </span>
+                        <div className="text-muted-foreground max-w-56 truncate text-xs">
+                            {row.reason}
+                        </div>
                     </div>
-                </div>
-            ),
+                ) : (
+                    <div className="min-w-0 text-sm">
+                        <Link
+                            href={row.order.url}
+                            className="whitespace-nowrap underline-offset-4 hover:underline"
+                        >
+                            {row.order.reference}
+                        </Link>
+                        <div className="text-muted-foreground max-w-56 truncate text-xs">
+                            {product(row)}
+                        </div>
+                    </div>
+                ),
         },
         {
             key: 'original',
@@ -165,18 +176,12 @@ export default function PayablesTable({
         <>
             <StatCardGrid>
                 <StatCard
-                    label={t('payables.totals.outstanding')}
-                    icon={CircleAlert}
-                    tone="danger"
-                    value={
-                        <MoneyAmount amount={totals.outstanding} size="large" />
-                    }
-                />
-                <StatCard
-                    label={t('payables.totals.open')}
-                    icon={FileText}
+                    label={t('payables.totals.original')}
+                    icon={Receipt}
                     tone="info"
-                    value={totals.open.toLocaleString(locale)}
+                    value={
+                        <MoneyAmount amount={totals.original} size="large" />
+                    }
                 />
                 <StatCard
                     label={t('payables.totals.recovered')}
@@ -184,6 +189,14 @@ export default function PayablesTable({
                     tone="success"
                     value={
                         <MoneyAmount amount={totals.recovered} size="large" />
+                    }
+                />
+                <StatCard
+                    label={t('payables.totals.outstanding')}
+                    icon={CircleAlert}
+                    tone="danger"
+                    value={
+                        <MoneyAmount amount={totals.outstanding} size="large" />
                     }
                 />
                 <StatCard
@@ -271,7 +284,11 @@ export default function PayablesTable({
                                     {row.reference}
                                 </Link>
                                 <div className="text-muted-foreground truncate text-xs">
-                                    {[row.partner?.name, row.order.reference]
+                                    {[
+                                        row.partner?.name,
+                                        row.order?.reference ??
+                                            t('payables.manual.label'),
+                                    ]
                                         .filter(Boolean)
                                         .join(' · ')}
                                 </div>

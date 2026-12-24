@@ -8,6 +8,7 @@ use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Order\Enums\PartnerPayableStatus;
+use App\Models\User;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use Carbon\CarbonImmutable;
@@ -18,8 +19,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * What a Partner owes Banij for a storefront sale that came to less than the
- * product's wholesale price (D72). One per order.
+ * What a Partner owes Banij: for a storefront sale that came to less than the
+ * product's wholesale price (D72), one per order, or a due Banij added by hand
+ * (D122), which names no order but why it is owed and who added it.
  *
  * What it was raised for never changes. How much was recovered or undone moves
  * only with an entry that says so ({@see PartnerPayableEntry}), and the database
@@ -29,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $public_id
  * @property string $reference
  * @property int $business_account_id
- * @property int $order_id
+ * @property int|null $order_id
  * @property string $kind
  * @property PartnerPayableStatus $status
  * @property string $currency_code
@@ -37,11 +39,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property Money $recovered_amount
  * @property Money $reversed_amount
  * @property array{lines: list<array<string, mixed>>, breakdown?: array<string, mixed>} $details
+ * @property string|null $reason
+ * @property string|null $staff_reference
+ * @property int|null $raised_by_id
+ * @property string|null $idempotency_key
  * @property CarbonImmutable|null $settled_at
  * @property CarbonImmutable|null $reversed_at
  * @property CarbonImmutable $created_at
  * @property-read BusinessAccount $businessAccount
- * @property-read Order $order
+ * @property-read Order|null $order
+ * @property-read User|null $raisedBy
  * @property-read Collection<int, PartnerPayableEntry> $entries
  */
 class PartnerPayable extends Model
@@ -51,6 +58,9 @@ class PartnerPayable extends Model
     use HasStateMachine;
 
     public const WHOLESALE_SHORTFALL = 'wholesale_shortfall';
+
+    /** Added by Banij by hand (D122). */
+    public const MANUAL_DUE = 'manual_due';
 
     protected $guarded = [];
 
@@ -75,6 +85,11 @@ class PartnerPayable extends Model
     public function referencePrefix(): ReferencePrefix
     {
         return ReferencePrefix::PartnerPayable;
+    }
+
+    public function isManual(): bool
+    {
+        return $this->kind === self::MANUAL_DUE;
     }
 
     /** What is still owed. */
@@ -106,6 +121,14 @@ class PartnerPayable extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function raisedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'raised_by_id');
     }
 
     /**

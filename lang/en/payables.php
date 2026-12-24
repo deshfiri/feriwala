@@ -1,20 +1,21 @@
 <?php
 
 /*
- * What a Partner owes Banij because a sale on their store came to less than the
- * product's wholesale price (D72).
+ * What a Partner owes Banij: because a sale on their store came to less than the
+ * product's wholesale price (D72), or a due Banij added by hand (D122).
  */
 return [
     'title' => 'Pending payables',
-    'description' => 'What you owe Banij for sales that came to less than the wholesale price. It is taken from your wallet as money arrives, oldest first.',
+    'description' => 'What you owe Banij. It is taken from your wallet as money arrives, oldest first.',
     'admin_title' => 'Partner payables',
-    'admin_description' => 'What partners owe for sales that came to less than the wholesale price, and how much has been recovered.',
+    'admin_description' => 'What partners owe Banij, and how much has been recovered from their wallets.',
     'nav' => 'Payables',
 
     'totals' => [
-        'outstanding' => 'Still owed',
+        'original' => 'Total due',
+        'outstanding' => 'Remaining due',
         'recovered' => 'Recovered',
-        'reversed' => 'Reversed',
+        'reversed' => 'Cancelled or reversed',
         'open' => 'Open records',
     ],
 
@@ -22,6 +23,10 @@ return [
         'reference' => 'Reference',
         'partner' => 'Partner',
         'order' => 'Order',
+        'for' => 'For',
+        'reason' => 'Reason',
+        'staff_reference' => 'Reference',
+        'added_by' => 'Added by',
         'product' => 'Product',
         'variant' => 'Variant',
         'quantity' => 'Quantity',
@@ -44,8 +49,8 @@ return [
         'to' => 'To',
     ],
 
-    'search_staff' => 'Search partner, order or transaction',
-    'search_partner' => 'Search order or transaction',
+    'search_staff' => 'Search partner, order, reference or transaction',
+    'search_partner' => 'Search order, reference or transaction',
     'all_statuses' => 'All statuses',
     'more_products' => 'and :count more',
     'each' => ':price each',
@@ -54,7 +59,7 @@ return [
     'back_to_wallet' => 'Back to wallet',
     'summary_title' => 'Summary',
     'empty' => 'Nothing owed',
-    'empty_body' => 'When a sale comes to less than the wholesale price, what is missing is listed here.',
+    'empty_body' => 'Anything you owe Banij is listed here.',
     'empty_filtered' => 'No records match your filters.',
 
     'reason_title' => 'Why this is owed',
@@ -73,6 +78,7 @@ return [
         'recovered_by_partner' => 'Paid from the wallet by the partner',
         'returned' => 'Given back to the wallet',
         'reversed' => 'No longer owed',
+        'reversed_by_staff' => 'Lowered by Banij',
     ],
     'by' => 'By :name',
 
@@ -107,6 +113,55 @@ return [
     'ledger' => [
         'recovered' => 'Wholesale price shortfall :reference, order :order',
         'returned' => 'Wholesale price shortfall :reference given back, order :order',
+        'manual_recovered' => 'Due :reference',
+    ],
+
+    'manual' => [
+        'label' => 'Due added by Banij',
+        'by_banij' => 'Banij',
+        'cancelled_status' => 'Cancelled',
+        'reversed' => 'Lowered or cancelled',
+        'closed_status' => 'Closed',
+        'reason_title' => 'Why this is owed',
+
+        'add_button' => 'Add due',
+        'add_title' => 'Add a due',
+        'add_description' => 'It is taken from the partner\'s wallet now if there is money, and from money that arrives later until it is paid.',
+        'partner' => 'Partner',
+        'partner_placeholder' => 'Choose a partner',
+        'partners_loading' => 'Loading partners',
+        'amount' => 'Amount',
+        'reason' => 'Reason',
+        'reason_help' => 'The partner sees this.',
+        'staff_reference' => 'Reference',
+        'staff_reference_help' => 'Optional. An invoice or case number, for example.',
+        'submit' => 'Add due',
+
+        'lower_button' => 'Lower amount',
+        'lower_title' => 'Lower this due',
+        'lower_description' => 'Now owed: :amount. What was already taken stays taken.',
+        'remaining' => 'New amount owed',
+        'lower_submit' => 'Lower due',
+
+        'cancel_button' => 'Cancel due',
+        'cancel_title' => 'Cancel this due',
+        'cancel_description' => ':amount will no longer be owed. What was already taken stays taken.',
+        'cancel_submit' => 'Cancel due',
+
+        'errors' => [
+            'partner' => 'Choose a partner.',
+            'amount' => 'Enter an amount above zero.',
+            'not_manual' => 'Only a due added by Banij can be changed.',
+            'nothing_owed' => 'Nothing of this due is owed any more.',
+            'not_less' => 'Enter less than :amount.',
+            'use_cancel' => 'To owe nothing, cancel the due.',
+        ],
+
+        'flash' => [
+            'added' => 'Due :reference of :amount added.',
+            'lowered' => 'The due now stands at :amount.',
+            'cancelled' => ':amount is no longer owed.',
+        ],
     ],
 
     'pay_now' => 'Pay now',

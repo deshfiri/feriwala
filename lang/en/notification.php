@@ -41,6 +41,30 @@ return [
             'description_amount' => 'The sale was undone, so :amount is no longer owed. Anything already taken for it is back in your wallet.',
         ],
 
+        'wallet.due_raised' => [
+            'title' => 'Banij added a due',
+            'description' => 'It is taken from your wallet as money arrives.',
+            'description_amount' => ':amount is owed to Banij. It is taken from your wallet as money arrives.',
+        ],
+
+        'wallet.due_partly_recovered' => [
+            'title' => 'Part of a due was paid',
+            'description' => 'It was taken from your wallet. The rest is taken as money arrives.',
+            'description_amount' => ':amount was taken from your wallet. The rest is taken as money arrives.',
+        ],
+
+        'wallet.due_settled' => [
+            'title' => 'A due is paid',
+            'description' => 'The last of it was taken from your wallet. Nothing more is owed for it.',
+            'description_amount' => ':amount was taken from your wallet. Nothing more is owed for it.',
+        ],
+
+        'wallet.due_reversed' => [
+            'title' => 'Banij lowered a due',
+            'description' => 'Less is owed now.',
+            'description_amount' => ':amount is no longer owed.',
+        ],
+
         'wallet.order_refused' => [
             'title' => 'An order could not be taken: wallet balance too low',
             'description' => 'Add balance so the wholesale price and delivery charge of your next orders are covered.',
