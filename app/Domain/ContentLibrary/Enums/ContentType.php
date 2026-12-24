@@ -66,4 +66,10 @@ enum ContentType: string
     {
         return [self::ExternalLink, self::ProductVideo, self::PromotionalVideo];
     }
+
+    /** @return list<self> a picture by its address on another website, counted with the pictures (D123) */
+    public static function forImageLink(): array
+    {
+        return [self::ProductImage, self::ProductPoster];
+    }
 }

@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import {
     acceptFor,
+    isAddress,
     typeOf,
     type BlockKind,
     type Entry,
@@ -40,6 +41,15 @@ const ICONS = {
 };
 
 const ADDED: BlockKind[] = ['text', 'image', 'video', 'link'];
+
+/**
+ * How a picture or a video is given, in the order offered: most videos are a
+ * link to one, most pictures a file (D123).
+ */
+const WAYS = {
+    image: ['upload', 'link'],
+    video: ['link', 'upload'],
+} as const;
 
 type Props = {
     entries: Entry[];
@@ -167,13 +177,13 @@ export default function BlockEditor({
                             />
                         )}
 
-                        {entry.kind === 'video' && (
+                        {(entry.kind === 'video' || entry.kind === 'image') && (
                             <div
                                 role="radiogroup"
                                 aria-label={names[index]}
                                 className="flex flex-wrap gap-4 text-sm"
                             >
-                                {(['link', 'upload'] as const).map((way) => (
+                                {WAYS[entry.kind].map((way) => (
                                     <label
                                         key={way}
                                         className="flex items-center gap-2"
@@ -193,7 +203,7 @@ export default function BlockEditor({
                                             className="accent-brand"
                                         />
                                         {t(
-                                            `content_library.editor.video_${way}`,
+                                            `content_library.editor.${entry.kind}_${way}`,
                                         )}
                                     </label>
                                 ))}
@@ -215,7 +225,32 @@ export default function BlockEditor({
                             />
                         )}
 
-                        {(entry.kind === 'image' ||
+                        {entry.kind === 'image' && entry.linked && (
+                            <>
+                                <Field
+                                    id={`image-${entry.key}`}
+                                    label={t(
+                                        'content_library.editor.image_url',
+                                    )}
+                                    hint={t(
+                                        'content_library.editor.image_url_hint',
+                                        {
+                                            size: formatBytes(
+                                                limits.link_max_bytes,
+                                            ),
+                                        },
+                                    )}
+                                    url
+                                    value={entry.link}
+                                    onChange={(link) =>
+                                        onChange(entry.key, { link })
+                                    }
+                                />
+                                <LinkedPicture link={entry.link} />
+                            </>
+                        )}
+
+                        {((entry.kind === 'image' && !entry.linked) ||
                             entry.kind === 'document' ||
                             (entry.kind === 'video' && !entry.linked)) && (
                             <MediaPicker
@@ -270,13 +305,15 @@ function Heading({
 }) {
     const { t } = useTranslation();
     const Icon = ICONS[entry.kind];
-    // A link is what it is; a video is a video, linked to or not.
+    // A link is what it is; a video is a video, linked to or not, and a picture a picture.
     const choices =
         entry.kind === 'link'
             ? []
-            : entry.linked
-              ? types.video.filter((type) => types.link.includes(type))
-              : types[entry.kind];
+            : entry.linked && entry.kind === 'image'
+              ? types.image_link
+              : entry.linked
+                ? types.video.filter((type) => types.link.includes(type))
+                : types[entry.kind];
 
     return (
         <div className="flex flex-wrap items-center gap-2">
@@ -424,6 +461,46 @@ function About({
                     onChange={(description) => onChange({ description })}
                 />
             </div>
+        </div>
+    );
+}
+
+/**
+ * The picture a link gives, as this browser opens it. Banij looks at it again
+ * when it is saved: this is only so a wrong link is seen at once.
+ */
+function LinkedPicture({ link }: { link?: string }) {
+    const { t } = useTranslation();
+    const address = link?.trim() ?? '';
+    // The address that did not open: another one is tried afresh.
+    const [unseen, setUnseen] = useState<string>();
+
+    if (!isAddress(address)) {
+        return null;
+    }
+
+    if (unseen === address) {
+        return (
+            <p
+                role="status"
+                className="text-warning flex items-center gap-2 text-sm"
+            >
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+                {t('content_library.editor.image_unseen')}
+            </p>
+        );
+    }
+
+    return (
+        <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border">
+            <img
+                key={address}
+                src={address}
+                alt=""
+                referrerPolicy="no-referrer"
+                onError={() => setUnseen(address)}
+                className="max-h-56 object-contain"
+            />
         </div>
     );
 }

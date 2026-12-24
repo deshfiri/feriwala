@@ -88,11 +88,13 @@ const props = {
         document: ['document', 'other'],
         text: ['ad_copy', 'product_description'],
         link: ['external_link', 'product_video', 'promotional_video'],
+        image_link: ['product_image', 'product_poster'],
     },
     limits: {
         accepts: ['image/png', 'video/mp4', 'application/pdf'],
         max_bytes: 1000,
         parts_from_bytes: 500,
+        link_max_bytes: 30 * 1024 * 1024,
     },
     timezone: 'Asia/Dhaka',
     can: { publish: true, edit: true, delete: true },
@@ -328,5 +330,103 @@ describe('the content form', () => {
             }),
             expect.objectContaining({ type: 'ad_copy', body: 'Buy now' }),
         ]);
+    });
+
+    it('takes a picture by its link, offered after the file, and shows it as typed (D123)', () => {
+        render(<ContentLibraryForm {...props} />);
+        add('image');
+
+        // A picture starts as a file; the video's own choice is as it was.
+        const ways = within(blocks()[0]).getAllByRole('radio');
+        expect(ways.map((way) => way.parentElement?.textContent)).toEqual([
+            'content_library.editor.image_upload',
+            'content_library.editor.image_link',
+        ]);
+        expect((ways[0] as HTMLInputElement).checked).toBe(true);
+        expect(blocks()[0].querySelector('input[type="file"]')).not.toBeNull();
+
+        fireEvent.click(ways[1]);
+        expect(blocks()[0].querySelector('input[type="file"]')).toBeNull();
+        expect((publish() as HTMLButtonElement).disabled).toBe(true);
+
+        fireEvent.change(
+            within(blocks()[0]).getByLabelText(
+                'content_library.editor.image_url',
+            ),
+            { target: { value: 'https://cdn.example.com/poster.webp' } },
+        );
+
+        const shown = blocks()[0].querySelector('img') as HTMLImageElement;
+        expect(shown.getAttribute('src')).toBe(
+            'https://cdn.example.com/poster.webp',
+        );
+        expect(shown.getAttribute('referrerpolicy')).toBe('no-referrer');
+
+        // One that does not open is said so at once, before Banij looks at it.
+        fireEvent.error(shown);
+        expect(within(blocks()[0]).getByRole('status').textContent).toBe(
+            'content_library.editor.image_unseen',
+        );
+
+        // A picture's link is a picture: a poster or a product image, nothing else.
+        const type = within(blocks()[0]).getByRole('combobox');
+        expect(
+            [...(type as HTMLSelectElement).options].map((o) => o.value),
+        ).toEqual(['product_image', 'product_poster']);
+        fireEvent.change(type, { target: { value: 'product_poster' } });
+
+        fireEvent.click(publish());
+        expect(post.mock.calls[0][1].items).toEqual([
+            {
+                id: undefined,
+                type: 'product_poster',
+                label: undefined,
+                description: undefined,
+                url: 'https://cdn.example.com/poster.webp',
+            },
+        ]);
+    });
+
+    it('puts a saved picture’s link back in a picture block, as a link', () => {
+        render(
+            <ContentLibraryForm
+                {...props}
+                release={{
+                    id: 'r1',
+                    status: 'draft',
+                    scheduled_at: null,
+                    notes: null,
+                    internal_notes: null,
+                    notify_partners: true,
+                    items: [
+                        {
+                            id: 'i1',
+                            kind: 'image',
+                            type: 'product_image',
+                            file_id: null,
+                            thumbnail_id: null,
+                            thumbnail: null,
+                            url: 'https://cdn.example.com/a.jpg',
+                            mime: null,
+                            size: null,
+                            original_name: null,
+                            body: null,
+                            label: null,
+                            description: null,
+                            alt: null,
+                        },
+                    ],
+                }}
+            />,
+        );
+
+        const link = within(blocks()[0]).getByLabelText(
+            'content_library.editor.image_url',
+        ) as HTMLInputElement;
+        expect(link.value).toBe('https://cdn.example.com/a.jpg');
+        expect(
+            (within(blocks()[0]).getAllByRole('radio')[1] as HTMLInputElement)
+                .checked,
+        ).toBe(true);
     });
 });

@@ -32,8 +32,10 @@ export type ContentRow = {
     format: string | null;
     size: number | null;
     thumbnail: string | null;
-    /** Where a link leads; null for anything else. */
+    /** Where a link leads; null for anything else, a picture's link too (D123). */
     link: string | null;
+    /** Kept as an address on another website: a link, or a picture's link. */
+    by_link: boolean;
     published_at: string | null;
     is_new: boolean;
 };
@@ -50,6 +52,8 @@ export type ContentPreview = {
     mime: string | null;
     url: string | null;
     embed_url: string | null;
+    /** A picture's link is shown from the other website, which may be down. */
+    by_link: boolean;
     text: string | null;
     /** Given by staff if they wanted to, for the partner to use. */
     title: string | null;
@@ -146,8 +150,10 @@ export type ContentAbilities = {
     delete: boolean;
 };
 
-/** The types an item can be, by what it is. */
-export type ContentTypes = Record<ContentKind, string[]>;
+/** The types an item can be, by what it is; a picture's link has its own (D123). */
+export type ContentTypes = Record<ContentKind, string[]> & {
+    image_link: string[];
+};
 
 /** A product as the picker lists it, with the last number given for each type. */
 export type UploadProduct = ProductLinkSummary & {
@@ -159,6 +165,8 @@ export type UploadLimits = {
     max_bytes: number;
     /** From this size a file goes up in parts. */
     parts_from_bytes: number;
+    /** The largest picture a picture's link may give (D123). */
+    link_max_bytes: number;
 };
 
 /** What the server says of a file it has kept. */

@@ -13,6 +13,7 @@ use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
 use App\Domain\ContentLibrary\Queries\AdminContentLibrary;
 use App\Domain\ContentLibrary\Queries\PartnerContentLibrary;
+use App\Domain\ContentLibrary\Support\ExternalImage;
 use App\Domain\Sourcing\Queries\ProductLinkSummaries;
 use App\Domain\Storage\ManagedStorage;
 use App\Http\Controllers\Admin\Concerns\AnswersForContent;
@@ -166,6 +167,7 @@ class ContentLibraryController extends Controller
                 'accepts' => ContentFiles::types(),
                 'max_bytes' => ContentFiles::maxBytes(),
                 'parts_from_bytes' => (int) config('content_library.parts.from_megabytes') * 1024 * 1024,
+                'link_max_bytes' => ExternalImage::MOST_BYTES,
             ],
             'timezone' => (string) config('app.timezone'),
             'can' => $this->abilities($this->actor($request)),

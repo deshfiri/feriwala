@@ -85,12 +85,14 @@ type Props = {
 const toEntry = (item: SavedItem): Entry => ({
     key: item.id,
     id: item.id,
-    // A video that is a link goes back in the block it came from.
+    // A video that is a link goes back in the block it came from; so does a picture.
     kind:
         item.kind === 'link' && item.type !== 'external_link'
             ? 'video'
             : item.kind,
-    linked: item.kind === 'link' && item.type !== 'external_link',
+    linked:
+        (item.kind === 'link' && item.type !== 'external_link') ||
+        (item.kind === 'image' && item.file_id === null),
     type: item.type,
     name: item.original_name ?? '',
     mime: item.mime ?? '',
@@ -142,6 +144,17 @@ function toPreview(entries: Entry[]): PresentedBlock[] {
 
         if (entry.kind === 'text') {
             return [{ type: 'text', text: entry.body ?? '' }];
+        }
+
+        if (entry.kind === 'image' && entry.linked) {
+            return [
+                {
+                    type: 'image',
+                    url: entry.link?.trim() ?? '',
+                    alt: entry.alt || entry.label || null,
+                    about,
+                },
+            ];
         }
 
         if (entry.kind === 'link' || entry.linked) {

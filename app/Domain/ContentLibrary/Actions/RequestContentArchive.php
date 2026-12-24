@@ -47,7 +47,8 @@ class RequestContentArchive
         $name = ContentFileNames::archive($product, $group);
         $fingerprint = hash('sha256', (string) json_encode([
             $name,
-            $items->sortBy('id')->map(fn (ContentItem $item) => [$item->id, $item->type->value, $item->serial, $item->stored_file_id, $item->body === null ? null : md5($item->body)])->values()->all(),
+            // A picture's link by its address too, and only then: every other ZIP keeps its fingerprint.
+            $items->sortBy('id')->map(fn (ContentItem $item) => [$item->id, $item->type->value, $item->serial, $item->stored_file_id, $item->body === null ? null : md5($item->body), ...($item->isImageLink() ? [$item->url] : [])])->values()->all(),
         ]));
 
         $ready = $this->live($fingerprint);

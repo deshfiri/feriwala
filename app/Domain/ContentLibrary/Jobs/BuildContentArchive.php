@@ -6,6 +6,7 @@ use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Models\ContentArchive;
 use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\ContentLibrary\Support\ContentFileNames;
+use App\Domain\ContentLibrary\Support\ExternalImage;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\Models\StoredFile;
@@ -17,6 +18,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Support\Facades\File;
+use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
 
@@ -29,6 +31,8 @@ use Throwable;
  * to the same storage and the server's copy is removed.
  *
  * A file that cannot be read is left out and named, and the rest still arrives.
+ * So is a picture's link that gives no picture now (D123): each is fetched from
+ * where it is as its turn comes.
  */
 class BuildContentArchive implements ShouldQueue
 {
@@ -54,7 +58,7 @@ class BuildContentArchive implements ShouldQueue
         return [(new WithoutOverlapping("content-archive:{$this->archiveId}"))->dontRelease()->expireAfter($this->timeout + 60)];
     }
 
-    public function handle(ManagedStorage $storage): void
+    public function handle(ManagedStorage $storage, ExternalImage $links): void
     {
         $archive = ContentArchive::query()->find($this->archiveId);
 
@@ -74,7 +78,7 @@ class BuildContentArchive implements ShouldQueue
         $zip = new StoredZip(self::path($archive), $state['entries']);
 
         try {
-            $finished = $this->turn($archive, $storage, $zip, $state);
+            $finished = $this->turn($archive, $storage, $links, $zip, $state);
         } finally {
             $zip->close();
         }
@@ -134,7 +138,7 @@ class BuildContentArchive implements ShouldQueue
      * @param  array{next: int, entries: list<array<string, mixed>>}  $state
      * @return bool whether every file has had its turn
      */
-    protected function turn(ContentArchive $archive, ManagedStorage $storage, StoredZip $zip, array $state): bool
+    protected function turn(ContentArchive $archive, ManagedStorage $storage, ExternalImage $links, StoredZip $zip, array $state): bool
     {
         $started = hrtime(true);
         $items = ContentItem::query()->with(['file', 'product'])->whereIn('id', $archive->item_ids)
@@ -154,12 +158,18 @@ class BuildContentArchive implements ShouldQueue
             $name = $item->type->group()->folder().'/'.ContentFileNames::of($item, $item->product);
             $at = $zip->bytes();
             $from = null;
+            $copy = null;
 
             try {
                 if ($item->body !== null) {
                     $zip->add($name, self::asText($item->body));
                 } else {
-                    $from = $item->file === null ? null : $storage->diskForFile($item->file)->readStream($item->file->path);
+                    if ($item->isImageLink()) {
+                        $copy = $links->copy((string) $item->url)['path'];
+                        $from = fopen($copy, 'rb');
+                    } else {
+                        $from = $item->file === null ? null : $storage->diskForFile($item->file)->readStream($item->file->path);
+                    }
 
                     if (! is_resource($from)) {
                         throw new RuntimeException('The file is not there.');
@@ -174,6 +184,10 @@ class BuildContentArchive implements ShouldQueue
                         }
                     });
                 }
+            } catch (InvalidArgumentException) {
+                // Another website's, and gone or down: nothing of Banij's to look into.
+                $zip->backTo($at);
+                $skipped[] = $item->name();
             } catch (Throwable $exception) {
                 report($exception);
                 $zip->backTo($at);
@@ -181,6 +195,10 @@ class BuildContentArchive implements ShouldQueue
             } finally {
                 if (is_resource($from)) {
                     fclose($from);
+                }
+
+                if ($copy !== null) {
+                    @unlink($copy);
                 }
             }
 
