@@ -659,6 +659,9 @@ describe('the Partner\'s Learning Center', function () {
 });
 
 describe('watching', function () {
+    /** The clock caps what a report may add, so every travel() below must move a frozen clock, not the real one. */
+    beforeEach(fn () => $this->freezeTime());
+
     it('counts a view when playback starts — once in half an hour — never for opening the page', function () {
         $video = learningVideo();
 
