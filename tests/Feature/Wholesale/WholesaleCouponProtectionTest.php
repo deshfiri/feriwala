@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\CouponValidator;
+use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Billing\Data\WholesaleLine;
 use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\CouponScope;
@@ -80,7 +81,7 @@ function whCouponCode(array $overrides = []): Coupon
     ]);
 }
 
-function whCouponCheck(Coupon $coupon, BusinessAccount $account, WholesalePurchase $purchase): App\Domain\Billing\Data\CouponOutcome
+function whCouponCheck(Coupon $coupon, BusinessAccount $account, WholesalePurchase $purchase): CouponOutcome
 {
     return app(CouponValidator::class)->validateForWholesale($coupon->code, $account, $purchase);
 }
