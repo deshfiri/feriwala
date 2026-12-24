@@ -3757,3 +3757,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A sale's payable after an adjustment:** if the sale changes later (products back, order cancelled), the payable goes down only by what the sale itself lost, never below nothing. One staff set to zero or cancelled still counts as charged, so the storefront profit does not go back to review.
 - **What D122 said that no longer holds:** "Lower amount" and the old "Cancel due" are gone. Money already taken is now given back when the amount goes below it, and a sale's payable can be adjusted by hand. Adding a due by hand stays as D122 says.
 - **Partner side:** the payable shows its amount now, what Banij raised and what was lowered, refunded or cancelled, with each step in its history ("Raised by Banij", "Lowered by Banij", "Refunded to the wallet by Banij") and no staff name. They are notified when a payable is adjusted or cancelled.
+
+## D127 — The wholesale cart's Subtotal matches the minimum order amount (2026-12-24) — **amends §14's cart subtotal; extends D116**
+
+**Asked for by the Project Owner on 2026-12-24:** "make subtotal match the minimum order amount". A cart whose products were all below the per-product minimum showed Subtotal ৳0.00 beside Minimum order amount ৳1,380.00 / ৳500.00.
+
+- **The cart's Subtotal counts every line Banij can still price**, problem or not: the same lines, at the same prices, that the minimum order amount counts. The two figures always agree, on the web and in the app.
+- **A line with no price still counts nowhere.** A product withdrawn from the account has no price, as before.
+- **A problem still closes checkout** until it is fixed or the product is removed. A line below its minimum, over its maximum, short of stock, or on a switched-off variation shows its line total and counts in the Subtotal, but the cart cannot go on. Checkout, coupons and placing the order accept only a ready cart, which has no problem lines, so what anyone pays is unchanged.
+- **Wording:** the "Some products need attention" notice no longer says such a product is left out of the subtotal; it asks to change the quantity or remove the product to go on to checkout.

@@ -11,8 +11,9 @@ use App\Support\Money\Money;
  * Every figure here is worked out on the server at the moment the cart is read:
  * the unit price from the quantity pricing in force, the line total from that,
  * and what is available from central stock for this account. A line with any
- * problem is not purchasable and is left out of the subtotal until it is fixed
- * or removed — the cart never quietly charges for something it would refuse.
+ * problem is not purchasable: it keeps the cart from checkout until it is fixed
+ * or removed, so nothing is charged for something the cart would refuse. Its
+ * line total still counts in the cart's subtotal when it has one (D127).
  *
  * `unitPrice` is null when the product is no longer available to the account:
  * a price for something the account may no longer see is not the account's
