@@ -141,14 +141,21 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                         </div>
 
                         <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
+                            {cart.requirements && (
+                                <OrderRequirements
+                                    requirements={cart.requirements}
+                                />
+                            )}
+
                             <SectionCard title={t('wholesale.cart.summary')}>
                                 <dl className="space-y-3 text-sm">
                                     <div className="flex items-baseline justify-between gap-3">
                                         <dt className="text-muted-foreground">
-                                            {t('wholesale.cart.lines', {
-                                                count: cart.line_count,
-                                            })}
+                                            {t('wholesale.cart.lines')}
                                         </dt>
+                                        <dd className="font-medium tabular-nums">
+                                            {cart.line_count}
+                                        </dd>
                                     </div>
                                     <div className="bg-muted/60 -mx-4 flex items-baseline justify-between gap-3 border-t px-4 py-4 sm:-mx-5 sm:px-5">
                                         <dt className="font-medium">
@@ -162,45 +169,35 @@ export default function WholesaleCart({ facility_allowed, cart }: Props) {
                                         </dd>
                                     </div>
                                 </dl>
-                                <p className="text-muted-foreground mt-3 text-xs">
-                                    {t('wholesale.cart.subtotal_help')}
-                                </p>
 
-                                {cart.requirements && (
-                                    <div className="mt-4 border-t pt-4">
-                                        <OrderRequirements
-                                            requirements={cart.requirements}
-                                        />
-                                    </div>
-                                )}
-
-                                <div className="mt-4 space-y-2">
+                                {/*
+                                    The same height as the product page's Buy
+                                    now. What still stands in the way is said
+                                    by the requirements card and the notices
+                                    beside the products, not again under here.
+                                */}
+                                <div className="mt-4">
                                     {cart.ready_for_checkout ? (
                                         <Button
                                             asChild
                                             size="lg"
                                             className="w-full"
+                                            data-tall
                                         >
                                             <Link href={checkoutShow()}>
                                                 {t('wholesale.cart.checkout')}
                                             </Link>
                                         </Button>
                                     ) : (
-                                        <>
-                                            <Button
-                                                type="button"
-                                                size="lg"
-                                                className="w-full"
-                                                disabled
-                                            >
-                                                {t('wholesale.cart.checkout')}
-                                            </Button>
-                                            <p className="text-muted-foreground text-xs">
-                                                {t(
-                                                    'wholesale.cart.checkout_blocked',
-                                                )}
-                                            </p>
-                                        </>
+                                        <Button
+                                            type="button"
+                                            size="lg"
+                                            className="w-full"
+                                            disabled
+                                            data-tall
+                                        >
+                                            {t('wholesale.cart.checkout')}
+                                        </Button>
                                     )}
                                 </div>
                             </SectionCard>
