@@ -1,0 +1,48 @@
+name: server-security
+
+# Actions → server-security → Run workflow. Waits for approval in the
+# `production` environment, then asks the server who and what can get in
+# (scripts/server-security-report.sh): the keys that may sign in, other
+# accounts, sudo, sshd, cron and timers, open ports, debug mode, files changed
+# by hand, and how many admin and test logins the app has. READS ONLY, and
+# prints no name, address, email or secret: this repository is public.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Ask the server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # The deploy key's own fingerprint, so the report can name it among the keys it finds.
+          FP="$(ssh-keygen -y -f ~/.ssh/deploy_key | ssh-keygen -lf - | awk '{print $2}')"
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") $(printf '%q' "$FP")" < scripts/server-security-report.sh
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
