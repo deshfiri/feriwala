@@ -1,13 +1,6 @@
 import { router } from '@inertiajs/react';
 import { CornerDownLeft, Search, SearchX } from 'lucide-react';
-import {
-    useEffect,
-    useId,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -132,39 +125,6 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             ?.querySelector(`[data-index="${highlighted}"]`)
             ?.scrollIntoView({ block: 'nearest' });
     }, [highlighted]);
-
-    /*
-     * The highlight is one soft block that slides from row to row under the
-     * words, rather than each row fading its own tint: two rows half lit at
-     * once read as lag and flicker (owner, 2026-12-24: "mouse overing and
-     * arrow working not smooth laggy and glich"). It jumps without sliding
-     * when the list is new: opened, or narrowed by typing.
-     */
-    const [mark, setMark] = useState<{
-        top: number;
-        height: number;
-        slide: boolean;
-    } | null>(null);
-    const markedFor = useRef<string | null>(null);
-
-    useLayoutEffect(() => {
-        const row = isOpen
-            ? listRef.current?.querySelector<HTMLElement>(
-                  `[data-index="${highlighted}"]`,
-              )
-            : null;
-
-        if (!row) {
-            markedFor.current = null;
-            setMark(null);
-
-            return;
-        }
-
-        const slide = markedFor.current === query;
-        markedFor.current = query;
-        setMark({ top: row.offsetTop, height: row.offsetHeight, slide });
-    }, [highlighted, query, isOpen, results.length]);
 
     const visit = (item: NavItem) => {
         setIsOpen(false);
@@ -333,22 +293,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                                 id={`${id}-list`}
                                 role="listbox"
                                 aria-label={t('nav.search.title')}
-                                className="relative"
                             >
-                                {mark && (
-                                    <span
-                                        aria-hidden="true"
-                                        className={cn(
-                                            'bg-brand-subtle pointer-events-none absolute inset-x-0 top-0 rounded-lg ease-out motion-reduce:transition-none',
-                                            mark.slide &&
-                                                'transition-[transform,height] duration-150',
-                                        )}
-                                        style={{
-                                            transform: `translateY(${mark.top}px)`,
-                                            height: mark.height,
-                                        }}
-                                    />
-                                )}
                                 {sections.map((section, sectionIndex) => {
                                     const headingId = `${id}-section-${sectionIndex}`;
 
@@ -368,7 +313,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                                             <div
                                                 id={headingId}
                                                 aria-hidden="true"
-                                                className="text-muted-foreground relative truncate px-2.5 pt-3 pb-1 text-xs font-semibold"
+                                                className="text-muted-foreground truncate px-2.5 pt-3 pb-1 text-xs font-semibold"
                                             >
                                                 {titleCase(section.label)}
                                             </div>
@@ -415,8 +360,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 /**
  * One page in the results, as the rail writes it: its icon on a small tile,
  * its name in title case. The row the arrow keys or the pointer are on is
- * lit in the brand's soft tint, by the block that slides beneath the rows,
- * with Enter's mark at its end.
+ * lit in the brand's soft tint, with Enter's mark at its end.
  */
 function SearchOption({
     id,
@@ -446,16 +390,16 @@ function SearchOption({
             className={cn(
                 // A row the arrow keys reach keeps a little room around it;
                 // the first row of a section brings its heading into view.
-                // Above the sliding highlight.
-                'text-foreground relative flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden first-of-type:scroll-mt-8 max-sm:h-11',
+                'text-foreground flex h-10 w-full scroll-my-2 items-center gap-3 rounded-lg px-2.5 text-left text-sm outline-hidden transition-colors first-of-type:scroll-mt-8 max-sm:h-11',
                 'focus-visible:ring-ring/50 focus-visible:ring-2',
+                highlighted && 'bg-brand-subtle',
             )}
         >
             {item.icon && (
                 <span
                     aria-hidden="true"
                     className={cn(
-                        'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors duration-150 ease-out motion-reduce:transition-none',
+                        'bg-card flex size-7 shrink-0 items-center justify-center rounded-md border transition-colors',
                         highlighted
                             ? 'border-brand-border text-brand'
                             : 'text-muted-foreground',
