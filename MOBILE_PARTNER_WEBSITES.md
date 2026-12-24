@@ -48,7 +48,7 @@ account. When testing is over, Banij suspends the account or changes its passwor
 | `data`        | The account's websites                                          |
 | `allocations` | The website slots the package includes, set up or still waiting |
 | `entitlement` | `allowed`, `limit`, `used`, `remaining`, `expired`              |
-| `can.create`  | Always `false`: Banij sets websites up (D125)                    |
+| `can.create`  | Always `false`: Banij sets websites up (D125)                   |
 
 ## Step 2. Banij sets the website up
 

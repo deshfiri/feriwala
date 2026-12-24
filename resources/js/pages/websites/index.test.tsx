@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { configure, render, screen, within } from '@testing-library/react';
+import { configure, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type {
     WebsiteAllocationCard,
