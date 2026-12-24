@@ -197,7 +197,7 @@ class PlatformPanels
         // sales (D72, D86), and delivery and return charges a wallet could not carry.
         $owed = bcadd(
             Metric::decimal(DB::table('partner_payables')->whereIn('status', ['pending', 'partially_paid'])->where('currency_code', 'BDT')->tap(fn ($q) => $account($q))
-                ->selectRaw('coalesce(sum(original_amount - recovered_amount - reversed_amount), 0)::text as total')->value('total')),
+                ->selectRaw('coalesce(sum(original_amount + increased_amount - recovered_amount - reversed_amount), 0)::text as total')->value('total')),
             bcadd(
                 Metric::decimal(DB::table('order_delivery_charges')->where('entry_type', 'charge')->where('party', 'partner')->where('status', 'outstanding')->where('currency_code', 'BDT')->tap(fn ($q) => $account($q))
                     ->selectRaw('coalesce(sum(amount), 0)::text as total')->value('total')),

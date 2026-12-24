@@ -19,7 +19,6 @@ use App\Domain\Order\Enums\DeliveryChargeStatus;
 use App\Domain\Order\Enums\DeliveryOutcome;
 use App\Domain\Order\Enums\OrderDeliveryStatus;
 use App\Domain\Order\Enums\OrderSource;
-use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Enums\RevisionAdjustmentKind;
 use App\Domain\Order\Enums\StorefrontProfitStatus;
 use App\Domain\Order\Models\Order;
@@ -849,7 +848,9 @@ class SettleStorefrontProfit
         if ($profit->profit_amount->isNegative()) {
             // Charged below its wholesale price already (D72): that stands, and no
             // other charge is raised for the same loss.
-            $charged = PartnerPayable::query()->where('order_id', $order->id)->where('status', '<>', PartnerPayableStatus::Reversed->value)->exists();
+            // One staff set to nothing or cancelled (D125) was charged all the same.
+            $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
+            $charged = $payable !== null && ! $payable->wasUndoneBySale();
 
             if (! $adjusted || $charged) {
                 return $this->decideWholesaleShortfall($profit, $order, $shortWhenItCounted);
@@ -895,7 +896,7 @@ class SettleStorefrontProfit
         $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
 
         if ($payable !== null) {
-            return $payable->status === PartnerPayableStatus::Reversed
+            return $payable->wasUndoneBySale()
                 ? [StorefrontProfitStatus::ReviewRequired, 'negative_profit']
                 : [StorefrontProfitStatus::NoProfit, 'wholesale_shortfall'];
         }

@@ -1,7 +1,7 @@
 import { Head } from '@inertiajs/react';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import ManageDue from '@/components/partner-payables/manage-due';
+import AdjustPayable from '@/components/partner-payables/adjust-payable';
 import PayableDetail from '@/components/partner-payables/payable-detail';
 import type { PartnerPayableDetail } from '@/components/partner-payables/types';
 import StatusPill from '@/components/status-pill';
@@ -9,15 +9,16 @@ import { useTranslation } from '@/hooks/use-translation';
 import { index } from '@/routes/admin/partner-payables';
 
 /**
- * One Partner's payable in full (D72), and a due Banij added (D122), which
- * those who may adjust wallets can lower or cancel while some of it is owed.
+ * One Partner's payable in full: a sale's (D72) or a due Banij added (D122).
+ * Those who may adjust wallets can adjust or cancel it until it is cancelled
+ * (D125).
  */
 export default function AdminPartnerPayable({
     payable,
-    can_lower,
+    can_adjust,
 }: {
     payable: PartnerPayableDetail;
-    can_lower: boolean;
+    can_adjust: boolean;
 }) {
     const { t } = useTranslation();
 
@@ -36,7 +37,7 @@ export default function AdminPartnerPayable({
                             label={payable.status_label}
                         />
                     }
-                    actions={can_lower && <ManageDue payable={payable} />}
+                    actions={can_adjust && <AdjustPayable payable={payable} />}
                 />
 
                 <PayableDetail payable={payable} />

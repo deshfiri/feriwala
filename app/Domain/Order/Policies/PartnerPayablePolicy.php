@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Policies;
 
 use App\Domain\Account\Enums\AccountPermission;
+use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Models\PartnerPayable;
 use App\Domain\Wallet\Policies\WalletPolicy;
 use App\Models\User;
@@ -14,9 +15,10 @@ use App\Models\User;
  * people read their own business's by membership; paying it moves the business's
  * money, so it takes whoever may ask for a withdrawal.
  *
- * Adding a due by hand, lowering it and cancelling it (D122) decide what a
- * Partner owes, so they take the right that moves a wallet by hand:
- * `wallet.adjust_wallet`, behind a freshly confirmed password on the routes.
+ * Adding a due by hand (D122), and adjusting or cancelling any payable (D125),
+ * decide what a Partner owes and can give money back, so they take the right
+ * that moves a wallet by hand: `wallet.adjust_wallet`, behind a freshly
+ * confirmed password on the routes.
  */
 class PartnerPayablePolicy
 {
@@ -41,10 +43,10 @@ class PartnerPayablePolicy
         return WalletPolicy::canAdjust($user);
     }
 
-    /** Only a due Banij added, and only while some of it is owed. */
-    public function lower(User $user, PartnerPayable $payable): bool
+    /** Any payable, paid or not, until it is cancelled (D125). */
+    public function adjust(User $user, PartnerPayable $payable): bool
     {
-        return WalletPolicy::canAdjust($user) && $payable->isManual() && $payable->status->isOwed();
+        return WalletPolicy::canAdjust($user) && $payable->status !== PartnerPayableStatus::Cancelled;
     }
 
     protected function belongsTo(User $user, PartnerPayable $payable): bool

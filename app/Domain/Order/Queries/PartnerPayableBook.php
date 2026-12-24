@@ -32,6 +32,7 @@ class PartnerPayableBook
     {
         return $this->matching($accountId, $filters)
             ->with(['order:id,public_id,reference,source', 'businessAccount:id,public_id,name,partner_number', 'raisedBy:id,name'])
+            ->withExists('adjustments')
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -66,7 +67,7 @@ class PartnerPayableBook
     public function totals(?int $accountId, array $filters): array
     {
         $sums = $this->matching($accountId, $filters)->toBase()
-            ->selectRaw('COALESCE(SUM(original_amount), 0)::text AS original')
+            ->selectRaw('COALESCE(SUM(original_amount + increased_amount), 0)::text AS original')
             ->selectRaw('COALESCE(SUM(recovered_amount), 0)::text AS recovered')
             ->selectRaw('COALESCE(SUM(reversed_amount), 0)::text AS reversed')
             ->selectRaw("COUNT(*) FILTER (WHERE status IN ('pending', 'partially_paid')) AS open")
@@ -122,6 +123,10 @@ class PartnerPayableBook
             'product' => is_array($first) ? (string) ($first['product'] ?? '') : null,
             'more_products' => max(0, count($payable->details['lines']) - 1),
             'original' => $payable->original_amount->jsonSerialize(),
+            'increased' => $payable->increased_amount->jsonSerialize(),
+            'amount' => $payable->amount()->jsonSerialize(),
+            // Staff adjusted it at some point (D125).
+            'adjusted' => (bool) ($payable->getAttribute('adjustments_exists') ?? $payable->adjustments()->exists()),
             'recovered' => $payable->recovered_amount->jsonSerialize(),
             'reversed' => $payable->reversed_amount->jsonSerialize(),
             'remaining' => $payable->remaining()->jsonSerialize(),
@@ -131,17 +136,12 @@ class PartnerPayableBook
         ];
     }
 
-    /**
-     * A due Banij let go of entirely was cancelled, not undone with a sale; one
-     * paid in part and the rest let go is closed, not paid.
-     */
+    /** One staff set to nothing (D125) was adjusted, not undone with a sale, and can be raised again. */
     protected function statusLabel(PartnerPayable $payable): string
     {
-        return match (true) {
-            $payable->isManual() && $payable->status === PartnerPayableStatus::Reversed => __('payables.manual.cancelled_status'),
-            $payable->isManual() && $payable->status === PartnerPayableStatus::Paid && $payable->reversed_amount->isPositive() => __('payables.manual.closed_status'),
-            default => $payable->status->label(),
-        };
+        return $payable->status === PartnerPayableStatus::Reversed && ! $payable->wasUndoneBySale()
+            ? __('payables.adjust.zero_status')
+            : $payable->status->label();
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Domain\Order\Enums\PartnerPayableStatus;
 use App\Domain\Order\Exceptions\PartnerDueRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\PartnerPayable;
+use App\Domain\Order\Models\PartnerPayableAdjustment;
 use App\Domain\Order\Models\PartnerPayableEntry;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
@@ -39,9 +40,11 @@ use Throwable;
  *     and never more than may be spent: money reserved, held or kept as a
  *     deposit is not touched, and no balance ever goes below zero.
  *   - **Undone** when the sale is: what was never taken is let go, and what was
- *     taken goes back as the kind of money it was. A due added by hand is only
- *     ever lowered or cancelled by staff, and only what is still owed: what was
- *     taken stays taken.
+ *     taken goes back as the kind of money it was.
+ *   - **Adjusted** by staff (D125): raised, lowered, set to nothing or
+ *     cancelled, with a reason. A raise is taken as money arrives; a lowering
+ *     lets go of what was never taken first and gives back the rest above the
+ *     new amount, as the kinds of money it was taken as.
  *
  * Every step locks the payable and then the wallet, writes one append-only entry
  * with its wallet transaction, and carries a key made of the payable and the
@@ -76,6 +79,7 @@ class PartnerPayables
             'status' => PartnerPayableStatus::Pending,
             'currency_code' => $amount->currency->value,
             'original_amount' => $amount,
+            'increased_amount' => Money::zero($amount->currency),
             'recovered_amount' => Money::zero($amount->currency),
             'reversed_amount' => Money::zero($amount->currency),
             'details' => $details,
@@ -112,6 +116,7 @@ class PartnerPayables
                 'status' => PartnerPayableStatus::Pending,
                 'currency_code' => $amount->currency->value,
                 'original_amount' => $amount,
+                'increased_amount' => Money::zero($amount->currency),
                 'recovered_amount' => Money::zero($amount->currency),
                 'reversed_amount' => Money::zero($amount->currency),
                 'details' => ['lines' => []],
@@ -134,41 +139,138 @@ class PartnerPayables
     }
 
     /**
-     * Staff lowering what is still owed on a due they added (D122): to nothing
-     * cancels the rest. Only ever less, and only what was never taken; what was
-     * taken stays taken.
+     * What an adjustment would do, worked out the one way it is then done
+     * (D125): no money moves and nothing is written.
      *
-     * @param  Money  $remaining  what is to be owed from now on
-     * @return Money what was let go
+     * Raising adds the difference to what is owed, for the wallet to pay as it
+     * can. Lowering lets go of what was never taken first, and gives back from
+     * what was taken only what is above the new amount. Nothing and Cancel give
+     * back everything taken and clear the rest; only Cancel is final.
+     *
+     * @return array{amount_before: Money, amount_after: Money, paid_before: Money, outstanding_before: Money, increase: Money, let_go: Money, refund: Money, paid_after: Money, outstanding_after: Money, status_after: PartnerPayableStatus}
      */
-    public function lower(PartnerPayable $payable, Money $remaining, string $reason, User $actor): Money
+    public function plan(PartnerPayable $payable, Money $amount, bool $cancel = false): array
     {
-        return $this->database->transaction(function () use ($payable, $remaining, $reason, $actor): Money {
+        $before = $payable->amount();
+        $zero = Money::zero($before->currency);
+        $after = $cancel ? $zero : $amount;
+
+        if ($after->currency !== $before->currency || $after->isNegative()) {
+            throw PartnerDueRefused::because(__('payables.adjust.errors.amount'));
+        }
+
+        $increase = $after->greaterThan($before) ? $after->minus($before) : $zero;
+        $undo = $before->greaterThan($after) ? $before->minus($after) : $zero;
+        $outstanding = $payable->remaining();
+        $letGo = $undo->greaterThan($outstanding) ? $outstanding : $undo;
+        $refund = $undo->minus($letGo);
+        $paidAfter = $payable->recovered_amount->minus($refund);
+
+        return [
+            'amount_before' => $before,
+            'amount_after' => $after,
+            'paid_before' => $payable->recovered_amount,
+            'outstanding_before' => $outstanding,
+            'increase' => $increase,
+            'let_go' => $letGo,
+            'refund' => $refund,
+            'paid_after' => $paidAfter,
+            'outstanding_after' => $after->minus($paidAfter),
+            'status_after' => match (true) {
+                $cancel => PartnerPayableStatus::Cancelled,
+                $after->isZero() => PartnerPayableStatus::Reversed,
+                ! $after->greaterThan($paidAfter) => PartnerPayableStatus::Paid,
+                $paidAfter->isPositive() => PartnerPayableStatus::PartiallyPaid,
+                default => PartnerPayableStatus::Pending,
+            },
+        ];
+    }
+
+    /**
+     * Staff setting any payable to a new amount, or cancelling it (D125).
+     *
+     * The payable is locked, then the wallet as money goes back to it. The same
+     * click twice makes one adjustment: the second finds the first by its key,
+     * so nothing is given back twice. What is still owed afterwards is taken
+     * from the wallet as every credit takes it.
+     */
+    public function adjust(PartnerPayable $payable, Money $amount, string $reason, User $actor, string $idempotencyKey, bool $cancel = false): PartnerPayableAdjustment
+    {
+        $adjustment = $this->database->transaction(function () use ($payable, $amount, $reason, $actor, $idempotencyKey, $cancel): PartnerPayableAdjustment {
             $locked = PartnerPayable::query()->lockForUpdate()->findOrFail($payable->id);
+            $existing = PartnerPayableAdjustment::query()->where('idempotency_key', $idempotencyKey)->first();
 
-            if (! $locked->isManual()) {
-                throw PartnerDueRefused::because(__('payables.manual.errors.not_manual'));
+            if ($existing !== null) {
+                if ($existing->partner_payable_id !== $locked->id) {
+                    throw PartnerDueRefused::because(__('payables.adjust.errors.used'));
+                }
+
+                return $existing;
             }
 
-            if (! $locked->status->isOwed() || ! $locked->remaining()->isPositive()) {
-                throw PartnerDueRefused::because(__('payables.manual.errors.nothing_owed'));
+            if ($locked->status === PartnerPayableStatus::Cancelled) {
+                throw PartnerDueRefused::because(__('payables.adjust.errors.cancelled'));
             }
 
-            if ($remaining->currency !== $locked->remaining()->currency || $remaining->isNegative() || ! $locked->remaining()->greaterThan($remaining)) {
-                throw PartnerDueRefused::because(__('payables.manual.errors.not_less', ['amount' => $locked->remaining()->format()]));
+            $plan = $this->plan($locked, $amount, $cancel);
+
+            if (! $cancel && $plan['amount_after']->equals($plan['amount_before'])) {
+                throw PartnerDueRefused::because(__('payables.adjust.errors.same', ['amount' => $plan['amount_before']->format()]));
             }
 
-            $letGo = $locked->remaining()->minus($remaining);
-            $cancelled = $remaining->isZero();
+            if ($plan['increase']->isPositive()) {
+                $this->enter($locked, PartnerPayableEntry::INCREASED, $plan['increase'], $this->key($locked), null, PartnerPayableEntry::BY_STAFF, $actor, $reason);
+                $locked->forceFill(['increased_amount' => $locked->increased_amount->plus($plan['increase'])]);
+            }
 
-            $this->enter($locked, PartnerPayableEntry::REVERSED, $letGo, $this->key($locked), null, PartnerPayableEntry::BY_STAFF, $actor, $reason);
-            $locked->forceFill(['reversed_amount' => $locked->reversed_amount->plus($letGo)]);
-            $this->settle($locked);
-            $this->record($locked, $cancelled ? 'partner_payable.manual_cancelled' : 'partner_payable.manual_lowered', $letGo, $actor, $reason);
-            $this->tell($locked, PartnerPayableUpdated::REVERSED, $letGo);
+            if ($plan['let_go']->isPositive()) {
+                $this->enter($locked, PartnerPayableEntry::REVERSED, $plan['let_go'], $this->key($locked), null, PartnerPayableEntry::BY_STAFF, $actor, $reason);
+                $locked->forceFill(['reversed_amount' => $locked->reversed_amount->plus($plan['let_go'])]);
+            }
 
-            return $letGo;
+            if ($plan['refund']->isPositive()) {
+                $this->giveBack($locked, $plan['refund'], $reason, $actor);
+                $locked->forceFill([
+                    'recovered_amount' => $locked->recovered_amount->minus($plan['refund']),
+                    'reversed_amount' => $locked->reversed_amount->plus($plan['refund']),
+                ]);
+            }
+
+            $this->settle($locked, $cancel);
+
+            $adjustment = $locked->adjustments()->create([
+                'kind' => $cancel ? PartnerPayableAdjustment::CANCEL : PartnerPayableAdjustment::ADJUST,
+                'currency_code' => $locked->currency_code,
+                'amount_before' => $plan['amount_before'],
+                'amount_after' => $plan['amount_after'],
+                'paid_before' => $plan['paid_before'],
+                'increased' => $plan['increase'],
+                'let_go' => $plan['let_go'],
+                'refunded' => $plan['refund'],
+                'reason' => $reason,
+                'actor_id' => $actor->id,
+                'idempotency_key' => $idempotencyKey,
+                'created_at' => CarbonImmutable::now(),
+            ]);
+
+            $this->record($locked, $cancel ? 'partner_payable.cancelled' : 'partner_payable.adjusted', $plan['amount_after'], $actor, $reason, [
+                'amount_before' => $plan['amount_before']->toDecimal(),
+                'amount_after' => $plan['amount_after']->toDecimal(),
+                'paid_before' => $plan['paid_before']->toDecimal(),
+                'increased' => $plan['increase']->toDecimal(),
+                'let_go' => $plan['let_go']->toDecimal(),
+                'refunded' => $plan['refund']->toDecimal(),
+                'adjustment' => $adjustment->public_id,
+            ]);
+            $this->tell($locked, $cancel ? PartnerPayableUpdated::CANCELLED : PartnerPayableUpdated::ADJUSTED, $plan['amount_after']);
+
+            return $adjustment;
         });
+
+        // What is owed now is taken as every credit takes it: after the adjustment is written, under its own lock.
+        $this->recover($payable->refresh());
+
+        return $adjustment;
     }
 
     /**
@@ -264,17 +366,32 @@ class PartnerPayables
     {
         $payable = PartnerPayable::query()->where('order_id', $order->id)->lockForUpdate()->first();
 
-        if ($payable === null || $payable->status === PartnerPayableStatus::Reversed) {
+        if ($payable === null || $payable->status === PartnerPayableStatus::Cancelled) {
             return;
         }
 
-        $standing = $payable->original_amount->minus($payable->reversed_amount);
+        // What the sale itself left owing, before this change: its first amount,
+        // less what earlier changes to the sale undid. Staff adjustments (D125)
+        // are their own, and the sale lowers the payable only by what it lost,
+        // never below nothing.
+        $undoneBySale = $payable->entries()
+            ->whereNull('method')
+            ->whereIn('type', [PartnerPayableEntry::REVERSED, PartnerPayableEntry::RETURNED])
+            ->get()
+            ->reduce(fn (Money $sum, PartnerPayableEntry $entry) => $sum->plus($entry->amount), Money::zero($payable->original_amount->currency));
+        $standing = $payable->original_amount->minus($undoneBySale);
 
         if (! $standing->greaterThan($owed)) {
             return;
         }
 
         $undo = $standing->minus($owed);
+        $undo = $undo->greaterThan($payable->amount()) ? $payable->amount() : $undo;
+
+        if (! $undo->isPositive()) {
+            return;
+        }
+
         $untaken = $payable->remaining();
         $letGo = $undo->greaterThan($untaken) ? $untaken : $undo;
         $giveBack = $undo->minus($letGo);
@@ -302,7 +419,7 @@ class PartnerPayables
      * withdrawn first, never more of it than was taken and is not back yet, and
      * the rest as credit that can be spent here.
      */
-    protected function giveBack(PartnerPayable $payable, Money $amount, string $reason): void
+    protected function giveBack(PartnerPayable $payable, Money $amount, string $reason, ?User $actor = null): void
     {
         $wallet = $this->openWallet->handle($payable->businessAccount, $amount->currency);
         $entries = $payable->entries()->with('walletTransaction')->whereIn('type', [PartnerPayableEntry::RECOVERED, PartnerPayableEntry::RETURNED])->get();
@@ -330,23 +447,32 @@ class PartnerPayables
                 $share,
                 new PostingContext(
                     source: 'partner_payable',
-                    description: __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order?->reference]),
+                    description: match (true) {
+                        $actor !== null => __('payables.ledger.adjusted', ['reference' => $payable->reference]),
+                        $payable->isManual() => __('payables.ledger.manual_returned', ['reference' => $payable->reference]),
+                        default => __('payables.ledger.returned', ['reference' => $payable->reference, 'order' => $payable->order?->reference]),
+                    },
                     idempotencyKey: $key,
                     reason: $reason,
+                    actorId: $actor?->id,
                     direction: LedgerDirection::Credit,
                     correctsLedgerEntryId: $corrects,
                 ),
                 $kind,
             );
-            $this->enter($payable, PartnerPayableEntry::RETURNED, $share, $key, $transaction->id, null, null, $reason);
+            $this->enter($payable, PartnerPayableEntry::RETURNED, $share, $key, $transaction->id, $actor === null ? null : PartnerPayableEntry::BY_STAFF, $actor, $reason);
         }
     }
 
-    /** Where it stands follows from its figures, as the database checks. */
-    protected function settle(PartnerPayable $payable): void
+    /**
+     * Where it stands follows from its figures, as the database checks; only a
+     * cancellation says so of itself (D125).
+     */
+    protected function settle(PartnerPayable $payable, bool $cancel = false): void
     {
         $to = match (true) {
-            $payable->reversed_amount->equals($payable->original_amount) => PartnerPayableStatus::Reversed,
+            $cancel => PartnerPayableStatus::Cancelled,
+            $payable->reversed_amount->equals($payable->due()) => PartnerPayableStatus::Reversed,
             ! $payable->remaining()->isPositive() => PartnerPayableStatus::Paid,
             $payable->recovered_amount->isPositive() => PartnerPayableStatus::PartiallyPaid,
             default => PartnerPayableStatus::Pending,
@@ -358,7 +484,7 @@ class PartnerPayables
 
         $payable->forceFill([
             'settled_at' => $to === PartnerPayableStatus::Paid ? ($payable->settled_at ?? CarbonImmutable::now()) : null,
-            'reversed_at' => $to === PartnerPayableStatus::Reversed ? CarbonImmutable::now() : null,
+            'reversed_at' => in_array($to, [PartnerPayableStatus::Reversed, PartnerPayableStatus::Cancelled], true) ? ($payable->reversed_at ?? CarbonImmutable::now()) : null,
         ])->save();
     }
 
@@ -383,7 +509,10 @@ class PartnerPayables
         return 'partner-payable:'.$payable->public_id.':'.($payable->entries()->count() + 1);
     }
 
-    protected function record(PartnerPayable $payable, string $action, Money $amount, ?User $actor = null, ?string $reason = null): void
+    /**
+     * @param  array<string, string>  $figures  what an adjustment moved (D125)
+     */
+    protected function record(PartnerPayable $payable, string $action, Money $amount, ?User $actor = null, ?string $reason = null, array $figures = []): void
     {
         $this->audit->handle(new AuditEntry(
             action: $action,
@@ -399,6 +528,7 @@ class PartnerPayables
                 'amount' => $amount->toDecimal(),
                 'remaining' => $payable->remaining()->toDecimal(),
                 'status' => $payable->status->value,
+                ...$figures,
             ],
             reason: $reason,
             accountId: $payable->business_account_id,
