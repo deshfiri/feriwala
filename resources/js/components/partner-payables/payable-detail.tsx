@@ -8,9 +8,10 @@ import type { Money } from '@/lib/money';
 import { isPositive } from '@/lib/money';
 
 /**
- * One record of what a Partner owes: the figures, why it is owed product by
- * product, and everything taken, given back or let go since. The same for staff
- * and the Partner; every figure is the server's.
+ * One record of what a Partner owes: the figures, why it is owed (product by
+ * product for a sale, in Banij's own words for a due added by hand), and
+ * everything taken, given back or let go since. The same for staff and the
+ * Partner; every figure is the server's.
  */
 export default function PayableDetail({
     payable,
@@ -40,7 +41,13 @@ export default function PayableDetail({
                         />
                     </DetailItem>
                     {isPositive(payable.reversed) && (
-                        <DetailItem label={t('payables.fields.reversed')}>
+                        <DetailItem
+                            label={t(
+                                payable.kind === 'manual'
+                                    ? 'payables.manual.reversed'
+                                    : 'payables.fields.reversed',
+                            )}
+                        >
                             <MoneyAmount amount={payable.reversed} />
                         </DetailItem>
                     )}
@@ -56,11 +63,29 @@ export default function PayableDetail({
                             )}
                         </DetailItem>
                     )}
-                    <DetailItem label={t('payables.fields.order')}>
-                        <Link href={payable.order.url} className={link}>
-                            {payable.order.reference}
-                        </Link>
-                    </DetailItem>
+                    {payable.order ? (
+                        <DetailItem label={t('payables.fields.order')}>
+                            <Link href={payable.order.url} className={link}>
+                                {payable.order.reference}
+                            </Link>
+                        </DetailItem>
+                    ) : (
+                        <DetailItem label={t('payables.fields.for')}>
+                            {t('payables.manual.label')}
+                        </DetailItem>
+                    )}
+                    {payable.staff_reference && (
+                        <DetailItem
+                            label={t('payables.fields.staff_reference')}
+                        >
+                            {payable.staff_reference}
+                        </DetailItem>
+                    )}
+                    {payable.raised_by && (
+                        <DetailItem label={t('payables.fields.added_by')}>
+                            {payable.raised_by}
+                        </DetailItem>
+                    )}
                     <DetailItem label={t('payables.fields.created_at')}>
                         {when(payable.created_at)}
                     </DetailItem>
@@ -77,73 +102,93 @@ export default function PayableDetail({
                 </DetailList>
             </SectionCard>
 
-            <SectionCard
-                title={t('payables.reason_title')}
-                description={t('payables.reason_body')}
-            >
-                <ul className="divide-border divide-y">
-                    {payable.lines.map((line, index) => (
-                        <li
-                            key={`${line.sku ?? line.product}-${index}`}
-                            className="space-y-3 py-4 first:pt-0"
-                        >
-                            <div>
-                                <p className="text-sm font-medium">
-                                    {line.product}
-                                    {line.variant && ` · ${line.variant}`}
-                                </p>
-                                <p className="text-muted-foreground text-xs">
-                                    {[
-                                        line.sku,
-                                        `${t('payables.fields.quantity')}: ${line.quantity.toLocaleString(locale)}`,
-                                    ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                </p>
-                            </div>
-                            <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
-                                <Figure
-                                    label={t('payables.fields.selling_price')}
-                                    amount={line.selling_unit_price}
-                                />
-                                <Figure
-                                    label={t('payables.fields.wholesale_price')}
-                                    amount={line.wholesale_unit_price}
-                                />
-                                <Figure
-                                    label={t(
-                                        'payables.fields.wholesale_when_sold',
-                                    )}
-                                    amount={line.wholesale_unit_price_when_sold}
-                                />
-                                <Figure
-                                    label={t('payables.fields.shortfall')}
-                                    amount={line.shortfall}
-                                    strong
-                                />
-                            </dl>
-                        </li>
-                    ))}
-                </ul>
+            {payable.kind === 'manual' ? (
+                <SectionCard title={t('payables.manual.reason_title')}>
+                    <p
+                        className="text-sm whitespace-pre-line"
+                        data-test="due-reason"
+                    >
+                        {payable.reason}
+                    </p>
+                </SectionCard>
+            ) : (
+                <SectionCard
+                    title={t('payables.reason_title')}
+                    description={t('payables.reason_body')}
+                >
+                    <ul className="divide-border divide-y">
+                        {payable.lines.map((line, index) => (
+                            <li
+                                key={`${line.sku ?? line.product}-${index}`}
+                                className="space-y-3 py-4 first:pt-0"
+                            >
+                                <div>
+                                    <p className="text-sm font-medium">
+                                        {line.product}
+                                        {line.variant && ` · ${line.variant}`}
+                                    </p>
+                                    <p className="text-muted-foreground text-xs">
+                                        {[
+                                            line.sku,
+                                            `${t('payables.fields.quantity')}: ${line.quantity.toLocaleString(locale)}`,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </p>
+                                </div>
+                                <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4">
+                                    <Figure
+                                        label={t(
+                                            'payables.fields.selling_price',
+                                        )}
+                                        amount={line.selling_unit_price}
+                                    />
+                                    <Figure
+                                        label={t(
+                                            'payables.fields.wholesale_price',
+                                        )}
+                                        amount={line.wholesale_unit_price}
+                                    />
+                                    <Figure
+                                        label={t(
+                                            'payables.fields.wholesale_when_sold',
+                                        )}
+                                        amount={
+                                            line.wholesale_unit_price_when_sold
+                                        }
+                                    />
+                                    <Figure
+                                        label={t('payables.fields.shortfall')}
+                                        amount={line.shortfall}
+                                        strong
+                                    />
+                                </dl>
+                            </li>
+                        ))}
+                    </ul>
 
-                <dl className="border-border ml-auto max-w-md space-y-1.5 border-t pt-4 text-sm">
-                    <Row
-                        label={t('payables.breakdown.below_wholesale')}
-                        amount={below_wholesale}
-                    />
-                    <Row label={t('payables.breakdown.fees')} amount={fees} />
-                    <Row
-                        label={t('payables.breakdown.earned')}
-                        amount={earned_on_other_products}
-                        less
-                    />
-                    <Row
-                        label={t('payables.breakdown.total')}
-                        amount={payable.original}
-                        strong
-                    />
-                </dl>
-            </SectionCard>
+                    <dl className="border-border ml-auto max-w-md space-y-1.5 border-t pt-4 text-sm">
+                        <Row
+                            label={t('payables.breakdown.below_wholesale')}
+                            amount={below_wholesale}
+                        />
+                        <Row
+                            label={t('payables.breakdown.fees')}
+                            amount={fees}
+                        />
+                        <Row
+                            label={t('payables.breakdown.earned')}
+                            amount={earned_on_other_products}
+                            less
+                        />
+                        <Row
+                            label={t('payables.breakdown.total')}
+                            amount={payable.original}
+                            strong
+                        />
+                    </dl>
+                </SectionCard>
+            )}
 
             <SectionCard title={t('payables.history_title')}>
                 {payable.entries.length === 0 ? (

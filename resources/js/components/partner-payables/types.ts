@@ -1,14 +1,21 @@
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 
-/** What a Partner owes for one sale (App\Domain\Order\Queries\PartnerPayableBook). */
+/**
+ * What a Partner owes: for one sale (D72), or a due Banij added by hand (D122)
+ * (App\Domain\Order\Queries\PartnerPayableBook).
+ */
 export type PartnerPayableRow = {
     id: string;
     reference: string;
+    /** A sale's payable names its order; a manual due names why it is owed. */
+    kind: 'order' | 'manual';
     status: 'pending' | 'partially_paid' | 'paid' | 'reversed';
     status_label: string;
     status_tone: StatusTone;
-    order: { reference: string; url: string };
+    order: { reference: string; url: string } | null;
+    reason: string | null;
+    staff_reference: string | null;
     /** Staff only: a Partner reads their own records. */
     partner: { name: string; number: string | null; url: string } | null;
     product: string | null;
@@ -47,6 +54,8 @@ export type PartnerPayableEntryRow = {
 };
 
 export type PartnerPayableDetail = PartnerPayableRow & {
+    /** A manual due: the member of staff for staff, "Banij" for the Partner. */
+    raised_by: string | null;
     lines: PartnerPayableLine[];
     breakdown: {
         below_wholesale: Money | null;
@@ -58,6 +67,7 @@ export type PartnerPayableDetail = PartnerPayableRow & {
 
 /** Summed on the server, over the records the filters leave. */
 export type PartnerPayableTotals = {
+    original: Money;
     outstanding: Money;
     recovered: Money;
     reversed: Money;
@@ -87,4 +97,12 @@ export type WalletOwed = {
     top_up: Money;
     has_other_charges: boolean;
     url: string;
+};
+
+/** A Partner a due can be added for (staff only). */
+export type DuePartnerOption = {
+    id: string;
+    label: string;
+    note: string | null;
+    words: string[];
 };

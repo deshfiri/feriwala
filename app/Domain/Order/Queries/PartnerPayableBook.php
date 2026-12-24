@@ -15,9 +15,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 
 /**
- * What Partners owe for sales below their wholesale price (D72), as staff and
- * the Partner themselves read it. Every figure is the record's own: nothing is
- * worked out for a screen.
+ * What Partners owe — for sales below their wholesale price (D72) and dues Banij
+ * added by hand (D122) — as staff and the Partner themselves read it. Every
+ * figure is the record's own: nothing is worked out for a screen.
  */
 class PartnerPayableBook
 {
@@ -31,7 +31,7 @@ class PartnerPayableBook
     public function paginate(?int $accountId, array $filters): LengthAwarePaginator
     {
         return $this->matching($accountId, $filters)
-            ->with(['order:id,public_id,reference,source', 'businessAccount:id,public_id,name,partner_number'])
+            ->with(['order:id,public_id,reference,source', 'businessAccount:id,public_id,name,partner_number', 'raisedBy:id,name'])
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
@@ -57,11 +57,11 @@ class PartnerPayableBook
     }
 
     /**
-     * What is owed, what has been recovered and what was let go, over the same
-     * records the filters leave.
+     * What was owed in all, what has been recovered, what is still owed and what
+     * was let go, over the same records the filters leave.
      *
      * @param  array{search: string|null, status: string|null, from: string|null, to: string|null}  $filters
-     * @return array{outstanding: array<string, mixed>, recovered: array<string, mixed>, reversed: array<string, mixed>, open: int}
+     * @return array{original: array<string, mixed>, outstanding: array<string, mixed>, recovered: array<string, mixed>, reversed: array<string, mixed>, open: int}
      */
     public function totals(?int $accountId, array $filters): array
     {
@@ -75,6 +75,7 @@ class PartnerPayableBook
         $money = fn (string $column): Money => Money::fromDecimal((string) ($sums->{$column} ?? '0'), Currency::base());
 
         return [
+            'original' => $money('original')->jsonSerialize(),
             'outstanding' => $money('original')->minus($money('recovered'))->minus($money('reversed'))->jsonSerialize(),
             'recovered' => $money('recovered')->jsonSerialize(),
             'reversed' => $money('reversed')->jsonSerialize(),
@@ -96,19 +97,23 @@ class PartnerPayableBook
     public function row(PartnerPayable $payable, bool $forStaff): array
     {
         $first = $payable->details['lines'][0] ?? null;
+        $order = $payable->order;
 
         return [
             'id' => $payable->public_id,
             'reference' => $payable->reference,
+            'kind' => $payable->isManual() ? 'manual' : 'order',
             'status' => $payable->status->value,
-            'status_label' => $payable->status->label(),
+            'status_label' => $this->statusLabel($payable),
             'status_tone' => $payable->status->tone(),
-            'order' => [
-                'reference' => $payable->order->reference,
+            'order' => $order === null ? null : [
+                'reference' => $order->reference,
                 'url' => $forStaff
-                    ? route('admin.store-orders.show', $payable->order->public_id)
-                    : route('store-orders.show', $payable->order->public_id),
+                    ? route('admin.store-orders.show', $order->public_id)
+                    : route('store-orders.show', $order->public_id),
             ],
+            'reason' => $payable->reason,
+            'staff_reference' => $payable->staff_reference,
             'partner' => $forStaff ? [
                 'name' => $payable->businessAccount->name,
                 'number' => $payable->businessAccount->partner_number,
@@ -127,19 +132,34 @@ class PartnerPayableBook
     }
 
     /**
+     * A due Banij let go of entirely was cancelled, not undone with a sale; one
+     * paid in part and the rest let go is closed, not paid.
+     */
+    protected function statusLabel(PartnerPayable $payable): string
+    {
+        return match (true) {
+            $payable->isManual() && $payable->status === PartnerPayableStatus::Reversed => __('payables.manual.cancelled_status'),
+            $payable->isManual() && $payable->status === PartnerPayableStatus::Paid && $payable->reversed_amount->isPositive() => __('payables.manual.closed_status'),
+            default => $payable->status->label(),
+        };
+    }
+
+    /**
      * One record in full: how it came about, and everything that happened to it.
      *
      * @return array<string, mixed>
      */
     public function detail(PartnerPayable $payable, bool $forStaff): array
     {
-        $payable->loadMissing(['order', 'businessAccount', 'entries.walletTransaction.wallet:id,public_id', 'entries.actor:id,name']);
+        $payable->loadMissing(['order', 'businessAccount', 'raisedBy:id,name', 'entries.walletTransaction.wallet:id,public_id', 'entries.actor:id,name']);
         $currency = Currency::from($payable->currency_code);
         $money = fn (mixed $amount): ?array => is_string($amount) && is_numeric($amount) ? Money::fromDecimal($amount, $currency)->jsonSerialize() : null;
         $breakdown = $payable->details['breakdown'] ?? [];
 
         return [
             ...$this->row($payable, $forStaff),
+            // Staff see who added it; the Partner sees that Banij did.
+            'raised_by' => $payable->isManual() ? ($forStaff ? $payable->raisedBy?->name : __('payables.manual.by_banij')) : null,
             'lines' => array_map(fn (array $line) => [
                 'product' => (string) ($line['product'] ?? ''),
                 'variant' => $line['variant'] ?? null,
@@ -164,7 +184,8 @@ class PartnerPayableBook
                     'type_label' => __('payables.entries.'.($entry->method === null ? $entry->type : $entry->type.'_'.$entry->method)),
                     'amount' => $entry->amount->jsonSerialize(),
                     'reason' => $entry->reason,
-                    'by' => $entry->actor?->name,
+                    // A Partner is not told which member of staff lowered it.
+                    'by' => $entry->method === PartnerPayableEntry::BY_STAFF && ! $forStaff ? null : $entry->actor?->name,
                     'transaction' => $this->transaction($entry->walletTransaction, $forStaff),
                     'at' => $entry->created_at->toIso8601String(),
                 ])
@@ -199,6 +220,8 @@ class PartnerPayableBook
             ->when($filters['to'] !== null, fn (Builder $query) => $query->where('created_at', '<=', Carbon::parse((string) $filters['to'])->endOfDay()))
             ->when($filters['search'] !== null, fn (Builder $query) => Search::in($query, $filters['search'], [
                 Search::code('partner_payables.reference'),
+                Search::code('partner_payables.staff_reference'),
+                Search::text('partner_payables.reason'),
                 // The order it is for, and the wallet postings that settled it, by their references.
                 Search::custom(word: fn ($any, string $word) => $any
                     ->orWhereIn('partner_payables.order_id', Order::query()->select('orders.id')

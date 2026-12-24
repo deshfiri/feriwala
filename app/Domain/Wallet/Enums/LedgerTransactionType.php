@@ -132,6 +132,13 @@ enum LedgerTransactionType: string
     case PartnerPayableDebit = 'partner_payable_debit';
 
     /**
+     * A due Banij added for a Partner by hand (D122): taken whole or in part, as
+     * the wallet has it. A debit only; staff lower or cancel only what was never
+     * taken, so nothing answers it.
+     */
+    case ManualDueDebit = 'manual_due_debit';
+
+    /**
      * The kind of money a credit of this type brings in, where that is not a
      * decision somebody has to make (D-new).
      *
@@ -213,6 +220,7 @@ enum LedgerTransactionType: string
             self::CodShortfallDebit,
             self::ExchangeShareDebit,
             self::PartnerPayableDebit,
+            self::ManualDueDebit,
             self::SmsChargeDebit,
             self::RefundDebit => LedgerDirection::Debit,
 
@@ -309,6 +317,7 @@ enum LedgerTransactionType: string
             self::CodShortfallDebit => 'COD shortfall',
             self::ExchangeShareDebit => 'Exchange price difference',
             self::PartnerPayableDebit => 'Wholesale price shortfall',
+            self::ManualDueDebit => 'Due added by Banij',
             self::SmsChargeDebit => 'SMS notifications',
         };
     }
