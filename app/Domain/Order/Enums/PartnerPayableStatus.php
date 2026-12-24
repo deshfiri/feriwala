@@ -18,16 +18,16 @@ enum PartnerPayableStatus: string implements TransitionableState
 
     /**
      * Nothing is owed and what was taken went back: the sale it came from was
-     * undone, or staff set it to nothing (D125), which can still be raised again.
+     * undone, or staff set it to nothing (D126), which can still be raised again.
      */
     case Reversed = 'reversed';
 
-    /** Cancelled by staff (D125): nothing owed, everything paid given back, and final. */
+    /** Cancelled by staff (D126): nothing owed, everything paid given back, and final. */
     case Cancelled = 'cancelled';
 
     /**
      * A paid one opens again by being undone in part, or raised by staff; one
-     * set to nothing opens again when staff raise it (D125). Cancelled is final.
+     * set to nothing opens again when staff raise it (D126). Cancelled is final.
      *
      * @return array<int, self>
      */

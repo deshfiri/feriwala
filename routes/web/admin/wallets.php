@@ -77,7 +77,7 @@ Route::get('partner-payables/{payable}', [PartnerPayableController::class, 'show
 Route::post('partner-payables', [PartnerPayableController::class, 'store'])
     ->middleware(RequirePassword::class)
     ->name('partner-payables.store');
-// Any payable adjusted or cancelled (D125): the same guard, after a preview that writes nothing.
+// Any payable adjusted or cancelled (D126): the same guard, after a preview that writes nothing.
 Route::post('partner-payables/{payable}/adjustment-preview', [PartnerPayableController::class, 'preview'])
     ->name('partner-payables.preview');
 Route::post('partner-payables/{payable}/adjust', [PartnerPayableController::class, 'adjust'])

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Staff adjusting any payable (D125): raising it, lowering it, setting it to
+ * Staff adjusting any payable (D126): raising it, lowering it, setting it to
  * nothing, or cancelling it for good.
  *
  * What a payable was first raised for still never changes. A raise is its own

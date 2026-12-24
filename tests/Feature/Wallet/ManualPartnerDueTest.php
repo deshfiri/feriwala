@@ -28,7 +28,7 @@ use Tests\TestCase;
  * Partner owes, so it is taken from the wallet the same way: at once as far as
  * the wallet can spend, the rest from money that arrives later, never below
  * zero, and no more once it is paid. Adjusting and cancelling it, as any
- * payable, is tested in PayableAdjustmentTest (D125).
+ * payable, is tested in PayableAdjustmentTest (D126).
  */
 
 beforeEach(function () {

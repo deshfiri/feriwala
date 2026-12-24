@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One adjustment staff made to a payable (D125): what it stood at, what it was
+ * One adjustment staff made to a payable (D126): what it stood at, what it was
  * set to, and what that raised, let go of and gave back. Written once, under the
  * key of the click that made it; the database refuses to change or remove it.
  *

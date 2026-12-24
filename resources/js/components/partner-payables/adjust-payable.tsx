@@ -37,7 +37,7 @@ type PreviewAnswer =
     | { valid: false; message: string };
 
 /**
- * Adjusting any payable, or cancelling it for good (D125).
+ * Adjusting any payable, or cancelling it for good (D126).
  *
  * Every figure is the server's: the form sends what was typed and shows the
  * breakdown the server works out (what it adds to collect, lets go of and gives

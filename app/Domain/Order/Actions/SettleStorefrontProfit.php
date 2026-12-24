@@ -848,7 +848,7 @@ class SettleStorefrontProfit
         if ($profit->profit_amount->isNegative()) {
             // Charged below its wholesale price already (D72): that stands, and no
             // other charge is raised for the same loss.
-            // One staff set to nothing or cancelled (D125) was charged all the same.
+            // One staff set to nothing or cancelled (D126) was charged all the same.
             $payable = PartnerPayable::query()->where('order_id', $order->id)->first();
             $charged = $payable !== null && ! $payable->wasUndoneBySale();
 

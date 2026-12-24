@@ -26,7 +26,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /*
- * D125: staff adjust any payable, paid or not. Raising it adds the difference,
+ * D126: staff adjust any payable, paid or not. Raising it adds the difference,
  * taken from the wallet as money allows. Lowering it lets go of what was never
  * taken first and gives back what was paid above the new amount. Nothing gives
  * everything back and stays open; Cancel gives everything back and is final.

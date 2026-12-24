@@ -11,7 +11,7 @@ import { index } from '@/routes/admin/partner-payables';
 /**
  * One Partner's payable in full: a sale's (D72) or a due Banij added (D122).
  * Those who may adjust wallets can adjust or cancel it until it is cancelled
- * (D125).
+ * (D126).
  */
 export default function AdminPartnerPayable({
     payable,

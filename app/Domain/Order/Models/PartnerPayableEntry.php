@@ -46,7 +46,7 @@ class PartnerPayableEntry extends Model
     /** No longer owed, and never taken. */
     public const REVERSED = 'reversed';
 
-    /** Raised by staff (D125): more is owed than before. */
+    /** Raised by staff (D126): more is owed than before. */
     public const INCREASED = 'increased';
 
     /** Taken by Banij as soon as the wallet had it. */
@@ -55,7 +55,7 @@ class PartnerPayableEntry extends Model
     /** Paid by the Partner, who pressed the button. */
     public const BY_PARTNER = 'by_partner';
 
-    /** Raised, lowered, given back or cancelled by Banij, with the reason given (D122, D125). */
+    /** Raised, lowered, given back or cancelled by Banij, with the reason given (D122, D126). */
     public const BY_STAFF = 'by_staff';
 
     public const UPDATED_AT = null;

@@ -3728,7 +3728,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Banij's own network is never called.** Every address, and every redirect (at most three), must point at a public address checked just before the call, as for partner websites (D29). Only http and https are taken.
 - **Videos and other links are unchanged.** A link to a video is never fetched and is still a link; other links are still only opened. The mobile app is given a picture's link as an image block, and its rows say `by_link`.
 
-## D125 — Staff can adjust or cancel any payable, paid or not (2026-12-25) — **amends D122 and D86**
+## D126 — Staff can adjust or cancel any payable, paid or not (2026-12-25) — **amends D122 and D86**
 
 **Instructed by the Project Owner on 2026-12-25:** "Allow authorized admins to increase, decrease, or cancel any payable, whether unpaid, partially paid, or fully paid": an increase is collected automatically from the wallet; a decrease below what was paid refunds the excess to the wallet; setting it to zero refunds everything paid and clears the rest; cancelling does the same and marks it Cancelled; a reason and a confirmation with the full breakdown come first; "Adjust Amount" replaces "Lower Due". Asked, the owner chose: **every payable**, including those a sale raised (D72), and **zero stays open** while Cancel is final.
 

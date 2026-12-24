@@ -125,7 +125,7 @@ class PartnerPayableBook
             'original' => $payable->original_amount->jsonSerialize(),
             'increased' => $payable->increased_amount->jsonSerialize(),
             'amount' => $payable->amount()->jsonSerialize(),
-            // Staff adjusted it at some point (D125).
+            // Staff adjusted it at some point (D126).
             'adjusted' => (bool) ($payable->getAttribute('adjustments_exists') ?? $payable->adjustments()->exists()),
             'recovered' => $payable->recovered_amount->jsonSerialize(),
             'reversed' => $payable->reversed_amount->jsonSerialize(),
@@ -136,7 +136,7 @@ class PartnerPayableBook
         ];
     }
 
-    /** One staff set to nothing (D125) was adjusted, not undone with a sale, and can be raised again. */
+    /** One staff set to nothing (D126) was adjusted, not undone with a sale, and can be raised again. */
     protected function statusLabel(PartnerPayable $payable): string
     {
         return $payable->status === PartnerPayableStatus::Reversed && ! $payable->wasUndoneBySale()

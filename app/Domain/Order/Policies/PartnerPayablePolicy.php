@@ -15,7 +15,7 @@ use App\Models\User;
  * people read their own business's by membership; paying it moves the business's
  * money, so it takes whoever may ask for a withdrawal.
  *
- * Adding a due by hand (D122), and adjusting or cancelling any payable (D125),
+ * Adding a due by hand (D122), and adjusting or cancelling any payable (D126),
  * decide what a Partner owes and can give money back, so they take the right
  * that moves a wallet by hand: `wallet.adjust_wallet`, behind a freshly
  * confirmed password on the routes.
@@ -43,7 +43,7 @@ class PartnerPayablePolicy
         return WalletPolicy::canAdjust($user);
     }
 
-    /** Any payable, paid or not, until it is cancelled (D125). */
+    /** Any payable, paid or not, until it is cancelled (D126). */
     public function adjust(User $user, PartnerPayable $payable): bool
     {
         return WalletPolicy::canAdjust($user) && $payable->status !== PartnerPayableStatus::Cancelled;

@@ -41,7 +41,7 @@ use Throwable;
  *     deposit is not touched, and no balance ever goes below zero.
  *   - **Undone** when the sale is: what was never taken is let go, and what was
  *     taken goes back as the kind of money it was.
- *   - **Adjusted** by staff (D125): raised, lowered, set to nothing or
+ *   - **Adjusted** by staff (D126): raised, lowered, set to nothing or
  *     cancelled, with a reason. A raise is taken as money arrives; a lowering
  *     lets go of what was never taken first and gives back the rest above the
  *     new amount, as the kinds of money it was taken as.
@@ -140,7 +140,7 @@ class PartnerPayables
 
     /**
      * What an adjustment would do, worked out the one way it is then done
-     * (D125): no money moves and nothing is written.
+     * (D126): no money moves and nothing is written.
      *
      * Raising adds the difference to what is owed, for the wallet to pay as it
      * can. Lowering lets go of what was never taken first, and gives back from
@@ -187,7 +187,7 @@ class PartnerPayables
     }
 
     /**
-     * Staff setting any payable to a new amount, or cancelling it (D125).
+     * Staff setting any payable to a new amount, or cancelling it (D126).
      *
      * The payable is locked, then the wallet as money goes back to it. The same
      * click twice makes one adjustment: the second finds the first by its key,
@@ -371,7 +371,7 @@ class PartnerPayables
         }
 
         // What the sale itself left owing, before this change: its first amount,
-        // less what earlier changes to the sale undid. Staff adjustments (D125)
+        // less what earlier changes to the sale undid. Staff adjustments (D126)
         // are their own, and the sale lowers the payable only by what it lost,
         // never below nothing.
         $undoneBySale = $payable->entries()
@@ -466,7 +466,7 @@ class PartnerPayables
 
     /**
      * Where it stands follows from its figures, as the database checks; only a
-     * cancellation says so of itself (D125).
+     * cancellation says so of itself (D126).
      */
     protected function settle(PartnerPayable $payable, bool $cancel = false): void
     {
@@ -510,7 +510,7 @@ class PartnerPayables
     }
 
     /**
-     * @param  array<string, string>  $figures  what an adjustment moved (D125)
+     * @param  array<string, string>  $figures  what an adjustment moved (D126)
      */
     protected function record(PartnerPayable $payable, string $action, Money $amount, ?User $actor = null, ?string $reason = null, array $figures = []): void
     {

@@ -67,7 +67,7 @@ return [
         'admin.wallets.conversions.*',
         'admin.supplier-wallets.adjustments.*',
         'admin.supplier-wallets.conversions.*',
-        // A due added by hand (D122), or any payable adjusted or cancelled (D125): the Partner reads why.
+        // A due added by hand (D122), or any payable adjusted or cancelled (D126): the Partner reads why.
         'admin.partner-payables.store',
         'admin.partner-payables.adjust',
         'admin.partner-payables.cancel',

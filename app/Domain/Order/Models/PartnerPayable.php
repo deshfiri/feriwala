@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * (D122), which names no order but why it is owed and who added it.
  *
  * What it was raised for never changes. Staff may raise it, lower it, set it to
- * nothing or cancel it (D125): a raise is its own figure, a lowering is let go
+ * nothing or cancel it (D126): a raise is its own figure, a lowering is let go
  * of or given back, and each is an adjustment of its own
  * ({@see PartnerPayableAdjustment}). How much was recovered or undone moves only
  * with an entry that says so ({@see PartnerPayableEntry}), and the database
@@ -39,7 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property PartnerPayableStatus $status
  * @property string $currency_code
  * @property Money $original_amount
- * @property Money $increased_amount raised by staff since (D125)
+ * @property Money $increased_amount raised by staff since (D126)
  * @property Money $recovered_amount
  * @property Money $reversed_amount
  * @property array{lines: list<array<string, mixed>>, breakdown?: array<string, mixed>} $details

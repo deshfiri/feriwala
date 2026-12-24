@@ -21,11 +21,11 @@ export type PartnerPayableRow = {
     product: string | null;
     more_products: number;
     original: Money;
-    /** Raised by staff since (D125). */
+    /** Raised by staff since (D126). */
     increased: Money;
     /** What it stands at now. */
     amount: Money;
-    /** Staff adjusted it at some point (D125). */
+    /** Staff adjusted it at some point (D126). */
     adjusted: boolean;
     recovered: Money;
     reversed: Money;
@@ -113,7 +113,7 @@ export type DuePartnerOption = {
     words: string[];
 };
 
-/** What an adjustment would do, worked out on the server (D125). */
+/** What an adjustment would do, worked out on the server (D126). */
 export type PayableAdjustmentPreview = {
     amount_before: Money;
     amount_after: Money;

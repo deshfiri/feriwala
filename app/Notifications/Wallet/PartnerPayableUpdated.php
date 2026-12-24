@@ -25,10 +25,10 @@ class PartnerPayableUpdated extends Notification implements ShouldQueue
 
     public const REVERSED = 'reversed';
 
-    /** Staff set it to a new amount (D125). */
+    /** Staff set it to a new amount (D126). */
     public const ADJUSTED = 'adjusted';
 
-    /** Staff cancelled it (D125): everything paid is back in the wallet. */
+    /** Staff cancelled it (D126): everything paid is back in the wallet. */
     public const CANCELLED = 'cancelled';
 
     public readonly string $payable;

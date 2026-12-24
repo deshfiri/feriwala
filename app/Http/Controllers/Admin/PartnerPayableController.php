@@ -27,7 +27,7 @@ use Inertia\Response;
  *
  * A sale's payable is raised by the sale, recovered from the wallet and undone
  * with the sale; a due is added here by hand. Either can be adjusted by staff
- * (D125): raised, lowered (giving back what was paid above the new amount), set
+ * (D126): raised, lowered (giving back what was paid above the new amount), set
  * to nothing, or cancelled for good, each after a breakdown of what it will do.
  * Each takes `wallet.adjust_wallet` and a freshly confirmed password (on the
  * routes), a reason, and goes to the audit log with every figure it moved.
@@ -105,7 +105,7 @@ class PartnerPayableController extends Controller
 
     /**
      * What an adjustment would do, for the form to show before anything is
-     * done (D125). Writes nothing; the figures are the ones the adjustment
+     * done (D126). Writes nothing; the figures are the ones the adjustment
      * then uses.
      */
     public function preview(Request $request, PartnerPayable $payable): JsonResponse
@@ -140,7 +140,7 @@ class PartnerPayableController extends Controller
         ]);
     }
 
-    /** Set any payable to a new amount (D125): raised, lowered or to nothing. */
+    /** Set any payable to a new amount (D126): raised, lowered or to nothing. */
     public function adjust(Request $request, PartnerPayable $payable): RedirectResponse
     {
         Gate::authorize('adjust', $payable);
@@ -165,7 +165,7 @@ class PartnerPayableController extends Controller
             : __('payables.adjust.flash.adjusted', ['amount' => $amount->format()]));
     }
 
-    /** Cancel any payable for good (D125): everything paid goes back to the wallet. */
+    /** Cancel any payable for good (D126): everything paid goes back to the wallet. */
     public function cancel(Request $request, PartnerPayable $payable): RedirectResponse
     {
         Gate::authorize('adjust', $payable);

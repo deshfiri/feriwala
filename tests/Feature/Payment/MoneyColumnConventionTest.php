@@ -92,7 +92,7 @@ const MONEY_COLUMN_INVENTORY = [
     // What a sale below its wholesale price left owing, and every recovery of it (D72).
     'partner_payable_entries' => ['amount'],
     'partner_payables' => ['original_amount', 'increased_amount', 'recovered_amount', 'reversed_amount'],
-    // Every adjustment staff made to one (D125).
+    // Every adjustment staff made to one (D126).
     'partner_payable_adjustments' => ['amount_before', 'amount_after', 'paid_before', 'increased', 'let_go', 'refunded'],
     'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
