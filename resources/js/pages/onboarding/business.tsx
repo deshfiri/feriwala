@@ -32,6 +32,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import { readPhone } from '@/lib/phone';
+import { create as kycForm } from '@/routes/kyc';
 import { areas, districts } from '@/routes/locations';
 
 type Props = {
@@ -344,9 +345,7 @@ export default function OnboardingBusiness({
                         step forward on top. */}
                     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                         <Button variant="outline" asChild>
-                            <Link
-                                href={OnboardingApplicationController.details.url()}
-                            >
+                            <Link href={kycForm.url()}>
                                 {t('onboarding.business.back')}
                             </Link>
                         </Button>
