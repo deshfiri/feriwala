@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Billing\Actions\AssignCoupon;
 use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Data\PackagePurchase;
 use App\Domain\Billing\Enums\CouponMethod;
@@ -306,7 +307,7 @@ describe('coupons that apply themselves', function () {
     it('offers the codes staff gave the partner', function () {
         $this->seed(RolesAndPermissionsSeeder::class);
         $given = pkgCouponCoupon(['code' => 'FORYOU', 'assigned_only' => true]);
-        app(App\Domain\Billing\Actions\AssignCoupon::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $given, [$this->account->id]);
+        app(AssignCoupon::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $given, [$this->account->id]);
 
         $this->actingAs($this->account->owner)->get(route('checkout.show'))
             ->assertInertia(fn (Assert $page) => $page->where('given_coupons.0.code', 'FORYOU'));
