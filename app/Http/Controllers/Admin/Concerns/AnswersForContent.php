@@ -60,7 +60,7 @@ trait AnswersForContent
         ];
     }
 
-    /** @return array{video: list<string>, image: list<string>, document: list<string>, text: list<string>, link: list<string>} */
+    /** @return array{video: list<string>, image: list<string>, document: list<string>, text: list<string>, link: list<string>, image_link: list<string>} */
     protected function typesByKind(): array
     {
         $values = fn (array $types): array => array_values(array_map(fn (ContentType $type) => $type->value, $types));
@@ -71,6 +71,7 @@ trait AnswersForContent
             'document' => $values(ContentType::forMime('application/pdf')),
             'text' => $values(ContentType::forText()),
             'link' => $values(ContentType::forLink()),
+            'image_link' => $values(ContentType::forImageLink()),
         ];
     }
 

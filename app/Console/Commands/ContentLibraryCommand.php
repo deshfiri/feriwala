@@ -95,7 +95,8 @@ class ContentLibraryCommand extends Command
         $asked = 0;
 
         ContentItem::query()->whereNull('thumbnail_file_id')
-            ->whereHas('file', fn ($files) => $files->where('mime_type', 'like', 'image/%'))
+            ->where(fn ($items) => $items->whereHas('file', fn ($files) => $files->where('mime_type', 'like', 'image/%'))
+                ->orWhereNotNull('link_mime_type'))
             ->select('id')->orderBy('id')
             ->each(function (ContentItem $item) use (&$asked): void {
                 MakeContentThumbnail::dispatch($item->id);

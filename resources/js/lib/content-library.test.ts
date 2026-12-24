@@ -34,6 +34,7 @@ describe('what a file is for', () => {
         document: ['document', 'other'],
         text: ['ad_copy'],
         link: ['external_link'],
+        image_link: ['product_image', 'product_poster'],
     };
 
     it('is a product image unless its own name says poster', () => {

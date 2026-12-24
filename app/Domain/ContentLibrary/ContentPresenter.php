@@ -18,6 +18,10 @@ use Illuminate\Support\Str;
  * Everything is data, never markup: text is shown as text, and only http(s)
  * links are ever stored. A list row carries a small picture and no address of
  * a file; that is only in {@see preview()}, for the one item opened.
+ *
+ * A picture's link is a picture to everybody who reads it (D123): no address in
+ * its row, so it is downloaded as a picture is, and `by_link` for staff, who
+ * change its address instead of replacing a file.
  */
 class ContentPresenter
 {
@@ -43,10 +47,11 @@ class ContentPresenter
             // What staff called it, or the title it had before D92.
             'label' => $item->label ?? $item->release->legacy_title,
             'excerpt' => $item->body === null ? null : Str::limit(Str::squish($item->body), 140),
-            'format' => $item->file === null ? null : strtoupper(ContentFileNames::extension($item)),
+            'format' => $item->file === null && ! $item->isImageLink() ? null : strtoupper(ContentFileNames::extension($item)),
             'size' => $item->file?->size_bytes,
             'thumbnail' => $item->thumbnail === null ? null : $this->storage->url($item->thumbnail),
-            'link' => $item->url,
+            'link' => $item->isImageLink() ? null : $item->url,
+            'by_link' => $item->url !== null,
             'published_at' => $item->published_at?->toIso8601String(),
             'is_new' => $isNew,
         ];
@@ -62,9 +67,9 @@ class ContentPresenter
         return [
             ...$this->row($item),
             'product' => $product->name,
-            'mime' => $item->file?->mime_type,
+            'mime' => $item->file->mime_type ?? $item->link_mime_type,
             'url' => $item->file === null ? $item->url : $this->storage->url($item->file),
-            'embed_url' => $item->url === null ? null : ContentFiles::embedUrl($item->url),
+            'embed_url' => $item->url === null || $item->isImageLink() ? null : ContentFiles::embedUrl($item->url),
             'text' => $item->body,
             // The optional title of the item itself, not that of an earlier release.
             'title' => $item->label,
@@ -99,13 +104,13 @@ class ContentPresenter
 
         foreach ($release->items as $item) {
             $url = $item->file === null ? $item->url : $this->storage->url($item->file);
-            $embed = $item->url === null ? null : ContentFiles::embedUrl($item->url);
+            $embed = $item->url === null || $item->isImageLink() ? null : ContentFiles::embedUrl($item->url);
             $about = ProductDescription::text($item->description);
 
             $block = match (true) {
                 $item->body !== null => ['type' => 'text', 'text' => $item->body],
                 $url === null => null,
-                $item->kind() === 'image' => ['type' => 'image', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt ?? $item->label, 'caption' => $about ?? $item->label],
+                $item->kind() === 'image' => ['type' => 'image', 'url' => $url, 'mime_type' => $item->file->mime_type ?? $item->link_mime_type, 'alt' => $item->alt ?? $item->label, 'caption' => $about ?? $item->label],
                 $item->kind() === 'video' => ['type' => 'video', 'url' => $url, 'mime_type' => $item->file?->mime_type, 'alt' => $item->alt ?? $item->label, 'caption' => $about ?? $item->label],
                 $embed !== null => ['type' => 'video', 'url' => $url, 'embed_url' => $embed, 'mime_type' => null, 'caption' => $item->label ?? $about],
                 default => ['type' => 'link', 'url' => $url, 'label' => $item->label ?? ($item->file === null ? $url : $item->name()), 'description' => $about],

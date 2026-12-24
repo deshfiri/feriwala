@@ -9,6 +9,7 @@ use App\Domain\ContentLibrary\Enums\ContentType;
 use App\Domain\ContentLibrary\Jobs\MakeContentThumbnail;
 use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
+use App\Domain\ContentLibrary\Support\ExternalImage;
 use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
@@ -18,13 +19,15 @@ use InvalidArgumentException;
 /**
  * Changes what one item holds and nothing else about it (D92): another file in
  * its place, other words, or another address. It keeps its id, its number and its
- * date, so every link to it still opens it.
+ * date, so every link to it still opens it. A picture's new address must give a
+ * picture, and is looked at before the item is held (D123).
  */
 class EditContentItem
 {
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ExternalImage $images,
     ) {}
 
     public function replaceFile(User $actor, ContentItem $item, string $fileId, ?string $thumbnailId, ?string $originalName): ContentItem
@@ -72,7 +75,13 @@ class EditContentItem
     {
         ContentLibraryPolicy::authorize(ContentLibraryPolicy::canEdit($actor), 'You may not edit library content.');
 
-        return $this->database->transaction(function () use ($actor, $item, $words): ContentItem {
+        $picture = null;
+
+        if ($item->isImageLink() && ($url = SaveContentRelease::link($words['url'] ?? null)) !== $item->url) {
+            $picture = [$url, $this->images->check($url)];
+        }
+
+        return $this->database->transaction(function () use ($actor, $item, $words, $picture): ContentItem {
             $locked = $this->lock($item);
 
             $before = $locked->only(['body', 'url', 'label', 'description']);
@@ -86,7 +95,13 @@ class EditContentItem
 
                 $locked->body = $body;
             } else {
-                if ($locked->stored_file_id === null) {
+                if ($locked->isImageLink()) {
+                    // Another picture: the small one of the last is not its own.
+                    if ($picture !== null) {
+                        $locked->forceFill(['url' => $picture[0], 'link_mime_type' => $picture[1], 'thumbnail_file_id' => null]);
+                        DB::afterCommit(fn () => MakeContentThumbnail::dispatch($locked->id));
+                    }
+                } elseif ($locked->stored_file_id === null) {
                     $locked->url = SaveContentRelease::link($words['url'] ?? null);
                 }
 

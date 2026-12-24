@@ -157,11 +157,16 @@ export default function AdminReleases({
     useSectionArrival(list, loading);
     const chosen = rows.filter((row) => picked.has(row.id));
     const all = rows.length > 0 && chosen.length === rows.length;
+    // A picture's link can be what a picture is, not something else (D123).
+    const typesOf = (row: AdminContentRow) =>
+        row.kind === 'image' && row.by_link
+            ? types.image_link
+            : types[row.kind];
     const shared =
         chosen.length === 0
             ? []
-            : types[chosen[0].kind].filter((type) =>
-                  chosen.every((row) => types[row.kind].includes(type)),
+            : typesOf(chosen[0]).filter((type) =>
+                  chosen.every((row) => typesOf(row).includes(type)),
               );
 
     const toggle = (id: string) =>
@@ -260,10 +265,13 @@ export default function AdminReleases({
             setEditing({
                 row,
                 value: {
+                    // A picture's link is changed as a link is.
                     kind:
-                        row.kind === 'text' || row.kind === 'link'
-                            ? row.kind
-                            : 'file',
+                        row.kind === 'text'
+                            ? 'text'
+                            : row.kind === 'link' || row.by_link
+                              ? 'link'
+                              : 'file',
                     type: row.type,
                     body: item.text ?? '',
                     url: item.url ?? '',
@@ -802,7 +810,7 @@ function RowMenu({
     onAct: (doing: 'publish' | 'unpublish' | 'delete') => void;
 }) {
     const { t } = useTranslation();
-    const written = row.kind === 'text' || row.kind === 'link';
+    const written = row.kind === 'text' || row.kind === 'link' || row.by_link;
 
     return (
         <DropdownMenu>
@@ -833,7 +841,9 @@ function RowMenu({
                 {can.edit && written && (
                     <DropdownMenuItem onSelect={onEdit}>
                         <Pencil aria-hidden="true" />
-                        {t(`content_library.admin.edit_${row.kind}`)}
+                        {t(
+                            `content_library.admin.edit_${row.by_link ? 'link' : row.kind}`,
+                        )}
                     </DropdownMenuItem>
                 )}
                 {can.edit && !written && (

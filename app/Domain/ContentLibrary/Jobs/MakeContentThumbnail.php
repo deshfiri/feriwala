@@ -4,6 +4,7 @@ namespace App\Domain\ContentLibrary\Jobs;
 
 use App\Domain\ContentLibrary\ContentFiles;
 use App\Domain\ContentLibrary\Models\ContentItem;
+use App\Domain\ContentLibrary\Support\ExternalImage;
 use App\Domain\Storage\Enums\StorageVisibility;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\Models\StoredFile;
@@ -12,11 +13,15 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use InvalidArgumentException;
 
 /**
  * A small picture for an item that came without one (D92). The browser draws
  * them as files are chosen, pictures and videos alike; this is for the pictures
  * it could not, and for those of before D92. A list never loads an original.
+ *
+ * A picture's link gets one too (D123), drawn from the picture fetched once for
+ * it: the small picture is kept, the picture itself never is.
  */
 class MakeContentThumbnail implements ShouldQueue
 {
@@ -31,9 +36,16 @@ class MakeContentThumbnail implements ShouldQueue
 
     public function __construct(public readonly int $itemId) {}
 
-    public function handle(ManagedStorage $storage, ImageCompressor $images): void
+    public function handle(ManagedStorage $storage, ImageCompressor $images, ExternalImage $links): void
     {
         $item = ContentItem::query()->with('file')->find($this->itemId);
+
+        if ($item?->isImageLink() && $item->thumbnail_file_id === null) {
+            $this->fromLink($item, $storage, $images, $links);
+
+            return;
+        }
+
         $file = $item?->file;
 
         if ($item === null || $file === null || $item->thumbnail_file_id !== null
@@ -62,9 +74,46 @@ class MakeContentThumbnail implements ShouldQueue
             return;
         }
 
+        $thumbnail = $this->keep($item, $small, $storage);
+
+        // Only for the file it was drawn from: it may have been replaced meanwhile.
+        ContentItem::query()->whereKey($item->id)->where('stored_file_id', $file->id)->whereNull('thumbnail_file_id')
+            ->update(['thumbnail_file_id' => $thumbnail->id]);
+    }
+
+    /** One that does not open now is left with its icon, and tried again by `content-library thumbnails`. */
+    protected function fromLink(ContentItem $item, ManagedStorage $storage, ImageCompressor $images, ExternalImage $links): void
+    {
+        $url = (string) $item->url;
+
+        try {
+            $copy = $links->copy($url);
+        } catch (InvalidArgumentException) {
+            return;
+        }
+
+        try {
+            $small = $images->thumbnail($copy['path'], $copy['mime'], ContentFiles::THUMBNAIL_SIDE);
+        } finally {
+            @unlink($copy['path']);
+        }
+
+        if ($small === null) {
+            return;
+        }
+
+        $thumbnail = $this->keep($item, $small, $storage);
+
+        // Only for the address it was drawn from: it may have been changed meanwhile.
+        ContentItem::query()->whereKey($item->id)->where('url', $url)->whereNull('thumbnail_file_id')
+            ->update(['thumbnail_file_id' => $thumbnail->id]);
+    }
+
+    protected function keep(ContentItem $item, string $small, ManagedStorage $storage): StoredFile
+    {
         $kept = ContentFiles::THUMBNAIL_PURPOSE.'/'.bin2hex(random_bytes(16)).'.webp';
 
-        $thumbnail = StoredFile::query()->create([
+        return StoredFile::query()->create([
             'purpose' => ContentFiles::THUMBNAIL_PURPOSE,
             'disk' => $storage->keep($small, $kept, 'public'),
             'path' => $kept,
@@ -75,9 +124,5 @@ class MakeContentThumbnail implements ShouldQueue
             'is_encrypted' => false,
             'created_by' => $item->created_by,
         ]);
-
-        // Only for the file it was drawn from: it may have been replaced meanwhile.
-        ContentItem::query()->whereKey($item->id)->where('stored_file_id', $file->id)->whereNull('thumbnail_file_id')
-            ->update(['thumbnail_file_id' => $thumbnail->id]);
     }
 }

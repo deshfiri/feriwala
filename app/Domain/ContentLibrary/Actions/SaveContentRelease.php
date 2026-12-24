@@ -13,6 +13,7 @@ use App\Domain\ContentLibrary\Jobs\MakeContentThumbnail;
 use App\Domain\ContentLibrary\Models\ContentItem;
 use App\Domain\ContentLibrary\Models\ContentRelease;
 use App\Domain\ContentLibrary\Policies\ContentLibraryPolicy;
+use App\Domain\ContentLibrary\Support\ExternalImage;
 use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -32,7 +33,9 @@ use Ramsey\Uuid\Uuid;
  *
  * Nothing in an item is taken on the browser's word: a file must be a library
  * upload nobody else's item holds, its type must fit what the file is, and a link
- * must be http(s).
+ * must be http(s). A picture's link must give a JPG, PNG or WebP picture when it
+ * is saved (D123): it is looked at before anything is written, never while rows
+ * are held.
  */
 class SaveContentRelease
 {
@@ -42,10 +45,14 @@ class SaveContentRelease
 
     public const PUBLISH = 'publish';
 
+    /** @var array<string, string> what each picture's link gave, by its address */
+    protected array $pictures = [];
+
     public function __construct(
         protected PublishContentRelease $publish,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected ExternalImage $images,
     ) {}
 
     /**
@@ -80,6 +87,8 @@ class SaveContentRelease
         if ($items === []) {
             throw new InvalidArgumentException((string) __('content_library.errors.nothing_to_publish'));
         }
+
+        $this->checkPictureLinks($items, $release);
 
         try {
             return $this->database->transaction(function () use ($actor, $release, $product, $then, $items, $settings, $key, $scheduledAt, $together): ContentRelease {
@@ -152,6 +161,9 @@ class SaveContentRelease
         $key = $settings['request_key'] ?? null;
         $batch = $products->count() > 1 ? ($key ?? (string) Str::uuid()) : null;
 
+        // Once for all the Products, and before anything is held.
+        $this->checkPictureLinks($items, null);
+
         return $this->database->transaction(function () use ($actor, $products, $then, $items, $settings, $key, $batch): Collection {
             $releases = collect();
 
@@ -190,8 +202,15 @@ class SaveContentRelease
                 $item->transitionTo($status);
             }
 
+            $values = $this->clean($given, $files);
+
+            // The same picture's link as before keeps the small picture made from it.
+            if ($values['link_mime_type'] !== null && $item->exists && $item->url === $values['url']) {
+                $values['thumbnail_file_id'] = $item->thumbnail_file_id;
+            }
+
             $item->forceFill([
-                ...$this->clean($given, $files),
+                ...$values,
                 'product_id' => $release->product_id,
                 'content_release_id' => $release->id,
                 'sort_order' => $place,
@@ -199,7 +218,7 @@ class SaveContentRelease
 
             $stays[] = $item->id;
 
-            if ($item->thumbnail_file_id === null && $item->stored_file_id !== null) {
+            if ($item->thumbnail_file_id === null && ($item->stored_file_id !== null || $item->link_mime_type !== null)) {
                 DB::afterCommit(fn () => MakeContentThumbnail::dispatch($item->id));
             }
         }
@@ -263,9 +282,12 @@ class SaveContentRelease
         $file = $files->get((string) ($given['file_id'] ?? ''));
         $body = self::text($given['body'] ?? null);
 
+        $picture = self::isPictureLink($given);
+
         $allowed = match (true) {
             $file !== null => ContentType::forMime($file->mime_type),
             $body !== '' => ContentType::forText(),
+            $picture => ContentType::forImageLink(),
             filled($given['url'] ?? null) => ContentType::forLink(),
             default => throw new InvalidArgumentException((string) __('content_library.errors.empty_item')),
         };
@@ -274,17 +296,53 @@ class SaveContentRelease
             throw new InvalidArgumentException((string) __('content_library.errors.wrong_type'));
         }
 
+        $url = $file === null && $body === '' ? self::link($given['url']) : null;
+
         return [
             'type' => $type,
             'stored_file_id' => $file?->id,
             'thumbnail_file_id' => $file === null ? null : $files->get((string) ($given['thumbnail_id'] ?? ''))?->id,
             'original_name' => $file === null ? null : self::fileName($given['original_name'] ?? null),
             'body' => $file === null && $body !== '' ? $body : null,
-            'url' => $file === null && $body === '' ? self::link($given['url']) : null,
+            'url' => $url,
+            'link_mime_type' => $picture && $url !== null ? ($this->pictures[$url] ?? throw new InvalidArgumentException((string) __('content_library.errors.bad_link'))) : null,
             'label' => $this->optional($given['label'] ?? null),
             'description' => self::words($given['description'] ?? null),
             'alt' => $this->optional($given['alt'] ?? null),
         ];
+    }
+
+    /**
+     * Looks at every picture's link once, before anything is saved. One that a
+     * draft already holds, at the same address, was looked at when it was saved.
+     *
+     * @param  list<array<string, mixed>>  $items
+     *
+     * @throws InvalidArgumentException
+     */
+    protected function checkPictureLinks(array $items, ?ContentRelease $release): void
+    {
+        $held = $release === null ? collect() : $release->items()->whereNotNull('link_mime_type')->pluck('link_mime_type', 'url');
+
+        foreach ($items as $given) {
+            if (! self::isPictureLink($given)) {
+                continue;
+            }
+
+            $url = self::link($given['url']);
+            $this->pictures[$url] ??= $held->get($url) ?? $this->images->check($url);
+        }
+    }
+
+    /**
+     * A picture by its address: a link, saved as a picture.
+     *
+     * @param  array<string, mixed>  $given
+     */
+    public static function isPictureLink(array $given): bool
+    {
+        return blank($given['file_id'] ?? null) && self::text($given['body'] ?? null) === '' && filled($given['url'] ?? null)
+            && in_array(ContentType::tryFrom((string) ($given['type'] ?? '')), ContentType::forImageLink(), true);
     }
 
     /** A description as the editor sends it, cleaned the way a product's own is. */

@@ -130,7 +130,7 @@ class ContentLibraryController extends Controller
 
         // Counted when there is something to save, not when it was only asked for.
         if ($answer === null) {
-            return $this->downloads->missing();
+            return $this->downloads->missing($record);
         }
 
         $this->uses->downloaded($this->reader($request), $this->currentBusinessAccount($request), [$record->id], 'single');

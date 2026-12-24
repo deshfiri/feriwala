@@ -36,6 +36,10 @@ class ContentFileNames
             return 'txt';
         }
 
+        if ($item->isImageLink()) {
+            return ExternalImage::extension($item->link_mime_type);
+        }
+
         $extension = strtolower(pathinfo((string) $item->file?->path, PATHINFO_EXTENSION));
 
         return preg_match('/^[a-z0-9]{1,8}$/', $extension) === 1 ? $extension : 'bin';

@@ -456,6 +456,8 @@ function Body({ item, zoom }: { item: Preview; zoom: number }) {
                     key={item.id}
                     src={item.url}
                     alt={item.title ?? item.name}
+                    // Shown from the other website, which is told nothing of Banij (D123).
+                    referrerPolicy={item.by_link ? 'no-referrer' : undefined}
                     onError={() => setUnseen(item.id)}
                     className="object-contain"
                     style={{
@@ -498,7 +500,11 @@ function Body({ item, zoom }: { item: Preview; zoom: number }) {
             <p className="text-muted-foreground max-w-md text-sm break-all">
                 {item.kind === 'link'
                     ? item.url
-                    : t('content_library.preview.no_preview')}
+                    : t(
+                          item.kind === 'image' && item.by_link
+                              ? 'content_library.preview.link_broken'
+                              : 'content_library.preview.no_preview',
+                      )}
             </p>
         </div>
     );
