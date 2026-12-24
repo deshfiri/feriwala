@@ -32,6 +32,7 @@ return [
             'storefront_policies' => 'Privacy, terms and delivery & return pages shown on every storefront.',
             'referral_settings' => 'The multi-level Partner Network programme configuration.',
             'packages' => 'The subscription packages accounts can choose from.',
+            'coupons' => 'Codes for package payments and wholesale orders, and who may use them.',
             'package_coupons' => 'Coupon codes partners can use when they pay for a package.',
             'kyc_batches' => 'Reusable verification forms: a set of groups, each with options to choose from and the evidence each option needs.',
             'kyc_settings' => 'Whether a passport, driving licence or trade licence is asked for again once it expires.',

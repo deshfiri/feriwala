@@ -4,20 +4,28 @@ namespace App\Domain\Billing\Actions;
 
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Billing\CouponHistory;
 use App\Domain\Billing\Data\CouponDetails;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponEvent;
+use App\Domain\Billing\Models\CouponPartner;
+use App\Domain\Billing\Models\CouponVersion;
 use App\Models\User;
+use App\Support\Money\Money;
 use Illuminate\Database\DatabaseManager;
 
 /**
- * Banij's own coupons for the package payment, issued from the admin panel
- * (Project Owner, 2026-12-23; D118, amending D44 for package fees only).
+ * Banij's own coupons, issued from the admin panel (D118; Coupon Management,
+ * D124): made, changed, switched on or off, archived and restored. Never
+ * deleted, because a payment that used one names it.
  *
- * A coupon is made, changed and switched on or off; never deleted, because a
- * payment that used one names it. Every change is audited as sensitive:
- * revenue given away is what a reconciliation goes looking for.
+ * Every change to the terms is a new version, kept whole: a purchase names the
+ * version it was made under, so nothing already bought changes when a coupon
+ * does. Every change is also audited as sensitive and written into the
+ * coupon's own history: revenue given away is what a reconciliation goes
+ * looking for.
  */
 class ManageCoupons
 {
@@ -27,6 +35,7 @@ class ManageCoupons
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected CouponHistory $history,
     ) {}
 
     public function create(User $actor, CouponDetails $details): Coupon
@@ -40,10 +49,16 @@ class ManageCoupons
         return $this->database->transaction(function () use ($actor, $details) {
             $coupon = Coupon::create([
                 ...$details->attributes(),
+                'version' => 1,
                 'redeemed_count' => 0,
                 'created_by' => $actor->id,
+                'updated_by' => $actor->id,
             ]);
 
+            $this->syncPartners($coupon, $details);
+            $this->keepVersion($coupon, $details, $actor);
+
+            $this->history->record($coupon, CouponEvent::CREATED, actorId: $actor->id, details: ['version' => 1]);
             $this->log('billing.coupon_created', $actor, $coupon, null, $details->auditable());
 
             return $coupon;
@@ -63,6 +78,12 @@ class ManageCoupons
         return $this->database->transaction(function () use ($actor, $coupon, $details) {
             $locked = Coupon::query()->lockForUpdate()->findOrFail($coupon->id);
 
+            // A module is chosen once: a package coupon never becomes a
+            // wholesale one, or the purchases it made would read wrong.
+            if ($locked->module !== $details->module()) {
+                throw new CouponRefused('applies_to', __('billing.package_coupons.refused.module'));
+            }
+
             // A total use limit below what was already used would refuse
             // nothing and read as a mistake.
             if ($details->usageLimit !== null && $details->usageLimit < $locked->redeemed_count) {
@@ -70,9 +91,33 @@ class ManageCoupons
             }
 
             $before = CouponDetails::fromCoupon($locked)->auditable();
-            $locked->forceFill($details->attributes())->save();
+            $after = $details->auditable();
+            $wasActive = $locked->is_active;
 
-            $this->log('billing.coupon_updated', $actor, $locked, $before, $details->auditable());
+            // Only the switch is not part of the terms.
+            $termsChanged = $before !== $after;
+
+            $locked->forceFill([
+                ...$details->attributes(),
+                // An archived coupon stays off until it is restored.
+                'is_active' => $details->isActive && ! $locked->isArchived(),
+                'version' => $termsChanged ? $locked->version + 1 : $locked->version,
+                'updated_by' => $actor->id,
+            ])->save();
+
+            if ($termsChanged) {
+                $this->syncPartners($locked, $details);
+                $this->keepVersion($locked, $details, $actor);
+                $this->history->record($locked, CouponEvent::CHANGED, actorId: $actor->id, details: [
+                    'version' => $locked->version,
+                    'changed' => array_keys(array_filter($after, fn ($value, $key) => ($before[$key] ?? null) !== $value, ARRAY_FILTER_USE_BOTH)),
+                ]);
+                $this->log('billing.coupon_updated', $actor, $locked, $before, $after);
+            }
+
+            if ($wasActive !== $locked->is_active) {
+                $this->history->record($locked, $locked->is_active ? CouponEvent::SWITCHED_ON : CouponEvent::SWITCHED_OFF, actorId: $actor->id);
+            }
 
             return $locked;
         });
@@ -84,13 +129,55 @@ class ManageCoupons
         return $this->database->transaction(function () use ($actor, $coupon, $active) {
             $locked = Coupon::query()->lockForUpdate()->findOrFail($coupon->id);
 
-            if ($locked->is_active === $active) {
+            if ($locked->is_active === $active || ($active && $locked->isArchived())) {
                 return $locked;
             }
 
-            $locked->forceFill(['is_active' => $active])->save();
+            $locked->forceFill(['is_active' => $active, 'updated_by' => $actor->id])->save();
 
+            $this->history->record($locked, $active ? CouponEvent::SWITCHED_ON : CouponEvent::SWITCHED_OFF, actorId: $actor->id);
             $this->log($active ? 'billing.coupon_switched_on' : 'billing.coupon_withdrawn', $actor, $locked, ['is_active' => ! $active], ['is_active' => $active]);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Archive a coupon: switched off and put away, out of the list. Checkouts
+     * already holding it keep their hold; nobody new can use it.
+     */
+    public function archive(User $actor, Coupon $coupon): Coupon
+    {
+        return $this->database->transaction(function () use ($actor, $coupon) {
+            $locked = Coupon::query()->lockForUpdate()->findOrFail($coupon->id);
+
+            if ($locked->isArchived()) {
+                return $locked;
+            }
+
+            $locked->forceFill(['archived_at' => now(), 'is_active' => false, 'updated_by' => $actor->id])->save();
+
+            $this->history->record($locked, CouponEvent::ARCHIVED, actorId: $actor->id);
+            $this->log('billing.coupon_archived', $actor, $locked, ['archived' => false], ['archived' => true]);
+
+            return $locked;
+        });
+    }
+
+    /** Bring an archived coupon back, still switched off. */
+    public function restore(User $actor, Coupon $coupon): Coupon
+    {
+        return $this->database->transaction(function () use ($actor, $coupon) {
+            $locked = Coupon::query()->lockForUpdate()->findOrFail($coupon->id);
+
+            if (! $locked->isArchived()) {
+                return $locked;
+            }
+
+            $locked->forceFill(['archived_at' => null, 'updated_by' => $actor->id])->save();
+
+            $this->history->record($locked, CouponEvent::RESTORED, actorId: $actor->id);
+            $this->log('billing.coupon_restored', $actor, $locked, ['archived' => true], ['archived' => false]);
 
             return $locked;
         });
@@ -117,6 +204,46 @@ class ManageCoupons
         if ($details->effectiveUntil !== null && ! $details->effectiveUntil->isAfter($details->effectiveFrom)) {
             throw new CouponRefused('expires_at', __('billing.package_coupons.refused.dates'));
         }
+
+        // An empty budget is no budget; one typed in must be worth something.
+        foreach (['budget_total' => $details->budgetTotal, 'budget_daily' => $details->budgetDaily, 'budget_per_partner' => $details->budgetPerPartner] as $field => $budget) {
+            if ($budget instanceof Money && ! $budget->isPositive()) {
+                throw new CouponRefused($field, __('billing.package_coupons.refused.budget'));
+            }
+        }
+
+        if (array_intersect($details->includedPartnerIds, $details->excludedPartnerIds) !== []) {
+            throw new CouponRefused('excluded_partners', __('billing.package_coupons.refused.partner_both'));
+        }
+    }
+
+    /** The partner lists, written to match what was saved. */
+    protected function syncPartners(Coupon $coupon, CouponDetails $details): void
+    {
+        $coupon->partners()->delete();
+
+        $rows = [];
+
+        foreach ([CouponPartner::INCLUDE => $details->includedPartnerIds, CouponPartner::EXCLUDE => $details->excludedPartnerIds] as $rule => $ids) {
+            foreach (array_unique($ids) as $id) {
+                $rows[] = ['coupon_id' => $coupon->id, 'business_account_id' => $id, 'rule' => $rule, 'created_at' => now()];
+            }
+        }
+
+        if ($rows !== []) {
+            CouponPartner::query()->insert($rows);
+        }
+    }
+
+    protected function keepVersion(Coupon $coupon, CouponDetails $details, User $actor): void
+    {
+        CouponVersion::create([
+            'coupon_id' => $coupon->id,
+            'version' => $coupon->version,
+            'terms' => $details->auditable(),
+            'changed_by' => $actor->id,
+            'created_at' => now(),
+        ]);
     }
 
     /**

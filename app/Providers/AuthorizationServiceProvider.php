@@ -11,6 +11,8 @@ use App\Domain\Account\Policies\BusinessAccountPolicy;
 use App\Domain\Account\Policies\UserPolicy;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Policies\SharedAddressPolicy;
+use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Policies\CouponPolicy;
 use App\Domain\Cases\Models\CaseEvidence;
 use App\Domain\Cases\Policies\CaseEvidencePolicy;
 use App\Domain\Catalog\Policies\CatalogModelPolicy;
@@ -88,6 +90,9 @@ class AuthorizationServiceProvider extends ServiceProvider
         // Shaping what Banij sells is its own permission set (§8.1):
         // writing package copy and withdrawing a plan are different jobs.
         Gate::policy(Package::class, PackagePolicy::class);
+
+        // Banij's coupons (D124): giving revenue away is its own permission set.
+        Gate::policy(Coupon::class, CouponPolicy::class);
 
         // Which catalogue products can fulfil one another's orders: a
         // platform-staff decision, never a Supplier's.

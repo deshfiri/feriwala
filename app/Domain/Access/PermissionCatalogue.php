@@ -316,6 +316,12 @@ class PermissionCatalogue
                 Action::View, Action::Create, Action::Edit, Action::Archive,
             ],
 
+            // Coupons (D124): `create` makes one, `edit` changes its terms or
+            // switches it, `archive` puts it away, `assign` gives it to partners.
+            Module::Coupon->value => [
+                Action::View, Action::Create, Action::Edit, Action::Archive, Action::Assign,
+            ],
+
             // The Content Library: `create` releases content to Products,
             // `edit` changes what was released, `delete` takes it down.
             Module::ContentLibrary->value => [

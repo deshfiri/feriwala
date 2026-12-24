@@ -22,7 +22,7 @@ Route::middleware('mobile.activated')->prefix('wholesale')->name('wholesale.')->
 
     Route::prefix('checkout')->name('checkout.')->group(function () {
         Route::get('/', [WholesaleCheckoutController::class, 'show'])->name('show');
-        Route::put('coupon', [WholesaleCheckoutController::class, 'applyCoupon'])->name('coupon.apply');
+        Route::put('coupon', [WholesaleCheckoutController::class, 'applyCoupon'])->middleware('throttle:coupon-codes')->name('coupon.apply');
         Route::delete('coupon', [WholesaleCheckoutController::class, 'removeCoupon'])->name('coupon.remove');
         Route::put('address', [WholesaleCheckoutController::class, 'useAddress'])->name('address.use');
         Route::put('addresses/{type}', [WholesaleCheckoutController::class, 'updateAddress'])
