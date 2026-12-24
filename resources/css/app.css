@@ -1666,14 +1666,13 @@ select.rounded-md:not([data-slot]) {
 
 /*
  * The top bar in Banij's colour (2026-12-24, the owner's pick from the header
- * demo, Option A): the whole bar is the brand, and everything drawn in it —
- * the logo, the icons, search, the wallet pill, the language, theme and bell
- * controls, the account — is white. Rather than give each control a second
- * look, the bar repaints the colours they already use: its words and icons
- * white, its soft fills and rules white at low strength, and a brand-filled
- * mark (a count, the account's initials) white with the brand inside. Menus,
- * search's window and hints open outside the bar, so they keep the page's own
- * colours. The bar takes the base brand in light and dark alike.
+ * demo): the whole bar is the brand, and its words, icons and logo are white.
+ * Rather than give each control a second look, the bar repaints the colours
+ * they already use: words and icons white, soft fills and rules white at low
+ * strength. The brand's own colours are left alone, so the account's initials
+ * keep their look from before (the owner: "like before"). Menus, search's
+ * window and hints open outside the bar, so they keep the page's own colours.
+ * The bar takes the base brand in light and dark alike.
  */
 .banij-bar {
     background-color: var(--brand-base);
@@ -1687,10 +1686,24 @@ select.rounded-md:not([data-slot]) {
     --color-border: rgb(255 255 255 / 0.3);
     --color-input: rgb(255 255 255 / 0.5);
     --color-ring: #fff;
-    --color-brand: #fff;
-    --color-brand-foreground: var(--brand-base);
-    --color-brand-subtle: rgb(255 255 255 / 0.2);
-    --color-brand-border: rgb(255 255 255 / 0.55);
     --color-sidebar: var(--brand-base);
     --color-danger: #fff;
+}
+
+/*
+ * What keeps the page's own colours inside the bar: the wallet's balance
+ * pill, white as it was before the bar took the brand (2026-12-24).
+ */
+.banij-bar .banij-bar-plain {
+    color: var(--foreground);
+    --color-foreground: var(--foreground);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-accent: var(--accent);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-card: var(--card);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+    --color-danger: var(--danger);
 }

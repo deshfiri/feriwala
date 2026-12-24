@@ -4,7 +4,11 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import AppearanceMenu from '@/components/appearance-menu';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import GlobalSearch from '@/components/global-search';
-import { HeaderBar, headerIconControl } from '@/components/header/header-bar';
+import {
+    HeaderBar,
+    HeaderDivider,
+    headerIconControl,
+} from '@/components/header/header-bar';
 import LanguageSwitcher from '@/components/language-switcher';
 import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -197,22 +201,18 @@ export function AppSidebarHeader({
             {/*
              * The account's picture ends where the page does: 16px in on a
              * phone, 24px from `sm`. One 4px step between every control, at
-             * every width. From `lg`, language, appearance and the bell sit
-             * together in one outlined group (2026-12-24, the header demo's
-             * Option A), and the account stands a little further off.
+             * every width; the rule before the account stands further off.
              */}
             <div className="flex min-w-0 items-center justify-end gap-1 pr-3 sm:pr-5 lg:pr-4">
                 {tools}
-                <div className="flex items-center gap-1 lg:gap-0.5 lg:rounded-xl lg:border lg:p-0.5">
-                    <LanguageSwitcher
-                        variant="header"
-                        className="hidden sm:inline-flex"
-                    />
-                    <AppearanceMenu className="hidden lg:inline-flex" />
-                    {notifications}
-                </div>
+                <LanguageSwitcher
+                    variant="header"
+                    className="hidden sm:inline-flex"
+                />
+                <AppearanceMenu className="hidden lg:inline-flex" />
+                {notifications}
 
-                <span aria-hidden="true" className="hidden w-1 lg:block" />
+                <HeaderDivider />
 
                 {accountMenu}
             </div>
