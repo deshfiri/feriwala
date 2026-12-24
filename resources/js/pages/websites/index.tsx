@@ -13,7 +13,6 @@ import {
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
-import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import WebsiteDaysLeft from '@/components/website-days-left';
@@ -106,11 +105,8 @@ export default function Websites({
             <Head title={t('website.title')} />
 
             <PageContainer>
-                <PageHeader
-                    title={t('website.title')}
-                    description={t('website.subtitle')}
-                />
-
+                {/* No heading or subtitle (owner, 2026-12-25): the menu and the
+                    top bar already say this is My websites. */}
                 {pending && (
                     <EmptyState
                         icon={Clock}
