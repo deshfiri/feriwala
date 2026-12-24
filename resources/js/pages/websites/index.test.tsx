@@ -122,6 +122,9 @@ describe('the websites a package allocates', () => {
             within(pending).getAllByText('website.allocation.days_left'),
         ).toHaveLength(2);
         expect(
+            within(pending).getByText('website.index.setup_pending_title'),
+        ).toBeInTheDocument();
+        expect(
             within(pending).getByText('website.index.setup_pending_body'),
         ).toBeInTheDocument();
         // The four cards say it all: no allocation card repeats it.
@@ -255,7 +258,7 @@ describe('the websites a package allocates', () => {
 });
 
 describe('the account’s websites', () => {
-    it('says what the package allows rather than hiding the door', () => {
+    it('locks the page when the package has no website', () => {
         render(
             <Websites
                 allocations={[]}
@@ -270,13 +273,18 @@ describe('the account’s websites', () => {
             />,
         );
 
+        // Locked (D125): said in a title and a line, nothing to press.
         expect(
-            screen.getByText('website.index.not_entitled'),
+            screen.getByText('website.index.locked_title'),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('website.index.locked_body'),
         ).toBeInTheDocument();
         expect(
             screen.queryByTestId('website-setup-pending'),
         ).not.toBeInTheDocument();
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
     it('says setup is pending until Banij sets one up, and never offers a request', () => {

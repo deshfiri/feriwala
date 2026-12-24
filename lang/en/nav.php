@@ -74,6 +74,8 @@ return [
     'partner_selling_catalogue' => 'Partner Selling Products',
     'websites' => 'My websites',
     'manage_websites' => 'Manage website',
+    'setup_pending' => 'Setup pending',
+    'locked' => 'Locked',
     'website_products' => 'Website products',
     'website_coupons' => 'Coupons',
     'website_messages' => 'Customer messages',

@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Lock } from 'lucide-react';
 import {
     createContext,
     useContext,
@@ -40,6 +40,7 @@ import {
     type IsCurrentOrParentUrlFn,
     type IsCurrentUrlFn,
 } from '@/hooks/use-current-url';
+import { useTranslation } from '@/hooks/use-translation';
 import { titleCase } from '@/lib/title-case';
 import { cn } from '@/lib/utils';
 import type { NavBadge, NavBadgeTone, NavGroup, NavItem } from '@/types';
@@ -180,6 +181,22 @@ function useCloseOnPick(): () => void {
     };
 }
 
+/** A page shown but closed to this account: a lock, said in words too. */
+function NavLock() {
+    const { t } = useTranslation();
+
+    return (
+        <Lock
+            aria-label={t('nav.locked')}
+            role="img"
+            className={cn(
+                'text-muted-foreground ml-auto size-3.5 shrink-0',
+                fadesWithRail,
+            )}
+        />
+    );
+}
+
 function NavBadgePill({ badge }: { badge: NavBadge }) {
     return (
         <span
@@ -226,6 +243,7 @@ function NavLink({
                         {titleCase(item.title)}
                     </span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
+                    {item.locked && <NavLock />}
                 </Link>
             </SidebarMenuButton>
         </SidebarMenuItem>
@@ -351,6 +369,7 @@ function NavBranch({
                         {titleCase(item.title)}
                     </span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
+                    {item.locked && <NavLock />}
                     <NavChevron
                         open={unfolded}
                         className={cn(fadesWithRail, item.badge && 'ml-1')}
@@ -475,6 +494,7 @@ function NavSubLink({
                 >
                     <span className={cutClean}>{titleCase(item.title)}</span>
                     {item.badge && <NavBadgePill badge={item.badge} />}
+                    {item.locked && <NavLock />}
                 </Link>
             </SidebarMenuSubButton>
         </SidebarMenuSubItem>

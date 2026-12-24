@@ -259,11 +259,20 @@ export function useNavigation(): {
                 href: items[0].href,
                 icon,
                 items: items.map(
-                    ({ title: label, href, icon: own, isActive }) => ({
+                    ({
+                        title: label,
+                        href,
+                        icon: own,
+                        isActive,
+                        badge,
+                        locked,
+                    }) => ({
                         title: label,
                         href,
                         icon: own,
                         ...(isActive !== undefined ? { isActive } : {}),
+                        ...(badge !== undefined ? { badge } : {}),
+                        ...(locked !== undefined ? { locked } : {}),
                     }),
                 ),
             },
@@ -529,8 +538,30 @@ export function useNavigation(): {
                               : []),
                           // Websites: managing each one (its settings), and the
                           // day-to-day pages kept out of Manage website (D68).
-                          ...(account.allowsWebsites || account.hasWebsites
-                              ? section(t('nav.websites'), Globe, [
+                          // Manage website is always here (D125): locked when the
+                          // package has no website, "Setup pending" until Banij
+                          // has set it up; the day-to-day pages once it has.
+                          ...(!account.hasWebsites
+                              ? [
+                                    {
+                                        title: t('nav.manage_websites'),
+                                        href: websites(),
+                                        icon: Globe,
+                                        isActive:
+                                            partnerPath === websites().url,
+                                        ...(account.allowsWebsites
+                                            ? {
+                                                  badge: {
+                                                      label: t(
+                                                          'nav.setup_pending',
+                                                      ),
+                                                      tone: 'info' as const,
+                                                  },
+                                              }
+                                            : { locked: true }),
+                                    },
+                                ]
+                              : section(t('nav.websites'), Globe, [
                                     {
                                         title: t('nav.manage_websites'),
                                         // Straight into the website last worked
@@ -574,8 +605,7 @@ export function useNavigation(): {
                                                 partnerPath,
                                             ),
                                     },
-                                ])
-                              : []),
+                                ])),
                           ...section(t('nav.groups.finance'), WalletIcon, [
                               ...(active
                                   ? [

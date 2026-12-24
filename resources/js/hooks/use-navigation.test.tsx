@@ -1351,6 +1351,7 @@ describe('partner manage website', () => {
                 allowsWholesale: false,
                 allowsPartnerSelling: false,
                 allowsWebsites: true,
+                hasWebsites: true,
                 viewsOrders: true,
                 managesStaff: false,
             },
@@ -1365,5 +1366,51 @@ describe('partner manage website', () => {
             typeof manage?.href === 'string' ? manage.href : manage?.href.url,
         ).toBe('/websites/go/manage');
         expect(Boolean(manage?.isActive)).toBe(expected);
+        expect(manage?.locked).toBeUndefined();
+        expect(manage?.badge).toBeUndefined();
     });
+
+    // Always there (D125): locked without a website in the package, "Setup
+    // pending" until Banij has set it up, and alone until then.
+    it.each([
+        [false, true, undefined],
+        [true, undefined, 'nav.setup_pending'],
+    ])(
+        'shows Manage website when the package allows a website: %s',
+        (allowsWebsites, locked, badge) => {
+            Object.assign(page, { url: '/websites' });
+            page.props = {
+                translations: {},
+                permissions: {},
+                account: {
+                    status: 'active',
+                    allowsWholesale: false,
+                    allowsPartnerSelling: false,
+                    allowsWebsites,
+                    hasWebsites: false,
+                    viewsOrders: true,
+                    managesStaff: false,
+                },
+            };
+            act(() => root.render(<Harness />));
+
+            const manage = sidebarItems.find(
+                (item) => item.title === 'nav.manage_websites',
+            );
+
+            expect(
+                typeof manage?.href === 'string'
+                    ? manage.href
+                    : manage?.href.url,
+            ).toBe('/websites');
+            expect(manage?.locked).toBe(locked);
+            expect(manage?.badge?.label).toBe(badge);
+            expect(Boolean(manage?.isActive)).toBe(true);
+            expect(
+                sidebarItems.some(
+                    (item) => item.title === 'nav.website_products',
+                ),
+            ).toBe(false);
+        },
+    );
 });

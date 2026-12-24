@@ -1,6 +1,8 @@
 import { Head, Link } from '@inertiajs/react';
 import {
+    Clock,
     Globe,
+    Lock,
     PackageSearch,
     Palette,
     Server,
@@ -95,6 +97,8 @@ export default function Websites({
     );
 
     const hasAnything = allocations.length > 0 || websites.length > 0;
+    // The package has no website and there is none to manage: all locked.
+    const locked = !entitlement.allowed && websites.length === 0;
     // While setup is pending the cards at the top say it all.
     const shownAllocations = pending ? [] : allocations;
 
@@ -114,7 +118,16 @@ export default function Websites({
                     />
                 )}
 
-                {!entitlement.allowed && (
+                {locked && (
+                    <EmptyState
+                        icon={Lock}
+                        title={t('website.index.locked_title')}
+                        description={t('website.index.locked_body')}
+                        className="bg-card rounded-xl border shadow-sm"
+                    />
+                )}
+
+                {!entitlement.allowed && !locked && (
                     <Notice tone="warning" role="status">
                         {t('website.index.not_entitled')}
                     </Notice>
@@ -137,7 +150,7 @@ export default function Websites({
                         </Notice>
                     )}
 
-                {!hasAnything && !pending && (
+                {!hasAnything && !pending && !locked && (
                     <EmptyState
                         icon={Globe}
                         title={t('website.index.empty_title')}
@@ -400,9 +413,12 @@ function SetupPending({ timeLeft }: { timeLeft: WebsiteTimeLeft | null }) {
                 />
             </WebsiteStatCards>
 
-            <Notice tone="info" role="status">
-                {t('website.index.setup_pending_body')}
-            </Notice>
+            <EmptyState
+                icon={Clock}
+                title={t('website.index.setup_pending_title')}
+                description={t('website.index.setup_pending_body')}
+                className="bg-card rounded-xl border shadow-sm"
+            />
         </section>
     );
 }
