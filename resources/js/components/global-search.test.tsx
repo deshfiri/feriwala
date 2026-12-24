@@ -151,6 +151,15 @@ describe('search pages', () => {
         expect(screen.queryByRole('option', { name: /All Orders/ })).toBeNull();
     });
 
+    it('matches a line by the start of its words only', () => {
+        render(<GlobalSearch groups={groups} />);
+
+        // "rom" sits inside "from", but starts no word of any line or name.
+        fireEvent.change(field(), { target: { value: 'rom' } });
+
+        expect(screen.queryAllByRole('option')).toHaveLength(0);
+    });
+
     it('opens the page the arrow keys reach with Enter', () => {
         render(<GlobalSearch groups={groups} />);
 

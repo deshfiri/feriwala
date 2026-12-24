@@ -56,6 +56,100 @@ const isDashboard = (item: NavItem) =>
         new URL(toUrl(item.href), 'http://localhost').pathname,
     );
 
+/**
+ * Three looks for the bar's field and its panel, to try in the real app
+ * before one is chosen (owner, 2026-12-25: "redesign the search bar … for
+ * testing"). FOR TESTING ONLY: once the owner picks, the chosen look stays,
+ * the others and the switcher go.
+ *
+ * - `a` Solid: a solid field on the bar, the page's own colours, the brand's
+ *   search mark; a plain panel.
+ * - `b` Glass: a see-through field with a soft inner light; a frosted panel.
+ * - `c` Dark: a dark rounded field with its keys apart; a light grey panel.
+ */
+type SearchStyle = 'a' | 'b' | 'c';
+
+const SEARCH_STYLES: SearchStyle[] = ['a', 'b', 'c'];
+const SEARCH_STYLE_KEY = 'banij.searchStyle';
+
+const searchStyleNames: Record<SearchStyle, string> = {
+    a: 'Solid',
+    b: 'Glass',
+    c: 'Dark',
+};
+
+const fieldLook: Record<
+    SearchStyle,
+    { input: string; open: string; icon: string; kbd: string }
+> = {
+    a: {
+        input: 'bg-(--background) text-(--foreground) placeholder:text-(--muted-foreground) border-transparent shadow-sm',
+        open: 'ring-2 ring-white/70',
+        icon: 'text-(--brand-base)',
+        kbd: 'bg-(--muted) text-(--muted-foreground) border-(--border)',
+    },
+    b: {
+        input: 'border-white/25 bg-white/15 text-white placeholder:text-white/85 shadow-[inset_0_1px_0_rgb(255_255_255/0.3)] hover:bg-white/20',
+        open: 'border-white/60 bg-white/25',
+        icon: 'text-white',
+        kbd: 'border-white/30 bg-white/15 text-white',
+    },
+    c: {
+        input: 'rounded-full border-white/15 bg-black/25 pl-10 text-white placeholder:text-white/75 hover:bg-black/30',
+        open: 'border-white/40 bg-black/35',
+        icon: 'left-3.5 text-white/85',
+        kbd: 'border-white/20 bg-white/15 text-white',
+    },
+};
+
+const panelLook: Record<SearchStyle, { panel: string; foot: string }> = {
+    a: { panel: 'bg-popover rounded-xl shadow-xl', foot: 'bg-surface-subtle' },
+    b: {
+        panel: 'bg-popover/85 rounded-2xl shadow-2xl backdrop-blur-xl backdrop-saturate-150',
+        foot: 'bg-transparent',
+    },
+    c: {
+        panel: 'bg-surface-subtle rounded-2xl shadow-xl',
+        foot: 'bg-surface-subtle',
+    },
+};
+
+/** Which look to show: `?search=a|b|c` in the address, else the last one tried. */
+function initialSearchStyle(): SearchStyle {
+    if (typeof window === 'undefined') {
+        return 'a';
+    }
+
+    const asked = new URLSearchParams(window.location.search).get('search');
+    const kept = window.localStorage.getItem(SEARCH_STYLE_KEY);
+    const pick = [asked, kept].find((value): value is SearchStyle =>
+        SEARCH_STYLES.includes(value as SearchStyle),
+    );
+
+    return pick ?? 'a';
+}
+
+/** The switcher shows on a computer's own copy of Banij only, never on live. */
+const onLocalCopy =
+    typeof window !== 'undefined' &&
+    ['localhost', '127.0.0.1'].includes(window.location.hostname);
+
+/**
+ * Whether every word typed starts a word of a page's line: "ord" finds
+ * "orders" but not "password" (2026-12-25), so a line widens the search
+ * without filling it with near misses. Words are split at spaces and
+ * punctuation only, so a Bangla word keeps its vowel signs.
+ */
+const startsWordsOf = (query: string, text: string) => {
+    const typed = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = text.toLowerCase().split(/[\s,.&·/()-]+/);
+
+    return (
+        typed.length > 0 &&
+        typed.every((part) => words.some((word) => word.startsWith(part)))
+    );
+};
+
 /** Where the bar's field takes over from the phone's search icon. */
 const FIELD_FROM = '(min-width: 40rem)';
 
@@ -86,6 +180,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
     const [sheetOpen, setSheetOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [highlighted, setHighlighted] = useState(0);
+    const [style, setStyle] = useState<SearchStyle>(initialSearchStyle);
     const [place, setPlace] = useState<{
         top: number;
         left: number;
@@ -154,7 +249,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         matchesSearch(query, row.item.title) ||
                         matchesSearch(query, row.module.title) ||
                         (description !== undefined &&
-                            matchesSearch(query, description))
+                            startsWordsOf(query, description))
                     ) {
                         hits.push({ ...row, description });
                     }
@@ -339,7 +434,12 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 
     const keys = (
         // Arrow keys, Enter and Esc are for a keyboard; a phone has none.
-        <div className="text-muted-foreground bg-surface-subtle border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex">
+        <div
+            className={cn(
+                'text-muted-foreground border-border hidden items-center gap-5 border-t px-4 py-2.5 text-xs sm:flex',
+                panelLook[style].foot,
+            )}
+        >
             <span className="flex items-center gap-1.5">
                 <Key>
                     <ArrowUp className="size-3" />
@@ -359,6 +459,33 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                 <Key>Esc</Key>
                 {t('nav.search.keys.close')}
             </span>
+            {/* FOR TESTING ONLY: the three looks, on a local copy. */}
+            {onLocalCopy && (
+                <span className="ml-auto flex items-center gap-1">
+                    {SEARCH_STYLES.map((option) => (
+                        <button
+                            key={option}
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                                setStyle(option);
+                                window.localStorage.setItem(
+                                    SEARCH_STYLE_KEY,
+                                    option,
+                                );
+                            }}
+                            className={cn(
+                                'h-6 rounded-md px-2 text-xs font-medium whitespace-nowrap',
+                                option === style
+                                    ? 'bg-nav-active text-nav-active-foreground'
+                                    : 'hover:bg-muted text-foreground',
+                            )}
+                        >
+                            {searchStyleNames[option]}
+                        </button>
+                    ))}
+                </span>
+            )}
         </div>
     );
 
@@ -388,7 +515,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             >
                 <Search
                     aria-hidden="true"
-                    className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+                    className={cn(
+                        'pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2',
+                        fieldLook[style].icon,
+                    )}
                 />
                 <input
                     ref={inputRef}
@@ -412,16 +542,31 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                     onKeyDown={onKeyDown}
                     placeholder={t('nav.search.placeholder')}
                     className={cn(
-                        'bg-muted text-foreground placeholder:text-muted-foreground hover:border-input focus:border-input h-10 w-full rounded-lg border border-transparent pr-3 pl-9 text-sm transition-[border-color,background-color] outline-none lg:pr-16',
-                        isOpen && 'border-input',
+                        'h-10 w-full rounded-lg border pr-3 pl-9 text-sm transition-[border-color,background-color,box-shadow] outline-none lg:pr-20',
+                        fieldLook[style].input,
+                        isOpen && fieldLook[style].open,
                     )}
                 />
-                <kbd
+                {/* Dark keeps the keys apart, as the reference does. */}
+                <span
                     aria-hidden="true"
-                    className="bg-muted text-muted-foreground text-2xs pointer-events-none absolute top-1/2 right-2 hidden h-5 -translate-y-1/2 items-center rounded-md border px-1.5 font-sans leading-none font-medium lg:inline-flex"
+                    className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 items-center gap-1 lg:flex"
                 >
-                    {isAppleDevice ? '⌘K' : 'Ctrl K'}
-                </kbd>
+                    {(style === 'c'
+                        ? [isAppleDevice ? '⌘' : 'CTRL', 'K']
+                        : [isAppleDevice ? '⌘K' : 'Ctrl K']
+                    ).map((label) => (
+                        <kbd
+                            key={label}
+                            className={cn(
+                                'text-2xs inline-flex h-5 items-center rounded-md border px-1.5 font-sans leading-none font-medium',
+                                fieldLook[style].kbd,
+                            )}
+                        >
+                            {label}
+                        </kbd>
+                    ))}
+                </span>
             </div>
 
             {/*
@@ -434,7 +579,10 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                     <div
                         ref={panelRef}
                         data-slot="search-results"
-                        className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 fixed z-50 overflow-hidden rounded-xl border shadow-xl"
+                        className={cn(
+                            'text-popover-foreground animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 fixed z-50 overflow-hidden border',
+                            panelLook[style].panel,
+                        )}
                         style={{
                             top: place.top,
                             left: place.left,
