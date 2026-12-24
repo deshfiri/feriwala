@@ -11,8 +11,9 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-    HeaderHint,
+    barMenu,
     headerControl,
+    HeaderHint,
     headerIcon,
     useBarMenuFocus,
 } from '@/components/header/header-bar';
@@ -118,7 +119,10 @@ export default function LanguageSwitcher({
     );
 
     return (
-        <DropdownMenu>
+        <DropdownMenu
+            // In the bar, as the bar's other menus; in the side menu, as before.
+            modal={inHeader ? barMenu.modal : undefined}
+        >
             {trigger}
 
             <DropdownMenuContent

@@ -133,7 +133,8 @@ export function HeaderDivider() {
  * the page's top scroll padding (so a jump lands below the bar) has the browser
  * scroll up to "reveal" a button that is already in view: closing a menu sent
  * the page back towards its top (found 2026-12-17). Where the person moved on
- * to something else — tapped a field outside — focus stays there.
+ * to something else — tapped a field outside, or opened another of the bar's
+ * menus — focus stays there.
  *
  *     const { trigger, onCloseAutoFocus } = useBarMenuFocus<HTMLButtonElement>();
  *     <DropdownMenuTrigger asChild><Button ref={trigger} …/></DropdownMenuTrigger>
@@ -146,11 +147,16 @@ export function useBarMenuFocus<T extends HTMLElement>() {
         event.preventDefault();
 
         const now = document.activeElement;
+        const menu = now?.closest('[role="menu"]') ?? null;
 
+        // Focus still in the menu going away comes back; focus in another
+        // bar menu, opened by the same press that closed this one, stays
+        // there. Taking it back shut the new menu at once and flashed this
+        // button's hint (2026-12-24: one press from menu to menu).
         if (
             now === null ||
             now === document.body ||
-            now.closest('[role="menu"]') !== null
+            (menu !== null && menu.getAttribute('data-state') !== 'open')
         ) {
             trigger.current?.focus({ preventScroll: true });
         }
@@ -158,6 +164,19 @@ export function useBarMenuFocus<T extends HTMLElement>() {
 
     return { trigger, onCloseAutoFocus };
 }
+
+/**
+ * How the bar's menus open: without the glass sheet a menu otherwise lays over
+ * the whole page (motion.css), the bar included. With the sheet, a press on
+ * another control in the bar while a menu was open only closed that menu, and
+ * a second press was needed (the owner, 2026-12-24: "when I open one of this
+ * when click to another option in the header its not properly working").
+ * Without it, one press closes the open menu and opens the next, or opens the
+ * wallet pill, as a menu bar does.
+ *
+ *     <DropdownMenu {...barMenu}>
+ */
+export const barMenu = { modal: false } as const;
 
 /** The name of an icon control, shown on hover and focus. */
 export function HeaderHint({
