@@ -1370,14 +1370,14 @@ describe('partner manage website', () => {
         expect(manage?.badge).toBeUndefined();
     });
 
-    // Always there (D125): locked without a website in the package, "Setup
-    // pending" until Banij has set it up, and alone until then.
+    // Always there (D125): locked without a website in the package, and alone
+    // until Banij has set one up.
     it.each([
-        [false, true, undefined],
-        [true, undefined, 'nav.setup_pending'],
+        [false, true],
+        [true, undefined],
     ])(
         'shows Manage website when the package allows a website: %s',
-        (allowsWebsites, locked, badge) => {
+        (allowsWebsites, locked) => {
             Object.assign(page, { url: '/websites' });
             page.props = {
                 translations: {},
@@ -1404,7 +1404,8 @@ describe('partner manage website', () => {
                     : manage?.href.url,
             ).toBe('/websites');
             expect(manage?.locked).toBe(locked);
-            expect(manage?.badge?.label).toBe(badge);
+            // No tag in the menu: the page itself says setup is pending.
+            expect(manage?.badge).toBeUndefined();
             expect(Boolean(manage?.isActive)).toBe(true);
             expect(
                 sidebarItems.some(

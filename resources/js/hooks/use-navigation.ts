@@ -539,8 +539,8 @@ export function useNavigation(): {
                           // Websites: managing each one (its settings), and the
                           // day-to-day pages kept out of Manage website (D68).
                           // Manage website is always here (D125): locked when the
-                          // package has no website, "Setup pending" until Banij
-                          // has set it up; the day-to-day pages once it has.
+                          // package has no website; the day-to-day pages join it
+                          // once Banij has set one up.
                           ...(!account.hasWebsites
                               ? [
                                     {
@@ -549,15 +549,9 @@ export function useNavigation(): {
                                         icon: Globe,
                                         isActive:
                                             partnerPath === websites().url,
+                                        // Locked without a website in the package.
                                         ...(account.allowsWebsites
-                                            ? {
-                                                  badge: {
-                                                      label: t(
-                                                          'nav.setup_pending',
-                                                      ),
-                                                      tone: 'info' as const,
-                                                  },
-                                              }
+                                            ? {}
                                             : { locked: true }),
                                     },
                                 ]

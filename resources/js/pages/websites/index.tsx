@@ -1,33 +1,28 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     Clock,
     Globe,
+    LifeBuoy,
     Lock,
     PackageSearch,
     Palette,
-    Server,
     Settings2,
     ShoppingBag,
-    Store,
     TicketPercent,
-    Wrench,
 } from 'lucide-react';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
-import StatCard from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
-import WebsiteDaysLeft, {
-    useDaysLeftWords,
-} from '@/components/website-days-left';
-import WebsiteStatCards from '@/components/website-stat-cards';
+import WebsiteDaysLeft from '@/components/website-days-left';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { websiteHealthTone, websiteStatusTone } from '@/lib/website';
 import { settingsUrl } from '@/lib/website-sections';
+import { create as createTicket } from '@/routes/support';
 import { index, show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
 import { storefront as storefrontOrders } from '@/routes/orders';
@@ -36,7 +31,6 @@ import type {
     WebsiteAllocationCard,
     WebsiteEntitlement,
     WebsiteOwnerSummary,
-    WebsiteTimeLeft,
 } from '@/types/website';
 
 type Props = {
@@ -54,8 +48,8 @@ type Props = {
  * this page formats dates and nothing more.
  *
  * A partner never sets a website up: Banij does, from its admin panel (D125).
- * Until it has, this page says the setup is pending, in the same four cards a
- * website's own Store status opens with; it never offers a way to ask.
+ * Until it has, this page says the setup is pending, with a Contact button to
+ * a support ticket; it never offers a way to set anything up.
  */
 export default function Websites({
     allocations,
@@ -63,6 +57,11 @@ export default function Websites({
     entitlement,
 }: Props) {
     const { t, locale } = useTranslation();
+    // Contact opens a new support ticket, for those who may raise one.
+    const canContact = Boolean(
+        (usePage().props as { account?: { managesSupport?: boolean } }).account
+            ?.managesSupport,
+    );
 
     const atLimit =
         entitlement.remaining !== null && entitlement.remaining <= 0;
@@ -113,8 +112,21 @@ export default function Websites({
                 />
 
                 {pending && (
-                    <SetupPending
-                        timeLeft={allocations[0]?.time_left ?? null}
+                    <EmptyState
+                        icon={Clock}
+                        title={t('website.index.setup_pending_title')}
+                        description={t('website.index.setup_pending_body')}
+                        className="bg-card rounded-xl border shadow-sm"
+                        action={
+                            canContact ? (
+                                <Button asChild>
+                                    <Link href={createTicket()}>
+                                        <LifeBuoy aria-hidden="true" />
+                                        {t('website.index.contact')}
+                                    </Link>
+                                </Button>
+                            ) : undefined
+                        }
                     />
                 )}
 
@@ -360,66 +372,6 @@ function AllocationCard({ card }: { card: WebsiteAllocationCard }) {
                 </footer>
             )}
         </article>
-    );
-}
-
-/**
- * The page before Banij has set the website up: the four cards a website's
- * Store status opens with, saying setup is pending and who does it, and how
- * long the package's domain and hosting run.
- */
-function SetupPending({ timeLeft }: { timeLeft: WebsiteTimeLeft | null }) {
-    const { t } = useTranslation();
-    const words = useDaysLeftWords();
-
-    const term = (kind: 'domain' | 'hosting') => {
-        const left = timeLeft?.[kind] ?? null;
-
-        return left === null
-            ? t('website.allocation.not_set_up')
-            : words(left.days_remaining);
-    };
-
-    return (
-        <section data-test="website-setup-pending" className="space-y-4">
-            <WebsiteStatCards>
-                <StatCard
-                    size="compact"
-                    label={t('website.partner_status.store')}
-                    value={t('website.statuses.setup_pending')}
-                    icon={Store}
-                    tone="warning"
-                />
-                <StatCard
-                    size="compact"
-                    label={t('website.index.set_up_by')}
-                    value={t('website.index.banij')}
-                    icon={Wrench}
-                    tone="brand"
-                />
-                <StatCard
-                    size="compact"
-                    label={t('website.allocation.domain')}
-                    value={term('domain')}
-                    icon={Globe}
-                    tone="info"
-                />
-                <StatCard
-                    size="compact"
-                    label={t('website.allocation.hosting')}
-                    value={term('hosting')}
-                    icon={Server}
-                    tone="info"
-                />
-            </WebsiteStatCards>
-
-            <EmptyState
-                icon={Clock}
-                title={t('website.index.setup_pending_title')}
-                description={t('website.index.setup_pending_body')}
-                className="bg-card rounded-xl border shadow-sm"
-            />
-        </section>
     );
 }
 

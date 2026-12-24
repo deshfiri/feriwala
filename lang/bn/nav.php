@@ -63,7 +63,6 @@ return [
     'partner_selling_catalogue' => 'পার্টনার সেলিং পণ্য',
     'websites' => 'আমার ওয়েবসাইট',
     'manage_websites' => 'ওয়েবসাইট পরিচালনা',
-    'setup_pending' => 'সেটআপ বাকি',
     'locked' => 'লক করা',
     'website_products' => 'ওয়েবসাইটের পণ্য',
     'website_coupons' => 'কুপন',

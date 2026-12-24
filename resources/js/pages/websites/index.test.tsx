@@ -95,43 +95,46 @@ function allocationCard(
 }
 
 describe('the websites a package allocates', () => {
-    it('says setup is pending, by Banij, with the package-based days left and nothing to press', () => {
-        render(
-            <Websites
-                allocations={[allocationCard()]}
-                websites={[]}
-                entitlement={{
-                    allowed: true,
-                    expired: false,
-                    limit: 1,
-                    used: 0,
-                    remaining: 1,
-                }}
-            />,
-        );
+    it('says only that setup is pending, with Contact opening a support ticket', () => {
+        websitesPage.props = {
+            translations: {},
+            account: { managesSupport: true },
+        };
 
-        const pending = screen.getByTestId('website-setup-pending');
+        try {
+            render(
+                <Websites
+                    allocations={[allocationCard()]}
+                    websites={[]}
+                    entitlement={{
+                        allowed: true,
+                        expired: false,
+                        limit: 1,
+                        used: 0,
+                        remaining: 1,
+                    }}
+                />,
+            );
 
-        expect(
-            within(pending).getByText('website.statuses.setup_pending'),
-        ).toBeInTheDocument();
-        expect(
-            within(pending).getByText('website.index.banij'),
-        ).toBeInTheDocument();
-        expect(
-            within(pending).getAllByText('website.allocation.days_left'),
-        ).toHaveLength(2);
-        expect(
-            within(pending).getByText('website.index.setup_pending_title'),
-        ).toBeInTheDocument();
-        expect(
-            within(pending).getByText('website.index.setup_pending_body'),
-        ).toBeInTheDocument();
-        // The four cards say it all: no allocation card repeats it.
-        expect(screen.queryByRole('article')).not.toBeInTheDocument();
-        // Banij sets websites up (D125): there is nothing to press.
-        expect(screen.queryByRole('link')).not.toBeInTheDocument();
-        expect(screen.queryByRole('button')).not.toBeInTheDocument();
+            expect(
+                screen.getByText('website.index.setup_pending_title'),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByText('website.index.setup_pending_body'),
+            ).toBeInTheDocument();
+            // The one thing to press: a support ticket.
+            expect(screen.getAllByRole('link')).toHaveLength(1);
+            expect(
+                screen.getByRole('link', { name: 'website.index.contact' }),
+            ).toHaveAttribute('href', '/support/create');
+            // No dates, no cards, nothing to set up (D125).
+            expect(
+                screen.queryByText('website.allocation.days_left'),
+            ).not.toBeInTheDocument();
+            expect(screen.queryByRole('article')).not.toBeInTheDocument();
+        } finally {
+            websitesPage.props = { translations: {} };
+        }
     });
 
     it('shows a set-up website once, on its card, with its address and domain', () => {
@@ -223,7 +226,7 @@ describe('the websites a package allocates', () => {
         ).toBeInTheDocument();
         // A lapsed term is renewed, not set up.
         expect(
-            screen.queryByTestId('website-setup-pending'),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 
@@ -238,14 +241,25 @@ describe('the websites a package allocates', () => {
         try {
             render(
                 <Websites
-                    allocations={[allocationCard()]}
-                    websites={[]}
+                    allocations={[
+                        allocationCard({
+                            website: {
+                                id: '01WEBSITE',
+                                host: 'nasrin.example.com',
+                                url: 'https://nasrin.example.com',
+                            },
+                            status: 'active',
+                            status_label: 'Active',
+                            status_tone: 'success',
+                        }),
+                    ]}
+                    websites={[summary()]}
                     entitlement={{
                         allowed: true,
                         expired: false,
                         limit: 1,
-                        used: 0,
-                        remaining: 1,
+                        used: 1,
+                        remaining: 0,
                     }}
                 />,
             );
@@ -281,7 +295,7 @@ describe('the account’s websites', () => {
             screen.getByText('website.index.locked_body'),
         ).toBeInTheDocument();
         expect(
-            screen.queryByTestId('website-setup-pending'),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
@@ -302,11 +316,10 @@ describe('the account’s websites', () => {
             />,
         );
 
-        expect(screen.getByTestId('website-setup-pending')).toBeInTheDocument();
-        // No package allocation yet: no dates to count.
         expect(
-            screen.getAllByText('website.allocation.not_set_up'),
-        ).toHaveLength(2);
+            screen.getByText('website.index.setup_pending_title'),
+        ).toBeInTheDocument();
+        // Contact only for those who may raise a ticket.
         expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
         unmount();
@@ -329,7 +342,7 @@ describe('the account’s websites', () => {
             screen.getByText('website.index.limit_reached'),
         ).toBeInTheDocument();
         expect(
-            screen.queryByTestId('website-setup-pending'),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 
@@ -361,7 +374,7 @@ describe('the account’s websites', () => {
             screen.queryByText('website.index.limit_reached'),
         ).not.toBeInTheDocument();
         expect(
-            screen.queryByTestId('website-setup-pending'),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 

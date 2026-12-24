@@ -55,8 +55,7 @@ return [
     'index' => [
         'empty_title' => 'No websites yet',
         'empty_body' => 'A dedicated website is a public shop of your own, stocked from the Banij catalogue. Banij sets it up for you when your package includes one.',
-        'set_up_by' => 'Set up by',
-        'banij' => 'Banij',
+        'contact' => 'Contact',
         'setup_pending_title' => 'Website setup pending',
         'setup_pending_body' => 'Our team is setting up your website. You will be able to manage your website once the setup is complete.',
         'locked_title' => 'Website access locked',
