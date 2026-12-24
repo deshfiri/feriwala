@@ -59,6 +59,37 @@ describe('wholesale order requirements', () => {
         ).toBeTruthy();
     });
 
+    it('says in the card header whether the order meets them', () => {
+        const { rerender } = render(
+            <OrderRequirements requirements={requirements()} />,
+        );
+
+        expect(
+            screen.getByRole('heading', {
+                name: 'wholesale.requirements.title',
+            }),
+        ).toBeTruthy();
+        expect(
+            screen.getByText('wholesale.requirements.status_not_met'),
+        ).toBeTruthy();
+
+        rerender(
+            <OrderRequirements
+                requirements={requirements({
+                    met: true,
+                    messages: ['Wholesale order requirements met.'],
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByText('wholesale.requirements.status_met'),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText('wholesale.requirements.status_not_met'),
+        ).toBeNull();
+    });
+
     it('leaves out a rule that is switched off', () => {
         render(
             <OrderRequirements
