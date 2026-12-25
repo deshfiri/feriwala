@@ -35,6 +35,8 @@ type Props = {
     disabled?: boolean;
     /** `sm` is the height of the controls above a table. */
     size?: 'sm' | 'default';
+    /** Said while empty, in place of "Choose date": a filter's From or To. */
+    placeholder?: string;
     className?: string;
     'aria-label'?: string;
     'aria-describedby'?: string;
@@ -69,6 +71,7 @@ export default function DateField({
     required = false,
     disabled = false,
     size = 'default',
+    placeholder,
     className,
     'aria-label': ariaLabel,
     'aria-describedby': describedBy,
@@ -116,7 +119,10 @@ export default function DateField({
 
     const text =
         current === ''
-            ? t(`common.date_field.${time ? 'choose_datetime' : 'choose_date'}`)
+            ? (placeholder ??
+              t(
+                  `common.date_field.${time ? 'choose_datetime' : 'choose_date'}`,
+              ))
             : new Date(time ? `${current}Z` : day(current)).toLocaleString(
                   locale,
                   {

@@ -10,6 +10,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import CouponForm, {
     type CouponChoices,
     type CouponRow,
@@ -116,7 +117,7 @@ export default function CouponShow({
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
-    const [editing, setEditing] = useState(false);
+    const drawer = useCouponDrawer<CouponRow>();
     const [assigning, setAssigning] = useState(false);
     const back = {
         href: CouponController.index.url({ query: { module: coupon.module } }),
@@ -173,26 +174,6 @@ export default function CouponShow({
             );
         }
     };
-
-    if (editing) {
-        return (
-            <>
-                <Head title={coupon.code} />
-                <PageContainer>
-                    <PageHeader
-                        title={t('billing.package_coupons.edit')}
-                        back={back}
-                    />
-                    <CouponForm
-                        module={coupon.module}
-                        coupon={coupon}
-                        choices={choices}
-                        onDone={() => setEditing(false)}
-                    />
-                </PageContainer>
-            </>
-        );
-    }
 
     const scope =
         choices.scopes.find((one) => one.value === coupon.applies_to)?.label ??
@@ -318,7 +299,7 @@ export default function CouponShow({
                             {can.edit && !coupon.archived && (
                                 <Button
                                     size="sm"
-                                    onClick={() => setEditing(true)}
+                                    onClick={() => drawer.show(coupon)}
                                     data-test="coupon-edit"
                                 >
                                     <Pencil aria-hidden="true" />
@@ -755,6 +736,17 @@ export default function CouponShow({
                     )}
                 </SectionCard>
             </PageContainer>
+
+            {drawer.target !== null && (
+                <CouponForm
+                    key={drawer.key}
+                    module={coupon.module}
+                    coupon={coupon}
+                    choices={choices}
+                    open={drawer.open}
+                    onClose={drawer.hide}
+                />
+            )}
 
             <AssignDialog
                 open={assigning}

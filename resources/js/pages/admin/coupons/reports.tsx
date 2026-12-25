@@ -8,8 +8,10 @@ import {
     Truck,
     Wallet,
 } from 'lucide-react';
+import PeriodPicker, {
+    type PeriodChoice,
+} from '@/components/admin-dashboard/period-picker';
 import DetailList, { DetailItem } from '@/components/detail-list';
-import DateField from '@/components/forms/date-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
@@ -18,6 +20,7 @@ import StatCard, { StatCardGrid } from '@/components/stat-card';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import type { DashboardFilterState } from '@/types/admin-dashboard';
 import CouponController from '@/actions/App/Http/Controllers/Admin/CouponController';
 import CouponReportController from '@/actions/App/Http/Controllers/Admin/CouponReportController';
 
@@ -71,7 +74,8 @@ type Report = {
 type Props = {
     module: 'package' | 'wholesale';
     modules: { value: string; label: string }[];
-    filters: { from: string | null; to: string | null };
+    /** The dashboards' period, chosen with the same button. */
+    filters: DashboardFilterState;
     report: Report;
     can: { export: boolean; profit: boolean };
 };
@@ -89,25 +93,35 @@ export default function CouponReports({
     can,
 }: Props) {
     const { t } = useTranslation();
-    const go = (query: Record<string, string | null>) =>
+    // What the address keeps: the module and the period (its days only
+    // when it is a range of its own).
+    const custom = filters.period === 'custom';
+    const current: Record<string, string | null> = {
+        module,
+        period: filters.period === 'all_time' ? null : filters.period,
+        from: custom ? filters.from : null,
+        to: custom ? filters.to : null,
+    };
+    const query = (changes: Record<string, string | null> = {}) =>
+        Object.fromEntries(
+            Object.entries({ ...current, ...changes }).filter(
+                (entry): entry is [string, string] =>
+                    entry[1] !== null && entry[1] !== '',
+            ),
+        );
+    const go = (changes: Record<string, string | null>) =>
         router.get(
-            CouponReportController.show.url({
-                query: Object.fromEntries(
-                    Object.entries({ module, ...filters, ...query }).filter(
-                        ([, value]) => value !== null && value !== '',
-                    ),
-                ) as Record<string, string>,
-            }),
+            CouponReportController.show.url({ query: query(changes) }),
             {},
             { preserveScroll: true, preserveState: true },
         );
-    const exportUrl = CouponReportController.export.url({
-        query: Object.fromEntries(
-            Object.entries({ module, ...filters }).filter(
-                ([, value]) => value !== null && value !== '',
-            ),
-        ) as Record<string, string>,
-    });
+    const choose = (choice: PeriodChoice) =>
+        go({
+            period: choice.period === 'all_time' ? null : choice.period,
+            from: choice.period === 'custom' ? (choice.from ?? null) : null,
+            to: choice.period === 'custom' ? (choice.to ?? null) : null,
+        });
+    const exportUrl = CouponReportController.export.url({ query: query() });
     const c = report.common;
 
     return (
@@ -122,24 +136,12 @@ export default function CouponReports({
                         label: t('billing.package_coupons.title'),
                     }}
                     actions={
-                        <div className="flex flex-wrap items-center gap-2">
-                            <DateField
-                                size="sm"
-                                aria-label={t('billing.coupon_reports.from')}
-                                value={filters.from ?? ''}
-                                onChange={(value) =>
-                                    go({ from: value || null })
-                                }
-                            />
-                            <DateField
-                                size="sm"
-                                end
-                                aria-label={t('billing.coupon_reports.to')}
-                                value={filters.to ?? ''}
-                                onChange={(value) => go({ to: value || null })}
-                            />
+                        // The period's panel opens from this row's end, as on
+                        // the dashboards.
+                        <div className="relative flex flex-wrap items-center justify-end gap-2">
+                            <PeriodPicker filters={filters} onApply={choose} />
                             {can.export && (
-                                <Button size="sm" variant="outline" asChild>
+                                <Button variant="outline" asChild>
                                     <a
                                         href={exportUrl}
                                         data-test="coupon-report-export"

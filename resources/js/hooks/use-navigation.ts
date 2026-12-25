@@ -91,7 +91,6 @@ import { index as accountDirectory } from '@/routes/admin/accounts';
 import { index as activationQueue } from '@/routes/admin/activations';
 import { index as accountVerificationSettings } from '@/routes/admin/account-verification-settings';
 import { index as contentLibrary } from '@/routes/admin/content-library';
-import { index as adminCoupons } from '@/routes/admin/coupons';
 import { index as partnerContentLibrary } from '@/routes/content-library';
 import { index as productDeletionSettings } from '@/routes/admin/product-deletion-settings';
 import { index as accountWithdrawals } from '@/routes/admin/account-withdrawals';
@@ -833,16 +832,6 @@ export function useNavigation(): {
                   },
               ]
             : []),
-        // Banij's package and wholesale coupons (D124).
-        ...(permissions['coupon.view']
-            ? [
-                  {
-                      title: t('nav.coupons'),
-                      href: adminCoupons(),
-                      icon: TicketPercent,
-                  },
-              ]
-            : []),
         ...(permissions['wallet.view']
             ? [
                   {
@@ -1374,6 +1363,8 @@ export function useNavigation(): {
                 permissions['website.manage_settings'] ||
                 permissions['referral.view_settings'] ||
                 permissions['package.view'] ||
+                // Coupons are a card on the hub, not a finance entry (owner, 2026-12-25).
+                permissions['coupon.view'] ||
                 permissions['account.manage_settings'] ||
                 permissions['catalog.view'] ||
                 permissions['sms.view'] ||

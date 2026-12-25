@@ -227,10 +227,11 @@ class CouponController extends Controller
     {
         Gate::authorize('create', Coupon::class);
 
-        /** @var Coupon $coupon */
-        $coupon = $this->attempt(fn () => $manage->create($this->actor($request), $this->details($request, $this->moduleFrom($request))));
+        $this->attempt(fn () => $manage->create($this->actor($request), $this->details($request, $this->moduleFrom($request))));
 
-        return to_route('admin.coupons.show', $coupon)->with('success', __('billing.package_coupons.created'));
+        // Back to the list it was made from, as it was left: the side panel
+        // closes over it and its rows come back with the new one (owner, 2026-12-25).
+        return back()->with('success', __('billing.package_coupons.created'));
     }
 
     public function update(Request $request, Coupon $coupon, ManageCoupons $manage): RedirectResponse

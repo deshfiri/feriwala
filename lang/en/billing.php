@@ -302,7 +302,8 @@ return [
             'given' => 'Discount given',
             'ended' => 'Ended or off',
         ],
-        'section' => ['discount' => 'Discount', 'limits' => 'Limits', 'partners' => 'Who can use it', 'budget' => 'Budget', 'summary' => 'Summary'],
+        'section' => ['details' => 'Details', 'discount' => 'Discount', 'where' => 'Where it works', 'limits' => 'Limits', 'schedule' => 'Dates and limits', 'partners' => 'Who can use it', 'budget' => 'Budget', 'summary' => 'Summary'],
+        'drawer' => ['package' => 'A coupon on Banij packages', 'wholesale' => 'A coupon on wholesale orders'],
         'field' => [
             'minimum_quantity' => 'Least pieces',
             'included_products' => 'Only these products',
