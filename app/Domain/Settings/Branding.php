@@ -81,7 +81,7 @@ class Branding
         $accent = $this->customAccent();
 
         return [
-            'logo_url' => $this->url(BrandingAsset::Logo),
+            'logo_url' => $this->screenUrl(BrandingAsset::Logo),
             'favicon_url' => $this->url(BrandingAsset::Favicon),
             'favicon_type' => $this->faviconType(),
             'accent' => $accent?->toArray(),
@@ -207,6 +207,17 @@ class Branding
         }
 
         return $this->storage->urlForPath($path, StorageVisibility::Public) ?? $asset->defaultUrl();
+    }
+
+    /**
+     * An image's address for a screen: the uploaded one, else the shipped one
+     * in the size a screen needs ({@see BrandingAsset::screenDefaultUrl()}).
+     */
+    public function screenUrl(BrandingAsset $asset): string
+    {
+        $url = $this->url($asset);
+
+        return $url === $asset->defaultUrl() ? $asset->screenDefaultUrl() : $url;
     }
 
     public function isCustom(BrandingAsset $asset): bool

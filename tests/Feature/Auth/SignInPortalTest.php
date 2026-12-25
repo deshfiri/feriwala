@@ -538,7 +538,7 @@ describe('finding the right page again', function () {
         config(['app.debug' => false]);
 
         $this->get($page)->assertForbidden()->assertSee(route($login), escape: false);
-    })->with(['the API documentation, for staff' => ['/docs/mobile', 'admin.login']]);
+    })->with(['the storefront API documentation, for staff' => ['/docs/storefront', 'admin.login']]);
 
     it('sends somebody with neither a business nor a role to their profile, not round in circles', function () {
         config(['app.debug' => false]);

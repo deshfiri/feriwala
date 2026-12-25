@@ -177,7 +177,7 @@ describe('search pages', () => {
         expect(panel?.getAttribute('data-state')).toBe('closed');
 
         act(() => {
-            vi.advanceTimersByTime(200);
+            vi.advanceTimersByTime(300);
         });
         expect(
             document
@@ -185,6 +185,45 @@ describe('search pages', () => {
                 ?.hasAttribute('hidden') ?? true,
         ).toBe(true);
         vi.useRealTimers();
+    });
+
+    it('opens afresh every time: no words of before, the list from its top', () => {
+        vi.useFakeTimers();
+        render(<GlobalSearch groups={groups} />);
+
+        fireEvent.change(field(), { target: { value: 'websites' } });
+        const list = document.querySelector<HTMLElement>('[role="listbox"]');
+        if (list) {
+            list.scrollTop = 120;
+        }
+        fireEvent.keyDown(field(), { key: 'Escape' });
+
+        // Gone, and the field in the bar emptied out of sight.
+        act(() => {
+            vi.advanceTimersByTime(300);
+        });
+        expect(field()).toHaveProperty('value', '');
+
+        fireEvent.focus(field());
+
+        expect(field()).toHaveProperty('value', '');
+        expect(screen.getAllByRole('option')).toHaveLength(3);
+        expect(
+            document.querySelector<HTMLElement>('[role="listbox"]')?.scrollTop,
+        ).toBe(0);
+        vi.useRealTimers();
+    });
+
+    it('opens afresh with Ctrl K and puts the cursor in the field', () => {
+        render(<GlobalSearch groups={groups} />);
+
+        fireEvent.change(field(), { target: { value: 'websites' } });
+        fireEvent.keyDown(field(), { key: 'Escape' });
+        fireEvent.keyDown(document, { key: 'k', ctrlKey: true });
+
+        expect(field()).toHaveProperty('value', '');
+        expect(document.activeElement).toBe(field());
+        expect(screen.getAllByRole('option')).toHaveLength(3);
     });
 
     it('opens the page the arrow keys reach with Enter', () => {

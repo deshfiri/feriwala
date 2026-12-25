@@ -23,6 +23,16 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 
         {{--
+            The interface's lines, asked for first: they come from their own
+            address, kept by the browser for a year, instead of inside this page
+            (LinesOutsidePage). Started here, beside the scripts, not after them.
+        --}}
+        @php($linesAddress = \App\Support\Localization\LinesOutsidePage::address($page))
+        @if ($linesAddress !== null)
+            <link rel="preload" href="{{ $linesAddress }}" as="fetch" crossorigin="anonymous" fetchpriority="high">
+        @endif
+
+        {{--
             The browser's own colour round the page (a phone's status bar,
             Android's address bar) is the top bar's, so Banij reads as one
             surface up to the screen's edge. The bar is the brand's colour in
@@ -45,6 +55,23 @@
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">
         <meta name="format-detection" content="telephone=no">
+
+        {{--
+            A device that says it is short of power or data (2 GB of memory or
+            less, two cores or fewer, or data saver on) gets the lite look before
+            anything is drawn: the same screens, without what costs such a
+            device the most to draw (`html[data-lite]` in resources/css/motion.css).
+        --}}
+        <script>
+            (function() {
+                const device = navigator;
+                const connection = device.connection || {};
+
+                if (connection.saveData || (device.deviceMemory && device.deviceMemory <= 2) || (device.hardwareConcurrency && device.hardwareConcurrency <= 2)) {
+                    document.documentElement.setAttribute('data-lite', '');
+                }
+            })();
+        </script>
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
         <script>
@@ -135,7 +162,7 @@
             form on a slow connection.
         --}}
         @if (str_starts_with($page['component'] ?? '', 'auth/'))
-            <link rel="preload" as="image" href="{{ $page['props']['branding']['logo_url'] ?? '/logo.png' }}" fetchpriority="high">
+            <link rel="preload" as="image" href="{{ $page['props']['branding']['logo_url'] ?? '/images/logo-screen.webp' }}" fetchpriority="high">
         @endif
 
         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -189,6 +216,6 @@
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
-        <x-inertia::app />
+        {{ \App\Support\Localization\LinesOutsidePage::root($page) }}
     </body>
 </html>

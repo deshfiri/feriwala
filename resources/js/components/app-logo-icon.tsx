@@ -9,7 +9,7 @@ type AppLogoIconProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'>;
  *
  * An image rather than an inline SVG, because the logo is whatever an
  * administrator uploaded — so it takes image attributes, and it is sized by its
- * height with its width following. The shipped `/logo.png` is used if the
+ * height with its width following. The shipped logo, in a screen's size, if the
  * contract is absent.
  */
 export default function AppLogoIcon(props: AppLogoIconProps) {
@@ -28,7 +28,7 @@ export function LogoImage({
 }: AppLogoIconProps & { url?: string | null; name?: string }) {
     return (
         <img
-            src={url ?? '/logo.png'}
+            src={url ?? '/images/logo-screen.webp'}
             alt={alt ?? name ?? 'Banij'}
             decoding="async"
             className={cn('object-contain', className)}

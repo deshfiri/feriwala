@@ -82,7 +82,7 @@ describe('the shipped defaults', function () {
         $this->get(route('login'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('branding.logo_url', '/logo.png')
+                ->where('branding.logo_url', '/images/logo-screen.webp')
                 ->where('branding.favicon_url', '/favicon.svg')
                 ->where('branding.favicon_type', 'image/svg+xml'),
             );
@@ -137,13 +137,20 @@ describe('the shipped defaults', function () {
         'an svg' => 'branding/icon-abc.svg',
     ]);
 
+    it('shows a screen the shipped logo at the size it is drawn, keeping the full file for print and email', function () {
+        expect(public_path('images/logo-screen.webp'))->toBeFile()
+            ->and(filesize(public_path('images/logo-screen.webp')))->toBeLessThan(10_000)
+            ->and(app(Branding::class)->url(BrandingAsset::Logo))->toBe('/logo.png')
+            ->and(public_path('logo.png'))->toBeFile();
+    });
+
     it('falls back when the settings store cannot be reached', function () {
         $this->mock(SettingsRepository::class, fn ($mock) => $mock
             ->shouldReceive('get')
             ->andThrow(new RuntimeException('The settings store is unavailable.')));
 
         expect(app(Branding::class)->toArray())->toBe([
-            'logo_url' => '/logo.png',
+            'logo_url' => '/images/logo-screen.webp',
             'favicon_url' => '/favicon.svg',
             'favicon_type' => 'image/svg+xml',
             'accent' => null,
@@ -212,7 +219,7 @@ describe('uploading and restoring', function () {
 
         $this->actingAs($this->admin)
             ->get(route('admin.branding.edit'))
-            ->assertInertia(fn (Assert $page) => $page->where('branding.logo_url', '/logo.png'));
+            ->assertInertia(fn (Assert $page) => $page->where('branding.logo_url', '/images/logo-screen.webp'));
     });
 
     it('clears the settings cache the moment an image is saved', function () {

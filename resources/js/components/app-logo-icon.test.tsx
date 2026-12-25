@@ -62,7 +62,7 @@ describe('the platform logo', () => {
         act(() => root.render(<AppLogoIcon />));
 
         expect(container.querySelector('img')?.getAttribute('src')).toBe(
-            '/logo.png',
+            '/images/logo-screen.webp',
         );
     });
 
