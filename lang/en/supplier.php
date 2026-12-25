@@ -426,7 +426,7 @@ return [
         'reason_description' => 'Recorded on the commitment.',
         'reason_help' => 'Required to decline an assignment.',
         'history' => 'Status history',
-        'details' => 'Commitment details',
+        'details' => 'Order details',
         'updated' => 'Fulfilment commitment updated.',
         'actions' => [
             'confirm' => 'Accept',
