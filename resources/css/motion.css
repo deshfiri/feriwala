@@ -19,9 +19,6 @@
     --ease-leave: cubic-bezier(0.4, 0, 1, 1);
     /* A panel that slides, as a phone's own do. */
     --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
-    /* Search's panel: from rest, through, to a long settle; away eased at both ends. */
-    --ease-glide: cubic-bezier(0.4, 0, 0.2, 1);
-    --ease-glide-away: cubic-bezier(0.4, 0, 0.6, 1);
 }
 
 /*
@@ -66,31 +63,13 @@
 }
 
 /*
- * Search's panel, larger than a menu, at a calmer pace of its own (owner,
- * 2026-12-25: its opening and closing were "too fast and abrupt"). It comes
- * over 0.32s on a curve that starts from rest instead of jumping most of the way
- * in the first frames, and leaves over 0.22s easing in and out, so it never
- * stops dead. `PANEL_LEAVE_MS` in global-search.tsx waits for the leaving, and
- * the field's ring keeps the same pace (`search-field`).
+ * Search's field keeps its panel's pace: its white ring comes as the panel
+ * rises (owner, 2026-12-25: "make the search popup animation smooth like the
+ * menus", after a calmer pace of its own had been tried).
  */
-:root {
-    --search-in: 0.32s;
-    --search-out: 0.22s;
-}
-
-[data-slot='search-results'] {
-    --tw-animation-duration: var(--search-in);
-    --tw-ease: var(--ease-glide);
-
-    &[data-state='closed'] {
-        --tw-animation-duration: var(--search-out);
-        --tw-ease: var(--ease-glide-away);
-    }
-}
-
 [data-slot='search-field'] {
-    transition-duration: var(--search-in);
-    transition-timing-function: var(--ease-glide);
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
 }
 
 /* A menu grows from the corner it hangs from. */

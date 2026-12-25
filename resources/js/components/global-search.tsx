@@ -68,8 +68,8 @@ const startsWordsOf = (query: string, text: string) => {
     );
 };
 
-/** How long the panel takes to go: `--search-out` in motion.css, and a frame more. */
-const PANEL_LEAVE_MS = 240;
+/** How long the panel takes to go: a menu's leaving in motion.css, and a frame more. */
+const PANEL_LEAVE_MS = 160;
 
 /** Where the bar's field takes over from the phone's search icon. */
 const FIELD_FROM = '(min-width: 40rem)';
