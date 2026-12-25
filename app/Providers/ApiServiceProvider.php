@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Http\Controllers\ApiDocumentController;
 use App\Http\Middleware\RestrictApiDocumentation;
 use App\Models\User;
 use Closure;
@@ -58,18 +59,12 @@ class ApiServiceProvider extends ServiceProvider
     }
 
     /**
-     * `/docs/{api}.json`: the document the deploy built, or, when there is none,
-     * Scramble's own route action, which builds it now.
+     * Registers `/docs/{api}.json` on {@see ApiDocumentController}, in place of
+     * Scramble's own closure.
      */
     protected static function documentRoute(string $api): Closure
     {
-        return fn ($router, Closure $build) => $router->get("docs/{$api}.json", function () use ($api, $build) {
-            $path = self::builtDocumentPath($api);
-
-            return is_file($path)
-                ? response((string) file_get_contents($path), 200, ['Content-Type' => 'application/json'])
-                : app()->call($build);
-        });
+        return fn ($router) => $router->get("docs/{$api}.json", ApiDocumentController::class)->defaults('api', $api);
     }
 
     public function boot(): void

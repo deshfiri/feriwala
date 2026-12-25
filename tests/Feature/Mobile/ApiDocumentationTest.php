@@ -1,8 +1,10 @@
 <?php
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Http\Controllers\ApiDocumentController;
 use App\Providers\ApiServiceProvider;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
@@ -128,3 +130,11 @@ test('the deploy builds each document once, and its address serves that file wit
     // No file: built on the visit, as before.
     $this->getJson('docs/mobile.json')->assertOk()->assertJsonPath('info.title', 'Banij Mobile API');
 });
+
+test('the document addresses are controllers, so they survive the live route cache', function (string $api) {
+    // A closure here came back from `route:cache` as the wrong one on the live site.
+    $route = Route::getRoutes()->match(Request::create("docs/{$api}.json"));
+
+    expect($route->getActionName())->toBe(ApiDocumentController::class)
+        ->and($route->defaults['api'])->toBe($api);
+})->with(['mobile', 'storefront']);
