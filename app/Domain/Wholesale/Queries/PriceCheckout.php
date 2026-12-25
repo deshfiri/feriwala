@@ -5,7 +5,11 @@ namespace App\Domain\Wholesale\Queries;
 use App\Domain\Account\Enums\AddressType;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Account\Models\UserAddress;
+use App\Domain\Billing\CouponFinder;
 use App\Domain\Billing\CouponValidator;
+use App\Domain\Billing\Data\CouponOutcome;
+use App\Domain\Billing\Data\WholesaleLine;
+use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Billing\FeeRuleResolver;
 use App\Domain\Catalog\Models\Product;
@@ -17,8 +21,8 @@ use App\Domain\Tax\TaxEngine;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Data\CheckoutLineCharge;
 use App\Domain\Wholesale\Data\CheckoutQuote;
-use App\Domain\Wholesale\DiscountShares;
 use App\Domain\Wholesale\Models\Cart;
+use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 
@@ -47,6 +51,7 @@ class PriceCheckout
         protected FeeRuleResolver $fees,
         protected TaxEngine $tax,
         protected Entitlements $entitlements,
+        protected CouponFinder $finder,
     ) {}
 
     public function quote(?Cart $cart, BusinessAccount $account, ?CarbonImmutable $at = null): CheckoutQuote
@@ -55,14 +60,6 @@ class PriceCheckout
 
         $goods = $this->pricing->quote($cart, $account);
         $currency = $goods->subtotal->currency;
-
-        $coupon = $cart?->coupon_code === null
-            ? null
-            : $this->coupons->validateForWholesale($cart->coupon_code, $account, $goods->subtotal, $at);
-
-        $discount = $coupon !== null && $coupon->isAccepted && $coupon->discount !== null
-            ? $coupon->discount
-            : Money::zero($currency);
 
         /** @var array<int, array{0: CartLineQuote, 1: Money}> $sold */
         $sold = [];
@@ -81,13 +78,29 @@ class PriceCheckout
             ? Money::zero($currency)
             : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
 
+        // The coupon typed, or with none the best that applies itself, unless
+        // the partner removed it (D124). Worked out line by line.
+        $purchase = $this->purchase($sold, $delivery, $currency);
+        $coupon = match (true) {
+            $cart?->coupon_code !== null => $this->coupons->validateForWholesale($cart->coupon_code, $account, $purchase, $at),
+            $cart !== null && ! $cart->coupon_off && $sold !== [] => $this->finder->bestForWholesale($account, $purchase, $at),
+            default => null,
+        };
+
+        $accepted = $coupon !== null && $coupon->isAccepted && $coupon->discount !== null;
+        $deliveryDiscount = $accepted ? $coupon->deliveryDiscount : null;
+        $discount = $accepted ? ($coupon->productDiscount() ?? Money::zero($currency)) : Money::zero($currency);
+        $delivery = $deliveryDiscount === null ? $delivery : $delivery->minus($deliveryDiscount);
+
         $charges = [];
         $lineCharges = [];
-        $shares = DiscountShares::of($discount, array_map(fn (array $line) => $line[1], $sold));
-
+        $shares = [];
         foreach ($sold as $index => [$line, $lineTotal]) {
             $product = $line->item->product;
-            $net = $lineTotal->minus($shares[$index]);
+            // Each line's own share, within its own profit room; none on a line the coupon is not for.
+            $share = $accepted ? ($coupon->allocation[$this->lineKey($line)] ?? Money::zero($currency)) : Money::zero($currency);
+            $shares[$index] = $share;
+            $net = $lineTotal->minus($share);
 
             $charge = $this->tax->chargeGoods(
                 amount: $net->isNegative() ? Money::zero($currency) : $net,
@@ -125,7 +138,59 @@ class PriceCheckout
             lineCharges: $lineCharges,
             deliveryTax: $deliveryTax,
             destination: $destination,
+            deliveryDiscount: $deliveryDiscount !== null && $deliveryDiscount->isPositive() ? $deliveryDiscount : null,
         );
+    }
+
+    /**
+     * Check a code against this cart as it would be checked out now (D124),
+     * without keeping it. Nothing is reserved.
+     */
+    public function tryCoupon(Cart $cart, BusinessAccount $account, string $code, ?CarbonImmutable $at = null): CouponOutcome
+    {
+        $at ??= CarbonImmutable::now();
+        $goods = $this->pricing->quote($cart, $account);
+        $currency = $goods->subtotal->currency;
+        $sold = [];
+
+        foreach ($goods->lines as $line) {
+            if ($line->isPurchasable() && $line->lineTotal !== null) {
+                $sold[] = [$line, $line->lineTotal];
+            }
+        }
+
+        $delivery = $sold === [] || ($cart->destination ?? WholesaleDestination::Address) === WholesaleDestination::Warehouse
+            ? Money::zero($currency)
+            : $this->fees->wholesaleDelivery($this->entitlements->activePackage($account)?->package, $currency, $at);
+
+        return $this->coupons->validateForWholesale($code, $account, $this->purchase($sold, $delivery, $currency), $at);
+    }
+
+    /**
+     * The checkout as a coupon sees it: each line that can be bought, by the
+     * cart line's own id, and the delivery charge.
+     *
+     * @param  array<int, array{0: CartLineQuote, 1: Money}>  $sold
+     */
+    protected function purchase(array $sold, Money $delivery, Currency $currency): WholesalePurchase
+    {
+        return new WholesalePurchase(
+            lines: array_values(array_map(fn (array $one) => new WholesaleLine(
+                key: $this->lineKey($one[0]),
+                product: $one[0]->item->product,
+                variant: $one[0]->item->variant,
+                quantity: $one[0]->item->quantity,
+                unitPrice: $one[0]->unitPrice ?? $one[1],
+                lineTotal: $one[1],
+            ), $sold)),
+            delivery: $delivery,
+            currency: $currency,
+        );
+    }
+
+    protected function lineKey(CartLineQuote $line): string
+    {
+        return 'cart:'.$line->item->public_id;
     }
 
     /**

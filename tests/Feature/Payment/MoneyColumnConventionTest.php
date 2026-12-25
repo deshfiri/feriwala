@@ -79,7 +79,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
     'order_undelivered_refunds' => ['amount'],
-    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
+    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_discount', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
     'package_charges' => ['amount'],
     // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
     'partner_stock_cost_lots' => ['net_cost', 'unit_cost'],
@@ -132,6 +132,7 @@ const MONEY_COLUMN_INVENTORY = [
     'wallet_transactions' => ['amount', 'platform_credit_amount'],
     'wallets' => ['total', 'platform_credit', 'required_deposit', 'reserved', 'pending', 'hold', 'cod_receivable', 'minimum_balance', 'reserved_platform_credit', 'hold_platform_credit'],
     'website_charges' => ['amount'],
+    'wholesale_profit_rules' => ['minimum_profit', 'operational_cost'],
     'website_coupons' => ['amount_off', 'min_order_amount', 'max_discount_amount'],
     'website_domains' => ['fee'],
     'website_hostings' => ['fee'],

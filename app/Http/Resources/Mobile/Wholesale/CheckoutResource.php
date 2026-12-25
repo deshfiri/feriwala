@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Wholesale;
 
+use App\Domain\Billing\Enums\CouponMethod;
 use App\Domain\Catalog\Models\ProductAttributeValue;
 use App\Domain\Wholesale\Data\CartLineQuote;
 use App\Domain\Wholesale\Data\CheckoutQuote;
@@ -52,17 +53,26 @@ class CheckoutResource extends JsonResource
             ],
             'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->cart->lines),
             'subtotal' => new MoneyResource($quote->cart->subtotal),
-            /** The coupon as entered and what the server made of it, or `null`. */
-            'coupon' => $context['coupon_code'] === null ? null : [
-                'entered' => $context['coupon_code'],
-                'accepted' => $quote->coupon?->isAccepted,
-                'code' => $quote->coupon?->coupon?->code,
-                'name' => $quote->coupon?->coupon?->name,
-                'discount' => MoneyResource::nullable($quote->coupon?->discount),
-                'reason' => $quote->coupon?->message(),
+            /**
+             * The coupon as entered, or the one Banij applied on its own (`automatic`), and what
+             * the server made of it, or `null`. `delivery` is true for a delivery coupon: its
+             * `discount` comes off delivery, not the goods.
+             */
+            'coupon' => $quote->coupon === null ? null : [
+                'entered' => $context['coupon_code'] ?? $quote->coupon->coupon?->code,
+                'accepted' => $quote->coupon->isAccepted,
+                'code' => $quote->coupon->coupon?->code,
+                'name' => $quote->coupon->coupon?->name,
+                'discount' => MoneyResource::nullable($quote->coupon->discount),
+                'reason' => $quote->coupon->message(),
+                'automatic' => $quote->coupon->method === CouponMethod::Automatic,
+                'delivery' => $quote->coupon->deliveryDiscount !== null,
             ],
             'discount' => new MoneyResource($quote->discount),
+            /** What is paid for delivery, after any delivery coupon. */
             'delivery' => new MoneyResource($quote->delivery),
+            /** What a delivery coupon took off delivery, or `null`. */
+            'delivery_discount' => MoneyResource::nullable($quote->deliveryDiscount),
             /** Each tax charge, as the server worked it out. */
             'tax' => $quote->tax->toArray(),
             /** Tax added on top of the prices; inclusive tax is already in them. */

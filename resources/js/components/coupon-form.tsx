@@ -42,6 +42,11 @@ export type CouponRow = {
     purchases: string[];
     automatic: boolean;
     priority: number;
+    minimum_quantity: number | null;
+    included_products: Option[];
+    excluded_products: Option[];
+    included_categories: Option[];
+    excluded_categories: Option[];
     min_spend: Money | null;
     max_discount: Money | null;
     usage_limit: number | null;
@@ -75,6 +80,8 @@ export type CouponChoices = {
     audiences: Option[];
     over_limits: Option[];
     purchases: Option[];
+    products: PartnerOption[];
+    categories: PartnerOption[];
 };
 
 /** A date with its time needs room to be read whole. */
@@ -121,6 +128,15 @@ export default function CouponForm({
         purchases: from?.purchases ?? ['activation'],
         automatic: from?.automatic ?? false,
         priority: from?.priority?.toString() ?? '0',
+        minimum_quantity: from?.minimum_quantity?.toString() ?? '',
+        included_products:
+            from?.included_products.map((one) => one.value) ?? [],
+        excluded_products:
+            from?.excluded_products.map((one) => one.value) ?? [],
+        included_categories:
+            from?.included_categories.map((one) => one.value) ?? [],
+        excluded_categories:
+            from?.excluded_categories.map((one) => one.value) ?? [],
         starts_at: coupon?.starts_at ?? '',
         expires_at: from?.expires_at ?? '',
         usage_limit: from?.usage_limit?.toString() ?? '',
@@ -313,10 +329,12 @@ export default function CouponForm({
                                 )}
                             </fieldset>
                         )}
-                        {!wholesale && (
+                        {
                             <FormField
                                 label={t(
-                                    'billing.package_coupons.field.included_packages',
+                                    wholesale
+                                        ? 'billing.package_coupons.field.partner_packages'
+                                        : 'billing.package_coupons.field.included_packages',
                                 )}
                                 error={errors.included_packages}
                                 className="min-w-0"
@@ -335,8 +353,8 @@ export default function CouponForm({
                                     />
                                 )}
                             </FormField>
-                        )}
-                        {!wholesale && (
+                        }
+                        {
                             <FormField
                                 label={t(
                                     'billing.package_coupons.field.excluded_packages',
@@ -358,7 +376,51 @@ export default function CouponForm({
                                     />
                                 )}
                             </FormField>
-                        )}
+                        }
+                        {wholesale &&
+                            (
+                                [
+                                    [
+                                        'included_products',
+                                        'products',
+                                        'products',
+                                    ],
+                                    ['excluded_products', 'products', 'none'],
+                                    [
+                                        'included_categories',
+                                        'categories',
+                                        'categories',
+                                    ],
+                                    [
+                                        'excluded_categories',
+                                        'categories',
+                                        'none',
+                                    ],
+                                ] as const
+                            ).map(([field, list, empty]) => (
+                                <FormField
+                                    key={field}
+                                    label={t(
+                                        `billing.package_coupons.field.${field}`,
+                                    )}
+                                    error={errors[field]}
+                                    className="min-w-0"
+                                >
+                                    {(props) => (
+                                        <PartnerPicker
+                                            id={props.id}
+                                            partners={choices[list]}
+                                            value={data[field]}
+                                            onChange={(value) =>
+                                                setData(field, value)
+                                            }
+                                            placeholder={t(
+                                                `billing.package_coupons.empty_limit.${empty}`,
+                                            )}
+                                        />
+                                    )}
+                                </FormField>
+                            ))}
                         <FormField
                             label={t(
                                 'billing.package_coupons.field.description',
@@ -655,6 +717,23 @@ export default function CouponForm({
                                 'billing.package_coupons.empty_limit.uses',
                             )}
                         />
+                        {wholesale && (
+                            <TextField
+                                label={t(
+                                    'billing.package_coupons.field.minimum_quantity',
+                                )}
+                                error={errors.minimum_quantity}
+                                type="number"
+                                min={1}
+                                value={data.minimum_quantity}
+                                onValue={(value) =>
+                                    setData('minimum_quantity', value)
+                                }
+                                placeholder={t(
+                                    'billing.package_coupons.empty_limit.pieces',
+                                )}
+                            />
+                        )}
                         <TextField
                             label={t('billing.package_coupons.field.min_spend')}
                             error={errors.min_spend}

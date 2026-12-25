@@ -95,6 +95,10 @@ export type CheckoutCoupon = {
     name: string | null;
     discount: Money | null;
     reason: string | null;
+    /** Banij applied it without a code (D124). */
+    automatic?: boolean;
+    /** A delivery coupon: it comes off delivery, not the goods. */
+    delivery?: boolean;
 };
 
 /** Tax at one rate on this checkout, as the server's tax engine charged it. */
@@ -148,8 +152,14 @@ export type CheckoutSummary = {
     lines: CheckoutLine[];
     subtotal: Money;
     coupon: CheckoutCoupon | null;
+    /** Coupon codes Banij gave this partner (D124). */
+    given_coupons?: { code: string; name: string }[];
     discount: Money;
+    /** What is paid for delivery, after any delivery coupon. */
     delivery: Money;
+    /** Delivery before its coupon. */
+    delivery_charge?: Money;
+    delivery_discount?: Money | null;
     tax: CheckoutTaxLine[];
     tax_added: Money;
     total: Money;

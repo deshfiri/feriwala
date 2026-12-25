@@ -20,6 +20,7 @@ use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Wholesale\Models\Cart;
+use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -38,6 +39,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     $this->seed(RolesAndPermissionsSeeder::class);
+    // Products only have to cover their cost (D124).
+    testWholesaleProfitRule();
 
     $this->package = wholesaleCouponPackage('growth');
     $this->otherPackage = wholesaleCouponPackage('enterprise');
@@ -199,9 +202,16 @@ describe('applying a code', function () {
         expect(wholesaleCouponCart($this->karim)->coupon_code)->toBe($coupon->code);
     });
 
-    it('requires a code', function () {
-        wholesaleCouponApply(['code' => ''])->assertSessionHasErrors('code');
+    it('takes the coupon off on an empty code, and refuses one too long', function () {
+        $coupon = wholesaleCouponCode();
+        wholesaleCouponApply(['code' => $coupon->code])->assertSessionHasNoErrors();
+
+        // An empty code is Remove (D124), and keeps automatic coupons off too.
+        wholesaleCouponApply(['code' => ''])->assertSessionHasNoErrors();
         wholesaleCouponApply(['code' => str_repeat('A', 65)])->assertSessionHasErrors('code');
+
+        expect(wholesaleCouponCart($this->karim)->coupon_code)->toBeNull()
+            ->and(wholesaleCouponCart($this->karim)->coupon_off)->toBeTrue();
     });
 
     it('refuses a code while the cart is not ready for checkout', function () {
@@ -274,14 +284,15 @@ describe('a code checked again on every render', function () {
                 ->where('checkout.total.amount', '9000.00'));
     });
 
-    it('never takes more off than the subtotal', function () {
+    it('never takes more off than the products can carry', function () {
+        // Ten kettles at 2,000 that cost 500 each: at most 15,000 off (D124).
         $coupon = wholesaleCouponCode(['discount_type' => DiscountType::Fixed, 'value' => 0, 'amount' => Money::fromDecimal('50000.00')]);
         wholesaleCouponApply(['code' => $coupon->code])->assertSessionHasNoErrors();
 
         $this->get(route('wholesale.checkout.show'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('checkout.discount.amount', '20000.00')
-                ->where('checkout.total.amount', '0.00'));
+                ->where('checkout.discount.amount', '15000.00')
+                ->where('checkout.total.amount', '5000.00'));
     });
 });
 
@@ -354,7 +365,7 @@ describe('the one coupon engine', function () {
 
         UserPackage::query()->where('business_account_id', $this->karim->id)->update(['expires_at' => now()->subMinute()]);
 
-        $outcome = app(CouponValidator::class)->validateForWholesale($coupon->code, $this->karim->refresh(), Money::fromDecimal('20000.00', Currency::BDT));
+        $outcome = app(PriceCheckout::class)->tryCoupon(wholesaleCouponCart($this->karim), $this->karim->refresh(), $coupon->code);
 
         expect($outcome->reason)->toBe('billing.coupons.refused.other_package');
     });

@@ -53,6 +53,9 @@ class CouponEvent extends Model
 
     public const GIVEN_BACK = 'given_back';
 
+    /** A wholesale order was changed and its coupon worked out again (D124). */
+    public const ADJUSTED = 'adjusted';
+
     public const UPDATED_AT = null;
 
     protected $guarded = [];

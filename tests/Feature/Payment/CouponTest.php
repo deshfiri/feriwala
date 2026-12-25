@@ -6,6 +6,7 @@ use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\ReserveCoupon;
 use App\Domain\Billing\Actions\SettleCouponRedemption;
 use App\Domain\Billing\CouponValidator;
+use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\PaymentPurpose;
@@ -508,14 +509,15 @@ describe('the checkout', function () {
 });
 
 describe('package coupons, back for the package payment (D118)', function () {
-    it('accepts a code on the package checkout while wholesale codes stay refused', function () {
+    it('accepts a code on the package checkout, and refuses every wholesale code while wholesale coupons are switched off', function () {
         config()->set('payment.platform_coupons', false);
         config()->set('payment.package_coupons', true);
         couponTestCoupon(['code' => 'LAUNCH']);
 
         expect(app(CouponValidator::class)->validate('LAUNCH', $this->account, $this->package, ...couponTestFees())->isAccepted)->toBeTrue()
-            ->and(app(CouponValidator::class)->validateForWholesale('LAUNCH', $this->account, Money::fromDecimal('5000.00', Currency::BDT))->isAccepted)->toBeFalse()
-            ->and((require config_path('payment.php'))['platform_coupons'])->toBeFalse();
+            ->and(app(CouponValidator::class)->validateForWholesale('LAUNCH', $this->account, new WholesalePurchase([], Money::zero(Currency::BDT), Currency::BDT))->reason)->toBe('billing.coupons.refused.unknown')
+            // Wholesale coupons are back on by default (D124), with profit protection.
+            ->and((require config_path('payment.php'))['platform_coupons'])->toBeTrue();
     });
 
     it('takes a fixed amount off in Taka, as typed', function () {

@@ -31,7 +31,7 @@ class CloseOrderedCart
 
         $cart->items()->delete();
 
-        $cart->forceFill([...$this->withoutConfirmation(), 'coupon_code' => null])->save();
+        $cart->forceFill([...$this->withoutConfirmation(), 'coupon_code' => null, 'coupon_off' => false])->save();
     }
 
     public function afterCancellation(Order $order): void

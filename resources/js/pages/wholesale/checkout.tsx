@@ -2,12 +2,12 @@ import { Form, Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import AddressController from '@/actions/App/Http/Controllers/Erp/AddressController';
+import CheckoutCoupon from '@/components/checkout-coupon';
 import WholesaleCheckoutController from '@/actions/App/Http/Controllers/Erp/WholesaleCheckoutController';
 import AddressChoice from '@/components/address-book/address-choice';
 import AddressDialog from '@/components/address-book/address-dialog';
 import WholesaleOrderController from '@/actions/App/Http/Controllers/Erp/WholesaleOrderController';
 import BackLink from '@/components/back-link';
-import ConfirmButton from '@/components/confirm/confirm-button';
 import ChoiceGroup from '@/components/forms/choice-group';
 import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
@@ -132,61 +132,14 @@ export default function WholesaleCheckout({ checkout }: Props) {
                             </SectionCard>
                         )}
 
-                        {/* A code kept on the cart from before: shown so it can be taken off. */}
-                        {coupon && (
-                            <SectionCard title={t('wholesale.checkout.coupon')}>
-                                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                                    <div className="space-y-1">
-                                        <StatusPill
-                                            tone={
-                                                coupon.accepted
-                                                    ? 'success'
-                                                    : 'warning'
-                                            }
-                                            label={coupon.entered}
-                                        />
-                                        <p className="text-sm">
-                                            {coupon.accepted && coupon.discount
-                                                ? t(
-                                                      'wholesale.checkout.coupon_accepted',
-                                                      {
-                                                          code: coupon.entered,
-                                                          amount: coupon
-                                                              .discount
-                                                              .formatted,
-                                                      },
-                                                  )
-                                                : t(
-                                                      'wholesale.checkout.coupon_no_longer_applies',
-                                                      {
-                                                          code: coupon.entered,
-                                                          reason:
-                                                              coupon.reason ??
-                                                              '',
-                                                      },
-                                                  )}
-                                        </p>
-                                    </div>
-                                    <Form
-                                        {...WholesaleCheckoutController.removeCoupon.form()}
-                                        options={{ preserveScroll: true }}
-                                    >
-                                        {({ processing }) => (
-                                            <ConfirmButton
-                                                type="submit"
-                                                variant="ghost"
-                                                size="sm"
-                                                disabled={processing}
-                                            >
-                                                {t(
-                                                    'wholesale.checkout.remove_coupon',
-                                                )}
-                                            </ConfirmButton>
-                                        )}
-                                    </Form>
-                                </div>
-                            </SectionCard>
-                        )}
+                        {/* A coupon code (D124): typed, or one Banij applied on its own. */}
+                        <SectionCard title={t('wholesale.checkout.coupon')}>
+                            <CheckoutCoupon
+                                form={WholesaleCheckoutController.applyCoupon.form()}
+                                coupon={coupon}
+                                given={checkout.given_coupons ?? []}
+                            />
+                        </SectionCard>
                     </div>
 
                     <div className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:self-start">
@@ -210,8 +163,28 @@ export default function WholesaleCheckout({ checkout }: Props) {
                                 <SummaryRow
                                     label={t('wholesale.checkout.delivery')}
                                 >
-                                    <MoneyAmount amount={checkout.delivery} />
+                                    <MoneyAmount
+                                        amount={
+                                            checkout.delivery_charge ??
+                                            checkout.delivery
+                                        }
+                                    />
                                 </SummaryRow>
+                                {checkout.delivery_discount &&
+                                    isPositive(checkout.delivery_discount) && (
+                                        <SummaryRow
+                                            label={t(
+                                                'wholesale.checkout.delivery_discount',
+                                            )}
+                                        >
+                                            <MoneyAmount
+                                                amount={
+                                                    checkout.delivery_discount
+                                                }
+                                                direction="debit"
+                                            />
+                                        </SummaryRow>
+                                    )}
                                 {isPositive(checkout.tax_added) && (
                                     <SummaryRow
                                         label={t('wholesale.checkout.tax')}
