@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
+import { isNegative, type Money } from '@/lib/money';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 import allocationCandidatesShape from '@/skeletons/allocation-candidates.json';
 
@@ -608,7 +608,17 @@ function CandidateCard({
                     <p className="text-muted-foreground text-xs">
                         {t('orders.admin.allocation.columns.margin')}
                     </p>
-                    <MoneyAmount amount={candidate.expected_margin} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <MoneyAmount amount={candidate.expected_margin} />
+                        {/* The vendor's own price is above Banij's (D131):
+                            allowed, never chosen by checkout, and said here. */}
+                        {isNegative(candidate.expected_margin) && (
+                            <StatusPill
+                                tone="danger"
+                                label={t('orders.admin.allocation.below_cost')}
+                            />
+                        )}
+                    </div>
                 </div>
             </div>
 

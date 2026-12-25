@@ -3,17 +3,23 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\AllocationStatus;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Enums\OfferStatus;
+use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierOffer;
+use App\Domain\Supplier\SupplierNotificationLink;
+use App\Notifications\Supplier\SupplierOrderAllocated;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Notification;
 
 /*
  * A Supplier's own fulfilment self-service workspace (Advanced Order
@@ -142,6 +148,29 @@ test('declining is refused without a reason and recorded with the Supplier as it
     $change = $this->commitment->statusHistory->last();
     expect($change->source->value)->toBe('supplier')
         ->and($change->changed_by)->toBeNull();
+
+    // Given back whole (D131): the allocation is released, its payable
+    // cancelled, and the line waits for staff to choose another source.
+    $allocation = $this->commitment->allocation->refresh();
+
+    expect($allocation->status)->toBe(AllocationStatus::Released)
+        ->and($allocation->payable->status)->toBe(PayableStatus::Cancelled)
+        ->and($allocation->order->refresh()->fulfillment_status)->toBe(OrderFulfillmentStatus::SourceAllocationPending);
+});
+
+test('a vendor hears of a new order at once, linked to it', function () {
+    Notification::fake();
+    $vendor = Supplier::factory()->create(['status' => SupplierStatus::Approved]);
+    $commitment = supplierFulfilmentWorkspaceCommitment($vendor, 'Second Product');
+    $item = $commitment->allocation->orderItem;
+
+    Notification::assertSentTo($vendor, SupplierOrderAllocated::class, function (SupplierOrderAllocated $notification) use ($item, $vendor) {
+        $data = $notification->toArray($vendor);
+
+        return $data['event'] === 'supplier.order_allocated'
+            && $data['item_id'] === $item->public_id
+            && SupplierNotificationLink::for($data) === route('supplier.allocations.show', $item->public_id);
+    });
 });
 
 test('a Supplier never sees fail as an available action', function () {

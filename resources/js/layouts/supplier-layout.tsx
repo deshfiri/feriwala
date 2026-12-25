@@ -1,19 +1,12 @@
 import {
-    Banknote,
     Bell,
-    Boxes,
-    ClipboardCheck,
+    Building2,
     ClipboardList,
-    Coins,
-    CreditCard,
     GraduationCap,
     LayoutGrid,
-    Layers,
-    MapPin,
-    PackageCheck,
-    PackageSearch,
+    Settings,
     ShieldCheck,
-    UserCog,
+    ShoppingBag,
     Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -41,7 +34,11 @@ import { edit as security } from '@/routes/supplier/security';
 import { index as stock } from '@/routes/supplier/stock';
 import { quickView, show as wallet } from '@/routes/supplier/wallet';
 import { index as withdrawals } from '@/routes/supplier/withdrawals';
-import type { BreadcrumbItem as BreadcrumbItemType, NavGroup } from '@/types';
+import type {
+    BreadcrumbItem as BreadcrumbItemType,
+    NavGroup,
+    NavItem,
+} from '@/types';
 
 type SupplierAccount = {
     business_name: string;
@@ -83,117 +80,113 @@ export default function SupplierLayout({
 
     const unreadNotifications = account?.unread_notifications ?? 0;
 
+    const operational = account?.operational === true;
+
+    // A list's own pages (one listing, a new one, the wallet's movements) keep
+    // its entry lit, as the Partner panel's lists do.
+    const path = new URL(page.url ?? '/', 'http://localhost').pathname;
+    const lit = (href: { url: string }) =>
+        path === href.url || path.startsWith(`${href.url}/`);
+    const entry = (
+        title: string,
+        href: { url: string; method: 'get' },
+        icon?: NavItem['icon'],
+    ): NavItem => ({ title, href, icon, isActive: lit(href) });
+
+    /** A menu holding pages; with one page it is that page's own link. */
+    const section = (
+        title: string,
+        icon: NavItem['icon'],
+        items: NavItem[],
+    ): NavItem[] => {
+        if (items.length === 0) {
+            return [];
+        }
+
+        // One page: a plain link that keeps the page's own name and icon.
+        if (items.length === 1) {
+            return [{ ...items[0], icon: items[0].icon ?? icon }];
+        }
+
+        return [{ title, href: items[0].href, icon, items }];
+    };
+
+    /*
+     * Ordered as the Partner panel is (2026-12-25): the dashboard; then the
+     * work, in the order it happens (products, the orders for them, the money
+     * they earn, the business behind it all) and the notifications; and at the
+     * foot the Learning Center and Settings. Before approval only the
+     * application, the notifications and Settings are open.
+     */
     const groups: NavGroup[] = [
         {
-            label: t('supplier.nav_groups.overview'),
+            label: t('nav.groups.overview'),
             items: [
-                {
-                    title: t('supplier.nav.dashboard'),
-                    href: dashboard(),
-                    icon: LayoutGrid,
-                },
-                {
-                    title: t('supplier.nav.application'),
-                    href: kyc(),
-                    icon: ShieldCheck,
-                },
-                // Videos from Banij for vendors, once approved (D112).
-                ...(account?.operational
-                    ? [
-                          {
-                              title: t('supplier.nav.learning'),
-                              href: learning(),
-                              icon: GraduationCap,
-                          },
-                      ]
-                    : []),
+                entry(t('supplier.nav.dashboard'), dashboard(), LayoutGrid),
             ],
         },
         {
-            label: t('supplier.nav_groups.operations'),
-            items: account?.operational
-                ? [
-                      {
-                          title: t('supplier.nav.listings'),
-                          href: listings(),
-                          icon: ClipboardList,
-                      },
-                      {
-                          title: t('supplier.nav.listing_lots'),
-                          href: listingLots(),
-                          icon: Layers,
-                      },
-                      /*
-                       * One screen, not two: `supplier/offers` shows each
-                       * approved product together with its own Supplier
-                       * Rate (its page description says so), so "Approved
-                       * products" and "Rates" used to sit here as separate
-                       * rows pointed at the identical href -- two doors
-                       * onto the same room. One row, kept under the more
-                       * discoverable label.
-                       */
-                      {
-                          title: t('supplier.nav.products'),
-                          href: offers(),
-                          icon: PackageCheck,
-                      },
-                      {
-                          title: t('supplier.nav.stock'),
-                          href: stock(),
-                          icon: Boxes,
-                      },
-                      {
-                          title: t('supplier.nav.allocations'),
-                          href: allocations(),
-                          icon: PackageSearch,
-                      },
-                      {
-                          title: t('supplier.nav.fulfilment'),
-                          href: fulfilment(),
-                          icon: ClipboardCheck,
-                      },
-                      {
-                          title: t('supplier.nav.addresses'),
-                          href: addresses(),
-                          icon: MapPin,
-                      },
-                  ]
-                : [],
-        },
-        {
-            label: t('supplier.nav_groups.finance'),
-            items: account?.operational
-                ? [
-                      {
-                          title: t('supplier.nav.payables'),
-                          href: payables(),
-                          icon: Coins,
-                      },
-                      {
-                          title: t('supplier.nav.wallet'),
-                          href: wallet(),
-                          icon: Wallet,
-                      },
-                      {
-                          title: t('supplier.nav.payout_methods'),
-                          href: payoutMethods(),
-                          icon: CreditCard,
-                      },
-                      {
-                          title: t('supplier.nav.withdrawals'),
-                          href: withdrawals(),
-                          icon: Banknote,
-                      },
-                  ]
-                : [],
-        },
-        {
-            label: t('supplier.nav_groups.account'),
+            label: t('nav.groups.workspace'),
             items: [
+                ...section(
+                    t('nav.groups.products'),
+                    ShoppingBag,
+                    operational
+                        ? [
+                              // One screen holds each product and its own rate.
+                              entry(t('supplier.nav.products'), offers()),
+                              entry(t('supplier.nav.listings'), listings()),
+                              entry(
+                                  t('supplier.nav.listing_lots'),
+                                  listingLots(),
+                              ),
+                              entry(t('supplier.nav.stock'), stock()),
+                          ]
+                        : [],
+                ),
+                ...section(
+                    t('nav.groups.orders'),
+                    ClipboardList,
+                    operational
+                        ? [
+                              entry(
+                                  t('supplier.nav.allocations'),
+                                  allocations(),
+                              ),
+                              entry(t('supplier.nav.fulfilment'), fulfilment()),
+                          ]
+                        : [],
+                ),
+                ...section(
+                    t('nav.groups.finance'),
+                    Wallet,
+                    operational
+                        ? [
+                              entry(t('supplier.nav.wallet'), wallet()),
+                              entry(t('supplier.nav.payables'), payables()),
+                              entry(
+                                  t('supplier.nav.withdrawals'),
+                                  withdrawals(),
+                              ),
+                              entry(
+                                  t('supplier.nav.payout_methods'),
+                                  payoutMethods(),
+                              ),
+                          ]
+                        : [],
+                ),
+                ...section(t('nav.groups.business'), Building2, [
+                    entry(t('supplier.nav.application'), kyc(), ShieldCheck),
+                    ...(operational
+                        ? [entry(t('supplier.nav.addresses'), addresses())]
+                        : []),
+                ]),
                 {
-                    title: t('supplier.nav.notifications'),
-                    href: notifications(),
-                    icon: Bell,
+                    ...entry(
+                        t('supplier.nav.notifications'),
+                        notifications(),
+                        Bell,
+                    ),
                     badge:
                         unreadNotifications > 0
                             ? {
@@ -202,23 +195,30 @@ export default function SupplierLayout({
                               }
                             : undefined,
                 },
-                {
-                    title: t('supplier.nav.profile'),
-                    href: profile(),
-                    icon: UserCog,
-                },
-                {
-                    title: t('supplier.nav.security'),
-                    href: security(),
-                    icon: ShieldCheck,
-                },
             ],
         },
     ];
 
+    const footer: NavItem[] = [
+        // Videos from Banij for vendors, once approved (D112).
+        ...(operational
+            ? [entry(t('supplier.nav.learning'), learning(), GraduationCap)]
+            : []),
+        ...section(t('nav.groups.settings'), Settings, [
+            entry(t('supplier.nav.profile'), profile()),
+            entry(t('supplier.nav.security'), security()),
+        ]),
+    ];
+
+    // Search finds the pinned entries too, under the group they belong to.
+    const searchGroups: NavGroup[] = groups.map((group, index) =>
+        index === groups.length - 1
+            ? { ...group, items: [...group.items, ...footer] }
+            : group,
+    );
+
     /*
-     * Like the admin panel, nothing is pinned to the rail's foot and the bar
-     * has no wallet or cart; the bell goes straight to the notifications page
+     * The bar has no cart; the bell goes straight to the notifications page
      * (vendor pages carry no list for a menu to show), with the same count.
      */
     return (
@@ -228,7 +228,8 @@ export default function SupplierLayout({
             skipLabel={t('supplier.nav.skip')}
             home={dashboard()}
             groups={groups}
-            searchGroups={groups}
+            footer={footer}
+            searchGroups={searchGroups}
             accountCard={
                 account ? <SupplierAccountBadge account={account} /> : null
             }

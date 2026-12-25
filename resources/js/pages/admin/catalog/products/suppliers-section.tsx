@@ -94,6 +94,14 @@ export default function SuppliersSection({ product, suppliers }: Props) {
                                                 tone={offer.status_tone}
                                                 label={offer.status_label}
                                             />
+                                            {!offer.is_available && (
+                                                <StatusPill
+                                                    tone="warning"
+                                                    label={t(
+                                                        'supplier.offers.unavailable',
+                                                    )}
+                                                />
+                                            )}
                                             <StatusPill
                                                 tone="neutral"
                                                 label={offer.origin_label}

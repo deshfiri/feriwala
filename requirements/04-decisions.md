@@ -3855,6 +3855,29 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The system font for English** across the web: San Francisco on Apple, Segoe UI on Windows, Roboto on Android, in the app, the error pages, the "page did not load" box and the print controls. Bangla and the Taka sign keep Li Ador Noirrit. Printed invoices, labels and the bill PDF keep Poppins, embedded, because a printed or PDF document cannot rely on the reader's own font.
 - **Still open:** whether home addresses become editable in the Banij format (a vendor would need a new address type).
 
+## D131 — Vendors supply Banij: their own prices and stock, accepted orders, paid on Banij's approval (2026-12-26) — **amends D25 🔔 (architecture-locked: financial ledger, payment direction, wallet settlement — approved by the Project Owner); amends the settlement and return rules recorded with D25**
+
+**Asked for by the Project Owner on 2026-12-26** ("Update and Finalize the Existing Banij Vendor System", 19 points). A vendor is an independent supplier: it sells to Banij at its own supply price, and Banij alone deals with customers, partners, selling prices, the warehouse and delivery. Four read-only audits came first; the owner then chose, for each open question, the recommended option.
+
+**Owner decisions**
+
+- **Pay rule (locked areas, approved):** a vendor earns when Banij approves the goods it received: agreed rate × approved quantity, settled into the vendor wallet automatically. Customer delivery and customer payment no longer decide it. Customer returns never reverse a vendor payable; only an approved supplier return, a verified defect, an incorrect supply or a staff adjustment does, with any shortfall recovered from later earnings.
+- **Delivery Success Fee:** no longer charged to vendors on new orders. Fees already charged stay.
+- **Payables already open** when the money release ships finish under the old rule (delivery and payment, settled by staff). Everything allocated after it uses the new flow. Nothing is settled without its proof.
+- **A vendor price above Banij's selling price** is allowed. Staff see "Below cost" when choosing a vendor, and checkout never picks such an offer by itself.
+- **Push notifications:** Banij has no push service; the app keeps reading its notifications, which now carry a link. Push is separate work with the app developer.
+
+**Releases**, each tested on the owner's local site and approved before it goes live: 1 prices, stock and fixes; 2 order flow (accept or reject every allocation, Allocated through Handed Over, Banij's collection and verification with full, partial or rejected receipt, approved quantity into the warehouse, restock requests); 3 money (the pay rule above, supplier payable adjust and cancel, wallet totals, dashboard); 4 purchase invoices.
+
+**Release 1 (this decision's first part)**
+
+- **The vendor sets its own supply price** on My Products, in force at once, per offer (so per variant). Each change is a new price version with the vendor named (`changed_by_supplier_id`) and an audit entry; history stays append-only. Banij's platform rate, and its wholesale, partner and retail prices, are not touched. An order line keeps the price version it was allocated at.
+- **The vendor gives its own stock count**, in force at once: what it physically holds. Units held for Banij's orders (reserved and committed) stay held; available = count − held; a count below the held units is refused. It is a `supplier_update` movement. A request of the old kind still pending is closed as `superseded`, so a later staff approval can never overwrite it. The page shows In stock, Held for orders and Available, and asks in a pop-up.
+- **Available or unavailable for supply:** the vendor's own switch (`is_available`), separate from staff suspension. An unavailable offer takes no new allocation (checkout and staff allocation both refuse it); staff see "Unavailable" wherever vendor products are listed.
+- **A declined order is given back whole:** when the vendor declines, or staff cancel or fail a commitment, the commitment ends, held stock goes back, the pending payable is cancelled, the allocation is released and the line returns to staff for another source. Before, a decline left the allocation and its payable live. The expiry sweep uses the same step.
+- **New-order alerts:** a vendor is told when it is given an order line, in the panel, by email, and by SMS while the new "New order for a vendor" text is switched on. Every vendor notification now opens the page it is about (bell, email button, and a `link` field for the app).
+- **The mobile app** gains `offers/{offer}/rate`, `availability` and `stock`, and the fields `is_available`, `reserved_quantity` and `by_vendor`. The older `stock-updates` request still works until the app moves over.
+
 ## D132 — English is always Poppins and Bangla is always Li Ador Noirrit, everywhere; no page is ever left white (2026-12-26) — **reverses D130's system font; extends D6**
 
 **Asked for by the Project Owner on 2026-12-26**: "English Font: Poppins. Bangla Font: Li Ador Noirrit. These fonts must be mandatory across the entire software." D130 had read "Use English Font system Font" as the device's own font; the owner meant Banij's English font across the system.

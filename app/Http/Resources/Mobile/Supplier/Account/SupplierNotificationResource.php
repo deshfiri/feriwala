@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Account;
 
+use App\Domain\Supplier\SupplierNotificationLink;
 use App\Notifications\Supplier\SupplierLifecycleNotification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -36,6 +37,8 @@ class SupplierNotificationResource extends JsonResource
             ),
             /** A reviewer's own note, when one was written for the supplier. */
             'note' => $this->data['note'] ?? null,
+            // The panel page it is about, for the app to open (D131); null when it is about no page.
+            'link' => SupplierNotificationLink::for((array) $this->data),
             'is_read' => $this->read_at !== null,
             'created_at' => $this->created_at?->toIso8601String(),
         ];

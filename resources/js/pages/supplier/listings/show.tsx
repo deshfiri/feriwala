@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
-import { archive, edit } from '@/routes/supplier/listings';
+import { archive, edit, index } from '@/routes/supplier/listings';
 import { store as submission } from '@/routes/supplier/listings/submission';
 
 type Listing = {
@@ -62,20 +62,24 @@ export default function SupplierListingShow({ listing }: { listing: Listing }) {
                 <PageHeader
                     title={listing.product_name}
                     description={listing.reference}
+                    back={{
+                        href: index(),
+                        label: t('supplier.nav.listings'),
+                    }}
+                    meta={
+                        <StatusPill
+                            tone={listing.status_tone}
+                            label={listing.status_label}
+                        />
+                    }
                     actions={
-                        <>
-                            <StatusPill
-                                tone={listing.status_tone}
-                                label={listing.status_label}
-                            />
-                            {listing.is_editable && (
-                                <Button variant="outline" size="sm" asChild>
-                                    <Link href={edit(listing.id)}>
-                                        {t('supplier.listings.edit')}
-                                    </Link>
-                                </Button>
-                            )}
-                        </>
+                        listing.is_editable && (
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={edit(listing.id)}>
+                                    {t('supplier.listings.edit')}
+                                </Link>
+                            </Button>
+                        )
                     }
                 />
 

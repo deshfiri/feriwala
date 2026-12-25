@@ -4,6 +4,7 @@ import { useState } from 'react';
 import PayoutMethodController from '@/actions/App/Http/Controllers/Supplier/PayoutMethodController';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -58,13 +59,15 @@ export default function SupplierPayoutMethodsIndex({
                 />
 
                 {active.length === 0 ? (
-                    <EmptyState
-                        icon={CreditCard}
-                        title={t('supplier.payout_methods.empty_title')}
-                        description={t(
-                            'supplier.payout_methods.empty_description',
-                        )}
-                    />
+                    <SectionCard>
+                        <EmptyState
+                            icon={CreditCard}
+                            title={t('supplier.payout_methods.empty_title')}
+                            description={t(
+                                'supplier.payout_methods.empty_description',
+                            )}
+                        />
+                    </SectionCard>
                 ) : (
                     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {active.map((method) => (

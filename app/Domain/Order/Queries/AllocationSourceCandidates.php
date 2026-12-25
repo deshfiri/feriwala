@@ -355,6 +355,7 @@ class AllocationSourceCandidates
             $reason = match (true) {
                 ! $offer->supplier->isOperational() => 'This Vendor is not currently operational.',
                 $offer->status->value !== 'active' => 'This offer is suspended.',
+                ! $offer->is_available => 'The Vendor has marked this product unavailable for supply.',
                 $offer->currency_code !== $currency->value => 'This offer is priced in '.$offer->currency_code.'.',
                 default => $availability['reason'],
             };

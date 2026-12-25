@@ -3,13 +3,6 @@
 return [
     'portal_name' => 'Vendor portal',
 
-    'nav_groups' => [
-        'overview' => 'Overview',
-        'operations' => 'Operations',
-        'finance' => 'Finance',
-        'account' => 'Account',
-    ],
-
     'nav' => [
         'dashboard' => 'Dashboard',
         'application' => 'Application & KYC',
@@ -141,10 +134,8 @@ return [
                 'earnings' => 'Earnings after COD fees',
             ],
         ],
-        'status' => 'Application status',
         'next_step' => 'What happens next',
         'open_kyc' => 'Open application',
-        'open_listings' => 'Product listings',
         'steps' => [
             'draft' => 'Finish creating your account.',
             'verification_pending' => 'Verify your email and mobile number.',
@@ -159,10 +150,10 @@ return [
         ],
         'snapshot' => [
             'active_listings' => 'Active listings',
-            'pending_listings' => ':count awaiting review',
-            'active_offers' => 'Approved offers',
+            'awaiting_review' => 'Awaiting review',
+            'active_offers' => 'My products',
             'stock_available' => 'Stock available',
-            'withdrawals_pending' => 'Withdrawals awaiting a decision',
+            'withdrawals_pending' => 'Withdrawals waiting',
             'payables' => 'Payables',
             'payables_pending' => 'Pending',
             'payables_eligible' => 'Eligible',
@@ -338,19 +329,39 @@ return [
         'effective_from' => 'Effective from',
         'product' => 'Product',
         'status' => 'Status',
+        'unavailable' => 'Unavailable',
+        'mark_unavailable' => 'Mark unavailable',
+        'mark_available' => 'Mark available',
+        'unavailable_confirm' => 'No new order will come to this product until you mark it available again. Orders you already have are not affected.',
+        'made_available' => 'This product is available for supply again.',
+        'made_unavailable' => 'This product is marked unavailable. No new order will come to it.',
+        'change_price' => 'Change price',
+        'change_price_help' => 'Your new price is used for new orders at once. Orders you already have keep their price.',
+        'new_price' => 'New price per unit',
+        'price_note' => 'Note (optional)',
+        'save_price' => 'Save price',
+        'rate_changed' => 'Your price is saved and used for new orders.',
+        'by_you' => 'By you',
+        'by_banij' => 'By Banij',
     ],
 
     'stock' => [
         'title' => 'Stock & availability',
-        'description' => 'Tell us how many units you can supply. A change takes effect once our team approves it.',
-        'current' => 'Current',
-        'pending' => 'Update pending review',
-        'quantity' => 'New quantity',
+        'description' => 'Tell us how many units you hold. Your count is used at once.',
+        'quantity' => 'Stock you hold',
         'note' => 'Note',
-        'submit' => 'Submit update',
+        'update' => 'Update quantity',
+        'submit' => 'Save stock',
         'recent' => 'Recent updates',
         'empty_title' => 'No approved offers yet',
         'empty_description' => 'Availability can be managed once a listing item is approved.',
+        'saved' => 'Your stock is saved.',
+        'held_help' => ':count units are held for Banij\'s orders, so your stock cannot be less than that.',
+        'figures' => [
+            'physical' => 'In stock',
+            'held' => 'Held for orders',
+            'available' => 'Available',
+        ],
     ],
 
     'allocations' => [
@@ -365,7 +376,6 @@ return [
         'placed_at' => 'Placed',
         'allocated_at' => 'Allocated',
         'details' => 'Allocation details',
-        'back' => 'Back to allocations',
     ],
 
     'payables' => [
@@ -385,7 +395,6 @@ return [
         'awaiting_payment' => 'Awaiting payment settlement',
         'reversals' => 'Reversals',
         'history' => 'Status history',
-        'back' => 'Back to payables',
         'settled_at' => 'Settled',
         'settlement_reference' => 'Settlement reference',
         'wallet_reference' => 'Wallet reference',
@@ -393,7 +402,7 @@ return [
 
     'fulfilment' => [
         'title' => 'Fulfilment',
-        'description' => 'Commitments to fulfil order lines with no physical stock behind them yet -- confirm, prepare and mark ready.',
+        'description' => 'Commitments to fulfil order lines with no physical stock behind them yet. Confirm, prepare and mark them ready.',
         'empty_title' => 'No fulfilment commitments yet',
         'empty_description' => 'A commitment appears here once staff allocates an on-demand or pre-order offer of yours to an order.',
         'product' => 'Product',
@@ -410,7 +419,6 @@ return [
         'reason_description' => 'Recorded on the commitment.',
         'reason_help' => 'Required to decline an assignment.',
         'history' => 'Status history',
-        'back' => 'Back to fulfilment',
         'details' => 'Commitment details',
         'updated' => 'Fulfilment commitment updated.',
         'actions' => [
@@ -523,7 +531,6 @@ return [
         'external_reference' => 'Payment reference',
         'failure_reason' => 'Reason',
         'history' => 'Status history',
-        'back' => 'Back to withdrawals',
         'submit' => 'Submit request',
         'requested' => 'Withdrawal requested.',
         'recovery_notice' => 'Some of your balance is held against an outstanding recovery and is not available to withdraw.',

@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Supplier;
 
-use App\Domain\Supplier\Actions\DecideSupplierStockUpdate;
-use App\Domain\Supplier\Actions\SubmitSupplierStockUpdate;
+use App\Domain\Supplier\Actions\SetOwnSupplierStock;
 use App\Domain\Supplier\Enums\StockUpdateStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierOffer;
@@ -17,14 +16,12 @@ use Inertia\Response;
 use InvalidArgumentException;
 
 /**
- * The Supplier availability foundation, from the Supplier's own side (D25,
- * P13-15).
+ * The Supplier's own stock, from its side (D25, P13-15; D131).
  *
- * Only a submission — nothing here moves `supplier_offer_stock.quantity`
- * directly; that happens only once staff approves through
- * {@see DecideSupplierStockUpdate}. Every offer
- * is reached through the authenticated Supplier's own `offers()` relation, so
- * one Supplier can never submit an update against another's offer.
+ * Since D131 the vendor's count takes effect at once through
+ * {@see SetOwnSupplierStock}; requests of the old kind still pending are closed
+ * as superseded. Every offer is reached through the authenticated Supplier's
+ * own `offers()` relation, so one Supplier can never touch another's stock.
  */
 class StockController extends Controller
 {
@@ -49,6 +46,9 @@ class StockController extends Controller
                 'product_name' => $offer->product->name,
                 'variant' => $offer->variant?->public_id,
                 'available_quantity' => $offer->stock->quantity ?? 0,
+                // Held for Banij's orders: reserved, and committed to an order.
+                'reserved_quantity' => ($offer->stock->reserved_quantity ?? 0) + ($offer->stock->processing_quantity ?? 0),
+                'is_available' => $offer->is_available,
                 'pending_update' => $offer->stockUpdates->firstWhere('status', StockUpdateStatus::Pending) !== null,
                 'recent_updates' => $offer->stockUpdates->map(fn (SupplierStockUpdate $update) => [
                     'id' => $update->public_id,
@@ -63,7 +63,11 @@ class StockController extends Controller
         return Inertia::render('supplier/stock/index', ['offers' => $offers]);
     }
 
-    public function store(Request $request, string $offer, SubmitSupplierStockUpdate $submit): RedirectResponse
+    /**
+     * The vendor's own stock count, in force at once (D131): what it holds;
+     * units already held for Banij's orders stay held.
+     */
+    public function store(Request $request, string $offer, SetOwnSupplierStock $set): RedirectResponse
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
@@ -76,11 +80,13 @@ class StockController extends Controller
         ]);
 
         try {
-            $submit->handle($supplier, $model, $validated['quantity'], $validated['note'] ?? null);
+            $set->handle($supplier, $model, $validated['quantity'], $validated['note'] ?? null);
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['quantity' => $e->getMessage()]);
         }
 
-        return back()->with('success', 'Availability update submitted for review.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('supplier.stock.saved')]);
+
+        return back();
     }
 }

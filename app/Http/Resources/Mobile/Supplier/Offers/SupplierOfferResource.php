@@ -42,10 +42,14 @@ class SupplierOfferResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'is_preferred' => $this->is_preferred,
+            // Added in D131: the vendor's own available/unavailable switch.
+            'is_available' => $this->is_available,
             'supplier_rate' => new MoneyResource($this->supplier_rate),
             'supply_mode' => $this->supply_mode->value,
             'supply_mode_label' => $this->supply_mode->label(),
             'available_quantity' => $this->stock?->quantity,
+            // Added in D131: units held for Banij's orders; physical stock is these plus the available ones.
+            'reserved_quantity' => $this->stock === null ? null : $this->stock->reserved_quantity + $this->stock->processing_quantity,
             'fulfilment_capacity' => $this->fulfilment_capacity,
             'lead_time_days' => $this->lead_time_days,
             'origin' => $this->origin->value,

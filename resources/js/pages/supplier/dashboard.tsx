@@ -1,13 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
 import {
-    Banknote,
+    ArrowRight,
     Boxes,
     ClipboardList,
+    Hourglass,
     Package,
     PackageCheck,
     ShoppingCart,
     Wallet,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-bar';
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
@@ -15,6 +17,7 @@ import {
     withComparison,
 } from '@/components/admin-dashboard/overview-blocks';
 import GreetingCard from '@/components/dashboard/greeting-card';
+import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
 import LateSection from '@/components/skeleton/late-section';
@@ -26,7 +29,9 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import type { DashboardGreeting } from '@/types';
+import type { LearningDashboard } from '@/types/learning';
 import type { StatusTone } from '@/lib/status';
+import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/supplier';
 import { create as kyc } from '@/routes/supplier/kyc';
 import { index as listings } from '@/routes/supplier/listings';
@@ -35,7 +40,6 @@ import { index as payables } from '@/routes/supplier/payables';
 import { index as stock } from '@/routes/supplier/stock';
 import { mobile } from '@/routes/supplier/verification';
 import { show as wallet } from '@/routes/supplier/wallet';
-import { index as withdrawals } from '@/routes/supplier/withdrawals';
 import type {
     DashboardFilterState,
     MetricValue,
@@ -89,6 +93,7 @@ export default function SupplierDashboard({
     snapshot,
     filters,
     sales,
+    learning,
 }: {
     greeting: DashboardGreeting;
     status: string;
@@ -99,14 +104,21 @@ export default function SupplierDashboard({
     filters?: DashboardFilterState;
     /** Deferred: undefined until it lands. */
     sales?: Sales;
+    /** Deferred, once the account is open: the newest videos for vendors (D112). */
+    learning?: LearningDashboard;
 }) {
     const { t } = useTranslation();
+
+    const action = nextStep(status, t);
 
     return (
         <>
             <Head title={t('supplier.dashboard.title')} />
 
             <PageContainer>
+                {/* Who this is and how the account stands, as on the Partner
+                    dashboard: the status beside the greeting, and the one
+                    thing to do about it when there is something to do. */}
                 <GreetingCard
                     greeting={greeting}
                     subtitle={t(
@@ -114,231 +126,40 @@ export default function SupplierDashboard({
                             ? 'supplier.dashboard.subtitle'
                             : 'supplier.dashboard.subtitle_pending',
                     )}
+                    aside={
+                        <>
+                            <StatusPill
+                                tone={TONES[status] ?? 'neutral'}
+                                label={statusLabel}
+                            />
+                            {action && (
+                                <Button asChild size="sm">
+                                    <Link href={action.href} prefetch>
+                                        {action.label}
+                                        <ArrowRight
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                    </Link>
+                                </Button>
+                            )}
+                        </>
+                    }
                 />
 
-                <SectionCard title={t('supplier.dashboard.status')}>
-                    <div className="space-y-4">
-                        <StatusPill
-                            tone={TONES[status] ?? 'neutral'}
-                            label={statusLabel}
-                        />
-
-                        <div>
-                            <h3 className="text-sm font-semibold">
-                                {t('supplier.dashboard.next_step')}
-                            </h3>
-                            <p className="text-muted-foreground mt-1 text-sm">
-                                {t(`supplier.dashboard.steps.${status}`)}
-                            </p>
-                        </div>
-
-                        {/* The next step is the full width of a phone. */}
-                        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                            {status === 'verification_pending' && (
-                                <Button asChild>
-                                    <Link href={mobile()}>
-                                        {t('supplier.verification.title')}
-                                    </Link>
-                                </Button>
-                            )}
-                            {[
-                                'kyc_pending',
-                                'correction_required',
-                                'under_review',
-                                'awaiting_approval',
-                                'rejected',
-                            ].includes(status) && (
-                                <Button asChild>
-                                    <Link href={kyc()}>
-                                        {t('supplier.dashboard.open_kyc')}
-                                    </Link>
-                                </Button>
-                            )}
-                            {isOperational && (
-                                <Button asChild>
-                                    <Link href={listings()}>
-                                        {t('supplier.dashboard.open_listings')}
-                                    </Link>
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                </SectionCard>
-
-                {snapshot && (
-                    <>
-                        <StatCardGrid>
-                            <Link
-                                href={listings()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <StatCard
-                                    label={t(
-                                        'supplier.dashboard.snapshot.active_listings',
-                                    )}
-                                    value={snapshot.active_listings}
-                                    hint={t(
-                                        'supplier.dashboard.snapshot.pending_listings',
-                                        { count: snapshot.pending_listings },
-                                    )}
-                                    icon={ClipboardList}
-                                    tone="brand"
-                                    className="hover:bg-accent/50 transition-colors"
-                                />
-                            </Link>
-
-                            <Link
-                                href={offers()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <StatCard
-                                    label={t(
-                                        'supplier.dashboard.snapshot.active_offers',
-                                    )}
-                                    value={snapshot.active_offers}
-                                    icon={PackageCheck}
-                                    tone="info"
-                                    className="hover:bg-accent/50 transition-colors"
-                                />
-                            </Link>
-
-                            <Link
-                                href={stock()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <StatCard
-                                    label={t(
-                                        'supplier.dashboard.snapshot.stock_available',
-                                    )}
-                                    value={snapshot.stock_available}
-                                    icon={Boxes}
-                                    tone="neutral"
-                                    className="hover:bg-accent/50 transition-colors"
-                                />
-                            </Link>
-
-                            <Link
-                                href={withdrawals()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <StatCard
-                                    label={t(
-                                        'supplier.dashboard.snapshot.withdrawals_pending',
-                                    )}
-                                    value={snapshot.withdrawals_pending}
-                                    icon={Banknote}
-                                    tone="warning"
-                                    className="hover:bg-accent/50 transition-colors"
-                                />
-                            </Link>
-                        </StatCardGrid>
-
-                        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
-                            <Link
-                                href={payables()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <SectionCard
-                                    title={t(
-                                        'supplier.dashboard.snapshot.payables',
-                                    )}
-                                    className="hover:bg-accent/30 transition-colors"
-                                >
-                                    {/* On a phone each figure is a line,
-                                        label at the start and amount at the
-                                        end, so a large amount never runs into
-                                        its neighbour. */}
-                                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                                        {(
-                                            [
-                                                'pending',
-                                                'eligible',
-                                                'settled',
-                                            ] as const
-                                        ).map((key) => (
-                                            <div
-                                                key={key}
-                                                className="flex items-baseline justify-between gap-3 sm:block"
-                                            >
-                                                <dt className="text-muted-foreground text-xs">
-                                                    {t(
-                                                        `supplier.dashboard.snapshot.payables_${key}`,
-                                                    )}
-                                                </dt>
-                                                <dd className="tabular font-semibold sm:mt-1">
-                                                    <MoneyAmount
-                                                        amount={
-                                                            snapshot.payables[
-                                                                key
-                                                            ]
-                                                        }
-                                                    />
-                                                </dd>
-                                            </div>
-                                        ))}
-                                    </dl>
-                                </SectionCard>
-                            </Link>
-
-                            <Link
-                                href={wallet()}
-                                className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                                <SectionCard
-                                    title={t(
-                                        'supplier.dashboard.snapshot.wallet',
-                                    )}
-                                    className="hover:bg-accent/30 transition-colors"
-                                >
-                                    {(() => {
-                                        const walletBalances = snapshot.wallet;
-
-                                        if (!walletBalances) {
-                                            return (
-                                                <p className="text-muted-foreground text-sm">
-                                                    {t(
-                                                        'supplier.dashboard.snapshot.wallet_none',
-                                                    )}
-                                                </p>
-                                            );
-                                        }
-
-                                        return (
-                                            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                                                {(
-                                                    [
-                                                        'available',
-                                                        'reserved',
-                                                        'recovery',
-                                                    ] as const
-                                                ).map((key) => (
-                                                    <div
-                                                        key={key}
-                                                        className="flex items-baseline justify-between gap-3 sm:block"
-                                                    >
-                                                        <dt className="text-muted-foreground text-xs">
-                                                            {t(
-                                                                `supplier.dashboard.snapshot.wallet_${key}`,
-                                                            )}
-                                                        </dt>
-                                                        <dd className="tabular font-semibold sm:mt-1">
-                                                            <MoneyAmount
-                                                                amount={
-                                                                    walletBalances[
-                                                                        key
-                                                                    ]
-                                                                }
-                                                            />
-                                                        </dd>
-                                                    </div>
-                                                ))}
-                                            </dl>
-                                        );
-                                    })()}
-                                </SectionCard>
-                            </Link>
-                        </div>
-                    </>
+                {/* Until the account is open, what happens next is said first. */}
+                {!isOperational && (
+                    <Notice
+                        tone={
+                            status === 'correction_required'
+                                ? 'warning'
+                                : 'info'
+                        }
+                        title={t('supplier.dashboard.next_step')}
+                        data-test="vendor-next-step"
+                    >
+                        {t(`supplier.dashboard.steps.${status}`)}
+                    </Notice>
                 )}
 
                 {filters && (
@@ -368,9 +189,237 @@ export default function SupplierDashboard({
                         </LateSection>
                     </DashboardSection>
                 )}
+
+                {snapshot && (
+                    <>
+                        <DashboardSection title={t('nav.groups.products')}>
+                            <StatCardGrid>
+                                <FigureLink href={offers()}>
+                                    <StatCard
+                                        label={t(
+                                            'supplier.dashboard.snapshot.active_offers',
+                                        )}
+                                        value={snapshot.active_offers}
+                                        icon={PackageCheck}
+                                        tone="info"
+                                        className={LINKED}
+                                    />
+                                </FigureLink>
+                                <FigureLink href={listings()}>
+                                    <StatCard
+                                        label={t(
+                                            'supplier.dashboard.snapshot.active_listings',
+                                        )}
+                                        value={snapshot.active_listings}
+                                        icon={ClipboardList}
+                                        tone="brand"
+                                        className={LINKED}
+                                    />
+                                </FigureLink>
+                                <FigureLink href={listings()}>
+                                    <StatCard
+                                        label={t(
+                                            'supplier.dashboard.snapshot.awaiting_review',
+                                        )}
+                                        value={snapshot.pending_listings}
+                                        icon={Hourglass}
+                                        tone="warning"
+                                        className={LINKED}
+                                    />
+                                </FigureLink>
+                                <FigureLink href={stock()}>
+                                    <StatCard
+                                        label={t(
+                                            'supplier.dashboard.snapshot.stock_available',
+                                        )}
+                                        value={snapshot.stock_available}
+                                        icon={Boxes}
+                                        tone="neutral"
+                                        className={LINKED}
+                                    />
+                                </FigureLink>
+                            </StatCardGrid>
+                        </DashboardSection>
+
+                        <DashboardSection title={t('nav.groups.finance')}>
+                            <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-2">
+                                <FigureLink href={wallet()}>
+                                    <FiguresCard
+                                        title={t(
+                                            'supplier.dashboard.snapshot.wallet',
+                                        )}
+                                        empty={
+                                            snapshot.wallet
+                                                ? null
+                                                : t(
+                                                      'supplier.dashboard.snapshot.wallet_none',
+                                                  )
+                                        }
+                                        figures={[
+                                            ...(snapshot.wallet
+                                                ? (
+                                                      [
+                                                          'available',
+                                                          'reserved',
+                                                          'recovery',
+                                                      ] as const
+                                                  ).map((key) => ({
+                                                      key,
+                                                      label: t(
+                                                          `supplier.dashboard.snapshot.wallet_${key}`,
+                                                      ),
+                                                      value: (
+                                                          <MoneyAmount
+                                                              amount={
+                                                                  snapshot
+                                                                      .wallet![
+                                                                      key
+                                                                  ]
+                                                              }
+                                                          />
+                                                      ),
+                                                  }))
+                                                : []),
+                                            {
+                                                key: 'withdrawals_pending',
+                                                label: t(
+                                                    'supplier.dashboard.snapshot.withdrawals_pending',
+                                                ),
+                                                value: snapshot.withdrawals_pending,
+                                            },
+                                        ]}
+                                    />
+                                </FigureLink>
+                                <FigureLink href={payables()}>
+                                    <FiguresCard
+                                        title={t(
+                                            'supplier.dashboard.snapshot.payables',
+                                        )}
+                                        figures={(
+                                            [
+                                                'pending',
+                                                'eligible',
+                                                'settled',
+                                            ] as const
+                                        ).map((key) => ({
+                                            key,
+                                            label: t(
+                                                `supplier.dashboard.snapshot.payables_${key}`,
+                                            ),
+                                            value: (
+                                                <MoneyAmount
+                                                    amount={
+                                                        snapshot.payables[key]
+                                                    }
+                                                />
+                                            ),
+                                        }))}
+                                    />
+                                </FigureLink>
+                            </div>
+                        </DashboardSection>
+                    </>
+                )}
+
+                {isOperational && (
+                    <LearningDashboardSection learning={learning} />
+                )}
             </PageContainer>
         </>
     );
+}
+
+/** How a figure that opens its page looks when pointed at. */
+const LINKED = 'hover:bg-accent/50 transition-colors';
+
+/** A figure, or a card of figures, that opens the page behind it. */
+function FigureLink({
+    href,
+    children,
+}: {
+    href: { url: string; method: 'get' };
+    children: ReactNode;
+}) {
+    return (
+        <Link
+            href={href}
+            prefetch
+            className="focus-visible:ring-ring block h-full rounded-xl focus-visible:ring-2 focus-visible:outline-none"
+        >
+            {children}
+        </Link>
+    );
+}
+
+/**
+ * A titled card of a few figures, label then amount: the Payables panel's
+ * look, which every money card here shares. On a phone each figure is a line,
+ * label at the start and amount at the end, so a large amount never runs into
+ * its neighbour.
+ */
+function FiguresCard({
+    title,
+    figures,
+    empty = null,
+}: {
+    title: string;
+    figures: { key: string; label: string; value: ReactNode }[];
+    empty?: string | null;
+}) {
+    return (
+        <SectionCard title={title} className={cn('h-full', LINKED)}>
+            {empty ? (
+                <p className="text-muted-foreground text-sm">{empty}</p>
+            ) : (
+                <dl
+                    className={cn(
+                        'grid grid-cols-1 gap-3 sm:gap-4',
+                        figures.length > 3
+                            ? 'sm:grid-cols-4'
+                            : 'sm:grid-cols-3',
+                    )}
+                >
+                    {figures.map((figure) => (
+                        <div
+                            key={figure.key}
+                            className="flex items-baseline justify-between gap-3 sm:block"
+                        >
+                            <dt className="text-muted-foreground text-xs">
+                                {figure.label}
+                            </dt>
+                            <dd className="tabular font-semibold sm:mt-1">
+                                {figure.value}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </SectionCard>
+    );
+}
+
+/** The one thing to do while the account is not yet open, if there is one. */
+function nextStep(
+    status: string,
+    t: (key: string) => string,
+): { href: { url: string; method: 'get' }; label: string } | null {
+    if (status === 'verification_pending') {
+        return { href: mobile(), label: t('supplier.verification.title') };
+    }
+
+    if (
+        [
+            'kyc_pending',
+            'correction_required',
+            'under_review',
+            'awaiting_approval',
+            'rejected',
+        ].includes(status)
+    ) {
+        return { href: kyc(), label: t('supplier.dashboard.open_kyc') };
+    }
+
+    return null;
 }
 
 SupplierDashboard.layout = {

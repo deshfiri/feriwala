@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Supplier;
 
+use App\Domain\Learning\LearningViewer;
+use App\Domain\Learning\Queries\LearningLibrary;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\VendorSales;
 use App\Domain\Supplier\Enums\ListingStatus;
@@ -41,7 +43,7 @@ use Throwable;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request, VendorSales $sales): Response
+    public function __invoke(Request $request, VendorSales $sales, LearningLibrary $learning): Response
     {
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
@@ -61,6 +63,11 @@ class DashboardController extends Controller
 
             $page['filters'] = $filters->toArray();
             $page['sales'] = Inertia::defer(fn () => $this->safely(fn () => $sales->kpis($supplier, $filters)), 'sales');
+            // The newest videos for vendors, at the foot as on the Partner dashboard (D112).
+            $page['learning'] = Inertia::defer(fn () => $this->safely(fn () => [
+                'videos' => $learning->dashboard(LearningViewer::vendor($supplier)),
+                'url' => route('supplier.learning.index'),
+            ]), 'learning');
         }
 
         return Inertia::render('supplier/dashboard', $page);

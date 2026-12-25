@@ -224,6 +224,9 @@ Route::prefix('vendor')
                 // Approved Products and their offers (D25, P13-13).
                 Route::get('offers', [OfferController::class, 'index'])->name('offers.index');
                 Route::get('offers/{offer}', [OfferController::class, 'show'])->name('offers.show');
+                // The vendor's own price and availability, in force at once (D131).
+                Route::post('offers/{offer}/rate', [OfferController::class, 'rate'])->name('offers.rate');
+                Route::post('offers/{offer}/availability', [OfferController::class, 'availability'])->name('offers.availability');
 
                 // Availability foundation (D25, P13-15).
                 Route::get('stock', [StockController::class, 'index'])->name('stock.index');

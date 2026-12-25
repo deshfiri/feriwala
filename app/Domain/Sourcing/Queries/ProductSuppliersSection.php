@@ -104,6 +104,7 @@ class ProductSuppliersSection
             'status' => $offer->status->value,
             'status_label' => $offer->status->label(),
             'status_tone' => $offer->status->tone(),
+            'is_available' => $offer->is_available,
             'origin' => $offer->origin->value,
             'origin_label' => $offer->origin->label(),
             'assigned_by' => $offer->assigner?->name,
