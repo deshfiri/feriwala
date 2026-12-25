@@ -1,23 +1,44 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { Package, PackageCheck, PackageMinus, PackageX } from 'lucide-react';
 import type { FormEvent } from 'react';
+import DetailList, { DetailItem } from '@/components/detail-list';
+import ChoiceGroup from '@/components/forms/choice-group';
+import FormField from '@/components/forms/form-field';
+import QuantityStepper from '@/components/forms/quantity-stepper';
+import Textarea from '@/components/forms/textarea';
 import InputError from '@/components/input-error';
+import LineThumb from '@/components/line-thumb';
+import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import NativeSelect from '@/components/forms/native-select';
-import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { index as casesIndex } from '@/routes/admin/cases';
 import { receipt } from '@/routes/admin/cases/courier-returns';
 
+/** A table heading as every Banij list draws it ({@see DataTable}). */
+const HEAD =
+    'text-muted-foreground text-2xs h-10 px-3 font-semibold tracking-wider whitespace-nowrap uppercase first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5';
+
+/**
+ * A cell beside the heading above it, at the same edges. The row's first and
+ * last cells take the card's edge; on a phone each cell is a block of its own
+ * and the row keeps the edge instead.
+ */
+const CELL = 'px-3 py-3 align-middle max-sm:p-0';
+const FIRST_CELL = 'pl-4 sm:pl-5';
+const LAST_CELL = 'pr-4 sm:pr-5';
+
 /** A phone's line block: the cell's own column label above what it holds. */
 const PHONE_LABELLED =
-    'max-sm:p-0 max-sm:text-left max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
+    'max-sm:p-0 max-sm:text-left max-sm:before:mb-1.5 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]';
+
+type Party = 'partner' | 'banij';
 
 type Line = {
     id: string;
@@ -28,7 +49,7 @@ type Line = {
     quantity_sent: number;
     restocked: number;
     damaged: number;
-    damage_responsibility: 'partner' | 'banij' | null;
+    damage_responsibility: Party | null;
 };
 
 type Props = {
@@ -56,10 +77,17 @@ type Props = {
     return_charge_needs_party?: boolean;
 };
 
+/** A count as typed: an empty field is nothing counted yet. */
+const counted = (text: string) => Math.max(0, Number.parseInt(text, 10) || 0);
+
 /**
  * A parcel coming back from the courier undelivered: what went out, and,
  * while it waits, the form that counts each item back into stock or as
- * damaged. Nothing here moves money.
+ * damaged.
+ *
+ * The figures across the top follow the counts as they are entered, so
+ * "Not back" shows at once when the counts fall short of what was sent,
+ * which is when the note becomes required.
  */
 export default function CourierReturnPage({
     courier_return: r,
@@ -74,39 +102,75 @@ export default function CourierReturnPage({
     const form = useForm({
         lines: r.lines.map((line) => ({
             id: line.id,
-            restock: line.quantity_sent,
-            damaged: 0,
+            restock: String(line.quantity_sent),
+            damaged: '0',
         })),
         note: '',
-        damage_responsibility: '' as '' | 'partner' | 'banij',
-        return_charge_responsibility: '' as '' | 'partner' | 'banij',
+        damage_responsibility: '' as '' | Party,
+        return_charge_responsibility: '' as '' | Party,
     });
+
+    const receiving = can.receive && r.status === 'waiting_for_parcel';
 
     const setCount = (
         index: number,
         field: 'restock' | 'damaged',
-        value: string,
-    ) => {
-        const count = Math.max(0, Number.parseInt(value, 10) || 0);
-
+        text: string,
+    ) =>
         form.setData(
             'lines',
             form.data.lines.map((line, i) =>
-                i === index ? { ...line, [field]: count } : line,
+                i === index ? { ...line, [field]: text } : line,
             ),
         );
-    };
 
-    const anyDamaged = form.data.lines.some((line) => line.damaged > 0);
-
-    const missing = form.data.lines.some(
-        (line, i) => line.restock + line.damaged < r.lines[i].quantity_sent,
+    // What each line holds now: the counts being entered while receiving,
+    // otherwise what was recorded.
+    const counts = r.lines.map((line, i) =>
+        receiving
+            ? {
+                  restock: counted(form.data.lines[i].restock),
+                  damaged: counted(form.data.lines[i].damaged),
+              }
+            : { restock: line.restocked, damaged: line.damaged },
     );
+
+    const totals = r.lines.reduce(
+        (sum, line, i) => ({
+            sent: sum.sent + line.quantity_sent,
+            restock: sum.restock + counts[i].restock,
+            damaged: sum.damaged + counts[i].damaged,
+            missing:
+                sum.missing +
+                Math.max(
+                    0,
+                    line.quantity_sent - counts[i].restock - counts[i].damaged,
+                ),
+        }),
+        { sent: 0, restock: 0, damaged: 0, missing: 0 },
+    );
+
+    const anyDamaged = receiving && totals.damaged > 0;
+    const missing = receiving && totals.missing > 0;
+
+    const parties = (hints: 'damage_hints' | 'return_charge_hints') =>
+        (['partner', 'banij'] as const).map((value) => ({
+            value,
+            label: t(`cases.courier_return.receive.damage_parties.${value}`),
+            hint: t(`cases.courier_return.receive.${hints}.${value}`),
+        }));
+
+    const errors = form.errors as Record<string, string | undefined>;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
         form.transform((data) => ({
             ...data,
+            lines: data.lines.map((line) => ({
+                id: line.id,
+                restock: counted(line.restock),
+                damaged: counted(line.damaged),
+            })),
             damage_responsibility: anyDamaged
                 ? data.damage_responsibility || null
                 : null,
@@ -116,6 +180,9 @@ export default function CourierReturnPage({
         }));
         form.post(receipt.url(r.id), { preserveScroll: true });
     };
+
+    const showFigures =
+        r.status !== 'cancelled' && (receiving || r.status === 'received');
 
     return (
         <>
@@ -136,106 +203,99 @@ export default function CourierReturnPage({
                     back={{ href: casesIndex(), label: t('cases.back') }}
                 />
 
-                <SectionCard title={r.reference}>
-                    <dl className="grid gap-4 text-sm sm:grid-cols-3">
-                        <Fact
-                            label={t('cases.courier_return.order')}
-                            value={
-                                <Link
-                                    href={r.order.url}
-                                    className="font-mono underline-offset-4 hover:underline"
-                                >
-                                    {r.order.reference}
-                                </Link>
-                            }
-                        />
-                        <Fact
-                            label={t('cases.courier_return.reason')}
-                            value={r.reason_label}
-                        />
-                        <Fact
-                            label={t('cases.courier_return.opened_at')}
-                            value={when(r.opened_at)}
-                        />
-                        <Fact
-                            label={t('cases.courier_return.partner')}
-                            value={r.partner}
-                        />
-                        {r.store && (
-                            <Fact
-                                label={t('cases.courier_return.store')}
-                                value={r.store}
-                            />
+                {r.status === 'cancelled' && r.cancel_reason && (
+                    <Notice
+                        tone="neutral"
+                        title={t('cases.courier_return.cancelled')}
+                        data-test="courier-return-cancelled"
+                    >
+                        {t(
+                            `cases.courier_return.cancel_reasons.${r.cancel_reason}`,
                         )}
-                        {r.received_at && (
-                            <>
-                                <Fact
-                                    label={t(
-                                        'cases.courier_return.received_at',
-                                    )}
-                                    value={when(r.received_at)}
-                                />
-                                <Fact
-                                    label={t(
-                                        'cases.courier_return.received_by',
-                                    )}
-                                    value={r.received_by ?? '—'}
-                                />
-                            </>
-                        )}
-                        {r.received_note && (
-                            <Fact
-                                label={t('cases.courier_return.note')}
-                                value={r.received_note}
-                            />
-                        )}
-                    </dl>
+                    </Notice>
+                )}
 
-                    {r.status === 'cancelled' && r.cancel_reason && (
-                        <p
-                            className="text-muted-foreground mt-4 text-sm"
-                            data-test="courier-return-cancelled"
+                {showFigures && (
+                    <StatCardGrid>
+                        <StatCard
+                            size="compact"
+                            label={t('cases.courier_return.lines.sent')}
+                            value={totals.sent}
+                            icon={Package}
+                            tone="brand"
+                        />
+                        <StatCard
+                            size="compact"
+                            label={t('cases.courier_return.lines.restock')}
+                            value={totals.restock}
+                            icon={PackageCheck}
+                            tone="success"
+                        />
+                        <StatCard
+                            size="compact"
+                            label={t('cases.courier_return.lines.damaged')}
+                            value={totals.damaged}
+                            icon={PackageX}
+                            tone="danger"
+                        />
+                        <StatCard
+                            size="compact"
+                            label={t('cases.courier_return.lines.missing')}
+                            value={totals.missing}
+                            icon={PackageMinus}
+                            tone="warning"
+                        />
+                    </StatCardGrid>
+                )}
+
+                <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+                    <form
+                        onSubmit={submit}
+                        className="min-w-0 space-y-4 sm:space-y-6"
+                    >
+                        <SectionCard
+                            title={t('cases.courier_return.lines.title')}
+                            contentClassName="p-0"
                         >
-                            {t(
-                                `cases.courier_return.cancel_reasons.${r.cancel_reason}`,
-                            )}
-                        </p>
-                    )}
-                </SectionCard>
-
-                <SectionCard title={t('cases.courier_return.lines.title')}>
-                    <form onSubmit={submit} className="space-y-4">
-                        {/*
-                            Below sm each line is a block of its own: the
-                            product across the top, where it goes and how many
-                            were sent, then the two counts side by side, each
-                            under its column's own label.
-                        */}
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm max-sm:block">
-                                <thead className="text-muted-foreground text-left text-xs max-sm:hidden">
-                                    <tr>
-                                        <th className="py-2 pr-3 font-medium">
+                            {/*
+                                Below sm each line is a block of its own: the
+                                product across the top, where it goes and how
+                                many were sent, then the two counts side by
+                                side, each under its column's own label.
+                            */}
+                            <table className="w-full border-collapse text-sm max-sm:block">
+                                <thead className="max-sm:hidden">
+                                    <tr className="bg-surface-subtle border-b text-left">
+                                        <th scope="col" className={HEAD}>
                                             {t(
                                                 'cases.courier_return.lines.product',
                                             )}
                                         </th>
-                                        <th className="py-2 pr-3 font-medium">
+                                        <th scope="col" className={HEAD}>
                                             {t(
                                                 'cases.courier_return.lines.source',
                                             )}
                                         </th>
-                                        <th className="py-2 pr-3 text-right font-medium">
+                                        <th
+                                            scope="col"
+                                            className={cn(HEAD, 'text-center')}
+                                        >
                                             {t(
                                                 'cases.courier_return.lines.sent',
                                             )}
                                         </th>
-                                        <th className="py-2 pr-3 text-right font-medium">
+                                        <th
+                                            scope="col"
+                                            className={cn(HEAD, 'text-center')}
+                                        >
                                             {t(
                                                 'cases.courier_return.lines.restock',
                                             )}
                                         </th>
-                                        <th className="py-2 text-right font-medium">
+                                        <th
+                                            scope="col"
+                                            className={cn(HEAD, 'text-center')}
+                                        >
                                             {t(
                                                 'cases.courier_return.lines.damaged',
                                             )}
@@ -246,21 +306,35 @@ export default function CourierReturnPage({
                                     {r.lines.map((line, index) => (
                                         <tr
                                             key={line.id}
-                                            className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-3 max-sm:py-3"
+                                            className="max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-4 max-sm:p-4"
                                         >
-                                            <td className="py-2 pr-3 max-sm:col-span-2 max-sm:p-0">
-                                                <div className="font-medium">
-                                                    {line.product}
-                                                </div>
-                                                <div className="text-muted-foreground text-xs">
-                                                    {line.variant &&
-                                                        `${line.variant} · `}
-                                                    {t(
-                                                        'cases.courier_return.lines.bpc',
-                                                    )}{' '}
-                                                    <span className="font-mono">
-                                                        {line.sku}
-                                                    </span>
+                                            <td
+                                                className={cn(
+                                                    CELL,
+                                                    FIRST_CELL,
+                                                    'max-sm:col-span-2 max-sm:p-0',
+                                                )}
+                                            >
+                                                <div className="flex min-w-0 items-center gap-3">
+                                                    <LineThumb
+                                                        name={line.product}
+                                                        className="size-10 text-sm"
+                                                    />
+                                                    <div className="min-w-0">
+                                                        <div className="font-medium break-words">
+                                                            {line.product}
+                                                        </div>
+                                                        <div className="text-muted-foreground text-xs">
+                                                            {line.variant &&
+                                                                `${line.variant} · `}
+                                                            {t(
+                                                                'cases.courier_return.lines.bpc',
+                                                            )}{' '}
+                                                            <span className="font-mono">
+                                                                {line.sku}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </td>
                                             <td
@@ -268,7 +342,7 @@ export default function CourierReturnPage({
                                                     'cases.courier_return.lines.source',
                                                 )}
                                                 className={cn(
-                                                    'py-2 pr-3',
+                                                    CELL,
                                                     PHONE_LABELLED,
                                                 )}
                                             >
@@ -281,7 +355,8 @@ export default function CourierReturnPage({
                                                     'cases.courier_return.lines.sent',
                                                 )}
                                                 className={cn(
-                                                    'py-2 pr-3 text-right tabular-nums',
+                                                    CELL,
+                                                    'text-center font-medium tabular-nums',
                                                     PHONE_LABELLED,
                                                 )}
                                             >
@@ -292,35 +367,34 @@ export default function CourierReturnPage({
                                                     'cases.courier_return.lines.restock',
                                                 )}
                                                 className={cn(
-                                                    'py-2 pr-3 text-right',
+                                                    CELL,
+                                                    'text-center',
                                                     PHONE_LABELLED,
                                                 )}
                                             >
-                                                {can.receive ? (
-                                                    <Input
-                                                        type="number"
-                                                        min={0}
-                                                        max={line.quantity_sent}
-                                                        inputMode="numeric"
-                                                        aria-label={t(
+                                                {receiving ? (
+                                                    <QuantityStepper
+                                                        name={`lines[${index}][restock]`}
+                                                        label={t(
                                                             'cases.courier_return.lines.restock',
                                                         )}
-                                                        className="ml-auto w-20 text-right max-sm:w-full max-sm:text-left"
+                                                        min={0}
+                                                        max={line.quantity_sent}
                                                         value={
                                                             form.data.lines[
                                                                 index
                                                             ].restock
                                                         }
-                                                        onChange={(e) =>
+                                                        onValueChange={(text) =>
                                                             setCount(
                                                                 index,
                                                                 'restock',
-                                                                e.target.value,
+                                                                text,
                                                             )
                                                         }
                                                     />
                                                 ) : (
-                                                    <span className="tabular-nums">
+                                                    <span className="font-medium tabular-nums">
                                                         {line.restocked}
                                                     </span>
                                                 )}
@@ -330,234 +404,250 @@ export default function CourierReturnPage({
                                                     'cases.courier_return.lines.damaged',
                                                 )}
                                                 className={cn(
-                                                    'py-2 text-right',
+                                                    CELL,
+                                                    LAST_CELL,
+                                                    'text-center',
                                                     PHONE_LABELLED,
                                                 )}
                                             >
-                                                {can.receive ? (
-                                                    <Input
-                                                        type="number"
-                                                        min={0}
-                                                        max={line.quantity_sent}
-                                                        inputMode="numeric"
-                                                        aria-label={t(
+                                                {receiving ? (
+                                                    <QuantityStepper
+                                                        name={`lines[${index}][damaged]`}
+                                                        label={t(
                                                             'cases.courier_return.lines.damaged',
                                                         )}
-                                                        className="ml-auto w-20 text-right max-sm:w-full max-sm:text-left"
+                                                        min={0}
+                                                        max={line.quantity_sent}
                                                         value={
                                                             form.data.lines[
                                                                 index
                                                             ].damaged
                                                         }
-                                                        onChange={(e) =>
+                                                        onValueChange={(text) =>
                                                             setCount(
                                                                 index,
                                                                 'damaged',
-                                                                e.target.value,
+                                                                text,
                                                             )
                                                         }
                                                     />
                                                 ) : (
-                                                    <span className="tabular-nums">
-                                                        {line.damaged}
+                                                    <div className="space-y-1">
+                                                        <div className="font-medium tabular-nums">
+                                                            {line.damaged}
+                                                        </div>
                                                         {line.damaged > 0 &&
                                                             line.damage_responsibility && (
-                                                                <span className="text-muted-foreground block text-xs">
-                                                                    {t(
-                                                                        'cases.courier_return.lines.responsible',
-                                                                    )}
-                                                                    :{' '}
-                                                                    {t(
-                                                                        `cases.courier_return.receive.damage_parties.${line.damage_responsibility}`,
-                                                                    )}
-                                                                </span>
+                                                                <StatusPill
+                                                                    tone="neutral"
+                                                                    label={`${t('cases.courier_return.lines.responsible')}: ${t(`cases.courier_return.receive.damage_parties.${line.damage_responsibility}`)}`}
+                                                                />
                                                             )}
-                                                    </span>
+                                                    </div>
                                                 )}
                                             </td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
+                        </SectionCard>
 
-                        {can.receive && (
-                            <div
-                                className="space-y-3 border-t pt-4"
-                                data-test="courier-return-receive"
-                            >
-                                <div>
-                                    <h3 className="text-sm font-medium">
-                                        {t(
-                                            'cases.courier_return.receive.title',
+                        {receiving && (
+                            <div data-test="courier-return-receive">
+                                <SectionCard
+                                    title={t(
+                                        'cases.courier_return.receive.title',
+                                    )}
+                                    contentClassName="space-y-5"
+                                    footer={
+                                        <Button
+                                            type="submit"
+                                            disabled={form.processing}
+                                            className="w-full sm:w-auto"
+                                        >
+                                            {t(
+                                                'cases.courier_return.receive.submit',
+                                            )}
+                                        </Button>
+                                    }
+                                >
+                                    <Notice tone="info" inset>
+                                        <p>
+                                            {t(
+                                                'cases.courier_return.receive.help',
+                                            )}
+                                        </p>
+                                        {!anyDamaged && !needsParty && (
+                                            <p>
+                                                {t(
+                                                    'cases.courier_return.receive.money',
+                                                )}
+                                            </p>
                                         )}
-                                    </h3>
-                                    <p className="text-muted-foreground text-sm">
-                                        {t('cases.courier_return.receive.help')}
-                                    </p>
-                                </div>
+                                    </Notice>
 
-                                {anyDamaged && (
-                                    <div
-                                        className="grid gap-2"
-                                        data-test="courier-return-damage"
-                                    >
-                                        <Label htmlFor="courier-return-damage">
-                                            {t(
-                                                'cases.courier_return.receive.damage_title',
-                                            )}
-                                        </Label>
-                                        <select
-                                            id="courier-return-damage"
-                                            required
-                                            value={
-                                                form.data.damage_responsibility
-                                            }
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'damage_responsibility',
-                                                    e.target.value as
-                                                        | ''
-                                                        | 'partner'
-                                                        | 'banij',
-                                                )
-                                            }
-                                            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none sm:w-60"
+                                    {anyDamaged && (
+                                        <div data-test="courier-return-damage">
+                                            <ChoiceGroup
+                                                name="damage_responsibility"
+                                                label={t(
+                                                    'cases.courier_return.receive.damage_title',
+                                                )}
+                                                choices={parties(
+                                                    'damage_hints',
+                                                )}
+                                                value={
+                                                    form.data
+                                                        .damage_responsibility
+                                                }
+                                                onChange={(value) =>
+                                                    form.setData(
+                                                        'damage_responsibility',
+                                                        value,
+                                                    )
+                                                }
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors.damage_responsibility
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
+                                    {needsParty && (
+                                        <div data-test="courier-return-charge-party">
+                                            <ChoiceGroup
+                                                name="return_charge_responsibility"
+                                                label={t(
+                                                    'cases.courier_return.receive.return_charge_title',
+                                                )}
+                                                choices={parties(
+                                                    'return_charge_hints',
+                                                )}
+                                                value={
+                                                    form.data
+                                                        .return_charge_responsibility
+                                                }
+                                                onChange={(value) =>
+                                                    form.setData(
+                                                        'return_charge_responsibility',
+                                                        value,
+                                                    )
+                                                }
+                                            />
+                                            <InputError
+                                                message={
+                                                    errors.return_charge_responsibility
+                                                }
+                                            />
+                                        </div>
+                                    )}
+
+                                    {missing && (
+                                        <Notice
+                                            tone="warning"
+                                            inset
+                                            data-test="courier-return-missing"
                                         >
-                                            <option value="" disabled>
-                                                —
-                                            </option>
-                                            <option value="partner">
-                                                {t(
-                                                    'cases.courier_return.receive.damage_parties.partner',
-                                                )}
-                                            </option>
-                                            <option value="banij">
-                                                {t(
-                                                    'cases.courier_return.receive.damage_parties.banij',
-                                                )}
-                                            </option>
-                                        </select>
-                                        <p className="text-muted-foreground text-xs">
                                             {t(
-                                                'cases.courier_return.receive.damage_help',
+                                                'cases.courier_return.receive.missing',
                                             )}
-                                        </p>
-                                    </div>
-                                )}
+                                        </Notice>
+                                    )}
 
-                                {needsParty && (
-                                    <div
-                                        className="grid gap-2"
-                                        data-test="courier-return-charge-party"
-                                    >
-                                        <Label htmlFor="courier-return-charge-party">
-                                            {t(
-                                                'cases.courier_return.receive.return_charge_title',
-                                            )}
-                                        </Label>
-                                        <NativeSelect
-                                            id="courier-return-charge-party"
-                                            required
-                                            className="sm:w-60"
-                                            value={
-                                                form.data
-                                                    .return_charge_responsibility
-                                            }
-                                            onChange={(e) =>
-                                                form.setData(
-                                                    'return_charge_responsibility',
-                                                    e.target.value as
-                                                        | ''
-                                                        | 'partner'
-                                                        | 'banij',
-                                                )
-                                            }
-                                        >
-                                            <option value="" disabled>
-                                                —
-                                            </option>
-                                            <option value="partner">
-                                                {t(
-                                                    'cases.courier_return.receive.damage_parties.partner',
-                                                )}
-                                            </option>
-                                            <option value="banij">
-                                                {t(
-                                                    'cases.courier_return.receive.damage_parties.banij',
-                                                )}
-                                            </option>
-                                        </NativeSelect>
-                                        <p className="text-muted-foreground text-xs">
-                                            {t(
-                                                'cases.courier_return.receive.return_charge_help',
-                                            )}
-                                        </p>
-                                        <InputError
-                                            message={
-                                                (
-                                                    form.errors as Record<
-                                                        string,
-                                                        string | undefined
-                                                    >
-                                                ).return_charge_responsibility
-                                            }
-                                        />
-                                    </div>
-                                )}
-
-                                <div className="grid gap-2">
-                                    <Label htmlFor="courier-return-note">
-                                        {t('cases.courier_return.note')}
-                                    </Label>
-                                    <textarea
-                                        id="courier-return-note"
-                                        rows={2}
+                                    <FormField
+                                        label={t('cases.courier_return.note')}
                                         required={missing}
-                                        value={form.data.note}
-                                        onChange={(e) =>
-                                            form.setData('note', e.target.value)
-                                        }
-                                        className="border-input bg-background focus-visible:ring-ring w-full rounded-lg border px-3 py-2 text-sm focus-visible:ring-2 focus-visible:outline-none"
-                                    />
-                                    <p className="text-muted-foreground text-xs">
-                                        {t(
-                                            'cases.courier_return.receive.note_help',
-                                        )}
-                                    </p>
-                                    <InputError
-                                        message={
-                                            form.errors.note ??
-                                            (
-                                                form.errors as Record<
-                                                    string,
-                                                    string
-                                                >
-                                            ).case
-                                        }
-                                    />
-                                </div>
-
-                                <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <p className="text-muted-foreground text-xs">
-                                        {t(
-                                            'cases.courier_return.receive.money',
-                                        )}
-                                    </p>
-                                    <Button
-                                        type="submit"
-                                        disabled={form.processing}
-                                        className="w-full sm:w-auto"
+                                        error={form.errors.note}
                                     >
-                                        {t(
-                                            'cases.courier_return.receive.submit',
+                                        {(field) => (
+                                            <Textarea
+                                                {...field}
+                                                rows={3}
+                                                required={missing}
+                                                value={form.data.note}
+                                                onChange={(e) =>
+                                                    form.setData(
+                                                        'note',
+                                                        e.target.value,
+                                                    )
+                                                }
+                                            />
                                         )}
-                                    </Button>
-                                </div>
+                                    </FormField>
+
+                                    <InputError message={errors.case} />
+                                </SectionCard>
                             </div>
                         )}
                     </form>
-                </SectionCard>
+
+                    <SectionCard title={t('cases.courier_return.details')}>
+                        <DetailList columns={1}>
+                            <DetailItem
+                                label={t('cases.courier_return.reference')}
+                            >
+                                <span className="font-mono">{r.reference}</span>
+                            </DetailItem>
+                            <DetailItem label={t('cases.courier_return.order')}>
+                                <Link
+                                    href={r.order.url}
+                                    className="font-mono underline-offset-4 hover:underline"
+                                >
+                                    {r.order.reference}
+                                </Link>
+                            </DetailItem>
+                            <DetailItem
+                                label={t('cases.courier_return.reason')}
+                            >
+                                {r.reason_label}
+                            </DetailItem>
+                            <DetailItem
+                                label={t('cases.courier_return.partner')}
+                            >
+                                {r.partner}
+                            </DetailItem>
+                            {r.store && (
+                                <DetailItem
+                                    label={t('cases.courier_return.store')}
+                                >
+                                    {r.store}
+                                </DetailItem>
+                            )}
+                            <DetailItem
+                                label={t('cases.courier_return.opened_at')}
+                            >
+                                {when(r.opened_at)}
+                            </DetailItem>
+                            {r.received_at && (
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'cases.courier_return.received_at',
+                                        )}
+                                    >
+                                        {when(r.received_at)}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'cases.courier_return.received_by',
+                                        )}
+                                    >
+                                        {r.received_by ?? '—'}
+                                    </DetailItem>
+                                </>
+                            )}
+                            {r.received_note && (
+                                <DetailItem
+                                    label={t('cases.courier_return.note')}
+                                >
+                                    {r.received_note}
+                                </DetailItem>
+                            )}
+                        </DetailList>
+                    </SectionCard>
+                </div>
             </PageContainer>
         </>
     );
@@ -566,12 +656,3 @@ export default function CourierReturnPage({
 CourierReturnPage.layout = {
     breadcrumbs: [{ title: 'nav.cases', href: casesIndex() }],
 };
-
-function Fact({ label, value }: { label: string; value: React.ReactNode }) {
-    return (
-        <div className="min-w-0">
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="break-words">{value}</dd>
-        </div>
-    );
-}
