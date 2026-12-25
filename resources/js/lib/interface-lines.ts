@@ -40,6 +40,57 @@ export function linesOf(
     return isTree(props?.translations) ? props.translations : lines;
 }
 
+/** Set when the lines could not be fetched (`LinesOutsidePage::INLINE_COOKIE`). */
+const INLINE_COOKIE = 'banij_lines';
+
+const TRIES = 3;
+
+/**
+ * A page loaded afresh, with its lines: it carries only their address
+ * (`LinesOutsidePage.php`), which the page's head has already begun to fetch
+ * and the browser keeps for a year.
+ *
+ * Should the address not answer, after a few tries, the page is loaded again
+ * carrying its lines itself, as before: a page without words is not drawn.
+ */
+export async function withLinesOf<
+    Page extends { props?: Record<string, unknown> },
+>(page: Page, fetchLines: typeof fetch = fetch): Promise<Page> {
+    const address = page.props?.translations;
+
+    if (typeof address !== 'string' || !address.startsWith('/')) {
+        return keepLines(page);
+    }
+
+    for (let attempt = 1; attempt <= TRIES; attempt++) {
+        try {
+            const answer = await fetchLines(address, {
+                credentials: 'same-origin',
+            });
+
+            if (answer.ok) {
+                const sent: unknown = await answer.json();
+
+                if (isTree(sent)) {
+                    return keepLines({
+                        ...page,
+                        props: { ...page.props, translations: sent },
+                    });
+                }
+            }
+        } catch {
+            // Tried again below.
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, attempt * 400));
+    }
+
+    document.cookie = `${INLINE_COOKIE}=inline; path=/; max-age=300; samesite=lax`;
+    window.location.reload();
+
+    return new Promise<Page>(() => {});
+}
+
 /** An answer of Banij's as it arrives, before Inertia reads it. */
 export function keepLinesOfResponse<Response extends { data: unknown }>(
     response: Response,

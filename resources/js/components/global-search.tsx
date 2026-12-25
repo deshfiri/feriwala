@@ -68,8 +68,8 @@ const startsWordsOf = (query: string, text: string) => {
     );
 };
 
-/** How long the panel takes to go: a window's leaving pace in motion.css. */
-const PANEL_LEAVE_MS = 140;
+/** How long the panel takes to go: `--search-out` in motion.css, and a frame more. */
+const PANEL_LEAVE_MS = 240;
 
 /** Where the bar's field takes over from the phone's search icon. */
 const FIELD_FROM = '(min-width: 40rem)';
@@ -188,14 +188,26 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
         return hits;
     }, [groups, query, descriptions]);
 
+    // Every opening starts afresh: no words of before, the list from its top.
+    const startFresh = useCallback(() => {
+        setQuery('');
+        setHighlighted(0);
+
+        if (listRef.current) {
+            listRef.current.scrollTop = 0;
+        }
+    }, []);
+
     const open = useCallback(() => {
+        startFresh();
+
         if (window.matchMedia(FIELD_FROM).matches) {
             setIsOpen(true);
             inputRef.current?.focus();
         } else {
             setSheetOpen(true);
         }
-    }, []);
+    }, [startFresh]);
 
     const close = useCallback(() => {
         setIsOpen(false);
@@ -234,14 +246,15 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
 
         setPanel((state) => (state === 'open' ? 'closed' : state));
 
-        // As long as motion.css gives a window to go.
-        const gone = window.setTimeout(
-            () => setPanel((state) => (state === 'closed' ? null : state)),
-            PANEL_LEAVE_MS,
-        );
+        // As long as motion.css gives a window to go; once it has gone, the
+        // field in the bar is emptied too, out of sight of the fade.
+        const gone = window.setTimeout(() => {
+            setPanel((state) => (state === 'closed' ? null : state));
+            startFresh();
+        }, PANEL_LEAVE_MS);
 
         return () => window.clearTimeout(gone);
-    }, [isOpen]);
+    }, [isOpen, startFresh]);
 
     // A press anywhere but the field and its panel closes the panel.
     useEffect(() => {
@@ -398,7 +411,7 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
             {/* On a phone, one of the app bar's round icon controls. */}
             <button
                 type="button"
-                onClick={() => setSheetOpen(true)}
+                onClick={open}
                 aria-label={t('nav.search.open')}
                 className="text-foreground/80 hover:bg-muted hover:text-foreground active:bg-muted focus-visible:ring-ring/50 flex size-10 items-center justify-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-hidden sm:hidden"
             >
@@ -439,9 +452,16 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                         setQuery(event.target.value);
                         setIsOpen(true);
                     }}
-                    onFocus={() => setIsOpen(true)}
+                    onFocus={() => {
+                        if (!isOpen) {
+                            startFresh();
+                        }
+
+                        setIsOpen(true);
+                    }}
                     onKeyDown={onKeyDown}
                     placeholder={t('nav.search.placeholder')}
+                    data-slot="search-field"
                     className={cn(
                         // Solid, in the page's own colours, on the brand's
                         // bar (the owner's pick, 2026-12-25): a soft lift

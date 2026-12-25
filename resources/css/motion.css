@@ -19,6 +19,9 @@
     --ease-leave: cubic-bezier(0.4, 0, 1, 1);
     /* A panel that slides, as a phone's own do. */
     --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
+    /* Search's panel: from rest, through, to a long settle; away eased at both ends. */
+    --ease-glide: cubic-bezier(0.4, 0, 0.2, 1);
+    --ease-glide-away: cubic-bezier(0.4, 0, 0.6, 1);
 }
 
 /*
@@ -60,6 +63,34 @@
         --tw-ease: var(--ease-leave);
         --tw-exit-scale: 0.98;
     }
+}
+
+/*
+ * Search's panel, larger than a menu, at a calmer pace of its own (owner,
+ * 2026-12-25: its opening and closing were "too fast and abrupt"). It comes
+ * over 0.32s on a curve that starts from rest instead of jumping most of the way
+ * in the first frames, and leaves over 0.22s easing in and out, so it never
+ * stops dead. `PANEL_LEAVE_MS` in global-search.tsx waits for the leaving, and
+ * the field's ring keeps the same pace (`search-field`).
+ */
+:root {
+    --search-in: 0.32s;
+    --search-out: 0.22s;
+}
+
+[data-slot='search-results'] {
+    --tw-animation-duration: var(--search-in);
+    --tw-ease: var(--ease-glide);
+
+    &[data-state='closed'] {
+        --tw-animation-duration: var(--search-out);
+        --tw-ease: var(--ease-glide-away);
+    }
+}
+
+[data-slot='search-field'] {
+    transition-duration: var(--search-in);
+    transition-timing-function: var(--ease-glide);
 }
 
 /* A menu grows from the corner it hangs from. */
@@ -281,6 +312,61 @@ body[data-scroll-locked]::before {
 
 @keyframes shade-in {
     from {
+        opacity: 0;
+    }
+}
+
+/*
+ * The lite look, for a device that says it is short of power or data
+ * (`data-lite`, set in app.blade.php before anything is drawn; 2026-12-25).
+ * Every screen stays as it is; only what costs such a device the most to draw
+ * is simplified, never removed:
+ * - a frosted bar is drawn without its blur: it is near solid already;
+ * - a section opens and shuts with a fade where it stands, instead of growing,
+ *   which has the whole page laid out again for every frame;
+ * - the sidebar folds to its rail at once, for the same reason.
+ */
+html[data-lite] {
+    & [class*='backdrop-blur'] {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    /* The same sections as the unfold and fold above, and no others. */
+    &
+        [data-slot='sidebar']
+        [data-slot='collapsible-content'][class*='animate-collapsible-down'][data-state='open'],
+    &
+        [data-slot='collapsible-content']:not(
+            [data-slot='sidebar'] *
+        )[data-state='open'] {
+        animation: lite-fade-in 0.2s var(--default-transition-timing-function);
+    }
+
+    &
+        [data-slot='sidebar']
+        [data-slot='collapsible-content'][class*='animate-collapsible-up'][data-state='closed'],
+    &
+        [data-slot='collapsible-content']:not(
+            [data-slot='sidebar'] *
+        )[data-state='closed'] {
+        animation: lite-fade-out 0.14s var(--ease-leave);
+    }
+
+    & [data-slot='sidebar']:not([data-mobile='true']) > div,
+    & [data-slot='sidebar-group-label'] {
+        transition-duration: 0s;
+    }
+}
+
+@keyframes lite-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes lite-fade-out {
+    to {
         opacity: 0;
     }
 }
