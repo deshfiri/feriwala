@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CouponController;
+use App\Http\Controllers\Admin\CouponReportController;
 use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
@@ -55,6 +56,9 @@ Route::post('packages/{package}/archive', [PackageController::class, 'archive'])
  */
 Route::get('package-coupons', [CouponController::class, 'legacy'])->name('package-coupons.index');
 Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
+// Coupon reports (D124), before {coupon} so the word is not read as one.
+Route::get('coupons/reports', [CouponReportController::class, 'show'])->name('coupons.reports');
+Route::get('coupons/reports/export', [CouponReportController::class, 'export'])->name('coupons.reports.export');
 // Wholesale profit protection (D124): before the {coupon} routes so the words are not read as one.
 Route::put('coupons/profit-rules/general', [WholesaleProfitRuleController::class, 'general'])->name('coupons.profit-rules.general');
 Route::post('coupons/profit-rules', [WholesaleProfitRuleController::class, 'store'])->name('coupons.profit-rules.store');
