@@ -1,8 +1,9 @@
 import { Link, router, usePage, type InertiaLinkProps } from '@inertiajs/react';
 import { Bell, BellOff, Check, CheckCheck } from 'lucide-react';
 import {
-    HeaderHint,
+    barMenu,
     headerBadge,
+    HeaderHint,
     headerIcon,
     headerIconControl,
     useBarMenuFocus,
@@ -63,7 +64,7 @@ export default function NotificationMenu() {
     const hasUnread = unreadCount > 0;
 
     return (
-        <DropdownMenu>
+        <DropdownMenu {...barMenu}>
             <HeaderHint label={t('nav.notifications.title')}>
                 <DropdownMenuTrigger asChild>
                     <Button

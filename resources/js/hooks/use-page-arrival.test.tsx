@@ -53,7 +53,7 @@ describe('a page that was opened', () => {
         expect(animate).not.toHaveBeenCalled();
     });
 
-    it('comes up softly, by its opacity alone', () => {
+    it('comes up softly: a fade and a short rise, nothing else', () => {
         const { rerender } = render(<Page />);
 
         Object.assign(page, { component: 'wallet/index', url: '/wallet' });
@@ -63,12 +63,75 @@ describe('a page that was opened', () => {
 
         const [frames] = animate.mock.calls[0] as [Keyframe[]];
 
+        // Only what the browser draws by itself moves.
         expect(
-            frames.every((frame) => Object.keys(frame).join() === 'opacity'),
+            frames.every((frame) =>
+                Object.keys(frame).every((key) =>
+                    ['opacity', 'transform'].includes(key),
+                ),
+            ),
         ).toBe(true);
         // Never a blank: it can be read from the first frame.
         expect(Number(frames[0].opacity)).toBeGreaterThan(0);
-        expect(frames.at(-1)?.opacity).toBe(1);
+        // And it ends where it always was.
+        expect(frames.at(-1)).toEqual({ opacity: 1, transform: 'none' });
+    });
+
+    it('waits for the page to be drawn before it rises', () => {
+        const pause = vi.fn();
+        const play = vi.fn();
+        animate.mockReturnValue({ pause, play });
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+            (callback) => frames.push(callback),
+        );
+
+        const { rerender } = render(<Page />);
+        Object.assign(page, { component: 'wallet/index', url: '/wallet' });
+        rerender(<Page />);
+
+        expect(pause).toHaveBeenCalledTimes(2);
+        expect(play).not.toHaveBeenCalled();
+
+        // The frame the new page is drawn in, then the one after it.
+        frames.shift()?.(0);
+        expect(play).not.toHaveBeenCalled();
+        frames.shift()?.(16);
+        expect(play).toHaveBeenCalledTimes(2);
+
+        animate.mockReset();
+        vi.restoreAllMocks();
+    });
+
+    it('holds a part put in again as the page settles, and raises it too', async () => {
+        const pause = vi.fn();
+        const play = vi.fn();
+        animate.mockReturnValue({ pause, play, cancel: vi.fn() });
+        const frames: FrameRequestCallback[] = [];
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+            (callback) => frames.push(callback),
+        );
+
+        const { container, rerender } = render(<Page />);
+        Object.assign(page, { component: 'wallet/index', url: '/wallet' });
+        rerender(<Page />);
+
+        // The page puts its list in again, as a page does just after it is drawn.
+        const list = container.querySelector('section') as HTMLElement;
+        const again = document.createElement('section');
+        list.replaceWith(again);
+        await Promise.resolve();
+
+        const parts = animate.mock.contexts as Element[];
+        expect(parts).toContain(again);
+
+        frames.splice(0).forEach((callback) => callback(0));
+        frames.splice(0).forEach((callback) => callback(16));
+        // The header and the new list rise; the list taken out does not.
+        expect(play).toHaveBeenCalledTimes(2);
+
+        animate.mockReset();
+        vi.restoreAllMocks();
     });
 
     it('is the same page still after a filter, a page turn or a refresh', () => {

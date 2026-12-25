@@ -10,6 +10,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
+    barMenu,
     HeaderHint,
     headerIcon,
     headerIconControl,
@@ -50,7 +51,7 @@ export default function AppearanceMenu({ className }: { className?: string }) {
     ];
 
     return (
-        <DropdownMenu>
+        <DropdownMenu {...barMenu}>
             <HeaderHint label={t('common.appearance.label')}>
                 <DropdownMenuTrigger asChild>
                     <Button

@@ -227,7 +227,9 @@ export default function PeriodPicker({
                     role="dialog"
                     aria-label={t('dashboard.admin.filters.choose_period')}
                     data-test="period-panel"
-                    className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 ease-settle absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-xl border shadow-md duration-150 motion-reduce:animate-none sm:inset-x-auto sm:end-0 sm:origin-top-right"
+                    // Opens at every menu's pace (motion.css).
+                    data-slot="menu-panel"
+                    className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-xl border shadow-md motion-reduce:animate-none sm:inset-x-auto sm:end-0 sm:origin-top-right"
                 >
                     <div className="flex flex-col sm:flex-row">
                         <ul

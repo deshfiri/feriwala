@@ -30,13 +30,13 @@ export function AccountCard({
         <SidebarMenuButton
             asChild
             tooltip={{ children: name }}
-            className="bg-card hover:bg-card active:bg-card h-12 cursor-default gap-2.5 rounded-lg border px-2 py-1.5 shadow-xs transition-[height,padding,border-width,border-radius,background-color,box-shadow] duration-200 ease-linear group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:transition-[width,height,padding,border-width,border-radius,background-color,box-shadow]"
+            className="bg-card hover:bg-card active:bg-card h-12 cursor-default gap-2.5 rounded-lg border px-2 py-1.5 shadow-xs transition-[height,padding,border-width,border-radius,background-color,box-shadow] duration-[240ms] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none group-data-[collapsible=icon]:transition-[width,height,padding,border-width,border-radius,background-color,box-shadow]"
         >
             <div>
                 <div className="bg-background flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border">
                     {mark}
                 </div>
-                <div className="grid min-w-0 flex-1 text-left leading-tight transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100">
+                <div className="grid min-w-0 flex-1 text-left leading-tight transition-opacity duration-[240ms] group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:duration-100">
                     <span className="text-foreground truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:text-clip!">
                         {name}
                     </span>

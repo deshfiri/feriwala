@@ -78,3 +78,22 @@ it('stops painting it everywhere once the default is restored', function () {
         expect(accentSiteWideRootTag($response))->not->toContain('--brand-base');
     }
 });
+
+/*
+ * The browser's own colour round the page (a phone's status bar, Android's
+ * address bar) is the top bar's, which is the brand's colour since
+ * 2026-12-24: the accent chosen, else Banij's own.
+ */
+it('colours the browser round the page as the top bar, in the accent', function () {
+    $html = (string) $this->get(route('login'))->assertOk()->getContent();
+
+    expect(substr_count($html, '<meta name="theme-color" content="#059669"'))->toBe(2);
+});
+
+it('colours the browser in Banij\'s own orange when no accent is chosen', function () {
+    app(ManageBranding::class)->setAccent(testPlatformStaff(PlatformRole::SuperAdmin), null);
+
+    $html = (string) $this->get(route('login'))->assertOk()->getContent();
+
+    expect(substr_count($html, '<meta name="theme-color" content="#ca6330"'))->toBe(2);
+});
