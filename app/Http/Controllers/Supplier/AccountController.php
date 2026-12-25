@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Notification\Actions\MarkNotificationsRead;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\SupplierPlaces;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
 use App\Http\Middleware\SetLocale;
@@ -11,6 +12,7 @@ use App\Notifications\Supplier\SupplierLifecycleNotification;
 use App\Support\Security\PasskeyList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -90,6 +92,8 @@ class AccountController extends Controller
                 'business_name' => $supplier->business_name,
                 'contact_person_name' => $supplier->contact_person_name,
                 'business_address' => $supplier->business_address,
+                // The Banij address behind it (D128); null for an older text one.
+                'business_place' => app(SupplierPlaces::class)->forms($supplier)['business_address'],
                 'email' => $supplier->email,
                 'mobile' => $supplier->mobile,
                 'trade_licence_number' => $supplier->trade_licence_number,
@@ -106,11 +110,19 @@ class AccountController extends Controller
 
         $validated = $request->validate([
             'contact_person_name' => ['required', 'string', 'max:255'],
-            'business_address' => ['required', 'string', 'max:1000'],
             'locale' => ['required', 'in:en,bn'],
         ]);
 
-        $supplier->update($validated);
+        // The business address in the Banij format (D128): asked for only when
+        // there is none yet; an older text address stays until one replaces it.
+        $places = app(SupplierPlaces::class);
+        $given = $places->read($request->all(), blank($supplier->business_address) ? ['business_address'] : []);
+        $given = array_intersect_key($given, ['business_address' => true]);
+
+        DB::transaction(function () use ($supplier, $validated, $places, $given): void {
+            $supplier->update($validated);
+            $supplier->update($places->save($supplier, $given));
+        });
 
         // The language switcher writes the session, which `SetLocale` reads
         // before the saved column — so the choice made here has to reach it.

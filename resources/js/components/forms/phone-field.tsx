@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import CountryFlag from '@/components/country-flag';
@@ -153,14 +153,6 @@ export default function PhoneField({
                     }
                     className="placeholder:text-muted-foreground h-full w-0 min-w-0 flex-1 rounded-e-md bg-transparent px-3 text-base tabular-nums outline-none disabled:cursor-not-allowed md:text-sm"
                 />
-                {parsed && (
-                    <Check
-                        className="text-success me-3 size-4 shrink-0"
-                        aria-hidden="true"
-                        data-test="phone-ok"
-                    />
-                )}
-
                 {open && (
                     <CountryList
                         box={box}

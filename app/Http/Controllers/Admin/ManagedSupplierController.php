@@ -14,6 +14,7 @@ use App\Domain\Supplier\Actions\UpdateSupplierProfileByStaff;
 use App\Domain\Supplier\Enums\SupplierBusinessType;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierDraft;
+use App\Domain\Supplier\SupplierPlaces;
 use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -21,6 +22,7 @@ use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -48,6 +50,11 @@ class ManagedSupplierController extends Controller
             'draft' => $draft === null ? null : [
                 'id' => $draft->public_id,
                 'data' => $draft->data,
+                // The Banij addresses it holds, as the fields reopen them (D128).
+                'places' => array_map(
+                    fn (string $block) => app(SupplierPlaces::class)->draftForm($draft->data[$block.'_place'] ?? null),
+                    array_combine(array_keys(SupplierPlaces::BLOCKS), array_keys(SupplierPlaces::BLOCKS)),
+                ),
                 'updated_at' => $draft->updated_at->toIso8601String(),
                 'updated_by' => $draft->updatedBy?->name,
             ],
@@ -73,11 +80,26 @@ class ManagedSupplierController extends Controller
                 ->with('success', __('supplier.onboarding.draft_saved'));
         }
 
-        $supplier = $create->handle($this->actor($request), $request->only([
+        // The business address in the Banij format (D128), the warehouse too
+        // when given; kept in the new vendor's address book.
+        $places = app(SupplierPlaces::class);
+        $given = $places->read($request->all(), ['business_address']);
+        $input = $request->only([
             ...SupplierProfile::FIELDS,
             ...array_values(SupplierProfile::PHONES),
             'password_mode', 'password', 'password_confirmation', 'must_change_password', 'reason',
-        ]), $draft);
+        ]);
+
+        foreach ($given as $block => $place) {
+            $input[$block] = $places->preview($place);
+        }
+
+        $supplier = DB::transaction(function () use ($request, $create, $input, $draft, $places, $given): Supplier {
+            $supplier = $create->handle($this->actor($request), $input, $draft);
+            $places->save($supplier, $given);
+
+            return $supplier;
+        });
 
         return to_route('admin.suppliers.show', $supplier)
             ->with('success', __('managed_accounts.created'));
@@ -102,17 +124,29 @@ class ManagedSupplierController extends Controller
             ->with('success', __('supplier.onboarding.draft_deleted'));
     }
 
-    public function updateDetails(Request $request, Supplier $supplier, UpdateSupplierProfileByStaff $update): RedirectResponse
+    public function updateDetails(Request $request, Supplier $supplier, UpdateSupplierProfileByStaff $update, SupplierPlaces $places): RedirectResponse
     {
         Gate::authorize('update', $supplier);
 
-        $update->handle($this->actor($request), $supplier, $request->only([
+        // Addresses in the Banij format (D128): a block left empty keeps the
+        // address as it is, an older text one included.
+        $given = $places->read($request->all());
+        $input = $request->only([
             ...SupplierProfile::FIELDS,
             ...array_values(SupplierProfile::PHONES),
             'reason',
-        ]));
+        ]);
 
-        return back()->with('success', __('managed_accounts.details_updated'));
+        foreach ($given as $block => $place) {
+            $input[$block] = $places->preview($place);
+        }
+
+        DB::transaction(function () use ($request, $supplier, $update, $input, $places, $given): void {
+            $update->handle($this->actor($request), $supplier, $input);
+            $places->save($supplier->refresh(), $given);
+        });
+
+        return back()->with('success', __('account.profile_edit.saved'));
     }
 
     /**
@@ -199,7 +233,8 @@ class ManagedSupplierController extends Controller
         $draft->fill([
             'business_name' => isset($data['business_name']) ? mb_substr($data['business_name'], 0, 255) : null,
             'contact_person_name' => isset($data['contact_person_name']) ? mb_substr($data['contact_person_name'], 0, 255) : null,
-            'data' => $data,
+            // With the Banij addresses as typed so far (D128).
+            'data' => [...$data, ...app(SupplierPlaces::class)->forDraft($request->all())],
             'updated_by' => $actor->id,
         ])->save();
 

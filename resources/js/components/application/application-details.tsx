@@ -75,6 +75,7 @@ export default function ApplicationDetails({
     application,
     edit = null,
     domainExtra,
+    personalExtra,
 }: {
     accountId: string;
     application: SubmittedApplication;
@@ -82,6 +83,8 @@ export default function ApplicationDetails({
     edit?: ApplicationEditForm | null;
     /** Under the domain: the manual availability check, where it is offered. */
     domainExtra?: ReactNode;
+    /** More of the owner's facts, after the ones the partner gave (D128). */
+    personalExtra?: ReactNode;
 }) {
     const { t } = useTranslation();
     const [editing, setEditing] = useState<EditPart | null>(null);
@@ -199,6 +202,7 @@ export default function ApplicationDetails({
                             {lines(application.personal.address)}
                         </DetailItem>
                     )}
+                    {personalExtra}
                 </DetailList>
             </SectionCard>
 

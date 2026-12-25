@@ -274,13 +274,7 @@ class OnboardingApplication
      */
     protected function lines(SharedAddress $address): array
     {
-        $place = fn (string $level) => $address->location_snapshot[$level]['en'] ?? null;
-
-        return array_values(array_filter([
-            $address->detailed_address,
-            implode(', ', array_filter([$place('union'), $place('upazila')])),
-            implode(', ', array_filter([$place('district'), $place('division')])).($address->postcode ? ' '.$address->postcode : ''),
-        ], fn (?string $line) => $line !== null && trim($line) !== ''));
+        return $address->lines();
     }
 
     protected function sharedAddress(BusinessAccount $account, ClientAddressType $type): ?SharedAddress

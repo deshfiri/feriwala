@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\AccountProfileController;
 use App\Http\Controllers\Admin\ApplicationEditController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\ContactVerificationController;
@@ -48,6 +49,9 @@ Route::put('accounts/{account}/password', [ManagedAccountController::class, 'set
     ->name('accounts.password.update');
 Route::put('accounts/{account}/details', [ManagedAccountController::class, 'updateDetails'])
     ->name('accounts.details.update');
+// The account page's one "Edit details" sidebar (D128): every part in one save.
+Route::put('accounts/{account}/profile', [AccountProfileController::class, 'update'])
+    ->name('accounts.details.profile');
 // Banij correcting a partner's application on their behalf (D117): the same
 // records the partner's own forms write, audited with a reason.
 Route::put('accounts/{account}/application/personal', [ApplicationEditController::class, 'personal'])

@@ -15,8 +15,6 @@ import {
     ShieldCheck,
     Wallet,
 } from 'lucide-react';
-import CountryText from '@/components/country-text';
-import PhoneText from '@/components/phone-text';
 import { useState } from 'react';
 import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/ManagedAccountController';
 import CopyableText from '@/components/copyable-text';
@@ -35,7 +33,6 @@ import ContactVerificationController from '@/actions/App/Http/Controllers/Admin/
 import Notice from '@/components/notice';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import ApplicationDetails, {
-    type ApplicationEditForm,
     type SubmittedApplication,
 } from '@/components/application/application-details';
 import ActivationStepper from '@/components/onboarding/activation-stepper';
@@ -57,15 +54,15 @@ import RequestKycUpdateDialog, {
 import AssignPackageDialog, {
     type AssignablePackage,
 } from './assign-package-dialog';
-import AccountTypeDialog, {
-    type AccountTypeOption,
-} from './account-type-dialog';
 import SignInAccessDialog, { type Person } from './sign-in-access-dialog';
 import WithdrawKycRequestDialog from './withdraw-kyc-request-dialog';
 import SuspensionDialog from './suspension-dialog';
 import CompleteAccountDialog from './complete-account-dialog';
 import RemovePackageDialog from './remove-package-dialog';
-import EditDetailsDialog, { type EditableDetails } from './edit-details-dialog';
+import PartnerEditDialog, { type ProfileEdit } from './partner-edit-dialog';
+import AccountTypeDialog, {
+    type AccountTypeOption,
+} from './account-type-dialog';
 
 type Owner = {
     name: string;
@@ -192,8 +189,8 @@ type Props = {
     verification_history?: VerificationHistoryEntry[];
     verification_links?: { email: string | null; mobile: string | null } | null;
     check_methods?: { value: string; label: string }[];
-    /** What "Edit details" starts from; null for someone who may not edit. */
-    editable_details: EditableDetails | null;
+    /** What the "Edit details" sidebar starts from (D128); null for someone who may not edit. */
+    profile_edit?: ProfileEdit | null;
     blockers: string[];
     /** Where the KYC stands now, as on a vendor's page. */
     kyc: KycStanding;
@@ -201,8 +198,6 @@ type Props = {
     onboarding?: OnboardingProgress | null;
     /** Everything the partner gave (D117), from the same records as their forms. */
     application?: SubmittedApplication | null;
-    /** Banij's edit of it, while the account is set up; null otherwise. */
-    application_edit?: ApplicationEditForm | null;
     /** How the activation payment was settled, until activation. */
     activation_payment?: string | null;
     activation_review_url?: string | null;
@@ -237,13 +232,12 @@ export default function AdminAccountShow({
     verification_history = [],
     verification_links = null,
     check_methods,
-    editable_details: editableDetails,
+    profile_edit: profileEdit = null,
     can,
     blockers,
     kyc,
     onboarding = null,
     application = null,
-    application_edit: applicationEdit = null,
     activation_payment: activationPayment = null,
     activation_review_url: activationReviewUrl = null,
 }: Props) {
@@ -359,7 +353,7 @@ export default function AdminAccountShow({
                                 </>
                             )}
 
-                            {editableDetails !== null && (
+                            {profileEdit !== null && (
                                 <>
                                     <Button
                                         variant="outline"
@@ -580,11 +574,32 @@ export default function AdminAccountShow({
                         <ApplicationDetails
                             accountId={business.id}
                             application={application}
-                            edit={applicationEdit}
+                            personalExtra={
+                                business.owner?.identity_status_label && (
+                                    <DetailItem
+                                        label={t(
+                                            'account.detail.identity_status',
+                                        )}
+                                    >
+                                        <StatusPill
+                                            tone={
+                                                business.owner
+                                                    .identity_status_tone ??
+                                                'neutral'
+                                            }
+                                            label={
+                                                business.owner
+                                                    .identity_status_label
+                                            }
+                                        />
+                                    </DetailItem>
+                                )
+                            }
                         />
                     )}
+                    {/* Its own place and its own button, as before (D128). */}
                     <SectionCard
-                        title={t('account.detail.identity')}
+                        title={t('account.account_type.field')}
                         actions={
                             can.manage_identity ? (
                                 <Button
@@ -597,42 +612,9 @@ export default function AdminAccountShow({
                             ) : undefined
                         }
                     >
-                        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                            <Detail label={t('account.detail.owner')}>
-                                {business.owner?.name ?? '—'}
-                            </Detail>
-                            <Detail label={t('account.account_type.field')}>
-                                {business.account_type_label}
-                            </Detail>
-                            <Detail label={t('account.detail.email')}>
-                                {business.owner?.email ?? '—'}
-                            </Detail>
-                            <Detail label={t('account.detail.mobile')}>
-                                <PhoneText number={business.owner?.mobile} />
-                            </Detail>
-                            <Detail label={t('account.detail.country')}>
-                                <CountryText
-                                    country={business.owner?.country}
-                                />
-                            </Detail>
-
-                            {business.owner?.identity_status_label && (
-                                <Detail
-                                    label={t('account.detail.identity_status')}
-                                >
-                                    <StatusPill
-                                        tone={
-                                            business.owner
-                                                .identity_status_tone ??
-                                            'neutral'
-                                        }
-                                        label={
-                                            business.owner.identity_status_label
-                                        }
-                                    />
-                                </Detail>
-                            )}
-                        </dl>
+                        <p className="text-sm font-medium">
+                            {business.account_type_label}
+                        </p>
                     </SectionCard>
                     <SectionCard
                         title={t('account.detail.subscription')}
@@ -1252,6 +1234,15 @@ export default function AdminAccountShow({
                 onOpenChange={setRemovingPackage}
             />
 
+            {profileEdit !== null && (
+                <PartnerEditDialog
+                    accountId={business.id}
+                    edit={profileEdit}
+                    open={editingDetails}
+                    onOpenChange={setEditingDetails}
+                />
+            )}
+
             <AccountTypeDialog
                 accountId={business.id}
                 currentType={business.account_type}
@@ -1260,35 +1251,11 @@ export default function AdminAccountShow({
                 onOpenChange={setChangingAccountType}
             />
 
-            {editableDetails !== null && (
-                <EditDetailsDialog
-                    accountId={business.id}
-                    details={editableDetails}
-                    open={editingDetails}
-                    onOpenChange={setEditingDetails}
-                />
-            )}
-
             <SignInAccessDialog
                 person={changingAccessFor}
                 open={changingAccessFor !== null}
                 onOpenChange={(open) => !open && setChangingAccessFor(null)}
             />
         </>
-    );
-}
-
-function Detail({
-    label,
-    children,
-}: {
-    label: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <div>
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="font-medium break-words">{children}</dd>
-        </div>
     );
 }

@@ -283,6 +283,12 @@ class AccountController extends Controller
                 'genders' => Gender::options(),
             ],
 
+            /*
+             * The one "Edit details" pop-up (D128): what each of its fields
+             * starts from and picks from. Sent only to someone who may edit.
+             */
+            'profile_edit' => $account->owner === null || ! Gate::allows('manageIdentity', $account) ? null : $this->profileEdit($account),
+
             // Email/mobile standing, including what staff confirmed by hand
             // and why (staff-only).
             'contact' => $account->owner === null ? null : app(ContactVerificationState::class)->for($account->owner),
@@ -316,6 +322,49 @@ class AccountController extends Controller
                 ? route('admin.activations.show', $account)
                 : null,
         ]);
+    }
+
+    /**
+     * The edit pop-up's starting values and choices (D128), from the same
+     * records as the application edit, so both open on the same facts.
+     *
+     * @return array<string, mixed>
+     */
+    protected function profileEdit(BusinessAccount $account): array
+    {
+        /** @var User $owner */
+        $owner = $account->owner;
+        $form = app(OnboardingApplication::class)->staffForm($account);
+        $onboarding = $account->status->isOnboarding();
+
+        return [
+            'onboarding' => $onboarding,
+            'values' => [
+                'legal_name' => $form['personal']['legal_name'],
+                'country' => $form['personal']['country'],
+                'date_of_birth' => $owner->getRawOriginal('date_of_birth'),
+                'gender' => $owner->gender,
+                'email' => $form['personal']['email'],
+                'mobile' => $form['personal']['mobile'],
+                'issuing_country' => $form['personal']['issuing_country'],
+                'business_name' => $form['business']['name'],
+                'business_mobile' => $form['business']['mobile'],
+                'business_email' => $form['business']['email'],
+                'business_address' => $form['business']['address'],
+                'domain_name' => $form['domain']['name'],
+                'domain_extension' => $form['domain']['extension'],
+            ],
+            'email_verified' => $form['personal']['email_verified'],
+            'mobile_verified' => $form['personal']['mobile_verified'],
+            // Vouching by hand is offered while the account is set up (D120).
+            'can_verify_email' => $onboarding && $form['personal']['can_verify_email'],
+            'can_verify_mobile' => $onboarding && $form['personal']['can_verify_mobile'],
+            'countries' => $form['countries'],
+            'issuing_countries' => $form['nationalities'],
+            'genders' => Gender::options(),
+            'dialling_codes' => $form['dialling_codes'],
+            'extensions' => $form['extensions'],
+        ];
     }
 
     /**

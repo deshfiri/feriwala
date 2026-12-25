@@ -43,6 +43,11 @@ return [
         'change' => 'Change',
         'use_suggested' => 'Use :postcode',
     ],
+    'banij' => [
+        'current' => 'Address on record (typed before the Banij format)',
+        'detailed_placeholder' => 'House, road, block or market',
+    ],
+
     'fields' => [
         'type' => 'Address type',
         'contact_name' => 'Contact name',

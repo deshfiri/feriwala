@@ -56,6 +56,14 @@ describe('the phone field', () => {
         expect(screen.queryByRole('alert')).toBeNull();
     });
 
+    it('draws no tick beside a right number (owner, 2026-12-25)', () => {
+        const { container } = render(<Field />);
+        type('01712345678');
+
+        expect(container.querySelector('svg.text-success')).toBeNull();
+        expect(container.querySelector('[data-test="phone-ok"]')).toBeNull();
+    });
+
     it('does not let a wrong number through', () => {
         render(<Field />);
         type('0171234567');

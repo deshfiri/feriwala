@@ -43,6 +43,11 @@ return [
         'change' => 'বদলান',
         'use_suggested' => ':postcode ব্যবহার করুন',
     ],
+    'banij' => [
+        'current' => 'বর্তমান ঠিকানা (বণিজ ফরম্যাটের আগে লেখা)',
+        'detailed_placeholder' => 'বাড়ি, রোড, ব্লক বা মার্কেট',
+    ],
+
     'fields' => [
         'type' => 'ঠিকানার ধরন',
         'contact_name' => 'যোগাযোগকারীর নাম',

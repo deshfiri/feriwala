@@ -111,6 +111,23 @@ class SharedAddress extends Model
      * to keep what it said at the moment it was used rather than a live
      * reference to a row that may change or be archived later.
      */
+    /**
+     * The address as Banij writes it out: the detailed address, then the area,
+     * then the district and division with the postcode, one line each.
+     *
+     * @return list<string>
+     */
+    public function lines(): array
+    {
+        $place = fn (string $level) => $this->location_snapshot[$level]['en'] ?? null;
+
+        return array_values(array_filter([
+            $this->detailed_address,
+            implode(', ', array_filter([$place('union'), $place('upazila')])),
+            implode(', ', array_filter([$place('district'), $place('division')])).($this->postcode ? ' '.$this->postcode : ''),
+        ], fn (?string $line) => $line !== null && trim($line) !== ''));
+    }
+
     public function toSnapshot(): AddressSnapshot
     {
         return new AddressSnapshot(

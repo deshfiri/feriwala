@@ -12,6 +12,7 @@ import SupplierKycPreview from '@/components/suppliers/supplier-kyc-preview';
 import type { SupplierKycTargeting } from '@/components/suppliers/supplier-kyc-preview';
 import SupplierProfileFields from '@/components/suppliers/supplier-profile-fields';
 import type { SupplierFormOptions } from '@/components/suppliers/supplier-profile-fields';
+import type { PlaceForm } from '@/components/address-book/banij-address-fields';
 import { useTranslation } from '@/hooks/use-translation';
 import { index as suppliersIndex } from '@/routes/admin/suppliers';
 
@@ -19,6 +20,8 @@ type Props = SupplierFormOptions & {
     draft: {
         id: string;
         data: Record<string, string | null>;
+        /** The Banij addresses it holds (D128). */
+        places?: Record<string, PlaceForm | null>;
         updated_at: string;
         updated_by: string | null;
     } | null;
@@ -100,6 +103,7 @@ export default function CreateSupplier({
                                         business_types,
                                     }}
                                     values={draft?.data ?? {}}
+                                    places={draft?.places ?? null}
                                     errors={errors}
                                     onTargetingChange={setTargeting}
                                 />

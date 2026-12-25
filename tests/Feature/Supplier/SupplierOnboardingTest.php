@@ -3,6 +3,9 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\ContactVerification\ContactVerifications;
 use App\Domain\Account\Models\ContactVerificationEvent;
+use App\Domain\Address\Enums\AddressOwnerType;
+use App\Domain\Address\Enums\SupplierAddressType;
+use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
@@ -96,6 +99,7 @@ function onboardingPayload(array $overrides = []): array
         'business_registration_number' => 'C-12345',
         'trade_licence_number' => 'TL-100',
         'business_address' => '12 Motijheel, Dhaka',
+        'business_address_place' => testVendorPlace(),
         'warehouse_address' => 'Plot 9, Tejgaon',
         'business_phone_country' => 'BD',
         'business_phone' => '01912345678',
@@ -524,5 +528,76 @@ describe('the Supplier workspace', function () {
                 ->has('suppliers.data', 2)
                 ->where('suppliers.data', fn ($rows) => collect($rows)->pluck('id')->sort()->values()->all()
                     === collect([$underReview->public_id, $awaiting->public_id])->sort()->values()->all()));
+    });
+});
+
+describe('addresses in the Banij format (D128)', function () {
+    it('keeps a new vendor business address in its address book and writes it out as text', function () {
+        Notification::fake();
+
+        $supplier = onboardedSupplier(['business_address_place' => testVendorPlace('House 9, Road 3')]);
+
+        $address = SharedAddress::query()
+            ->where('owner_type', AddressOwnerType::Supplier->value)
+            ->where('owner_id', $supplier->id)
+            ->where('type', SupplierAddressType::Registered->value)
+            ->sole();
+
+        expect($address->detailed_address)->toBe('House 9, Road 3')
+            ->and($address->postcode)->toBe('1209')
+            ->and($supplier->business_address)->toBe(implode("\n", $address->lines()))
+            ->and($supplier->business_address)->toContain('Dhanmondi');
+    });
+
+    it('refuses a new vendor without a Banij business address', function () {
+        $this->actingAs($this->manager)->post(route('admin.suppliers.store'), [
+            ...onboardingPayload(),
+            'business_address_place' => ['area_id' => '', 'detailed_address' => ''],
+        ])->assertSessionHasErrors(['business_address_place.area_id', 'business_address_place.detailed_address']);
+
+        expect(Supplier::query()->count())->toBe(0);
+    });
+
+    it('keeps an older text address until a Banij one replaces it, and adds a warehouse', function () {
+        Notification::fake();
+        $supplier = onboardedSupplier();
+        $supplier->forceFill(['business_address' => 'Old typed address'])->save();
+        SharedAddress::query()->where('owner_id', $supplier->id)->delete();
+
+        $payload = [...onboardingPayload(), 'identity_document_number' => '', 'reason' => 'Fixing the addresses.'];
+        unset($payload['business_address_place']);
+
+        $this->actingAs($this->manager)->put(route('admin.suppliers.details.update', $supplier), [
+            ...$payload,
+            'business_address' => 'Old typed address',
+            'warehouse_address_place' => testVendorPlace('Plot 7, Tejgaon'),
+        ])->assertSessionHasNoErrors();
+
+        $fresh = $supplier->fresh();
+        expect($fresh->business_address)->toBe('Old typed address')
+            ->and($fresh->warehouse_address)->toStartWith('Plot 7, Tejgaon')
+            ->and(SharedAddress::query()->where('owner_id', $supplier->id)->where('type', SupplierAddressType::Pickup->value)->count())->toBe(1);
+
+        $this->actingAs($this->manager)->put(route('admin.suppliers.details.update', $supplier), [
+            ...$payload,
+            'business_address' => 'Old typed address',
+            'business_address_place' => testVendorPlace('House 1, Road 1'),
+        ])->assertSessionHasNoErrors();
+
+        expect($supplier->fresh()->business_address)->toStartWith('House 1, Road 1')
+            ->and(AuditLog::query()->where('action', 'supplier.profile_updated_by_staff')->count())->toBe(2);
+    });
+
+    it('lets the vendor give their own business address in the Banij format', function () {
+        $supplier = supplierTestSignIn(Supplier::factory()->create(['business_address' => 'Old typed address']));
+
+        $this->patch(route('supplier.profile.update'), [
+            'contact_person_name' => $supplier->contact_person_name,
+            'locale' => 'en',
+            'business_address_place' => testVendorPlace('Shop 4, New Market'),
+        ])->assertSessionHasNoErrors();
+
+        expect($supplier->refresh()->business_address)->toStartWith('Shop 4, New Market')
+            ->and(SharedAddress::query()->where('owner_id', $supplier->id)->where('type', SupplierAddressType::Registered->value)->count())->toBe(1);
     });
 });

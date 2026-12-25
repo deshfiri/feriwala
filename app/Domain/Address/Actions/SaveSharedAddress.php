@@ -69,7 +69,7 @@ class SaveSharedAddress
                 'detailed_address' => $detailedAddress,
                 'landmark' => $landmark,
                 'postcode' => $postcode,
-                'location_snapshot' => $this->resolveSnapshot($divisionId, $districtId, $upazilaId, $unionId, $areaId),
+                'location_snapshot' => $this->snapshotFor($divisionId, $districtId, $upazilaId, $unionId, $areaId),
             ];
 
             if ($existing !== null) {
@@ -98,7 +98,7 @@ class SaveSharedAddress
     /**
      * @return array<string, array{en: string, bn: string}|null>
      */
-    protected function resolveSnapshot(int $divisionId, int $districtId, ?int $upazilaId, ?int $unionId, ?int $areaId): array
+    public function snapshotFor(int $divisionId, int $districtId, ?int $upazilaId, ?int $unionId, ?int $areaId): array
     {
         $ids = array_values(array_filter([$divisionId, $districtId, $upazilaId, $unionId]));
         $locations = BdLocation::query()->whereIn('id', $ids)->get()->keyBy('id');
