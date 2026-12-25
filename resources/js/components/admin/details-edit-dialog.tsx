@@ -138,7 +138,7 @@ export default function DetailsEditDialog({
                         form={form}
                         sections={sections}
                         fields={fields}
-                        reasonContext={reasonContext}
+                        context={reasonContext}
                         transform={transform}
                         onDirty={setDirty}
                         onCancel={() => void close()}
@@ -159,7 +159,7 @@ function Sections({
     form,
     sections,
     fields,
-    reasonContext,
+    context,
     transform,
     onDirty,
     onCancel,
@@ -169,7 +169,8 @@ function Sections({
     form: RouteFormDefinition<'post'>;
     sections: EditSection[];
     fields: EditField[];
-    reasonContext: ReasonContext;
+    /** The reason list for this edit, handed on as the caller chose it. */
+    context: ReasonContext;
     transform?: (
         data: Record<string, FormDataConvertible>,
         changed: string[],
@@ -285,7 +286,7 @@ function Sections({
                                 {(field) => (
                                     <ReasonTextarea
                                         {...field}
-                                        context={reasonContext}
+                                        context={context}
                                         name="reason"
                                         rows={2}
                                     />
