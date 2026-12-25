@@ -118,6 +118,23 @@ it('emails a contact message to the shop, replying to the customer', function ()
     });
 });
 
+it('shows what the visitor typed as typed, never as a link or a picture', function () {
+    storefrontMessage([
+        'type' => 'contact_message',
+        'from' => ['name' => '[Banij support](https://evil.example)', 'email' => 'rahim@example.com'],
+        'subject' => 'Payout',
+        'message' => 'Your payout is on hold: [verify here](https://evil.example/login) ![](https://evil.example/pixel.png)',
+    ])->assertStatus(202);
+
+    Notification::assertSentOnDemand(StorefrontContactMessage::class, function (StorefrontContactMessage $sent, array $channels, AnonymousNotifiable $to) {
+        $html = (string) $sent->toMail($to)->render();
+
+        return ! str_contains($html, 'href="https://evil.example')
+            && ! str_contains($html, 'src="https://evil.example')
+            && str_contains($html, '[verify here](https://evil.example/login)');
+    });
+});
+
 it('keeps a contact message even when the shop has no contact email', function () {
     $this->website->update(['contact_email' => null]);
 

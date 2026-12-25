@@ -9,6 +9,7 @@ use App\Domain\Account\Actions\AcceptStaffInvitation;
 use App\Domain\Account\Enums\Gender;
 use App\Domain\Account\Models\AccountInvitation;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
+use App\Http\Middleware\LimitSignUps;
 use App\Http\Responses\FailedPasswordResetLinkResponse;
 use App\Http\Responses\FailedPasswordResetResponse;
 use App\Http\Responses\LockoutResponse;
@@ -22,11 +23,14 @@ use App\Models\User;
 use App\Support\Localization\Countries;
 use App\Support\Localization\InternationalMobile;
 use App\Support\Security\LoginThrottle;
+use App\Support\Security\OwnAddress;
 use App\Support\Security\PasswordPolicy;
 use App\Support\Security\SignInPortal;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -98,6 +102,12 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+
+        // The reset link is on Banij's own address, never the request's host.
+        ResetPassword::createUrlUsing(fn (object $notifiable, string $token): string => OwnAddress::for(route('password.reset', [
+            'token' => $token,
+            'email' => $notifiable instanceof CanResetPassword ? $notifiable->getEmailForPasswordReset() : '',
+        ], false)));
     }
 
     /**
@@ -224,6 +234,11 @@ class FortifyServiceProvider extends ServiceProvider
     {
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
+        });
+
+        // Sign-up and reset links ({@see LimitSignUps}): per address, per form.
+        RateLimiter::for('sign-up', function (Request $request) {
+            return Limit::perMinute(10)->by('sign-up|'.$request->route()?->getName().'|'.$request->ip());
         });
 
         /*

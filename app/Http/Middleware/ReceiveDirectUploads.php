@@ -168,7 +168,6 @@ class ReceiveDirectUploads
 
         // The request keeps its own converted copy of the files once anything
         // has asked for one; forget it so what came from R2 is what is read.
-        // @phpstan-ignore assign.propertyType (null is how the request knows to convert again)
         (fn () => $this->convertedFiles = null)->call($request);
     }
 

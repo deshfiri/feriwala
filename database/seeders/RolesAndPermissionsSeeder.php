@@ -50,7 +50,7 @@ class RolesAndPermissionsSeeder extends Seeder
         // freshly created one.
         Permission::query()->whereIn('name', PermissionCatalogue::all())->update(['is_system' => true]);
 
-        $this->command->info(sprintf(
+        $this->command?->info(sprintf(
             'Permissions: %d in catalogue, %d created, %d already present.',
             count(PermissionCatalogue::all()),
             count($missing),
@@ -86,6 +86,6 @@ class RolesAndPermissionsSeeder extends Seeder
             $role->syncPermissions($platformRole->permissions());
         }
 
-        $this->command->info(sprintf('Roles: %d seeded, %d customised by a Super Admin and left as they are.', count(PlatformRole::cases()) - $customized, $customized));
+        $this->command?->info(sprintf('Roles: %d seeded, %d customised by a Super Admin and left as they are.', count(PlatformRole::cases()) - $customized, $customized));
     }
 }

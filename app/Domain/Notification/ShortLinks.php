@@ -4,6 +4,7 @@ namespace App\Domain\Notification;
 
 use App\Domain\Notification\Models\ShortLink;
 use App\Models\User;
+use App\Support\Security\OwnAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
@@ -42,7 +43,7 @@ class ShortLinks
 
     public function url(ShortLink $link): string
     {
-        return route('short-link', $link->code);
+        return OwnAddress::for(route('short-link', $link->code, false));
     }
 
     protected function create(string $path, string $purpose, ?User $for, ?CarbonImmutable $expiresAt): ShortLink

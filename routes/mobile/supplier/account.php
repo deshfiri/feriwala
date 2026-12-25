@@ -31,5 +31,5 @@ Route::put('security/password', [SecurityController::class, 'updatePassword'])->
 Route::get('verification', [SupplierEmailVerificationController::class, 'show'])->name('verification.show');
 Route::post('verification/email', [SupplierEmailVerificationController::class, 'send'])->middleware('throttle:6,1')->name('verification.email.send');
 Route::get('verification/mobile', [SupplierMobileVerificationController::class, 'show'])->name('verification.mobile.show');
-Route::post('verification/mobile/code', [SupplierMobileVerificationController::class, 'send'])->name('verification.mobile.send');
-Route::post('verification/mobile', [SupplierMobileVerificationController::class, 'verify'])->name('verification.mobile.verify');
+Route::post('verification/mobile/code', [SupplierMobileVerificationController::class, 'send'])->middleware('throttle:3,1,mobile-supplier-sms-code')->name('verification.mobile.send');
+Route::post('verification/mobile', [SupplierMobileVerificationController::class, 'verify'])->middleware('throttle:10,1,mobile-supplier-sms-verify')->name('verification.mobile.verify');

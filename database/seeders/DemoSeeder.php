@@ -64,7 +64,7 @@ class DemoSeeder extends Seeder
         // SafeSeeder ran before there was a Super Admin to build this on behalf of.
         $this->call(SupplierKycBatchSeeder::class);
 
-        $this->command->info('Seeded. Every login uses the password: '.self::PASSWORD);
+        $this->command?->info('Seeded. Every login uses the password: '.self::PASSWORD);
     }
 
     /**

@@ -266,6 +266,21 @@ describe('accepting an invitation', function () {
             ->and($invitation->refresh()->isLive())->toBeFalse();
     });
 
+    it('refuses a Banij staff account, whose platform permissions would reach the business', function () {
+        $account = staffTestOwner();
+        $staff = testPlatformStaff(PlatformRole::Admin);
+
+        $invitation = AccountInvitation::factory()->to($staff->email)->create([
+            'business_account_id' => $account->id,
+        ]);
+
+        expect(fn () => app(AcceptStaffInvitation::class)->handle($invitation, $staff))
+            ->toThrow(InvalidArgumentException::class, 'cannot join a business');
+
+        expect($staff->refresh()->accountMembership()->exists())->toBeFalse()
+            ->and($invitation->refresh()->isLive())->toBeTrue();
+    });
+
     it('is single use', function () {
         // A link that keeps working is a link that gets forwarded.
         $account = staffTestOwner();
