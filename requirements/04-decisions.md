@@ -3860,6 +3860,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 **Asked for by the Project Owner on 2026-12-26** ("Update and Finalize the Existing Banij Vendor System", 19 points). A vendor is an independent supplier: it sells to Banij at its own supply price, and Banij alone deals with customers, partners, selling prices, the warehouse and delivery. Four read-only audits came first; the owner then chose, for each open question, the recommended option.
 
 **Owner decisions**
+
 - **Pay rule (locked areas, approved):** a vendor earns when Banij approves the goods it received: agreed rate × approved quantity, settled into the vendor wallet automatically. Customer delivery and customer payment no longer decide it. Customer returns never reverse a vendor payable; only an approved supplier return, a verified defect, an incorrect supply or a staff adjustment does, with any shortfall recovered from later earnings.
 - **Delivery Success Fee:** no longer charged to vendors on new orders. Fees already charged stay.
 - **Payables already open** when the money release ships finish under the old rule (delivery and payment, settled by staff). Everything allocated after it uses the new flow. Nothing is settled without its proof.
@@ -3869,6 +3870,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 **Releases**, each tested on the owner's local site and approved before it goes live: 1 prices, stock and fixes; 2 order flow (accept or reject every allocation, Allocated through Handed Over, Banij's collection and verification with full, partial or rejected receipt, approved quantity into the warehouse, restock requests); 3 money (the pay rule above, supplier payable adjust and cancel, wallet totals, dashboard); 4 purchase invoices.
 
 **Release 1 (this decision's first part)**
+
 - **The vendor sets its own supply price** on My Products, in force at once, per offer (so per variant). Each change is a new price version with the vendor named (`changed_by_supplier_id`) and an audit entry; history stays append-only. Banij's platform rate, and its wholesale, partner and retail prices, are not touched. An order line keeps the price version it was allocated at.
 - **The vendor gives its own stock count**, in force at once: what it physically holds. Units held for Banij's orders (reserved and committed) stay held; available = count − held; a count below the held units is refused. It is a `supplier_update` movement. A request of the old kind still pending is closed as `superseded`, so a later staff approval can never overwrite it. The page shows In stock, Held for orders and Available, and asks in a pop-up.
 - **Available or unavailable for supply:** the vendor's own switch (`is_available`), separate from staff suspension. An unavailable offer takes no new allocation (checkout and staff allocation both refuse it); staff see "Unavailable" wherever vendor products are listed.
