@@ -124,6 +124,43 @@ describe('search pages', () => {
         expect(row.textContent).not.toContain('Workspace');
     });
 
+    it("names a page inside a menu in the regular weight and a menu's own entry in the medium (owner, 2026-12-26)", () => {
+        render(
+            <GlobalSearch
+                groups={[
+                    {
+                        label: 'Workspace',
+                        items: [
+                            // First, so the highlight sits here and the two
+                            // rows below show their resting weight.
+                            {
+                                title: 'All Orders',
+                                href: '/orders/all',
+                                menu: { title: 'Orders', icon: ClipboardList },
+                            },
+                            { title: 'Content Library', href: '/content' },
+                            {
+                                title: 'Storefront Orders',
+                                href: '/orders/store',
+                                menu: { title: 'Orders', icon: ClipboardList },
+                            },
+                        ],
+                    },
+                ]}
+            />,
+        );
+
+        fireEvent.focus(field());
+
+        const name = (option: RegExp) =>
+            screen
+                .getByRole('option', { name: option })
+                .querySelector('span span')!.className;
+
+        expect(name(/Content Library/)).toContain('font-medium');
+        expect(name(/Storefront Orders/)).toContain('font-normal');
+    });
+
     it('leaves the dashboard out', () => {
         render(
             <GlobalSearch
