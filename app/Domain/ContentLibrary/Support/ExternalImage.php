@@ -4,6 +4,9 @@ namespace App\Domain\ContentLibrary\Support;
 
 use App\Integrations\Store\Exceptions\StorePlatformException;
 use App\Integrations\Store\Support\OutboundAddressGuard;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Handler\CurlHandler;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\Factory as HttpFactory;
@@ -206,19 +209,46 @@ class ExternalImage
         $pinned = $host.':'.$port.':'.(str_contains($address, ':') ? '['.$address.']' : $address);
 
         try {
+            /*
+             * Through cURL, never PHP's own streams: only cURL keeps to the
+             * address that was checked (CURLOPT_RESOLVE), where a second lookup
+             * of the name could be answered with this server's own network.
+             * cURL also holds the whole call to the time allowed, and stops
+             * reading past the most a picture may be.
+             */
             return $this->http
+                ->setHandler(new CurlHandler)
                 ->connectTimeout(5)
                 ->timeout($seconds)
                 ->withHeaders(['User-Agent' => self::USER_AGENT, 'Accept' => 'image/webp,image/png,image/jpeg,image/*;q=0.8'])
                 ->withOptions([
                     'allow_redirects' => false,
-                    'stream' => true,
-                    'curl' => [CURLOPT_RESOLVE => [$pinned]],
+                    'curl' => [
+                        CURLOPT_RESOLVE => [$pinned],
+                        CURLOPT_MAXFILESIZE_LARGE => self::MOST_BYTES,
+                        CURLOPT_NOPROGRESS => false,
+                        CURLOPT_XFERINFOFUNCTION => static fn ($handle, int $expected, int $received): int => $received > self::MOST_BYTES ? 1 : 0,
+                    ],
                 ])
                 ->get($at);
         } catch (Throwable $failure) {
-            throw new InvalidArgumentException(self::why('unreachable', $typed), 0, $failure);
+            throw new InvalidArgumentException(self::why(self::stoppedForSize($failure) ? 'too_large' : 'unreachable', $typed), 0, $failure);
         }
+    }
+
+    /** Whether cURL stopped the call because the picture is larger than allowed. */
+    protected static function stoppedForSize(Throwable $failure): bool
+    {
+        for ($cause = $failure; $cause !== null; $cause = $cause->getPrevious()) {
+            if ($cause instanceof RequestException || $cause instanceof ConnectException) {
+                $errno = $cause->getHandlerContext()['errno'] ?? null;
+
+                // CURLE_FILESIZE_EXCEEDED, or CURLE_ABORTED_BY_CALLBACK from the cap above.
+                return in_array($errno, [63, 42], true);
+            }
+        }
+
+        return false;
     }
 
     /** Why, with the address shortened enough to read in a message. */

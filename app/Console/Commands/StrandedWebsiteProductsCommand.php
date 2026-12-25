@@ -127,7 +127,8 @@ class StrandedWebsiteProductsCommand extends Command
             return self::FAILURE;
         }
 
-        $to = trim((string) $this->option('to'));
+        $to = $this->option('to');
+        $to = trim(is_string($to) ? $to : '');
         $named = null;
 
         if ($to !== '') {

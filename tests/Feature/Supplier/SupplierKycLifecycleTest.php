@@ -264,6 +264,26 @@ test('staff cannot open a document through another supplier', function () {
         ->assertNotFound();
 });
 
+test('a vendor\'s identity documents are for KYC staff, not anyone who may open the vendor', function () {
+    $supplier = supplierKycTestSubmitted();
+    $document = $supplier->kycSubmissions()->first()->documents()->first();
+
+    // An Admin may open the vendor, and still not a partner's identity documents nor a vendor's.
+    $admin = testPlatformStaff(PlatformRole::Admin);
+
+    $this->actingAs($admin)->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document]))->assertForbidden();
+    $this->actingAs($admin)->get(route('admin.suppliers.kyc.review', $supplier))->assertForbidden();
+    $this->actingAs($admin)->get(route('admin.suppliers.show', $supplier))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('kyc.review_url', null));
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager))
+        ->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document]))
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Cache-Control', 'must-revalidate, no-cache, no-store, private');
+});
+
 test('viewing a document is audited without ever writing its storage path', function () {
     $supplier = supplierKycTestSubmitted();
     $document = $supplier->kycSubmissions()->first()->documents()->first();

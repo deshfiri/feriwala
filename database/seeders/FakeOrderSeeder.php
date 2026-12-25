@@ -87,7 +87,7 @@ class FakeOrderSeeder extends Seeder
             ]);
         }
 
-        $this->command->info("Fake order {$order->reference} for {$account->name} (total {$total->toDecimal()}).");
+        $this->command?->info("Fake order {$order->reference} for {$account->name} (total {$total->toDecimal()}).");
     }
 
     protected function product(string $bpc, string $name, string $wholesale): Product

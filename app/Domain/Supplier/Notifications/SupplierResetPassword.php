@@ -2,6 +2,7 @@
 
 namespace App\Domain\Supplier\Notifications;
 
+use App\Support\Security\OwnAddress;
 use Illuminate\Auth\Notifications\ResetPassword as BaseResetPassword;
 use Illuminate\Notifications\Messages\MailMessage;
 
@@ -17,7 +18,7 @@ class SupplierResetPassword extends BaseResetPassword
 {
     public function toMail($notifiable): MailMessage
     {
-        $url = url(route('supplier.password.reset', [
+        $url = OwnAddress::for(route('supplier.password.reset', [
             'token' => $this->token,
             'email' => $notifiable->getEmailForPasswordReset(),
         ], false));

@@ -15,9 +15,9 @@ use Illuminate\Support\Str;
  * person), or only requiring a new one at the next sign-in.
  *
  * The password is hashed by the model and never recorded anywhere else; the
- * audit entry says a password was set, not what it was. Setting one signs
- * the Supplier out of the app (its tokens are revoked) and drops any pending
- * set-password link.
+ * audit entry says a password was set, not what it was. Setting one, or
+ * requiring one, signs the Supplier out of the app (its tokens are revoked);
+ * setting one also drops any pending set-password link.
  */
 class SetSupplierPasswordByStaff
 {
@@ -39,10 +39,14 @@ class SetSupplierPasswordByStaff
 
             $supplier->forceFill($attributes)->save();
 
+            if ($password !== null || $mustChange) {
+                // Asked for a new password, the app waits for it like the panel does.
+                $supplier->tokens()->delete();
+            }
+
             if ($password !== null) {
                 // Every other way in goes with it: the account may be changing
                 // hands, and a passkey would let the old ones back in.
-                $supplier->tokens()->delete();
                 $passkeys = $supplier->passkeys()->delete();
                 DB::table('supplier_password_reset_tokens')->where('email', $supplier->email)->delete();
             }

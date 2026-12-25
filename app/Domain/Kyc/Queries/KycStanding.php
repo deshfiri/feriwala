@@ -70,8 +70,9 @@ class KycStanding
             'reviewed_at' => $round?->reviewed_at?->toIso8601String(),
             'deadline_at' => null,
             'manage_url' => Gate::forUser($viewer)->allows('uploadKycDocument', $supplier) ? route('admin.suppliers.kyc.manage', $supplier->public_id) : null,
-            // Once the vendor has sent anything, the review page shows it.
-            'review_url' => $round !== null && $round->status !== SupplierKycStatus::Draft
+            // Once the vendor has sent anything, the review page shows it, to
+            // whoever may see a vendor's identity documents.
+            'review_url' => $round !== null && $round->status !== SupplierKycStatus::Draft && Gate::forUser($viewer)->allows('view', $round)
                 ? route('admin.suppliers.kyc.review', $supplier->public_id)
                 : null,
         ];

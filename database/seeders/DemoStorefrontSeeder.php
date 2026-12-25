@@ -100,7 +100,7 @@ class DemoStorefrontSeeder extends Seeder
             $published += $this->list($website, $products[$sku], $owner, $featured) ? 1 : 0;
         }
 
-        $this->command->info(sprintf(
+        $this->command?->info(sprintf(
             '%s: %d demo products listed (%d newly published).',
             $website->host(),
             count(self::PRODUCTS),

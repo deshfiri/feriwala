@@ -2,6 +2,9 @@
 
 namespace App\Domain\Account;
 
+use App\Support\Concurrency\DistributedLock;
+use App\Support\Concurrency\Exceptions\LockTimeout;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Contracts\Hashing\Hasher;
 
@@ -38,6 +41,7 @@ class VerificationCodes
     public function __construct(
         protected Cache $cache,
         protected Hasher $hasher,
+        protected ?DistributedLock $lock = null,
     ) {}
 
     /**
@@ -51,7 +55,7 @@ class VerificationCodes
 
         $this->cache->put(
             $this->key($purpose, $identifier),
-            ['hash' => $this->hasher->make($code), 'attempts' => 0],
+            ['hash' => $this->hasher->make($code), 'attempts' => 0, 'expires_at' => CarbonImmutable::now()->addSeconds(self::TTL_SECONDS)->getTimestamp()],
             self::TTL_SECONDS,
         );
 
@@ -91,7 +95,22 @@ class VerificationCodes
     {
         $key = $this->key($purpose, $identifier);
 
-        /** @var array{hash: string, attempts: int}|null $record */
+        // One guess at a time: guesses sent side by side would otherwise each
+        // read the same count and get more than five between them.
+        if ($this->lock === null) {
+            return $this->check($key, $purpose, $identifier, $submitted);
+        }
+
+        try {
+            return (bool) $this->lock->run($key.':verify', fn (): bool => $this->check($key, $purpose, $identifier, $submitted), 5, 3);
+        } catch (LockTimeout) {
+            return false;
+        }
+    }
+
+    protected function check(string $key, string $purpose, string $identifier, string $submitted): bool
+    {
+        /** @var array{hash: string, attempts: int, expires_at?: int}|null $record */
         $record = $this->cache->get($key);
 
         if ($record === null) {
@@ -114,7 +133,13 @@ class VerificationCodes
             } else {
                 // Preserve the original expiry; a wrong guess must not extend
                 // the code's life.
-                $this->cache->put($key, $record, self::TTL_SECONDS);
+                $left = isset($record['expires_at']) ? $record['expires_at'] - CarbonImmutable::now()->getTimestamp() : self::TTL_SECONDS;
+
+                if ($left > 0) {
+                    $this->cache->put($key, $record, $left);
+                } else {
+                    $this->cache->forget($key);
+                }
             }
 
             return false;

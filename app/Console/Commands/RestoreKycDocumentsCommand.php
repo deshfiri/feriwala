@@ -34,7 +34,8 @@ class RestoreKycDocumentsCommand extends Command
 
     public function handle(BuildBatchDefinition $definitions, RecordAuditLog $audit): int
     {
-        $wanted = trim((string) $this->argument('set'));
+        $wanted = $this->argument('set');
+        $wanted = trim(is_string($wanted) ? $wanted : '');
         $batch = KycBatch::query()->where('key', $wanted)->first()
             ?? KycBatch::query()->where('name', $wanted)->first();
 

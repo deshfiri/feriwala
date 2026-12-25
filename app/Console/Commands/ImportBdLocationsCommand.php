@@ -20,7 +20,7 @@ class ImportBdLocationsCommand extends Command
         $mode = $this->option('mode');
 
         if (! in_array($mode, ['validate', 'dry-run', 'import'], true)) {
-            $this->components->error("Unknown mode '{$mode}'. Use one of: validate, dry-run, import.");
+            $this->components->error('Unknown mode \''.(is_string($mode) ? $mode : '')."'. Use one of: validate, dry-run, import.");
 
             return self::FAILURE;
         }

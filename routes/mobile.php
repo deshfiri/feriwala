@@ -49,7 +49,7 @@ Route::prefix('supplier')->name('supplier.')->group(function () {
         require $guestRoutes;
     }
 
-    Route::middleware(['auth:sanctum', 'mobile.access:supplier'])->group(function () {
+    Route::middleware(['auth:sanctum', 'mobile.access:supplier', 'mobile.supplier-password'])->group(function () {
         foreach (glob(__DIR__.'/mobile/supplier/*.php') ?: [] as $supplierRoutes) {
             require $supplierRoutes;
         }
