@@ -8,6 +8,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Actions\PublishKycBatchVersion;
 use App\Domain\Kyc\Actions\SaveKycBatchStructure;
 use App\Domain\Kyc\Enums\KycAudience;
+use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Supplier\Models\Supplier;
@@ -225,4 +226,120 @@ it("saves one vendor card's fields and keeps every field the other card holds", 
         ->and($supplier->website_url)->toBe('https://vendor.example.com')
         ->and($supplier->business_description)->toBe('Wholesale rice.')
         ->and($supplier->trade_licence_number)->toBe('TRAD-1');
+});
+
+describe('filling in what is missing (D133)', function () {
+    /** @return array<string, mixed> */
+    function accountCardsPersonal(BusinessAccount $account, array $changes = []): array
+    {
+        $owner = $account->owner;
+
+        return [
+            'legal_name' => $owner->name,
+            'country' => $owner->country ?? 'BD',
+            'email' => $owner->email,
+            'mobile' => $owner->mobile,
+            'reason' => 'The account holder asked for this change.',
+            'sections' => ['personal'],
+            ...$changes,
+        ];
+    }
+
+    it('saves a missing National ID number into their KYC, recorded, while the round is open', function () {
+        $batch = accountCardsSet($this->superAdmin);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
+        $this->actingAs($account->owner)->get(route('kyc.create'));
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_number' => ACCOUNT_CARDS_NID],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        [$requirement, $slot] = accountCardsKeys($batch, 'National ID', 'National ID number');
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_submitted.facts.id_number.requirement', $requirement)
+                ->where('kyc_submitted.facts.id_number.slot', $slot)
+                ->where('profile_edit.kyc.open', true));
+
+        expect(AuditLog::query()->where('action', 'kyc.value_recorded_on_behalf')->where('actor_id', $this->superAdmin->id)->exists())->toBeTrue();
+    });
+
+    it('saves the number under the identity document chosen: National ID, Passport or Driving Licence', function () {
+        $batch = accountCardsSet($this->superAdmin);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
+        $this->actingAs($account->owner)->get(route('kyc.create'));
+        [$passport] = accountCardsKeys($batch, 'Passport', 'Passport number');
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('profile_edit.kyc.documents.0.name', 'National ID')
+                ->where('profile_edit.kyc.documents.1.name', 'Passport')
+                ->where('profile_edit.kyc.documents.2.name', 'Driving Licence')
+                ->where('profile_edit.kyc.documents.1.number_label', 'Passport number'));
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_document' => $passport, 'id_number' => 'A01234567'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_submitted.facts.id_document', 'Passport')
+                ->where('kyc_submitted.facts.id_number.label', 'Passport number')
+                ->where('kyc_submitted.facts.id_number.requirement', $passport));
+
+        // A document the round does not ask for is refused.
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_document' => 'no_such_document', 'id_number' => 'X1'],
+            ]))
+            ->assertSessionHasErrors('kyc.id_number');
+    });
+
+    it('refuses a KYC number once the round has been sent for review', function () {
+        $batch = accountCardsSet($this->superAdmin);
+        $account = testPaidOnboardingAccount(AccountStatus::KycPending);
+        $this->actingAs($account->owner)->get(route('kyc.create'));
+        accountCardsAnswer($account->owner, $batch, 'National ID', 'National ID number', ACCOUNT_CARDS_NID);
+        $account->kycSubmissions()->latest('round')->first()->forceFill(['status' => KycStatus::Submitted, 'submitted_at' => now()])->save();
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_number' => '1111222233334'],
+            ]))
+            ->assertSessionHasErrors('kyc.id_number');
+    });
+
+    it("keeps the owner's home in the Banij format, recorded", function () {
+        $account = testBusinessAccount(AccountStatus::Active);
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'home_place' => testVendorPlace('Flat 4B, Road 11'),
+            ]))
+            ->assertSessionHasNoErrors();
+
+        expect(app(OnboardingApplication::class)->residentialAddress($account->refresh())?->detailed_address)->toBe('Flat 4B, Road 11')
+            ->and(AuditLog::query()->where('action', 'account.home_address_updated_by_staff')->exists())->toBeTrue();
+    });
+});
+
+it("refuses a vendor's KYC number while they have no open round, and saves nothing", function () {
+    $supplier = Supplier::factory()->create(['business_type' => 'sole_proprietorship', 'country_code' => 'BD', 'contact_person_name' => 'Before']);
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
+        ->put(route('admin.suppliers.details.update', $supplier), [
+            'contact_person_name' => 'After',
+            'mobile' => (string) $supplier->mobile,
+            'country_code' => 'BD',
+            'kyc' => ['bin_number' => '000111222'],
+            'reason' => 'The account holder asked for this change.',
+        ])
+        ->assertSessionHasErrors('kyc.bin_number');
+
+    expect($supplier->refresh()->contact_person_name)->toBe('Before');
 });

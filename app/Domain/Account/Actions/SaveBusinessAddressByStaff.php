@@ -30,12 +30,15 @@ class SaveBusinessAddressByStaff
      * @param  array{division_id: int, district_id: int, upazila_id: int|null, union_id: int|null, area_id?: int|null, detailed_address: string, postcode: string|null}  $place
      * @return bool whether the address changed
      */
-    public function handle(User $actor, BusinessAccount $account, array $place, string $reason): bool
+    public function handle(User $actor, BusinessAccount $account, array $place, string $reason, ClientAddressType $type = ClientAddressType::Business): bool
     {
-        return DB::transaction(function () use ($actor, $account, $place, $reason): bool {
+        return DB::transaction(function () use ($actor, $account, $place, $reason, $type): bool {
             /** @var BusinessAccount $locked */
             $locked = BusinessAccount::query()->lockForUpdate()->findOrFail($account->id);
-            $existing = $this->application->businessAddress($locked);
+            // The owner's home, or the business's own address (D133).
+            $existing = $type === ClientAddressType::Residential
+                ? $this->application->residentialAddress($locked)
+                : $this->application->businessAddress($locked);
 
             // A postcode left out is the area's own, filled in on saving.
             $given = [$place['division_id'], $place['district_id'], $place['upazila_id'], $place['union_id'], $place['area_id'] ?? null, trim($place['detailed_address']), $place['postcode'] ?? $existing?->postcode];
@@ -48,8 +51,8 @@ class SaveBusinessAddressByStaff
             $address = $this->save->handle(
                 ownerType: AddressOwnerType::BusinessAccount,
                 ownerId: $locked->id,
-                type: ClientAddressType::Business->value,
-                contactName: $locked->name,
+                type: $type->value,
+                contactName: $type === ClientAddressType::Residential ? (string) ($owner->name ?? $locked->name) : $locked->name,
                 contactMobile: (string) ($locked->business_mobile ?? $owner?->mobile),
                 divisionId: $place['division_id'],
                 districtId: $place['district_id'],
@@ -64,12 +67,12 @@ class SaveBusinessAddressByStaff
             );
 
             $this->audit->handle(new AuditEntry(
-                action: 'account.business_address_updated_by_staff',
+                action: $type === ClientAddressType::Residential ? 'account.home_address_updated_by_staff' : 'account.business_address_updated_by_staff',
                 actorId: $actor->id,
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,
-                before: ['business_address' => $existing?->lines()],
-                after: ['business_address' => $address->lines()],
+                before: [$type->value.'_address' => $existing?->lines()],
+                after: [$type->value.'_address' => $address->lines()],
                 reason: $reason,
                 accountId: $locked->id,
                 module: 'account',
