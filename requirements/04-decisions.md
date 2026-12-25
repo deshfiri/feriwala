@@ -3773,6 +3773,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Export CSV** of each coupon's performance for the period, for staff who may export reports (`report.export`). Whoever may see coupons may see the report.
 - **Not reported:** package profitability (Banij keeps no package cost), sales executives (Banij has none), and installments and dues (not built).
 
+**Coupon forms in one side panel (Project Owner, 2026-12-25):** "Update the entire coupon creation system across Banij to use a consistent sidebar drawer UI instead of navigating to a separate page", then "Remove the Coupons from the Finance in the sidebar … update the admin coupon page with banij consistence UI". Design approved from screenshots the same day.
+
+- **Every coupon form opens in the same panel from the right**, over the page it was opened from: package and wholesale coupons (new, edit, copy, and edit on a coupon's own page) and a website's coupons, on the partner's side and the staff side. The title and the cross stay at the top, the form scrolls on its own, and Cancel and **Create coupon** (or **Save changes**) stay at the bottom. The whole width of a phone.
+- **The fields are grouped** as Details, Discount, Where it works, Who can use it, Budget, Dates and limits; a field shows only where it applies. The summary that sat beside the full-page form is gone.
+- **Closing with changes not saved asks first; while it saves it cannot be closed or sent twice.** Marked fields are announced at the top and the first is brought into view; a pop-up rises above the panel's footer, never over it.
+- **Saved, the panel closes over the list as it was left** (search, filters, page), its rows fresh. A new coupon no longer opens its own page.
+- **Coupons are no longer under Finance in the sidebar**; they are a card in Settings.
+- **Coupon reports choose their period with the dashboards' period button**, beside Export CSV; the list's From and To sit side by side with its other filters.
+
 ## D125 — Banij sets up every partner website; a partner never asks for one (2026-12-24) — **amends §16.2 (P5-8) and D88**
 
 **Instructed by the Project Owner on 2026-12-24,** on the partner's "Request a website" page with its `your-shop.feriwala.shop` hint: "remove that and website will be setup from our admin why its showing from the partner panel", then "remove those from the core not just screen … when a website is not setup it will show the mywebsite page but show setup pending with banij consistent UI".
