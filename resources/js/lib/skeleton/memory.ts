@@ -151,10 +151,18 @@ async function write(key: string, trace: Trace): Promise<void> {
     const store = await database();
 
     try {
-        store
-            ?.transaction(STORE, 'readwrite')
-            .objectStore(STORE)
-            .put(trace, key);
+        const transaction = store?.transaction(STORE, 'readwrite');
+
+        if (!transaction) {
+            return;
+        }
+
+        // A disk that is full answers later, not with an exception: that
+        // answer is taken here too, so it is never an error on the page.
+        const quiet = (event: Event) => event.preventDefault();
+        transaction.onerror = quiet;
+        transaction.onabort = quiet;
+        transaction.objectStore(STORE).put(trace, key).onerror = quiet;
     } catch {
         // Full or refused: it is remembered for this visit only.
     }
