@@ -36,6 +36,10 @@ type Props = {
     description?: string;
     /** Ids the panel does not offer, such as those already in the opposite list. */
     unavailable?: string[];
+    /** One thing only: picking it chooses it and closes the panel. */
+    single?: boolean;
+    /** The button's words, in place of "Choose products" and the like. */
+    chooseLabel?: string;
 };
 
 /**
@@ -46,7 +50,7 @@ type Props = {
  * both.
  */
 export default function WebsiteCouponPicker(props: Props) {
-    const { kind, picked, onChange } = props;
+    const { kind, picked, onChange, chooseLabel } = props;
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
     const [all, setAll] = useState(false);
@@ -62,7 +66,7 @@ export default function WebsiteCouponPicker(props: Props) {
                 data-test="coupon-choose"
             >
                 <Plus aria-hidden="true" />
-                {t(`website.coupons.choose.${kind}`)}
+                {chooseLabel ?? t(`website.coupons.choose.${kind}`)}
             </Button>
 
             {picked.length > 0 && (
@@ -147,6 +151,8 @@ function Panel({
     searchUrl,
     description,
     unavailable = [],
+    single = false,
+    chooseLabel,
     onClose,
 }: Props & { onClose: () => void }) {
     const { t } = useTranslation();
@@ -170,7 +176,7 @@ function Panel({
             <SheetContent side="right" className="w-full sm:max-w-xl">
                 <SheetHeader>
                     <SheetTitle>
-                        {t(`website.coupons.choose.${kind}`)}
+                        {chooseLabel ?? t(`website.coupons.choose.${kind}`)}
                     </SheetTitle>
                     <SheetDescription>
                         {description ?? t('website.coupons.section.scope_help')}
@@ -196,16 +202,18 @@ function Panel({
                             autoFocus
                         />
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="max-sm:h-10"
-                        disabled={unpicked.length === 0}
-                        onClick={() => onChange([...picked, ...unpicked])}
-                    >
-                        {t('content_library.picker.select_all')}
-                    </Button>
+                    {!single && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="max-sm:h-10"
+                            disabled={unpicked.length === 0}
+                            onClick={() => onChange([...picked, ...unpicked])}
+                        >
+                            {t('content_library.picker.select_all')}
+                        </Button>
+                    )}
                 </div>
 
                 <div
@@ -242,7 +250,19 @@ function Panel({
                                     item={item}
                                     photo={kind === 'products'}
                                     picked={isPicked(item)}
-                                    onToggle={() =>
+                                    onToggle={() => {
+                                        if (single) {
+                                            onChange(
+                                                isPicked(item) ? [] : [item],
+                                            );
+
+                                            if (!isPicked(item)) {
+                                                onClose();
+                                            }
+
+                                            return;
+                                        }
+
                                         onChange(
                                             isPicked(item)
                                                 ? picked.filter(
@@ -250,8 +270,8 @@ function Panel({
                                                           chosen.id !== item.id,
                                                   )
                                                 : [...picked, item],
-                                        )
-                                    }
+                                        );
+                                    }}
                                 />
                             ))}
                         </FetchedSection>
@@ -274,11 +294,13 @@ function Panel({
                 </div>
 
                 <SheetFooter>
-                    <p className="text-muted-foreground text-center text-sm">
-                        {t('content_library.picker.count', {
-                            count: picked.length,
-                        })}
-                    </p>
+                    {!single && (
+                        <p className="text-muted-foreground text-center text-sm">
+                            {t('content_library.picker.count', {
+                                count: picked.length,
+                            })}
+                        </p>
+                    )}
                     <Button type="button" onClick={onClose}>
                         {t('content_library.picker.done')}
                     </Button>

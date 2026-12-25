@@ -473,7 +473,6 @@ export default function Coupons({
                 {protection !== null && (
                     <ProfitProtectionPanel
                         protection={protection}
-                        products={choices.products}
                         categories={choices.categories}
                         canEdit={can.edit}
                     />
