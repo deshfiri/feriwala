@@ -115,6 +115,36 @@
         </script>
 
         {{--
+            A bounce past the top of the page shows the root's colour, which is
+            the top bar's while the page is in its top half; past half way it is
+            the page's own, so a bounce at the bottom is not orange
+            (`:root:has(.banij-bar)` in resources/css/app.css).
+        --}}
+        <script>
+            (function() {
+                const root = document.documentElement;
+                let queued = false;
+
+                const mark = () => {
+                    queued = false;
+                    const room = root.scrollHeight - window.innerHeight;
+
+                    root.toggleAttribute('data-past-half', room > 0 && window.scrollY > room / 2);
+                };
+
+                const queue = () => {
+                    if (!queued) {
+                        queued = true;
+                        requestAnimationFrame(mark);
+                    }
+                };
+
+                window.addEventListener('scroll', queue, { passive: true });
+                window.addEventListener('resize', queue, { passive: true });
+            })();
+        </script>
+
+        {{--
             How tall each section that loads late was the last time this browser
             showed it (resources/js/lib/skeleton/section-heights.ts): its skeleton
             takes that height from the first paint, so nothing below it moves

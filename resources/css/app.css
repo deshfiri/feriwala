@@ -1707,6 +1707,20 @@ select.rounded-md:not([data-slot]) {
 }
 
 /*
+ * Pulled down past the top (a trackpad or touch bounce), the browser shows
+ * the root's own colour above the page. Under the brand bar that was the
+ * page's white, a strip between the bar and the screen's edge (the owner,
+ * 2026-12-26: "make it banij that orange colour … doesn't matter how much we
+ * stretch"). So the root takes the bar's colour while the page is in its top
+ * half, and its own ground again past half way (`data-past-half`, set by the
+ * script in app.blade.php), so a bounce at the bottom stays the page's colour.
+ * `:root` outranks the colours app.blade.php paints before this sheet loads.
+ */
+:root:has(.banij-bar):not([data-past-half]) {
+    background-color: var(--brand-base);
+}
+
+/*
  * A skeleton in the bar (the wallet pill loading): a light tint of the bar.
  * Solid, as its rounded ends overlap its middle and a see-through colour
  * would show the seams.
