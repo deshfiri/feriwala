@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Support\Localization\InterfaceLines;
+use App\Support\Localization\LinesOutsidePage;
 use Illuminate\Support\Facades\File;
 
 /*
@@ -54,10 +55,54 @@ it('sends them again in another language', function () {
         ->and($answer->json('onceProps'))->toHaveKey(InterfaceLines::key('bn'));
 });
 
-it('carries them in a page loaded afresh', function () {
-    $this->get(route('login'))
+/*
+ * A page loaded afresh carries the address of its lines, not the lines
+ * (LinesOutsidePage, 2026-12-25): they were 96% of it, 205 KB on the wire
+ * before a slow phone could draw anything.
+ */
+function freshPageData(string $html): array
+{
+    preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', $html, $found);
+
+    return json_decode($found[1] ?? '{}', true);
+}
+
+it('gives a page loaded afresh the address of its lines, which its head starts fetching', function () {
+    $key = InterfaceLines::key('en');
+    $address = "/interface-lines/{$key}";
+
+    $html = $this->get(route('login'))->assertOk()->getContent();
+    $page = freshPageData($html);
+
+    expect($page['props']['translations'])->toBe($address)
+        ->and($page['onceProps'][$key]['prop'])->toBe('translations')
+        ->and($html)->toContain("<link rel=\"preload\" href=\"{$address}\" as=\"fetch\" crossorigin=\"anonymous\"")
+        ->and($html)->not->toContain(json_encode(__('common.actions.save')))
+        ->and(strlen($html))->toBeLessThan(150_000);
+});
+
+it('serves the lines at that address, kept by a browser for a year, with no session', function () {
+    $answer = $this->get('/interface-lines/'.InterfaceLines::key('bn'))->assertOk();
+
+    expect($answer->json('common.actions.save'))->toBe(trans('common.actions.save', [], 'bn'))
+        ->and($answer->headers->get('Cache-Control'))->toContain('max-age=31536000')
+        ->and($answer->headers->get('Cache-Control'))->toContain('immutable')
+        ->and($answer->headers->getCookies())->toBe([]);
+});
+
+it('answers an address of lines that are no longer today’s with nothing', function () {
+    $this->get('/interface-lines/translations-en-0000000000000000')->assertNotFound();
+    $this->get('/interface-lines/translations-xx-'.substr(InterfaceLines::key('en'), -16))->assertNotFound();
+});
+
+it('carries them in the page again when a browser could not fetch them', function () {
+    $html = $this->withUnencryptedCookie(LinesOutsidePage::INLINE_COOKIE, 'inline')
+        ->get(route('login'))
         ->assertOk()
-        ->assertSee(json_encode(__('common.actions.save')), false);
+        ->getContent();
+
+    expect(freshPageData($html)['props']['translations']['common']['actions']['save'])->toBe(__('common.actions.save'))
+        ->and($html)->not->toContain('rel="preload" href="/interface-lines/');
 });
 
 it('is remembered under another name as soon as a line changes', function () {

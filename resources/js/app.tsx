@@ -25,9 +25,10 @@ import {
     stopIfLeft,
 } from '@/lib/direct-upload';
 import { compressFormData } from '@/lib/image-compression';
-import { keepLines, keepLinesOfResponse } from '@/lib/interface-lines';
+import { keepLinesOfResponse, withLinesOf } from '@/lib/interface-lines';
 import '@/lib/skeleton/shipped';
 import { syncDocumentLocale } from '@/lib/sync-document-locale';
+import { startWarmingNextPages } from '@/lib/warm-next-page';
 import { edit as security } from '@/routes/security';
 import { edit as supplierSecurity } from '@/routes/supplier/security';
 
@@ -40,6 +41,11 @@ http.onResponse(keepLinesOfResponse);
 
 const firstPage = getInitialPageFromDOM<Page>('app');
 
+// A page loaded afresh brings the address of its lines, already on their way
+// (LinesOutsidePage.php); it comes alive once they are here. On the server
+// there is no such page, and nothing to wait for.
+const firstPageWithLines = firstPage ? await withLinesOf(firstPage) : undefined;
+
 // Every refused form, even when it is refused in the same words as before.
 router.on('error', (event) => repeatErrorToasts(event.detail.errors));
 
@@ -50,6 +56,9 @@ startConfirmingInPlace([security.url(), supplierSecurity.url()]);
 
 // Back, the browser's or a screen's own, returns to a list as it was left.
 startBackNavigation();
+
+// The next page's code comes with its data, and a touch on a link starts both.
+startWarmingNextPages();
 
 // A form was taken, so the files it sent to R2 are finished with; or R2 no
 // longer had one of them, so the next try sends them again.
@@ -105,7 +114,7 @@ http.onRequest(async (config) => {
 const fullScreenPages = new Set(['welcome']);
 
 void createInertiaApp({
-    page: firstPage ? keepLines(firstPage) : undefined,
+    page: firstPageWithLines,
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name, page) => {
         switch (true) {

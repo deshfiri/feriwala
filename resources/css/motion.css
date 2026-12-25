@@ -62,6 +62,16 @@
     }
 }
 
+/*
+ * Search's field keeps its panel's pace: its white ring comes as the panel
+ * rises (owner, 2026-12-25: "make the search popup animation smooth like the
+ * menus", after a calmer pace of its own had been tried).
+ */
+[data-slot='search-field'] {
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
 /* A menu grows from the corner it hangs from. */
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'] {
@@ -281,6 +291,61 @@ body[data-scroll-locked]::before {
 
 @keyframes shade-in {
     from {
+        opacity: 0;
+    }
+}
+
+/*
+ * The lite look, for a device that says it is short of power or data
+ * (`data-lite`, set in app.blade.php before anything is drawn; 2026-12-25).
+ * Every screen stays as it is; only what costs such a device the most to draw
+ * is simplified, never removed:
+ * - a frosted bar is drawn without its blur: it is near solid already;
+ * - a section opens and shuts with a fade where it stands, instead of growing,
+ *   which has the whole page laid out again for every frame;
+ * - the sidebar folds to its rail at once, for the same reason.
+ */
+html[data-lite] {
+    & [class*='backdrop-blur'] {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }
+
+    /* The same sections as the unfold and fold above, and no others. */
+    &
+        [data-slot='sidebar']
+        [data-slot='collapsible-content'][class*='animate-collapsible-down'][data-state='open'],
+    &
+        [data-slot='collapsible-content']:not(
+            [data-slot='sidebar'] *
+        )[data-state='open'] {
+        animation: lite-fade-in 0.2s var(--default-transition-timing-function);
+    }
+
+    &
+        [data-slot='sidebar']
+        [data-slot='collapsible-content'][class*='animate-collapsible-up'][data-state='closed'],
+    &
+        [data-slot='collapsible-content']:not(
+            [data-slot='sidebar'] *
+        )[data-state='closed'] {
+        animation: lite-fade-out 0.14s var(--ease-leave);
+    }
+
+    & [data-slot='sidebar']:not([data-mobile='true']) > div,
+    & [data-slot='sidebar-group-label'] {
+        transition-duration: 0s;
+    }
+}
+
+@keyframes lite-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes lite-fade-out {
+    to {
         opacity: 0;
     }
 }

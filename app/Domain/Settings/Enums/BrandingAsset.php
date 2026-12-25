@@ -36,6 +36,19 @@ enum BrandingAsset: string
     }
 
     /**
+     * What a screen shows until something is uploaded: the shipped logo at the
+     * size a screen draws it (132px tall, three times the largest it is shown),
+     * 5 KB instead of 54. The full file stays for print and email.
+     */
+    public function screenDefaultUrl(): string
+    {
+        return match ($this) {
+            self::Logo => '/images/logo-screen.webp',
+            self::Favicon => $this->defaultUrl(),
+        };
+    }
+
+    /**
      * MIME types read from the file's own bytes, mapped to the extension stored.
      *
      * @return array<string, string>
