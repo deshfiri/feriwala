@@ -20,7 +20,8 @@ export default function MoneyAmount({
     amount: Money;
     direction?: MoneyDirection;
     showSign?: boolean;
-    size?: 'default' | 'large' | 'small';
+    /** `inherit` takes the size of what holds it: a figure card's figure. */
+    size?: 'default' | 'large' | 'small' | 'inherit';
     className?: string;
 }) {
     const sizeClasses = {
@@ -29,6 +30,7 @@ export default function MoneyAmount({
         // Two sizes down on a phone, so a seven-figure balance in tabular
         // digits fits a card that shares the row with another.
         large: 'text-2xl font-semibold tracking-tight max-sm:text-lg',
+        inherit: '',
     }[size];
 
     const directionClasses = {

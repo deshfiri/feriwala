@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DateField from '@/components/forms/date-field';
-import StatCard from '@/components/stat-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
@@ -294,7 +294,7 @@ export default function AdminSuppliersIndex({
                 />
 
                 {stats && (
-                    <div className="grid grid-cols-2 gap-3 sm:mb-6 sm:grid-cols-4 xl:grid-cols-7 max-sm:[&>button:first-child:nth-last-child(odd)]:col-span-2">
+                    <StatCardGrid className="sm:mb-6 sm:grid-cols-4 xl:grid-cols-7">
                         {cards.map((card) => (
                             <button
                                 key={card.key}
@@ -312,11 +312,10 @@ export default function AdminSuppliersIndex({
                                     )}
                                     icon={card.icon}
                                     tone={card.tone}
-                                    size="compact"
                                 />
                             </button>
                         ))}
-                    </div>
+                    </StatCardGrid>
                 )}
 
                 {(drafts.length > 0 || showingDrafts) && (

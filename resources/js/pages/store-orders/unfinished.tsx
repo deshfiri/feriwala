@@ -432,7 +432,7 @@ export default function UnfinishedOrders({
                         value={
                             <MoneyAmount
                                 amount={figures.ordered_total}
-                                size="large"
+                                size="inherit"
                             />
                         }
                         icon={Wallet}

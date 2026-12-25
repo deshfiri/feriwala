@@ -82,7 +82,7 @@ export default function SupplierWalletIndex({
                                 value={
                                     <MoneyAmount
                                         amount={wallet.total}
-                                        size="large"
+                                        size="inherit"
                                     />
                                 }
                             />
@@ -92,7 +92,7 @@ export default function SupplierWalletIndex({
                                 value={
                                     <MoneyAmount
                                         amount={wallet.available}
-                                        size="large"
+                                        size="inherit"
                                     />
                                 }
                             />
@@ -102,7 +102,7 @@ export default function SupplierWalletIndex({
                                 value={
                                     <MoneyAmount
                                         amount={wallet.available_for_withdrawal}
-                                        size="large"
+                                        size="inherit"
                                         direction="credit"
                                     />
                                 }

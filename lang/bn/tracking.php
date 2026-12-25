@@ -126,6 +126,7 @@ return [
         'title' => 'মার্কেটিং ও ট্র্যাকিং মনিটর',
         'subtitle' => 'সব স্টোরফ্রন্টের Google, Meta ও TikTok ইন্টিগ্রেশন, গত ২৪ ঘণ্টা।',
         'pending_queue' => 'পাঠানোর অপেক্ষায়',
+        'sent_on' => ':platform-এ পাঠানো ইভেন্ট',
         'integrations' => 'ইন্টিগ্রেশন',
         'website' => 'স্টোরফ্রন্ট',
         'platform' => 'প্ল্যাটফর্ম',

@@ -112,22 +112,18 @@ export default function AdminPartnerStock({
 
                 <StatCardGrid className="lg:grid-cols-5">
                     <StatCard
-                        size="compact"
                         label={t('inventory.partner_stock.summary.rows')}
                         value={summary.rows}
                     />
                     <StatCard
-                        size="compact"
                         label={t('inventory.partner_stock.summary.free_units')}
                         value={summary.free_units}
                     />
                     <StatCard
-                        size="compact"
                         label={t('inventory.partner_stock.summary.held_units')}
                         value={summary.held_units}
                     />
                     <StatCard
-                        size="compact"
                         tone={
                             summary.unknown_warehouse_units > 0
                                 ? 'warning'
@@ -139,7 +135,6 @@ export default function AdminPartnerStock({
                         value={summary.unknown_warehouse_units}
                     />
                     <StatCard
-                        size="compact"
                         tone={
                             summary.needing_attention > 0
                                 ? 'warning'

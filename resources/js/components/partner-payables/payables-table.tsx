@@ -180,7 +180,7 @@ export default function PayablesTable({
                     icon={Receipt}
                     tone="info"
                     value={
-                        <MoneyAmount amount={totals.original} size="large" />
+                        <MoneyAmount amount={totals.original} size="inherit" />
                     }
                 />
                 <StatCard
@@ -188,7 +188,7 @@ export default function PayablesTable({
                     icon={CircleCheck}
                     tone="success"
                     value={
-                        <MoneyAmount amount={totals.recovered} size="large" />
+                        <MoneyAmount amount={totals.recovered} size="inherit" />
                     }
                 />
                 <StatCard
@@ -196,14 +196,17 @@ export default function PayablesTable({
                     icon={CircleAlert}
                     tone="danger"
                     value={
-                        <MoneyAmount amount={totals.outstanding} size="large" />
+                        <MoneyAmount
+                            amount={totals.outstanding}
+                            size="inherit"
+                        />
                     }
                 />
                 <StatCard
                     label={t('payables.totals.reversed')}
                     icon={Undo2}
                     value={
-                        <MoneyAmount amount={totals.reversed} size="large" />
+                        <MoneyAmount amount={totals.reversed} size="inherit" />
                     }
                 />
             </StatCardGrid>
