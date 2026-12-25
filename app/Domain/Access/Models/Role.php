@@ -64,15 +64,16 @@ class Role extends SpatieRole
 
     /**
      * Whether holding this role makes a second factor mandatory (§36). A fixed
-     * role answers as before; a customised one is judged on the permissions it
-     * now carries, so adding a sensitive verb adds the requirement with it.
+     * role answers as before; a customised one, and a custom role, is judged on
+     * the permissions it now carries, so adding a sensitive verb adds the
+     * requirement with it.
      */
     public function requiresTwoFactor(): bool
     {
         $platformRole = $this->platformRole();
 
         if ($platformRole === null) {
-            return false;
+            return PlatformRole::permissionsRequireTwoFactor($this->effectivePermissionNames());
         }
 
         if ($platformRole->grantsEverything() || $this->permissions_customized_at === null) {

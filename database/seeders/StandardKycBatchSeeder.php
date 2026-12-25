@@ -54,7 +54,7 @@ class StandardKycBatchSeeder extends Seeder
             // A batch that merely shares the name, or has been changed, is left as it is.
             $this->nameTheIdentityDropdown($publisher);
 
-            $this->command->info('Standard KYC batch already exists — left as it is.');
+            $this->command?->info('Standard KYC batch already exists — left as it is.');
 
             return;
         }
@@ -91,7 +91,7 @@ class StandardKycBatchSeeder extends Seeder
         $vendors->types()->update(['audience' => KycAudience::Supplier->value]);
         $publisher->handle($vendors->refresh(), $actor);
 
-        $this->command->info('Standard KYC batches created and published for Partners and for Vendors (switched off): 2 groups, 5 options, 17 slots each.');
+        $this->command?->info('Standard KYC batches created and published for Partners and for Vendors (switched off): 2 groups, 5 options, 17 slots each.');
     }
 
     /**

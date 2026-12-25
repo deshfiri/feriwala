@@ -74,7 +74,9 @@ final class LinesOutsidePage
             $page['props']['translations'] = $address;
         }
 
-        $script = '<script data-page="'.e($id).'" type="application/json">'.json_encode($page).'</script>';
+        // `<` and `&` written as escapes, so no text in the page (a name, a
+        // subject) can end or reshape this script element before its time.
+        $script = '<script data-page="'.e($id).'" type="application/json">'.json_encode($page, JSON_HEX_TAG | JSON_HEX_AMP).'</script>';
 
         if ($drawn === null) {
             return new HtmlString($script.'<div id="'.e($id).'"></div>');

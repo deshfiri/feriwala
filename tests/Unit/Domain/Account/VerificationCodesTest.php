@@ -1,9 +1,11 @@
 <?php
 
 use App\Domain\Account\VerificationCodes;
+use Carbon\CarbonImmutable;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Hashing\BcryptHasher;
+use Illuminate\Support\Carbon;
 
 function verificationCodes(): VerificationCodes
 {
@@ -127,6 +129,27 @@ describe('brute force protection', function () {
         $codes->verify('mobile', MOBILE, '111111');
 
         expect($codes->attemptsUsed('mobile', MOBILE))->toBe(2);
+    });
+
+    it('never lives longer for a wrong guess', function () {
+        $codes = verificationCodes();
+        $code = $codes->issue('mobile', MOBILE);
+
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(VerificationCodes::TTL_SECONDS - 10));
+        Carbon::setTestNow(CarbonImmutable::now());
+
+        try {
+            $codes->verify('mobile', MOBILE, $code === '000000' ? '111111' : '000000');
+
+            CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(20));
+            Carbon::setTestNow(CarbonImmutable::now());
+
+            // Five minutes from when it was sent, not from the guess.
+            expect($codes->verify('mobile', MOBILE, $code))->toBeFalse();
+        } finally {
+            CarbonImmutable::setTestNow();
+            Carbon::setTestNow();
+        }
     });
 
     it('still accepts the right code within the budget', function () {

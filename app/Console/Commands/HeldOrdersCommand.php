@@ -99,7 +99,8 @@ class HeldOrdersCommand extends Command
      */
     protected function apply(CancelHeldOrder $held, RecordAuditLog $audit, array $references): int
     {
-        $reason = trim((string) $this->option('reason'));
+        $reason = $this->option('reason');
+        $reason = trim(is_string($reason) ? $reason : '');
 
         if ($references === []) {
             $this->components->error('Name each order to cancel with --order. Nothing was changed.');
@@ -115,8 +116,11 @@ class HeldOrdersCommand extends Command
 
         $actor = null;
 
-        if (trim((string) $this->option('as')) !== '') {
-            $actor = User::query()->where('email', trim((string) $this->option('as')))->first();
+        $as = $this->option('as');
+        $as = trim(is_string($as) ? $as : '');
+
+        if ($as !== '') {
+            $actor = User::query()->where('email', $as)->first();
 
             if ($actor === null) {
                 $this->components->error('No staff member has that email. Nothing was changed.');

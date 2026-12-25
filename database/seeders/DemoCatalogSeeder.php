@@ -110,7 +110,7 @@ class DemoCatalogSeeder extends Seeder
 
         $priced = $this->tiers($setTiers, $products->keyBy('sku')->all());
 
-        $this->command->info(sprintf('%d active demo products, each with %d units in %s and a photo; %d with quantity pricing.', $products->count(), self::STOCK, $warehouse->name, $priced));
+        $this->command?->info(sprintf('%d active demo products, each with %d units in %s and a photo; %d with quantity pricing.', $products->count(), self::STOCK, $warehouse->name, $priced));
     }
 
     /**
@@ -154,7 +154,7 @@ class DemoCatalogSeeder extends Seeder
         $admin = User::role(PlatformRole::SuperAdmin->value)->first();
 
         if ($admin === null) {
-            $this->command->warn('No Super Admin to set quantity pricing as. Run DemoSeeder first.');
+            $this->command?->warn('No Super Admin to set quantity pricing as. Run DemoSeeder first.');
 
             return 0;
         }

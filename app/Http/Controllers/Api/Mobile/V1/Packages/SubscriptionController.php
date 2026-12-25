@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile\V1\Packages;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Actions\CancelSubscription;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -64,6 +65,10 @@ class SubscriptionController extends MobileController
     public function cancel(CancelSubscriptionRequest $request, CancelSubscription $cancel): JsonResponse
     {
         $account = $this->businessAccountFor($request);
+        $member = $request->user();
+
+        // The owner's or a manager's call, as on the web: `403` for any other member.
+        abort_unless($member instanceof User && ($member->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false), 403);
 
         $term = $account->packages()
             ->whereIn('status', UserPackageStatus::entitling())

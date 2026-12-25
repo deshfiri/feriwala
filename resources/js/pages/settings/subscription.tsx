@@ -21,7 +21,7 @@ type Props = {
     current: AccountSubscriptionRow | null;
     history: AccountSubscriptionRow[];
     /** Answered server-side; the route checks again before anything happens. */
-    can: { renew: boolean };
+    can: { renew: boolean; cancel: boolean };
     /** Why renewal is unavailable, when it is. */
     renewal_blocker: string | null;
 };
@@ -81,6 +81,7 @@ export default function Subscription({
                     <CurrentTerm
                         subscription={current}
                         canRenew={can.renew}
+                        canCancel={can.cancel}
                         renewalBlocker={renewalBlocker}
                     />
                 )}
@@ -132,10 +133,12 @@ export default function Subscription({
 function CurrentTerm({
     subscription,
     canRenew,
+    canCancel,
     renewalBlocker,
 }: {
     subscription: AccountSubscriptionRow;
     canRenew: boolean;
+    canCancel: boolean;
     renewalBlocker: string | null;
 }) {
     const { t } = useTranslation();
@@ -237,7 +240,7 @@ function CurrentTerm({
                 </div>
             )}
 
-            {subscription.entitles && <CancelTerm />}
+            {subscription.entitles && canCancel && <CancelTerm />}
         </section>
     );
 }

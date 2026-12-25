@@ -43,7 +43,7 @@ class SafeSeeder extends Seeder
         // The KYC a new Supplier is asked for. Made once; staff's changes kept.
         $this->call(SupplierKycBatchSeeder::class);
 
-        $this->command->info('Safe seed complete.');
+        $this->command?->info('Safe seed complete.');
     }
 
     /**
@@ -181,7 +181,7 @@ class SafeSeeder extends Seeder
             throw new RuntimeException('Bangladesh location import failed validation: '.implode('; ', $report->problems));
         }
 
-        $this->command->info(sprintf(
+        $this->command?->info(sprintf(
             'Locations: divisions=%d districts=%d upazilas=%d unions=%d deactivated=%d',
             $report->counts['division'],
             $report->counts['district'],
@@ -199,7 +199,7 @@ class SafeSeeder extends Seeder
     {
         $added = app(ImportAddressAreas::class)->handle();
 
-        $this->command->info(sprintf('Address areas: districts=%d areas=%d', $added['districts'], $added['areas']));
+        $this->command?->info(sprintf('Address areas: districts=%d areas=%d', $added['districts'], $added['areas']));
     }
 
     /**
@@ -215,7 +215,7 @@ class SafeSeeder extends Seeder
             throw new RuntimeException('Bangladesh bank import failed validation: '.implode('; ', $report->problems));
         }
 
-        $this->command->info(sprintf(
+        $this->command?->info(sprintf(
             'Banks: banks=%d branches=%d deactivated_banks=%d deactivated_branches=%d unmatched_districts=%d',
             $report->counts['banks'],
             $report->counts['branches'],

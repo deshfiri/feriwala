@@ -43,6 +43,8 @@ class SupplierResource extends JsonResource
             'status_tone' => $this->status->tone(),
             /** Only an approved, un-suspended supplier may use listings, offers, stock and withdrawals. */
             'is_operational' => $this->isOperational(),
+            /** A password staff set, or asked to change: every call but this one, the password change and sign out answers `403 password_change_required` until it is changed. */
+            'must_change_password' => (bool) $this->must_change_password,
         ];
     }
 }

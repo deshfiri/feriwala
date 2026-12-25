@@ -220,8 +220,11 @@ class WebsiteConnectionsCommand extends Command
 
         $actor = null;
 
-        if (trim((string) $this->option('as')) !== '') {
-            $actor = User::query()->where('email', trim((string) $this->option('as')))->first();
+        $as = $this->option('as');
+        $as = trim(is_string($as) ? $as : '');
+
+        if ($as !== '') {
+            $actor = User::query()->where('email', $as)->first();
 
             if ($actor === null) {
                 $this->components->error('No user with that email. Nothing was changed.');

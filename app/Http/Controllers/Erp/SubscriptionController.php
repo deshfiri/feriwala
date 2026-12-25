@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Actions\CancelSubscription;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -10,6 +11,7 @@ use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\Queries\AccountSubscription;
 use App\Domain\Package\SubscriptionPolicy;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -52,7 +54,10 @@ class SubscriptionController extends Controller
              * button and the route agree. The server decides; the page only
              * renders what it is told (§36.1) and the route checks again.
              */
-            'can' => ['renew' => $term !== null && $policy->isRenewable($term)],
+            'can' => [
+                'renew' => $term !== null && $policy->isRenewable($term),
+                'cancel' => $this->managesAccount($request),
+            ],
 
             // Why not, in the account holder's own words. A missing button that
             // will not say why sends somebody to support to find out.
@@ -69,6 +74,10 @@ class SubscriptionController extends Controller
     public function cancel(Request $request, CancelSubscription $cancel): RedirectResponse
     {
         $account = $this->businessAccountFor($request);
+
+        // Ending what the business paid for is the owner's or a manager's call,
+        // as paying from the wallet is, never any member's.
+        abort_unless($this->managesAccount($request), 403);
 
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
@@ -92,6 +101,16 @@ class SubscriptionController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('package.cancel.done')]);
 
         return back();
+    }
+
+    /**
+     * Whether the signed-in member may make the account's own decisions.
+     */
+    protected function managesAccount(Request $request): bool
+    {
+        $user = $request->user('web');
+
+        return $user instanceof User && ($user->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false);
     }
 
     /**
