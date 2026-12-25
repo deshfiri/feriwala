@@ -47,15 +47,17 @@ class ReconcileStorefrontHistoryCommand extends Command
             return self::INVALID;
         }
 
+        $text = fn (string $name): ?string => is_string($value = $this->option($name)) ? $value : null;
+
         $options = new StorefrontReconciliationOptions(
             apply: (bool) $this->option('apply') || $this->option('resume') !== null,
-            order: $this->option('order'),
-            partner: $this->option('partner') ?? $this->option('account'),
+            order: $text('order'),
+            partner: $text('partner') ?? $text('account'),
             provider: $provider,
-            resume: $this->option('resume'),
+            resume: $text('resume'),
             courierApi: ! $this->option('no-courier-api'),
             limit: is_numeric($this->option('limit')) ? max(1, (int) $this->option('limit')) : null,
-            website: $this->option('website'),
+            website: $text('website'),
             from: $this->date('from'),
             to: $this->date('to'),
         );

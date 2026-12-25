@@ -6,7 +6,7 @@ use App\Domain\Notification\MailFonts;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
- * Li Ador Noirrit for an email (`/email-fonts/li-ador-noirrit/{style}`).
+ * Li Ador Noirrit and Poppins for an email (`/email-fonts/...`).
  *
  * The same file the app loads from `public/fonts`, served here because an
  * email opens on another origin: its mail app loads a web font only with
@@ -24,6 +24,21 @@ class EmailFontController extends Controller
 
         return response()->file($file, [
             'Content-Type' => 'font/ttf',
+            'Access-Control-Allow-Origin' => '*',
+            'Cache-Control' => 'public, max-age=2592000',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /** Poppins for an email's English (`/email-fonts/poppins/{style}`), the same way. */
+    public function poppins(string $style): BinaryFileResponse
+    {
+        $file = MailFonts::poppinsFile($style);
+
+        abort_if($file === null, 404);
+
+        return response()->file($file, [
+            'Content-Type' => 'font/woff2',
             'Access-Control-Allow-Origin' => '*',
             'Cache-Control' => 'public, max-age=2592000',
             'X-Content-Type-Options' => 'nosniff',

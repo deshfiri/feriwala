@@ -55,7 +55,7 @@ class SupplierKycBatchSeeder extends Seeder
         AssignKycBatch $assign,
     ): void {
         if (KycBatch::query()->where('key', self::KEY)->orWhere('name', self::NAME)->exists()) {
-            $this->command->info('Vendor KYC batch already exists — left as it is.');
+            $this->command?->info('Vendor KYC batch already exists — left as it is.');
 
             return;
         }
@@ -63,7 +63,7 @@ class SupplierKycBatchSeeder extends Seeder
         $actor = User::role(PlatformRole::SuperAdmin->value)->orderBy('id')->first();
 
         if ($actor === null) {
-            $this->command->warn('Vendor KYC batch not created yet: there is no Super Admin to create it on behalf of.');
+            $this->command?->warn('Vendor KYC batch not created yet: there is no Super Admin to create it on behalf of.');
 
             return;
         }
@@ -92,7 +92,7 @@ class SupplierKycBatchSeeder extends Seeder
             $batches->setDefault($batch, true, $actor);
         }
 
-        $this->command->info($takesDefault
+        $this->command?->info($takesDefault
             ? 'Vendor KYC batch created, published and made the Vendor default.'
             : 'Vendor KYC batch created and published; another batch stays the Vendor default.');
     }

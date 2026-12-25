@@ -264,6 +264,26 @@ test('staff cannot open a document through another supplier', function () {
         ->assertNotFound();
 });
 
+test('a vendor\'s identity documents are for KYC staff, not anyone who may open the vendor', function () {
+    $supplier = supplierKycTestSubmitted();
+    $document = $supplier->kycSubmissions()->first()->documents()->first();
+
+    // An Admin may open the vendor, and still not a partner's identity documents nor a vendor's.
+    $admin = testPlatformStaff(PlatformRole::Admin);
+
+    $this->actingAs($admin)->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document]))->assertForbidden();
+    $this->actingAs($admin)->get(route('admin.suppliers.kyc.review', $supplier))->assertForbidden();
+    $this->actingAs($admin)->get(route('admin.suppliers.show', $supplier))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->where('kyc.review_url', null));
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager))
+        ->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document]))
+        ->assertOk()
+        ->assertHeader('X-Content-Type-Options', 'nosniff')
+        ->assertHeader('Cache-Control', 'must-revalidate, no-cache, no-store, private');
+});
+
 test('viewing a document is audited without ever writing its storage path', function () {
     $supplier = supplierKycTestSubmitted();
     $document = $supplier->kycSubmissions()->first()->documents()->first();
@@ -277,6 +297,20 @@ test('viewing a document is audited without ever writing its storage path', func
 
     expect(json_encode($viewed->getAttributes()))->not->toContain('supplier-kyc/')
         ->and($viewed->actor_id)->toBe($staff->id);
+});
+
+test('downloading a document saves it as a file and is recorded as a download (D130)', function () {
+    $supplier = supplierKycTestSubmitted();
+    $document = $supplier->kycSubmissions()->first()->documents()->first();
+    $staff = testPlatformStaff(PlatformRole::SupplierManager);
+
+    $response = $this->actingAs($staff)
+        ->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document, 'download' => 1]))
+        ->assertOk();
+
+    expect($response->headers->get('Content-Disposition'))->toStartWith('attachment;')
+        ->and(AuditLog::query()->where('action', 'supplier_kyc.document_downloaded')->where('actor_id', $staff->id)->exists())->toBeTrue()
+        ->and(AuditLog::query()->where('action', 'supplier_kyc.document_viewed')->exists())->toBeFalse();
 });
 
 test('no audit row written by the KYC lifecycle contains a storage path or a secret', function () {

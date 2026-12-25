@@ -12,6 +12,7 @@ use App\Notifications\Account\NewDeviceSignIn;
 use App\Notifications\Account\PasswordChanged;
 use App\Support\Security\LoginThrottle;
 use App\Support\Security\SignInPortal;
+use Carbon\CarbonInterval;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Support\Facades\Auth;
@@ -219,6 +220,10 @@ describe('signing in with a password', function () {
     it('takes as long to refuse an unknown address as a wrong password', function (string $page, string $who) {
         config(['auth.timebox_duration' => 5_000_000]);
         Sleep::fake();
+        $waits = [];
+        Sleep::whenFakingSleep(function (CarbonInterval $duration) use (&$waits) {
+            $waits[] = $duration->totalMicroseconds;
+        });
 
         $email = match ($who) {
             'partner' => $this->partner->email,
@@ -229,8 +234,13 @@ describe('signing in with a password', function () {
 
         signInPortalAttempt($page, $email, 'wrong-password')->assertSessionHasErrors('email');
 
-        // Whatever the work took, the rest of the five seconds is waited out.
-        Sleep::assertSleptTimes(1);
+        // Whatever the work took, the rest of the five seconds is waited out. The
+        // session guard boxes its own attempt as well (Laravel 13.4x); on a real
+        // clock the outer box then finds the time already spent, and nobody waits
+        // twice. A fake clock never moves, so each box asks for its own wait.
+        expect($waits)->not->toBeEmpty()
+            ->and(max($waits))->toBeLessThanOrEqual(5_000_000)
+            ->and(count($waits))->toBeLessThanOrEqual(2);
     })->with(['login', 'admin.login', 'supplier.login'])->with(['partner', 'staff', 'vendor', 'nobody']);
 
     it('does not keep somebody who got in waiting', function () {

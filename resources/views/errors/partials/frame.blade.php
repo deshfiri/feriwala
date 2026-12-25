@@ -43,7 +43,7 @@
         [$brandHex, $buttonHex, $buttonOn, $buttonLiftedOn] = ['#ca6330', '#ca6330', '#ffffff', '#ffffff'];
     }
 
-    $banglaFaces = collect([400 => 'Regular', 600 => 'SemiBold', 700 => 'Bold'])
+    $banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])
         ->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf")));
 @endphp
 {!! $viteFonts !!}
@@ -152,7 +152,7 @@
     }
 
     :lang(bn) {
-        font-family: 'Li Ador Noirrit', 'Poppins', 'Noto Sans Bengali', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+        font-family: 'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
     }
 
     .logo {

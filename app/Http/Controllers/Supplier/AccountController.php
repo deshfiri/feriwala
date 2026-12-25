@@ -159,6 +159,9 @@ class AccountController extends Controller
             'password_changed_at' => now(),
         ])->save();
 
+        // The app's sign-ins were made with the old password: they end with it.
+        $supplier->tokens()->delete();
+
         RequireSupplierPassword::confirm($request, $supplier);
 
         // After the change a first sign-in asked for, carry on to the panel.

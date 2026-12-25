@@ -58,8 +58,41 @@ function write(piece: Piece, heads: string[], out: string[]): void {
     }
 }
 
-/** A trace written out as the markup of a skeleton. */
+/** Whether every element a piece names is one the trace has. */
+function whole(piece: Piece, heads: string[]): boolean {
+    if (typeof piece === 'string') {
+        return true;
+    }
+
+    if (!Array.isArray(piece)) {
+        return false;
+    }
+
+    const [index, ...inside] = piece;
+
+    return (
+        typeof heads[index as number] === 'string' &&
+        inside.every((child) => whole(child, heads))
+    );
+}
+
+/**
+ * A trace written out as the markup of a skeleton.
+ *
+ * A trace that names an element it does not have (a damaged file, a trace
+ * from another build) draws nothing rather than taking the page down with
+ * it: a page without its skeleton still opens; a page whose skeleton throws
+ * is left white until it is loaded again.
+ */
 export function markupOf({ heads, pieces }: Trace): string {
+    if (!Array.isArray(heads) || !Array.isArray(pieces)) {
+        return '';
+    }
+
+    if (!pieces.every((piece) => whole(piece, heads))) {
+        return '';
+    }
+
     const out: string[] = [];
 
     pieces.forEach((piece) => write(piece, heads, out));

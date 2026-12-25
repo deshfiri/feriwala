@@ -115,6 +115,36 @@
         </script>
 
         {{--
+            A bounce past the top of the page shows the root's colour, which is
+            the top bar's while the page is in its top half; past half way it is
+            the page's own, so a bounce at the bottom is not orange
+            (`:root:has(.banij-bar)` in resources/css/app.css).
+        --}}
+        <script>
+            (function() {
+                const root = document.documentElement;
+                let queued = false;
+
+                const mark = () => {
+                    queued = false;
+                    const room = root.scrollHeight - window.innerHeight;
+
+                    root.toggleAttribute('data-past-half', room > 0 && window.scrollY > room / 2);
+                };
+
+                const queue = () => {
+                    if (!queued) {
+                        queued = true;
+                        requestAnimationFrame(mark);
+                    }
+                };
+
+                window.addEventListener('scroll', queue, { passive: true });
+                window.addEventListener('resize', queue, { passive: true });
+            })();
+        </script>
+
+        {{--
             How tall each section that loads late was the last time this browser
             showed it (resources/js/lib/skeleton/section-heights.ts): its skeleton
             takes that height from the first paint, so nothing below it moves
@@ -175,13 +205,18 @@
             URLs come from `asset()`: a font url() inside the stylesheet resolves
             against the Vite dev server, which does not serve `public/`. The
             files live in `public/fonts`, and a face is only declared when its
-            file exists — a deployment missing one falls back to Noto Sans
-            Bengali with no failed requests. `unicode-range` keeps it to Bengali (plus the
-            danda and the zero-width joiners conjuncts need), so English and
-            digits on a Bangla page stay Poppins. A Medium request lands on Regular.
+            file exists. `unicode-range` keeps it to Bengali (plus the danda, the
+            joiners conjuncts need and the Taka sign's block), so every Latin
+            letter and digit is Poppins whatever the language (D132). Each face
+            covers a range of weights, so no browser ever fakes a bold or a
+            medium of its own, and the regular one is fetched with the page,
+            before the text is drawn, as the ৳ of every amount needs it.
         --}}
-        @php($banglaFaces = collect([400 => 'Regular', 600 => 'SemiBold', 700 => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
+        @php($banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
         @if ($banglaFaces->isNotEmpty())
+            @if ($banglaFaces->contains('Regular'))
+                <link rel="preload" href="{{ asset('fonts/'.rawurlencode('Li Ador Noirrit Regular.ttf')) }}" as="font" type="font/ttf" crossorigin>
+            @endif
             <style>
                 @foreach ($banglaFaces as $weight => $style)
                     @font-face {

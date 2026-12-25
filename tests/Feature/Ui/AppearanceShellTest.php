@@ -51,6 +51,24 @@ describe('the pre-hydration canvas', function () {
     });
 });
 
+describe('the bounce past the top', function () {
+    it('shows the top bar\'s colour, not the page\'s white, above the bar', function () {
+        /*
+         * The owner, 2026-12-26: pulled down past the top, the strip above the
+         * orange bar was white. The root takes the bar's colour in the page's
+         * top half, outranking the colours painted before the stylesheet, and
+         * the script marks the bottom half so a bounce there stays the page's.
+         */
+        $css = File::get(resource_path('css/app.css'));
+
+        expect($css)->toMatch('/:root:has\(\.banij-bar\):not\(\[data-past-half\]\)\s*\{\s*background-color:\s*var\(--brand-base\);/');
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee("toggleAttribute('data-past-half'", escape: false);
+    });
+});
+
 describe('the appearance modes', function () {
     it('offers exactly light, dark and system', function () {
         /*

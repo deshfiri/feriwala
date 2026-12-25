@@ -25,7 +25,7 @@ class SetCheckoutVerificationCommand extends Command
         $state = $this->argument('state');
 
         if (! in_array($state, ['on', 'off'], true)) {
-            $this->components->error("Unknown state '{$state}'. Use on or off.");
+            $this->components->error('Unknown state \''.(is_string($state) ? $state : '')."'. Use on or off.");
 
             return self::FAILURE;
         }

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\Account\PasswordChanged;
 use App\Support\Security\PasskeyList;
 use App\Support\Security\PasswordPolicy;
+use App\Support\Security\RememberedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -76,13 +77,15 @@ class SecurityController extends Controller
          * Everywhere else, signed out (§6, P1-19). Changing a password is what
          * somebody does when they think another device is not theirs, and on
          * its own it does nothing at all to a session already open. This one
-         * survives, because the person is sitting at it.
+         * survives, because the person is sitting at it. The app is signed
+         * out too: its sign-ins are other devices as well.
          */
         $this->endSessions->exceptCurrent(
             $user,
             $request->session()->getId(),
             AuthenticatedSession::ENDED_PASSWORD_CHANGED,
         );
+        $user->tokens()->delete();
 
         // Told as well as done: somebody who reads this and did not change
         // their password has just learned that whoever did has their session.
@@ -130,10 +133,17 @@ class SecurityController extends Controller
      */
     public function destroyOtherSessions(Request $request): RedirectResponse
     {
+        $user = $this->actor($request);
+
         $ended = $this->endSessions->exceptCurrent(
-            $this->actor($request),
+            $user,
             $request->session()->getId(),
         );
+
+        // Every other device means the app and a remembered browser too, or
+        // they are back in on their next request.
+        $user->tokens()->delete();
+        RememberedDevices::forgetAllBut($request, $user);
 
         Inertia::flash('toast', [
             'type' => 'success',

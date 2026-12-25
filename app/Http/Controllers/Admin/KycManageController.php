@@ -246,7 +246,7 @@ class KycManageController extends Controller
                 'is_editable' => $round->status->isEditable(),
                 'deadline_at' => $round->deadline_at?->toIso8601String(),
                 // Once the vendor has sent anything, it is reviewed on its own page.
-                'review_url' => $round->status === SupplierKycStatus::Draft ? null : route('admin.suppliers.kyc.review', $supplier->public_id),
+                'review_url' => $round->status === SupplierKycStatus::Draft || ! Gate::allows('view', $round) ? null : route('admin.suppliers.kyc.review', $supplier->public_id),
             ],
             'feedback' => $round->decision_note,
             // Approved and active, and allowed to: asking them to verify again,

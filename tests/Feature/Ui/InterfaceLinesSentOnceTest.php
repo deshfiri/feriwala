@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\User;
 use App\Support\Localization\InterfaceLines;
 use App\Support\Localization\LinesOutsidePage;
 use Illuminate\Support\Facades\File;
@@ -66,6 +67,17 @@ function freshPageData(string $html): array
 
     return json_decode($found[1] ?? '{}', true);
 }
+
+it('keeps text in the page from ending its script early', function () {
+    $user = User::factory()->create(['name' => 'Rahim <!--<script> </script>']);
+
+    $html = $this->actingAs($user)->get(route('profile.edit'))->assertOk()->getContent();
+
+    preg_match('/<script data-page="app" type="application\/json">(.*?)<\/script>/s', $html, $found);
+
+    expect($found[1] ?? '')->not->toContain('<!--')
+        ->and(freshPageData($html)['props']['auth']['user']['name'] ?? null)->toBe('Rahim <!--<script> </script>');
+});
 
 it('gives a page loaded afresh the address of its lines, which its head starts fetching', function () {
     $key = InterfaceLines::key('en');

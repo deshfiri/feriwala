@@ -29,9 +29,13 @@
 
 @theme {
     /*
-     * Poppins has no Taka sign (৳, U+09F3). Li Ador Noirrit, loaded only for
-     * the Bengali block (its unicode-range), draws it, so every amount shows
-     * its ৳ on any computer; Latin text stays Poppins.
+     * Banij's one typeface list, for every page in every language (D132):
+     * English in Poppins, Bangla in Li Ador Noirrit, mixed in one sentence
+     * too. Each character takes the first face that has it: Poppins has no
+     * Bengali, and Li Ador Noirrit is declared for the Bengali block only (its
+     * unicode-range, app.blade.php), so the choice never depends on the
+     * browser's, the device's or the page's language. The faces after them
+     * are reached only when a file could not be loaded.
      */
     --font-sans:
         'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif,
@@ -47,12 +51,13 @@
      * resources/views/app.blade.php from the files that are there; where one is
      * missing the list simply moves on to Noto Sans Bengali.
      */
-    --font-bangla:
-        'Li Ador Noirrit', 'Poppins', 'Noto Sans Bengali', 'Hind Siliguri',
-        ui-sans-serif, system-ui, sans-serif;
+    --font-bangla: var(--font-sans);
 
-    --font-mono:
-        ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+    /*
+     * References, codes and numbers in columns: the same two faces, with
+     * figures of one width (below), rather than a monospace face (D132).
+     */
+    --font-mono: var(--font-sans);
 
     /*
      * The smallest step on the type scale: table headings, group labels,
@@ -497,19 +502,26 @@ html:not(.dark) {
 }
 
 /*
- * Bangla renders in a face that has the glyphs (D6) -- deliberately
- * unlayered. `<body class="font-sans">` (app.blade.php) is a Tailwind
- * utility, and Tailwind's cascade layers put `utilities` after `base`
- * regardless of selector specificity, so a `:lang(bn)` rule written inside
- * `@layer base` above can never win against it: `body` would keep resolving
- * to Poppins (no Bengali glyphs) for every Bangla page, even with
- * the correct `lang` attribute and a fully loaded Noto Sans Bengali font
- * file. An unlayered rule sits in an implicit final layer that outranks
- * every `@layer` block, layered or not, so this wins regardless of where
- * Tailwind's own utilities land.
+ * The typeface never depends on a language (D132): the page, the browser and
+ * the device may say Bangla or English, and every character is still Poppins
+ * or Li Ador Noirrit by what it is. Form controls, which browsers give their
+ * own face, take the page's; so do references and codes, with figures of one
+ * width. Unlayered, so no utility or component can put another face first.
  */
-:lang(bn) {
-    font-family: var(--font-bangla);
+html,
+body,
+button,
+input,
+select,
+textarea,
+optgroup,
+option {
+    font-family: var(--font-sans);
+}
+
+.font-mono {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
 }
 
 /* A scroll area that should not shout, such as the navigation rail. */
@@ -1704,6 +1716,20 @@ select.rounded-md:not([data-slot]) {
     --color-ring: #fff;
     --color-sidebar: var(--brand-base);
     --color-danger: #fff;
+}
+
+/*
+ * Pulled down past the top (a trackpad or touch bounce), the browser shows
+ * the root's own colour above the page. Under the brand bar that was the
+ * page's white, a strip between the bar and the screen's edge (the owner,
+ * 2026-12-26: "make it banij that orange colour … doesn't matter how much we
+ * stretch"). So the root takes the bar's colour while the page is in its top
+ * half, and its own ground again past half way (`data-past-half`, set by the
+ * script in app.blade.php), so a bounce at the bottom stays the page's colour.
+ * `:root` outranks the colours app.blade.php paints before this sheet loads.
+ */
+:root:has(.banij-bar):not([data-past-half]) {
+    background-color: var(--brand-base);
 }
 
 /*

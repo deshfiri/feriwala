@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\Actions\SaveBusinessAddressByStaff;
 use App\Domain\Account\Actions\SaveBusinessSetup;
 use App\Domain\Account\Actions\SavePersonalDetails;
 use App\Domain\Account\Actions\UpdatePartnerDetailsByStaff;
@@ -60,6 +61,7 @@ class AccountProfileController extends Controller
         UpdatePartnerDetailsByStaff $updateOwner,
         VerifyContactManually $verify,
         CorrectKycIssuingCountry $issuingCountry,
+        SaveBusinessAddressByStaff $saveAddress,
     ): RedirectResponse {
         Gate::authorize('manageIdentity', $account);
 
@@ -110,7 +112,11 @@ class AccountProfileController extends Controller
                 'business_mobile' => ['exclude_if:use_personal_mobile,true', 'required', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
                 'use_personal_email' => ['required', 'boolean'],
                 'business_email' => ['exclude_if:use_personal_email,true', 'required', 'email:rfc', 'max:191'],
-                'has_address' => ['required', 'boolean'],
+            ] : []),
+            // The business address, in the Banij format, whatever the
+            // account's status (D130); left empty, it stays as it is.
+            ...($has('business') ? [
+                'has_address' => ['sometimes', 'boolean'],
                 ...AddressPlaceInput::rules(['exclude_unless:has_address,true']),
                 'detailed_address' => ['exclude_unless:has_address,true', 'required', 'string', 'max:500'],
                 'postcode' => ['exclude_unless:has_address,true', 'nullable', 'string', 'regex:/^\d{4}$/'],
@@ -133,7 +139,7 @@ class AccountProfileController extends Controller
         $staff = new StaffEdit($actor, $validated['reason']);
         $was = ['email' => $owner->email, 'mobile' => $owner->mobile];
 
-        DB::transaction(function () use ($request, $account, $onboarding, $has, $validated, $staff, $was, $savePersonal, $saveBusiness, $updateOwner, $verify, $issuingCountry): void {
+        DB::transaction(function () use ($request, $account, $onboarding, $has, $validated, $staff, $was, $savePersonal, $saveBusiness, $updateOwner, $verify, $issuingCountry, $saveAddress): void {
             // While being set up, the application's own saves first, so the
             // fields Banij fixes are no longer asked of the partner (D117).
             if ($onboarding && $has('personal')) {
@@ -153,7 +159,7 @@ class AccountProfileController extends Controller
                     domainExtension: $has('domain') ? $validated['domain_extension'] : (string) $account->preferred_domain_extension,
                     businessMobile: $has('business') ? ($validated['use_personal_mobile'] ? null : $validated['business_mobile']) : $account->business_mobile,
                     businessEmail: $has('business') ? ($validated['use_personal_email'] ? null : $validated['business_email']) : $account->business_email,
-                    address: $has('business') && $validated['has_address'] ? [
+                    address: $has('business') && ($validated['has_address'] ?? false) ? [
                         ...app(AddressPlaceInput::class)->resolve($validated),
                         'detailed_address' => $validated['detailed_address'],
                         'postcode' => $validated['postcode'] ?? null,
@@ -183,6 +189,16 @@ class AccountProfileController extends Controller
                     'nationality' => $owner->nationality,
                     'reason' => $staff->reason,
                 ]));
+            }
+
+            // An active account's business address (D130); while being set
+            // up, the application's own save above keeps it.
+            if (! $onboarding && $has('business') && ($validated['has_address'] ?? false)) {
+                $saveAddress->handle($staff->by, $account->refresh(), [
+                    ...app(AddressPlaceInput::class)->resolve($validated),
+                    'detailed_address' => $validated['detailed_address'],
+                    'postcode' => $validated['postcode'] ?? null,
+                ], $staff->reason);
             }
 
             // A sign-in contact Banij changed while setting up counts as

@@ -67,8 +67,10 @@ Route::post('onboarding/review', [OnboardingApplicationController::class, 'submi
 Route::get('verification/mobile', [MobileVerificationController::class, 'show'])
     ->name('verification.mobile');
 Route::post('verification/mobile/code', [MobileVerificationController::class, 'send'])
+    ->middleware('throttle:3,1,sms-code')
     ->name('verification.mobile.send');
 Route::post('verification/mobile', [MobileVerificationController::class, 'verify'])
+    ->middleware('throttle:10,1,sms-verify')
     ->name('verification.mobile.verify');
 
 // KYC (§7). Documents save one at a time so a rejected upload never

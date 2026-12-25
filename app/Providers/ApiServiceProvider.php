@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Http\Controllers\Api\Mobile\V1\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\ApiDocumentController;
 use App\Http\Middleware\RestrictApiDocumentation;
 use App\Models\User;
@@ -13,6 +14,7 @@ use Dedoc\Scramble\Support\Generator\SecurityScheme;
 use Dedoc\Scramble\Support\RouteInfo;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
@@ -81,10 +83,18 @@ class ApiServiceProvider extends ServiceProvider
                 ->by('mobile|'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
 
-        // Guessing a second-factor code: keyed on the challenge being answered,
-        // so rotating addresses does not buy more attempts.
+        // Guessing a second-factor code: keyed on the person the challenge is
+        // for, as the web's is, so neither rotating addresses nor signing in
+        // again for a fresh challenge buys more attempts.
         RateLimiter::for('mobile-two-factor', function (Request $request) {
-            return Limit::perMinute(5)->by('mobile-2fa|'.hash('sha256', (string) $request->input('challenge_token', $request->ip())));
+            $token = (string) $request->input('challenge_token', '');
+            $challenge = $token === '' ? null : Cache::get(TwoFactorChallengeController::cacheKey($token));
+
+            $who = is_array($challenge) && isset($challenge['user'])
+                ? 'user:'.$challenge['user']
+                : 'challenge:'.hash('sha256', $token !== '' ? $token : (string) $request->ip());
+
+            return Limit::perMinute(5)->by('mobile-2fa|'.$who);
         });
     }
 

@@ -28,6 +28,9 @@ class TwoFactorChallengeController extends MobileController
     /**
      * Where a pending challenge is held until it is answered or expires.
      */
+    /** Wrong codes one sign-in may take before it must start again. */
+    public const MAX_WRONG_CODES = 5;
+
     public static function cacheKey(string $challengeToken): string
     {
         return 'mobile:two-factor-challenge:'.hash('sha256', $challengeToken);
@@ -59,12 +62,22 @@ class TwoFactorChallengeController extends MobileController
         }
 
         if (! $this->answers($user, $request)) {
+            // Five wrong codes and this sign-in is over: the password is asked again.
+            $failures = $key.':failures';
+            Cache::add($failures, 0, now()->addMinutes(LoginController::CHALLENGE_TTL_MINUTES));
+
+            if (Cache::increment($failures) >= self::MAX_WRONG_CODES) {
+                Cache::forget($key);
+                Cache::forget($failures);
+            }
+
             throw ValidationException::withMessages([
                 $request->filled('recovery_code') ? 'recovery_code' : 'code' => __('The provided two factor authentication code was invalid.'),
             ]);
         }
 
         Cache::forget($key);
+        Cache::forget($key.':failures');
 
         return $this->signedIn($this->issueToken, $user, $challenge['device_name']);
     }

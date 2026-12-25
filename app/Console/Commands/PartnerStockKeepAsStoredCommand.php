@@ -24,7 +24,7 @@ class PartnerStockKeepAsStoredCommand extends Command
 
     public function handle(KeepLegacyPurchaseStored $keep, ReversePartnerPurchase $purchases): int
     {
-        $order = Order::query()->with('businessAccount:id,name')->where('reference', (string) $this->argument('order'))->first();
+        $order = Order::query()->with('businessAccount:id,name')->where('reference', is_string($reference = $this->argument('order')) ? $reference : '')->first();
 
         if (! $order instanceof Order) {
             $this->components->error('No order has that reference.');

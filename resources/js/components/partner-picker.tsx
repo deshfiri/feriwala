@@ -36,7 +36,9 @@ export default function PartnerPicker({
         .filter((partner): partner is PartnerOption => partner !== undefined);
 
     return (
-        <div className="grid gap-2">
+        // One column that never grows past the field: a long name is cut short
+        // in its tag instead of pushing the field into the one beside it.
+        <div className="grid min-w-0 grid-cols-1 gap-2">
             <SearchSelect
                 id={id}
                 value=""
@@ -53,13 +55,15 @@ export default function PartnerPicker({
                 onSelect={(option) => onChange([...value, option.id])}
             />
             {chosen.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5">
+                <ul className="flex min-w-0 flex-wrap gap-1.5">
                     {chosen.map((partner) => (
                         <li
                             key={partner.value}
-                            className="bg-muted flex max-w-full items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 text-xs"
+                            className="bg-muted flex max-w-full min-w-0 items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 text-xs"
                         >
-                            <span className="truncate">{partner.label}</span>
+                            <span className="truncate" title={partner.label}>
+                                {partner.label}
+                            </span>
                             <Button
                                 type="button"
                                 size="icon"
