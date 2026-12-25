@@ -163,7 +163,7 @@ return [
             'delivery' => 'Delivery before coupons',
             'profit_lines' => 'Lines with a cost',
         ],
-        'profit_note' => 'Profit is worked out at each line\'s supplier rate, or the product\'s cost today.',
+        'profit_note' => 'Profit is worked out at each line\'s vendor rate, or the product\'s cost today.',
         'sections' => [
             'coupons' => 'By coupon',
             'partners' => 'By partner',
