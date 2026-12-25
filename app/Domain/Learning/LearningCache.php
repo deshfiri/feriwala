@@ -34,7 +34,8 @@ class LearningCache
         Cache::forever(self::VERSION_KEY, $this->version() + 1);
     }
 
-    protected function version(): int
+    /** Moves on with every change to a video or category. */
+    public function version(): int
     {
         return (int) Cache::get(self::VERSION_KEY, 1);
     }

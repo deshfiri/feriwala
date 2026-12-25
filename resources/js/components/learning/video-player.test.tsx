@@ -21,7 +21,7 @@ const youtubeVideo: LearningVideoDetail = {
     featured: false,
     progress: { percent: 20, position_seconds: 30, completed: false },
     url: '/learning/v1',
-    description: null,
+    notes: null,
     posters: [],
     player: {
         source: 'youtube',
@@ -31,9 +31,6 @@ const youtubeVideo: LearningVideoDetail = {
         hls: false,
         private: false,
     },
-    previous: null,
-    next: null,
-    related: [],
 };
 
 const vimeoVideo: LearningVideoDetail = {
