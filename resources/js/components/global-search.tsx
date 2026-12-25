@@ -35,6 +35,13 @@ type Hit = {
     item: NavItem;
     /** The menu it sits in: its parent entry, else its section. */
     module: { title: string; icon?: LucideIcon | null };
+    /**
+     * A page inside a menu (All Orders under Orders), named in the regular
+     * weight, or a menu's own entry (Content Library), in the medium weight.
+     * The rows took the sidebar's former look as the sidebar took theirs
+     * (owner, 2026-12-26).
+     */
+    subPage: boolean;
     description?: string;
 };
 
@@ -158,10 +165,12 @@ export default function GlobalSearch({ groups }: { groups: NavGroup[] }) {
                     {
                         item: entry,
                         module: entry.menu ?? { title: group.label },
+                        subPage: Boolean(entry.menu),
                     },
                     ...(entry.items ?? []).map((child) => ({
                         item: child,
                         module: { title: entry.title, icon: entry.icon },
+                        subPage: true,
                     })),
                 ];
 
@@ -680,7 +689,7 @@ function SearchRow({
             className={cn(
                 // A thin row, name and line close together, a breath between
                 // rows (owner, 2026-12-25).
-                'text-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden',
+                'text-sidebar-foreground flex h-12 w-full scroll-my-1.5 items-center gap-3 rounded-lg px-3 text-left outline-hidden',
                 highlighted && 'bg-nav-active text-nav-active-foreground',
             )}
         >
@@ -694,7 +703,19 @@ function SearchRow({
                 )}
             />
             <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm leading-5 font-medium">
+                {/* The sidebar's former look: its colour, the weight of a
+                    page inside a menu or of a menu's own entry, and bold
+                    while highlighted. */}
+                <span
+                    className={cn(
+                        'block truncate text-sm leading-5',
+                        highlighted
+                            ? 'font-semibold'
+                            : hit.subPage
+                              ? 'font-normal'
+                              : 'font-medium',
+                    )}
+                >
                     {titleCase(hit.item.title)}
                 </span>
                 {hit.description && (
