@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\IdentityAccessController;
 use App\Http\Controllers\Admin\PackageAssignmentController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PackageRemovalController;
+use App\Http\Controllers\Admin\WholesaleProfitRuleController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -54,6 +55,10 @@ Route::post('packages/{package}/archive', [PackageController::class, 'archive'])
  */
 Route::get('package-coupons', [CouponController::class, 'legacy'])->name('package-coupons.index');
 Route::get('coupons', [CouponController::class, 'index'])->name('coupons.index');
+// Wholesale profit protection (D124): before the {coupon} routes so the words are not read as one.
+Route::put('coupons/profit-rules/general', [WholesaleProfitRuleController::class, 'general'])->name('coupons.profit-rules.general');
+Route::post('coupons/profit-rules', [WholesaleProfitRuleController::class, 'store'])->name('coupons.profit-rules.store');
+Route::delete('coupons/profit-rules/{rule:public_id}', [WholesaleProfitRuleController::class, 'destroy'])->name('coupons.profit-rules.destroy');
 Route::post('coupons', [CouponController::class, 'store'])->name('coupons.store');
 Route::get('coupons/{coupon:public_id}', [CouponController::class, 'show'])->name('coupons.show');
 Route::put('coupons/{coupon:public_id}', [CouponController::class, 'update'])->name('coupons.update');

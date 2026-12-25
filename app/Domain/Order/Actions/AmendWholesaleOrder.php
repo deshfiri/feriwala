@@ -45,6 +45,7 @@ use App\Domain\Supplier\Data\SupplierAllocation;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
 use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Wholesale\WholesaleCouponRevaluation;
 use App\Models\User;
 use App\Notifications\Orders\WholesaleOrderChanged;
 use App\Support\Concurrency\DistributedLock;
@@ -112,6 +113,7 @@ class AmendWholesaleOrder
         protected ReversePartnerPurchase $partnerPurchases,
         protected SensitiveActionGuard $guard,
         protected RecordAuditLog $audit,
+        protected WholesaleCouponRevaluation $couponRevaluation,
     ) {}
 
     /**
@@ -395,6 +397,11 @@ class AmendWholesaleOrder
         ])->save();
 
         if (! $preview) {
+            // The order's one coupon use, now worth what the change made it (D124).
+            if ($quote?->couponDiscount !== null) {
+                $this->couponRevaluation->record($locked, $quote->couponDiscount, $actor);
+            }
+
             $this->auditAndTell($actor, $locked, $revision, $changed, $noteChanged, $lineChanges);
         }
 

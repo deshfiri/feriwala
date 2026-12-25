@@ -7,21 +7,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Banij's own coupons (D44, D118)
+    | Banij's own coupons (D44, D118, D124)
     |--------------------------------------------------------------------------
     |
-    | `package_coupons`: codes staff issue under Settings → Package coupons and
-    | a partner types on the package checkout (D118). On.
+    | `package_coupons`: codes staff issue under Coupons and a partner uses on
+    | a package payment (D118, D124). On.
     |
-    | `platform_coupons`: Banij's codes on wholesale orders. Still off (D44):
-    | every wholesale code is refused. A partner's coupons for their own website
-    | are separate (`website_coupons`).
+    | `platform_coupons`: Banij's codes on wholesale orders, back on with
+    | profit protection (D124, amending D44). No wholesale code works until
+    | the general profit rule is set. A partner's coupons for their own
+    | website are separate (`website_coupons`).
     |
     */
 
     'package_coupons' => (bool) env('PACKAGE_COUPONS', true),
 
-    'platform_coupons' => false,
+    'platform_coupons' => (bool) env('WHOLESALE_COUPONS', true),
 
     /*
     |--------------------------------------------------------------------------

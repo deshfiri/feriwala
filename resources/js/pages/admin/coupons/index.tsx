@@ -28,6 +28,9 @@ import PageHeader from '@/components/page-header';
 import SectionTabs from '@/components/section-tabs';
 import StatCard, { StatCardGrid } from '@/components/stat-card';
 import Notice from '@/components/notice';
+import ProfitProtectionPanel, {
+    type ProfitProtection,
+} from '@/components/profit-protection-panel';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import ToggleSwitch from '@/components/toggle-switch';
@@ -65,6 +68,8 @@ type Props = {
     choices: CouponChoices;
     /** Packages no coupon can come off yet (D124). */
     pricing: { value: string; label: string; problem: 'missing' | 'below' }[];
+    /** Wholesale profit protection, on the Wholesale tab (D124). */
+    protection: ProfitProtection | null;
     can: { create: boolean; edit: boolean; archive: boolean; assign: boolean };
 };
 
@@ -87,6 +92,7 @@ export default function Coupons({
     states,
     choices,
     pricing,
+    protection,
     can,
 }: Props) {
     const { t } = useTranslation();
@@ -316,6 +322,19 @@ export default function Coupons({
                     <span className="bg-muted inline-block rounded-full px-2.5 py-0.5 text-xs whitespace-nowrap">
                         {scopeLabel(coupon)}
                     </span>
+                    {module === 'wholesale' &&
+                        coupon.included_products.length +
+                            coupon.included_categories.length >
+                            0 && (
+                            <div className="text-muted-foreground mt-1 max-w-48 truncate text-xs">
+                                {[
+                                    ...coupon.included_categories,
+                                    ...coupon.included_products,
+                                ]
+                                    .map((one) => one.label)
+                                    .join(', ')}
+                            </div>
+                        )}
                     {module === 'package' && (
                         <div className="text-muted-foreground mt-1 max-w-48 truncate text-xs">
                             {coupon.included_packages.length > 0
@@ -475,6 +494,15 @@ export default function Coupons({
                             {t('billing.package_coupons.pricing.fix')}
                         </Link>
                     </Notice>
+                )}
+
+                {protection !== null && (
+                    <ProfitProtectionPanel
+                        protection={protection}
+                        products={choices.products}
+                        categories={choices.categories}
+                        canEdit={can.edit}
+                    />
                 )}
 
                 <StatCardGrid>

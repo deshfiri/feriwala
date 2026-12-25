@@ -29,6 +29,12 @@ enum CouponScope: string
      */
     case WholesaleOrder = 'wholesale_order';
 
+    /**
+     * The delivery charge of an ERP wholesale checkout (D124). Kept apart from
+     * the goods: a delivery discount is never a product discount.
+     */
+    case WholesaleDelivery = 'wholesale_delivery';
+
     public function label(): string
     {
         return match ($this) {
@@ -36,6 +42,7 @@ enum CouponScope: string
             self::RegistrationFee => 'Registration fee only',
             self::PackageFee => 'Package fee only',
             self::WholesaleOrder => 'Wholesale orders',
+            self::WholesaleDelivery => 'Wholesale delivery',
         };
     }
 
@@ -50,8 +57,8 @@ enum CouponScope: string
             self::Fees => [AllocationType::RegistrationFee, AllocationType::PackageFee],
             self::RegistrationFee => [AllocationType::RegistrationFee],
             self::PackageFee => [AllocationType::PackageFee],
-            // A wholesale discount comes off goods, not off any activation fee.
-            self::WholesaleOrder => [],
+            // A wholesale discount comes off goods or delivery, not off any activation fee.
+            self::WholesaleOrder, self::WholesaleDelivery => [],
         };
     }
 }

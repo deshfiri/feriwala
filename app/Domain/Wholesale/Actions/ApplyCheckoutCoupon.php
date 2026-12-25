@@ -3,11 +3,11 @@
 namespace App\Domain\Wholesale\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Billing\CouponValidator;
 use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Queries\PriceCart;
+use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Models\User;
 
 /**
@@ -24,7 +24,7 @@ class ApplyCheckoutCoupon
     public function __construct(
         protected OpenCart $carts,
         protected PriceCart $pricing,
-        protected CouponValidator $coupons,
+        protected PriceCheckout $checkout,
     ) {}
 
     /**
@@ -44,10 +44,11 @@ class ApplyCheckoutCoupon
             throw CheckoutRefused::cartNotReady();
         }
 
-        $outcome = $this->coupons->validateForWholesale($code, $account, $quote->subtotal);
+        // Checked line by line, as the checkout will price it (D124).
+        $outcome = $this->checkout->tryCoupon($cart, $account, $code);
 
         if ($outcome->isAccepted && $outcome->coupon !== null) {
-            Cart::query()->whereKey($cart->id)->update(['coupon_code' => $outcome->coupon->code]);
+            Cart::query()->whereKey($cart->id)->update(['coupon_code' => $outcome->coupon->code, 'coupon_off' => false]);
         }
 
         return $outcome;

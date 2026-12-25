@@ -10,9 +10,11 @@ use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponCategory;
 use App\Domain\Billing\Models\CouponEvent;
 use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
+use App\Domain\Billing\Models\CouponProduct;
 use App\Domain\Billing\Models\CouponVersion;
 use App\Models\User;
 use App\Support\Money\Money;
@@ -59,6 +61,7 @@ class ManageCoupons
 
             $this->syncPartners($coupon, $details);
             $this->syncPackages($coupon, $details);
+            $this->syncCatalogue($coupon, $details);
             $this->keepVersion($coupon, $details, $actor);
 
             $this->history->record($coupon, CouponEvent::CREATED, actorId: $actor->id, details: ['version' => 1]);
@@ -111,6 +114,7 @@ class ManageCoupons
             if ($termsChanged) {
                 $this->syncPartners($locked, $details);
                 $this->syncPackages($locked, $details);
+                $this->syncCatalogue($locked, $details);
                 $this->keepVersion($locked, $details, $actor);
                 $this->history->record($locked, CouponEvent::CHANGED, actorId: $actor->id, details: [
                     'version' => $locked->version,
@@ -220,6 +224,14 @@ class ManageCoupons
             throw new CouponRefused('excluded_partners', __('billing.package_coupons.refused.partner_both'));
         }
 
+        if (array_intersect($details->includedProductIds, $details->excludedProductIds) !== []) {
+            throw new CouponRefused('excluded_products', __('billing.package_coupons.refused.product_both'));
+        }
+
+        if (array_intersect($details->includedCategoryIds, $details->excludedCategoryIds) !== []) {
+            throw new CouponRefused('excluded_categories', __('billing.package_coupons.refused.category_both'));
+        }
+
         if (array_intersect($details->includedPackageIds, $details->excludedPackageIds) !== []) {
             throw new CouponRefused('excluded_packages', __('billing.package_coupons.refused.package_both'));
         }
@@ -263,6 +275,36 @@ class ManageCoupons
 
         if ($rows !== []) {
             CouponPackage::query()->insert($rows);
+        }
+    }
+
+    /** A wholesale coupon's product and category lists, written to match what was saved (D124). */
+    protected function syncCatalogue(Coupon $coupon, CouponDetails $details): void
+    {
+        $coupon->productRules()->delete();
+        $coupon->categoryRules()->delete();
+
+        $products = [];
+        $categories = [];
+
+        foreach ([CouponProduct::INCLUDE => $details->includedProductIds, CouponProduct::EXCLUDE => $details->excludedProductIds] as $rule => $ids) {
+            foreach (array_unique($ids) as $id) {
+                $products[] = ['coupon_id' => $coupon->id, 'product_id' => $id, 'rule' => $rule, 'created_at' => now()];
+            }
+        }
+
+        foreach ([CouponCategory::INCLUDE => $details->includedCategoryIds, CouponCategory::EXCLUDE => $details->excludedCategoryIds] as $rule => $ids) {
+            foreach (array_unique($ids) as $id) {
+                $categories[] = ['coupon_id' => $coupon->id, 'category_id' => $id, 'rule' => $rule, 'created_at' => now()];
+            }
+        }
+
+        if ($products !== []) {
+            CouponProduct::query()->insert($products);
+        }
+
+        if ($categories !== []) {
+            CouponCategory::query()->insert($categories);
         }
     }
 

@@ -9,6 +9,8 @@ use App\Domain\Address\Enums\AddressOwnerType;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Address\Queries\SharedAddressesForOwner;
+use App\Domain\Billing\CouponFinder;
+use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductAttributeValue;
@@ -101,12 +103,17 @@ class WholesaleCheckoutController extends Controller
                 'confirmation' => $this->confirmation($cart, $fingerprint, $standing),
                 'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->cart->lines),
                 'subtotal' => $quote->cart->subtotal->jsonSerialize(),
-                'coupon' => $cart->coupon_code === null ? null : [
-                    'entered' => $cart->coupon_code,
-                    ...($quote->coupon?->toArray() ?? []),
+                // The coupon typed, or one Banij applied on its own (D124).
+                'coupon' => $quote->coupon === null ? null : [
+                    'entered' => $cart->coupon_code ?? $quote->coupon->coupon?->code,
+                    ...$quote->coupon->toArray(),
                 ],
+                'given_coupons' => app(CouponFinder::class)->givenTo($account, CouponModule::Wholesale),
                 'discount' => $quote->discount->jsonSerialize(),
                 'delivery' => $quote->delivery->jsonSerialize(),
+                'delivery_discount' => $quote->deliveryDiscount?->jsonSerialize(),
+                // Delivery before its coupon, to show the charge and the discount apart.
+                'delivery_charge' => ($quote->deliveryDiscount === null ? $quote->delivery : $quote->delivery->plus($quote->deliveryDiscount))->jsonSerialize(),
                 'tax' => $quote->tax->toArray(),
                 'tax_added' => $quote->tax->addedTotal()->jsonSerialize(),
                 'total' => $quote->total->jsonSerialize(),
@@ -147,11 +154,16 @@ class WholesaleCheckoutController extends Controller
         abort_unless($this->eligibility->allowsChannel($account, SalesChannel::Wholesale), 403);
 
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:64'],
+            'code' => ['nullable', 'string', 'max:64'],
         ]);
 
+        // An empty code takes the coupon off, as Remove does (D124).
+        if (trim((string) ($validated['code'] ?? '')) === '') {
+            return $this->removeCoupon($request);
+        }
+
         try {
-            $outcome = $apply->handle($this->person($request), $account, $validated['code']);
+            $outcome = $apply->handle($this->person($request), $account, (string) $validated['code']);
         } catch (CheckoutRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -201,7 +213,8 @@ class WholesaleCheckoutController extends Controller
         $cart = $this->carts->find($this->person($request), $account);
 
         if ($cart !== null) {
-            Cart::query()->whereKey($cart->id)->update(['coupon_code' => null]);
+            // Remove means no coupon, automatic ones included, until one is typed (D124).
+            Cart::query()->whereKey($cart->id)->update(['coupon_code' => null, 'coupon_off' => true]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('wholesale.checkout.coupon_removed')]);

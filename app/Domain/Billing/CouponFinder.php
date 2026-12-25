@@ -5,6 +5,7 @@ namespace App\Domain\Billing;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Data\WholesalePurchase;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponAssignment;
@@ -36,6 +37,30 @@ class CouponFinder
 
         foreach ($this->automatic(CouponModule::Package, $at) as $coupon) {
             $outcome = $this->coupons->validateForPackage($coupon->code, $account, $purchase, $at);
+
+            if (! $outcome->isAccepted || $outcome->discount === null || ! $outcome->discount->isPositive()) {
+                continue;
+            }
+
+            if ($best === null || $outcome->discount->greaterThan($best->discount ?? $outcome->discount)) {
+                $best = $outcome;
+            }
+        }
+
+        return $best?->asAutomatic();
+    }
+
+    public function bestForWholesale(BusinessAccount $account, WholesalePurchase $purchase, ?CarbonImmutable $at = null): ?CouponOutcome
+    {
+        if (! config('payment.platform_coupons')) {
+            return null;
+        }
+
+        $at ??= CarbonImmutable::now();
+        $best = null;
+
+        foreach ($this->automatic(CouponModule::Wholesale, $at) as $coupon) {
+            $outcome = $this->coupons->wholesaleOutcome($coupon, $account, $purchase, $at, windowChecked: true);
 
             if (! $outcome->isAccepted || $outcome->discount === null || ! $outcome->discount->isPositive()) {
                 continue;

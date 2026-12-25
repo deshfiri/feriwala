@@ -8,8 +8,10 @@ use App\Domain\Billing\Enums\CouponOverLimit;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Billing\Models\CouponCategory;
 use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
+use App\Domain\Billing\Models\CouponProduct;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
@@ -29,6 +31,10 @@ final class CouponDetails
      * @param  list<string>  $purchases  the package purchases it works on (D124)
      * @param  list<int>  $includedPackageIds  only these packages, when any
      * @param  list<int>  $excludedPackageIds  never these packages
+     * @param  list<int>  $includedProductIds  a wholesale coupon's products, when any (D124)
+     * @param  list<int>  $excludedProductIds
+     * @param  list<int>  $includedCategoryIds
+     * @param  list<int>  $excludedCategoryIds
      */
     public function __construct(
         public readonly string $code,
@@ -62,6 +68,11 @@ final class CouponDetails
         public readonly array $excludedPackageIds = [],
         public readonly bool $automatic = false,
         public readonly int $priority = 0,
+        public readonly ?int $minimumQuantity = null,
+        public readonly array $includedProductIds = [],
+        public readonly array $excludedProductIds = [],
+        public readonly array $includedCategoryIds = [],
+        public readonly array $excludedCategoryIds = [],
     ) {}
 
     public function module(): CouponModule
@@ -73,6 +84,8 @@ final class CouponDetails
     {
         $partners = $coupon->partners()->get(['business_account_id', 'rule']);
         $packages = $coupon->packageRules()->get(['package_id', 'rule']);
+        $products = $coupon->productRules()->get(['product_id', 'rule']);
+        $categories = $coupon->categoryRules()->get(['category_id', 'rule']);
         $ids = fn ($rows, string $column) => array_values($rows->pluck($column)->map(fn ($id) => (int) $id)->sort()->values()->all());
 
         return new self(
@@ -105,6 +118,11 @@ final class CouponDetails
             excludedPackageIds: $ids($packages->where('rule', CouponPackage::EXCLUDE), 'package_id'),
             automatic: $coupon->automatic,
             priority: $coupon->priority,
+            minimumQuantity: $coupon->minimum_quantity,
+            includedProductIds: $ids($products->where('rule', CouponProduct::INCLUDE), 'product_id'),
+            excludedProductIds: $ids($products->where('rule', CouponProduct::EXCLUDE), 'product_id'),
+            includedCategoryIds: $ids($categories->where('rule', CouponCategory::INCLUDE), 'category_id'),
+            excludedCategoryIds: $ids($categories->where('rule', CouponCategory::EXCLUDE), 'category_id'),
         );
     }
 
@@ -153,6 +171,7 @@ final class CouponDetails
             'applies_to' => $this->appliesTo,
             'package_id' => $this->packageId,
             'minimum_spend' => $this->minimumSpend,
+            'minimum_quantity' => $this->module() === CouponModule::Wholesale ? $this->minimumQuantity : null,
             'maximum_discount' => $this->type === DiscountType::Percentage ? $this->maximumDiscount : null,
             'usage_limit' => $this->usageLimit,
             'per_account_limit' => $this->perAccountLimit,
@@ -206,6 +225,11 @@ final class CouponDetails
             'excluded_packages' => $this->excludedPackageIds,
             'automatic' => $this->automatic,
             'priority' => $this->priority,
+            'minimum_quantity' => $this->module() === CouponModule::Wholesale ? $this->minimumQuantity : null,
+            'included_products' => $this->includedProductIds,
+            'excluded_products' => $this->excludedProductIds,
+            'included_categories' => $this->includedCategoryIds,
+            'excluded_categories' => $this->excludedCategoryIds,
             'effective_from' => $this->effectiveFrom->toIso8601String(),
             'effective_until' => $this->effectiveUntil?->toIso8601String(),
         ];

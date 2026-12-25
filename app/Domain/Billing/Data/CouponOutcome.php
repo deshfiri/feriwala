@@ -36,6 +36,14 @@ readonly class CouponOutcome
          * @var array<string, mixed>
          */
         public array $protection = [],
+        /**
+         * A wholesale product coupon's share on each line, by the line's key (D124).
+         *
+         * @var array<string, Money>
+         */
+        public array $allocation = [],
+        /** What a wholesale delivery coupon takes off delivery (D124). */
+        public ?Money $deliveryDiscount = null,
     ) {}
 
     /**
@@ -56,8 +64,32 @@ readonly class CouponOutcome
     public function asAutomatic(): self
     {
         return $this->method === CouponMethod::Manual
-            ? new self($this->isAccepted, $this->coupon, $this->discount, $this->reason, $this->requested, CouponMethod::Automatic, $this->assignment, $this->protection)
+            ? new self($this->isAccepted, $this->coupon, $this->discount, $this->reason, $this->requested, CouponMethod::Automatic, $this->assignment, $this->protection, $this->allocation, $this->deliveryDiscount)
             : $this;
+    }
+
+    /**
+     * The same outcome, with where a wholesale discount lands: its share on
+     * each line, or what it takes off delivery. `discount` becomes what was
+     * actually placed, so it always equals the shares added up.
+     *
+     * @param  array<string, Money>  $allocation
+     */
+    public function withWholesale(array $allocation, ?Money $deliveryDiscount): self
+    {
+        $placed = $deliveryDiscount ?? array_reduce($allocation, fn (?Money $sum, Money $share) => $sum === null ? $share : $sum->plus($share));
+
+        return new self($this->isAccepted, $this->coupon, $placed ?? $this->discount, $this->reason, $this->requested, $this->method, $this->assignment, $this->protection, $allocation, $deliveryDiscount);
+    }
+
+    /** What it takes off the goods: everything but a delivery discount. */
+    public function productDiscount(): ?Money
+    {
+        if (! $this->isAccepted || $this->discount === null) {
+            return null;
+        }
+
+        return $this->deliveryDiscount === null ? $this->discount : Money::zero($this->discount->currency);
     }
 
     /**
@@ -77,7 +109,7 @@ readonly class CouponOutcome
     }
 
     /**
-     * @return array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null, automatic: bool}
+     * @return array{accepted: bool, code: string|null, name: string|null, discount: array{amount: string, currency: string, formatted: string}|null, reason: string|null, automatic: bool, delivery: bool}
      */
     public function toArray(): array
     {
@@ -88,6 +120,8 @@ readonly class CouponOutcome
             'discount' => $this->discount?->jsonSerialize(),
             'reason' => $this->message(),
             'automatic' => $this->method === CouponMethod::Automatic,
+            // A delivery coupon: what it saves comes off delivery, not the goods.
+            'delivery' => $this->deliveryDiscount !== null,
         ];
     }
 }

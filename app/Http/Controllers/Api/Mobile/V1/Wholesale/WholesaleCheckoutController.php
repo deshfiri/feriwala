@@ -109,7 +109,8 @@ class WholesaleCheckoutController extends MobileController
         $cart = $this->carts->find($this->person($request), $account);
 
         if ($cart !== null) {
-            Cart::query()->whereKey($cart->id)->update(['coupon_code' => null]);
+            // Remove means no coupon, automatic ones included, until one is typed (D124).
+            Cart::query()->whereKey($cart->id)->update(['coupon_code' => null, 'coupon_off' => true]);
         }
 
         return $this->view($request);

@@ -17,12 +17,18 @@ use App\Domain\Billing\Enums\RedemptionStatus;
 use App\Domain\Billing\Exceptions\CouponRefused;
 use App\Domain\Billing\Models\Coupon;
 use App\Domain\Billing\Models\CouponAssignment;
+use App\Domain\Billing\Models\CouponCategory;
 use App\Domain\Billing\Models\CouponEvent;
 use App\Domain\Billing\Models\CouponPackage;
 use App\Domain\Billing\Models\CouponPartner;
+use App\Domain\Billing\Models\CouponProduct;
 use App\Domain\Billing\Models\CouponRedemption;
 use App\Domain\Billing\PackagePriceProtection;
+use App\Domain\Catalog\Models\Category;
+use App\Domain\Catalog\Models\Product;
 use App\Domain\Package\Models\Package;
+use App\Domain\Wholesale\Models\WholesaleProfitRule;
+use App\Domain\Wholesale\WholesaleProfitProtection;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Currency;
@@ -123,6 +129,8 @@ class CouponController extends Controller
             'choices' => $this->choices($module),
             // Packages no coupon can come off yet, for staff to fix (D124).
             'pricing' => $module === CouponModule::Package ? $this->pricingProblems() : [],
+            // What wholesale products must still earn after a coupon (D124).
+            'protection' => $module === CouponModule::Wholesale ? $this->protection() : null,
             'can' => $this->abilities($actor),
         ]);
     }
@@ -424,6 +432,11 @@ class CouponController extends Controller
             'purchases' => $coupon->module === CouponModule::Package ? ($coupon->purchases ?? [CouponPurchase::Activation->value]) : [],
             'automatic' => $coupon->automatic,
             'priority' => $coupon->priority,
+            'minimum_quantity' => $coupon->minimum_quantity,
+            'included_products' => $this->catalogueOptions($coupon, 'productRules', 'product', CouponProduct::INCLUDE),
+            'excluded_products' => $this->catalogueOptions($coupon, 'productRules', 'product', CouponProduct::EXCLUDE),
+            'included_categories' => $this->catalogueOptions($coupon, 'categoryRules', 'category', CouponCategory::INCLUDE),
+            'excluded_categories' => $this->catalogueOptions($coupon, 'categoryRules', 'category', CouponCategory::EXCLUDE),
             'min_spend' => $coupon->minimum_spend?->jsonSerialize(),
             'max_discount' => $coupon->maximum_discount?->jsonSerialize(),
             'usage_limit' => $coupon->usage_limit,
@@ -462,6 +475,51 @@ class CouponController extends Controller
             ->map(fn (CouponPackage $one) => ['value' => $one->package->slug, 'label' => $one->package->name])
             ->values()
             ->all());
+    }
+
+    /**
+     * @return list<array{value: string, label: string}>
+     */
+    protected function catalogueOptions(Coupon $coupon, string $relation, string $target, string $rule): array
+    {
+        if ($coupon->module !== CouponModule::Wholesale) {
+            return [];
+        }
+
+        return array_values($coupon->{$relation}()->with($target.':id,public_id,name')->where('rule', $rule)->get()
+            ->map(fn ($one) => ['value' => (string) $one->{$target}?->public_id, 'label' => (string) $one->{$target}?->name])
+            ->filter(fn (array $one) => $one['value'] !== '')
+            ->values()
+            ->all());
+    }
+
+    /**
+     * The general profit rule and each category's and product's own (D124).
+     *
+     * @return array<string, mixed>
+     */
+    protected function protection(): array
+    {
+        $rules = WholesaleProfitRule::query()->with(['category:id,public_id,name', 'product:id,public_id,name,sku'])->orderBy('scope')->orderBy('id')->get();
+        $general = $rules->firstWhere('scope', WholesaleProfitRule::GLOBAL);
+        $figures = fn (WholesaleProfitRule $rule) => [
+            'minimum_profit' => $rule->minimum_profit?->jsonSerialize(),
+            'minimum_profit_percent' => $rule->minimum_profit_basis_points === null ? null : CouponDetails::percentFrom($rule->minimum_profit_basis_points),
+            'operational_cost' => $rule->operational_cost?->jsonSerialize(),
+            'coupons_allowed' => $rule->coupons_allowed,
+        ];
+
+        return [
+            'configured' => app(WholesaleProfitProtection::class)->isConfigured(),
+            'general' => $general === null ? null : $figures($general),
+            'overrides' => array_values($rules->where('scope', '!=', WholesaleProfitRule::GLOBAL)->map(fn (WholesaleProfitRule $rule) => [
+                'id' => $rule->public_id,
+                'target' => $rule->scope,
+                'target_id' => $rule->scope === WholesaleProfitRule::CATEGORY ? $rule->category?->public_id : $rule->product?->public_id,
+                'label' => $rule->scope === WholesaleProfitRule::CATEGORY ? $rule->category?->name : $rule->product?->name,
+                ...$figures($rule),
+            ])->values()->all()),
+        ];
     }
 
     /**
@@ -509,6 +567,14 @@ class CouponController extends Controller
                 ->map(fn (BusinessAccount $account) => $this->partnerOption($account))->all(),
             'audiences' => array_map(fn (CouponAudience $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.audience.'.$one->value)], CouponAudience::cases()),
             'over_limits' => array_map(fn (CouponOverLimit $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.over_limit.'.$one->value)], CouponOverLimit::cases()),
+            'products' => $module === CouponModule::Wholesale
+                ? Product::query()->orderBy('name')->limit(5000)->get(['id', 'public_id', 'name', 'sku'])
+                    ->map(fn (Product $product) => ['value' => $product->public_id, 'label' => $product->name, 'note' => $product->sku])->all()
+                : [],
+            'categories' => $module === CouponModule::Wholesale
+                ? Category::query()->orderBy('name')->get(['id', 'public_id', 'name'])
+                    ->map(fn (Category $category) => ['value' => $category->public_id, 'label' => $category->name, 'note' => null])->all()
+                : [],
             'purchases' => $module === CouponModule::Package
                 ? array_map(fn (CouponPurchase $one) => ['value' => $one->value, 'label' => __('billing.package_coupons.purchase.'.$one->value)], CouponPurchase::cases())
                 : [],
@@ -580,6 +646,15 @@ class CouponController extends Controller
             'purchases.*' => ['string', 'distinct', Rule::enum(CouponPurchase::class)],
             'automatic' => ['sometimes', 'boolean'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'minimum_quantity' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'included_products' => ['nullable', 'array', 'max:5000'],
+            'included_products.*' => ['string', 'distinct'],
+            'excluded_products' => ['nullable', 'array', 'max:5000'],
+            'excluded_products.*' => ['string', 'distinct'],
+            'included_categories' => ['nullable', 'array', 'max:1000'],
+            'included_categories.*' => ['string', 'distinct'],
+            'excluded_categories' => ['nullable', 'array', 'max:1000'],
+            'excluded_categories.*' => ['string', 'distinct'],
             'min_spend' => ['nullable', new DecimalAmountRule],
             'max_discount' => ['nullable', new DecimalAmountRule],
             'usage_limit' => ['nullable', 'integer', 'min:1'],
@@ -642,12 +717,16 @@ class CouponController extends Controller
             purchases: $module === CouponModule::Package
                 ? array_values(array_key_exists('purchases', $validated) ? ($validated['purchases'] ?? []) : [CouponPurchase::Activation->value])
                 : [],
-            includedPackageIds: $module === CouponModule::Package
-                ? $this->packageIds([...($validated['included_packages'] ?? []), ...(filled($validated['package'] ?? null) ? [$validated['package']] : [])])
-                : [],
-            excludedPackageIds: $module === CouponModule::Package ? $this->packageIds($validated['excluded_packages'] ?? []) : [],
+            // A package coupon's packages; a wholesale coupon's partners' packages.
+            includedPackageIds: $this->packageIds([...($validated['included_packages'] ?? []), ...(filled($validated['package'] ?? null) ? [$validated['package']] : [])]),
+            excludedPackageIds: $this->packageIds($validated['excluded_packages'] ?? []),
             automatic: (bool) ($validated['automatic'] ?? false),
             priority: (int) ($validated['priority'] ?? 0),
+            minimumQuantity: $module === CouponModule::Wholesale && isset($validated['minimum_quantity']) ? (int) $validated['minimum_quantity'] : null,
+            includedProductIds: $module === CouponModule::Wholesale ? $this->catalogueIds(Product::class, $validated['included_products'] ?? [], 'included_products') : [],
+            excludedProductIds: $module === CouponModule::Wholesale ? $this->catalogueIds(Product::class, $validated['excluded_products'] ?? [], 'excluded_products') : [],
+            includedCategoryIds: $module === CouponModule::Wholesale ? $this->catalogueIds(Category::class, $validated['included_categories'] ?? [], 'included_categories') : [],
+            excludedCategoryIds: $module === CouponModule::Wholesale ? $this->catalogueIds(Category::class, $validated['excluded_categories'] ?? [], 'excluded_categories') : [],
         );
     }
 
@@ -665,6 +744,28 @@ class CouponController extends Controller
 
         if (count($ids) !== count($publicIds)) {
             throw ValidationException::withMessages([$field => __('billing.package_coupons.refused.partners')]);
+        }
+
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * @param  class-string<Product|Category>  $model
+     * @param  array<int, string>  $publicIds
+     * @return list<int>
+     */
+    protected function catalogueIds(string $model, array $publicIds, string $field): array
+    {
+        if ($publicIds === []) {
+            return [];
+        }
+
+        $ids = array_values($model::query()->whereIn('public_id', array_unique($publicIds))->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        if (count($ids) !== count(array_unique($publicIds))) {
+            throw ValidationException::withMessages([$field => __('billing.package_coupons.refused.catalogue')]);
         }
 
         sort($ids);

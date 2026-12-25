@@ -2,6 +2,7 @@
 
 namespace App\Domain\Order\Queries;
 
+use App\Domain\Billing\Data\WholesaleLine;
 use App\Domain\Billing\Enums\FeeType;
 use App\Domain\Catalog\Enums\SalesChannel;
 use App\Domain\Catalog\Models\Product;
@@ -22,6 +23,7 @@ use App\Domain\Tax\Enums\TaxScope;
 use App\Domain\Tax\TaxEngine;
 use App\Domain\Wholesale\Data\WholesaleMinimumRules;
 use App\Domain\Wholesale\DiscountShares;
+use App\Domain\Wholesale\WholesaleCouponRevaluation;
 use App\Domain\Wholesale\WholesaleOrderRequirements;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
@@ -53,6 +55,7 @@ class PriceWholesaleChange
         protected ProductEligibility $eligibility,
         protected TaxEngine $tax,
         protected WholesaleOrderRequirements $requirements,
+        protected WholesaleCouponRevaluation $coupons,
     ) {}
 
     /**
@@ -78,8 +81,19 @@ class PriceWholesaleChange
 
         $this->holdToMinimums($order, $entries, $currency);
 
+        $couponDiscount = null;
+
         if ($request->discount !== null) {
             $entries = $this->shareDiscount($entries, $this->amount($request->discount, $currency, 'discount'));
+        } elseif ($request->lines !== null) {
+            // The order's coupon, worked out again on the changed lines under
+            // its own saved terms and today's costs (D124).
+            $revalued = $this->coupons->revalue($order, $this->couponLines($entries, $currency));
+
+            if ($revalued !== null) {
+                $entries = $this->withCouponShares($entries, $revalued['shares'], $currency);
+                $couponDiscount = $revalued['total'];
+            }
         }
 
         $at = $order->placed_at;
@@ -136,7 +150,70 @@ class PriceWholesaleChange
             tax: $tax,
             taxIncluded: $taxIncluded,
             total: $subtotal->minus($discount)->plus($delivery)->plus($tax)->plus($order->cod_fee)->plus($order->payment_fee)->plus($extra),
+            couponDiscount: $couponDiscount,
         );
+    }
+
+    /**
+     * The changed order's lines as the coupon sees them, keyed by position.
+     *
+     * @param  list<array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}>  $entries
+     * @return list<WholesaleLine>
+     */
+    protected function couponLines(array $entries, Currency $currency): array
+    {
+        $lines = [];
+
+        foreach ($entries as $position => $entry) {
+            if ($entry['change'] === RevisionLineChange::Removed) {
+                continue;
+            }
+
+            $line = $entry['line'];
+            $item = $entry['item'];
+            $product = $line->product ?? $item?->product;
+
+            if ($product === null) {
+                continue;
+            }
+
+            $quantity = $line->quantity ?? $item->quantity ?? 0;
+            $unitPrice = $line->unitPrice ?? $item->unit_price ?? Money::zero($currency);
+
+            $lines[] = new WholesaleLine(
+                key: 'line:'.$position,
+                product: $product,
+                variant: $line !== null ? $line->variant : $item?->variant,
+                quantity: (int) $quantity,
+                unitPrice: $unitPrice,
+                lineTotal: $line->subtotal ?? $item->line_subtotal ?? $unitPrice->multipliedBy((int) $quantity),
+            );
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Each line's coupon share, by position; nothing on a line the coupon
+     * is not for. A line whose share moves is a changed line.
+     *
+     * @param  list<array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}>  $entries
+     * @param  array<string, Money>  $shares
+     * @return list<array{item: OrderItem|null, line: WholesaleChangeLine|null, change: RevisionLineChange|null, sku: string}>
+     *
+     * @throws OrderRevisionRefused
+     */
+    protected function withCouponShares(array $entries, array $shares, Currency $currency): array
+    {
+        $shared = [];
+
+        foreach ($entries as $position => $entry) {
+            $shared[] = $entry['change'] === RevisionLineChange::Removed
+                ? $entry
+                : $this->withShare($entry, $shares['line:'.$position] ?? Money::zero($currency));
+        }
+
+        return $shared;
     }
 
     /**
