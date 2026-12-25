@@ -649,6 +649,8 @@ return [
     'courier_return' => [
         'title' => 'Back from courier :reference',
         'description' => 'This order was not delivered, so its parcel is coming back from the courier. When it arrives, count each item back into stock or as damaged.',
+        'details' => 'Details',
+        'reference' => 'Return reference',
         'reason' => 'Why it is coming back',
         'order' => 'Order',
         'partner' => 'Partner',
@@ -672,6 +674,7 @@ return [
             'sent' => 'Sent',
             'restock' => 'Back in stock',
             'damaged' => 'Damaged',
+            'missing' => 'Not back',
         ],
         'sources' => [
             'partner' => 'Partner\'s own stock',
@@ -680,9 +683,15 @@ return [
         ],
         'receive' => [
             'return_charge_title' => 'Who pays the courier\'s return charge?',
-            'return_charge_help' => 'Nobody was chosen when the delivery failed. The return charge is billed now that the parcel is back: from the partner\'s wallet, or as Banij\'s own cost.',
+            'return_charge_hints' => [
+                'partner' => 'Billed from the partner\'s wallet',
+                'banij' => 'Banij\'s own cost',
+            ],
             'damage_title' => 'Who is responsible for the damaged items?',
-            'damage_help' => 'Their wholesale cost is charged to whoever is responsible: taken from the Partner\'s wallet, or recorded as Banij\'s loss.',
+            'damage_hints' => [
+                'partner' => 'Wholesale cost taken from the partner\'s wallet',
+                'banij' => 'Wholesale cost recorded as Banij\'s loss',
+            ],
             'damage_parties' => [
                 'partner' => 'Partner',
                 'banij' => 'Banij',
@@ -690,7 +699,7 @@ return [
             'damage_reason' => ':quantity × :product came back damaged (:reference).',
             'title' => 'Receive the parcel',
             'help' => 'Count every item. Good items go back into stock and can be sold again; damaged items are set aside and never sold. If something did not come back, say what happened in the note.',
-            'note_help' => 'Required when some items did not come back.',
+            'missing' => 'Some items did not come back. Say what happened in the note.',
             'submit' => 'Receive parcel',
             'money' => 'No money moves here. Delivery and return charges are recorded with the delivery outcome.',
         ],
