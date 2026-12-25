@@ -148,6 +148,12 @@ return [
             'suspended' => 'Your account is suspended. Contact support to restore access.',
             'closed' => 'This account is closed.',
         ],
+        'orders' => [
+            'new' => 'New orders',
+            'in_progress' => 'Being prepared',
+            'ready' => 'Ready for pickup',
+            'awaiting_check' => 'Awaiting Banij\'s check',
+        ],
         'snapshot' => [
             'active_listings' => 'Active listings',
             'awaiting_review' => 'Awaiting review',

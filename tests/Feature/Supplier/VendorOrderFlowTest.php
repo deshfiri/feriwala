@@ -101,6 +101,10 @@ it('gives a ready-stock line to the vendor to accept, with its rate, total and p
             ->missing('commitment.platform_rate'));
 
     expect(app(DispatchGate::class)->awaitsVendorGoods($this->order))->toBeTrue();
+
+    $this->actingAs($this->supplier, 'supplier')
+        ->get(route('supplier.dashboard'))
+        ->assertInertia(fn ($page) => $page->where('snapshot.orders', ['new' => 1, 'in_progress' => 0, 'ready' => 0, 'awaiting_check' => 0]));
 });
 
 it('moves from acceptance to Banij\'s approval, the units leaving the vendor at the handover', function () {
