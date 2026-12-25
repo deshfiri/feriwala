@@ -84,6 +84,16 @@
     @include('errors.partials.frame', ['standalone' => true])
 
     <style>
+        /*
+         * Always Banij's orange, #fd6b04 (owner, 2026-12-26), whatever accent
+         * Branding holds and whether or not the database answers while Banij
+         * is being updated. Every brand shade below derives from it, so dark
+         * mode takes its lighter tint as the rest of Banij does.
+         */
+        :root {
+            --brand-base: #fd6b04;
+        }
+
         .page {
             display: flex;
             flex-direction: column;
