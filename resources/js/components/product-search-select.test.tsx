@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import ProductSearchSelect from './product-search-select';
+import ProductSearchSelect, { ProductThumb } from './product-search-select';
 import type { ProductOption } from './product-search-select';
 
 vi.mock('@/hooks/use-translation', () => ({
@@ -101,5 +101,21 @@ describe('the product search', () => {
 
         expect(onSelect).toHaveBeenCalledWith(cap);
         expect(document.querySelector('[role="listbox"]')).toBeNull();
+    });
+});
+
+describe('a product photo', () => {
+    it('shows the no-photo mark when the photo cannot be fetched', () => {
+        const { container } = render(
+            <ProductThumb
+                src="https://cdn.example.com/gone.jpg"
+                label="Kettle"
+            />,
+        );
+
+        fireEvent.error(container.querySelector('img')!);
+
+        expect(container.querySelector('img')).toBeNull();
+        expect(container.querySelector('svg')).not.toBeNull();
     });
 });

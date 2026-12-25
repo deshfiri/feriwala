@@ -305,6 +305,7 @@ return [
         'section' => ['details' => 'Details', 'discount' => 'Discount', 'where' => 'Where it works', 'limits' => 'Limits', 'schedule' => 'Dates and limits', 'partners' => 'Who can use it', 'budget' => 'Budget', 'summary' => 'Summary'],
         'drawer' => ['package' => 'A coupon on Banij packages', 'wholesale' => 'A coupon on wholesale orders'],
         'field' => [
+            'limit' => 'Applies to',
             'minimum_quantity' => 'Least pieces',
             'included_products' => 'Only these products',
             'excluded_products' => 'Never these products',
@@ -341,6 +342,12 @@ return [
             'max_discount' => 'Largest discount',
             'active' => 'Active',
         ],
+        'picker' => [
+            'chosen' => ':count chosen',
+            'only' => ['products' => 'The discount counts only these products.', 'categories' => 'The discount counts only products in these categories.'],
+            'never' => ['products' => 'The discount never counts these products.', 'categories' => 'The discount never counts products in these categories.'],
+        ],
+        'limit' => ['all' => 'Entire cart', 'categories' => 'Categories', 'products' => 'Products'],
         'empty_limit' => ['products' => 'Every product', 'categories' => 'Every category', 'none' => 'None', 'pieces' => 'No least', 'packages' => 'Every package', 'excluded_packages' => 'None', 'uses' => 'No limit', 'minimum' => 'No minimum', 'maximum' => 'No maximum', 'end' => 'Never', 'budget' => 'No budget', 'partners' => 'Every partner', 'excluded' => 'Nobody'],
         'type' => ['percent' => 'Percentage', 'fixed' => 'Fixed amount'],
         'scope' => [

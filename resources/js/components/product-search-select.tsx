@@ -325,12 +325,16 @@ export function ProductThumb({
     label: string;
     className?: string;
 }) {
-    return src ? (
+    // A photo that cannot be fetched shows the same mark as no photo at all.
+    const [failed, setFailed] = useState<string | null>(null);
+
+    return src && failed !== src ? (
         <img
             src={src}
             alt=""
             title={label}
             loading="lazy"
+            onError={() => setFailed(src)}
             className={cn(
                 'bg-muted size-10 shrink-0 rounded-md border object-cover',
                 className,

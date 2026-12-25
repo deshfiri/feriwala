@@ -32,6 +32,10 @@ type Props = {
     options?: CouponChoice[];
     /** Where the list is fetched from, page by page, when it does not. */
     searchUrl?: string;
+    /** What the panel says under its title; a website coupon's own words by default. */
+    description?: string;
+    /** Ids the panel does not offer, such as those already in the opposite list. */
+    unavailable?: string[];
 };
 
 /**
@@ -141,15 +145,21 @@ function Panel({
     onChange,
     options,
     searchUrl,
+    description,
+    unavailable = [],
     onClose,
 }: Props & { onClose: () => void }) {
     const { t } = useTranslation();
     const list = usePickerList<CouponChoice>(searchUrl ?? null);
-    const shown = options
-        ? options.filter((item) =>
-              matchesSearch(list.query, item.name, item.sku),
-          )
-        : list.items;
+    const offered = (items: CouponChoice[] | null) =>
+        items?.filter((item) => !unavailable.includes(item.id)) ?? null;
+    const shown = offered(
+        options
+            ? options.filter((item) =>
+                  matchesSearch(list.query, item.name, item.sku),
+              )
+            : list.items,
+    );
 
     const isPicked = (item: CouponChoice) =>
         picked.some((chosen) => chosen.id === item.id);
@@ -163,7 +173,7 @@ function Panel({
                         {t(`website.coupons.choose.${kind}`)}
                     </SheetTitle>
                     <SheetDescription>
-                        {t('website.coupons.section.scope_help')}
+                        {description ?? t('website.coupons.section.scope_help')}
                     </SheetDescription>
                 </SheetHeader>
 

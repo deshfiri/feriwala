@@ -24,6 +24,7 @@ use App\Domain\Billing\Models\CouponPartner;
 use App\Domain\Billing\Models\CouponProduct;
 use App\Domain\Billing\Models\CouponRedemption;
 use App\Domain\Billing\PackagePriceProtection;
+use App\Domain\Billing\Queries\CouponProductChoices;
 use App\Domain\Catalog\Models\Category;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Package\Models\Package;
@@ -38,6 +39,7 @@ use App\Support\Money\Rules\DecimalAmountRule;
 use App\Support\Search\Search;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -133,6 +135,22 @@ class CouponController extends Controller
             'protection' => $module === CouponModule::Wholesale ? $this->protection() : null,
             'can' => $this->abilities($actor),
         ]);
+    }
+
+    /**
+     * The catalogue's products for a wholesale coupon's picker, a page at a
+     * time: `{ data: [{ id, name, sku, image }], has_more }`.
+     */
+    public function products(Request $request, CouponProductChoices $choices): JsonResponse
+    {
+        Gate::authorize('viewAny', Coupon::class);
+
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1', 'max:10000'],
+        ]);
+
+        return new JsonResponse($choices->page((string) ($validated['q'] ?? ''), (int) ($validated['page'] ?? 1)));
     }
 
     public function show(Request $request, Coupon $coupon): Response
@@ -479,12 +497,23 @@ class CouponController extends Controller
     }
 
     /**
-     * @return list<array{value: string, label: string}>
+     * @return list<array{value: string, label: string, sku?: string|null, image?: string|null}>
      */
     protected function catalogueOptions(Coupon $coupon, string $relation, string $target, string $rule): array
     {
         if ($coupon->module !== CouponModule::Wholesale) {
             return [];
+        }
+
+        // A chosen product shows as the picker lists it: photo, name and BPC.
+        if ($target === 'product') {
+            $products = $coupon->productRules()->with('product:id,public_id,name,sku')->where('rule', $rule)->get()
+                ->map(fn (CouponProduct $one) => $one->product)
+                ->filter()
+                ->values()
+                ->all();
+
+            return array_map(fn (array $one) => ['value' => $one['id'], 'label' => $one['name'], 'sku' => $one['sku'], 'image' => $one['image']], app(CouponProductChoices::class)->withPhotos($products));
         }
 
         return array_values($coupon->{$relation}()->with($target.':id,public_id,name')->where('rule', $rule)->get()
