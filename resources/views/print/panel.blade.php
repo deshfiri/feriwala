@@ -1,6 +1,6 @@
 {{--
     The print panel above every printable page (invoices, shipping labels), in
-    Banij's own look: its logo, Poppins, rounded controls and the button colour
+    Banij's own look: its logo, the system font, rounded controls and the button colour
     chosen under Admin → Branding. What is about to print, the paper or label
     size, how many copies, print, and the one tip that makes the printout come
     out right. Shown on screen only — none of it reaches the paper.
@@ -21,18 +21,12 @@
 @php($printButton = app(\App\Domain\Settings\Branding::class)->button())
 @php($printLogo = $printBrand->banijLogo())
 <style>
-    @foreach ([400, 500, 600] as $weight)
-    @if (is_file(public_path("fonts/poppins-{$weight}.woff2")))
-    @font-face { font-family: 'Poppins'; font-style: normal; font-weight: {{ $weight }}; font-display: swap; src: url('{{ asset("fonts/poppins-{$weight}.woff2") }}') format('woff2'); }
-    @endif
-    @endforeach
-
     /* Banij's own controls, drawn with borders only: nothing here may tint or shade the printout. */
     .print-panel {
         --pp-brand: {{ $printButton->hex() }};
         --pp-on: {{ $printButton->onColor() }};
         position: sticky; top: 0; z-index: 10;
-        font-family: 'Poppins', 'Li Ador Noirrit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Li Ador Noirrit', sans-serif;
         font-size: 13px; line-height: 1; color: #1c1917;
         background: #fff; border-bottom: 1px solid #e7e5e4;
         margin: 0 0 20px;

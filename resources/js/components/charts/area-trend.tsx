@@ -59,7 +59,7 @@ function widestLabel(labels: string[]): number {
         return Math.max(0, ...labels.map((label) => label.length * 6.5));
     }
 
-    // The page's own face: Poppins, or the Bangla one on a Bangla page.
+    // The page's own face: the system font, or the Bangla one on a Bangla page.
     context.font = `${AXIS_FONT_SIZE} ${getComputedStyle(document.body).fontFamily}`;
 
     return Math.max(

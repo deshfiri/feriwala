@@ -1,6 +1,6 @@
 import { Form } from '@inertiajs/react';
 import { KeyRound } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import CountryText from '@/components/country-text';
 import DetailList, { DetailItem } from '@/components/detail-list';
@@ -14,6 +14,8 @@ import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { VendorPasswordDialog } from './vendor-action-dialogs';
+import type { KycFact, KycFacts } from '@/components/kyc/submitted-kyc';
+import WebsiteLinks from '@/components/website-links';
 
 export type SupplierProfile = {
     id: string;
@@ -82,50 +84,105 @@ export type AuditRow = {
  * sidebar's steps are, so what is read here is where it is changed there.
  * Changing them is the header's one "Edit details".
  */
-export function ProfileSection({ supplier }: { supplier: SupplierProfile }) {
+export function ProfileSection({
+    supplier,
+    actions,
+    facts,
+    fact,
+}: {
+    supplier: SupplierProfile;
+    /** Each card's own Edit (D130). */
+    actions?: { personal?: ReactNode; business?: ReactNode };
+    /** What the KYC round gave (D130). */
+    facts?: KycFacts | null;
+    /** How a number from the round is shown: masked, revealed on request. */
+    fact: (value: KycFact | undefined, fallback?: string | null) => ReactNode;
+}) {
     const { t, locale } = useTranslation();
     const f = (key: string) => t(`supplier.onboarding.fields.${key}`);
-    const text = (value: string | null | undefined) => (
-        <span className="whitespace-pre-line">{value || '—'}</span>
-    );
+    const missing = t('account.profile_edit.not_provided');
+    const text = (value: string | null | undefined) =>
+        value ? (
+            <span className="whitespace-pre-line">{value}</span>
+        ) : (
+            <span className="text-muted-foreground">{missing}</span>
+        );
+    // An address on one line, its parts joined (Project Owner, 2026-12-25).
+    const address = (value: string | null | undefined) =>
+        text(
+            value
+                ?.split(/\r?\n/)
+                .map((part) => part.trim())
+                .filter(Boolean)
+                .join(', '),
+        );
+    // Entered before identity moved to the KYC section (D57): the last digits.
+    const keptId = supplier.identity_document_hint
+        ? `${
+              supplier.identity_document_type
+                  ? t(
+                        `supplier.onboarding.identity.${supplier.identity_document_type}`,
+                    ) + ' · '
+                  : ''
+          }${supplier.identity_document_hint}`
+        : null;
 
     return (
         <>
-            <SectionCard title={t('supplier.onboarding.sections.personal')}>
+            <SectionCard
+                title={t('account.profile_edit.cards.personal')}
+                actions={actions?.personal}
+            >
                 <DetailList>
                     <DetailItem label={f('full_name')}>
                         {text(supplier.contact_person_name)}
+                    </DetailItem>
+                    <DetailItem
+                        label={t('account.profile_edit.facts.date_of_birth')}
+                    >
+                        {text(facts?.date_of_birth)}
+                    </DetailItem>
+                    <DetailItem label={f('country')}>
+                        <CountryText
+                            country={supplier.country}
+                            fallback={missing}
+                        />
+                    </DetailItem>
+                    <DetailItem label={t('account.profile_edit.facts.address')}>
+                        {address(supplier.personal_address)}
+                    </DetailItem>
+                    <DetailItem
+                        label={
+                            facts?.id_number?.label ??
+                            t('account.profile_edit.facts.id_number')
+                        }
+                    >
+                        {fact(facts?.id_number, keptId)}
                     </DetailItem>
                     <DetailItem label={f('email')}>
                         {text(supplier.email)}
                     </DetailItem>
                     <DetailItem label={f('mobile')}>
-                        <PhoneText number={supplier.mobile} />
+                        <PhoneText
+                            number={supplier.mobile}
+                            fallback={missing}
+                        />
                     </DetailItem>
                     <DetailItem label={f('alternative_mobile')}>
-                        <PhoneText number={supplier.alternative_mobile} />
+                        <PhoneText
+                            number={supplier.alternative_mobile}
+                            fallback={missing}
+                        />
                     </DetailItem>
-                    {/* Entered before identity moved to the KYC section (D57): shown only when kept. */}
-                    {supplier.identity_document_hint && (
-                        <DetailItem label={f('identity_document_number')}>
-                            {`${
-                                supplier.identity_document_type
-                                    ? t(
-                                          `supplier.onboarding.identity.${supplier.identity_document_type}`,
-                                      ) + ' · '
-                                    : ''
-                            }${supplier.identity_document_hint}`}
-                        </DetailItem>
-                    )}
-                    {supplier.personal_address && (
-                        <DetailItem label={f('personal_address')}>
-                            {text(supplier.personal_address)}
-                        </DetailItem>
-                    )}
                 </DetailList>
             </SectionCard>
 
-            <SectionCard title={t('supplier.onboarding.sections.business')}>
+            {/* The business, its registration and its addresses: one card,
+                one Edit (D130), in one grid so every column lines up. */}
+            <SectionCard
+                title={t('account.profile_edit.cards.business')}
+                actions={actions?.business}
+            >
                 <DetailList>
                     <DetailItem label={f('business_name')}>
                         {text(supplier.business_name)}
@@ -133,54 +190,69 @@ export function ProfileSection({ supplier }: { supplier: SupplierProfile }) {
                     <DetailItem label={f('business_type')}>
                         {text(supplier.business_type_label)}
                     </DetailItem>
-                    <DetailItem label={f('country')}>
-                        <CountryText country={supplier.country} />
-                    </DetailItem>
                     <DetailItem label={f('business_phone')}>
-                        <PhoneText number={supplier.business_phone} />
+                        <PhoneText
+                            number={supplier.business_phone}
+                            fallback={missing}
+                        />
                     </DetailItem>
                     <DetailItem label={f('business_email')}>
                         {text(supplier.business_email)}
                     </DetailItem>
                     <DetailItem label={f('website_url')}>
-                        {text(supplier.website_url)}
+                        <WebsiteLinks
+                            websites={
+                                supplier.website_url
+                                    ? [
+                                          {
+                                              address:
+                                                  supplier.website_url.replace(
+                                                      /^https?:\/\//i,
+                                                      '',
+                                                  ),
+                                              url: supplier.website_url,
+                                              external: true,
+                                          },
+                                      ]
+                                    : []
+                            }
+                        />
                     </DetailItem>
-                    <DetailItem label={f('business_description')} span>
-                        {text(supplier.business_description)}
+                    <DetailItem label={f('business_registration_number')}>
+                        {text(supplier.business_registration_number)}
                     </DetailItem>
-                    <DetailItem label={t('supplier.onboarding.created')} span>
+                    <DetailItem label={f('business_address')}>
+                        {address(supplier.business_address)}
+                    </DetailItem>
+                    <DetailItem label={f('warehouse_address')}>
+                        {address(supplier.warehouse_address)}
+                    </DetailItem>
+                    <DetailItem label={f('trade_licence_number')}>
+                        {/* What staff keep on the record first; the round's otherwise. */}
+                        {supplier.trade_licence_number
+                            ? text(supplier.trade_licence_number)
+                            : fact(facts?.trade_licence_number)}
+                    </DetailItem>
+                    <DetailItem label={f('tax_identification_number')}>
+                        {/* What staff keep on the record first; the round's otherwise. */}
+                        {supplier.tax_identification_number
+                            ? text(supplier.tax_identification_number)
+                            : fact(facts?.tin_number)}
+                    </DetailItem>
+                    <DetailItem label={t('account.profile_edit.facts.bin')}>
+                        {fact(facts?.bin_number)}
+                    </DetailItem>
+                    <DetailItem label={t('supplier.onboarding.created')}>
                         {supplier.created_at
                             ? `${new Date(supplier.created_at).toLocaleString(locale)}${
                                   supplier.created_by
                                       ? ` · ${supplier.created_by}`
                                       : ''
                               }`
-                            : '—'}
+                            : text(null)}
                     </DetailItem>
-                </DetailList>
-            </SectionCard>
-
-            <SectionCard title={t('account.profile_edit.steps.registration')}>
-                <DetailList columns={3}>
-                    <DetailItem label={f('business_registration_number')}>
-                        {text(supplier.business_registration_number)}
-                    </DetailItem>
-                    <DetailItem label={f('trade_licence_number')}>
-                        {text(supplier.trade_licence_number)}
-                    </DetailItem>
-                    <DetailItem label={f('tax_identification_number')}>
-                        {text(supplier.tax_identification_number)}
-                    </DetailItem>
-                </DetailList>
-            </SectionCard>
-
-            <SectionCard title={t('account.profile_edit.steps.addresses')}>
-                <DetailList>
-                    <DetailItem label={f('business_address')}>
-                        {text(supplier.business_address)}
-                    </DetailItem>
-                    <DetailItem label={f('warehouse_address')}>
-                        {text(supplier.warehouse_address)}
+                    <DetailItem label={f('business_description')} span>
+                        {text(supplier.business_description)}
                     </DetailItem>
                 </DetailList>
             </SectionCard>
