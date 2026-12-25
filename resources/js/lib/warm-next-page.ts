@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { http, router } from '@inertiajs/react';
 
 /**
  * Where the links are that lead from page to page: the sidebar (the phone's
@@ -6,22 +6,27 @@ import { router } from '@inertiajs/react';
  */
 const NAVIGATION = '[data-slot="sidebar"], header';
 
-/** The page a prefetched answer is for, read without taking it apart. */
-export function componentOf(answer: unknown): string | null {
-    const data = (answer as { response?: { data?: unknown } } | null)?.response
-        ?.data;
+/** The page an answer of Banij's is for, read without taking it apart. */
+export function componentOf(answer: {
+    data?: unknown;
+    headers?: Record<string, string>;
+}): string | null {
+    const { data, headers = {} } = answer;
+    const isPage =
+        headers['x-inertia'] === 'true' || headers['X-Inertia'] === 'true';
 
-    if (typeof data === 'string') {
-        return /"component":"([^"]+)"/.exec(data)?.[1] ?? null;
+    if (!isPage || typeof data !== 'string') {
+        return null;
     }
 
-    if (typeof data === 'object' && data !== null && 'component' in data) {
-        const { component } = data;
+    // As JSON writes it: `orders\/index` is `orders/index`.
+    const written = /"component":("(?:[^"\\]|\\.)+")/.exec(data)?.[1];
 
-        return typeof component === 'string' ? component : null;
+    try {
+        return written ? (JSON.parse(written) as string) : null;
+    } catch {
+        return null;
     }
-
-    return null;
 }
 
 /** A link of Banij's own, to another of its pages, opened in place. */
@@ -50,14 +55,21 @@ function pageLinkOf(target: EventTarget | null): string | null {
  * A pointer resting on a link already has Inertia fetch the page's data
  * (`prefetch` on the sidebar's links); its code, a dozen small files, then
  * waited for the click: on a slow connection a second or more after the data
- * was in. It is now fetched as soon as the data says which page it is.
+ * was in. It is now fetched the moment any page's answer arrives (Inertia's
+ * own "prefetched" event only comes with the click), which for a page opened
+ * by a click is what Inertia does next anyway.
  *
  * A finger has no hover, so on a phone nothing was fetched before the tap had
  * ended. A touch on a link now starts it, the moment the finger lands.
  */
 export function startWarmingNextPages(): () => void {
-    const stopListening = router.on('prefetched', (event) => {
-        const component = componentOf(event.detail.response);
+    // The server draws pages from this same code, and has no links to touch.
+    if (typeof window === 'undefined') {
+        return () => {};
+    }
+
+    const stopListening = http.onResponse((answer) => {
+        const component = componentOf(answer);
 
         if (component) {
             void Promise.resolve(router.resolveComponent(component)).catch(
@@ -66,6 +78,8 @@ export function startWarmingNextPages(): () => void {
                 },
             );
         }
+
+        return answer;
     });
 
     const onPointerDown = (event: PointerEvent) => {

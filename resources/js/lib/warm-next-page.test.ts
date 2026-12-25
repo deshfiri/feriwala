@@ -2,19 +2,21 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { listeners, prefetch, resolveComponent } = vi.hoisted(() => ({
-    listeners: new Map<string, (event: unknown) => void>(),
+const { answered, prefetch, resolveComponent } = vi.hoisted(() => ({
+    answered: [] as ((answer: unknown) => unknown)[],
     prefetch: vi.fn(),
     resolveComponent: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('@inertiajs/react', () => ({
-    router: {
-        on: (name: string, listener: (event: unknown) => void) => {
-            listeners.set(name, listener);
+    http: {
+        onResponse: (handler: (answer: unknown) => unknown) => {
+            answered.push(handler);
 
-            return () => listeners.delete(name);
+            return () => answered.splice(answered.indexOf(handler), 1);
         },
+    },
+    router: {
         prefetch,
         resolveComponent,
     },
@@ -50,26 +52,26 @@ const touch = (id: string, pointerType = 'touch') =>
     );
 
 describe('the next page, made ready before it is asked for', () => {
-    it('fetches the code of a page whose data was prefetched', () => {
-        listeners.get('prefetched')?.({
-            detail: {
-                response: {
-                    response: {
-                        data: '{"component":"wallet/index","props":{}}',
-                    },
-                },
-            },
-        });
+    it('fetches the code of a page as soon as its answer arrives', () => {
+        const answer = {
+            status: 200,
+            // Laravel writes the slash escaped.
+            data: '{"component":"wallet\\/index","props":{}}',
+            headers: { 'x-inertia': 'true' },
+        };
 
+        expect(answered[0]?.(answer)).toBe(answer);
         expect(resolveComponent).toHaveBeenCalledWith('wallet/index');
     });
 
-    it('reads which page it is from an answer already read, too', () => {
+    it('reads only answers that are pages of Banij', () => {
         expect(
-            componentOf({ response: { data: { component: 'orders/show' } } }),
-        ).toBe('orders/show');
-        expect(componentOf({ response: { data: '<html>' } })).toBeNull();
-        expect(componentOf(null)).toBeNull();
+            componentOf({ data: '{"component":"orders/show"}', headers: {} }),
+        ).toBeNull();
+        expect(
+            componentOf({ data: '<html>', headers: { 'x-inertia': 'true' } }),
+        ).toBeNull();
+        expect(componentOf({})).toBeNull();
     });
 
     it('starts on a finger landing on a menu link', () => {
@@ -90,5 +92,15 @@ describe('the next page, made ready before it is asked for', () => {
         touch('body');
 
         expect(prefetch).not.toHaveBeenCalled();
+    });
+
+    it('does nothing where pages are drawn on the server', () => {
+        vi.stubGlobal('window', undefined);
+
+        try {
+            expect(() => startWarmingNextPages()()).not.toThrow();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 });
