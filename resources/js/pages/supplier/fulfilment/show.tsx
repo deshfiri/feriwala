@@ -17,12 +17,21 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
+import { useConfirm } from '@/hooks/use-confirm';
+import type { Money } from '@/lib/money';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
 import { advance, index } from '@/routes/supplier/fulfilment';
 import ReasonTextarea from '@/components/forms/reason-textarea';
 
-type Action = 'confirm' | 'decline' | 'start_preparing' | 'mark_ready';
+type Action =
+    | 'confirm'
+    | 'decline'
+    | 'start_preparing'
+    | 'mark_ready'
+    | 'confirm_handover';
 
 type Commitment = {
     id: string;
@@ -33,7 +42,21 @@ type Commitment = {
     is_terminal: boolean;
     product_name: string;
     sku: string;
+    variant: string | null;
     quantity: number;
+    order_reference: string;
+    rate: Money | null;
+    total: Money | null;
+    allocated_at: string | null;
+    pickup_instructions: string | null;
+    handed_over_at: string | null;
+    receipt: {
+        received: number;
+        approved: number;
+        rejected: number;
+        condition: string;
+        note: string | null;
+    } | null;
     supply_mode: string;
     supply_mode_label: string;
     lead_time_days: number | null;
@@ -58,7 +81,10 @@ type Commitment = {
 const REASON_REQUIRED: Action[] = ['decline'];
 
 /**
- * A Supplier's own fulfilment commitment, with the self-service actions
+ * A purchase request from Banij for one order line (D131): the vendor
+ * accepts or rejects it, prepares it, makes it ready for pickup and confirms
+ * the handover; Banij then checks the goods and the result shows here. The
+ * self-service actions
  * {@see \App\Http\Controllers\Supplier\FulfilmentController::advance()}
  * derives straight from the state machine — no route this Supplier may
  * legally take is ever missing a button.
@@ -70,6 +96,7 @@ export default function SupplierFulfilmentShow({
 }) {
     const { t, locale } = useTranslation();
     const [pendingAction, setPendingAction] = useState<Action | null>(null);
+    const confirm = useConfirm();
 
     const form = useForm({ action: '', reason: '', expected_ready_at: '' });
 
@@ -86,8 +113,23 @@ export default function SupplierFulfilmentShow({
             return;
         }
 
-        form.transform(() => ({ action }));
-        form.post(advance(commitment.id).url, { preserveScroll: true });
+        const send = () => {
+            form.transform(() => ({ action }));
+            form.post(advance(commitment.id).url, { preserveScroll: true });
+        };
+
+        // The handover moves the vendor's units to Banij, so it is confirmed first.
+        if (action === 'confirm_handover') {
+            void confirm({
+                description: t('supplier.fulfilment.handover_confirm'),
+                confirmLabel: t('supplier.fulfilment.actions.confirm_handover'),
+                destructive: false,
+            }).then((yes) => yes && send());
+
+            return;
+        }
+
+        send();
     };
 
     const submitWithDetails = (event: FormEvent) => {
@@ -131,15 +173,91 @@ export default function SupplierFulfilmentShow({
                     }
                 />
 
+                {commitment.pickup_instructions &&
+                    !commitment.handed_over_at && (
+                        <Notice
+                            tone="info"
+                            title={t('supplier.fulfilment.pickup_title')}
+                        >
+                            <span className="whitespace-pre-line">
+                                {commitment.pickup_instructions}
+                            </span>
+                        </Notice>
+                    )}
+
+                {commitment.receipt && (
+                    <SectionCard title={t('supplier.fulfilment.receipt_title')}>
+                        <dl className="grid grid-cols-3 gap-4 text-sm">
+                            {(
+                                [
+                                    ['received', commitment.receipt.received],
+                                    ['approved', commitment.receipt.approved],
+                                    ['rejected', commitment.receipt.rejected],
+                                ] as const
+                            ).map(([key, figure]) => (
+                                <div key={key}>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t(
+                                            `supplier.fulfilment.receipt.${key}`,
+                                        )}
+                                    </dt>
+                                    <dd className="text-base font-semibold tabular-nums">
+                                        {figure.toLocaleString(locale)}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                        {commitment.receipt.note && (
+                            <p className="mt-3 text-sm whitespace-pre-line">
+                                {commitment.receipt.note}
+                            </p>
+                        )}
+                    </SectionCard>
+                )}
+
                 <SectionCard title={t('supplier.fulfilment.details')}>
                     <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+                        <div>
+                            <dt className="text-muted-foreground text-xs">
+                                {t('supplier.fulfilment.order')}
+                            </dt>
+                            <dd>{commitment.order_reference}</dd>
+                        </div>
                         <div>
                             <dt className="text-muted-foreground text-xs">
                                 {t('supplier.fulfilment.quantity')}
                             </dt>
                             <dd>
                                 {commitment.quantity.toLocaleString(locale)}
+                                {commitment.variant &&
+                                    ` · ${commitment.variant}`}
                             </dd>
+                        </div>
+                        {commitment.rate && (
+                            <div>
+                                <dt className="text-muted-foreground text-xs">
+                                    {t('supplier.fulfilment.rate')}
+                                </dt>
+                                <dd>
+                                    <MoneyAmount amount={commitment.rate} />
+                                </dd>
+                            </div>
+                        )}
+                        {commitment.total && (
+                            <div>
+                                <dt className="text-muted-foreground text-xs">
+                                    {t('supplier.fulfilment.total')}
+                                </dt>
+                                <dd className="font-semibold">
+                                    <MoneyAmount amount={commitment.total} />
+                                </dd>
+                            </div>
+                        )}
+                        <div>
+                            <dt className="text-muted-foreground text-xs">
+                                {t('supplier.fulfilment.allocated_at')}
+                            </dt>
+                            <dd>{at(commitment.allocated_at)}</dd>
                         </div>
                         <div>
                             <dt className="text-muted-foreground text-xs">

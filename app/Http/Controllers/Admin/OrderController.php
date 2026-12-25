@@ -80,11 +80,15 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\HandOverSupplierGoods;
+use App\Domain\Supplier\Actions\RecordSupplierGoodsReceipt;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierGoodsReceipt;
+use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Tax\Enums\TaxMode;
 use App\Http\Controllers\Controller;
 use App\Integrations\Courier\CourierManager;
@@ -141,6 +145,7 @@ class OrderController extends Controller
         protected AllocateOrderLineSource $allocate,
         protected AdvanceSupplierFulfilmentCommitment $advanceCommitment,
         protected ReleaseSupplierCommitment $releaseCommitment,
+        protected HandOverSupplierGoods $handover,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected AdvanceOrderDeliveryStatus $advanceDelivery,
         protected AdvanceOrderCourierStatus $advanceCourier,
@@ -617,6 +622,10 @@ class OrderController extends Controller
                     'allocated_quantity' => (int) $item->activeAllocations->sum('quantity'),
                     'remaining_quantity' => max(0, $item->quantity - (int) $item->activeAllocations->sum('quantity')),
                     'can_allocate' => $canAllocate,
+                    // A line checkout gave a vendor, followed as any vendor order is (D131).
+                    'vendor_commitment' => $item->activeAllocations->isEmpty()
+                        ? $this->checkoutCommitmentSummary($item, $canViewSupplierPricing, $canManageFulfilmentCommitment)
+                        : null,
                 ])->all(),
                 'payment' => $payment === null ? null : [
                     'reference' => $payment->reference,
@@ -1352,12 +1361,12 @@ class OrderController extends Controller
 
         /** @var SupplierFulfilmentCommitment $commitmentModel */
         $commitmentModel = SupplierFulfilmentCommitment::query()
-            ->whereHas('allocation', fn ($query) => $query->where('order_item_id', $line->id))
+            ->where('order_item_id', $line->id)
             ->where('public_id', $commitment)
             ->firstOrFail();
 
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['confirm', 'start_preparing', 'mark_ready', 'fail', 'cancel'])],
+            'action' => ['required', Rule::in(['confirm', 'start_preparing', 'mark_ready', 'collect', 'fail', 'cancel'])],
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,fail,cancel'],
         ]);
 
@@ -1366,6 +1375,7 @@ class OrderController extends Controller
                 'confirm' => $this->advanceCommitment->confirm($commitmentModel, $actor),
                 'start_preparing' => $this->advanceCommitment->startPreparing($commitmentModel, $actor),
                 'mark_ready' => $this->advanceCommitment->markReady($commitmentModel, $actor),
+                'collect' => $this->handover->collected($commitmentModel, $actor, $validated['reason'] ?? null),
                 // Either way the vendor will not supply it: given back whole, for another source (D131).
                 'fail' => $this->releaseCommitment->handle($commitmentModel, $validated['reason'], $actor, SupplierStatusChangeSource::Staff, failed: true),
                 'cancel' => $this->releaseCommitment->handle($commitmentModel, $validated['reason'], $actor, SupplierStatusChangeSource::Staff),
@@ -1378,6 +1388,72 @@ class OrderController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.commitment_updated')]);
 
         return back();
+    }
+
+    /**
+     * Banij checking goods it collected from a vendor (D131): received,
+     * approved and their condition. Only collected goods can be checked.
+     */
+    public function checkVendorGoods(Request $request, string $order, string $item, string $commitment, RecordSupplierGoodsReceipt $record): RedirectResponse
+    {
+        $actor = $this->actor($request);
+        $model = $this->staffCommitment($request, $order, $item, $commitment);
+
+        $validated = $request->validate([
+            'received' => ['required', 'integer', 'min:0'],
+            'approved' => ['required', 'integer', 'min:0', 'lte:received'],
+            'condition' => ['required', Rule::in(SupplierGoodsReceipt::CONDITIONS)],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $record->handle($model, $actor, (int) $validated['received'], (int) $validated['approved'], $validated['condition'], $validated['note'] ?? null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['approved' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.vendor_goods_checked')]);
+
+        return back();
+    }
+
+    /**
+     * What the vendor is told about the collection (D131), until it hands over.
+     */
+    public function setVendorPickup(Request $request, string $order, string $item, string $commitment): RedirectResponse
+    {
+        $model = $this->staffCommitment($request, $order, $item, $commitment);
+
+        $validated = $request->validate(['pickup_instructions' => ['nullable', 'string', 'max:1000']]);
+
+        if ($model->status->isHandedOver() || $model->status->isTerminal()) {
+            throw ValidationException::withMessages(['pickup_instructions' => __('orders.admin.vendor_pickup_closed')]);
+        }
+
+        $text = trim((string) ($validated['pickup_instructions'] ?? ''));
+        $model->forceFill(['pickup_instructions' => $text === '' ? null : $text])->save();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('orders.admin.vendor_pickup_saved')]);
+
+        return back();
+    }
+
+    protected function staffCommitment(Request $request, string $order, string $item, string $commitment): SupplierFulfilmentCommitment
+    {
+        $actor = $this->actor($request);
+        $record = $this->order($order);
+
+        Gate::forUser($actor)->authorize('manageFulfilmentCommitment', $record);
+
+        $line = $this->line($record, $item);
+
+        /** @var SupplierFulfilmentCommitment $model */
+        $model = SupplierFulfilmentCommitment::query()
+            ->where('order_item_id', $line->id)
+            ->where('public_id', $commitment)
+            ->firstOrFail();
+
+        return $model;
     }
 
     /**
@@ -1595,6 +1671,45 @@ class OrderController extends Controller
             return null;
         }
 
+        return $this->commitmentSummary($commitment, $offer, $canManage);
+    }
+
+    /**
+     * The commitment of a line checkout gave a vendor, with no staff
+     * allocation behind it (D131): the vendor accepts it and hands it over
+     * like any other, and staff collect and check it from here.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function checkoutCommitmentSummary(OrderItem $item, bool $canView, bool $canManage): ?array
+    {
+        if (! $canView || $item->supplier_offer_id === null) {
+            return null;
+        }
+
+        /** @var SupplierFulfilmentCommitment|null $commitment */
+        $commitment = SupplierFulfilmentCommitment::query()
+            ->where('order_item_id', $item->id)
+            ->whereNull('order_item_allocation_id')
+            ->with(['offer.supplier', 'receipt', 'statusHistory.changedBy:id,name'])
+            ->latest('id')
+            ->first();
+
+        if ($commitment === null) {
+            return null;
+        }
+
+        return [
+            ...$this->commitmentSummary($commitment, $commitment->offer, $canManage),
+            'vendor' => $commitment->offer->supplier->business_name,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function commitmentSummary(SupplierFulfilmentCommitment $commitment, SupplierOffer $offer, bool $canManage): array
+    {
         // Every transition this batch ships is staff-initiated -- see
         // AdvanceSupplierFulfilmentCommitment. A Supplier confirming their
         // own commitment is Advanced Order Management's own dependency, not
@@ -1604,6 +1719,8 @@ class OrderController extends Controller
             FulfilmentCommitmentStatus::Confirmed->value => 'confirm',
             FulfilmentCommitmentStatus::Preparing->value => 'start_preparing',
             FulfilmentCommitmentStatus::Ready->value => 'mark_ready',
+            // Banij's collection team has the goods; checking them is its own form (D131).
+            FulfilmentCommitmentStatus::UnderVerification->value => 'collect',
             FulfilmentCommitmentStatus::Failed->value => 'fail',
             FulfilmentCommitmentStatus::Cancelled->value => 'cancel',
         ];
@@ -1626,6 +1743,19 @@ class OrderController extends Controller
             'failed_at' => $commitment->failed_at?->toIso8601String(),
             'cancelled_reason' => $commitment->cancelled_reason,
             'cancelled_at' => $commitment->cancelled_at?->toIso8601String(),
+            'reference' => $commitment->reference,
+            'pickup_instructions' => $commitment->pickup_instructions,
+            'handed_over_at' => $commitment->handed_over_at?->toIso8601String(),
+            'collected_at' => $commitment->collected_at?->toIso8601String(),
+            'can_check' => $canManage && $commitment->status === FulfilmentCommitmentStatus::UnderVerification,
+            'can_set_pickup' => $canManage && ! $commitment->status->isHandedOver() && ! $commitment->status->isTerminal(),
+            'receipt' => $commitment->receipt === null ? null : [
+                'received' => $commitment->receipt->received_quantity,
+                'approved' => $commitment->receipt->approved_quantity,
+                'rejected' => $commitment->receipt->rejected_quantity,
+                'condition' => $commitment->receipt->condition,
+                'note' => $commitment->receipt->note,
+            ],
             'can_manage' => $canManage,
             'available_actions' => $canManage
                 ? array_values(array_filter(

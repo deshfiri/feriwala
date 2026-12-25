@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\HandOverSupplierGoods;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
@@ -41,6 +42,7 @@ class FulfilmentController extends Controller
     public function __construct(
         protected AdvanceSupplierFulfilmentCommitment $advance,
         protected ReleaseSupplierCommitment $release,
+        protected HandOverSupplierGoods $handover,
     ) {}
 
     public function index(Request $request): Response
@@ -49,7 +51,7 @@ class FulfilmentController extends Controller
 
         $commitments = SupplierFulfilmentCommitment::query()
             ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
-            ->with(['offer', 'allocation.orderItem'])
+            ->with(['offer', 'allocation', 'orderItem.order', 'receipt'])
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()
@@ -61,7 +63,7 @@ class FulfilmentController extends Controller
     public function show(Request $request, string $commitment): Response
     {
         $supplier = $this->supplier($request);
-        $model = $this->commitment($supplier, $commitment, ['offer', 'allocation.orderItem', 'statusHistory']);
+        $model = $this->commitment($supplier, $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']);
 
         return Inertia::render('supplier/fulfilment/show', ['commitment' => $this->row($model, detailed: true)]);
     }
@@ -79,7 +81,7 @@ class FulfilmentController extends Controller
         $model = $this->commitment($supplier, $commitment, ['offer']);
 
         $validated = $request->validate([
-            'action' => ['required', Rule::in(['confirm', 'decline', 'start_preparing', 'mark_ready'])],
+            'action' => ['required', Rule::in(['confirm', 'decline', 'start_preparing', 'mark_ready', 'confirm_handover'])],
             'reason' => ['nullable', 'string', 'max:1000', 'required_if:action,decline'],
             'expected_ready_at' => ['nullable', 'date', 'after:now'],
         ]);
@@ -94,6 +96,7 @@ class FulfilmentController extends Controller
                 'decline' => $this->release->handle($model, $validated['reason'], null, SupplierStatusChangeSource::Supplier),
                 'start_preparing' => $this->advance->startPreparing($model, null, SupplierStatusChangeSource::Supplier),
                 'mark_ready' => $this->advance->markReady($model, null, SupplierStatusChangeSource::Supplier),
+                'confirm_handover' => $this->handover->byVendor($model),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),
             };
         } catch (InvalidArgumentException|IllegalStateTransition $exception) {
@@ -126,7 +129,10 @@ class FulfilmentController extends Controller
     protected function row(SupplierFulfilmentCommitment $commitment, bool $detailed = false): array
     {
         $offer = $commitment->offer;
-        $item = $commitment->allocation->orderItem;
+        $item = $commitment->orderItem;
+        // The rate agreed when the line was given to the vendor: a staff
+        // allocation's own, or the price version checkout took (D131).
+        $rate = $commitment->allocation !== null ? $commitment->allocation->unit_cost : $item->supplier_rate;
 
         // The verbs a Supplier sees for themselves -- "Decline", never
         // "Cancel" -- derived from the same transitionsTo() the admin panel
@@ -137,6 +143,7 @@ class FulfilmentController extends Controller
             FulfilmentCommitmentStatus::Confirmed->value => 'confirm',
             FulfilmentCommitmentStatus::Preparing->value => 'start_preparing',
             FulfilmentCommitmentStatus::Ready->value => 'mark_ready',
+            FulfilmentCommitmentStatus::HandedOver->value => 'confirm_handover',
             FulfilmentCommitmentStatus::Cancelled->value => 'decline',
         ];
 
@@ -149,7 +156,24 @@ class FulfilmentController extends Controller
             'is_terminal' => $commitment->status->isTerminal(),
             'product_name' => $item->product_name,
             'sku' => $item->sku,
+            'variant' => $item->variant_label,
             'quantity' => $commitment->quantity,
+            // A purchase request from Banij (D131): its number, the agreed
+            // rate and total, when it was given, and how to hand it over.
+            // Never the customer, a partner, Banij's price or its margin.
+            'order_reference' => $item->order->reference,
+            'rate' => $rate?->jsonSerialize(),
+            'total' => $rate?->multipliedBy($commitment->quantity)->jsonSerialize(),
+            'allocated_at' => $commitment->created_at?->toIso8601String(),
+            'pickup_instructions' => $commitment->pickup_instructions,
+            'handed_over_at' => $commitment->handed_over_at?->toIso8601String(),
+            'receipt' => $commitment->receipt === null ? null : [
+                'received' => $commitment->receipt->received_quantity,
+                'approved' => $commitment->receipt->approved_quantity,
+                'rejected' => $commitment->receipt->rejected_quantity,
+                'condition' => $commitment->receipt->condition,
+                'note' => $commitment->receipt->note,
+            ],
             'supply_mode' => $offer->supply_mode->value,
             'supply_mode_label' => $offer->supply_mode->label(),
             'lead_time_days' => $offer->lead_time_days,

@@ -77,7 +77,9 @@ test('the full happy path: awaiting confirmation, confirmed, preparing, ready', 
 
     $commitment = $action->markReady($commitment, $staff);
     expect($commitment->status)->toBe(FulfilmentCommitmentStatus::Ready)
-        ->and($commitment->status->isTerminal())->toBeTrue();
+        ->and($commitment->status->isTerminal())->toBeFalse()
+        // Ready for pickup now leads on to the handover and Banij's check (D131), but holds no capacity.
+        ->and($commitment->status->holdsCapacity())->toBeFalse();
 });
 
 test('a confirmed commitment can fail instead of being prepared', function () {

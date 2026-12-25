@@ -361,6 +361,7 @@ return [
             'physical' => 'In stock',
             'held' => 'Held for orders',
             'available' => 'Available',
+            'supplied' => 'Supplied',
         ],
     ],
 
@@ -402,9 +403,9 @@ return [
 
     'fulfilment' => [
         'title' => 'Fulfilment',
-        'description' => 'Commitments to fulfil order lines with no physical stock behind them yet. Confirm, prepare and mark them ready.',
-        'empty_title' => 'No fulfilment commitments yet',
-        'empty_description' => 'A commitment appears here once staff allocates an on-demand or pre-order offer of yours to an order.',
+        'description' => 'Orders Banij gave you to supply. Accept them, prepare them and hand them over to Banij.',
+        'empty_title' => 'No orders to supply yet',
+        'empty_description' => 'An order appears here when Banij gives you one to supply.',
         'product' => 'Product',
         'quantity' => 'Quantity',
         'supply_mode' => 'Supply mode',
@@ -422,10 +423,23 @@ return [
         'details' => 'Commitment details',
         'updated' => 'Fulfilment commitment updated.',
         'actions' => [
-            'confirm' => 'Confirm',
-            'decline' => 'Decline',
+            'confirm' => 'Accept',
+            'decline' => 'Reject',
             'start_preparing' => 'Start preparing',
-            'mark_ready' => 'Mark ready',
+            'mark_ready' => 'Mark ready for pickup',
+            'confirm_handover' => 'Confirm handover',
+        ],
+        'handover_confirm' => 'Confirm only once Banij\'s collection team has taken the goods. They then leave your stock and Banij checks them.',
+        'pickup_title' => 'Pickup instructions',
+        'receipt_title' => 'Banij\'s check',
+        'order' => 'Order',
+        'rate' => 'Your rate',
+        'total' => 'Total',
+        'allocated_at' => 'Given to you',
+        'receipt' => [
+            'received' => 'Received',
+            'approved' => 'Approved',
+            'rejected' => 'Not approved',
         ],
     ],
 

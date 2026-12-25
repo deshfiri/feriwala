@@ -5,6 +5,7 @@ namespace App\Http\Resources\Mobile\Supplier\Fulfilment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Http\Resources\Mobile\MoneyResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -26,7 +27,8 @@ class SupplierFulfilmentResource extends JsonResource
     public function toArray(Request $request): array
     {
         $offer = $this->offer;
-        $item = $this->allocation->orderItem;
+        $item = $this->orderItem;
+        $rate = $this->allocation !== null ? $this->allocation->unit_cost : $item->supplier_rate;
 
         // The verbs a Supplier sees for themselves ("decline", never "cancel"),
         // derived from the same transitionsTo() the web reads. `fail` is never
@@ -35,6 +37,7 @@ class SupplierFulfilmentResource extends JsonResource
             FulfilmentCommitmentStatus::Confirmed->value => 'confirm',
             FulfilmentCommitmentStatus::Preparing->value => 'start_preparing',
             FulfilmentCommitmentStatus::Ready->value => 'mark_ready',
+            FulfilmentCommitmentStatus::HandedOver->value => 'confirm_handover',
             FulfilmentCommitmentStatus::Cancelled->value => 'decline',
         ];
 
@@ -49,6 +52,21 @@ class SupplierFulfilmentResource extends JsonResource
             'product_name' => $item->product_name,
             'sku' => $item->sku,
             'quantity' => $this->quantity,
+            // Added in D131: the purchase request from Banij as the vendor sees it.
+            'variant' => $item->variant_label,
+            'order_reference' => $item->order->reference,
+            'rate' => $rate === null ? null : new MoneyResource($rate),
+            'total' => $rate === null ? null : new MoneyResource($rate->multipliedBy($this->quantity)),
+            'allocated_at' => $this->created_at?->toIso8601String(),
+            'pickup_instructions' => $this->pickup_instructions,
+            'handed_over_at' => $this->handed_over_at?->toIso8601String(),
+            'receipt' => $this->receipt === null ? null : [
+                'received' => $this->receipt->received_quantity,
+                'approved' => $this->receipt->approved_quantity,
+                'rejected' => $this->receipt->rejected_quantity,
+                'condition' => $this->receipt->condition,
+                'note' => $this->receipt->note,
+            ],
             'supply_mode' => $offer->supply_mode->value,
             'supply_mode_label' => $offer->supply_mode->label(),
             'lead_time_days' => $offer->lead_time_days,

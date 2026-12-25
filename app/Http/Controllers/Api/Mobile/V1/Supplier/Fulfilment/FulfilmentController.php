@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Fulfilment;
 
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\HandOverSupplierGoods;
 use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\Supplier;
@@ -33,6 +34,7 @@ class FulfilmentController extends MobileController
     public function __construct(
         protected AdvanceSupplierFulfilmentCommitment $advance,
         protected ReleaseSupplierCommitment $release,
+        protected HandOverSupplierGoods $handover,
     ) {}
 
     /**
@@ -48,7 +50,7 @@ class FulfilmentController extends MobileController
         return SupplierFulfilmentResource::collection(
             SupplierFulfilmentCommitment::query()
                 ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
-                ->with(['offer', 'allocation.orderItem'])
+                ->with(['offer', 'allocation', 'orderItem.order', 'receipt'])
                 ->orderByDesc('id')
                 ->paginate(20)
                 ->withQueryString(),
@@ -62,7 +64,7 @@ class FulfilmentController extends MobileController
      */
     public function show(Request $request, string $commitment): SupplierFulfilmentDetailResource
     {
-        $model = $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation.orderItem', 'statusHistory']);
+        $model = $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']);
 
         return new SupplierFulfilmentDetailResource($model);
     }
@@ -70,7 +72,7 @@ class FulfilmentController extends MobileController
     /**
      * Advance a commitment
      *
-     * `confirm`, `decline`, `start_preparing` or `mark_ready`. Decline requires a
+     * `confirm`, `decline`, `start_preparing`, `mark_ready` or `confirm_handover`. Decline requires a
      * `reason` and cancels the commitment; a supplier never marks one failed.
      * `422` on `action` when the move is not legal from the current status.
      * `404` for another supplier's commitment. Returns the updated commitment.
@@ -91,6 +93,7 @@ class FulfilmentController extends MobileController
                 'decline' => $this->release->handle($model, $validated['reason'], null, SupplierStatusChangeSource::Supplier),
                 'start_preparing' => $this->advance->startPreparing($model, null, SupplierStatusChangeSource::Supplier),
                 'mark_ready' => $this->advance->markReady($model, null, SupplierStatusChangeSource::Supplier),
+                'confirm_handover' => $this->handover->byVendor($model),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),
             };
         } catch (InvalidArgumentException|IllegalStateTransition $exception) {
@@ -98,7 +101,7 @@ class FulfilmentController extends MobileController
         }
 
         return new SupplierFulfilmentDetailResource(
-            $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation.orderItem', 'statusHistory']),
+            $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']),
         );
     }
 

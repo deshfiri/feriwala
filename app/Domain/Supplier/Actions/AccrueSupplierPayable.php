@@ -33,6 +33,7 @@ class AccrueSupplierPayable
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected NotifySupplierOfOrder $notify,
+        protected RecordSupplierFulfilmentCommitment $commitments,
     ) {}
 
     public function handle(OrderItem $item): SupplierPayable
@@ -90,6 +91,9 @@ class AccrueSupplierPayable
                     accountId: $item->supplier_id,
                     module: PermissionModule::SupplierPayable->value,
                 ));
+
+                // The vendor accepts or rejects the line, as any it is given (D131).
+                $this->commitments->forCheckoutLine($item);
 
                 // The vendor hears of the line once it is really theirs (D131).
                 $this->notify->handle($payable);

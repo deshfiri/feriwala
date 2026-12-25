@@ -11,8 +11,10 @@ use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
@@ -66,19 +68,31 @@ class ReleaseSupplierCommitment
                 ? $this->advance->fail($locked, $actor, $reason, $source)
                 : $this->advance->cancel($locked, $actor, $reason, $source);
 
-            /** @var OrderItemAllocation $allocation */
-            $allocation = OrderItemAllocation::query()->lockForUpdate()->findOrFail($locked->order_item_allocation_id);
-            $order = $allocation->order;
+            // A staff allocation's, or a line checkout gave the vendor (D131).
+            /** @var OrderItemAllocation|null $allocation */
+            $allocation = $locked->order_item_allocation_id === null
+                ? null
+                : OrderItemAllocation::query()->lockForUpdate()->findOrFail($locked->order_item_allocation_id);
+            $item = $locked->orderItem;
+            $order = $item->order;
 
-            if ($allocation->reservation !== null) {
-                $this->stock->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
+            $reservation = $allocation !== null
+                ? $allocation->reservation
+                : OrderLineReservation::current($item);
+
+            if ($reservation !== null && ($allocation !== null || $reservation->supplier_offer_stock_id !== null)) {
+                $this->stock->giveBack($reservation, $order, $order->reference.': '.$reason);
             }
 
-            if ($allocation->payable !== null) {
-                $this->cancelPayable->cancelOne($allocation->payable, $reason, $actor?->id);
+            $payable = $allocation !== null
+                ? $allocation->payable
+                : SupplierPayable::query()->where('order_item_id', $item->id)->whereNull('order_item_allocation_id')->latest('id')->first();
+
+            if ($payable !== null) {
+                $this->cancelPayable->cancelOne($payable, $reason, $actor?->id);
             }
 
-            if ($allocation->status === AllocationStatus::Active) {
+            if ($allocation !== null && $allocation->status === AllocationStatus::Active) {
                 $allocation->forceFill([
                     'status' => AllocationStatus::Released,
                     'released_by' => $actor?->id,
