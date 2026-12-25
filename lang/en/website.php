@@ -611,8 +611,11 @@ return [
         'column' => ['code' => 'Code', 'scope' => 'Applies to', 'type' => 'Type', 'value' => 'Value', 'used' => 'Used', 'given' => 'Discount given', 'expires' => 'Ends', 'status' => 'Status'],
         'state' => ['on' => 'On', 'off' => 'Off', 'scheduled' => 'Not started', 'expired' => 'Ended', 'used_up' => 'Used up'],
         'section' => [
+            'details' => 'Details',
             'discount' => 'Discount',
+            'where' => 'Where it works',
             'limits' => 'Limits',
+            'schedule' => 'Dates and limits',
             'summary' => 'Summary',
             'scope_help' => 'The discount counts only the matching products, not the whole cart.',
         ],

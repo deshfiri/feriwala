@@ -7,11 +7,11 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Models\Coupon;
+use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\CouponReport;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Money\Money;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -32,14 +32,15 @@ class CouponReportController extends Controller
     {
         Gate::authorize('viewAny', Coupon::class);
 
-        [$module, $from, $to] = $this->filters($request);
+        [$module, $period] = $this->filters($request);
         $actor = $this->actor($request);
 
         return Inertia::render('admin/coupons/reports', [
             'module' => $module->value,
             'modules' => $this->modules(),
-            'filters' => ['from' => $from?->toDateString(), 'to' => $to?->toDateString()],
-            'report' => $this->serialise($this->report->handle($module, $from, $to, $this->mayViewProfit($actor))),
+            // The dashboards' period, for the same period button (owner, 2026-12-25).
+            'filters' => $period->toArray(),
+            'report' => $this->serialise($this->report->handle($module, $period->start, $period->end, $this->mayViewProfit($actor))),
             'can' => [
                 'export' => $actor->can(PermissionCatalogue::name(PermissionModule::Report, PermissionAction::Export)),
                 'profit' => $this->mayViewProfit($actor),
@@ -54,7 +55,9 @@ class CouponReportController extends Controller
         $actor = $this->actor($request);
         abort_unless($actor->can(PermissionCatalogue::name(PermissionModule::Report, PermissionAction::Export)), 403);
 
-        [$module, $from, $to] = $this->filters($request);
+        [$module, $period] = $this->filters($request);
+        $from = $period->start;
+        $to = $period->end;
         $report = $this->report->handle($module, $from, $to, false);
         $filename = 'coupons-'.$module->value.'-'.now()->format('Y-m-d').'.csv';
 
@@ -68,7 +71,7 @@ class CouponReportController extends Controller
             // A byte-order mark, so a spreadsheet opens Bangla names as Bangla (D6).
             fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, ['Module', 'From', 'To']);
-            fputcsv($handle, [$module->value, $from?->toDateString() ?? '', $to?->toDateString() ?? '']);
+            fputcsv($handle, [$module->value, $from?->toDateString() ?? '', $to->toDateString()]);
             fputcsv($handle, []);
             fputcsv($handle, ['Code', 'Name', 'Uses', 'Given back', 'Discount given', 'Held now', 'Budget', 'Currency']);
 
@@ -88,7 +91,12 @@ class CouponReportController extends Controller
     }
 
     /**
-     * @return array{0: CouponModule, 1: CarbonImmutable|null, 2: CarbonImmutable|null}
+     * The module and the period, read as the dashboards read theirs: a quick
+     * period, or `custom` with its first and last day. An address with only
+     * days (an older link) is taken as a range of its own; with neither, all
+     * time.
+     *
+     * @return array{0: CouponModule, 1: DashboardFilters}
      */
     protected function filters(Request $request): array
     {
@@ -98,13 +106,16 @@ class CouponReportController extends Controller
             $module = CouponModule::Package;
         }
 
-        $day = function (string $value): ?CarbonImmutable {
-            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1
-                ? CarbonImmutable::parse($value, (string) config('app.timezone'))
-                : null;
-        };
+        $query = $request->query();
 
-        return [$module, $day($request->string('from')->toString()), $day($request->string('to')->toString())];
+        if (! $request->filled('period') && ($request->filled('from') || $request->filled('to'))) {
+            $query['period'] = 'custom';
+        }
+
+        // Only the period: a partner or a website is no filter here.
+        unset($query['partner'], $query['website']);
+
+        return [$module, DashboardFilters::fromRequest($request->duplicate($query))];
     }
 
     /**

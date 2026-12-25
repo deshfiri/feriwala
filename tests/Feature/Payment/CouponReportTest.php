@@ -106,6 +106,32 @@ it('counts only uses in the chosen period', function () {
             ->where('report.common.discount.amount', '300.00'));
 });
 
+it('reads the period as the dashboards do: a quick period, a range of its own, or all time', function () {
+    $coupon = couponReportCoupon();
+    couponReportUse($coupon, '600.00')->forceFill(['redeemed_at' => now()->subMonths(2)])->save();
+    couponReportUse($coupon, '300.00');
+
+    $this->actingAs($this->admin)->get(route('admin.coupons.reports', ['period' => 'last_7_days']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.period', 'last_7_days')
+            ->has('filters.ranges.last_30_days')
+            ->has('filters.today')
+            ->where('report.common.uses', 1));
+
+    $this->actingAs($this->admin)->get(route('admin.coupons.reports', [
+        'period' => 'custom',
+        'from' => now()->subMonths(3)->toDateString(),
+        'to' => now()->subMonth()->toDateString(),
+    ]))->assertInertia(fn (Assert $page) => $page
+        ->where('filters.period', 'custom')
+        ->where('report.common.discount.amount', '600.00'));
+
+    $this->actingAs($this->admin)->get(route('admin.coupons.reports'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.period', 'all_time')
+            ->where('report.common.uses', 2));
+});
+
 it('exports each coupon\'s performance as a CSV', function () {
     $coupon = couponReportCoupon(['code' => 'CSVCODE']);
     couponReportUse($coupon, '600.00');

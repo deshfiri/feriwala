@@ -1,7 +1,8 @@
 import { Head, router, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
+import { Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageHeader from '@/components/page-header';
@@ -68,10 +69,8 @@ export default function WebsiteCoupons({
         });
     }
 
-    /** The coupon in the form: null closed, 'new' for a new one. */
-    const [editing, setEditing] = useState<WebsiteCouponRow | 'new' | null>(
-        null,
-    );
+    /** The coupon in the side panel: 'new' for a new one. */
+    const drawer = useCouponDrawer<WebsiteCouponRow | 'new'>();
     const [busy, setBusy] = useState<string | null>(null);
 
     const toggle = (coupon: WebsiteCouponRow) => {
@@ -128,7 +127,7 @@ export default function WebsiteCoupons({
                 variant="outline"
                 aria-label={t('website.coupons.edit')}
                 title={t('website.coupons.edit')}
-                onClick={() => setEditing(coupon)}
+                onClick={() => drawer.show(coupon)}
             >
                 <Pencil aria-hidden="true" />
             </Button>
@@ -227,46 +226,6 @@ export default function WebsiteCoupons({
         },
     ];
 
-    if (editing !== null) {
-        return (
-            <>
-                <Head title={t('website.coupons.title')} />
-
-                <WebsiteWorkspace
-                    website={website}
-                    scope={scope}
-                    current="coupons"
-                >
-                    <PageHeader
-                        title={t(
-                            editing === 'new'
-                                ? 'website.coupons.add'
-                                : 'website.coupons.edit',
-                        )}
-                        actions={
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setEditing(null)}
-                            >
-                                <ArrowLeft aria-hidden="true" />
-                                {t('website.coupons.title')}
-                            </Button>
-                        }
-                    />
-                    <WebsiteCouponForm
-                        key={editing === 'new' ? 'new' : editing.id}
-                        websiteId={website.id}
-                        api={api}
-                        coupon={editing === 'new' ? null : editing}
-                        choices={choices}
-                        onDone={() => setEditing(null)}
-                    />
-                </WebsiteWorkspace>
-            </>
-        );
-    }
-
     return (
         <>
             <Head title={t('website.coupons.title')} />
@@ -276,7 +235,7 @@ export default function WebsiteCoupons({
                     title={t('website.coupons.title')}
                     description={t('website.coupons.subtitle')}
                     actions={
-                        <Button size="sm" onClick={() => setEditing('new')}>
+                        <Button size="sm" onClick={() => drawer.show('new')}>
                             <Plus aria-hidden="true" />
                             {t('website.coupons.add')}
                         </Button>
@@ -348,7 +307,7 @@ export default function WebsiteCoupons({
                                 title={t('website.coupons.empty')}
                                 description={t('website.coupons.empty_help')}
                                 action={
-                                    <Button onClick={() => setEditing('new')}>
+                                    <Button onClick={() => drawer.show('new')}>
                                         <Plus aria-hidden="true" />
                                         {t('website.coupons.add')}
                                     </Button>
@@ -358,6 +317,19 @@ export default function WebsiteCoupons({
                     }
                 />
             </WebsiteWorkspace>
+
+            {drawer.target !== null && (
+                <WebsiteCouponForm
+                    key={drawer.key}
+                    websiteId={website.id}
+                    websiteName={website.name}
+                    api={api}
+                    coupon={drawer.target === 'new' ? null : drawer.target}
+                    choices={choices}
+                    open={drawer.open}
+                    onClose={drawer.hide}
+                />
+            )}
         </>
     );
 }

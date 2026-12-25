@@ -309,6 +309,16 @@ describe('versions, archiving and history', function () {
             ->toBe([CouponEvent::CREATED, CouponEvent::HELD, CouponEvent::CHANGED, CouponEvent::SWITCHED_OFF]);
     });
 
+    it('returns a new coupon to the list it was made from, its search and filters kept', function () {
+        $list = route('admin.coupons.index', ['module' => 'package', 'search' => 'EID', 'page' => 2]);
+
+        $this->actingAs($this->admin)->from($list)->post(route('admin.coupons.store'), [
+            'code' => 'BACKTO', 'type' => 'fixed', 'value' => '100', 'applies_to' => 'fees',
+        ])->assertSessionHasNoErrors()->assertRedirect($list);
+
+        expect(Coupon::query()->withCode('BACKTO')->exists())->toBeTrue();
+    });
+
     it('saves the partner lists and refuses a partner on both', function () {
         $this->actingAs($this->admin)->post(route('admin.coupons.store'), [
             'code' => 'CHOSEN', 'type' => 'percent', 'value' => '10', 'applies_to' => 'fees',
