@@ -102,6 +102,30 @@ describe('shipped skeletons', () => {
             expect(broken.map(([where]) => where)).toEqual([]);
         },
     );
+
+    // What a person sees: the skeleton each screen draws while it opens. A
+    // screen that ships one must draw it, as markup, without throwing.
+    it.each(files.map((path) => [path.slice(ROOT.length + 1), path]))(
+        '%s draws every skeleton it ships',
+        (_name, path) => {
+            const blank = tracesOf(path).filter(([, pieces, heads]) => {
+                if (!Array.isArray(pieces) || pieces.length === 0) {
+                    return false;
+                }
+
+                try {
+                    return !markupOf({
+                        heads,
+                        pieces: pieces as Piece[],
+                    }).includes('<');
+                } catch {
+                    return true;
+                }
+            });
+
+            expect(blank.map(([where]) => where)).toEqual([]);
+        },
+    );
 });
 
 describe('markupOf', () => {

@@ -12,9 +12,21 @@
  *   node scripts/trace-skeletons.mjs http://localhost:8006 \
  *       partner=<cookie file> admin=<cookie file> vendor=<cookie file>
  *
- * To redo a few screens only, name their routes; every other trace is kept:
+ * To redo a few screens only, name their routes; every other screen keeps
+ * exactly the trace it had, and so does every section file:
  *
- *   ONLY=/dashboard,/admin/dashboard node scripts/trace-skeletons.mjs …
+ *   ONLY=/dashboard,/admin/orders/:order node scripts/trace-skeletons.mjs …
+ *
+ * A screen with an open part (`/admin/orders/:order`) is reached through the
+ * list above it (`/admin/orders`), which is opened on the way but not redone.
+ * Name another way in with VIA=/route,… . A section file is redone only when
+ * named, as `section:<file name>`, along with a screen that shows it.
+ *
+ * To see which shipped skeletons no longer match their screens, without
+ * writing anything, add CHECK=1 (and DUMP=<folder> to keep both traces of
+ * each that differs). Every file is checked before it is written:
+ * one that would not draw, or a screen changed that was not to be redone,
+ * stops the run with nothing written.
  *
  * The onboarding steps are only shown to an account still being set up, each
  * at its own stage: trace them after the whole partner panel, with ONLY and the
@@ -35,7 +47,17 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync, gzipSync } from 'node:zlib';
+import {
+    buildPanel,
+    compareTraces,
+    guardPanel,
+    planOf,
+    readPanel,
+    screenTrace,
+    sectionProblems,
+    trimmed,
+    writePanel,
+} from './lib/skeleton-files.mjs';
 
 const [base, ...signIns] = process.argv.slice(2);
 const CHROME =
@@ -44,9 +66,15 @@ const CHROME =
 const OUT = fileURLToPath(
     new URL('../resources/js/skeletons/', import.meta.url),
 );
-/** The routes to redo, or nothing for all of them. */
-const ONLY = (process.env.ONLY ?? '').split(',').filter(Boolean);
-const wanted = (route) => ONLY.length === 0 || ONLY.includes(route);
+const listed = (name) => (process.env[name] ?? '').split(',').filter(Boolean);
+/** The screens and sections to redo, or nothing for all of them. */
+const ONLY = listed('ONLY');
+const ONLY_SCREENS = ONLY.filter((name) => !name.startsWith('section:'));
+const ONLY_SECTIONS = ONLY.filter((name) => name.startsWith('section:'));
+/** Only compare what ships with the screens as they are now. */
+const CHECK = process.env.CHECK === '1';
+const wanted = (route) => ONLY.length === 0 || ONLY_SCREENS.includes(route);
+const sectionWanted = (key) => ONLY.length === 0 || ONLY_SECTIONS.includes(key);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Where each panel starts, and which addresses are its own. */
@@ -152,6 +180,38 @@ function routeOf(path) {
         .sort((a, b) => a.split(':').length - b.split(':').length)[0];
 }
 
+/**
+ * Screens opened only on the way to one being redone, never redone
+ * themselves: the list above each screen with an open part, and VIA.
+ */
+const VIA = new Set([
+    ...listed('VIA'),
+    ...ONLY_SCREENS.flatMap((route) => {
+        const parts = route.split('/');
+
+        for (let end = parts.length - 1; end > 1; end--) {
+            const above = parts.slice(0, end).join('/');
+
+            if (!above.includes(':') && routes.includes(above)) {
+                return [above];
+            }
+        }
+
+        return [];
+    }),
+]);
+const opened = (route) => wanted(route) || (ONLY.length > 0 && VIA.has(route));
+
+/** The browsers still open, closed with the run however it ends. */
+const browsers = new Set();
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+        browsers.forEach((close) => close());
+        process.exit(1);
+    });
+}
+
 async function browser() {
     const profile = mkdtempSync(join(tmpdir(), 'banij-skeletons-'));
     const port = 9500 + Math.floor(Math.random() * 30000);
@@ -168,10 +228,14 @@ async function browser() {
         ],
         { stdio: 'ignore' },
     );
+    let closing = false;
     const close = () => {
+        closing = true;
+        browsers.delete(close);
         chrome.kill('SIGKILL');
         rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
     };
+    browsers.add(close);
     let address;
 
     for (let tries = 0; tries < 80 && !address; tries++) {
@@ -188,13 +252,42 @@ async function browser() {
     let last = 0;
     socket.addEventListener('message', ({ data }) => {
         const { id, result } = JSON.parse(data);
-        waiting.get(id)?.(result);
+        waiting.get(id)?.resolve(result);
         waiting.delete(id);
     });
 
+    // A headless browser now and then goes away mid-walk. Every question
+    // still waiting fails then, so the walk is taken again with a new one
+    // rather than waiting for an answer that never comes.
+    let gone = false;
+    const lost = () =>
+        Object.assign(new Error('The browser went away.'), {
+            browserLost: true,
+        });
+    socket.addEventListener('close', () => {
+        gone = true;
+
+        if (closing) {
+            return;
+        }
+
+        for (const { reject } of waiting.values()) {
+            reject(lost());
+        }
+
+        waiting.clear();
+        close();
+    });
+
     const ask = (method, params = {}, sessionId) =>
-        new Promise((resolve) => {
-            waiting.set(++last, resolve);
+        new Promise((resolve, reject) => {
+            if (gone) {
+                reject(lost());
+
+                return;
+            }
+
+            waiting.set(++last, { resolve, reject });
             socket.send(
                 JSON.stringify({ id: last, method, params, sessionId }),
             );
@@ -273,7 +366,8 @@ async function walk(panel, cookie, [width, height], known = []) {
                 !route.includes(':') &&
                 // A route named in ONLY is wanted even where a walk of
                 // everything passes it by: the payment page, the mobile check.
-                (ONLY.includes(route) ||
+                (ONLY_SCREENS.includes(route) ||
+                    VIA.has(route) ||
                     !/export|download|login|logout|register|password|\.|two-factor|verify|checkout/.test(
                         route,
                     )),
@@ -299,7 +393,7 @@ async function walk(panel, cookie, [width, height], known = []) {
         const path = queue.shift();
         const route = routeOf(path);
 
-        if (!route || seen.has(route) || !owns(path) || !wanted(route)) {
+        if (!route || seen.has(route) || !owns(path) || !opened(route)) {
             continue;
         }
 
@@ -331,7 +425,8 @@ async function walk(panel, cookie, [width, height], known = []) {
     }
 
     for (const [route, presses] of OPENED[panel]) {
-        if (!wanted(route)) {
+        // A section is redone where it opens, whichever screen that is.
+        if (!wanted(route) && ONLY_SECTIONS.length === 0) {
             continue;
         }
 
@@ -375,71 +470,58 @@ async function walk(panel, cookie, [width, height], known = []) {
     return { remembered, addresses };
 }
 
-/**
- * One page of a list at most: all of it, as the widest row decides how wide the
- * columns are; the rest of a longer list is never in view at once.
- */
-const MOST_ALIKE = 25;
+/** A walk, taken again with a new browser if one goes away mid-walk. */
+async function walkSurely(...walking) {
+    for (let tries = 1; ; tries++) {
+        try {
+            return await walk(...walking);
+        } catch (error) {
+            if (!error?.browserLost || tries === 3) {
+                throw error;
+            }
 
-function trimmed(piece) {
-    if (typeof piece === 'string') {
-        return piece.replace(/\d+\.\d{3,}/g, (number) =>
-            String(Math.round(number * 100) / 100),
-        );
-    }
-
-    const [head, ...inside] = piece;
-    const alike = new Map();
-
-    return [
-        head,
-        ...inside
-            .filter((child) => {
-                if (typeof child === 'string') {
-                    return true;
-                }
-
-                const count = (alike.get(child[0]) ?? 0) + 1;
-                alike.set(child[0], count);
-
-                return count <= MOST_ALIKE;
-            })
-            .map(trimmed),
-    ];
-}
-
-/** The same trace, its heads numbered in `heads`. */
-function shared({ heads: own, pieces }, heads, known) {
-    const number = (index) => {
-        const head = own[index];
-
-        if (!known.has(head)) {
-            known.set(head, heads.push(head) - 1);
+            console.warn(
+                `  the browser went away; walking ${walking[0]} again`,
+            );
         }
-
-        return known.get(head);
-    };
-    const move = (piece) =>
-        typeof piece === 'string'
-            ? piece
-            : [number(piece[0]), ...piece.slice(1).map(move)];
-
-    return pieces.map(trimmed).map(move);
-}
-
-/** Which boxes are in which, whatever is written in them. */
-function plan({ heads, pieces }) {
-    const write = (piece) =>
-        typeof piece === 'string'
-            ? ''
-            : `${heads[piece[0]].replace(/ sk-[a-z]/g, '').replace(/ style="[^"]*"/, '')}(${piece.slice(1).map(write).join('')})`;
-
-    return pieces.map(write).join('');
+    }
 }
 
 const files = Object.fromEntries(
     signIns.map((signIn) => signIn.split(/=(.*)/s).slice(0, 2)),
 );
+
+/** What is written at the end, once every file has been checked. */
+const writes = [];
+const problems = [];
+/** What CHECK found: where, and how it differs. */
+const differences = [];
+
+const compare = (where, shipped, fresh) => {
+    if (!shipped) {
+        differences.push([where, 'none shipped']);
+
+        return;
+    }
+
+    const { verdict, drift } = compareTraces(shipped, fresh);
+
+    if (process.env.DUMP && verdict !== 'same') {
+        writeFileSync(
+            join(process.env.DUMP, `${where.replace(/[^\w-]+/g, '_')}.json`),
+            JSON.stringify({ shipped, fresh }),
+        );
+    }
+
+    if (verdict !== 'same') {
+        differences.push([
+            where,
+            verdict === 'layout'
+                ? 'other boxes'
+                : `text ${drift === null ? 'in other lines' : `up to ${drift.toFixed(2)}em wider or narrower`}`,
+        ]);
+    }
+};
 
 for (const [panel, { owns }] of Object.entries(PANELS)) {
     if (!files[panel]) {
@@ -447,8 +529,8 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
     }
 
     const cookie = readFileSync(files[panel], 'utf8').trim();
-    const table = await walk(panel, cookie, SIZES.table);
-    const cards = await walk(
+    const table = await walkSurely(panel, cookie, SIZES.table);
+    const cards = await walkSurely(
         panel,
         cookie,
         SIZES.cards,
@@ -485,16 +567,15 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
             }),
         );
     const [wide, narrow] = [at(table), at(cards)];
-    const heads = [];
-    const known = new Map();
-    const screens = {};
+    const fresh = {};
 
     for (const [key, trace] of Object.entries(wide)) {
         if (key.startsWith('section:')) {
             const name = key.slice('section:'.length);
+            const path = `${OUT}${name}.json`;
 
             // Only what is imported somewhere.
-            if (!existsSync(`${OUT}${name}.json`)) {
+            if (!existsSync(path) || !sectionWanted(key)) {
                 continue;
             }
 
@@ -502,16 +583,25 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
                 heads: own,
                 pieces: pieces.map(trimmed),
             });
+            const section = {
+                table: keep(trace),
+                ...(DRAWN_TWICE.has(name) && narrow[key]
+                    ? { cards: keep(narrow[key]) }
+                    : {}),
+            };
 
-            writeFileSync(
-                `${OUT}${name}.json`,
-                `${JSON.stringify({
-                    table: keep(trace),
-                    ...(DRAWN_TWICE.has(name) && narrow[key]
-                        ? { cards: keep(narrow[key]) }
-                        : {}),
-                })}\n`,
-            );
+            if (CHECK) {
+                const shipped = JSON.parse(readFileSync(path, 'utf8'));
+
+                for (const kind of Object.keys(section)) {
+                    compare(`${key} ${kind}`, shipped[kind], section[kind]);
+                }
+
+                continue;
+            }
+
+            problems.push(...sectionProblems(section, key));
+            writes.push([path, `${JSON.stringify(section)}\n`, `${key}`]);
 
             continue;
         }
@@ -522,53 +612,103 @@ for (const [panel, { owns }] of Object.entries(PANELS)) {
 
         const phone = narrow[key];
 
-        screens[key] = {
-            table: shared(trace, heads, known),
-            ...(phone && plan(phone) !== plan(trace)
-                ? { cards: shared(phone, heads, known) }
+        fresh[key] = {
+            table: trace,
+            ...(phone && planOf(phone) !== planOf(trace)
+                ? { cards: phone }
                 : {}),
         };
     }
 
     const file = `${OUT}panels/${panel}.json`;
     const before = existsSync(file)
-        ? JSON.parse(
-              gunzipSync(
-                  Buffer.from(
-                      JSON.parse(readFileSync(file, 'utf8')).gzip,
-                      'base64',
-                  ),
-              ),
-          )
-        : { heads: [], screens: {} };
+        ? readPanel(readFileSync(file, 'utf8'))
+        : { routes: [], heads: [], screens: {} };
 
-    for (const [key, { table: rows, cards: deck }] of Object.entries(
-        before.screens,
-    )) {
-        if (!screens[key] && routes.includes(key)) {
-            const again = (pieces) =>
-                shared({ heads: before.heads, pieces }, heads, known);
+    if (CHECK) {
+        for (const [key, screen] of Object.entries(fresh)) {
+            if (!wanted(key)) {
+                continue;
+            }
 
-            screens[key] = {
-                table: again(rows),
-                ...(deck ? { cards: again(deck) } : {}),
-            };
+            for (const kind of ['table', 'cards']) {
+                const shipped =
+                    screenTrace(before, key, kind) ??
+                    (kind === 'cards' ? screenTrace(before, key) : null);
+                const taken =
+                    screen[kind] ?? (kind === 'cards' ? screen.table : null);
+
+                if (
+                    taken &&
+                    (kind === 'table' ||
+                        screen.cards ||
+                        before.screens[key]?.cards)
+                ) {
+                    compare(`${key} ${kind}`, shipped, taken);
+                }
+            }
         }
+
+        console.log(
+            `${panel}: compared ${Object.keys(fresh).filter(wanted).length} screens`,
+        );
+
+        continue;
     }
 
-    const written = JSON.stringify({
+    const { panel: built, report } = buildPanel({
+        before,
+        fresh,
         routes: routes.filter(owns),
-        heads,
-        screens: Object.fromEntries(
-            Object.entries(screens).sort(([a], [b]) => a.localeCompare(b)),
-        ),
+        redo: wanted,
     });
 
-    writeFileSync(
+    problems.push(
+        ...guardPanel(before, built, report).map(
+            (problem) => `${panel}: ${problem}`,
+        ),
+    );
+    writes.push([
         file,
-        `${JSON.stringify({ gzip: gzipSync(written, { level: 9 }).toString('base64') })}\n`,
-    );
+        writePanel(built),
+        `${panel}: ${Object.keys(built.screens).length} screens (${report.redone.length} redone, ${report.added.length} new, ${report.kept.length} kept, ${report.dropped.length} dropped)`,
+    ]);
+
+    for (const [label, keys] of Object.entries({
+        redone: report.redone,
+        new: report.added,
+        dropped: report.dropped,
+    })) {
+        if (keys.length > 0 && keys.length <= 40) {
+            console.log(`  ${label}: ${keys.join(' ')}`);
+        }
+    }
+}
+
+if (CHECK) {
+    for (const [where, how] of differences) {
+        console.log(`  differs  ${where}: ${how}`);
+    }
+
     console.log(
-        `${panel}: ${Object.keys(screens).length} screens, ${Math.round(readFileSync(file).length / 1024)} KB`,
+        differences.length === 0
+            ? 'Every skeleton compared matches its screen.'
+            : `${differences.length} skeleton(s) differ from their screens.`,
     );
+    process.exit(differences.length === 0 ? 0 : 1);
+}
+
+if (problems.length > 0) {
+    console.error('Nothing written. These files would not be whole:');
+
+    for (const problem of problems) {
+        console.error(`  ${problem}`);
+    }
+
+    process.exit(1);
+}
+
+for (const [path, text, summary] of writes) {
+    writeFileSync(path, text);
+    console.log(`${summary}, ${Math.round(text.length / 1024)} KB`);
 }
