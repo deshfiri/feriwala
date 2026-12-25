@@ -48,6 +48,10 @@ do not hand-roll a bordered tile with a label and a number. Put the cards in a
 counts). Money inside one is `<MoneyAmount size="inherit" />`, so it takes the figure size
 instead of the small default. Give each card an icon and a tone.
 
+Every card is also one height (owner, 2026-12-26, the Partner websites cards): the label
+always has room for two lines, and the figure has one line that also carries its change and
+note. Do not add lines under the figure or give a card a height of its own.
+
 ## Radius is a token, not a choice
 
 `--radius` (8px) drives controls. Surfaces are rounder: `rounded-xl` is 12px and

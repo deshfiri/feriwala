@@ -41,6 +41,29 @@ describe('the Banij figure card', () => {
         expect(card).not.toHaveClass('sm:py-5');
     });
 
+    it('is one height whatever it holds: two lines of label room, one figure line', () => {
+        render(
+            <StatCard
+                label="Profit credited to your wallet"
+                value="৳0.00"
+                change={{ label: 'Up 12%', direction: 'up' }}
+                hint="Previous period: ৳0.00"
+            />,
+        );
+
+        const label = screen.getByText('Profit credited to your wallet');
+        const line = screen.getByRole('definition');
+
+        expect(label.closest('dt')).toHaveClass('h-10');
+        expect(label).toHaveClass('line-clamp-2');
+        expect(line).toHaveClass('h-[18px]');
+        expect(line).toHaveTextContent('Up 12%');
+        expect(screen.getByText('Previous period: ৳0.00')).toHaveAttribute(
+            'title',
+            'Previous period: ৳0.00',
+        );
+    });
+
     it('shows money at the figure size, not the small default', () => {
         render(
             <StatCard

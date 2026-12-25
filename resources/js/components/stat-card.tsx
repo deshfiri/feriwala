@@ -84,12 +84,13 @@ function narrowFigureSize(value: ReactNode) {
  * prop. On a phone the card is a two-to-a-row tile and a long figure steps
  * down a size so a seven-figure amount still fits half a 360px screen.
  *
- * In a {@see StatCardGrid} the cards of a row share one height and their
- * figures line up (see there). Elsewhere the card fills its grid cell and a bare
- * figure, with no change or hint under it, sits at the foot of the card, so a
- * row of counting tiles lines its figures up however their labels wrap — at
- * every width since the polish of 2026-12-15, when a row of tiles wrapped in
- * links still ended at ragged heights on a computer.
+ * One height everywhere too (owner, 2026-12-26, with the Partner websites
+ * cards as the reference): the label always has two lines of room, and the
+ * figure has one line that also carries its change and its note, so every
+ * card in Banij is exactly as tall as a card with a two-line label, whatever
+ * it holds. A label longer than two lines, or a note longer than the room
+ * beside the figure, ends in an ellipsis and shows whole on hover. A card's
+ * one action takes the icon's place.
  */
 export default function StatCard({
     label,
@@ -108,23 +109,11 @@ export default function StatCard({
     change?: { label: string; direction: 'up' | 'down' | 'flat' };
     icon?: LucideIcon;
     tone?: StatCardTone;
-    /** One thing to do about the figure, under it: "Pay now" on what is owed. */
+    /** One thing to do about the figure, in the icon's place: "Pay now". */
     action?: ReactNode;
     className?: string;
 }) {
     const ChangeIcon = change ? changeIcons[change.direction] : null;
-    const bareFigure = !change && !hint && !action;
-
-    const figure = (
-        <div
-            className={cn(
-                'tabular text-lg leading-none font-semibold tracking-tight wrap-break-word',
-                narrowFigureSize(value),
-            )}
-        >
-            {value}
-        </div>
-    );
 
     return (
         <Card
@@ -133,52 +122,67 @@ export default function StatCard({
                 className,
             )}
         >
-            <dt className="mb-2 flex items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2">
-                <span className="text-muted-foreground min-w-0 text-xs leading-5 font-medium sm:text-sm">
+            {/* Always two lines of room, so a one-line label and a two-line
+                one make cards of the same height. */}
+            <dt className="mb-2 flex h-10 items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2">
+                <span
+                    className="text-muted-foreground line-clamp-2 min-w-0 text-xs leading-5 font-medium sm:text-sm"
+                    title={label}
+                >
                     {label}
                 </span>
 
-                {Icon && (
-                    <span
-                        aria-hidden="true"
-                        className={cn(
-                            'flex size-7 shrink-0 items-center justify-center rounded-lg',
-                            toneIconClasses[tone],
-                        )}
-                    >
-                        <Icon className="size-3.5" />
+                {action ? (
+                    <span className="shrink-0 [&_[data-slot=button]]:h-7 [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs">
+                        {action}
                     </span>
+                ) : (
+                    Icon && (
+                        <span
+                            aria-hidden="true"
+                            className={cn(
+                                'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                                toneIconClasses[tone],
+                            )}
+                        >
+                            <Icon className="size-3.5" />
+                        </span>
+                    )
                 )}
             </dt>
 
-            <dd className={cn('space-y-2', bareFigure && 'mt-auto')}>
-                {/* With an action, the figure and its button share one line, so
-                    the card stays as short as its neighbours (2026-12-18). */}
-                {action ? (
-                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        {figure}
-                        {action}
-                    </div>
-                ) : (
-                    figure
-                )}
+            {/* One line, whatever comes with the figure: the change and the
+                note sit beside it. The note gives way first, then the figure;
+                either ends in an ellipsis with the whole of it on hover. */}
+            <dd className="flex h-[18px] min-w-0 items-center gap-2">
+                <div
+                    className={cn(
+                        'tabular min-w-0 truncate text-lg leading-none font-semibold tracking-tight',
+                        narrowFigureSize(value),
+                    )}
+                >
+                    {value}
+                </div>
 
                 {change && ChangeIcon && (
-                    <p
+                    <span
                         className={cn(
-                            'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
+                            'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 text-xs leading-4 font-medium',
                             changeClasses[change.direction],
                         )}
                     >
                         <ChangeIcon aria-hidden="true" className="size-3" />
                         {change.label}
-                    </p>
+                    </span>
                 )}
 
                 {hint && (
-                    <p className="text-muted-foreground text-xs text-pretty">
+                    <span
+                        className="text-muted-foreground ml-auto min-w-0 shrink-[999] truncate text-xs"
+                        title={hint}
+                    >
                         {hint}
-                    </p>
+                    </span>
                 )}
             </dd>
         </Card>
@@ -194,16 +198,9 @@ export default function StatCard({
  * Two to a row from a phone up, four from `lg` (a caller may set its own `sm:`,
  * `lg:` or `xl:` columns). On a phone an odd count gives the first figure —
  * the one a row leads with — the whole row, so the rest pair up instead of
- * leaving a hole at the end.
- *
- * The cards in a row share their rows (CSS subgrid): every label gets the
- * height of the longest beside it, so the figures start on one line and the
- * cards end on one, whether or not a card has a hint or a change under its
- * figure — two to a row on a phone, where labels wrap the most, and on a
- * computer alike (since the polish of 2026-12-15; before it a computer's row
- * of linked tiles ended at ragged heights). A card wrapped in a link or a
- * button takes part too — the wrapper hands the rows on — so each child of
- * the grid should be a card or one element holding a card.
+ * leaving a hole at the end. Every card is the same height already (see
+ * {@see StatCard}); each child of the grid should be a card or one element
+ * holding a card, such as a link or a button.
  */
 export function StatCardGrid({
     children,
@@ -219,9 +216,7 @@ export function StatCardGrid({
                 'max-sm:[&>:first-child:nth-last-child(odd)]:col-span-2',
                 // One column exactly as wide as the card, so a long word in
                 // a label cannot widen it and push the icon out to the edge.
-                '[&>*]:row-span-2 [&>*]:grid [&>*]:grid-cols-1 [&>*]:grid-rows-subgrid [&>*]:gap-0',
-                '[&>*>[data-slot=card]]:row-span-2 [&>*>[data-slot=card]]:grid [&>*>[data-slot=card]]:grid-cols-1 [&>*>[data-slot=card]]:grid-rows-subgrid',
-                '[&_[data-slot=card]>dd]:mt-0',
+                '[&>*]:min-w-0',
                 className,
             )}
         >
