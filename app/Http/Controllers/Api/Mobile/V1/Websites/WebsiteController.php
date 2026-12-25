@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Mobile\V1\Websites;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Domain\Wallet\DepositGuard;
 use App\Domain\Website\Actions\AllocatePackageWebsite;
 use App\Domain\Website\Actions\RequestWebsite;
@@ -45,11 +46,12 @@ class WebsiteController extends MobileController
      * The account's websites, newest first (closed ones are gone), with the website
      * slots its package entitles it to (`allocations`, one card each, set up or still
      * waiting) and what its package allows (`entitlement`). `can.create` is always
-     * `false`: Banij sets websites up (D125).
+     * `false`: Banij sets websites up (D125). `can.contact_support` says whether
+     * this person may open a support ticket: show the "Contact" button only then.
      *
-     * @response array{data: list<WebsiteResource>, allocations: list<WebsiteAllocationResource>, entitlement: array{allowed: bool, expired: bool, limit: int|null, used: int, remaining: int|null}, can: array{create: bool}}
+     * @response array{data: list<WebsiteResource>, allocations: list<WebsiteAllocationResource>, entitlement: array{allowed: bool, expired: bool, limit: int|null, used: int, remaining: int|null}, can: array{create: bool, contact_support: bool}}
      */
-    public function index(Request $request, AllocatePackageWebsite $allocator, RequestWebsite $requestWebsite): JsonResponse
+    public function index(Request $request, AllocatePackageWebsite $allocator, RequestWebsite $requestWebsite, SupportTicketAccess $support): JsonResponse
     {
         $account = $this->businessAccountFor($request);
 
@@ -62,7 +64,10 @@ class WebsiteController extends MobileController
             'allocations' => WebsiteAllocationResource::collection($this->overview->allocationsForAccount($account))->resolve($request),
             'entitlement' => $requestWebsite->allowance($account),
             // Kept for apps that still read it; Banij sets websites up (D125).
-            'can' => ['create' => false],
+            'can' => [
+                'create' => false,
+                'contact_support' => $support->partnerMay($this->person($request), $account),
+            ],
         ]);
     }
 
