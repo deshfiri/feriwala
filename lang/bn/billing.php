@@ -305,6 +305,7 @@ return [
         'section' => ['details' => 'বিবরণ', 'discount' => 'ছাড়', 'where' => 'কোথায় চলবে', 'limits' => 'সীমা', 'schedule' => 'তারিখ ও সীমা', 'partners' => 'কারা ব্যবহার করতে পারবেন', 'budget' => 'বাজেট', 'summary' => 'সারসংক্ষেপ'],
         'drawer' => ['package' => 'বণিজের প্যাকেজে কুপন', 'wholesale' => 'হোলসেল অর্ডারে কুপন'],
         'field' => [
+            'limit' => 'যেখানে চলবে',
             'minimum_quantity' => 'ন্যূনতম পিস',
             'included_products' => 'শুধু এই পণ্যগুলো',
             'excluded_products' => 'এই পণ্যগুলো কখনো না',
@@ -341,6 +342,12 @@ return [
             'max_discount' => 'সর্বোচ্চ ছাড়',
             'active' => 'সক্রিয়',
         ],
+        'picker' => [
+            'chosen' => ':count টি বাছা হয়েছে',
+            'only' => ['products' => 'ছাড় শুধু এই পণ্যগুলোতে গোনা হবে।', 'categories' => 'ছাড় শুধু এই ক্যাটাগরির পণ্যে গোনা হবে।'],
+            'never' => ['products' => 'এই পণ্যগুলোতে ছাড় কখনো গোনা হবে না।', 'categories' => 'এই ক্যাটাগরির পণ্যে ছাড় কখনো গোনা হবে না।'],
+        ],
+        'limit' => ['all' => 'পুরো কার্ট', 'categories' => 'ক্যাটাগরি', 'products' => 'পণ্য'],
         'empty_limit' => ['products' => 'সব পণ্য', 'categories' => 'সব ক্যাটাগরি', 'none' => 'কোনোটি না', 'pieces' => 'ন্যূনতম নেই', 'packages' => 'সব প্যাকেজ', 'excluded_packages' => 'কোনোটি না', 'uses' => 'সীমা নেই', 'minimum' => 'ন্যূনতম নেই', 'maximum' => 'সর্বোচ্চ নেই', 'end' => 'কখনো না', 'budget' => 'বাজেট নেই', 'partners' => 'সব পার্টনার', 'excluded' => 'কেউ না'],
         'type' => ['percent' => 'শতাংশ', 'fixed' => 'নির্দিষ্ট টাকা'],
         'scope' => [

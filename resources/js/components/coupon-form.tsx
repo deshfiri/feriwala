@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import CouponFormSidebar, {
     CouponFormSection,
     CouponSwitchRow,
@@ -8,13 +9,41 @@ import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import Textarea from '@/components/forms/textarea';
+import InputError from '@/components/input-error';
 import PartnerPicker, { type PartnerOption } from '@/components/partner-picker';
+import StatusPill from '@/components/status-pill';
 import { Checkbox } from '@/components/ui/checkbox';
+import WebsiteCouponPicker from '@/components/website-coupon-picker';
 import { useTranslation } from '@/hooks/use-translation';
 import CouponController from '@/actions/App/Http/Controllers/Admin/CouponController';
 import type { Money } from '@/lib/money';
+import type { CouponChoice } from '@/types/website';
 
 export type Option = { value: string; label: string };
+
+/** A product or category a coupon holds; a product with its BPC and photo. */
+export type CatalogueOption = Option & {
+    sku?: string | null;
+    image?: string | null;
+};
+
+type CatalogueField =
+    | 'included_products'
+    | 'excluded_products'
+    | 'included_categories'
+    | 'excluded_categories';
+
+type CatalogueLimit = 'all' | 'categories' | 'products';
+
+const LIMITS: CatalogueLimit[] = ['all', 'categories', 'products'];
+
+/** A product or category is never both only and never counted. */
+const opposite: Record<CatalogueField, CatalogueField> = {
+    included_products: 'excluded_products',
+    excluded_products: 'included_products',
+    included_categories: 'excluded_categories',
+    excluded_categories: 'included_categories',
+};
 
 export type CouponState =
     | 'on'
@@ -40,10 +69,10 @@ export type CouponRow = {
     automatic: boolean;
     priority: number;
     minimum_quantity: number | null;
-    included_products: Option[];
-    excluded_products: Option[];
-    included_categories: Option[];
-    excluded_categories: Option[];
+    included_products: CatalogueOption[];
+    excluded_products: CatalogueOption[];
+    included_categories: CatalogueOption[];
+    excluded_categories: CatalogueOption[];
     min_spend: Money | null;
     max_discount: Money | null;
     usage_limit: number | null;
@@ -159,6 +188,47 @@ export default function CouponForm({
         value: one.value,
         label: one.label,
         note: null,
+    }));
+    // What the product and category pickers show, beside the ids the form sends.
+    const [catalogue, setCatalogue] = useState<
+        Record<CatalogueField, CouponChoice[]>
+    >(() => ({
+        included_products: (from?.included_products ?? []).map(toChoice),
+        excluded_products: (from?.excluded_products ?? []).map(toChoice),
+        included_categories: (from?.included_categories ?? []).map(toChoice),
+        excluded_categories: (from?.excluded_categories ?? []).map(toChoice),
+    }));
+    // "Applies to", as a website coupon has it (owner, 2026-12-26): the whole
+    // cart, or only the products or categories chosen beside it.
+    const [limit, setLimit] = useState<CatalogueLimit>(() =>
+        (from?.included_products.length ?? 0) > 0
+            ? 'products'
+            : (from?.included_categories.length ?? 0) > 0
+              ? 'categories'
+              : 'all',
+    );
+    const changeLimit = (next: CatalogueLimit) => {
+        setLimit(next);
+
+        // Only the list "Applies to" names is kept, so no rule hides behind it.
+        if (next !== 'products') {
+            pickCatalogue('included_products', []);
+        }
+
+        if (next !== 'categories') {
+            pickCatalogue('included_categories', []);
+        }
+    };
+    const pickCatalogue = (field: CatalogueField, next: CouponChoice[]) => {
+        setCatalogue((current) => ({ ...current, [field]: next }));
+        setData(
+            field,
+            next.map((one) => one.id),
+        );
+    };
+    const categoryChoices = choices.categories.map((one) => ({
+        id: one.value,
+        name: one.label,
     }));
     const togglePurchase = (value: string, on: boolean) =>
         setData(
@@ -436,34 +506,93 @@ export default function CouponForm({
                         />
                     )}
                 </FormField>
-                {wholesale &&
-                    (
-                        [
-                            ['included_products', 'products', 'products'],
-                            ['excluded_products', 'products', 'none'],
-                            ['included_categories', 'categories', 'categories'],
-                            ['excluded_categories', 'categories', 'none'],
-                        ] as const
-                    ).map(([field, list, empty]) => (
+                {wholesale && (
+                    <>
                         <FormField
-                            key={field}
-                            label={t(`billing.package_coupons.field.${field}`)}
-                            error={errors[field]}
+                            label={t('billing.package_coupons.field.limit')}
+                            error={
+                                errors.included_products ??
+                                errors.included_categories
+                            }
                             className="min-w-0"
                         >
                             {(props) => (
-                                <PartnerPicker
-                                    id={props.id}
-                                    partners={choices[list]}
-                                    value={data[field]}
-                                    onChange={(value) => setData(field, value)}
-                                    placeholder={t(
-                                        `billing.package_coupons.empty_limit.${empty}`,
-                                    )}
-                                />
+                                <NativeSelect
+                                    {...props}
+                                    value={limit}
+                                    data-test="coupon-limit"
+                                    onChange={(event) =>
+                                        changeLimit(
+                                            event.target
+                                                .value as CatalogueLimit,
+                                        )
+                                    }
+                                >
+                                    {LIMITS.map((option) => (
+                                        <option key={option} value={option}>
+                                            {t(
+                                                `billing.package_coupons.limit.${option}`,
+                                            )}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
                             )}
                         </FormField>
-                    ))}
+                        {limit !== 'all' && (
+                            <WebsiteCouponPicker
+                                // Each list opens and searches on its own.
+                                key={limit}
+                                kind={limit}
+                                picked={catalogue[`included_${limit}`]}
+                                unavailable={catalogue[`excluded_${limit}`].map(
+                                    (one) => one.id,
+                                )}
+                                onChange={(next) =>
+                                    pickCatalogue(`included_${limit}`, next)
+                                }
+                                description={t(
+                                    `billing.package_coupons.picker.only.${limit}`,
+                                )}
+                                {...(limit === 'products'
+                                    ? {
+                                          searchUrl:
+                                              CouponController.products.url(),
+                                      }
+                                    : { options: categoryChoices })}
+                            />
+                        )}
+                        {(
+                            [
+                                ['excluded_products', 'products'],
+                                ['excluded_categories', 'categories'],
+                            ] as const
+                        ).map(([field, kind]) => (
+                            <CatalogueGroup
+                                key={field}
+                                field={field}
+                                kind={kind}
+                                empty={t(
+                                    'billing.package_coupons.empty_limit.none',
+                                )}
+                                description={t(
+                                    `billing.package_coupons.picker.never.${kind}`,
+                                )}
+                                picked={catalogue[field]}
+                                unavailable={catalogue[opposite[field]].map(
+                                    (one) => one.id,
+                                )}
+                                onChange={(next) => pickCatalogue(field, next)}
+                                error={errors[field]}
+                                {...(kind === 'products'
+                                    ? {
+                                          searchUrl:
+                                              CouponController.products.url(),
+                                      }
+                                    : { options: categoryChoices })}
+                            />
+                        ))}
+                    </>
+                )}
             </CouponFormSection>
 
             <CouponFormSection
@@ -676,5 +805,84 @@ export default function CouponForm({
                 />
             </CouponFormSection>
         </CouponFormSidebar>
+    );
+}
+
+function toChoice(one: CatalogueOption): CouponChoice {
+    return {
+        id: one.value,
+        name: one.label,
+        sku: one.sku ?? undefined,
+        image: one.image ?? null,
+    };
+}
+
+/**
+ * A wholesale coupon's products or categories, chosen the way a website
+ * coupon's are (owner, 2026-12-21 and 2026-12-26): the field's name and how
+ * many it holds, a button that opens Banij's right-hand panel to choose them,
+ * and the chosen ones in rows beneath, the whole width of the form.
+ */
+function CatalogueGroup({
+    field,
+    kind,
+    empty,
+    description,
+    picked,
+    unavailable,
+    onChange,
+    error,
+    searchUrl,
+    options,
+}: {
+    field: CatalogueField;
+    kind: 'products' | 'categories';
+    /** What it means while nothing is chosen. */
+    empty: string;
+    description: string;
+    picked: CouponChoice[];
+    /** Chosen in the opposite list, so not offered here. */
+    unavailable: string[];
+    onChange: (next: CouponChoice[]) => void;
+    error?: string;
+    searchUrl?: string;
+    options?: CouponChoice[];
+}) {
+    const { t } = useTranslation();
+    const labelId = `coupon-${field}`;
+
+    return (
+        <div
+            role="group"
+            aria-labelledby={labelId}
+            aria-invalid={error ? true : undefined}
+            data-test={`coupon-${field}`}
+            className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] @min-[30rem]:col-span-2"
+        >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span id={labelId} className="text-sm font-medium">
+                    {t(`billing.package_coupons.field.${field}`)}
+                </span>
+                <StatusPill
+                    tone={picked.length > 0 ? 'info' : 'neutral'}
+                    label={
+                        picked.length > 0
+                            ? t('billing.package_coupons.picker.chosen', {
+                                  count: picked.length,
+                              })
+                            : empty
+                    }
+                />
+            </div>
+            <WebsiteCouponPicker
+                kind={kind}
+                picked={picked}
+                onChange={onChange}
+                description={description}
+                unavailable={unavailable}
+                {...(searchUrl ? { searchUrl } : { options })}
+            />
+            <InputError message={error} />
+        </div>
     );
 }
