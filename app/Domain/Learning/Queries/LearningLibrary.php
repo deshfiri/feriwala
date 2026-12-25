@@ -6,6 +6,7 @@ use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\LearningCache;
 use App\Domain\Learning\LearningViewer;
+use App\Domain\Learning\LessonNotes;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
@@ -26,6 +27,9 @@ use Illuminate\Support\Collection;
 class LearningLibrary
 {
     public const PER_PAGE = 12;
+
+    /** The most lessons listed beside a lesson. */
+    public const MAX_LESSONS = 200;
 
     public const SORTS = ['newest', 'oldest', 'popular'];
 
@@ -147,8 +151,8 @@ class LearningLibrary
     }
 
     /**
-     * One video as its page shows it: the player, the person's progress, related
-     * videos, and the one before and after it in its category.
+     * One video as its page shows it: the player, the person's progress and the
+     * lesson's notes. The other lessons beside it come from {@see lessons()}.
      *
      * @return array<string, mixed>
      */
@@ -157,52 +161,73 @@ class LearningLibrary
         $video->loadMissing(['category', 'thumbnailFile']);
         $progress = $viewer->own(LearningVideoProgress::query())->where('learning_video_id', $video->id)->first();
 
-        $siblings = LearningVideo::query()
-            ->visible()
-            ->for($viewer->side)
-            ->where('learning_category_id', $video->learning_category_id)
-            ->orderByDesc('priority')
-            ->orderByDesc('published_at')
-            ->orderByDesc('id')
-            ->pluck('id')
-            ->values();
-        $at = $siblings->search($video->id);
-
-        $neighbour = function (int|false $index) use ($siblings, $viewer): ?array {
-            $id = $index === false ? null : $siblings->get($index);
-
-            if ($id === null) {
-                return null;
-            }
-
-            $other = LearningVideo::query()->find((int) $id);
-
-            return $other === null ? null : [
-                'id' => $other->public_id,
-                'title' => $other->title,
-                'url' => route($viewer->routes().'show', $other->public_id),
-            ];
-        };
-
-        $relatedIds = array_values(array_map('intval', $siblings->reject(fn (int $id) => $id === $video->id)->take(4)->all()));
-
-        if (count($relatedIds) < 4) {
-            $more = LearningVideo::query()->visible()->for($viewer->side)
-                ->whereNotIn('id', [$video->id, ...$relatedIds])
-                ->orderByDesc('priority')->orderByDesc('published_at')
-                ->limit(4 - count($relatedIds))->pluck('id')->map(fn ($id) => (int) $id)->all();
-            $relatedIds = array_values([...$relatedIds, ...$more]);
-        }
-
         return [
             ...$this->card($video, $progress, $viewer->routes()),
-            'description' => $video->description,
+            'notes' => LessonNotes::html($video->description),
             'posters' => $this->posters($video),
             'player' => $this->player($video, $viewer->routes()),
-            'previous' => $at === false ? null : $neighbour($at > 0 ? $at - 1 : false),
-            'next' => $at === false ? null : $neighbour($at + 1 < $siblings->count() ? $at + 1 : false),
-            'related' => $this->cards($viewer, $relatedIds),
         ];
+    }
+
+    /**
+     * Every lesson this viewer's side can watch, for the list beside a lesson:
+     * category by category in the order staff set, and within one as the
+     * Learning Center lists them. The same for everyone on a side, so cached;
+     * nobody's progress is in it ({@see watched()}).
+     *
+     * @return list<array{id: string, title: string, category: array{id: string, name: string}, thumbnail: string|null, duration_seconds: int|null, url: string}>
+     */
+    public function lessons(LearningViewer $viewer): array
+    {
+        $locale = app()->getLocale();
+
+        return array_values($this->cache->remember('lessons:'.$viewer->side->value.':'.$locale, fn () => LearningVideo::query()
+            ->visible()
+            ->for($viewer->side)
+            ->with(['category', 'thumbnailFile'])
+            ->join('learning_categories', 'learning_categories.id', '=', 'learning_videos.learning_category_id')
+            ->select('learning_videos.*')
+            ->orderBy('learning_categories.sort_order')
+            ->orderBy('learning_categories.id')
+            ->orderByDesc('learning_videos.priority')
+            ->orderByDesc('learning_videos.published_at')
+            ->orderByDesc('learning_videos.id')
+            ->limit(self::MAX_LESSONS)
+            ->get()
+            ->map(fn (LearningVideo $video) => [
+                'id' => $video->public_id,
+                'title' => $video->title,
+                'category' => ['id' => $video->category->public_id, 'name' => $video->category->localName($locale)],
+                'thumbnail' => $video->thumbnail(),
+                'duration_seconds' => $video->duration_seconds,
+                'url' => route($viewer->routes().'show', $video->public_id),
+            ])
+            ->values()
+            ->all()));
+    }
+
+    /**
+     * How far this viewer is with each lesson they have started, by the
+     * lesson's public id.
+     *
+     * @return array<string, array{percent: int, completed: bool}>
+     */
+    public function watched(LearningViewer $viewer): array
+    {
+        return $viewer->own(LearningVideoProgress::query())
+            ->join('learning_videos', 'learning_videos.id', '=', 'learning_video_progress.learning_video_id')
+            ->get(['learning_videos.public_id', 'learning_video_progress.percent', 'learning_video_progress.completed_at'])
+            ->mapWithKeys(fn (LearningVideoProgress $progress) => [(string) $progress->getAttribute('public_id') => [
+                'percent' => (int) $progress->percent,
+                'completed' => $progress->completed_at !== null,
+            ]])
+            ->all();
+    }
+
+    /** A name for the lesson list that changes whenever any lesson or category does. */
+    public function lessonsKey(LearningViewer $viewer): string
+    {
+        return 'learning-lessons-'.$viewer->side->value.'-'.app()->getLocale().'-'.$this->cache->version();
     }
 
     /**

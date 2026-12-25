@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Learning\Actions\ChangeLearningVideoStatus;
 use App\Domain\Learning\Actions\PublishDueLearningVideos;
 use App\Domain\Learning\Actions\RecordLearningProgress;
 use App\Domain\Learning\Enums\LearningAudience;
@@ -11,6 +12,7 @@ use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\Jobs\DeliverLearningVideoNotification;
 use App\Domain\Learning\LearningViewer;
+use App\Domain\Learning\LessonNotes;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Models\LearningVideoProgress;
@@ -21,6 +23,7 @@ use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Storage\R2StorageSettings;
 use App\Domain\Supplier\Models\Supplier;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Integrations\Storage\R2Manager;
 use App\Notifications\Learning\LearningVideoPublished;
 use Aws\Command;
@@ -178,6 +181,26 @@ describe('managing videos', function () {
             ->and($video->keywords)->toBe(['product', 'listing', 'catalogue'])
             ->and($video->published_at)->not->toBeNull()
             ->and(AuditLog::query()->where('action', 'learning.video_created')->exists())->toBeTrue();
+    });
+
+    it('keeps a lesson\'s notes formatted and safe, and none when the editor is left empty', function () {
+        $save = function (string $notes): ?string {
+            LearningVideo::query()->delete();
+            $this->actingAs($this->staff)
+                ->post(route('admin.learning-center.videos.store'), learningPayload(['description' => $notes]))
+                ->assertSessionHasNoErrors();
+
+            return LearningVideo::query()->sole()->description;
+        };
+
+        expect($save('<h3>Steps</h3><ol><li>Open <a href="https://banij.co">Banij</a></li></ol><script>alert(1)</script><p onclick="x()">Tip</p>'))
+            ->toBe('<h3>Steps</h3><ol><li>Open <a href="https://banij.co" target="_blank" rel="noopener noreferrer nofollow">Banij</a></li></ol><p>Tip</p>')
+            ->and($save("First line\n\nSecond line"))->toBe('<p>First line</p><p>Second line</p>')
+            ->and($save('<p><br></p>'))->toBeNull();
+
+        $this->actingAs($this->staff)
+            ->post(route('admin.learning-center.videos.store'), learningPayload(['description' => str_repeat('a', LessonNotes::MAX_LENGTH + 1)]))
+            ->assertSessionHasErrors('description');
     });
 
     it('fills a Vimeo video\'s thumbnail and length from Vimeo', function () {
@@ -617,21 +640,50 @@ describe('the Partner\'s Learning Center', function () {
             ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('page', 2);
     });
 
-    it('opens a video with its player, related videos and the one before and after it', function () {
-        $first = learningVideo(['title' => 'First', 'priority' => 3]);
+    it('opens a lesson with its player and notes, beside every lesson in category order and the person\'s own progress', function () {
+        $orders = LearningCategory::query()->where('slug', 'order-management')->firstOrFail();
+        $handling = learningVideo(['title' => 'Handling orders', 'learning_category_id' => $orders->id, 'priority' => 9]);
+        $first = learningVideo(['title' => 'First', 'priority' => 3, 'description' => '<p>Watch it <strong>once</strong>.</p><ul><li>Then try it</li></ul>']);
         $second = learningVideo(['title' => 'Second', 'priority' => 2]);
-        $third = learningVideo(['title' => 'Third', 'priority' => 1]);
+        learningVideo(['title' => 'Draft', 'status' => LearningVideoStatus::Draft]);
+        LearningVideoProgress::create(['learning_video_id' => $handling->id, 'user_id' => $this->partner->id, 'percent' => 95, 'watched_seconds' => 95, 'started_at' => now(), 'last_watched_at' => now(), 'completed_at' => now()]);
 
         $this->actingAs($this->partner)
-            ->get(route('learning.show', $second->public_id))
+            ->get(route('learning.show', $first->public_id))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('learning/show')
                 ->where('video.player.source', 'youtube')
                 ->where('video.player.provider_id', 'dQw4w9WgXcQ')
-                ->where('video.previous.id', $first->public_id)
-                ->where('video.next.id', $third->public_id)
-                ->has('video.related', 2));
+                ->where('video.notes', '<p>Watch it <strong>once</strong>.</p><ul><li>Then try it</li></ul>')
+                ->where('lessons', fn ($lessons) => collect($lessons)->pluck('title')->all() === ['First', 'Second', 'Handling orders'])
+                ->where('lessons.2.category.name', 'Order Management')
+                ->where('lessons.2.duration_seconds', 100)
+                ->where('lessons.2.url', route('learning.show', $handling->public_id))
+                ->where("watched.{$handling->public_id}.completed", true)
+                ->missing("watched.{$second->public_id}"));
+    });
+
+    it('sends the list of lessons once, and again only after a lesson changes', function () {
+        $first = learningVideo(['title' => 'First']);
+        $second = learningVideo(['title' => 'Second']);
+        $visit = fn (?string $held) => $this->actingAs($this->partner)->get(route('learning.show', $second->public_id), array_filter([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Except-Once-Props' => $held,
+        ]));
+
+        $key = collect($visit(null)->assertOk()->json('onceProps'))->search(fn (array $once) => $once['prop'] === 'lessons');
+
+        expect($key)->toStartWith('learning-lessons-partners-en-')
+            ->and($visit($key)->json('props'))->not->toHaveKey('lessons')->toHaveKey('video');
+
+        app(ChangeLearningVideoStatus::class)->handle($this->staff, $first, LearningVideoStatus::Unpublished);
+
+        $again = $visit($key)->assertOk();
+
+        expect(collect($again->json('props.lessons'))->pluck('title')->all())->toBe(['Second'])
+            ->and($again->json('onceProps'))->not->toHaveKey($key);
     });
 
     it('opens on activation, like the rest of the Partner panel (D109)', function () {
@@ -839,7 +891,10 @@ describe('who a video is for (D112)', function () {
         $this->actingAs($this->partner)
             ->postJson(route('learning.progress', $this->forVendors->public_id), ['event' => 'play', 'position' => 0, 'watched' => 0])
             ->assertNotFound();
-        $this->actingAs($this->partner)->get(route('learning.show', $this->forEveryone->public_id))->assertOk();
+        $this->actingAs($this->partner)->get(route('learning.show', $this->forEveryone->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('lessons', fn ($lessons) => collect($lessons)->pluck('title')->sort()->values()->all() === ['For everyone', 'For partners']));
     });
 
     it('gives an approved vendor their own Learning Center, with only what is for vendors', function () {
@@ -860,7 +915,10 @@ describe('who a video is for (D112)', function () {
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('supplier/learning/show')
-                ->where('progress_url', route('supplier.learning.progress', $this->forVendors->public_id)));
+                ->where('progress_url', route('supplier.learning.progress', $this->forVendors->public_id))
+                // Beside it, the lessons for vendors only, each opening in the vendor panel.
+                ->where('lessons', fn ($lessons) => collect($lessons)->pluck('title')->sort()->values()->all() === ['For everyone', 'For vendors'])
+                ->where('lessons.0.url', fn (string $url) => str_starts_with($url, route('supplier.learning.index'))));
 
         $this->actingAs($this->vendor, 'supplier')->get(route('supplier.learning.show', $this->forPartners->public_id))->assertNotFound();
         $this->actingAs($this->vendor, 'supplier')
