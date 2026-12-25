@@ -41,6 +41,13 @@ A KPI row is a description list and is marked up as one, so it reads as "Orders 
 computed in the browser is one the server cannot vouch for (§36.1). `change` spells its
 direction out in the text; the colour is never the only carrier (§33.9).
 
+Every figure, summary or overview card in Banij is a `StatCard`, and it has one look: the
+compact Store updates card (owner, 2026-12-25). There is no size prop; do not add one, and
+do not hand-roll a bordered tile with a label and a number. Put the cards in a
+`StatCardGrid` so a row shares one height (a card wrapped in a button or link still
+counts). Money inside one is `<MoneyAmount size="inherit" />`, so it takes the figure size
+instead of the small default. Give each card an icon and a tone.
+
 ## Radius is a token, not a choice
 
 `--radius` (8px) drives controls. Surfaces are rounder: `rounded-xl` is 12px and

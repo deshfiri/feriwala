@@ -55,16 +55,14 @@ export function OrderSummaryStrip({
         // Two to a row even on a phone, so the facts stay together at the top.
         <StatCardGrid className="grid-cols-2">
             <StatCard
-                size="compact"
                 label={t('orders.view.total')}
                 // The card's own figure size, not the money's small default.
-                value={line(<MoneyAmount amount={total} className="text-lg" />)}
+                value={line(<MoneyAmount amount={total} size="inherit" />)}
                 hint={under(paymentMethod)}
                 icon={Wallet}
                 tone="brand"
             />
             <StatCard
-                size="compact"
                 label={t('orders.view.status')}
                 value={line(stage)}
                 hint={under(status && status !== stage ? status : null)}
@@ -72,7 +70,6 @@ export function OrderSummaryStrip({
                 tone={stageTone}
             />
             <StatCard
-                size="compact"
                 label={t('orders.view.payment')}
                 value={line(payment ?? '—')}
                 hint={under(paymentHint)}
@@ -80,7 +77,6 @@ export function OrderSummaryStrip({
                 tone={paymentTone}
             />
             <StatCard
-                size="compact"
                 label={t('orders.view.delivery')}
                 value={line(delivery)}
                 hint={under(deliveryHint)}

@@ -291,7 +291,6 @@ export default function WebsiteIntegration({
                     >
                         <WebsiteStatCards>
                             <StatCard
-                                size="compact"
                                 label={t('website.connection.title')}
                                 value={connection.label}
                                 icon={Link2}
@@ -301,21 +300,18 @@ export default function WebsiteIntegration({
                                 }
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.connection.last_heard')}
                                 value={ago(website.connection.last_heard_at)}
                                 icon={Activity}
                                 tone="info"
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.connection.last_delivery')}
                                 value={ago(website.connection.last_delivery_at)}
                                 icon={Inbox}
                                 tone="brand"
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.integration.failures_title')}
                                 value={String(failures.total)}
                                 icon={CircleAlert}

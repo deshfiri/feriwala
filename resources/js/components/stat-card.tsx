@@ -47,23 +47,17 @@ const toneIconClasses: Record<StatCardTone, string> = {
 /**
  * How a long figure given as text steps down where cards are narrowest — two
  * to a row on a phone, four beside the rail between 1024 and 1280 — so it
- * stays on one line: tabular digits at 20px run out of room at about twelve
- * characters there (`৳1,000,640.00` is thirteen). Text is the only kind of
+ * stays on one line: tabular digits at 18px run out of room at about
+ * fourteen characters there. Text is the only kind of
  * figure whose length can be read here; a `MoneyAmount` sizes itself.
  */
-function narrowFigureSize(value: ReactNode, compact: boolean) {
+function narrowFigureSize(value: ReactNode) {
     if (typeof value !== 'string' && typeof value !== 'number') {
         return undefined;
     }
 
-    const length = String(value).length;
-
-    if (length >= 14) {
-        return 'max-sm:text-base lg:max-xl:text-base';
-    }
-
-    return length >= 12 && !compact
-        ? 'max-sm:text-lg lg:max-xl:text-lg'
+    return String(value).length >= 14
+        ? 'max-sm:text-base lg:max-xl:text-base'
         : undefined;
 }
 
@@ -82,17 +76,16 @@ function narrowFigureSize(value: ReactNode, compact: boolean) {
  * `tone` colours the icon tile only. It says what kind of figure this is at a
  * glance; it never says whether the figure is good.
  *
- * `size="compact"` is for a secondary row that qualifies a primary one — the
- * claims on a balance beneath the balance itself — so the two rows read as a
- * hierarchy rather than nine equal numbers.
+ * One look everywhere (owner, 2026-12-25, with the Store updates cards as the
+ * reference): a 16px or 20px edge, the label in small muted type top left, a
+ * 28px soft-tinted icon tile top right and an 18px figure under them. Every
+ * figure card in Banij is this component, on a dashboard and a work page
+ * alike, so no screen grows a second size; there is deliberately no size
+ * prop. On a phone the card is a two-to-a-row tile and a long figure steps
+ * down a size so a seven-figure amount still fits half a 360px screen.
  *
- * On a phone the card is a two-to-a-row tile (mobile redesign, 2026-12-15): a
- * 16px edge, the label in small type, a smaller icon tile and a figure one size
- * down — a size or two for a long one — so a seven-figure amount still fits
- * half a 360px screen. Between 1024 and 1280, where four cards share a row
- * beside the rail, the edge and the icon are the phone's too, so a label has
- * room for its longest word. In a {@see StatCardGrid} the figures of a row
- * line up (see there). Elsewhere the card fills its grid cell and a bare
+ * In a {@see StatCardGrid} the cards of a row share one height and their
+ * figures line up (see there). Elsewhere the card fills its grid cell and a bare
  * figure, with no change or hint under it, sits at the foot of the card, so a
  * row of counting tiles lines its figures up however their labels wrap — at
  * every width since the polish of 2026-12-15, when a row of tiles wrapped in
@@ -105,7 +98,6 @@ export default function StatCard({
     change,
     icon: Icon,
     tone = 'neutral',
-    size = 'default',
     action,
     className,
 }: {
@@ -116,23 +108,18 @@ export default function StatCard({
     change?: { label: string; direction: 'up' | 'down' | 'flat' };
     icon?: LucideIcon;
     tone?: StatCardTone;
-    size?: 'default' | 'compact';
     /** One thing to do about the figure, under it: "Pay now" on what is owed. */
     action?: ReactNode;
     className?: string;
 }) {
-    const isCompact = size === 'compact';
     const ChangeIcon = change ? changeIcons[change.direction] : null;
     const bareFigure = !change && !hint && !action;
 
     const figure = (
         <div
             className={cn(
-                'tabular leading-none font-semibold tracking-tight wrap-break-word',
-                // Between 1024 and 1280 four cards share a row beside
-                // the rail; the figure steps down there too.
-                isCompact ? 'text-lg' : 'text-xl sm:text-2xl lg:max-xl:text-xl',
-                narrowFigureSize(value, isCompact),
+                'tabular text-lg leading-none font-semibold tracking-tight wrap-break-word',
+                narrowFigureSize(value),
             )}
         >
             {value}
@@ -142,17 +129,11 @@ export default function StatCard({
     return (
         <Card
             className={cn(
-                'h-full min-w-0 gap-0 px-4 sm:px-5 lg:max-xl:px-4',
-                isCompact ? 'py-3 sm:py-4' : 'py-4 sm:py-5',
+                'h-full min-w-0 gap-0 px-4 py-3 sm:px-5 sm:py-4 lg:max-xl:px-4',
                 className,
             )}
         >
-            <dt
-                className={cn(
-                    'flex items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2',
-                    isCompact ? 'mb-2' : 'mb-2 sm:mb-3',
-                )}
-            >
+            <dt className="mb-2 flex items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2">
                 <span className="text-muted-foreground min-w-0 text-xs leading-5 font-medium sm:text-sm">
                     {label}
                 </span>
@@ -161,20 +142,11 @@ export default function StatCard({
                     <span
                         aria-hidden="true"
                         className={cn(
-                            'flex shrink-0 items-center justify-center rounded-lg',
-                            isCompact
-                                ? 'size-7'
-                                : 'size-7 sm:size-9 lg:max-xl:size-7',
+                            'flex size-7 shrink-0 items-center justify-center rounded-lg',
                             toneIconClasses[tone],
                         )}
                     >
-                        <Icon
-                            className={
-                                isCompact
-                                    ? 'size-3.5'
-                                    : 'size-3.5 sm:size-4 lg:max-xl:size-3.5'
-                            }
-                        />
+                        <Icon className="size-3.5" />
                     </span>
                 )}
             </dt>

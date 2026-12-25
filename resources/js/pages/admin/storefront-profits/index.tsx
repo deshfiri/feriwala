@@ -1,9 +1,22 @@
 import { Head, Link } from '@inertiajs/react';
-import { Coins } from 'lucide-react';
+import {
+    Ban,
+    CalendarClock,
+    CircleCheck,
+    CircleHelp,
+    Clock,
+    Coins,
+    Undo2,
+    type LucideIcon,
+} from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import StatCard, {
+    StatCardGrid,
+    type StatCardTone,
+} from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -56,6 +69,20 @@ type Props = {
         number
     >;
 };
+
+/** The six counts at the top, in the Banij figure cards. */
+const summaryFigures: {
+    key: keyof Props['summary'];
+    icon: LucideIcon;
+    tone: StatCardTone;
+}[] = [
+    { key: 'pending', icon: Clock, tone: 'warning' },
+    { key: 'due', icon: CalendarClock, tone: 'info' },
+    { key: 'released', icon: CircleCheck, tone: 'success' },
+    { key: 'reversed', icon: Undo2, tone: 'neutral' },
+    { key: 'blocked', icon: Ban, tone: 'danger' },
+    { key: 'unresolved', icon: CircleHelp, tone: 'brand' },
+];
 
 const controlClass =
     'border-input bg-background focus-visible:ring-ring h-9 rounded-lg border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none';
@@ -173,30 +200,17 @@ export default function StorefrontProfits({
                     }
                 />
 
-                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                    {(
-                        [
-                            'pending',
-                            'due',
-                            'released',
-                            'reversed',
-                            'blocked',
-                            'unresolved',
-                        ] as const
-                    ).map((key) => (
-                        <div
+                <StatCardGrid className="sm:grid-cols-3 lg:grid-cols-6">
+                    {summaryFigures.map(({ key, icon, tone }) => (
+                        <StatCard
                             key={key}
-                            className="bg-card rounded-xl border p-3"
-                        >
-                            <dt className="text-muted-foreground text-xs">
-                                {t(`storefront_profit.summary.${key}`)}
-                            </dt>
-                            <dd className="text-xl font-semibold tabular-nums">
-                                {summary[key]}
-                            </dd>
-                        </div>
+                            label={t(`storefront_profit.summary.${key}`)}
+                            value={summary[key]}
+                            icon={icon}
+                            tone={tone}
+                        />
                     ))}
-                </dl>
+                </StatCardGrid>
 
                 <DataTable
                     columns={columns}

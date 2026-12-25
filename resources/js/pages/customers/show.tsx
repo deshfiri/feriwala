@@ -41,37 +41,32 @@ export default function CustomerShow({ customer }: Props) {
                     }
                 >
                     <StatCard
-                        size="compact"
                         label={t('orders.customers.stats.total')}
                         value={count(customer.stats.total)}
                     />
                     {customer.total_spent && (
                         <StatCard
-                            size="compact"
                             label={t('orders.customers.stats.spent')}
                             value={
                                 <MoneyAmount
                                     amount={customer.total_spent}
                                     direction="neutral"
-                                    className="text-lg"
+                                    size="inherit"
                                 />
                             }
                         />
                     )}
                     <StatCard
-                        size="compact"
                         tone="success"
                         label={t('orders.customers.stats.delivered')}
                         value={count(customer.stats.delivered)}
                     />
                     <StatCard
-                        size="compact"
                         tone="neutral"
                         label={t('orders.customers.stats.cancelled')}
                         value={count(customer.stats.cancelled)}
                     />
                     <StatCard
-                        size="compact"
                         tone="warning"
                         label={t('orders.customers.stats.returned')}
                         value={count(customer.stats.returned)}

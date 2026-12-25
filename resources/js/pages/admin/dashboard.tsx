@@ -440,7 +440,6 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
                         {kpis.revenue.pieces.map((piece) => (
                             <MetricCard
                                 key={piece.key}
-                                size="compact"
                                 label={piece.label}
                                 metric={piece}
                                 className="bg-surface-subtle shadow-none"

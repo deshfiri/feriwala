@@ -130,7 +130,10 @@ export default function WalletBalanceCards({
                         icon={figure.icon}
                         tone={figure.tone}
                         value={
-                            <MoneyAmount amount={figure.amount} size="large" />
+                            <MoneyAmount
+                                amount={figure.amount}
+                                size="inherit"
+                            />
                         }
                         action={figure.action}
                     />

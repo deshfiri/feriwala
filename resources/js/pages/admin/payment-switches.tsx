@@ -99,7 +99,7 @@ function ReceivedAmounts({
     size = 'default',
 }: {
     amounts: Money[];
-    size?: 'default' | 'large';
+    size?: 'default' | 'large' | 'inherit';
 }) {
     return (
         <span className="inline-flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -281,7 +281,7 @@ export default function PaymentSwitches({
                         value={
                             <ReceivedAmounts
                                 amounts={summary.received}
-                                size="large"
+                                size="inherit"
                             />
                         }
                         hint={t('gateways.switches.summary.received_hint')}

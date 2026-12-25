@@ -1,10 +1,22 @@
 import { Head, Link } from '@inertiajs/react';
-import { Share2, Users } from 'lucide-react';
+import {
+    CircleCheck,
+    Clock,
+    Share2,
+    Undo2,
+    UserCheck,
+    Users,
+    type LucideIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, {
+    StatCardGrid,
+    type StatCardTone,
+} from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -90,28 +102,41 @@ export default function Referrals({
             </nav>
         );
 
-    const stats: { label: string; value: React.ReactNode }[] = [
+    const stats: {
+        label: string;
+        value: React.ReactNode;
+        icon: LucideIcon;
+        tone: StatCardTone;
+    }[] = [
         {
             label: t('referral.mine.direct'),
-            value: <span className="tabular-nums">{summary.direct}</span>,
+            value: summary.direct,
+            icon: Users,
+            tone: 'info',
         },
         {
             label: t('referral.mine.direct_active'),
-            value: (
-                <span className="tabular-nums">{summary.direct_active}</span>
-            ),
+            value: summary.direct_active,
+            icon: UserCheck,
+            tone: 'success',
         },
         {
             label: t('referral.mine.paid'),
-            value: <MoneyAmount amount={summary.paid} />,
+            value: <MoneyAmount amount={summary.paid} size="inherit" />,
+            icon: CircleCheck,
+            tone: 'success',
         },
         {
             label: t('referral.mine.pending'),
-            value: <MoneyAmount amount={summary.pending} />,
+            value: <MoneyAmount amount={summary.pending} size="inherit" />,
+            icon: Clock,
+            tone: 'warning',
         },
         {
             label: t('referral.mine.reversed'),
-            value: <MoneyAmount amount={summary.reversed} />,
+            value: <MoneyAmount amount={summary.reversed} size="inherit" />,
+            icon: Undo2,
+            tone: 'neutral',
         },
     ];
 
@@ -172,26 +197,17 @@ export default function Referrals({
                     )}
                 </SectionCard>
 
-                {/*
-                 * Two to a row on a phone, the first figure across the whole
-                 * row so the other four pair up rather than leave a hole at
-                 * the end (as `StatCardGrid` does); five across from sm.
-                 */}
-                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <StatCardGrid className="sm:grid-cols-5 lg:grid-cols-5">
                     {stats.map((stat) => (
-                        <div
+                        <StatCard
                             key={stat.label}
-                            className="border-border bg-card rounded-xl border p-3 max-sm:first:col-span-2"
-                        >
-                            <dt className="text-muted-foreground text-xs">
-                                {stat.label}
-                            </dt>
-                            <dd className="mt-1 text-lg font-semibold">
-                                {stat.value}
-                            </dd>
-                        </div>
+                            label={stat.label}
+                            value={stat.value}
+                            icon={stat.icon}
+                            tone={stat.tone}
+                        />
                     ))}
-                </dl>
+                </StatCardGrid>
 
                 <SectionCard title={t('referral.mine.referred')}>
                     {direct.data.length === 0 ? (
