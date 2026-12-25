@@ -3890,3 +3890,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
     - a skeleton that names an element it does not have draws nothing instead of throwing, and every shipped skeleton file is checked by `resources/js/lib/skeleton/shipped-files.test.ts`;
     - a page that fails while it is drawn shows a Reload screen in place of a white one, and the next page opened starts afresh;
     - a page whose code is from a build replaced by a deploy is loaded again by itself, once, never twice in a row.
+
+## D133 — Anything missing on an account page can be filled in from its card's Edit; Account type and Package drawn as the details cards (2026-12-26) — **extends D130**
+
+**Asked for by the Project Owner on 2026-12-26**: "If there is not any provided information for the partner account, when we click the account, we can provide those information. Same goes for the vendor."
+
+- **Every field on Personal details and Business details can be filled in from that card's Edit.** Partner personal: date of birth (always offered now), National ID number, and the owner's home address in the Banij format (kept in the account's address book as its residential address, `account.home_address_updated_by_staff`). Partner business: trade licence, TIN and BIN numbers, beside the business address. Vendor personal: date of birth and National ID number; vendor business: BIN, beside the registration numbers already on the profile.
+- **KYC numbers go into their KYC** (owner's choice): typed here, each is recorded as their KYC answer through the same on-behalf path as Manage KYC (`kyc.value_recorded_on_behalf`, the value never in the log), into the document they chose or the National ID. Only while the round is open (draft or sent back); once it is sent for review or approved, the field is locked and says so in the box, and a verification update is the way to change it. A field the KYC does not ask for says that instead. What the round holds shows masked in the box; left empty, it stays.
+- **Account type and Package are drawn as the cards above them:** labelled fields (Package, Status, Amount paid, How it was given, Ends on) and the same outlined buttons with an icon (Change, Assign a package, Remove package).
+- **Still open:** a vendor's home address in the Banij format needs a new address type (a migration); until then it is shown as kept.

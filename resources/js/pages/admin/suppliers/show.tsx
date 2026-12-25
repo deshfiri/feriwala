@@ -32,6 +32,7 @@ import {
     SecuritySection,
 } from './onboarding-sections';
 import VendorEditDialog, { type VendorEditPart } from './vendor-edit-dialog';
+import type { KycFill } from '@/components/kyc/id-document-fields';
 import SubmittedKycSection, {
     KycFactValue,
     type SubmittedKyc,
@@ -110,6 +111,8 @@ type Props = {
     kyc: KycStanding;
     /** Everything sent for verification, read-only (D130). */
     kyc_submitted?: SubmittedKyc | null;
+    /** Which KYC numbers the Edit pop-ups may fill in (D133). */
+    kyc_fill?: KycFill | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
     /** Staff-only: Products this Supplier has; null without product_supplier.view. */
@@ -134,6 +137,7 @@ export default function AdminSupplierShow({
     supplier,
     kyc,
     kyc_submitted: kycSubmitted = null,
+    kyc_fill: kycFill = null,
     kyc_awaits_decision = false,
     contact,
     assigned_products,
@@ -515,6 +519,8 @@ export default function AdminSupplierShow({
                 <VendorEditDialog
                     key={editingPart}
                     part={editingPart}
+                    kycFill={kycFill}
+                    facts={kycSubmitted?.facts}
                     supplierId={supplier.id}
                     values={profile_form}
                     options={form_options}
