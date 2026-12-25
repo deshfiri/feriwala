@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Staff setting an active partner's business address, in the Banij format
- * (D129): the same address book entry the application wrote while the
+ * (D130): the same address book entry the application wrote while the
  * account was being set up, changed in place of a copy, and recorded with
  * the reason. An address given as it already stands changes nothing.
  */

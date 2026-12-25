@@ -91,9 +91,9 @@ export function ProfileSection({
     fact,
 }: {
     supplier: SupplierProfile;
-    /** Each card's own Edit (D129). */
+    /** Each card's own Edit (D130). */
     actions?: { personal?: ReactNode; business?: ReactNode };
-    /** What the KYC round gave (D129). */
+    /** What the KYC round gave (D130). */
     facts?: KycFacts | null;
     /** How a number from the round is shown: masked, revealed on request. */
     fact: (value: KycFact | undefined, fallback?: string | null) => ReactNode;
@@ -178,7 +178,7 @@ export function ProfileSection({
             </SectionCard>
 
             {/* The business, its registration and its addresses: one card,
-                one Edit (D129), in one grid so every column lines up. */}
+                one Edit (D130), in one grid so every column lines up. */}
             <SectionCard
                 title={t('account.profile_edit.cards.business')}
                 actions={actions?.business}

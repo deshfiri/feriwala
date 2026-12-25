@@ -69,7 +69,7 @@ const areasUrl = (district: string) => areas.url({ query: { district } });
  */
 export type PartnerEditPart = 'personal' | 'business';
 
-/** The pop-up's parts each card opens (D129). */
+/** The pop-up's parts each card opens (D130). */
 const PART_SECTIONS: Record<PartnerEditPart, string[]> = {
     personal: ['personal', 'identity', 'contact'],
     business: ['business'],
@@ -84,7 +84,7 @@ export default function PartnerEditDialog({
 }: {
     accountId: string;
     edit: ProfileEdit;
-    /** Which card's details it edits: each card has its own Edit (D129). */
+    /** Which card's details it edits: each card has its own Edit (D130). */
     part: PartnerEditPart;
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -347,7 +347,7 @@ export default function PartnerEditDialog({
                             )}
                         </FormField>
                         {/* The business address, in the Banij format, right
-                            under the name; empty until one is given (D129). */}
+                            under the name; empty until one is given (D130). */}
                         <div className="space-y-4">
                             <AreaPicker
                                 idPrefix="profile-business"
@@ -493,7 +493,7 @@ export default function PartnerEditDialog({
             transform={(values, changed) => ({
                 ...values,
                 // The address is saved only when it was changed, and then
-                // checked whole; left as it was or empty, it stays (D129).
+                // checked whole; left as it was or empty, it stays (D130).
                 has_address:
                     (areaPicked ||
                         (values.detailed_address ?? '') !==

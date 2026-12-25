@@ -202,11 +202,11 @@ type Props = {
     verification_history?: VerificationHistoryEntry[];
     verification_links?: { email: string | null; mobile: string | null } | null;
     check_methods?: { value: string; label: string }[];
-    /** What each card's Edit starts from (D128, D129); null for someone who may not edit. */
+    /** What each card's Edit starts from (D128, D130); null for someone who may not edit. */
     profile_edit?: ProfileEdit | null;
-    /** Everything sent for verification, read-only (D129). */
+    /** Everything sent for verification, read-only (D130). */
     kyc_submitted?: SubmittedKyc | null;
-    /** The partner's websites once set up, each opening its page here (D129). */
+    /** The partner's websites once set up, each opening its page here (D130). */
     websites?: WebsiteLink[];
     blockers: string[];
     /** Where the KYC stands now, as on a vendor's page. */
@@ -262,7 +262,7 @@ export default function AdminAccountShow({
 }: Props) {
     const [editingPart, setEditingPart] = useState<PartnerEditPart>('personal');
     const [editing, setEditing] = useState(false);
-    // Each card's own Edit (D129): no second button in the header.
+    // Each card's own Edit (D130): no second button in the header.
     const editButton = (part: PartnerEditPart) =>
         profileEdit === null ? undefined : (
             <Button
@@ -284,7 +284,7 @@ export default function AdminAccountShow({
         'overview',
     );
     const { t, locale } = useTranslation();
-    // What the KYC round gave (D129): numbers masked until revealed, each read recorded.
+    // What the KYC round gave (D130): numbers masked until revealed, each read recorded.
     const facts = kycSubmitted?.facts;
     const kycFact = (
         fact: NonNullable<typeof facts>['id_number'] | undefined,
@@ -776,7 +776,7 @@ export default function AdminAccountShow({
                         )}
                     </KycStandingCard>
 
-                    {/* Everything sent, read-only (D129); deciding stays on the review. */}
+                    {/* Everything sent, read-only (D130); deciding stays on the review. */}
                     <SubmittedKycSection
                         submitted={kycSubmitted}
                         documentUrl={(id) => kycDocument.url(id)}

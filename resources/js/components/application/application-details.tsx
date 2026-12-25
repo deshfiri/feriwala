@@ -82,15 +82,15 @@ export default function ApplicationDetails({
     businessExtra,
     withoutDomain = false,
 }: {
-    /** The date of birth given with the identity document, when the record has none (D129). */
+    /** The date of birth given with the identity document, when the record has none (D130). */
     dateOfBirth?: string | null;
-    /** The identity document's number, after the address (D129). */
+    /** The identity document's number, after the address (D130). */
     personalId?: ReactNode;
-    /** More business facts after the ones the partner gave: website, licence and tax numbers (D129). */
+    /** More business facts after the ones the partner gave: website, licence and tax numbers (D130). */
     businessExtra?: ReactNode;
-    /** No domain card: the account page shows the website instead, the same address (D129). */
+    /** No domain card: the account page shows the website instead, the same address (D130). */
     withoutDomain?: boolean;
-    /** Each card's own button, in place of the application's Edit (D129). */
+    /** Each card's own button, in place of the application's Edit (D130). */
     actions?: Partial<Record<EditPart, ReactNode>>;
     accountId: string;
     application: SubmittedApplication;

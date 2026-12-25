@@ -3773,6 +3773,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Export CSV** of each coupon's performance for the period, for staff who may export reports (`report.export`). Whoever may see coupons may see the report.
 - **Not reported:** package profitability (Banij keeps no package cost), sales executives (Banij has none), and installments and dues (not built).
 
+**Coupon forms in one side panel (Project Owner, 2026-12-25):** "Update the entire coupon creation system across Banij to use a consistent sidebar drawer UI instead of navigating to a separate page", then "Remove the Coupons from the Finance in the sidebar … update the admin coupon page with banij consistence UI". Design approved from screenshots the same day.
+
+- **Every coupon form opens in the same panel from the right**, over the page it was opened from: package and wholesale coupons (new, edit, copy, and edit on a coupon's own page) and a website's coupons, on the partner's side and the staff side. The title and the cross stay at the top, the form scrolls on its own, and Cancel and **Create coupon** (or **Save changes**) stay at the bottom. The whole width of a phone.
+- **The fields are grouped** as Details, Discount, Where it works, Who can use it, Budget, Dates and limits; a field shows only where it applies. The summary that sat beside the full-page form is gone.
+- **Closing with changes not saved asks first; while it saves it cannot be closed or sent twice.** Marked fields are announced at the top and the first is brought into view; a pop-up rises above the panel's footer, never over it.
+- **Saved, the panel closes over the list as it was left** (search, filters, page), its rows fresh. A new coupon no longer opens its own page.
+- **Coupons are no longer under Finance in the sidebar**; they are a card in Settings.
+- **Coupon reports choose their period with the dashboards' period button**, beside Export CSV; the list's From and To sit side by side with its other filters.
+
 ## D125 — Banij sets up every partner website; a partner never asks for one (2026-12-24) — **amends §16.2 (P5-8) and D88**
 
 **Instructed by the Project Owner on 2026-12-24,** on the partner's "Request a website" page with its `your-shop.feriwala.shop` hint: "remove that and website will be setup from our admin why its showing from the partner panel", then "remove those from the core not just screen … when a website is not setup it will show the mywebsite page but show setup pending with banij consistent UI".
@@ -3817,7 +3826,17 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Vendor business and warehouse addresses use the Banij format** (district, area, detailed address; the postcode comes with the area) on the admin edit pop-up, the Add vendor page and the vendor's own Profile page. They are kept in the vendor's address book as its registered and pickup addresses. The profile's text columns are written from them, so the mobile app, documents and older screens keep reading the text. An older free-text address stays shown until a Banij address replaces it. The mobile app API stays text until its developer updates it.
 - **No tick in the phone field:** a valid mobile number no longer shows a green tick anywhere. A wrong number still says so.
 
-## D129 — Personal and Business details, each with its own Edit; everything sent for KYC on the account page; the system font for English (2026-12-25) — **amends D128's single pop-up; extends D106**
+## D129 — A lesson page: the video, its notes, and every other lesson beside it (2026-12-25) — **amends the Learning Center of 2026-12-14 and D112's video page**
+
+**Asked for by the Project Owner on 2026-12-25**, with a reference picture: a large video with the lesson's notes under it and the other lessons on the right. The owner approved the design from screenshots before it was built out.
+
+- **The lesson page** shows the video large (16:9) with Lesson notes under it, and More lessons on the right. On a phone the order is video, notes, lessons. The title, category and how far the person is ("40% watched", Completed) stay in the page header.
+- **More lessons** lists every lesson the viewer's side may watch (D112), category by category in the order staff set, then as the Learning Center orders them: each with its picture, real length, category and title. The lesson playing is shaded and marked Playing; a finished one has a tick and a started one a progress line. "All lessons" goes back to the Learning Center. On a computer the list keeps in view, scrolls on its own and is brought to the lesson playing without moving the page.
+- **Going to another lesson is not a reload.** The next lesson is fetched while the pointer rests on it. The list is the same for everyone on a side, so it is sent once and kept by the browser; it is sent again only after a lesson or category changes (the Learning Center's cache version is in its name). The person's own progress comes with every lesson.
+- **Lesson notes are written by staff** in the video form's rich text editor (headings, bold, lists, quotes, links), in the field that was the description, so no column was added and search still finds their words. They are cleaned on the server before they are kept (`LessonNotes`, through SafeHtml) and again when shown. Notes from before stay plain paragraphs until saved again. A lesson with no notes shows no notes section.
+- **Removed from the page:** the Your progress, Details and Previous/Next cards and the Related videos grid, which the list and the header now cover.
+
+## D130 — Personal and Business details, each with its own Edit; everything sent for KYC on the account page; the system font for English (2026-12-25) — **amends D128's single pop-up; extends D106**
 
 **Asked for by the Project Owner on 2026-12-25**, after reviewing D128 live: a separate Personal Details and Business Details section on both the partner and the vendor page, each with its own Edit, every piece of registration and KYC information shown, "Not provided" where something is missing, and the English font set to the system font.
 

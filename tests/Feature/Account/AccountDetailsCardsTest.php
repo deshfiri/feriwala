@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * The account pages' Personal and Business details (D129): every field shown,
+ * The account pages' Personal and Business details (D130): every field shown,
  * filled from the records and from what was sent for verification; each card
  * edited on its own; the round read-only on the KYC tab.
  */

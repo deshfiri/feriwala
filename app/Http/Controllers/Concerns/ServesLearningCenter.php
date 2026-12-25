@@ -84,6 +84,10 @@ trait ServesLearningCenter
 
         return Inertia::render($this->pages().'/show', [
             'video' => $this->library()->detail($viewer, $this->visible($viewer, $video)),
+            // The list beside the lesson is the same on every lesson: sent once,
+            // and again only after a lesson or category changes.
+            'lessons' => Inertia::once(fn () => $this->library()->lessons($viewer))->as($this->library()->lessonsKey($viewer)),
+            'watched' => $this->library()->watched($viewer),
             'progress_url' => route($viewer->routes().'progress', $video),
             'index_url' => route($viewer->routes().'index'),
         ]);

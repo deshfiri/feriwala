@@ -108,7 +108,7 @@ type Props = {
     kyc_awaits_decision?: boolean;
     /** Where the KYC stands, as on a partner's page. */
     kyc: KycStanding;
-    /** Everything sent for verification, read-only (D129). */
+    /** Everything sent for verification, read-only (D130). */
     kyc_submitted?: SubmittedKyc | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
@@ -355,7 +355,7 @@ export default function AdminSupplierShow({
                 />
 
                 <SectionTabPanel tab="overview" active={tab}>
-                    {/* Each card's own Edit (D129): no second button in the header. */}
+                    {/* Each card's own Edit (D130): no second button in the header. */}
                     <ProfileSection
                         supplier={supplier}
                         facts={kycSubmitted?.facts}
@@ -387,7 +387,7 @@ export default function AdminSupplierShow({
 
                 <SectionTabPanel tab="kyc" active={tab}>
                     <KycStandingCard kyc={kyc} />
-                    {/* Everything sent, read-only (D129); deciding stays on the review. */}
+                    {/* Everything sent, read-only (D130); deciding stays on the review. */}
                     <SubmittedKycSection
                         submitted={kycSubmitted}
                         documentUrl={(id) => kycDocument.url([supplier.id, id])}

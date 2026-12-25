@@ -166,11 +166,11 @@ class AccountController extends Controller
             'kyc_rounds' => $this->dossier->kycRounds($account),
             // Where the KYC stands now, shown the same way as a vendor's.
             'kyc' => app(KycStanding::class)->forPartner($account, $viewer),
-            // Everything the partner sent, read-only, beside it (D129).
+            // Everything the partner sent, read-only, beside it (D130).
             'kyc_submitted' => app(SubmittedKyc::class)->forPartner($account, $viewer),
             /*
              * The partner's websites once set up, by the address each is
-             * reached at, each opening its page here (D129). A website with no
+             * reached at, each opening its page here (D130). A website with no
              * domain yet has no address to show.
              */
             'websites' => Website::query()->forAccount($account)->whereNotNull('domain')->orderBy('id')->get()

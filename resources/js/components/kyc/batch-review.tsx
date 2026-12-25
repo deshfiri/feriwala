@@ -71,7 +71,7 @@ const RevealContext = createContext<RevealAccess>({
     url: () => '#',
 });
 
-/** Where a document is saved as a file, where that is offered (D129). */
+/** Where a document is saved as a file, where that is offered (D130). */
 const DownloadContext = createContext<
     ((documentId: string) => string) | undefined
 >(undefined);
@@ -100,7 +100,7 @@ export default function BatchReview({
     readOnly = false,
     downloadUrl,
 }: {
-    /** Only to read (the account page, D129): no figures, nothing to decide. */
+    /** Only to read (the account page, D130): no figures, nothing to decide. */
     readOnly?: boolean;
     /** The authorised route that saves one document as a file. */
     downloadUrl?: (documentId: string) => string;
@@ -744,7 +744,7 @@ function DocumentReview({
 }
 
 /**
- * One typed KYC value outside a review (D129): its masked preview, and for
+ * One typed KYC value outside a review (D130): its masked preview, and for
  * those allowed, "Show full value" through the route that records each read.
  */
 export function RevealableValue({

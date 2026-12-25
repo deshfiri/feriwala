@@ -28,7 +28,8 @@ export type LearningPlayerSource =
     | 'url';
 
 export type LearningVideoDetail = LearningVideoCard & {
-    description: string | null;
+    /** The lesson's notes, as HTML the server has cleaned; null when there are none. */
+    notes: string | null;
     /** Large pictures for before play, best first; the card's thumbnail after them. */
     posters: string[];
     player: {
@@ -44,10 +45,19 @@ export type LearningVideoDetail = LearningVideoCard & {
         /** A private R2 file: its signed link may run out, and is asked for again. */
         private: boolean;
     };
-    previous: { id: string; title: string; url: string } | null;
-    next: { id: string; title: string; url: string } | null;
-    related: LearningVideoCard[];
 };
+
+/** A lesson in the list beside the one playing: the same for everyone on a side. */
+export type LearningLesson = Pick<
+    LearningVideoCard,
+    'id' | 'title' | 'category' | 'thumbnail' | 'duration_seconds' | 'url'
+>;
+
+/** How far this person is with each lesson they have started, by its id. */
+export type LearningWatched = Record<
+    string,
+    { percent: number; completed: boolean }
+>;
 
 export type LearningCategoryOption = {
     id: string;

@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Everything a partner or a vendor sent for verification, as the account page
- * shows it (D129): the latest round that holds anything, group by group, each
+ * shows it (D130): the latest round that holds anything, group by group, each
  * document opened and downloaded only through the routes that authorise and
  * record every access, each secret value masked until it is revealed the same
  * recorded way. Read-only: nothing here is judged; the review page decides.
@@ -114,7 +114,7 @@ class SubmittedKyc
     protected const ID_NUMBERS = ['nid_number', 'national_id_number', 'passport_number', 'licence_number'];
 
     /**
-     * The facts the account page's cards show from the round (D129): the
+     * The facts the account page's cards show from the round (D130): the
      * identity document's number and the date of birth given with it, and the
      * business documents' numbers (trade licence, TIN, BIN). A number is only ever its masked preview
      * here; the full value is revealed through the recorded route.

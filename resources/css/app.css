@@ -696,6 +696,16 @@ html:not(.dark) {
 }
 
 /*
+ * While a form fills a side sheet (a coupon's), its Cancel and Save sit in a
+ * footer at the bottom right: a pop-up rises above that footer, never over it.
+ */
+body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
+    [data-sonner-toaster] {
+    --offset-bottom: 5.5rem !important;
+    --mobile-offset-bottom: 5.5rem !important;
+}
+
+/*
  * ==========================================================================
  * Mobile & tablet: shell and base
  * ==========================================================================
@@ -1229,6 +1239,11 @@ html:not(.dark) {
     @media (width < 40rem) {
         [data-slot='sheet-content']:is(.left-0, .right-0) {
             max-width: 85%;
+        }
+
+        /* A form that fills a side sheet (a coupon's) takes the whole phone. */
+        [data-slot='sheet-content'][data-full-phone]:is(.left-0, .right-0) {
+            max-width: 100%;
         }
     }
 

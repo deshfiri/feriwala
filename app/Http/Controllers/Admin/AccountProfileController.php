@@ -114,7 +114,7 @@ class AccountProfileController extends Controller
                 'business_email' => ['exclude_if:use_personal_email,true', 'required', 'email:rfc', 'max:191'],
             ] : []),
             // The business address, in the Banij format, whatever the
-            // account's status (D129); left empty, it stays as it is.
+            // account's status (D130); left empty, it stays as it is.
             ...($has('business') ? [
                 'has_address' => ['sometimes', 'boolean'],
                 ...AddressPlaceInput::rules(['exclude_unless:has_address,true']),
@@ -191,7 +191,7 @@ class AccountProfileController extends Controller
                 ]));
             }
 
-            // An active account's business address (D129); while being set
+            // An active account's business address (D130); while being set
             // up, the application's own save above keeps it.
             if (! $onboarding && $has('business') && ($validated['has_address'] ?? false)) {
                 $saveAddress->handle($staff->by, $account->refresh(), [

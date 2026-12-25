@@ -6,6 +6,7 @@ use App\Domain\Learning\Data\LearningVideoInput;
 use App\Domain\Learning\Enums\LearningAudience;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
+use App\Domain\Learning\LessonNotes;
 use App\Domain\Learning\Models\LearningCategory;
 use App\Domain\Learning\Policies\LearningCenterPolicy;
 use App\Domain\Learning\VideoLinks;
@@ -34,7 +35,7 @@ class SaveLearningVideoRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:200'],
-            'description' => ['nullable', 'string', 'max:5000'],
+            'description' => ['nullable', 'string', 'max:'.LessonNotes::MAX_LENGTH],
             'category' => ['required', 'string', Rule::exists('learning_categories', 'public_id')],
             'source' => ['required', Rule::in(LearningVideoSource::values())],
             // A link, or for Cloudflare Stream the bare video id; each source's own rules are SaveLearningVideo's.

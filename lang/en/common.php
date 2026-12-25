@@ -268,4 +268,17 @@ return [
     ],
     'decrease' => 'One fewer',
     'increase' => 'One more',
+    // Every coupon's side panel: package, wholesale and website coupons.
+    'coupon_form' => [
+        'create_title' => 'Create coupon',
+        'edit_title' => 'Edit coupon',
+        'create' => 'Create coupon',
+        'save' => 'Save changes',
+        'cancel' => 'Cancel',
+        'optional' => 'Optional',
+        'errors' => 'Some fields need a change. They are marked below.',
+        'discard_title' => 'Discard your changes?',
+        'discard_body' => 'The changes to this coupon are not saved. If you close now they will be lost.',
+        'discard' => 'Discard',
+    ],
 ];

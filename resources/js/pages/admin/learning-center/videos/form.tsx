@@ -6,8 +6,8 @@ import ChoiceGroup from '@/components/forms/choice-group';
 import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
+import RichTextEditor from '@/components/forms/rich-text-editor';
 import SubmitButton from '@/components/forms/submit-button';
-import Textarea from '@/components/forms/textarea';
 import {
     captureFrame,
     durationOfMedia,
@@ -504,24 +504,26 @@ export default function LearningVideoForm({
                                             />
                                         )}
                                     </FormField>
-                                    <FormField
-                                        label={t(
-                                            'learning.admin.form.description',
-                                        )}
-                                        error={errors.description}
-                                    >
-                                        {(field) => (
-                                            <Textarea
-                                                {...field}
-                                                name="description"
-                                                defaultValue={
-                                                    video?.description ?? ''
-                                                }
-                                                rows={5}
-                                                maxLength={5000}
-                                            />
-                                        )}
-                                    </FormField>
+                                    <div className="grid gap-2">
+                                        <Label id="learning-notes-label">
+                                            {t(
+                                                'learning.admin.form.description',
+                                            )}
+                                        </Label>
+                                        <RichTextEditor
+                                            id="learning-notes"
+                                            name="description"
+                                            aria-labelledby="learning-notes-label"
+                                            defaultValue={video?.description}
+                                            maxLength={20000}
+                                            invalid={Boolean(
+                                                errors.description,
+                                            )}
+                                        />
+                                        <InputError
+                                            message={errors.description}
+                                        />
+                                    </div>
                                     <div className="grid gap-4 sm:grid-cols-2">
                                         <FormField
                                             label={t(

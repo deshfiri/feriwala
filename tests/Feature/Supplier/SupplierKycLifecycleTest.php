@@ -279,7 +279,7 @@ test('viewing a document is audited without ever writing its storage path', func
         ->and($viewed->actor_id)->toBe($staff->id);
 });
 
-test('downloading a document saves it as a file and is recorded as a download (D129)', function () {
+test('downloading a document saves it as a file and is recorded as a download (D130)', function () {
     $supplier = supplierKycTestSubmitted();
     $document = $supplier->kycSubmissions()->first()->documents()->first();
     $staff = testPlatformStaff(PlatformRole::SupplierManager);

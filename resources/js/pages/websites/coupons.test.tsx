@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebsiteCouponRow } from '@/types/website';
 
@@ -30,6 +36,7 @@ vi.mock('@inertiajs/react', async () => {
                 data,
                 errors: {},
                 processing: false,
+                isDirty: JSON.stringify(data) !== JSON.stringify(initial),
                 setData: (key: string, value: unknown) =>
                     set((now) => ({ ...now, [key]: value })),
                 post: (url: string) => post(url, data),
@@ -139,7 +146,7 @@ describe('website coupons', () => {
             screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
         );
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.create' }),
+            screen.getByRole('button', { name: 'common.coupon_form.create' }),
         );
 
         expect(post.mock.calls[0][0]).toBe('/admin/websites/01WEBSITE/coupons');
@@ -200,16 +207,8 @@ describe('website coupons', () => {
             screen.getByRole('button', { name: 'content_library.picker.done' }),
         );
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.create' }),
+            screen.getByRole('button', { name: 'common.coupon_form.create' }),
         );
-
-        // The summary says the coupon back.
-        const ticket = document.querySelector('[data-test="coupon-ticket"]');
-        expect(ticket).toHaveTextContent('NEW5');
-        expect(ticket).toHaveTextContent('website.coupons.off_percent');
-        expect(
-            screen.getByText('website.coupons.scope.categories (1)'),
-        ).toBeInTheDocument();
 
         expect(post.mock.calls[0][1]).toMatchObject({
             code: 'NEW5',
@@ -265,7 +264,7 @@ describe('website coupons', () => {
             screen.getByRole('button', { name: 'content_library.picker.done' }),
         );
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.create' }),
+            screen.getByRole('button', { name: 'common.coupon_form.create' }),
         );
 
         expect(post.mock.calls[0][1]).toMatchObject({
@@ -316,7 +315,7 @@ describe('website coupons', () => {
             screen.getByRole('button', { name: 'content_library.picker.done' }),
         );
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.create' }),
+            screen.getByRole('button', { name: 'common.coupon_form.create' }),
         );
 
         expect(post.mock.calls[0][1]).toMatchObject({
@@ -368,9 +367,11 @@ describe('website coupons', () => {
         expect(
             screen.getByRole('button', { name: 'website.coupons.remove_item' }),
         ).toBeInTheDocument();
-        expect(screen.getByText('Walton')).toBeInTheDocument();
+        expect(
+            within(screen.getByRole('dialog')).getByText('Walton'),
+        ).toBeInTheDocument();
         fireEvent.click(
-            screen.getByRole('button', { name: 'website.coupons.save' }),
+            screen.getByRole('button', { name: 'common.coupon_form.save' }),
         );
 
         expect(put.mock.calls[0][1]).toMatchObject({
@@ -380,5 +381,84 @@ describe('website coupons', () => {
             usage_limit: '5',
             brands: ['BRAND'],
         });
+    });
+
+    it('opens the form in a side panel over the list, not in its place', () => {
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[coupon]}
+                choices={choices}
+                {...listProps}
+            />,
+        );
+
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+
+        const panel = screen.getByRole('dialog');
+        expect(panel).toHaveAttribute('data-test', 'coupon-drawer');
+        expect(
+            within(panel).getByText('common.coupon_form.create_title'),
+        ).toBeInTheDocument();
+        // Whose shop it is for, under the title.
+        expect(within(panel).getByText('Nasrin Fashion')).toBeInTheDocument();
+        // The list stays behind it.
+        expect(
+            screen.getByPlaceholderText('website.coupons.search'),
+        ).toBeInTheDocument();
+    });
+
+    it('closes untouched at once, and asks before throwing changes away', async () => {
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        render(
+            <WebsiteCoupons
+                website={website}
+                coupons={[]}
+                choices={choices}
+                {...listProps}
+            />,
+        );
+        const cancel = () =>
+            fireEvent.click(
+                within(screen.getByRole('dialog')).getByRole('button', {
+                    name: 'common.coupon_form.cancel',
+                }),
+            );
+
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        cancel();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(ask).not.toHaveBeenCalled();
+
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        fireEvent.change(screen.getByLabelText(/website.coupons.field.code/), {
+            target: { value: 'half' },
+        });
+        cancel();
+        await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+        // Kept: the changes stay on screen.
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.getByLabelText(/website.coupons.field.code/)).toHaveValue(
+            'HALF',
+        );
+
+        ask.mockReturnValue(true);
+        cancel();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        // A new coupon starts afresh.
+        fireEvent.click(
+            screen.getAllByRole('button', { name: 'website.coupons.add' })[0],
+        );
+        expect(screen.getByLabelText(/website.coupons.field.code/)).toHaveValue(
+            '',
+        );
+        ask.mockRestore();
     });
 });

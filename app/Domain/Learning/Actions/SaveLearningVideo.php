@@ -8,6 +8,7 @@ use App\Domain\Learning\Data\LearningVideoInput;
 use App\Domain\Learning\Enums\LearningVideoSource;
 use App\Domain\Learning\Enums\LearningVideoStatus;
 use App\Domain\Learning\LearningCache;
+use App\Domain\Learning\LessonNotes;
 use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Learning\Policies\LearningCenterPolicy;
 use App\Domain\Learning\PrivateR2Videos;
@@ -74,7 +75,7 @@ class SaveLearningVideo
             $video->fill([
                 'learning_category_id' => $input->categoryId,
                 'title' => trim($input->title),
-                'description' => $input->description === null ? null : trim($input->description),
+                'description' => LessonNotes::forStorage($input->description),
                 'source' => $input->source,
                 'url' => $link['url'],
                 'provider_id' => $link['provider_id'],

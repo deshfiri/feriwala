@@ -245,7 +245,7 @@ class SupplierController extends Controller
                 : null,
             // Where the vendor's KYC stands, shown the same way as a partner's.
             'kyc' => app(KycStanding::class)->forSupplier($supplier, $reviewer),
-            // Everything the vendor sent, read-only, beside it (D129).
+            // Everything the vendor sent, read-only, beside it (D130).
             'kyc_submitted' => app(SubmittedKyc::class)->forSupplier($supplier, $reviewer),
             'supplier' => [
                 'id' => $supplier->public_id,
@@ -488,7 +488,7 @@ class SupplierController extends Controller
         /** @var User $reviewer */
         $reviewer = $request->user();
 
-        // Saved as a file rather than opened on the page (D129): recorded as such.
+        // Saved as a file rather than opened on the page (D130): recorded as such.
         $download = $request->boolean('download');
 
         $audit->handle((new AuditEntry(

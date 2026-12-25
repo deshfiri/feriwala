@@ -23,7 +23,7 @@ export type KycFact = {
     slot: string;
 } | null;
 
-/** What the account page's cards take from the round (D129). */
+/** What the account page's cards take from the round (D130). */
 export type KycFacts = {
     id_document: string | null;
     id_number: KycFact;
@@ -47,7 +47,7 @@ const formatSize = (bytes: number): string =>
 
 /**
  * Everything a partner or a vendor sent for verification, on their account
- * page (D129): the review page's own groups, read-only, so a document opens
+ * page (D130): the review page's own groups, read-only, so a document opens
  * and downloads the same way and a secret value is revealed only on request,
  * each one recorded by the server. Deciding stays on the review page.
  */
@@ -192,7 +192,7 @@ function DocumentRow({
 }
 
 /**
- * A number from the round on a details card (D129): "Not provided" until it
+ * A number from the round on a details card (D130): "Not provided" until it
  * is given, then its masked preview with "Show full value" for those allowed.
  */
 export function KycFactValue({

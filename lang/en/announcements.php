@@ -167,5 +167,6 @@ return [
     'mail' => [
         'greeting' => 'Hello :name,',
         'regards' => 'Best regards,',
+        'button_trouble' => 'If the ":actionText" button does not work, copy and paste this link into your web browser:',
     ],
 ];

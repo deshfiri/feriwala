@@ -2,7 +2,6 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
-    ArrowLeft,
     BarChart3,
     CircleSlash,
     Copy,
@@ -15,6 +14,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import CouponForm, {
     type CouponChoices,
     type CouponRow,
@@ -99,7 +99,7 @@ export default function Coupons({
 }: Props) {
     const { t } = useTranslation();
     const confirm = useConfirm();
-    const [editing, setEditing] = useState<Editing | null>(null);
+    const drawer = useCouponDrawer<Editing>();
     const [busy, setBusy] = useState<string | null>(null);
     const { setFilter } = useTableQuery({
         only: ['coupons', 'filters', 'figures'],
@@ -223,7 +223,7 @@ export default function Coupons({
                     className="size-8"
                     aria-label={t('billing.package_coupons.edit')}
                     title={t('billing.package_coupons.edit')}
-                    onClick={() => setEditing({ kind: 'edit', coupon })}
+                    onClick={() => drawer.show({ kind: 'edit', coupon })}
                 >
                     <Pencil aria-hidden="true" />
                 </Button>
@@ -249,7 +249,7 @@ export default function Coupons({
                     {can.create && (
                         <DropdownMenuItem
                             onSelect={() =>
-                                setEditing({ kind: 'copy', coupon })
+                                drawer.show({ kind: 'copy', coupon })
                             }
                         >
                             <Copy className="size-4" aria-hidden="true" />
@@ -394,47 +394,6 @@ export default function Coupons({
         },
     ];
 
-    if (editing !== null) {
-        const title =
-            editing.kind === 'edit'
-                ? 'billing.package_coupons.edit'
-                : 'billing.package_coupons.add';
-
-        return (
-            <>
-                <Head title={t('billing.package_coupons.title')} />
-
-                <PageContainer>
-                    <PageHeader
-                        title={t(title)}
-                        actions={
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setEditing(null)}
-                            >
-                                <ArrowLeft aria-hidden="true" />
-                                {t('billing.package_coupons.title')}
-                            </Button>
-                        }
-                    />
-                    <CouponForm
-                        key={
-                            editing.kind === 'new'
-                                ? 'new'
-                                : `${editing.kind}-${editing.coupon.id}`
-                        }
-                        module={module}
-                        coupon={editing.kind === 'edit' ? editing.coupon : null}
-                        copyOf={editing.kind === 'copy' ? editing.coupon : null}
-                        choices={choices}
-                        onDone={() => setEditing(null)}
-                    />
-                </PageContainer>
-            </>
-        );
-    }
-
     return (
         <>
             <Head title={t('billing.package_coupons.title')} />
@@ -458,7 +417,7 @@ export default function Coupons({
                             {can.create && (
                                 <Button
                                     size="sm"
-                                    onClick={() => setEditing({ kind: 'new' })}
+                                    onClick={() => drawer.show({ kind: 'new' })}
                                     data-test="coupon-add"
                                 >
                                     <Plus aria-hidden="true" />
@@ -635,27 +594,46 @@ export default function Coupons({
                                     }
                                 />
                             </div>
-                            <DateField
-                                size="sm"
-                                aria-label={t(
-                                    'billing.package_coupons.filter.from',
-                                )}
-                                value={filters.from ?? ''}
-                                onChange={(value) =>
-                                    setFilter('from', value || undefined)
-                                }
-                            />
-                            <DateField
-                                size="sm"
-                                end
-                                aria-label={t(
-                                    'billing.package_coupons.filter.to',
-                                )}
-                                value={filters.to ?? ''}
-                                onChange={(value) =>
-                                    setFilter('to', value || undefined)
-                                }
-                            />
+                            {/* Two days side by side, as wide as the
+                                partner filter beside them, not a line each. */}
+                            <div className="grid w-full grid-cols-2 gap-2 md:w-auto">
+                                <div className="min-w-0 md:w-44">
+                                    <DateField
+                                        size="sm"
+                                        aria-label={t(
+                                            'billing.package_coupons.filter.from',
+                                        )}
+                                        value={filters.from ?? ''}
+                                        placeholder={t(
+                                            'billing.package_coupons.filter.from',
+                                        )}
+                                        max={filters.to ?? undefined}
+                                        onChange={(value) =>
+                                            setFilter(
+                                                'from',
+                                                value || undefined,
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className="min-w-0 md:w-44">
+                                    <DateField
+                                        size="sm"
+                                        end
+                                        aria-label={t(
+                                            'billing.package_coupons.filter.to',
+                                        )}
+                                        value={filters.to ?? ''}
+                                        placeholder={t(
+                                            'billing.package_coupons.filter.to',
+                                        )}
+                                        min={filters.from ?? undefined}
+                                        onChange={(value) =>
+                                            setFilter('to', value || undefined)
+                                        }
+                                    />
+                                </div>
+                            </div>
                         </>
                     }
                     renderCard={(coupon) => (
@@ -693,7 +671,7 @@ export default function Coupons({
                                     can.create ? (
                                         <Button
                                             onClick={() =>
-                                                setEditing({ kind: 'new' })
+                                                drawer.show({ kind: 'new' })
                                             }
                                         >
                                             <Plus aria-hidden="true" />
@@ -706,6 +684,26 @@ export default function Coupons({
                     }
                 />
             </PageContainer>
+
+            {drawer.target !== null && (
+                <CouponForm
+                    key={drawer.key}
+                    module={module}
+                    coupon={
+                        drawer.target.kind === 'edit'
+                            ? drawer.target.coupon
+                            : null
+                    }
+                    copyOf={
+                        drawer.target.kind === 'copy'
+                            ? drawer.target.coupon
+                            : null
+                    }
+                    choices={choices}
+                    open={drawer.open}
+                    onClose={drawer.hide}
+                />
+            )}
         </>
     );
 }

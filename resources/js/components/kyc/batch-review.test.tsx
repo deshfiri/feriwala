@@ -289,7 +289,7 @@ describe('BatchReview', () => {
         expect(button(view, 'kyc.review_ui.reject')).toBeUndefined();
     });
 
-    it('on an account page, only shows what was sent, each file with its download (D129)', () => {
+    it('on an account page, only shows what was sent, each file with its download (D130)', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);

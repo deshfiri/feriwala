@@ -12,7 +12,7 @@ export type WebsiteLink = {
 };
 
 /**
- * A business's websites (D129): the first as a link, the rest behind
+ * A business's websites (D130): the first as a link, the rest behind
  * "+N more", opened in place. A partner's open their page in the panel.
  */
 export default function WebsiteLinks({

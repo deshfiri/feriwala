@@ -302,7 +302,8 @@ return [
             'given' => 'দেওয়া ছাড়',
             'ended' => 'শেষ বা বন্ধ',
         ],
-        'section' => ['discount' => 'ছাড়', 'limits' => 'সীমা', 'partners' => 'কারা ব্যবহার করতে পারবেন', 'budget' => 'বাজেট', 'summary' => 'সারসংক্ষেপ'],
+        'section' => ['details' => 'বিবরণ', 'discount' => 'ছাড়', 'where' => 'কোথায় চলবে', 'limits' => 'সীমা', 'schedule' => 'তারিখ ও সীমা', 'partners' => 'কারা ব্যবহার করতে পারবেন', 'budget' => 'বাজেট', 'summary' => 'সারসংক্ষেপ'],
+        'drawer' => ['package' => 'বণিজের প্যাকেজে কুপন', 'wholesale' => 'হোলসেল অর্ডারে কুপন'],
         'field' => [
             'minimum_quantity' => 'ন্যূনতম পিস',
             'included_products' => 'শুধু এই পণ্যগুলো',

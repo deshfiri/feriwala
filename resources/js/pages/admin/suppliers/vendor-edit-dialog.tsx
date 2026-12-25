@@ -48,7 +48,7 @@ const detailedOf = (form: Record<string, string>, name: string): string => {
  */
 export type VendorEditPart = 'personal' | 'business';
 
-/** The pop-up's parts each card opens (D129). */
+/** The pop-up's parts each card opens (D130). */
 const PART_SECTIONS: Record<VendorEditPart, string[]> = {
     personal: ['personal'],
     business: ['business', 'registration', 'addresses'],
@@ -64,7 +64,7 @@ export default function VendorEditDialog({
     onOpenChange,
 }: {
     supplierId: string;
-    /** Which card's details it edits: each card has its own Edit (D129). */
+    /** Which card's details it edits: each card has its own Edit (D130). */
     part: VendorEditPart;
     values: SupplierProfileValues;
     options: SupplierFormOptions;
