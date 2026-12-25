@@ -377,7 +377,8 @@ function CartLineRow({ line }: { line: CartLine }) {
                 <p className="text-muted-foreground text-xs">
                     {t('wholesale.cart.line_total')}
                 </p>
-                {line.line_total && line.purchasable ? (
+                {/* Counted in the subtotal whenever it is priced (D127). */}
+                {line.line_total ? (
                     <MoneyAmount
                         amount={line.line_total}
                         className="font-semibold"

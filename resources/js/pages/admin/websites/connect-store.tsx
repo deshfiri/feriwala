@@ -55,7 +55,8 @@ export default function ConnectStore({
     webhook,
 }: {
     websiteId: string;
-    address: string;
+    /** Null until Banij has set the website's domain up (D125). */
+    address: string | null;
     credentials: CredentialRow[];
     webhook: WebhookRow | null;
 }) {
@@ -200,7 +201,9 @@ export default function ConnectStore({
                             <dt className="text-muted-foreground">
                                 {t('website.connect.address')}
                             </dt>
-                            <dd>{address}</dd>
+                            <dd>
+                                {address ?? t('website.allocation.not_set_up')}
+                            </dd>
 
                             <dt className="text-muted-foreground">
                                 {t('website.connect.store_id')}

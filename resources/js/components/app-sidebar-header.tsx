@@ -61,9 +61,10 @@ function crumbsFromNavigation(
  * same in every panel — Banij's admin and Partner panels and the vendor
  * portal (2026-12-15: "make the UI same to same, header to the bottom").
  *
- * One white bar across the whole top of the screen, one frame with the rail;
- * the white page beside it is outlined with its top-left corner rounded
- * ({@see HeaderBar}). On the left, the logo, in a
+ * One bar in Banij's colour across the whole top of the screen, everything in
+ * it white (2026-12-24); beneath it the rail and the page are one sheet with
+ * its top corners rounded at both edges ({@see HeaderBar}). On the left, the
+ * logo, in a
  * space as wide as the rail beneath it (narrowing with the rail), then the rail
  * toggle and breadcrumbs saying where you are. Search in the middle. On the
  * right, the panel's own shortcuts (`tools`: the Partner's wallet balance and
@@ -123,10 +124,6 @@ export function AppSidebarHeader({
         <HeaderBar
             className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-0 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]"
             frame
-            frameClassName={cn(
-                'lg:left-(--sidebar-width)',
-                collapsed && 'lg:left-(--sidebar-width-icon)',
-            )}
         >
             {/*
              * Below `lg`, the menu's 20px mark sits at the page's own edge —
@@ -146,7 +143,7 @@ export function AppSidebarHeader({
                  */}
                 <div
                     className={cn(
-                        'relative flex h-full shrink-0 items-center overflow-hidden transition-[width,padding] duration-200 ease-linear lg:w-(--sidebar-width) lg:pr-3 lg:pl-4',
+                        'relative flex h-full shrink-0 items-center overflow-hidden transition-[width,padding] duration-[240ms] lg:w-(--sidebar-width) lg:pr-3 lg:pl-4',
                         collapsed &&
                             'lg:w-(--sidebar-width-icon) lg:pr-0 lg:pl-2',
                     )}
@@ -160,7 +157,8 @@ export function AppSidebarHeader({
                             alt=""
                             aria-hidden="true"
                             className={cn(
-                                'h-7 w-auto max-w-24 object-left transition-[opacity,transform] duration-200 ease-out sm:h-8 sm:max-w-40',
+                                // White on the brand's bar (2026-12-24).
+                                'h-7 w-auto max-w-24 object-left brightness-0 invert transition-[opacity,transform] duration-[240ms] sm:h-8 sm:max-w-40',
                                 collapsed &&
                                     'lg:pointer-events-none lg:-translate-x-1 lg:scale-95 lg:opacity-0',
                             )}
@@ -171,7 +169,7 @@ export function AppSidebarHeader({
                             aria-hidden="true"
                             decoding="async"
                             className={cn(
-                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 transition-[opacity,transform] duration-200 ease-out lg:block',
+                                'pointer-events-none absolute top-1/2 left-0 hidden size-8 -translate-y-1/2 scale-75 object-contain opacity-0 brightness-0 invert transition-[opacity,transform] duration-[240ms] lg:block',
                                 collapsed && 'lg:scale-100 lg:opacity-100',
                             )}
                         />

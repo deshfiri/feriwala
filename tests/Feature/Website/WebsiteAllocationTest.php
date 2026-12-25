@@ -194,8 +194,7 @@ describe('a confirmed package purchase', function () {
                 ->has('allocations', 0)
                 ->where('entitlement.allowed', false));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasErrors();
 
         expect(Website::query()->count())->toBe(0);
@@ -209,8 +208,7 @@ describe('the website set up against an allocation', function () {
 
         // Set up six weeks later.
         $this->travelTo(CarbonImmutable::parse('2026-11-21 15:00:00'));
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertRedirect();
 
         $website = Website::query()->sole();
@@ -293,8 +291,7 @@ describe('the website set up against an allocation', function () {
             PackageFeature::HostingValidityMonths->value => '1',
         ])));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders']);
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders');
         websiteAllocationGoLive(Website::query()->sole());
 
         $this->travelTo(CarbonImmutable::parse('2026-11-15 09:30:00'));
@@ -329,8 +326,7 @@ describe('the website set up against an allocation', function () {
             PackageFeature::HostingValidityMonths->value => '1',
         ])));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders']);
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders');
         $website = websiteAllocationGoLive(Website::query()->sole());
         $website->transitionTo(WebsiteStatus::Suspended)->save();
 
@@ -389,8 +385,7 @@ describe('renewals and package changes', function () {
     it('opens a new period from the renewed term, for the same website', function () {
         $this->travelTo(CarbonImmutable::parse('2026-10-10 09:30:00'));
         $account = websiteAllocationConfirm(websiteAllocationPurchase(websiteAllocationWebsitePackage()));
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders']);
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders');
 
         $website = Website::query()->sole();
         $first = WebsiteAllocation::query()->sole();
@@ -463,8 +458,7 @@ describe('renewals and package changes', function () {
     it('keeps the running period through an upgrade', function () {
         $this->travelTo(CarbonImmutable::parse('2026-10-10 09:30:00'));
         $account = websiteAllocationConfirm(websiteAllocationPurchase(websiteAllocationWebsitePackage()));
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders']);
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders');
 
         $first = WebsiteAllocation::query()->sole();
         $current = UserPackage::query()->findOrFail($account->current_user_package_id);
@@ -557,12 +551,10 @@ describe('what the package allows', function () {
                 ->where('entitlement.remaining', 1)
                 ->where('entitlement.expired', false));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasNoErrors();
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Two', 'subdomain' => 'karim-two'])
+        staffSetsUpWebsite($account, 'Karim Two', 'karim-two')
             ->assertSessionHasErrors(['package']);
 
         expect(Website::query()->count())->toBe(1);
@@ -596,15 +588,13 @@ describe('what the package allows', function () {
                 ->where('entitlement.remaining', 1)
                 ->where('allocations.0.status', 'pending_setup'));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasNoErrors();
 
         expect(WebsiteAllocation::query()->sole()->website_id)->toBe(Website::query()->sole()->id);
 
         // The allocation now has its website; nothing else was allowed.
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Two', 'subdomain' => 'karim-two'])
+        staffSetsUpWebsite($account, 'Karim Two', 'karim-two')
             ->assertSessionHasErrors(['package']);
 
         expect(Website::query()->count())->toBe(1);
@@ -626,8 +616,7 @@ describe('what the package allows', function () {
                 ->where('entitlement.expired', true)
                 ->where('entitlement.remaining', 0));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasErrors(['package' => __('website.refused.entitlement_expired')]);
 
         expect(Website::query()->count())->toBe(0);
@@ -654,8 +643,7 @@ describe('what the package allows', function () {
                 ->where('entitlement.remaining', 1)
                 ->where('allocations.0.status', 'pending_setup'));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasNoErrors();
 
         expect(Website::query()->count())->toBe(1);
@@ -669,8 +657,7 @@ describe('what the package allows', function () {
 function websiteAllocationRequestMany(BusinessAccount $account, int $count): int
 {
     for ($n = 1; $n <= $count; $n++) {
-        test()->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Shop '.$n, 'subdomain' => 'karim-shop-'.$n]);
+        staffSetsUpWebsite($account, 'Karim Shop '.$n, 'karim-shop-'.$n);
     }
 
     return Website::query()->where('business_account_id', $account->id)->count();
@@ -719,8 +706,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
                 ->where('entitlement.limit', 0)
                 ->has('allocations', 0));
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Traders', 'subdomain' => 'karim-traders'])
+        staffSetsUpWebsite($account, 'Karim Traders', 'karim-traders')
             ->assertSessionHasErrors(['package']);
 
         expect(Website::query()->count())->toBe(0);
@@ -756,8 +742,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
         $closed = Website::query()->sole();
         $closed->transitionTo(WebsiteStatus::Closed)->save();
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Again', 'subdomain' => 'karim-again'])
+        staffSetsUpWebsite($account, 'Karim Again', 'karim-again')
             ->assertSessionHasNoErrors();
 
         $replacement = Website::query()->where('subdomain', 'karim-again')->sole();
@@ -790,8 +775,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
 
         $open = function (string $name) use ($account): Website {
             $this->travel(1)->minutes();
-            $this->actingAs($account->owner)
-                ->post(route('websites.store'), ['name' => $name, 'subdomain' => Str::slug($name)])
+            staffSetsUpWebsite($account, $name, Str::slug($name))
                 ->assertSessionHasNoErrors();
 
             return Website::query()->where('name', $name)->sole();
@@ -875,8 +859,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
 
         $first->transitionTo(WebsiteStatus::Closed)->save();
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Again', 'subdomain' => 'karim-again'])
+        staffSetsUpWebsite($account, 'Karim Again', 'karim-again')
             ->assertSessionHasNoErrors();
 
         $replacement = Website::query()->where('subdomain', 'karim-again')->sole();
@@ -920,14 +903,12 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
             }
         });
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim One', 'subdomain' => 'karim-one'])
+        staffSetsUpWebsite($account, 'Karim One', 'karim-one')
             ->assertSessionHasNoErrors();
 
         // A competing request arriving after the first has committed sees
         // the slot taken, under the same lock.
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Two', 'subdomain' => 'karim-two'])
+        staffSetsUpWebsite($account, 'Karim Two', 'karim-two')
             ->assertSessionHasErrors(['package' => __('website.refused.limit_reached', ['limit' => 1])]);
 
         expect($locks)->not->toBeEmpty()
@@ -948,8 +929,7 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
 
         websiteAllocationRequestMany($account, 1);
 
-        $this->actingAs($account->owner)
-            ->post(route('websites.store'), ['name' => 'Karim Orphan', 'subdomain' => 'karim-orphan'])
+        staffSetsUpWebsite($account, 'Karim Orphan', 'karim-orphan')
             ->assertSessionHasErrors(['package']);
 
         expect(Website::query()->where('business_account_id', $account->id)->count())->toBe(1)

@@ -63,6 +63,7 @@ return [
     'partner_selling_catalogue' => 'পার্টনার সেলিং পণ্য',
     'websites' => 'আমার ওয়েবসাইট',
     'manage_websites' => 'ওয়েবসাইট পরিচালনা',
+    'locked' => 'লক করা',
     'website_products' => 'ওয়েবসাইটের পণ্য',
     'website_coupons' => 'কুপন',
     'website_messages' => 'গ্রাহকের বার্তা',
@@ -176,7 +177,6 @@ return [
         'description' => 'আপনার প্রবেশাধিকার আছে এমন পেজ খুঁজুন এবং এন্টার চেপে খুলুন।',
         'placeholder' => 'পেজ খুঁজুন…',
         'no_results' => '":query" এর সাথে কোনো পেজ মেলেনি।',
-        'hint' => 'অ্যারো কী দিয়ে চলুন, এন্টার দিয়ে খুলুন, Esc দিয়ে বন্ধ করুন।',
     ],
 
     'account_menu' => [

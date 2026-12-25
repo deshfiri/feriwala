@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
-use App\Domain\Account\Models\BusinessAccount;
-use App\Domain\Website\Actions\RequestWebsite;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\WebsiteImageStore;
 use App\Http\Controllers\Controller;
@@ -16,7 +14,7 @@ use Illuminate\Http\Request;
  * and the day-to-day products, coupons and customer messages kept out of it.
  * Each opens on the website last worked on, else the account's first; the
  * page itself switches between websites. With no website yet, the websites
- * list explains how to get one.
+ * list says Banij sets one up (D125).
  */
 class WebsiteShortcutController extends Controller
 {
@@ -83,13 +81,5 @@ class WebsiteShortcutController extends Controller
                 'favicon_url' => $images->url($website->favicon_path),
             ])
             ->all());
-    }
-
-    /** Whether the account's package has room for one more website. */
-    public static function canAdd(BusinessAccount $account): bool
-    {
-        $allowance = app(RequestWebsite::class)->allowance($account);
-
-        return $allowance['allowed'] && ($allowance['remaining'] === null || $allowance['remaining'] > 0);
     }
 }

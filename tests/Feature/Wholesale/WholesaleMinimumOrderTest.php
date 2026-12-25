@@ -205,6 +205,35 @@ describe('the cart', function () {
                 ->where('cart.requirements.messages.0', 'Wholesale order requirements met.'));
     });
 
+    it('counts products below their minimum in the subtotal, so it matches the minimum order amount (D127)', function () {
+        $mug = minOrderProduct('MO-MG', '340.00', 50);
+        $wallet = minOrderProduct('MO-WL', '520.00', 50);
+        minOrderAdd($this->account, $mug, 3)->assertSessionHasNoErrors();
+        minOrderAdd($this->account, $wallet, 3)->assertSessionHasNoErrors();
+        minOrderSave(['per_product' => 4]);
+
+        // Both lines now fall short of 4 pieces: 3 × ৳340 + 3 × ৳520 = ৳2,580.
+        $this->actingAs($this->account->owner)
+            ->get(route('wholesale.cart.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('cart.has_problems', true)
+                ->where('cart.subtotal.amount', '2580.00')
+                ->where('cart.requirements.order_amount.current.amount', '2580.00')
+                ->where('cart.lines.0.line_total.amount', '1020.00')
+                ->where('cart.ready_for_checkout', false));
+
+        $this->actingAs($this->account->owner)
+            ->get(route('wholesale.checkout.show'))
+            ->assertRedirect(route('wholesale.cart.show'));
+
+        Sanctum::actingAs($this->account->owner);
+
+        $this->getJson(route('mobile.v1.wholesale.cart.show'))
+            ->assertOk()
+            ->assertJsonPath('data.subtotal.amount', '2580.00')
+            ->assertJsonPath('data.ready_for_checkout', false);
+    });
+
     it('holds an open cart to the settings as they are now', function () {
         $cheap = minOrderProduct('MO-NW', '100.00', 50);
         minOrderAdd($this->account, $cheap, 3);

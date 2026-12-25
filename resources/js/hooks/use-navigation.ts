@@ -179,10 +179,6 @@ import { index as wholesaleOrders } from '@/routes/wholesale/orders';
 import { index as clientWithdrawals } from '@/routes/withdrawals';
 import type { NavGroup, NavItem } from '@/types';
 
-/**
- * Flatten nested sidebar branches for command-palette search.
- * The sidebar can stay grouped while every real destination remains searchable.
- */
 /** The icon each Vendor Finance page carries in the sidebar. */
 const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
     payables: ReceiptText,
@@ -190,16 +186,23 @@ const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
     withdrawals: ArrowDownToLine,
 };
 
+/**
+ * Flatten nested sidebar branches for command-palette search.
+ * The sidebar can stay grouped while every real destination remains searchable;
+ * each page keeps the entry it sits under, which Search names beside it.
+ */
 function flattenNavItems(items: NavItem[]): NavItem[] {
     return items.flatMap((item) => {
         if (!item.items || item.items.length === 0) {
             return [item];
         }
 
+        const menu = { title: item.title, icon: item.icon };
+
         return item.items.flatMap((child) =>
             child.items && child.items.length > 0
                 ? flattenNavItems([child])
-                : [child],
+                : [{ ...child, menu }],
         );
     });
 }
@@ -260,11 +263,20 @@ export function useNavigation(): {
                 href: items[0].href,
                 icon,
                 items: items.map(
-                    ({ title: label, href, icon: own, isActive }) => ({
+                    ({
+                        title: label,
+                        href,
+                        icon: own,
+                        isActive,
+                        badge,
+                        locked,
+                    }) => ({
                         title: label,
                         href,
                         icon: own,
                         ...(isActive !== undefined ? { isActive } : {}),
+                        ...(badge !== undefined ? { badge } : {}),
+                        ...(locked !== undefined ? { locked } : {}),
                     }),
                 ),
             },
@@ -530,8 +542,34 @@ export function useNavigation(): {
                               : []),
                           // Websites: managing each one (its settings), and the
                           // day-to-day pages kept out of Manage website (D68).
-                          ...(account.allowsWebsites || account.hasWebsites
-                              ? section(t('nav.websites'), Globe, [
+                          // Manage website is always here (D125): locked when the
+                          // package has no website; the day-to-day pages join it
+                          // once Banij has set one up.
+                          ...(!account.hasWebsites
+                              ? [
+                                    // My Websites with Manage website inside,
+                                    // as always, even with only the one page.
+                                    {
+                                        title: t('nav.websites'),
+                                        href: websites(),
+                                        icon: Globe,
+                                        items: [
+                                            {
+                                                title: t('nav.manage_websites'),
+                                                href: websites(),
+                                                icon: Globe,
+                                                isActive:
+                                                    partnerPath ===
+                                                    websites().url,
+                                                // Locked without a website in the package.
+                                                ...(account.allowsWebsites
+                                                    ? {}
+                                                    : { locked: true }),
+                                            },
+                                        ],
+                                    },
+                                ]
+                              : section(t('nav.websites'), Globe, [
                                     {
                                         title: t('nav.manage_websites'),
                                         // Straight into the website last worked
@@ -575,8 +613,7 @@ export function useNavigation(): {
                                                 partnerPath,
                                             ),
                                     },
-                                ])
-                              : []),
+                                ])),
                           ...section(t('nav.groups.finance'), WalletIcon, [
                               ...(active
                                   ? [

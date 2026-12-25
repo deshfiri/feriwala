@@ -25,12 +25,15 @@
         {{--
             The browser's own colour round the page (a phone's status bar,
             Android's address bar) is the top bar's, so Banij reads as one
-            surface up to the screen's edge. These two mirror `--sidebar`, the
-            top bar's colour, in resources/css/app.css; change them with it. The
-            media queries follow the device until the script below has run.
+            surface up to the screen's edge. The bar is the brand's colour in
+            light and dark alike (`.banij-bar` in resources/css/app.css, since
+            2026-12-24), so both are the accent an administrator chose under
+            Branding, else Banij's own. The media queries follow the device
+            until the script below has run.
         --}}
-        <meta name="theme-color" content="oklch(1 0 0)" media="(prefers-color-scheme: light)" data-theme="light">
-        <meta name="theme-color" content="oklch(0.18 0.003 60)" media="(prefers-color-scheme: dark)" data-theme="dark">
+        @php($barColour = is_array($accent) ? $accent['color'] : '#ca6330')
+        <meta name="theme-color" content="{{ $barColour }}" media="(prefers-color-scheme: light)" data-theme="light">
+        <meta name="theme-color" content="{{ $barColour }}" media="(prefers-color-scheme: dark)" data-theme="dark">
 
         {{--
             Added to a home screen, Banij opens on its own like an app, with the

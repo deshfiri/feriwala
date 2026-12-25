@@ -74,6 +74,7 @@ return [
     'partner_selling_catalogue' => 'Partner Selling Products',
     'websites' => 'My websites',
     'manage_websites' => 'Manage website',
+    'locked' => 'Locked',
     'website_products' => 'Website products',
     'website_coupons' => 'Coupons',
     'website_messages' => 'Customer messages',
@@ -189,7 +190,6 @@ return [
         'description' => 'Search the pages you have access to and press Enter to open one.',
         'placeholder' => 'Search pages…',
         'no_results' => 'No page matches ":query".',
-        'hint' => 'Move with the arrow keys, open with Enter, close with Esc.',
     ],
 
     'account_menu' => [

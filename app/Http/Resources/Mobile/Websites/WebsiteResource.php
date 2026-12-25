@@ -20,7 +20,7 @@ class WebsiteResource extends JsonResource
     public static $wrap = 'data';
 
     /**
-     * @return array{id: string, name: string, host: string, status: string, status_label: string, is_live: bool, connection_health: string, last_synced_at: string|null, outstanding_charges: int, created_at: string, domain_record: array<string, mixed>|null, hosting_record: array<string, mixed>|null}
+     * @return array{id: string, name: string, host: string|null, status: string, status_label: string, is_live: bool, connection_health: string, last_synced_at: string|null, outstanding_charges: int, created_at: string, domain_record: array<string, mixed>|null, hosting_record: array<string, mixed>|null}
      */
     public function toArray(Request $request): array
     {

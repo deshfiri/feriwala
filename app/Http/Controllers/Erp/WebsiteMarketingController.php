@@ -51,7 +51,8 @@ class WebsiteMarketingController extends Controller
         Gate::authorize('manage', $record);
 
         $integrations = $record->trackingIntegrations()->get()->keyBy(fn (WebsiteTrackingIntegration $i) => $i->platform->value);
-        $host = 'https://'.$record->host();
+        // Its own address; none until Banij has set the domain up (D125).
+        $host = $record->origin();
 
         return Inertia::render('websites/marketing', [
             'scope' => $this->scope(),
@@ -86,7 +87,7 @@ class WebsiteMarketingController extends Controller
                     'last_success_at' => $integration?->last_success_at?->toIso8601String(),
                     'last_failure_at' => $integration?->last_failure_at?->toIso8601String(),
                     'last_error' => $integration?->last_error,
-                    'feed_url' => $host.$platform->feedPath(),
+                    'feed_url' => $host === null ? null : $host.$platform->feedPath(),
                     'feed_last_fetched_at' => $integration?->feed_last_fetched_at?->toIso8601String(),
                     'feed_item_count' => $integration?->feed_item_count,
                     'offline_conversions_url' => $platform === TrackingPlatform::Google && $integration !== null && $integration->secret('offline_feed_key') !== ''

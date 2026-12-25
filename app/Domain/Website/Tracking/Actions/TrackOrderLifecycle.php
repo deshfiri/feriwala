@@ -153,7 +153,7 @@ class TrackOrderLifecycle
             eventId: $this->eventId($event, $order, $suffix),
             eventTime: time(),
             source: 'order',
-            pageUrl: is_string($context['page_url'] ?? null) ? $context['page_url'] : 'https://'.$website->host().'/',
+            pageUrl: is_string($context['page_url'] ?? null) ? $context['page_url'] : ($website->origin() === null ? null : $website->origin().'/'),
             currency: $order->currency_code,
             // Revenue as GA4 defines it: the items, less discount, without shipping and tax.
             value: $order->subtotal->minus($order->discount)->toDecimal(),

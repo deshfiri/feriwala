@@ -44,7 +44,8 @@ export type PlatformCard = {
     last_success_at: string | null;
     last_failure_at: string | null;
     last_error: string | null;
-    feed_url: string;
+    /** Null until Banij has set the website's domain up (D125). */
+    feed_url: string | null;
     feed_last_fetched_at: string | null;
     feed_item_count: number | null;
     offline_conversions_url: string | null;
@@ -369,7 +370,8 @@ function PlatformSection({
                                         {t('tracking.labels.feed_url')}
                                     </dt>
                                     <dd className="font-mono text-xs break-all">
-                                        {card.feed_url}
+                                        {card.feed_url ??
+                                            t('website.allocation.not_set_up')}
                                         {card.feed_last_fetched_at && (
                                             <span className="text-muted-foreground ml-2 font-sans">
                                                 {t(

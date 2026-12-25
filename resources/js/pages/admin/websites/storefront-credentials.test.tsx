@@ -78,7 +78,7 @@ const connection = (originAccepted = true) => ({
     erp_origin: originAccepted ? 'https://erp.test' : 'http://127.0.0.1:8000',
     origin_accepted: originAccepted,
     website_id: '01WEBSITE',
-    primary_host: 'nasrin.feriwala.shop',
+    primary_host: 'nasrinfashion.com',
 });
 
 const secret = 'c'.repeat(64);

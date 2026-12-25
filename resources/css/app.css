@@ -878,13 +878,14 @@ html:not(.dark) {
     padding-top: var(--safe-top);
     padding-bottom: var(--safe-bottom);
     padding-left: var(--safe-left);
-    --tw-animation-duration: 0.3s;
-    --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --tw-animation-duration: var(--sheet-in);
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-opacity: 0.5;
 }
 
 [data-slot='sidebar'][data-mobile='true'][data-state='closed'] {
-    --tw-animation-duration: 0.2s;
-    --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+    --tw-animation-duration: var(--sheet-out);
+    --tw-ease: var(--ease-leave);
 }
 
 /* Its list scrolls on its own, without dragging the page behind it along. */
@@ -1048,13 +1049,13 @@ html:not(.dark) {
         --tw-exit-scale: 1;
         --tw-enter-translate-y: 100%;
         --tw-exit-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     [data-slot='dialog-content']:not([data-sheet])[data-state='closed'] {
-        --tw-animation-duration: 0.2s;
-        --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+        --tw-animation-duration: var(--sheet-out);
+        --tw-ease: var(--ease-leave);
     }
 }
 
@@ -1100,8 +1101,8 @@ html:not(.dark) {
         --tw-enter-scale: 1;
         --tw-enter-translate-x: 0;
         --tw-enter-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     /* Options line up with the page's 16px gutter, the tick at the far end. */
@@ -1663,6 +1664,41 @@ select.rounded-md:not([data-slot]) {
 }
 
 /* === Polish: forms-overlays (end) === */
+
+/*
+ * The top bar in Banij's colour (2026-12-24, the owner's pick from the header
+ * demo): the whole bar is the brand, and its words, icons and logo are white.
+ * Rather than give each control a second look, the bar repaints the colours
+ * they already use: words and icons white, soft fills and rules white at low
+ * strength. The brand's own colours are left alone, so the account's initials
+ * keep their look from before (the owner: "like before"). Menus, search's
+ * window and hints open outside the bar, so they keep the page's own colours.
+ * The bar takes the base brand in light and dark alike.
+ */
+.banij-bar {
+    background-color: var(--brand-base);
+    color: #fff;
+    --color-foreground: #fff;
+    --color-muted-foreground: rgb(255 255 255 / 0.92);
+    --color-muted: rgb(255 255 255 / 0.16);
+    --color-accent: rgb(255 255 255 / 0.16);
+    --color-accent-foreground: #fff;
+    --color-card: rgb(255 255 255 / 0.14);
+    --color-border: rgb(255 255 255 / 0.3);
+    --color-input: rgb(255 255 255 / 0.5);
+    --color-ring: #fff;
+    --color-sidebar: var(--brand-base);
+    --color-danger: #fff;
+}
+
+/*
+ * A skeleton in the bar (the wallet pill loading): a light tint of the bar.
+ * Solid, as its rounded ends overlap its middle and a see-through colour
+ * would show the seams.
+ */
+.banij-bar [data-skeleton] {
+    --sk: color-mix(in srgb, #fff 45%, var(--brand-base));
+}
 
 /*
  * === Radio buttons and tick boxes: Banij's own mark everywhere ===

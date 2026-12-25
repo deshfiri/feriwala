@@ -1,6 +1,22 @@
 import { AlertCircle, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import {
+    useEffect,
+    useLayoutEffect,
+    useRef,
+    type ReactNode,
+    type RefObject,
+} from 'react';
+import { arrive } from '@/hooks/use-page-arrival';
 import { cn } from '@/lib/utils';
+
+/**
+ * When a tab was last chosen. A panel that comes into view just after rises
+ * into place as a page does (owner, 2026-12-25: "make the tabs switching
+ * smooth like this"); one already showing when the page opens does not.
+ */
+let lastSwitch = Number.NEGATIVE_INFINITY;
+
+const SWITCH_WINDOW_MS = 500;
 
 export type SectionTabItem = {
     key: string;
@@ -40,6 +56,11 @@ export default function SectionTabs({
 
     useKeepInView(listRef, `[data-tab-key="${active}"]`);
 
+    const choose = (key: string) => {
+        lastSwitch = performance.now();
+        onChange(key);
+    };
+
     const focusTab = (key: string) => {
         requestAnimationFrame(() => {
             listRef.current
@@ -53,7 +74,7 @@ export default function SectionTabs({
         const next =
             items[(index + delta + items.length) % items.length] ?? items[0];
 
-        onChange(next.key);
+        choose(next.key);
         focusTab(next.key);
     };
 
@@ -81,7 +102,7 @@ export default function SectionTabs({
                         aria-selected={isActive}
                         aria-controls={`panel-${item.key}`}
                         tabIndex={isActive ? 0 : -1}
-                        onClick={() => onChange(item.key)}
+                        onClick={() => choose(item.key)}
                         onKeyDown={(event) => {
                             if (event.key === 'ArrowRight') {
                                 event.preventDefault();
@@ -91,11 +112,11 @@ export default function SectionTabs({
                                 move(-1);
                             } else if (event.key === 'Home') {
                                 event.preventDefault();
-                                onChange(items[0].key);
+                                choose(items[0].key);
                                 focusTab(items[0].key);
                             } else if (event.key === 'End') {
                                 event.preventDefault();
-                                onChange(items[items.length - 1].key);
+                                choose(items[items.length - 1].key);
                                 focusTab(items[items.length - 1].key);
                             }
                         }}
@@ -144,6 +165,13 @@ export function SectionTabPanel({
     children: ReactNode;
 }) {
     const isActive = tab === active;
+    const panel = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        if (isActive && performance.now() - lastSwitch < SWITCH_WINDOW_MS) {
+            arrive([panel.current]);
+        }
+    }, [isActive]);
 
     if (!keepMounted && !isActive) {
         return null;
@@ -151,6 +179,7 @@ export function SectionTabPanel({
 
     return (
         <div
+            ref={panel}
             role="tabpanel"
             id={`panel-${tab}`}
             aria-labelledby={`tab-${tab}`}

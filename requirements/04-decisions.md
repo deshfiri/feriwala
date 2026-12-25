@@ -3767,6 +3767,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 
 **Next:** release 4, reports with CSV export.
 
+## D125 — Banij sets up every partner website; a partner never asks for one (2026-12-24) — **amends §16.2 (P5-8) and D88**
+
+**Instructed by the Project Owner on 2026-12-24,** on the partner's "Request a website" page with its `your-shop.feriwala.shop` hint: "remove that and website will be setup from our admin why its showing from the partner panel", then "remove those from the core not just screen … when a website is not setup it will show the mywebsite page but show setup pending with banij consistent UI".
+
+- **Only Banij staff create a website,** from Admin → Websites → Create (`admin.websites.store`, ability `provision`). The package's website limit, its slot and the setup, domain and hosting charges are unchanged: the same action runs, and the partner still pays the charges from their wallet.
+- **Gone from the core, not only the screen:** the partner page, its `websites.create` and `websites.store` routes, the controller methods, the policy's `create` ability, the switcher's "Add website", the package card's "Set up website" and the request classes. Nothing anywhere shows the `feriwala.shop` address hint.
+- **Mobile app:** `can.create` is always `false`. The old `GET /websites/create` and `POST /websites` always answer `403` with the code `website_set_up_by_banij` and a message to show; the app should drop its "Request a website" screen.
+- **Manage website is always in the partner menu** (Project Owner, same day). With no website in the package it carries a lock and opens "Website access locked" ("Your current package does not include a website."). With one Banij has not set up yet, the menu shows nothing extra, and the page says only "Website setup pending" ("Our team is setting up your website. You will be able to manage your website once the setup is complete.") with a **Contact** button that opens a new support ticket. No domain or hosting dates, no cards, nothing that sets anything up ("why there is domain hosting expiring date is showing, and why in the sidebar setup is pending"). Website products, coupons and messages join it once a website exists.
+- **No `feriwala.shop` anywhere** ("remove that feriwala.app from the core"): Banij provides no fallback address. A website's address is its own domain, set up by Banij; until then it has none and screens say "Not set up yet". The `storefront_domain` setting is gone, and `name.feriwala.shop` is no longer recognised for certificates, return links, webhooks or tracking. The store site API keeps `hosts.subdomain`, always `null`. The `subdomain` column stays as each website's unique internal label. Before release, a read-only count on live of open websites with no domain, shown to the owner.
+
 ## D126 — Staff can adjust or cancel any payable, paid or not (2026-12-25) — **amends D122 and D86**
 
 **Instructed by the Project Owner on 2026-12-25:** "Allow authorized admins to increase, decrease, or cancel any payable, whether unpaid, partially paid, or fully paid": an increase is collected automatically from the wallet; a decrease below what was paid refunds the excess to the wallet; setting it to zero refunds everything paid and clears the rest; cancelling does the same and marks it Cancelled; a reason and a confirmation with the full breakdown come first; "Adjust Amount" replaces "Lower Due". Asked, the owner chose: **every payable**, including those a sale raised (D72), and **zero stays open** while Cancel is final.
@@ -3778,3 +3788,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A sale's payable after an adjustment:** if the sale changes later (products back, order cancelled), the payable goes down only by what the sale itself lost, never below nothing. One staff set to zero or cancelled still counts as charged, so the storefront profit does not go back to review.
 - **What D122 said that no longer holds:** "Lower amount" and the old "Cancel due" are gone. Money already taken is now given back when the amount goes below it, and a sale's payable can be adjusted by hand. Adding a due by hand stays as D122 says.
 - **Partner side:** the payable shows its amount now, what Banij raised and what was lowered, refunded or cancelled, with each step in its history ("Raised by Banij", "Lowered by Banij", "Refunded to the wallet by Banij") and no staff name. They are notified when a payable is adjusted or cancelled.
+
+## D127 — The wholesale cart's Subtotal matches the minimum order amount (2026-12-24) — **amends §14's cart subtotal; extends D116**
+
+**Asked for by the Project Owner on 2026-12-24:** "make subtotal match the minimum order amount". A cart whose products were all below the per-product minimum showed Subtotal ৳0.00 beside Minimum order amount ৳1,380.00 / ৳500.00.
+
+- **The cart's Subtotal counts every line Banij can still price**, problem or not: the same lines, at the same prices, that the minimum order amount counts. The two figures always agree, on the web and in the app.
+- **A line with no price still counts nowhere.** A product withdrawn from the account has no price, as before.
+- **A problem still closes checkout** until it is fixed or the product is removed. A line below its minimum, over its maximum, short of stock, or on a switched-off variation shows its line total and counts in the Subtotal, but the cart cannot go on. Checkout, coupons and placing the order accept only a ready cart, which has no problem lines, so what anyone pays is unchanged.
+- **Wording:** the "Some products need attention" notice no longer says such a product is left out of the subtotal; it asks to change the quantity or remove the product to go on to checkout.
