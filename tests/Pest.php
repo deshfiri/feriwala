@@ -97,6 +97,8 @@ use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\Models\WebsiteCredential;
 use App\Domain\Website\Models\WebsiteProduct;
+use App\Domain\Wholesale\Models\WholesaleProfitRule;
+use App\Domain\Wholesale\WholesaleProfitProtection;
 use App\Integrations\Store\Contracts\HostResolver;
 use App\Integrations\Store\Drivers\DfcommerceDriver;
 use App\Integrations\Store\Support\ExactJson;
@@ -569,6 +571,27 @@ function websiteTestWallet(BusinessAccount $account, string $credit): Wallet
     }
 
     return $wallet->refresh();
+}
+
+/**
+ * Banij staff set a website up for the account from the admin panel, the only
+ * way a website comes to be (D125): a partner never asks for one. Runs the same
+ * action a partner's request once ran, so package limits, slots and charges are
+ * exactly what they were. The request is made as a Super Admin; a test that goes
+ * on as the partner signs them in again.
+ */
+function staffSetsUpWebsite(BusinessAccount $account, string $name, string $address): TestResponse
+{
+    if (! app(config('permission.models.role'))::query()->where('name', PlatformRole::SuperAdmin->value)->exists()) {
+        test()->seed(RolesAndPermissionsSeeder::class);
+    }
+
+    return test()->actingAs(testPlatformStaff(PlatformRole::SuperAdmin))
+        ->post(route('admin.websites.store'), [
+            'account' => $account->public_id,
+            'name' => $name,
+            'domain' => $address,
+        ]);
 }
 
 /**
@@ -1789,17 +1812,16 @@ function onboardingDomainRegistry(array $registered = []): void
  * The general wholesale profit rule (D124), without which no wholesale coupon
  * works: by default a product only has to cover what it cost.
  */
-function testWholesaleProfitRule(string $minimumProfit = '0.00', string $operationalCost = '0.00', ?int $basisPoints = null): App\Domain\Wholesale\Models\WholesaleProfitRule
+function testWholesaleProfitRule(string $minimumProfit = '0.00', string $operationalCost = '0.00', ?int $basisPoints = null): WholesaleProfitRule
 {
-    $rule = App\Domain\Wholesale\Models\WholesaleProfitRule::query()->updateOrCreate(['scope' => 'global'], [
-        'minimum_profit' => App\Support\Money\Money::fromDecimal($minimumProfit),
+    $rule = WholesaleProfitRule::query()->updateOrCreate(['scope' => 'global'], [
+        'minimum_profit' => Money::fromDecimal($minimumProfit),
         'minimum_profit_basis_points' => $basisPoints,
-        'operational_cost' => App\Support\Money\Money::fromDecimal($operationalCost),
+        'operational_cost' => Money::fromDecimal($operationalCost),
         'coupons_allowed' => true,
     ]);
 
-    app(App\Domain\Wholesale\WholesaleProfitProtection::class)->forget();
+    app(WholesaleProfitProtection::class)->forget();
 
     return $rule;
 }
-

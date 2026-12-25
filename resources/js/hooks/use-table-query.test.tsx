@@ -218,6 +218,27 @@ describe('useTableQuery', () => {
         );
     });
 
+    it('raises the rows after a tab switch, and after nothing else', () => {
+        render();
+
+        act(() => api?.setFilters({ tab: 'paid' }));
+        act(() => api?.setFilter('status', 'packed'));
+
+        const [, , onTab] = routerGet.mock.calls.at(-2) as [
+            string,
+            object,
+            { onSuccess?: () => void },
+        ];
+        const [, , onFilter] = routerGet.mock.calls.at(-1) as [
+            string,
+            object,
+            { onSuccess?: () => void },
+        ];
+
+        expect(typeof onTab.onSuccess).toBe('function');
+        expect(onFilter.onSuccess).toBeUndefined();
+    });
+
     it('asks for the whole page when the caller scopes nothing', () => {
         render();
 

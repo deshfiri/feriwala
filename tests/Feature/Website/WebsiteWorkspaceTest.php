@@ -189,8 +189,8 @@ describe('the main menu\'s way into a website\'s day-to-day pages', function () 
                     ['id' => $first->public_id, 'name' => 'Alpha', 'favicon_url' => null],
                     ['id' => $second->public_id, 'name' => 'Beta', 'favicon_url' => null],
                 ])
-                // websiteTestAccount(2) leaves no room for a third.
-                ->has('website_can_add'));
+                // Banij sets websites up (D125): the switcher offers no "Add website".
+                ->missing('website_can_add'));
     });
 
     it('opens a website\'s orders from the Orders list on the Orders page\'s own order view', function () {

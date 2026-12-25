@@ -554,7 +554,8 @@ return [
         'pending' => 'বকেয়া',
         'partially_paid' => 'আংশিক পরিশোধিত',
         'paid' => 'পরিশোধিত',
-        'reversed' => 'বাতিল',
+        'reversed' => 'রিভার্স হয়েছে',
+        'cancelled' => 'বাতিল',
     ],
 
     'charge_party' => [

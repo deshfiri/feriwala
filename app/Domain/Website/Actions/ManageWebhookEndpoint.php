@@ -115,6 +115,11 @@ class ManageWebhookEndpoint
         }
 
         // Staff pressed the button: register the website's own address as it is.
+        // A website with no domain yet has no address to register (D125).
+        if ($website->host() === null) {
+            throw WebsiteRefused::noAddress();
+        }
+
         $created = $this->configure($website, $actor, 'https://'.$website->host().ConnectStore::WEBHOOK_PATH, asGiven: true);
 
         return ['endpoint' => $created['endpoint'], 'secret' => (string) $created['secret']];

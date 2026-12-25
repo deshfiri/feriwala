@@ -21,13 +21,62 @@
     --ease-slide: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Menus, lists and hints. */
+/*
+ * Every menu, list and small panel that opens beside what opened it: the
+ * menus, select lists, search lists, the period and date pickers, Search's
+ * panel. A gentle 0.24s rise from what it hangs from, a little short of full
+ * size, and a quick fade away (owner, 2026-12-25: "make all menus smooth like
+ * this", after Search). A gentler start than a window's, so the fade reads as
+ * one smooth rise rather than a jump to nearly there. It rises from below
+ * when it opens upward, and from the side when it opens beside.
+ */
 [data-slot='dropdown-menu-content'],
 [data-slot='dropdown-menu-sub-content'],
 [data-slot='select-content'],
+[data-slot='menu-panel'],
+[data-slot='search-results'] {
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-scale: 0.98;
+    --tw-enter-translate-x: 0;
+    --tw-enter-translate-y: -0.25rem;
+
+    &[data-side='top'] {
+        --tw-enter-translate-y: 0.25rem;
+    }
+
+    &[data-side='left'] {
+        --tw-enter-translate-x: 0.25rem;
+        --tw-enter-translate-y: 0;
+    }
+
+    &[data-side='right'] {
+        --tw-enter-translate-x: -0.25rem;
+        --tw-enter-translate-y: 0;
+    }
+
+    &[data-state='closed'] {
+        --tw-animation-duration: 0.14s;
+        --tw-ease: var(--ease-leave);
+        --tw-exit-scale: 0.98;
+    }
+}
+
+/* A menu grows from the corner it hangs from. */
+[data-slot='dropdown-menu-content'],
+[data-slot='dropdown-menu-sub-content'] {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+}
+
+/*
+ * Hints: on the same gentle curve, a little quicker, as a hint must never be
+ * waited for (owner, 2026-12-25: "all the things of the software smooth like
+ * this").
+ */
 [data-slot='tooltip-content'] {
-    --tw-animation-duration: 0.16s;
-    --tw-ease: var(--ease-settle);
+    --tw-animation-duration: 0.2s;
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-scale: 0.98;
 
     &[data-state='closed'] {
         --tw-animation-duration: 0.1s;
@@ -35,12 +84,91 @@
     }
 }
 
-/* Windows, and the shade behind them and behind side panels. */
+/*
+ * A section of the sidebar opening and shutting, at a menu's pace: it unfolds
+ * over 0.24s on the same gentle curve, its pages fading in with a short drop
+ * as it does, and folds away with a quick fade (owner, 2026-12-25: "make the
+ * sidebar menu open smooth like this"). Only a section the person opens or
+ * shuts moves: the slide classes are given once the browser has taken over
+ * (`useSlideClasses` in nav-main.tsx), so a page that arrives with a section
+ * open draws it open, still.
+ */
+[data-slot='sidebar']
+    [data-slot='collapsible-content'][class*='animate-collapsible-down'][data-state='open'] {
+    animation: sidebar-unfold 0.24s var(--default-transition-timing-function);
+}
+
+[data-slot='sidebar']
+    [data-slot='collapsible-content'][class*='animate-collapsible-up'][data-state='closed'] {
+    animation: sidebar-fold 0.18s var(--ease-leave);
+}
+
+@keyframes sidebar-unfold {
+    from {
+        height: 0;
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+
+    to {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes sidebar-fold {
+    from {
+        height: var(--radix-collapsible-content-height);
+        opacity: 1;
+    }
+
+    to {
+        height: 0;
+        opacity: 0;
+    }
+}
+
+/*
+ * Any other section that folds open on a page unfolds the same way. (The
+ * sidebar's are above, given their slide only once the browser has taken
+ * over; on a page, a section that starts open is held still by the library
+ * itself.)
+ */
+[data-slot='collapsible-content']:not(
+        [data-slot='sidebar'] *
+    )[data-state='open'] {
+    animation: sidebar-unfold 0.24s var(--default-transition-timing-function);
+}
+
+[data-slot='collapsible-content']:not(
+        [data-slot='sidebar'] *
+    )[data-state='closed'] {
+    animation: sidebar-fold 0.18s var(--ease-leave);
+}
+
+/*
+ * The rail folding to its icons and back: every part of it together, at
+ * 0.24s on the same curve. The rest of the rail and the bar's logo space take
+ * the same pace in their own files (nav-main, app-sidebar, account-badge,
+ * app-sidebar-header), so nothing falls out of line.
+ */
+[data-slot='sidebar']:not([data-mobile='true']) > div,
+[data-slot='sidebar-group-label'] {
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
+/*
+ * Windows, and the shade behind them and behind side panels, at the pace of
+ * Search and every menu (owner, 2026-12-25: "make the dialogs open smooth
+ * like this"): 0.24s on the same gentle curve, and a quick fade away.
+ */
 [data-slot='dialog-content'],
 [data-slot='dialog-overlay'],
 [data-slot='sheet-overlay'] {
-    --tw-animation-duration: 0.22s;
-    --tw-ease: var(--ease-settle);
+    --tw-animation-duration: 0.24s;
+    --tw-ease: var(--default-transition-timing-function);
 
     &[data-state='closed'] {
         --tw-animation-duration: 0.14s;
@@ -48,13 +176,79 @@
     }
 }
 
-/* Side panels. The library's own half a second was the slowest thing here. */
+/*
+ * A window on a computer rises a little into the middle of the screen, a
+ * little short of full size, as a menu rises from its button. On a phone it
+ * is a sheet sliding up from the foot (app.css), which this leaves alone.
+ */
+@media (width >= 40rem) {
+    [data-slot='dialog-content'] {
+        --tw-enter-scale: 0.98;
+        --tw-enter-translate-y: 0.5rem;
+
+        &[data-state='closed'] {
+            --tw-exit-scale: 0.98;
+        }
+    }
+}
+
+/*
+ * Pop-up messages (sonner) at the pace of everything else (owner, 2026-12-25:
+ * "make the toasts smooth like this"): a short rise and a fade over 0.24s on
+ * the same curve, rather than sliding up their whole height over 0.4s, and a
+ * quick fade away. Sonner writes its own rules into the page after ours, so
+ * these name the list around each message to stand over them.
+ */
+[data-sonner-toaster] [data-sonner-toast] {
+    transition-property: transform, opacity, height, box-shadow;
+    transition-duration: 0.24s, 0.24s, 0.24s, 0.2s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
+[data-sonner-toaster] [data-sonner-toast][data-mounted='false'] {
+    --y: translateY(0.5rem);
+}
+
+[data-sonner-toaster]
+    [data-sonner-toast][data-removed='true'][data-front='true'][data-swipe-out='false'] {
+    --y: translateY(0.5rem);
+    transition-duration: 0.14s;
+    transition-timing-function: var(--ease-leave);
+}
+
+/*
+ * A tab: when another is chosen, its marker (an underline or a raised
+ * ground) and its words fade across at the same pace (owner, 2026-12-25:
+ * "make the tabs switching smooth like this"). The panel that comes into
+ * view rises as a page does (`arrive()`).
+ */
+[role='tab'] {
+    transition-property: color, background-color, border-color, box-shadow;
+    transition-duration: 0.24s;
+    transition-timing-function: var(--default-transition-timing-function);
+}
+
+/*
+ * Panels that slide in from an edge: side panels here, and in app.css the
+ * phone's menu and its bottom sheets. The same gentle curve as everything
+ * else (owner, 2026-12-25: "make the side panels smooth like this"), a touch
+ * longer as they travel their whole width, and a quick slide away. A side
+ * panel and the phone's menu come in from faint; a bottom sheet comes in
+ * solid, its shade doing the fading. `--sheet-in` and `--sheet-out` are the
+ * one pace for all of them.
+ */
+:root {
+    --sheet-in: 0.28s;
+    --sheet-out: 0.18s;
+}
+
 [data-slot='sheet-content'] {
-    --tw-animation-duration: 0.3s;
-    --tw-ease: var(--ease-slide);
+    --tw-animation-duration: var(--sheet-in);
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-opacity: 0.5;
 
     &[data-state='closed'] {
-        --tw-animation-duration: 0.2s;
+        --tw-animation-duration: var(--sheet-out);
         --tw-ease: var(--ease-leave);
     }
 }

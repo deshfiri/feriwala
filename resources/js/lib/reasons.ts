@@ -48,8 +48,8 @@ export type ReasonContext =
     | 'wallet_convert'
     | 'wallet_reverse'
     | 'partner_due_add'
-    | 'partner_due_lower'
-    | 'partner_due_cancel'
+    | 'partner_payable_adjust'
+    | 'partner_payable_cancel'
     | 'withdrawal'
     | 'withdrawal_reject'
     | 'supplier'
@@ -415,12 +415,13 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'due_overpaid',
         'due_agreed_fee',
     ],
-    partner_due_lower: [
+    partner_payable_adjust: [
+        'due_more_owed',
         'due_part_paid_outside',
         'due_agreed_discount',
         'wrong_amount',
     ],
-    partner_due_cancel: [
+    partner_payable_cancel: [
         'due_paid_outside',
         'due_waived',
         'due_added_by_mistake',
@@ -839,8 +840,8 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'wallet_convert',
     'wallet_reverse',
     'partner_due_add',
-    'partner_due_lower',
-    'partner_due_cancel',
+    'partner_payable_adjust',
+    'partner_payable_cancel',
     'account_deletion_request',
     'package_cancel',
     'contact_confirm',

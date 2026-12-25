@@ -1,7 +1,11 @@
 import { usePage } from '@inertiajs/react';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { headerControl, useBarMenuFocus } from '@/components/header/header-bar';
+import {
+    barMenu,
+    headerControl,
+    useBarMenuFocus,
+} from '@/components/header/header-bar';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
     DropdownMenu,
@@ -42,7 +46,7 @@ export function HeaderAccountMenu({
     const focus = useBarMenuFocus<HTMLButtonElement>();
 
     return (
-        <DropdownMenu>
+        <DropdownMenu {...barMenu}>
             <DropdownMenuTrigger asChild>
                 <button
                     ref={focus.trigger}

@@ -36,8 +36,9 @@ use Inertia\Testing\AssertableInertia as Assert;
  * each variation's own price. A price that has changed since the person last saw
  * it is pointed out and keeps checkout closed until they accept it. A line that
  * can no longer be bought — the product withdrawn, the variation switched off, a
- * raised minimum, stock gone to somebody else's order — says why and stays out of
- * the subtotal.
+ * raised minimum, stock gone to somebody else's order — says why and keeps
+ * checkout closed; its total still counts in the subtotal when it has a price,
+ * as the minimum order amount counts it (D127).
  */
 
 beforeEach(function () {
@@ -204,7 +205,7 @@ it('points out a price that changed since it was shown, and keeps checkout close
             ->where('cart.ready_for_checkout', true));
 });
 
-it('leaves out of the subtotal what can no longer be bought, and says why', function () {
+it('says why a line can no longer be bought, and still counts it in the subtotal when it has a price', function () {
     wholesalePricingLine($this->karim, $this->kettle, null, 10);
     wholesalePricingLine($this->karim, $this->shirt, $this->medium, 12);
     wholesalePricingLine($this->karim, $this->lid, null, 6);
@@ -234,7 +235,9 @@ it('leaves out of the subtotal what can no longer be bought, and says why', func
                     && $bySku['FW-CUP']['problems'] === []
                     && $bySku['FW-CUP']['purchasable'] === true;
             })
-            ->where('cart.subtotal.amount', '900.00')
+            // Every line but the withdrawn kettle, which has no price: 12 × ৳850
+            // + 6 × ৳300 + 5 × ৳1,200 + 6 × ৳150 (D127).
+            ->where('cart.subtotal.amount', '18900.00')
             ->where('cart.has_problems', true)
             ->where('cart.ready_for_checkout', false));
 });
@@ -250,7 +253,8 @@ it('counts stock another account has since reserved or been allocated as gone', 
         ->assertInertia(fn (Assert $page) => $page
             ->where('cart.lines.0.problems', [CartLineQuote::INSUFFICIENT_STOCK])
             ->where('cart.lines.0.available', 6)
-            ->where('cart.subtotal.amount', '0.00'));
+            ->where('cart.subtotal.amount', '20000.00')
+            ->where('cart.ready_for_checkout', false));
 });
 
 it('shows an empty cart to somebody who has none', function () {

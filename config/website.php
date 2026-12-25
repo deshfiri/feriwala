@@ -4,20 +4,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Storefront domain
-    |--------------------------------------------------------------------------
-    |
-    | Every dedicated website gets a subdomain here from the moment it is asked
-    | for, so it has an address before the partner's own domain is registered
-    | by hand (D9). The storefront application resolves the website from the
-    | host it was reached on (P5-31).
-    |
-    */
-
-    'storefront_domain' => env('STOREFRONT_DOMAIN', 'feriwala.shop'),
-
-    /*
-    |--------------------------------------------------------------------------
     | Local addresses
     |--------------------------------------------------------------------------
     |

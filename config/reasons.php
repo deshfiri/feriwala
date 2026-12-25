@@ -67,9 +67,9 @@ return [
         'admin.wallets.conversions.*',
         'admin.supplier-wallets.adjustments.*',
         'admin.supplier-wallets.conversions.*',
-        // A due added, lowered or cancelled by hand (D122): the Partner reads why.
+        // A due added by hand (D122), or any payable adjusted or cancelled (D126): the Partner reads why.
         'admin.partner-payables.store',
-        'admin.partner-payables.lower',
+        'admin.partner-payables.adjust',
         'admin.partner-payables.cancel',
         // Revoking a storefront's API credential cuts off a live storefront.
         'admin.websites.credentials.*',

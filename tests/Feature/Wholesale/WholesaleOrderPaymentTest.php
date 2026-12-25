@@ -112,6 +112,8 @@ use Tests\Support\Gateways\TestPayGateway;
  */
 
 beforeEach(function () {
+    // Wholesale coupons need the profit rule for all products (D124).
+    testWholesaleProfitRule();
     $this->seed(RolesAndPermissionsSeeder::class);
 
     $settings = app(SettingsRepository::class);

@@ -878,13 +878,14 @@ html:not(.dark) {
     padding-top: var(--safe-top);
     padding-bottom: var(--safe-bottom);
     padding-left: var(--safe-left);
-    --tw-animation-duration: 0.3s;
-    --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+    --tw-animation-duration: var(--sheet-in);
+    --tw-ease: var(--default-transition-timing-function);
+    --tw-enter-opacity: 0.5;
 }
 
 [data-slot='sidebar'][data-mobile='true'][data-state='closed'] {
-    --tw-animation-duration: 0.2s;
-    --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+    --tw-animation-duration: var(--sheet-out);
+    --tw-ease: var(--ease-leave);
 }
 
 /* Its list scrolls on its own, without dragging the page behind it along. */
@@ -1048,13 +1049,13 @@ html:not(.dark) {
         --tw-exit-scale: 1;
         --tw-enter-translate-y: 100%;
         --tw-exit-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     [data-slot='dialog-content']:not([data-sheet])[data-state='closed'] {
-        --tw-animation-duration: 0.2s;
-        --tw-ease: cubic-bezier(0.4, 0, 1, 1);
+        --tw-animation-duration: var(--sheet-out);
+        --tw-ease: var(--ease-leave);
     }
 }
 
@@ -1100,8 +1101,8 @@ html:not(.dark) {
         --tw-enter-scale: 1;
         --tw-enter-translate-x: 0;
         --tw-enter-translate-y: 100%;
-        --tw-animation-duration: 0.3s;
-        --tw-ease: cubic-bezier(0.32, 0.72, 0, 1);
+        --tw-animation-duration: var(--sheet-in);
+        --tw-ease: var(--default-transition-timing-function);
     }
 
     /* Options line up with the page's 16px gutter, the tick at the far end. */
@@ -1663,3 +1664,166 @@ select.rounded-md:not([data-slot]) {
 }
 
 /* === Polish: forms-overlays (end) === */
+
+/*
+ * The top bar in Banij's colour (2026-12-24, the owner's pick from the header
+ * demo): the whole bar is the brand, and its words, icons and logo are white.
+ * Rather than give each control a second look, the bar repaints the colours
+ * they already use: words and icons white, soft fills and rules white at low
+ * strength. The brand's own colours are left alone, so the account's initials
+ * keep their look from before (the owner: "like before"). Menus, search's
+ * window and hints open outside the bar, so they keep the page's own colours.
+ * The bar takes the base brand in light and dark alike.
+ */
+.banij-bar {
+    background-color: var(--brand-base);
+    color: #fff;
+    --color-foreground: #fff;
+    --color-muted-foreground: rgb(255 255 255 / 0.92);
+    --color-muted: rgb(255 255 255 / 0.16);
+    --color-accent: rgb(255 255 255 / 0.16);
+    --color-accent-foreground: #fff;
+    --color-card: rgb(255 255 255 / 0.14);
+    --color-border: rgb(255 255 255 / 0.3);
+    --color-input: rgb(255 255 255 / 0.5);
+    --color-ring: #fff;
+    --color-sidebar: var(--brand-base);
+    --color-danger: #fff;
+}
+
+/*
+ * A skeleton in the bar (the wallet pill loading): a light tint of the bar.
+ * Solid, as its rounded ends overlap its middle and a see-through colour
+ * would show the seams.
+ */
+.banij-bar [data-skeleton] {
+    --sk: color-mix(in srgb, #fff 45%, var(--brand-base));
+}
+
+/*
+ * === Radio buttons and tick boxes: Banij's own mark everywhere ===
+ *
+ * A browser draws its own radio and tick box, and tinting it with
+ * `accent-color` still leaves the browser's dark ring around the dot and its
+ * heavy dark tick. Every native `<input type="radio">` and
+ * `<input type="checkbox">` therefore draws Banij's mark instead, the same
+ * one `ChoiceGroup` and the `Checkbox` primitive draw: a thin grey outline
+ * when empty, a solid brand fill with a white dot or a white tick when chosen.
+ * One rule here, so no screen has to remember a class. Layered as `base`, so
+ * a screen's own `size-*` or `mt-*` still wins. Inputs hidden behind their
+ * own drawn mark (`sr-only`, as in `ChoiceGroup`) are left alone.
+ */
+@layer base {
+    input:where([type='radio'], [type='checkbox']):not(.sr-only) {
+        appearance: none;
+        display: inline-grid;
+        place-content: center;
+        flex-shrink: 0;
+        width: 1rem;
+        height: 1rem;
+        border: 1px solid var(--input);
+        background-color: var(--background);
+        color: var(--brand-foreground);
+        box-shadow: var(--shadow-xs);
+        cursor: pointer;
+        vertical-align: middle;
+        transition:
+            background-color 150ms ease,
+            border-color 150ms ease;
+    }
+
+    input[type='radio']:not(.sr-only) {
+        border-radius: 9999px;
+    }
+
+    input[type='checkbox']:not(.sr-only) {
+        border-radius: 4px;
+    }
+
+    input:where([type='radio'], [type='checkbox']):not(.sr-only)::before {
+        content: '';
+        background-color: currentColor;
+        transform: scale(0);
+        transition: transform 150ms ease;
+    }
+
+    input[type='radio']:not(.sr-only)::before {
+        width: 0.375rem;
+        height: 0.375rem;
+        border-radius: 9999px;
+    }
+
+    input[type='checkbox']:not(.sr-only)::before {
+        width: 0.75rem;
+        height: 0.75rem;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+            center / contain no-repeat;
+    }
+
+    input[type='checkbox']:not(.sr-only):indeterminate::before {
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E")
+            center / contain no-repeat;
+    }
+
+    input:where([type='radio'], [type='checkbox']):not(.sr-only):is(
+            :checked,
+            :indeterminate
+        ) {
+        border-color: var(--brand);
+        background-color: var(--brand);
+    }
+
+    input:where([type='radio'], [type='checkbox']):not(.sr-only):is(
+            :checked,
+            :indeterminate
+        )::before {
+        transform: scale(1);
+    }
+
+    input:where([type='radio'], [type='checkbox']):not(.sr-only):hover:not(
+            :disabled,
+            :checked,
+            :indeterminate
+        ) {
+        border-color: var(--brand-border);
+    }
+
+    input:where([type='radio'], [type='checkbox']):not(.sr-only):disabled {
+        cursor: not-allowed;
+        opacity: 0.5;
+    }
+}
+
+/* The tick beside a chosen menu or list option is the brand's, not ink. */
+:is(
+        [data-slot='dropdown-menu-checkbox-item'],
+        [data-slot='dropdown-menu-radio-item']
+    )
+    > span:first-child
+    svg,
+[data-slot='select-item-indicator'] svg {
+    color: var(--brand);
+}
+
+/*
+ * A part-chosen `Checkbox` (some of a group ticked) gets the same brand fill
+ * as a ticked one, with a white dash. The vendored primitive styles only the
+ * checked state, so this state drew a heavy ink tick on a white box.
+ */
+[data-slot='checkbox'][data-state='indeterminate'] {
+    border-color: var(--primary);
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+}
+
+[data-slot='checkbox-indicator'][data-state='indeterminate'] svg {
+    display: none;
+}
+
+[data-slot='checkbox-indicator'][data-state='indeterminate']::before {
+    content: '';
+    width: 0.5rem;
+    height: 2px;
+    border-radius: 1px;
+    background-color: currentColor;
+}

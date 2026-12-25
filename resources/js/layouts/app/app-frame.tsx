@@ -15,9 +15,9 @@ import type { BreadcrumbItem, NavGroup, NavItem } from '@/types';
  * Partner panels and the vendor portal alike (2026-12-15: "make the UI same
  * to same, header to the bottom, everything same").
  *
- * The white bar across the whole top, the logo in it, and the rail beside
- * the page: one frame. The page sits inside it on its own canvas with
- * rounded top corners. Below `lg` there is no rail — the menu slides out over
+ * Banij's coloured bar across the whole top, the logo in it in white; beneath
+ * it the rail and the page are one sheet with its top corners rounded at both
+ * edges of the screen (2026-12-24), a hairline between them. Below `lg` there is no rail — the menu slides out over
  * the page — so the page runs plain and full width under the bar, with no
  * outline.
  *
@@ -89,7 +89,7 @@ export function AppFrame({
                 <AppContent
                     id={mainId}
                     variant="sidebar"
-                    className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:rounded-t-2xl lg:border-t lg:border-l"
+                    className="min-h-[calc(100svh-var(--header-height)-var(--safe-top))] min-w-0 overflow-x-clip lg:border-l"
                 >
                     <ImpersonationBanner />
                     <NavigationSkeleton>{children}</NavigationSkeleton>

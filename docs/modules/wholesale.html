@@ -56,7 +56,7 @@
 
     <h2>States &amp; lifecycle</h2>
     <p>Cart phases: empty, building, <em>ready for checkout</em> (<code>CartQuote::isReadyForCheckout()</code>: not empty, no line problems, no unaccepted price changes), <em>confirmed</em> (fingerprint stored), then ordered. After an order: paid (or paid and held for review) clears the lines, coupon and confirmation (<code>CloseOrderedCart::afterPayment</code>); cancelled unpaid keeps the lines and clears the confirmation (<code>afterCancellation</code>). Both act only if the cart still holds the confirmation the order was placed from.</p>
-    <p>Line problems (<code>CartLineQuote</code> constants): <code>unavailable</code>, <code>choose_variation</code>, <code>variation_unavailable</code>, <code>below_minimum</code>, <code>above_maximum</code>, <code>insufficient_stock</code>. A line with a problem is excluded from the subtotal.</p>
+    <p>Line problems (<code>CartLineQuote</code> constants): <code>unavailable</code>, <code>choose_variation</code>, <code>variation_unavailable</code>, <code>below_minimum</code>, <code>above_maximum</code>, <code>insufficient_stock</code>. A line with a problem keeps the cart from checkout; its line total still counts in the subtotal whenever it has one, so the subtotal equals the minimum order amount's figure (D127).</p>
 
     <h2>Actions &amp; workflows</h2>
     <h3>Cart</h3>

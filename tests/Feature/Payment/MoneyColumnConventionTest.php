@@ -79,7 +79,7 @@ const MONEY_COLUMN_INVENTORY = [
     'order_revision_lines' => ['unit_price_before', 'unit_price_after', 'line_total_before', 'line_total_after'],
     'order_revisions' => ['total_before', 'total_after', 'total_difference'],
     'order_undelivered_refunds' => ['amount'],
-    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
+    'orders' => ['subtotal', 'discount', 'delivery', 'delivery_discount', 'delivery_tax', 'tax', 'tax_included', 'cod_fee', 'payment_fee', 'extra_charge', 'total'],
     'package_charges' => ['amount'],
     // A Conditional Partner's own stock, at the exact cost of each purchase lot (FIFO).
     'partner_stock_cost_lots' => ['net_cost', 'unit_cost'],
@@ -92,11 +92,13 @@ const MONEY_COLUMN_INVENTORY = [
     'partner_storefront_profit_top_ups' => ['amount'],
     // What a sale below its wholesale price left owing, and every recovery of it (D72).
     'partner_payable_entries' => ['amount'],
-    'partner_payables' => ['original_amount', 'recovered_amount', 'reversed_amount'],
+    'partner_payables' => ['original_amount', 'increased_amount', 'recovered_amount', 'reversed_amount'],
+    // Every adjustment staff made to one (D126).
+    'partner_payable_adjustments' => ['amount_before', 'amount_after', 'paid_before', 'increased', 'let_go', 'refunded'],
     'partner_storefront_profits' => ['collected_amount', 'selling_amount', 'cost_amount', 'profit_amount', 'released_amount', 'reversed_amount', 'legacy_credited_amount', 'topped_up_amount'],
     // What each profit repair moved under the formula of 2026-11-29 (D40).
     'storefront_profit_repair_items' => ['credited_amount', 'debited_amount', 'owed_amount'],
-    'packages' => ['fee', 'registration_fee', 'renewal_fee', 'required_deposit', 'minimum_balance'],
+    'packages' => ['fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance'],
     'payment_allocations' => ['amount'],
     'payment_logs' => ['amount'],
     'payment_tax_lines' => ['taxable_amount', 'tax_amount'],
@@ -130,6 +132,7 @@ const MONEY_COLUMN_INVENTORY = [
     'wallet_transactions' => ['amount', 'platform_credit_amount'],
     'wallets' => ['total', 'platform_credit', 'required_deposit', 'reserved', 'pending', 'hold', 'cod_receivable', 'minimum_balance', 'reserved_platform_credit', 'hold_platform_credit'],
     'website_charges' => ['amount'],
+    'wholesale_profit_rules' => ['minimum_profit', 'operational_cost'],
     'website_coupons' => ['amount_off', 'min_order_amount', 'max_discount_amount'],
     'website_domains' => ['fee'],
     'website_hostings' => ['fee'],

@@ -9,8 +9,15 @@ vi.mock('@inertiajs/react', async () => {
 
     return {
         Head: () => null,
-        Link: ({ children }: { children?: unknown }) =>
-            createElement('a', { href: '#' }, children as never),
+        // Keeps what a Button drawn as this link gives it (data-slot, data-tall).
+        Link: ({
+            children,
+            href: _href,
+            ...rest
+        }: {
+            children?: unknown;
+            href?: unknown;
+        }) => createElement('a', { ...rest, href: '#' }, children as never),
         Form: ({
             action,
             children,
@@ -87,6 +94,70 @@ const cart: CartSummary = {
     has_price_changes: false,
     ready_for_checkout: true,
 };
+
+describe('the wholesale cart summary', () => {
+    it('counts the products beside their label', () => {
+        render(
+            <ConfirmProvider>
+                <WholesaleCart facility_allowed cart={cart} />
+            </ConfirmProvider>,
+        );
+
+        const label = screen.getByText('wholesale.cart.lines');
+        expect(label.tagName).toBe('DT');
+        expect(label.nextElementSibling?.textContent).toBe('1');
+    });
+
+    it('shows the total of a line below its minimum, as the subtotal counts it', () => {
+        render(
+            <ConfirmProvider>
+                <WholesaleCart
+                    facility_allowed
+                    cart={{
+                        ...cart,
+                        lines: [
+                            {
+                                ...cart.lines[0],
+                                quantity: 2,
+                                line_total: money('1800.00'),
+                                problems: ['below_minimum'],
+                                purchasable: false,
+                            },
+                        ],
+                        subtotal: money('1800.00'),
+                        has_problems: true,
+                        ready_for_checkout: false,
+                    }}
+                />
+            </ConfirmProvider>,
+        );
+
+        // Once on the line and once as the subtotal.
+        expect(screen.getAllByText('৳1800.00')).toHaveLength(2);
+    });
+
+    it.each([
+        ['ready', true],
+        ['not ready', false],
+    ])(
+        'stands the checkout button as tall as Buy now when %s',
+        (_state, ready) => {
+            render(
+                <ConfirmProvider>
+                    <WholesaleCart
+                        facility_allowed
+                        cart={{ ...cart, ready_for_checkout: ready }}
+                    />
+                </ConfirmProvider>,
+            );
+
+            const button = screen
+                .getByText('wholesale.cart.checkout')
+                .closest('[data-slot="button"]');
+            expect(button?.hasAttribute('data-tall')).toBe(true);
+        },
+    );
+});
 
 describe('removing a product from the wholesale cart', () => {
     it('asks with a short "Remove", not the product name', async () => {

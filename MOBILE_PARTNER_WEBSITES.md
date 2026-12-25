@@ -32,7 +32,7 @@ account. When testing is over, Banij suspends the account or changes its passwor
   the `id` values the API returns (26-character strings). Never use a database number.
 - **Your own data only.** A website, order or product that is not this account's returns `404`,
   never `403`.
-- **Permissions.** Check the `can` object in responses (`can.create`, `can.pay`, `can.manage`,
+- **Permissions.** Check the `can` object in responses (`can.pay`, `can.manage`,
   `can.cancel`, `can.request_return`) and hide what is `false`. Doing it anyway returns `403`.
 - **Money.** Send amounts as decimal Taka strings, for example `"1250.00"`. Display the money
   objects the server returns; never calculate prices, totals or profit in the app.
@@ -43,30 +43,27 @@ account. When testing is over, Banij suspends the account or changes its passwor
 
 `GET /websites`
 
-| Key           | Meaning                                                         |
-| ------------- | --------------------------------------------------------------- |
-| `data`        | The account's websites                                          |
-| `allocations` | The website slots the package includes, set up or still waiting |
-| `entitlement` | `allowed`, `limit`, `used`, `remaining`, `expired`              |
-| `can.create`  | Whether this person may request a website                       |
+| Key                   | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `data`                | The account's websites                                          |
+| `allocations`         | The website slots the package includes, set up or still waiting |
+| `entitlement`         | `allowed`, `limit`, `used`, `remaining`, `expired`              |
+| `can.create`          | Always `false`: Banij sets websites up (D125)                   |
+| `can.contact_support` | Whether this person may open a support ticket (show "Contact")  |
 
-## Step 2. Request a website
+## Step 2. Banij sets the website up
 
-1. `GET /websites/create` returns the allowance, the wallet's available balance, the charges a new
-   website will raise, and `storefront_domain`.
-2. `POST /websites` with:
+A partner never asks for a website (D125). Banij staff set it up from the admin panel, against
+the partner's package. Until they have, `data` is empty and the package's slot in `allocations`
+is `pending_setup`: show "Setup pending" and that Banij sets it up. Its only button is "Contact",
+shown when `can.contact_support` is `true`, which opens a new support ticket
+(`/support/tickets`, see the generated docs).
 
-    ```json
-    { "name": "Nasrin Fashion", "subdomain": "nasrin" }
-    ```
+A website has an address only once Banij has set its domain up: until then `host` and `url` are
+`null` (show "Not set up yet"). There is no `feriwala.shop` fallback address any more.
 
-    `subdomain` is either a plain label hosted on `storefront_domain` (`nasrin`) or the partner's own
-    domain.
-
-3. The response is `201` with the website, in status `setup_pending` and with its charges due.
-
-`403` means this person does not run the business. `422` means the package allows no more websites,
-or the address is taken or reserved.
+`GET /websites/create` and `POST /websites` are deprecated: both always answer `403` with the code
+`website_set_up_by_banij` and a `message` to show. Remove "Request a website" from the app.
 
 ## Step 3. Pay the website's charges (from the wallet)
 
@@ -251,12 +248,11 @@ Platform staff issue credentials and set up webhooks. The app cannot create or r
 
 ## Recommended screen flow
 
-1. **Websites list:** `GET /websites`. Show a "Request website" button when `can.create` and
-   `entitlement.allowed`.
-2. **Request:** `GET /websites/create`, then `POST /websites`.
-3. **Website detail:** `GET /websites/{website}`. Show the status, unpaid charges with Pay buttons
+1. **Websites list:** `GET /websites`. With no website yet, show "Setup pending" (Banij sets it
+   up); never a request button.
+2. **Website detail:** `GET /websites/{website}`. Show the status, unpaid charges with Pay buttons
    (when `can.pay`), and renewals.
-4. **Manage** (when `can.manage`): Settings, Categories, Products, Orders and Integration tabs, as
+3. **Manage** (when `can.manage`): Settings, Categories, Products, Orders and Integration tabs, as
    in steps 4–8.
-5. After a write, refresh the screen from the object it returns; there is no need to refetch. A
+4. After a write, refresh the screen from the object it returns; there is no need to refetch. A
    `DELETE` returns `204` with no body, so remove that item from the list.

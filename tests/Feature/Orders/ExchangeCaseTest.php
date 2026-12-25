@@ -116,6 +116,7 @@ use App\Domain\Website\Enums\CredentialScope;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\WebsiteAddresses;
 use App\Models\User;
@@ -1029,6 +1030,7 @@ describe('the exchange payment, kept to what is owed (D35, amended 2027-01-16)',
     it('opens what the customer owes now from a link sent before the amount changed, and nothing while no link is open', function () {
         exGatewayOn();
         $this->website->forceFill(['domain' => 'ayesha-fashion.test'])->save();
+        WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'ayesha-fashion.test']);
         $case = exOnlineCase();
         [$order, $first] = app(OpenExchangePayment::class)->handle($case);
         $old = app(PaymentLinkTokens::class)->issue($order->refresh(), $first, $first->expires_at);
@@ -1211,6 +1213,7 @@ describe('the exchange payment, kept to what is owed (D35, amended 2027-01-16)',
     it('sends the customer back to the shop after paying, and tells the gateway who the customer is, not who runs the shop', function () {
         exGatewayOn();
         $this->website->forceFill(['domain' => 'ayesha-fashion.test'])->save();
+        WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'ayesha-fashion.test']);
         $case = exOnlineCase();
         [$order, $payment] = app(OpenExchangePayment::class)->handle($case);
         $sent = exSslCommerz($payment);

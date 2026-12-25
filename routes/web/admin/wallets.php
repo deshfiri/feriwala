@@ -73,13 +73,16 @@ Route::get('wallets/{wallet}/transactions/{transaction}', [AdminWalletController
 Route::get('partner-payables', [PartnerPayableController::class, 'index'])->name('partner-payables.index');
 Route::get('partner-payables/{payable}', [PartnerPayableController::class, 'show'])->name('partner-payables.show');
 
-// A due added by hand, lowered or cancelled (D122): `wallet.adjust_wallet` and a confirmed password.
+// A due added by hand (D122): `wallet.adjust_wallet` and a confirmed password.
 Route::post('partner-payables', [PartnerPayableController::class, 'store'])
     ->middleware(RequirePassword::class)
     ->name('partner-payables.store');
-Route::post('partner-payables/{payable}/lower', [PartnerPayableController::class, 'lower'])
+// Any payable adjusted or cancelled (D126): the same guard, after a preview that writes nothing.
+Route::post('partner-payables/{payable}/adjustment-preview', [PartnerPayableController::class, 'preview'])
+    ->name('partner-payables.preview');
+Route::post('partner-payables/{payable}/adjust', [PartnerPayableController::class, 'adjust'])
     ->middleware(RequirePassword::class)
-    ->name('partner-payables.lower');
+    ->name('partner-payables.adjust');
 Route::post('partner-payables/{payable}/cancel', [PartnerPayableController::class, 'cancel'])
     ->middleware(RequirePassword::class)
     ->name('partner-payables.cancel');
