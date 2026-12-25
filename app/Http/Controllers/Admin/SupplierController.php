@@ -20,6 +20,7 @@ use App\Domain\Kyc\Batch\SupplierKycRound;
 use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Queries\KycStanding;
+use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
 use App\Domain\Supplier\Actions\CompleteSupplierManually;
@@ -244,6 +245,8 @@ class SupplierController extends Controller
                 : null,
             // Where the vendor's KYC stands, shown the same way as a partner's.
             'kyc' => app(KycStanding::class)->forSupplier($supplier, $reviewer),
+            // Everything the vendor sent, read-only, beside it (D129).
+            'kyc_submitted' => app(SubmittedKyc::class)->forSupplier($supplier, $reviewer),
             'supplier' => [
                 'id' => $supplier->public_id,
                 'reference' => $supplier->reference,
@@ -485,8 +488,11 @@ class SupplierController extends Controller
         /** @var User $reviewer */
         $reviewer = $request->user();
 
+        // Saved as a file rather than opened on the page (D129): recorded as such.
+        $download = $request->boolean('download');
+
         $audit->handle((new AuditEntry(
-            action: 'supplier_kyc.document_viewed',
+            action: $download ? 'supplier_kyc.document_downloaded' : 'supplier_kyc.document_viewed',
             auditableType: SupplierKycDocument::class,
             auditableId: $document->id,
             after: ['document_type' => $document->document_type],
@@ -495,7 +501,13 @@ class SupplierController extends Controller
 
         $contents = $store->read($document);
 
-        return response($contents, 200, ['Content-Type' => $document->mime_type]);
+        return response($contents, 200, [
+            'Content-Type' => $document->mime_type,
+            ...($download ? ['Content-Disposition' => sprintf(
+                'attachment; filename="%s"',
+                addslashes(basename($document->original_name)),
+            )] : []),
+        ]);
     }
 
     public function requestCorrection(Request $request, Supplier $supplier, RequestSupplierKycCorrection $action): RedirectResponse

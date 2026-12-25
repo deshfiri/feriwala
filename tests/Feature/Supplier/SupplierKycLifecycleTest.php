@@ -279,6 +279,20 @@ test('viewing a document is audited without ever writing its storage path', func
         ->and($viewed->actor_id)->toBe($staff->id);
 });
 
+test('downloading a document saves it as a file and is recorded as a download (D129)', function () {
+    $supplier = supplierKycTestSubmitted();
+    $document = $supplier->kycSubmissions()->first()->documents()->first();
+    $staff = testPlatformStaff(PlatformRole::SupplierManager);
+
+    $response = $this->actingAs($staff)
+        ->get(route('admin.suppliers.kyc.documents.show', [$supplier, $document, 'download' => 1]))
+        ->assertOk();
+
+    expect($response->headers->get('Content-Disposition'))->toStartWith('attachment;')
+        ->and(AuditLog::query()->where('action', 'supplier_kyc.document_downloaded')->where('actor_id', $staff->id)->exists())->toBeTrue()
+        ->and(AuditLog::query()->where('action', 'supplier_kyc.document_viewed')->exists())->toBeFalse();
+});
+
 test('no audit row written by the KYC lifecycle contains a storage path or a secret', function () {
     $supplier = supplierKycTestSubmitted();
     $staff = testPlatformStaff(PlatformRole::SupplierManager);

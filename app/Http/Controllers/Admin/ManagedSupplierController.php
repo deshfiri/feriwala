@@ -137,6 +137,14 @@ class ManagedSupplierController extends Controller
             'reason',
         ]);
 
+        // Each card's pop-up sends only its own fields (D129): whatever it
+        // leaves out stays exactly as it is on record.
+        foreach (SupplierProfile::FIELDS as $field) {
+            if (! array_key_exists($field, $input)) {
+                $input[$field] = $supplier->getAttribute($field);
+            }
+        }
+
         foreach ($given as $block => $place) {
             $input[$block] = $places->preview($place);
         }

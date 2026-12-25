@@ -24,9 +24,11 @@ use App\Domain\Kyc\Actions\CaptureRoundRequirements;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
+use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Localization\Countries;
@@ -164,6 +166,18 @@ class AccountController extends Controller
             'kyc_rounds' => $this->dossier->kycRounds($account),
             // Where the KYC stands now, shown the same way as a vendor's.
             'kyc' => app(KycStanding::class)->forPartner($account, $viewer),
+            // Everything the partner sent, read-only, beside it (D129).
+            'kyc_submitted' => app(SubmittedKyc::class)->forPartner($account, $viewer),
+            /*
+             * The partner's websites once set up, by the address each is
+             * reached at, each opening its page here (D129). A website with no
+             * domain yet has no address to show.
+             */
+            'websites' => Website::query()->forAccount($account)->whereNotNull('domain')->orderBy('id')->get()
+                ->map(fn (Website $website) => [
+                    'address' => (string) $website->host(),
+                    'url' => Gate::allows('view', $website) ? route('admin.websites.show', $website->public_id) : null,
+                ])->values()->all(),
             'subscription' => $subscription['current'],
             'subscription_history' => $subscription['history'],
             'payments' => $this->dossier->payments($account),

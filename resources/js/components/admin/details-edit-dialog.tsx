@@ -268,7 +268,15 @@ function Sections({
                                 }
                                 data-test={`edit-section-${section.key}`}
                             >
-                                <legend className="float-left mb-4 w-full text-sm font-semibold">
+                                {/* One part needs no heading of its own:
+                                    the pop-up's title already names it. */}
+                                <legend
+                                    className={
+                                        sections.length > 1
+                                            ? 'float-left mb-4 w-full text-sm font-semibold'
+                                            : 'sr-only'
+                                    }
+                                >
                                     {section.label}
                                 </legend>
                                 <div className="clear-left space-y-4">

@@ -31,7 +31,13 @@ import {
     ProfileSection,
     SecuritySection,
 } from './onboarding-sections';
-import VendorEditDialog from './vendor-edit-dialog';
+import VendorEditDialog, { type VendorEditPart } from './vendor-edit-dialog';
+import SubmittedKycSection, {
+    KycFactValue,
+    type SubmittedKyc,
+} from '@/components/kyc/submitted-kyc';
+import { evidenceValue as kycEvidenceValue } from '@/routes/admin/suppliers/kyc';
+import { show as kycDocument } from '@/routes/admin/suppliers/kyc/documents';
 import type { PlaceForm } from '@/components/address-book/banij-address-fields';
 import {
     VendorDeactivateDialog,
@@ -102,6 +108,8 @@ type Props = {
     kyc_awaits_decision?: boolean;
     /** Where the KYC stands, as on a partner's page. */
     kyc: KycStanding;
+    /** Everything sent for verification, read-only (D129). */
+    kyc_submitted?: SubmittedKyc | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
     /** Staff-only: Products this Supplier has; null without product_supplier.view. */
@@ -125,6 +133,7 @@ export default function AdminSupplierShow({
     dashboard_url: dashboardUrl,
     supplier,
     kyc,
+    kyc_submitted: kycSubmitted = null,
     kyc_awaits_decision = false,
     contact,
     assigned_products,
@@ -140,6 +149,7 @@ export default function AdminSupplierShow({
     const { t, locale } = useTranslation();
     const [completing, setCompleting] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [editingPart, setEditingPart] = useState<VendorEditPart>('personal');
     const [statusChange, setStatusChange] = useState<
         'suspend' | 'reactivate' | null
     >(null);
@@ -148,6 +158,21 @@ export default function AdminSupplierShow({
         supplier.can_edit &&
         profile_form !== null &&
         form_options !== undefined;
+    const editButton = (part: VendorEditPart) => (
+        <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+                setEditingPart(part);
+                setEditing(true);
+            }}
+            data-test={`edit-${part}`}
+        >
+            <Pencil aria-hidden="true" />
+            {t('account.profile_edit.edit')}
+        </Button>
+    );
     const [tab, setTab] = useUrlTab(
         ['overview', 'kyc', 'products', 'access', 'activity'] as const,
         'overview',
@@ -204,17 +229,6 @@ export default function AdminSupplierShow({
                                         <ExternalLink aria-hidden="true" />
                                         {t('account.dashboard_access.open')}
                                     </a>
-                                </Button>
-                            )}
-                            {canEdit && (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => setEditing(true)}
-                                    data-test="open-edit-details"
-                                >
-                                    <Pencil aria-hidden="true" />
-                                    {t('account.edit_details.action')}
                                 </Button>
                             )}
                             {supplier.can_suspend && (
@@ -341,11 +355,53 @@ export default function AdminSupplierShow({
                 />
 
                 <SectionTabPanel tab="overview" active={tab}>
-                    <ProfileSection supplier={supplier} />
+                    {/* Each card's own Edit (D129): no second button in the header. */}
+                    <ProfileSection
+                        supplier={supplier}
+                        facts={kycSubmitted?.facts}
+                        fact={(value, fallback) => (
+                            <KycFactValue
+                                fact={value}
+                                fallback={fallback}
+                                allowed={
+                                    kycSubmitted?.batch?.review
+                                        .can_view_sensitive ?? false
+                                }
+                                url={(requirement, slot) =>
+                                    kycEvidenceValue.url(supplier.id, {
+                                        query: { requirement, slot },
+                                    })
+                                }
+                            />
+                        )}
+                        actions={
+                            canEdit
+                                ? {
+                                      personal: editButton('personal'),
+                                      business: editButton('business'),
+                                  }
+                                : undefined
+                        }
+                    />
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="kyc" active={tab}>
                     <KycStandingCard kyc={kyc} />
+                    {/* Everything sent, read-only (D129); deciding stays on the review. */}
+                    <SubmittedKycSection
+                        submitted={kycSubmitted}
+                        documentUrl={(id) => kycDocument.url([supplier.id, id])}
+                        downloadUrl={(id) =>
+                            kycDocument.url([supplier.id, id], {
+                                query: { download: 1 },
+                            })
+                        }
+                        revealUrl={(_round, requirement, slot) =>
+                            kycEvidenceValue.url(supplier.id, {
+                                query: { requirement, slot },
+                            })
+                        }
+                    />
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="products" active={tab}>
@@ -457,6 +513,8 @@ export default function AdminSupplierShow({
 
             {canEdit && (
                 <VendorEditDialog
+                    key={editingPart}
+                    part={editingPart}
                     supplierId={supplier.id}
                     values={profile_form}
                     options={form_options}

@@ -76,7 +76,22 @@ export default function ApplicationDetails({
     edit = null,
     domainExtra,
     personalExtra,
+    actions,
+    dateOfBirth = null,
+    personalId,
+    businessExtra,
+    withoutDomain = false,
 }: {
+    /** The date of birth given with the identity document, when the record has none (D129). */
+    dateOfBirth?: string | null;
+    /** The identity document's number, after the address (D129). */
+    personalId?: ReactNode;
+    /** More business facts after the ones the partner gave: website, licence and tax numbers (D129). */
+    businessExtra?: ReactNode;
+    /** No domain card: the account page shows the website instead, the same address (D129). */
+    withoutDomain?: boolean;
+    /** Each card's own button, in place of the application's Edit (D129). */
+    actions?: Partial<Record<EditPart, ReactNode>>;
     accountId: string;
     application: SubmittedApplication;
     /** Present only for someone who may correct it on the partner's behalf. */
@@ -86,23 +101,30 @@ export default function ApplicationDetails({
     /** More of the owner's facts, after the ones the partner gave (D128). */
     personalExtra?: ReactNode;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
     const [editing, setEditing] = useState<EditPart | null>(null);
+    // A stored date (2000-08-24) read the way KYC shows one: "24 Aug 2000".
+    const day = (value: string) => {
+        const [year, month, date] = value.split('-').map(Number);
+
+        return year && month && date
+            ? new Date(year, month - 1, date).toLocaleDateString(
+                  locale === 'bn' ? 'bn-BD' : 'en-GB',
+                  { day: 'numeric', month: 'short', year: 'numeric' },
+              )
+            : value;
+    };
     const asked = new Map(
         (application.correction?.fields ?? []).map((field) => [
             field.key,
             field,
         ]),
     );
-    const dash = <span className="text-muted-foreground">—</span>;
+    const missing = t('account.profile_edit.not_provided');
+    const dash = <span className="text-muted-foreground">{missing}</span>;
+    // An address on one line, its parts joined (Project Owner, 2026-12-25).
     const lines = (values: string[]) =>
-        values.length === 0
-            ? dash
-            : values.map((line) => (
-                  <span key={line} className="block">
-                      {line}
-                  </span>
-              ));
+        values.length === 0 ? dash : <span>{values.join(', ')}</span>;
 
     // The value, and under it, when it was sent back, what the partner was told.
     const value = (key: string, content: ReactNode) => {
@@ -127,7 +149,9 @@ export default function ApplicationDetails({
     };
 
     const editButton = (part: EditPart) =>
-        edit ? (
+        actions?.[part] !== undefined ? (
+            actions[part]
+        ) : edit ? (
             <Button
                 type="button"
                 variant="outline"
@@ -151,10 +175,49 @@ export default function ApplicationDetails({
             />
         );
 
+    // The preferred domain and whether it was found free.
+    const domainItems = (
+        <>
+            <DetailItem label={t('activation.details.domain')}>
+                {value(
+                    'domain',
+                    application.domain.address ? (
+                        <span className="font-mono break-all">
+                            {application.domain.address}
+                        </span>
+                    ) : (
+                        dash
+                    ),
+                )}
+            </DetailItem>
+            <DetailItem label={t('activation.details.domain_check')}>
+                {application.domain.check ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                        <StatusPill
+                            tone={
+                                application.domain.check.result === 'available'
+                                    ? 'success'
+                                    : 'danger'
+                            }
+                            label={t(
+                                `activation.details.domain_${application.domain.check.result}`,
+                            )}
+                        />
+                        <span className="text-muted-foreground text-sm">
+                            {application.domain.check.by ?? '—'}
+                        </span>
+                    </span>
+                ) : (
+                    t('activation.application.domain_not_checked')
+                )}
+            </DetailItem>
+        </>
+    );
+
     return (
         <>
             <SectionCard
-                title={t('onboarding.review.personal')}
+                title={t('account.profile_edit.cards.personal')}
                 actions={editButton('personal')}
             >
                 <DetailList>
@@ -164,24 +227,36 @@ export default function ApplicationDetails({
                             application.personal.legal_name ?? dash,
                         )}
                     </DetailItem>
+                    <DetailItem label={t('onboarding.review.date_of_birth')}>
+                        {application.personal.date_of_birth
+                            ? day(application.personal.date_of_birth)
+                            : (dateOfBirth ?? dash)}
+                    </DetailItem>
                     <DetailItem label={t('onboarding.review.country')}>
                         {value(
                             'country',
                             <CountryText
                                 country={application.personal.country}
+                                fallback={missing}
                             />,
                         )}
                     </DetailItem>
+                    <DetailItem label={t('onboarding.review.address')}>
+                        {lines(application.personal.address)}
+                    </DetailItem>
+                    {personalId}
                     <DetailItem label={t('activation.details.issuing_country')}>
                         <CountryText
                             country={application.kyc_issuing_country}
+                            fallback={missing}
                         />
                     </DetailItem>
                     <DetailItem label={t('activation.details.login_mobile')}>
                         <span className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono">
+                            <span>
                                 <PhoneText
                                     number={application.personal.mobile}
+                                    fallback={missing}
                                 />
                             </span>
                             {verified(application.personal.mobile_verified)}
@@ -190,123 +265,95 @@ export default function ApplicationDetails({
                     <DetailItem label={t('activation.details.login_email')}>
                         {application.personal.email ?? dash}
                     </DetailItem>
-                    {application.personal.date_of_birth && (
-                        <DetailItem
-                            label={t('onboarding.review.date_of_birth')}
-                        >
-                            {application.personal.date_of_birth}
-                        </DetailItem>
-                    )}
-                    {application.personal.address.length > 0 && (
-                        <DetailItem label={t('onboarding.review.address')}>
-                            {lines(application.personal.address)}
-                        </DetailItem>
-                    )}
                     {personalExtra}
                 </DetailList>
             </SectionCard>
 
             <SectionCard
-                title={t('onboarding.review.business')}
+                title={t('account.profile_edit.cards.business')}
                 actions={editButton('business')}
-            >
-                <DetailList>
-                    <DetailItem label={t('activation.details.business_name')}>
-                        {value('business_name', application.business.name)}
-                    </DetailItem>
-                    <DetailItem label={t('activation.details.business_mobile')}>
-                        {value(
-                            'business_mobile',
-                            <span className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono">
-                                    <PhoneText
-                                        number={application.business.mobile}
-                                    />
-                                </span>
-                                {application.business.mobile_is_personal ? (
-                                    <span className="text-muted-foreground text-sm">
-                                        {t('onboarding.review.personal_mobile')}
-                                    </span>
-                                ) : (
-                                    verified(
-                                        application.business.mobile_verified,
-                                    )
-                                )}
-                            </span>,
-                        )}
-                    </DetailItem>
-                    <DetailItem label={t('activation.details.business_email')}>
-                        {value(
-                            'business_email',
-                            <span className="flex flex-wrap items-center gap-2">
-                                <span className="break-all">
-                                    {application.business.email ?? '—'}
-                                </span>
-                                {application.business.email_is_personal ? (
-                                    <span className="text-muted-foreground text-sm">
-                                        {t('onboarding.review.personal_email')}
-                                    </span>
-                                ) : (
-                                    verified(
-                                        application.business.email_verified,
-                                    )
-                                )}
-                            </span>,
-                        )}
-                    </DetailItem>
-                    <DetailItem
-                        label={t('activation.details.business_address')}
-                    >
-                        {value(
-                            'business_address',
-                            lines(application.business.address),
-                        )}
-                    </DetailItem>
-                </DetailList>
-            </SectionCard>
-
-            <SectionCard
-                title={t('activation.application.domain')}
-                actions={editButton('domain')}
             >
                 <div className="space-y-3">
                     <DetailList>
-                        <DetailItem label={t('activation.details.domain')}>
+                        <DetailItem
+                            label={t('activation.details.business_name')}
+                        >
+                            {value('business_name', application.business.name)}
+                        </DetailItem>
+                        <DetailItem
+                            label={t('activation.details.business_mobile')}
+                        >
                             {value(
-                                'domain',
-                                <span className="font-mono break-all">
-                                    {application.domain.address ?? '—'}
+                                'business_mobile',
+                                <span className="flex flex-wrap items-center gap-2">
+                                    <span>
+                                        <PhoneText
+                                            number={application.business.mobile}
+                                            fallback={missing}
+                                        />
+                                    </span>
+                                    {application.business.mobile_is_personal ? (
+                                        <span className="text-muted-foreground text-sm">
+                                            {t(
+                                                'onboarding.review.personal_mobile',
+                                            )}
+                                        </span>
+                                    ) : (
+                                        verified(
+                                            application.business
+                                                .mobile_verified,
+                                        )
+                                    )}
                                 </span>,
                             )}
                         </DetailItem>
                         <DetailItem
-                            label={t('activation.details.domain_check')}
+                            label={t('activation.details.business_email')}
                         >
-                            {application.domain.check ? (
+                            {value(
+                                'business_email',
                                 <span className="flex flex-wrap items-center gap-2">
-                                    <StatusPill
-                                        tone={
-                                            application.domain.check.result ===
-                                            'available'
-                                                ? 'success'
-                                                : 'danger'
-                                        }
-                                        label={t(
-                                            `activation.details.domain_${application.domain.check.result}`,
-                                        )}
-                                    />
-                                    <span className="text-muted-foreground text-sm">
-                                        {application.domain.check.by ?? '—'}
+                                    <span className="break-all">
+                                        {application.business.email ?? missing}
                                     </span>
-                                </span>
-                            ) : (
-                                t('activation.application.domain_not_checked')
+                                    {application.business.email_is_personal ? (
+                                        <span className="text-muted-foreground text-sm">
+                                            {t(
+                                                'onboarding.review.personal_email',
+                                            )}
+                                        </span>
+                                    ) : (
+                                        verified(
+                                            application.business.email_verified,
+                                        )
+                                    )}
+                                </span>,
                             )}
                         </DetailItem>
+                        <DetailItem
+                            label={t('activation.details.business_address')}
+                        >
+                            {value(
+                                'business_address',
+                                lines(application.business.address),
+                            )}
+                        </DetailItem>
+                        {businessExtra}
                     </DetailList>
-                    {domainExtra}
                 </div>
             </SectionCard>
+
+            {!withoutDomain && (
+                <SectionCard
+                    title={t('activation.application.domain')}
+                    actions={editButton('domain')}
+                >
+                    <div className="space-y-3">
+                        <DetailList>{domainItems}</DetailList>
+                        {domainExtra}
+                    </div>
+                </SectionCard>
+            )}
 
             {edit && editing && (
                 <ApplicationEditDialog

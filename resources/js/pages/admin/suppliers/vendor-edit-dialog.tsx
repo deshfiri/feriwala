@@ -46,15 +46,26 @@ const detailedOf = (form: Record<string, string>, name: string): string => {
  * its checks and its audit entry stay exactly as they were. The sign-in email
  * is shown, never changed; identity documents stay in the KYC section.
  */
+export type VendorEditPart = 'personal' | 'business';
+
+/** The pop-up's parts each card opens (D129). */
+const PART_SECTIONS: Record<VendorEditPart, string[]> = {
+    personal: ['personal'],
+    business: ['business', 'registration', 'addresses'],
+};
+
 export default function VendorEditDialog({
     supplierId,
     values,
     options,
     places = null,
+    part,
     open,
     onOpenChange,
 }: {
     supplierId: string;
+    /** Which card's details it edits: each card has its own Edit (D129). */
+    part: VendorEditPart;
     values: SupplierProfileValues;
     options: SupplierFormOptions;
     /** The Banij addresses behind the business and warehouse text (D128). */
@@ -77,42 +88,55 @@ export default function VendorEditDialog({
                 : `${form[`${name}_country`] ?? ''} ${phoneDigits(form[name] ?? '')}`;
 
     const fields: EditField[] = useMemo(
-        () => [
-            { key: 'contact_person_name', section: 'personal' },
-            { key: 'mobile', section: 'personal', read: phone('mobile') },
-            {
-                key: 'alternative_mobile',
-                section: 'personal',
-                read: phone('alternative_mobile'),
-            },
-            { key: 'business_name', section: 'business' },
-            { key: 'business_type', section: 'business' },
-            { key: 'country_code', section: 'business' },
-            {
-                key: 'business_phone',
-                section: 'business',
-                read: phone('business_phone'),
-            },
-            { key: 'business_email', section: 'business' },
-            { key: 'website_url', section: 'business' },
-            { key: 'business_description', section: 'business' },
-            { key: 'business_registration_number', section: 'registration' },
-            { key: 'trade_licence_number', section: 'registration' },
-            { key: 'tax_identification_number', section: 'registration' },
-            {
-                key: 'business_address',
-                section: 'addresses',
-                touched: picked.business_address,
-                read: (form) => detailedOf(form, 'business_address'),
-            },
-            {
-                key: 'warehouse_address',
-                section: 'addresses',
-                touched: picked.warehouse_address,
-                read: (form) => detailedOf(form, 'warehouse_address'),
-            },
-        ],
-        [picked],
+        () =>
+            (
+                [
+                    { key: 'contact_person_name', section: 'personal' },
+                    {
+                        key: 'mobile',
+                        section: 'personal',
+                        read: phone('mobile'),
+                    },
+                    {
+                        key: 'alternative_mobile',
+                        section: 'personal',
+                        read: phone('alternative_mobile'),
+                    },
+                    { key: 'business_name', section: 'business' },
+                    { key: 'business_type', section: 'business' },
+                    { key: 'country_code', section: 'personal' },
+                    {
+                        key: 'business_phone',
+                        section: 'business',
+                        read: phone('business_phone'),
+                    },
+                    { key: 'business_email', section: 'business' },
+                    { key: 'website_url', section: 'business' },
+                    { key: 'business_description', section: 'business' },
+                    {
+                        key: 'business_registration_number',
+                        section: 'registration',
+                    },
+                    { key: 'trade_licence_number', section: 'registration' },
+                    {
+                        key: 'tax_identification_number',
+                        section: 'registration',
+                    },
+                    {
+                        key: 'business_address',
+                        section: 'addresses',
+                        touched: picked.business_address,
+                        read: (form) => detailedOf(form, 'business_address'),
+                    },
+                    {
+                        key: 'warehouse_address',
+                        section: 'addresses',
+                        touched: picked.warehouse_address,
+                        read: (form) => detailedOf(form, 'warehouse_address'),
+                    },
+                ] satisfies EditField[]
+            ).filter((field) => PART_SECTIONS[part].includes(field.section)),
+        [picked, part],
     );
 
     const sections = [
@@ -123,7 +147,7 @@ export default function VendorEditDialog({
             label: t('account.profile_edit.steps.registration'),
         },
         { key: 'addresses', label: t('account.profile_edit.steps.addresses') },
-    ];
+    ].filter((section) => PART_SECTIONS[part].includes(section.key));
 
     const content = (
         section: string,
@@ -172,6 +196,22 @@ export default function VendorEditDialog({
                             codes={options.dialling_codes}
                             fallbackCountry={country}
                         />
+                        <FormField
+                            label={f('country')}
+                            error={errors.country_code}
+                            required
+                        >
+                            {(field) => (
+                                <CountryPicker
+                                    {...field}
+                                    name="country_code"
+                                    label={f('country')}
+                                    value={country}
+                                    options={options.countries}
+                                    onChange={setCountry}
+                                />
+                            )}
+                        </FormField>
                     </div>
                 );
             case 'business':
@@ -208,22 +248,6 @@ export default function VendorEditDialog({
                                         </option>
                                     ))}
                                 </NativeSelect>
-                            )}
-                        </FormField>
-                        <FormField
-                            label={f('country')}
-                            error={errors.country_code}
-                            required
-                        >
-                            {(field) => (
-                                <CountryPicker
-                                    {...field}
-                                    name="country_code"
-                                    label={f('country')}
-                                    value={country}
-                                    options={options.countries}
-                                    onChange={setCountry}
-                                />
                             )}
                         </FormField>
                         <Phone
@@ -328,8 +352,10 @@ export default function VendorEditDialog({
 
                 onOpenChange(next);
             }}
-            title={t('account.profile_edit.title')}
-            description={t('account.profile_edit.vendor_description')}
+            title={t(`account.profile_edit.parts.${part}.title`)}
+            description={t(
+                `account.profile_edit.parts.${part}.vendor_description`,
+            )}
             form={ManagedSupplierController.updateDetails.form(supplierId)}
             sections={sections}
             fields={fields}

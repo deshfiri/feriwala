@@ -31,6 +31,42 @@ return [
         'discard' => 'Discard',
         'email_locked' => 'The sign-in email cannot be changed.',
         'saved' => 'Details saved.',
+        'edit' => 'Edit',
+        'not_provided' => 'Not provided',
+        'more' => '+:count more',
+        'facts' => [
+            'id_number' => 'National ID number',
+            'website' => 'Website',
+            'trade_licence' => 'Trade licence number',
+            'tin' => 'TIN number',
+            'bin' => 'BIN number',
+            'address' => 'Address',
+            'date_of_birth' => 'Date of birth',
+        ],
+        'cards' => [
+            'personal' => 'Personal details',
+            'business' => 'Business details',
+        ],
+        'parts' => [
+            'personal' => [
+                'title' => 'Edit personal details',
+                'description' => 'The owner\'s own details and how they sign in. Each field shows what is on record now.',
+                'vendor_description' => 'The contact person\'s details. Each field shows what is on record now.',
+            ],
+            'business' => [
+                'title' => 'Edit business details',
+                'description' => 'The business\'s own name, contacts and address. Each field shows what is on record now.',
+                'vendor_description' => 'The business, its registration numbers and its addresses. Each field shows what is on record now.',
+            ],
+            'domain' => [
+                'title' => 'Edit preferred domain',
+                'description' => 'The website address asked for while the account is being set up.',
+            ],
+        ],
+        'submitted' => [
+            'title' => 'Submitted for verification',
+            'empty' => 'Nothing has been sent for verification yet.',
+        ],
     ],
 
     'edit_details' => [

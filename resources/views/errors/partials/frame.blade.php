@@ -145,14 +145,14 @@
         gap: 1.5rem;
         padding: 2rem 1rem;
         color: var(--foreground);
-        font-family: 'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Li Ador Noirrit', 'Noto Sans Bengali', sans-serif;
         font-size: 0.875rem;
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
     }
 
     :lang(bn) {
-        font-family: 'Li Ador Noirrit', 'Poppins', 'Noto Sans Bengali', 'Hind Siliguri', ui-sans-serif, system-ui, sans-serif;
+        font-family: 'Li Ador Noirrit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
     }
 
     .logo {

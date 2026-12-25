@@ -20,6 +20,10 @@ import ManagedAccountController from '@/actions/App/Http/Controllers/Admin/Manag
 import CopyableText from '@/components/copyable-text';
 import MoneyAmount from '@/components/money-amount';
 import AccountSummary from '@/components/admin/account-summary';
+import SubmittedKycSection, {
+    KycFactValue,
+    type SubmittedKyc,
+} from '@/components/kyc/submitted-kyc';
 import KycStandingCard, {
     type KycStanding,
 } from '@/components/admin/kyc-standing-card';
@@ -43,7 +47,13 @@ import { Button } from '@/components/ui/button';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
+import WebsiteLinks, { type WebsiteLink } from '@/components/website-links';
 import { index as accountsIndex } from '@/routes/admin/accounts';
+import { evidenceValue as kycEvidenceValue } from '@/routes/admin/kyc';
+import {
+    download as kycDocumentDownload,
+    show as kycDocument,
+} from '@/routes/kyc/documents';
 import type { Money } from '@/lib/money';
 import type { StatusTone } from '@/lib/status';
 import type { AccountSubscriptionRow, OnboardingProgress } from '@/types';
@@ -59,7 +69,10 @@ import WithdrawKycRequestDialog from './withdraw-kyc-request-dialog';
 import SuspensionDialog from './suspension-dialog';
 import CompleteAccountDialog from './complete-account-dialog';
 import RemovePackageDialog from './remove-package-dialog';
-import PartnerEditDialog, { type ProfileEdit } from './partner-edit-dialog';
+import PartnerEditDialog, {
+    type PartnerEditPart,
+    type ProfileEdit,
+} from './partner-edit-dialog';
 import AccountTypeDialog, {
     type AccountTypeOption,
 } from './account-type-dialog';
@@ -189,8 +202,12 @@ type Props = {
     verification_history?: VerificationHistoryEntry[];
     verification_links?: { email: string | null; mobile: string | null } | null;
     check_methods?: { value: string; label: string }[];
-    /** What the "Edit details" sidebar starts from (D128); null for someone who may not edit. */
+    /** What each card's Edit starts from (D128, D129); null for someone who may not edit. */
     profile_edit?: ProfileEdit | null;
+    /** Everything sent for verification, read-only (D129). */
+    kyc_submitted?: SubmittedKyc | null;
+    /** The partner's websites once set up, each opening its page here (D129). */
+    websites?: WebsiteLink[];
     blockers: string[];
     /** Where the KYC stands now, as on a vendor's page. */
     kyc: KycStanding;
@@ -233,6 +250,8 @@ export default function AdminAccountShow({
     verification_links = null,
     check_methods,
     profile_edit: profileEdit = null,
+    kyc_submitted: kycSubmitted = null,
+    websites = [],
     can,
     blockers,
     kyc,
@@ -241,12 +260,45 @@ export default function AdminAccountShow({
     activation_payment: activationPayment = null,
     activation_review_url: activationReviewUrl = null,
 }: Props) {
-    const [editingDetails, setEditingDetails] = useState(false);
+    const [editingPart, setEditingPart] = useState<PartnerEditPart>('personal');
+    const [editing, setEditing] = useState(false);
+    // Each card's own Edit (D129): no second button in the header.
+    const editButton = (part: PartnerEditPart) =>
+        profileEdit === null ? undefined : (
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                    setEditingPart(part);
+                    setEditing(true);
+                }}
+                data-test={`edit-${part}`}
+            >
+                <Pencil aria-hidden="true" />
+                {t('account.profile_edit.edit')}
+            </Button>
+        );
     const [tab, setTab] = useUrlTab(
         ['overview', 'kyc', 'billing', 'people', 'activity'] as const,
         'overview',
     );
     const { t, locale } = useTranslation();
+    // What the KYC round gave (D129): numbers masked until revealed, each read recorded.
+    const facts = kycSubmitted?.facts;
+    const kycFact = (
+        fact: NonNullable<typeof facts>['id_number'] | undefined,
+    ) => (
+        <KycFactValue
+            fact={fact}
+            allowed={kycSubmitted?.batch?.review.can_view_sensitive ?? false}
+            url={(requirement, slot) =>
+                kycEvidenceValue.url(kycSubmitted?.round ?? '', {
+                    query: { requirement, slot },
+                })
+            }
+        />
+    );
     const [requesting, setRequesting] = useState(false);
     /** The round being withdrawn, or null. Holds the row so the dialog can
      *  name which one it is about. */
@@ -349,37 +401,6 @@ export default function AdminAccountShow({
                                             />
                                             {t('account.dashboard_access.open')}
                                         </a>
-                                    </Button>
-                                </>
-                            )}
-
-                            {profileEdit !== null && (
-                                <>
-                                    <Button
-                                        variant="outline"
-                                        size="icon"
-                                        className="size-8 sm:hidden"
-                                        aria-label={t(
-                                            'account.edit_details.action',
-                                        )}
-                                        onClick={() => setEditingDetails(true)}
-                                    >
-                                        <Pencil
-                                            aria-hidden="true"
-                                            className="size-4"
-                                        />
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="max-sm:hidden"
-                                        onClick={() => setEditingDetails(true)}
-                                    >
-                                        <Pencil
-                                            aria-hidden="true"
-                                            className="size-4"
-                                        />
-                                        {t('account.edit_details.action')}
                                     </Button>
                                 </>
                             )}
@@ -574,6 +595,59 @@ export default function AdminAccountShow({
                         <ApplicationDetails
                             accountId={business.id}
                             application={application}
+                            actions={{
+                                personal: editButton('personal'),
+                                business: editButton('business'),
+                            }}
+                            withoutDomain
+                            dateOfBirth={facts?.date_of_birth}
+                            personalId={
+                                <DetailItem
+                                    label={
+                                        facts?.id_number?.label ??
+                                        t(
+                                            'account.profile_edit.facts.id_number',
+                                        )
+                                    }
+                                >
+                                    {kycFact(facts?.id_number)}
+                                </DetailItem>
+                            }
+                            businessExtra={
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.facts.website',
+                                        )}
+                                    >
+                                        {/* The website once Banij has set it up, by the
+                                            address it was set up on (Project Owner,
+                                            2026-12-25); it opens its page here. */}
+                                        <WebsiteLinks websites={websites} />
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.facts.trade_licence',
+                                        )}
+                                    >
+                                        {kycFact(facts?.trade_licence_number)}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.facts.tin',
+                                        )}
+                                    >
+                                        {kycFact(facts?.tin_number)}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.facts.bin',
+                                        )}
+                                    >
+                                        {kycFact(facts?.bin_number)}
+                                    </DetailItem>
+                                </>
+                            }
                             personalExtra={
                                 business.owner?.identity_status_label && (
                                     <DetailItem
@@ -701,6 +775,18 @@ export default function AdminAccountShow({
                             </p>
                         )}
                     </KycStandingCard>
+
+                    {/* Everything sent, read-only (D129); deciding stays on the review. */}
+                    <SubmittedKycSection
+                        submitted={kycSubmitted}
+                        documentUrl={(id) => kycDocument.url(id)}
+                        downloadUrl={(id) => kycDocumentDownload.url(id)}
+                        revealUrl={(round, requirement, slot) =>
+                            kycEvidenceValue.url(round, {
+                                query: { requirement, slot },
+                            })
+                        }
+                    />
 
                     <SectionCard
                         title={t('account.detail.verification')}
@@ -1236,10 +1322,12 @@ export default function AdminAccountShow({
 
             {profileEdit !== null && (
                 <PartnerEditDialog
+                    key={editingPart}
                     accountId={business.id}
                     edit={profileEdit}
-                    open={editingDetails}
-                    onOpenChange={setEditingDetails}
+                    part={editingPart}
+                    open={editing}
+                    onOpenChange={setEditing}
                 />
             )}
 

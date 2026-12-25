@@ -289,6 +289,34 @@ describe('BatchReview', () => {
         expect(button(view, 'kyc.review_ui.reject')).toBeUndefined();
     });
 
+    it('on an account page, only shows what was sent, each file with its download (D129)', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        root = createRoot(container);
+
+        act(() => {
+            root.render(
+                <BatchReview
+                    readOnly
+                    batch={batch({ can_judge: false })}
+                    verdictUrl=""
+                    documentUrl={(id) => `/documents/${id}`}
+                    downloadUrl={(id) => `/downloads/${id}`}
+                    revealUrl={() => '/reveal'}
+                />,
+            );
+        });
+
+        const text = container.textContent ?? '';
+
+        // No review figures and nothing to decide; the files themselves stay.
+        expect(text).not.toContain('kyc.review_ui.figures.to_review');
+        expect(button(container, 'kyc.review_ui.accept')).toBeUndefined();
+        expect(
+            container.querySelector('a[href="/downloads/doc-front"]'),
+        ).not.toBeNull();
+    });
+
     it('shows no file link to someone who may not open documents', () => {
         const view = mount(batch({ can_open_documents: false }));
 

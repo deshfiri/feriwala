@@ -4,6 +4,7 @@ import {
     Check,
     CheckCheck,
     Clock,
+    Download,
     Eye,
     FileText,
     Hash,
@@ -70,6 +71,11 @@ const RevealContext = createContext<RevealAccess>({
     url: () => '#',
 });
 
+/** Where a document is saved as a file, where that is offered (D129). */
+const DownloadContext = createContext<
+    ((documentId: string) => string) | undefined
+>(undefined);
+
 const formatSize = (bytes: number): string =>
     bytes < 1024 ? `${bytes} B` : `${Math.round(bytes / 1024)} KB`;
 
@@ -91,7 +97,13 @@ export default function BatchReview({
     revealUrl,
     sectionUrl,
     withExpiry = false,
+    readOnly = false,
+    downloadUrl,
 }: {
+    /** Only to read (the account page, D129): no figures, nothing to decide. */
+    readOnly?: boolean;
+    /** The authorised route that saves one document as a file. */
+    downloadUrl?: (documentId: string) => string;
     /** Where a section is approved or sent back on its own (D110). */
     sectionUrl?: string;
     batch: KycBatchForReview;
@@ -144,128 +156,193 @@ export default function BatchReview({
 
     return (
         <DetailsContext.Provider value={withExpiry}>
-            <RevealContext.Provider
-                value={{ allowed: review.can_view_sensitive, url: revealUrl }}
-            >
-                <div className="space-y-4 sm:space-y-6">
-                    {/* Where the review stands, in Banij's figure cards
+            <DownloadContext.Provider value={downloadUrl}>
+                <RevealContext.Provider
+                    value={{
+                        allowed: review.can_view_sensitive,
+                        url: revealUrl,
+                    }}
+                >
+                    <div className="space-y-4 sm:space-y-6">
+                        {/* Where the review stands, in Banij's figure cards
                         (Project Owner, 2026-12-23): no list of small print. */}
-                    <div aria-live="polite" className="space-y-3">
-                        <StatCardGrid>
-                            <StatCard
-                                size="compact"
-                                label={t('kyc.review_ui.figures.to_review')}
-                                value={pending.length}
-                                icon={Clock}
-                                tone={
-                                    pending.length > 0 ? 'warning' : 'success'
-                                }
-                                action={
-                                    review.can_judge && pending.length > 0 ? (
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={busy}
-                                            data-test="kyc-review-accept-all"
-                                            onClick={() =>
-                                                send(
-                                                    pending.map((entry) => ({
-                                                        requirement:
-                                                            entry.current
-                                                                .requirement,
-                                                        slot: entry.current
-                                                            .slot,
-                                                        status: 'accepted' as const,
-                                                    })),
-                                                )
+                        {!readOnly && (
+                            <div aria-live="polite" className="space-y-3">
+                                <StatCardGrid>
+                                    <StatCard
+                                        size="compact"
+                                        label={t(
+                                            'kyc.review_ui.figures.to_review',
+                                        )}
+                                        value={pending.length}
+                                        icon={Clock}
+                                        tone={
+                                            pending.length > 0
+                                                ? 'warning'
+                                                : 'success'
+                                        }
+                                        action={
+                                            review.can_judge &&
+                                            pending.length > 0 ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={busy}
+                                                    data-test="kyc-review-accept-all"
+                                                    onClick={() =>
+                                                        send(
+                                                            pending.map(
+                                                                (entry) => ({
+                                                                    requirement:
+                                                                        entry
+                                                                            .current
+                                                                            .requirement,
+                                                                    slot: entry
+                                                                        .current
+                                                                        .slot,
+                                                                    status: 'accepted' as const,
+                                                                }),
+                                                            ),
+                                                        )
+                                                    }
+                                                >
+                                                    {busy ? (
+                                                        <Spinner className="size-4" />
+                                                    ) : (
+                                                        <CheckCheck
+                                                            className="size-4"
+                                                            aria-hidden="true"
+                                                        />
+                                                    )}
+                                                    {t(
+                                                        'kyc.review_ui.accept_all_short',
+                                                    )}
+                                                </Button>
+                                            ) : undefined
+                                        }
+                                    />
+                                    <StatCard
+                                        size="compact"
+                                        label={t(
+                                            'kyc.review_ui.figures.accepted',
+                                        )}
+                                        value={accepted}
+                                        icon={Check}
+                                        tone="success"
+                                    />
+                                    <StatCard
+                                        size="compact"
+                                        label={t(
+                                            'kyc.review_ui.figures.sent_back',
+                                        )}
+                                        value={sentBack}
+                                        icon={Undo2}
+                                        tone={
+                                            sentBack > 0 ? 'danger' : 'neutral'
+                                        }
+                                    />
+                                    <StatCard
+                                        size="compact"
+                                        label={t(
+                                            'kyc.review_ui.figures.sections',
+                                        )}
+                                        value={t('kyc.review_ui.figures.of', {
+                                            done: sectionsApproved,
+                                            total: sections.length,
+                                        })}
+                                        icon={ShieldCheck}
+                                        tone="brand"
+                                    />
+                                </StatCardGrid>
+
+                                {review.corrections.length > 0 && (
+                                    <Notice
+                                        tone="warning"
+                                        title={t(
+                                            'kyc.review_ui.corrections_title',
+                                        )}
+                                    >
+                                        <ul className="list-disc space-y-0.5 pl-5">
+                                            {review.corrections.map((line) => (
+                                                <li key={line}>{line}</li>
+                                            ))}
+                                        </ul>
+                                    </Notice>
+                                )}
+
+                                {error && (
+                                    <p
+                                        role="alert"
+                                        className="text-danger text-sm font-medium"
+                                    >
+                                        {error}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+
+                        {batch.groups.map((group) => (
+                            <ReviewGroup
+                                key={group.key}
+                                group={group}
+                                canJudge={review.can_judge}
+                                awaitsReview={review.awaits_review}
+                                sectionUrl={sectionUrl}
+                                canOpen={review.can_open_documents}
+                                busy={busy}
+                                send={send}
+                                documentUrl={documentUrl}
+                                extra={
+                                    group.key === selfieHome && batch.selfie ? (
+                                        <DocumentReview
+                                            requirement={
+                                                batch.selfie.requirement
                                             }
-                                        >
-                                            {busy ? (
-                                                <Spinner className="size-4" />
-                                            ) : (
-                                                <CheckCheck
-                                                    className="size-4"
-                                                    aria-hidden="true"
-                                                />
-                                            )}
-                                            {t(
-                                                'kyc.review_ui.accept_all_short',
-                                            )}
-                                        </Button>
+                                            name={
+                                                batch.selfie.required
+                                                    ? t('kyc.review_ui.selfie')
+                                                    : `${t('kyc.review_ui.selfie')} (${t('kyc.batch_form.optional')})`
+                                            }
+                                            heading
+                                            slots={[batch.selfie.slot]}
+                                            canJudge={review.can_judge}
+                                            canOpen={review.can_open_documents}
+                                            busy={busy}
+                                            send={send}
+                                            documentUrl={documentUrl}
+                                        />
                                     ) : undefined
                                 }
                             />
-                            <StatCard
-                                size="compact"
-                                label={t('kyc.review_ui.figures.accepted')}
-                                value={accepted}
-                                icon={Check}
-                                tone="success"
-                            />
-                            <StatCard
-                                size="compact"
-                                label={t('kyc.review_ui.figures.sent_back')}
-                                value={sentBack}
-                                icon={Undo2}
-                                tone={sentBack > 0 ? 'danger' : 'neutral'}
-                            />
-                            <StatCard
-                                size="compact"
-                                label={t('kyc.review_ui.figures.sections')}
-                                value={t('kyc.review_ui.figures.of', {
-                                    done: sectionsApproved,
-                                    total: sections.length,
-                                })}
-                                icon={ShieldCheck}
-                                tone="brand"
-                            />
-                        </StatCardGrid>
+                        ))}
 
-                        {review.corrections.length > 0 && (
-                            <Notice
-                                tone="warning"
-                                title={t('kyc.review_ui.corrections_title')}
+                        {/* Only a batch with no identity group shows the selfie
+                        on its own; otherwise it is part of identity. */}
+                        {batch.selfie && selfieHome === undefined && (
+                            <SectionCard
+                                title={t('kyc.review_ui.selfie')}
+                                actions={
+                                    <StatusPill
+                                        tone={
+                                            batch.selfie.required
+                                                ? 'info'
+                                                : 'neutral'
+                                        }
+                                        label={t(
+                                            batch.selfie.required
+                                                ? 'kyc.batch_form.required'
+                                                : 'kyc.batch_form.optional',
+                                        )}
+                                    />
+                                }
+                                contentClassName="p-0"
                             >
-                                <ul className="list-disc space-y-0.5 pl-5">
-                                    {review.corrections.map((line) => (
-                                        <li key={line}>{line}</li>
-                                    ))}
-                                </ul>
-                            </Notice>
-                        )}
-
-                        {error && (
-                            <p
-                                role="alert"
-                                className="text-danger text-sm font-medium"
-                            >
-                                {error}
-                            </p>
-                        )}
-                    </div>
-
-                    {batch.groups.map((group) => (
-                        <ReviewGroup
-                            key={group.key}
-                            group={group}
-                            canJudge={review.can_judge}
-                            awaitsReview={review.awaits_review}
-                            sectionUrl={sectionUrl}
-                            canOpen={review.can_open_documents}
-                            busy={busy}
-                            send={send}
-                            documentUrl={documentUrl}
-                            extra={
-                                group.key === selfieHome && batch.selfie ? (
+                                <div>
                                     <DocumentReview
                                         requirement={batch.selfie.requirement}
-                                        name={
-                                            batch.selfie.required
-                                                ? t('kyc.review_ui.selfie')
-                                                : `${t('kyc.review_ui.selfie')} (${t('kyc.batch_form.optional')})`
-                                        }
-                                        heading
+                                        name={t('kyc.review_ui.selfie')}
+                                        heading={false}
                                         slots={[batch.selfie.slot]}
                                         canJudge={review.can_judge}
                                         canOpen={review.can_open_documents}
@@ -273,49 +350,12 @@ export default function BatchReview({
                                         send={send}
                                         documentUrl={documentUrl}
                                     />
-                                ) : undefined
-                            }
-                        />
-                    ))}
-
-                    {/* Only a batch with no identity group shows the selfie
-                        on its own; otherwise it is part of identity. */}
-                    {batch.selfie && selfieHome === undefined && (
-                        <SectionCard
-                            title={t('kyc.review_ui.selfie')}
-                            actions={
-                                <StatusPill
-                                    tone={
-                                        batch.selfie.required
-                                            ? 'info'
-                                            : 'neutral'
-                                    }
-                                    label={t(
-                                        batch.selfie.required
-                                            ? 'kyc.batch_form.required'
-                                            : 'kyc.batch_form.optional',
-                                    )}
-                                />
-                            }
-                            contentClassName="p-0"
-                        >
-                            <div>
-                                <DocumentReview
-                                    requirement={batch.selfie.requirement}
-                                    name={t('kyc.review_ui.selfie')}
-                                    heading={false}
-                                    slots={[batch.selfie.slot]}
-                                    canJudge={review.can_judge}
-                                    canOpen={review.can_open_documents}
-                                    busy={busy}
-                                    send={send}
-                                    documentUrl={documentUrl}
-                                />
-                            </div>
-                        </SectionCard>
-                    )}
-                </div>
-            </RevealContext.Provider>
+                                </div>
+                            </SectionCard>
+                        )}
+                    </div>
+                </RevealContext.Provider>
+            </DownloadContext.Provider>
         </DetailsContext.Provider>
     );
 }
@@ -703,16 +743,49 @@ function DocumentReview({
     );
 }
 
+/**
+ * One typed KYC value outside a review (D129): its masked preview, and for
+ * those allowed, "Show full value" through the route that records each read.
+ */
+export function RevealableValue({
+    requirement,
+    slot,
+    preview,
+    allowed,
+    url,
+}: {
+    requirement: string;
+    slot: string;
+    preview: string;
+    allowed: boolean;
+    url: (requirement: string, slot: string) => string;
+}) {
+    return (
+        <RevealContext.Provider value={{ allowed, url }}>
+            <ValueView
+                requirement={requirement}
+                slot={slot}
+                preview={preview}
+                typed
+                inline
+            />
+        </RevealContext.Provider>
+    );
+}
+
 function ValueView({
     requirement,
     slot,
     preview,
     typed,
+    inline = false,
 }: {
     requirement: string;
     slot: string;
     preview: string;
     typed: boolean;
+    /** On a details card: the reveal as a link, so the row keeps its height. */
+    inline?: boolean;
 }) {
     const { t } = useTranslation();
     const access = useContext(RevealContext);
@@ -754,8 +827,9 @@ function ValueView({
             {typed && access.allowed && (
                 <Button
                     type="button"
-                    variant="ghost"
+                    variant={inline ? 'link' : 'ghost'}
                     size="sm"
+                    className={inline ? 'h-auto p-0' : undefined}
                     disabled={busy}
                     onClick={() => (value === null ? reveal() : setValue(null))}
                 >
@@ -802,6 +876,7 @@ function SlotReview({
 }) {
     const { t } = useTranslation();
     const [viewing, setViewing] = useState(false);
+    const downloadUrl = useContext(DownloadContext);
     const current = slot.current;
     const opens = current?.kind === 'file' && canOpen && current.document;
 
@@ -897,6 +972,20 @@ function SlotReview({
                 >
                     <Eye className="size-4" aria-hidden="true" />
                     {t('kyc.detail.view')}
+                </Button>
+            )}
+
+            {opens && downloadUrl && (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    asChild
+                    data-test="kyc-review-download"
+                >
+                    <a href={downloadUrl(current.document as string)} download>
+                        <Download className="size-4" aria-hidden="true" />
+                        {t('kyc.detail.download')}
+                    </a>
                 </Button>
             )}
 
