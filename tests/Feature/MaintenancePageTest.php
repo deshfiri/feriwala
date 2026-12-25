@@ -70,3 +70,9 @@ it('is never kept by the browser, so it is gone once Banij is back (owner, 2026-
     $response->assertStatus(503);
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
+
+it('is always in Banij\'s orange, #fd6b04, whatever accent Branding holds (owner, 2026-12-26)', function () {
+    $html = view('errors.503')->render();
+
+    expect($html)->toMatch('/--brand-base:\s*#fd6b04;\s*\}\s*\.page\s*\{/');
+});
