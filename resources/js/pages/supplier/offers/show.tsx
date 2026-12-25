@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
+import { index as offersIndex } from '@/routes/supplier/offers';
 import { index as stockIndex } from '@/routes/supplier/stock';
 import type { SupplierOwnOffer } from '@/types';
 
@@ -67,7 +68,11 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                 <PageHeader
                     title={offer.product_name}
                     description={offer.reference}
-                    actions={
+                    back={{
+                        href: offersIndex(),
+                        label: t('supplier.nav.products'),
+                    }}
+                    meta={
                         <StatusPill
                             tone={
                                 offer.status === 'active' ? 'success' : 'danger'

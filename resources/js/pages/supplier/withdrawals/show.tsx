@@ -1,12 +1,9 @@
 import { Head } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
-import BackLink from '@/components/back-link';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/supplier/withdrawals';
@@ -51,22 +48,15 @@ export default function SupplierWithdrawalShow({
                 <PageHeader
                     title={withdrawal.reference}
                     description={`${withdrawal.payout_snapshot.type_label} · ${withdrawal.payout_snapshot.masked_number}`}
-                    actions={
-                        <>
-                            <StatusPill
-                                tone={withdrawal.status_tone as never}
-                                label={withdrawal.status_label}
-                            />
-                            <Button variant="outline" size="sm" asChild>
-                                <BackLink href={index()}>
-                                    <ArrowLeft
-                                        className="size-4"
-                                        aria-hidden="true"
-                                    />
-                                    {t('supplier.withdrawals.back')}
-                                </BackLink>
-                            </Button>
-                        </>
+                    back={{
+                        href: index(),
+                        label: t('supplier.nav.withdrawals'),
+                    }}
+                    meta={
+                        <StatusPill
+                            tone={withdrawal.status_tone as never}
+                            label={withdrawal.status_label}
+                        />
                     }
                 />
 
@@ -127,30 +117,33 @@ export default function SupplierWithdrawalShow({
                     )}
                 </SectionCard>
 
-                <SectionCard title={t('supplier.withdrawals.history')}>
-                    <ol className="divide-border divide-y text-sm">
-                        {withdrawal.history.map((change, position) => (
-                            <li
-                                key={position}
-                                className="py-2 first:pt-0 last:pb-0"
-                            >
-                                <div className="flex flex-wrap justify-between gap-2">
-                                    <span>{change.new_status}</span>
-                                    <span className="text-muted-foreground text-xs">
-                                        {new Date(
-                                            change.changed_at,
-                                        ).toLocaleString(locale)}
-                                    </span>
-                                </div>
-                                {change.reason && (
-                                    <p className="text-muted-foreground">
-                                        {change.reason}
-                                    </p>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
-                </SectionCard>
+                {/* Nothing has happened yet: no empty history. */}
+                {withdrawal.history.length > 0 && (
+                    <SectionCard title={t('supplier.withdrawals.history')}>
+                        <ol className="divide-border divide-y text-sm">
+                            {withdrawal.history.map((change, position) => (
+                                <li
+                                    key={position}
+                                    className="py-2 first:pt-0 last:pb-0"
+                                >
+                                    <div className="flex flex-wrap justify-between gap-2">
+                                        <span>{change.new_status}</span>
+                                        <span className="text-muted-foreground text-xs">
+                                            {new Date(
+                                                change.changed_at,
+                                            ).toLocaleString(locale)}
+                                        </span>
+                                    </div>
+                                    {change.reason && (
+                                        <p className="text-muted-foreground">
+                                            {change.reason}
+                                        </p>
+                                    )}
+                                </li>
+                            ))}
+                        </ol>
+                    </SectionCard>
+                )}
             </PageContainer>
         </>
     );

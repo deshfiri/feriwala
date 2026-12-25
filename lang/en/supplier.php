@@ -3,13 +3,6 @@
 return [
     'portal_name' => 'Vendor portal',
 
-    'nav_groups' => [
-        'overview' => 'Overview',
-        'operations' => 'Operations',
-        'finance' => 'Finance',
-        'account' => 'Account',
-    ],
-
     'nav' => [
         'dashboard' => 'Dashboard',
         'application' => 'Application & KYC',
@@ -141,10 +134,8 @@ return [
                 'earnings' => 'Earnings after COD fees',
             ],
         ],
-        'status' => 'Application status',
         'next_step' => 'What happens next',
         'open_kyc' => 'Open application',
-        'open_listings' => 'Product listings',
         'steps' => [
             'draft' => 'Finish creating your account.',
             'verification_pending' => 'Verify your email and mobile number.',
@@ -159,10 +150,10 @@ return [
         ],
         'snapshot' => [
             'active_listings' => 'Active listings',
-            'pending_listings' => ':count awaiting review',
-            'active_offers' => 'Approved offers',
+            'awaiting_review' => 'Awaiting review',
+            'active_offers' => 'My products',
             'stock_available' => 'Stock available',
-            'withdrawals_pending' => 'Withdrawals awaiting a decision',
+            'withdrawals_pending' => 'Withdrawals waiting',
             'payables' => 'Payables',
             'payables_pending' => 'Pending',
             'payables_eligible' => 'Eligible',
@@ -347,6 +338,7 @@ return [
         'pending' => 'Update pending review',
         'quantity' => 'New quantity',
         'note' => 'Note',
+        'update' => 'Update quantity',
         'submit' => 'Submit update',
         'recent' => 'Recent updates',
         'empty_title' => 'No approved offers yet',
@@ -365,7 +357,6 @@ return [
         'placed_at' => 'Placed',
         'allocated_at' => 'Allocated',
         'details' => 'Allocation details',
-        'back' => 'Back to allocations',
     ],
 
     'payables' => [
@@ -385,7 +376,6 @@ return [
         'awaiting_payment' => 'Awaiting payment settlement',
         'reversals' => 'Reversals',
         'history' => 'Status history',
-        'back' => 'Back to payables',
         'settled_at' => 'Settled',
         'settlement_reference' => 'Settlement reference',
         'wallet_reference' => 'Wallet reference',
@@ -393,7 +383,7 @@ return [
 
     'fulfilment' => [
         'title' => 'Fulfilment',
-        'description' => 'Commitments to fulfil order lines with no physical stock behind them yet -- confirm, prepare and mark ready.',
+        'description' => 'Commitments to fulfil order lines with no physical stock behind them yet. Confirm, prepare and mark them ready.',
         'empty_title' => 'No fulfilment commitments yet',
         'empty_description' => 'A commitment appears here once staff allocates an on-demand or pre-order offer of yours to an order.',
         'product' => 'Product',
@@ -410,7 +400,6 @@ return [
         'reason_description' => 'Recorded on the commitment.',
         'reason_help' => 'Required to decline an assignment.',
         'history' => 'Status history',
-        'back' => 'Back to fulfilment',
         'details' => 'Commitment details',
         'updated' => 'Fulfilment commitment updated.',
         'actions' => [
@@ -523,7 +512,6 @@ return [
         'external_reference' => 'Payment reference',
         'failure_reason' => 'Reason',
         'history' => 'Status history',
-        'back' => 'Back to withdrawals',
         'submit' => 'Submit request',
         'requested' => 'Withdrawal requested.',
         'recovery_notice' => 'Some of your balance is held against an outstanding recovery and is not available to withdraw.',

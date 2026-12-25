@@ -7,7 +7,7 @@ import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
-import { store } from '@/routes/supplier/listing-lots';
+import { index, store } from '@/routes/supplier/listing-lots';
 
 export default function SupplierListingLotCreate() {
     const { t } = useTranslation();
@@ -33,6 +33,10 @@ export default function SupplierListingLotCreate() {
                         description={t(
                             'supplier.listing_lots.create_description',
                         )}
+                        back={{
+                            href: index(),
+                            label: t('supplier.nav.listing_lots'),
+                        }}
                     />
 
                     <SectionCard title={t('supplier.listing_lots.batch_title')}>

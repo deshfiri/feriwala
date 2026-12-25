@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { store, update } from '@/routes/supplier/listings';
+import { index, store, update } from '@/routes/supplier/listings';
 
 type ItemInput = {
     /** Present for a variation already saved, so it is updated in place. */
@@ -163,6 +163,10 @@ export default function SupplierListingForm({
                                 : t('supplier.listings.new')
                         }
                         description={t('supplier.listings.proposal_notice')}
+                        back={{
+                            href: index(),
+                            label: t('supplier.nav.listings'),
+                        }}
                     />
 
                     <SectionCard title={t('supplier.listings.product_name')}>

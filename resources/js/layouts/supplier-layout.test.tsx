@@ -17,24 +17,31 @@ window.matchMedia = vi.fn().mockReturnValue({
 
 const english = {
     common: { nav: { skip: 'Skip to content' } },
-    nav: { notifications: { unread: ':count unread' } },
+    nav: {
+        notifications: { unread: ':count unread' },
+        groups: {
+            overview: 'Overview',
+            workspace: 'Workspace',
+            products: 'Products',
+            orders: 'Orders',
+            finance: 'Finance',
+            business: 'Business',
+            settings: 'Settings',
+        },
+    },
     supplier: {
         portal_name: 'Supplier portal',
-        nav_groups: {
-            overview: 'Overview',
-            operations: 'Operations',
-            finance: 'Finance',
-            account: 'Account',
-        },
         nav: {
             dashboard: 'Dashboard',
             application: 'Application & KYC',
             learning: 'Learning Center',
             listings: 'Product listings',
-            products: 'Approved products',
-            rates: 'Rates',
+            listing_lots: 'Listing batches',
+            products: 'My Products',
             stock: 'Stock & availability',
             allocations: 'Allocated orders',
+            fulfilment: 'Fulfilment',
+            addresses: 'Addresses',
             payables: 'Payables',
             wallet: 'Wallet',
             payout_methods: 'Payout methods',
@@ -50,23 +57,30 @@ const english = {
 
 const bangla = {
     common: { nav: { skip: 'মূল অংশে যান' } },
+    nav: {
+        groups: {
+            overview: 'সংক্ষিপ্ত চিত্র',
+            workspace: 'কাজের জায়গা',
+            products: 'পণ্য',
+            orders: 'অর্ডার',
+            finance: 'অর্থ',
+            business: 'ব্যবসা',
+            settings: 'সেটিংস',
+        },
+    },
     supplier: {
         portal_name: 'ভেন্ডর পোর্টাল',
-        nav_groups: {
-            overview: 'সারসংক্ষেপ',
-            operations: 'কার্যক্রম',
-            finance: 'আর্থিক',
-            account: 'অ্যাকাউন্ট',
-        },
         nav: {
             dashboard: 'ড্যাশবোর্ড',
             application: 'আবেদন ও কেওয়াইসি',
             learning: 'লার্নিং সেন্টার',
             listings: 'পণ্য তালিকাভুক্তি',
-            products: 'অনুমোদিত পণ্য',
-            rates: 'রেট',
+            listing_lots: 'তালিকাভুক্তির ব্যাচ',
+            products: 'আমার পণ্য',
             stock: 'মজুত ও প্রাপ্যতা',
             allocations: 'বরাদ্দকৃত অর্ডার',
+            fulfilment: 'সরবরাহ',
+            addresses: 'ঠিকানা',
             payables: 'পাওনা',
             wallet: 'ওয়ালেট',
             payout_methods: 'পরিশোধ পদ্ধতি',
@@ -142,19 +156,35 @@ function renderLayout(children: ReactNode = 'content') {
     );
 }
 
+// What only an approved vendor is offered: the work's menus, and the Learning Center.
+const OPERATIONAL_MENUS = ['Products', 'Orders', 'Finance'];
+
 // As the sidebar writes them: each word capitalised, joining words not.
-const OPERATIONAL_ONLY = [
-    // Videos from Banij for vendors, once approved (D112).
-    'Learning Center',
-    'Product Listings',
-    'Approved Products',
-    'Stock & Availability',
-    'Allocated Orders',
-    'Payables',
-    'Wallet',
-    'Payout Methods',
-    'Withdrawals',
-];
+const MENU_PAGES: Record<string, string[]> = {
+    Products: [
+        'My Products',
+        'Product Listings',
+        'Listing Batches',
+        'Stock & Availability',
+    ],
+    Orders: ['Allocated Orders', 'Fulfilment'],
+    Finance: ['Wallet', 'Payables', 'Withdrawals', 'Payout Methods'],
+    Business: ['Application & KYC', 'Addresses'],
+    Settings: ['Profile', 'Security'],
+};
+
+const approved = () =>
+    account({
+        status: 'approved',
+        status_label: 'Approved',
+        operational: true,
+    });
+
+/** A menu of the rail, found by its name. */
+const menu = (name: string) =>
+    within(
+        document.querySelector('[data-slot="sidebar"]') as HTMLElement,
+    ).getByRole('button', { name });
 
 afterEach(() => {
     page.url = '/vendor/dashboard';
@@ -171,7 +201,7 @@ afterEach(() => {
  * that open onto a refusal.
  */
 describe('the supplier portal navigation', () => {
-    it('gives an applicant the application and account pages and no operational door', () => {
+    it('gives an applicant the application, the notifications and Settings, and no door to the work', () => {
         page.props.supplierAccount = account();
 
         renderLayout();
@@ -180,45 +210,56 @@ describe('the supplier portal navigation', () => {
             'Dashboard',
             'Application & KYC',
             'Notifications',
-            'Profile',
-            'Security',
         ]) {
             expect(screen.getByRole('link', { name })).toBeInTheDocument();
         }
+        expect(menu('Settings')).toBeInTheDocument();
 
-        for (const name of OPERATIONAL_ONLY) {
+        for (const name of [...OPERATIONAL_MENUS, 'Business']) {
             expect(
-                screen.queryByRole('link', { name }),
+                screen.queryByRole('button', { name }),
             ).not.toBeInTheDocument();
         }
+        expect(
+            screen.queryByRole('link', { name: 'Learning Center' }),
+        ).not.toBeInTheDocument();
     });
 
-    it('opens listings, products and stock once the supplier is approved', () => {
-        page.props.supplierAccount = account({
-            status: 'approved',
-            status_label: 'Approved',
-            operational: true,
-        });
+    it("orders an approved vendor's pages into menus, as the Partner panel does", () => {
+        page.props.supplierAccount = approved();
 
         renderLayout();
 
-        for (const name of OPERATIONAL_ONLY) {
-            expect(screen.getByRole('link', { name })).toBeInTheDocument();
-        }
-    });
-
-    it('groups navigation into Overview, Operations, Finance and Account', () => {
-        page.props.supplierAccount = account({
-            status: 'approved',
-            status_label: 'Approved',
-            operational: true,
-        });
-
-        renderLayout();
-
-        for (const label of ['Overview', 'Operations', 'Finance', 'Account']) {
+        for (const label of ['Overview', 'Workspace']) {
             expect(screen.getByText(label)).toBeInTheDocument();
         }
+        expect(
+            screen.getByRole('link', { name: 'Learning Center' }),
+        ).toBeInTheDocument();
+
+        for (const [name, pages] of Object.entries(MENU_PAGES)) {
+            fireEvent.click(menu(name));
+
+            for (const page of pages) {
+                expect(
+                    screen.getByRole('link', { name: page }),
+                ).toBeInTheDocument();
+            }
+        }
+    });
+
+    it("keeps a list's menu open and its entry lit on the list's own pages", () => {
+        page.props.supplierAccount = approved();
+        page.url = '/vendor/listings/01JLISTING';
+
+        renderLayout();
+
+        expect(
+            screen.getByRole('link', { name: 'Product Listings' }),
+        ).toHaveAttribute('aria-current', 'page');
+        expect(
+            screen.getByRole('link', { name: 'My Products' }),
+        ).not.toHaveAttribute('aria-current');
     });
 
     it('shows whose portal this is, and how many notifications are unread', () => {
@@ -246,30 +287,29 @@ describe('the supplier portal navigation', () => {
     it('renders every label in Bangla and none in English', () => {
         page.props.translations = bangla;
         page.props.supplierAccount = account({ operational: true });
+        page.url = '/vendor/wallet';
 
         renderLayout();
 
         for (const name of [
             'ড্যাশবোর্ড',
-            'আবেদন ও কেওয়াইসি',
             'লার্নিং সেন্টার',
-            'পণ্য তালিকাভুক্তি',
-            'অনুমোদিত পণ্য',
-            'মজুত ও প্রাপ্যতা',
-            'বরাদ্দকৃত অর্ডার',
-            'পাওনা',
             'ওয়ালেট',
-            'পরিশোধ পদ্ধতি',
+            'পাওনা',
             'উত্তোলন',
+            'পরিশোধ পদ্ধতি',
             'বিজ্ঞপ্তি',
         ]) {
             expect(screen.getByRole('link', { name })).toBeInTheDocument();
+        }
+        for (const name of ['পণ্য', 'অর্ডার', 'অর্থ', 'ব্যবসা', 'সেটিংস']) {
+            expect(menu(name)).toBeInTheDocument();
         }
 
         expect(
             screen.queryByRole('link', { name: 'Dashboard' }),
         ).not.toBeInTheDocument();
-        expect(screen.getByText('সারসংক্ষেপ')).toBeInTheDocument();
+        expect(screen.getByText('সংক্ষিপ্ত চিত্র')).toBeInTheDocument();
     });
 
     it('offers a skip link to the main content', () => {
@@ -338,12 +378,12 @@ describe('the supplier portal navigation', () => {
                             option.querySelector('[data-menu]')?.textContent,
                     ),
             ),
-        ).toEqual(new Set(['Overview', 'Account']));
+        ).toEqual(new Set(['Workspace', 'Settings']));
         expect(
             within(results).getByRole('option', { name: 'Application & KYC' }),
         ).toBeInTheDocument();
 
-        for (const name of OPERATIONAL_ONLY) {
+        for (const name of ['My Products', 'Wallet', 'Learning Center']) {
             expect(
                 within(results).queryByRole('option', { name }),
             ).not.toBeInTheDocument();
@@ -368,7 +408,7 @@ describe('the supplier portal navigation', () => {
         renderLayout();
 
         const active = screen.getByRole('link', { name: 'Dashboard' });
-        const inactive = screen.getByRole('link', { name: 'Profile' });
+        const inactive = screen.getByRole('link', { name: 'Notifications' });
 
         expect(active).toHaveAttribute('data-active', 'true');
         expect(active).toHaveAttribute('aria-current', 'page');
