@@ -39,6 +39,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use Illuminate\Mail\MailManager;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\Events\Looping;
@@ -93,6 +94,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // What a visitor typed into a contact form, or a shop sent, is shown in
+        // an email as typed: never read as a link or a picture to fetch.
+        Markdown::withSecuredEncoding();
 
         // Registered explicitly rather than left to discovery: an audit entry
         // that stops being written because a convention changed is one nobody

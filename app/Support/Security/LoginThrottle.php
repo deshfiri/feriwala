@@ -2,6 +2,7 @@
 
 namespace App\Support\Security;
 
+use App\Support\Localization\InternationalMobile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Fortify;
@@ -154,8 +155,24 @@ class LoginThrottle extends LoginRateLimiter
     {
         return 'login:identity:'.hash(
             'sha256',
-            self::normalize($request->input(Fortify::username())),
+            self::identity($request->input(Fortify::username())),
         );
+    }
+
+    /**
+     * The one person a sign-in names. A Vendor may sign in with a mobile
+     * number, which can be written many ways (+880, 880 or 0 first, spaces,
+     * dashes, Bangla digits); every way is the same person and the same tries.
+     */
+    public static function identity(mixed $username): string
+    {
+        $login = self::normalize($username);
+
+        if ($login === '' || str_contains($login, '@')) {
+            return $login;
+        }
+
+        return app(InternationalMobile::class)->read($login, null, 'BD') ?? $login;
     }
 
     /**

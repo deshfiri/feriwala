@@ -119,6 +119,6 @@ class CategorySeeder extends Seeder
             }
         }
 
-        $this->command->info('Categories: '.Category::query()->count().' total.');
+        $this->command?->info('Categories: '.Category::query()->count().' total.');
     }
 }

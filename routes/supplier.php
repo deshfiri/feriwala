@@ -76,6 +76,7 @@ Route::prefix('vendor')
             Route::get('forgot-password', [SupplierPasswordResetLinkController::class, 'create'])
                 ->name('password.request');
             Route::post('forgot-password', [SupplierPasswordResetLinkController::class, 'store'])
+                ->middleware('throttle:10,1,supplier-reset-link')
                 ->name('password.email');
 
             Route::get('reset-password/{token}', [NewSupplierPasswordController::class, 'create'])
@@ -102,8 +103,10 @@ Route::prefix('vendor')
             Route::get('verification/mobile', [SupplierMobileVerificationController::class, 'show'])
                 ->name('verification.mobile');
             Route::post('verification/mobile/code', [SupplierMobileVerificationController::class, 'send'])
+                ->middleware('throttle:3,1,supplier-sms-code')
                 ->name('verification.mobile.send');
             Route::post('verification/mobile', [SupplierMobileVerificationController::class, 'verify'])
+                ->middleware('throttle:10,1,supplier-sms-verify')
                 ->name('verification.mobile.verify');
 
             // The address people type; a guest signs in first.

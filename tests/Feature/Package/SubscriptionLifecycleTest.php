@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Account\Enums\AccountRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
@@ -12,6 +13,7 @@ use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Models\User;
 use App\Notifications\Package\SubscriptionCancelled;
 use App\Notifications\Package\SubscriptionExpired;
 use App\Notifications\Package\SubscriptionExpiring;
@@ -300,6 +302,24 @@ describe('cancelling a term', function () {
             // so there is no identifier to substitute (§31.3).
             ->and($stranger->refresh()->currentPackage()->first()?->status)
             ->toBe(UserPackageStatus::Active);
+    });
+
+    it('is the owner\'s to cancel, not any member\'s', function () {
+        $package = lifecyclePackage();
+        [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
+        $member = User::factory()->staffOf($account, AccountRole::Manager)->create();
+
+        $this->actingAs($member)->get(route('subscription.show'))
+            ->assertInertia(fn ($page) => $page->where('can.cancel', false));
+
+        $this->actingAs($member)
+            ->post(route('subscription.cancel'), ['reason' => 'Closing the shop for the season.'])
+            ->assertForbidden();
+
+        expect($term->refresh()->status)->toBe(UserPackageStatus::Active);
+
+        $this->actingAs($account->owner)->get(route('subscription.show'))
+            ->assertInertia(fn ($page) => $page->where('can.cancel', true));
     });
 
     it('lets a blank reason through at the route: it is optional', function () {

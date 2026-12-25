@@ -185,7 +185,7 @@ class DemoOrdersSeeder extends Seeder
             $added++;
         }
 
-        $this->command->info(sprintf('%d demo orders added for %s.', $added, $account->name));
+        $this->command?->info(sprintf('%d demo orders added for %s.', $added, $account->name));
     }
 
     /** What a shop sells it for; the wholesale price where no retail price was suggested. */

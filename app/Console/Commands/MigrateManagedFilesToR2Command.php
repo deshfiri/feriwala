@@ -23,7 +23,8 @@ class MigrateManagedFilesToR2Command extends Command
 
     public function handle(RunStorageMigration $migration, ClearServerCopies $clear): int
     {
-        $mode = (string) $this->option('mode');
+        $mode = $this->option('mode');
+        $mode = is_string($mode) ? $mode : '';
 
         if ($mode === 'clear') {
             $this->line((string) json_encode(['mode' => 'clear', 'applies' => $clear->applies(), 'files_on_this_server' => $clear->handle()], JSON_PRETTY_PRINT));

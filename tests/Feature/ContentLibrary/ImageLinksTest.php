@@ -10,6 +10,7 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Storage\Models\StoredFile;
 use App\Integrations\Store\Contracts\HostResolver;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,9 @@ describe('releasing a picture by its link', function () {
         'nothing there' => [fn () => Http::response('Not found', 404), 'unreachable'],
         'too large' => [fn () => Http::response(imageLinkPicture(), 200, ['Content-Length' => (string) (ExternalImage::MOST_BYTES + 1)]), 'too_large'],
         'a website that is down' => [fn () => throw new ConnectionException('timed out'), 'unreachable'],
+        // cURL itself stops a picture that runs past the limit without saying its size first.
+        'too large, found while reading' => [fn (Request $request) => throw new ConnectException('Maximum file size exceeded', $request->toPsrRequest(), null, ['errno' => 63]), 'too_large'],
+        'too large, stopped by the cap' => [fn (Request $request) => throw new ConnectException('Callback aborted', $request->toPsrRequest(), null, ['errno' => 42]), 'too_large'],
     ]);
 
     it('never calls Banij\'s own network, whatever the address or its redirects say', function () {

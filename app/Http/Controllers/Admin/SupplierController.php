@@ -393,6 +393,8 @@ class SupplierController extends Controller
         SupplierKycDocumentStore $store,
     ): Response {
         Gate::authorize('view', $supplier);
+        // The vendor's identity documents, as a partner's: KYC staff only.
+        Gate::authorize('viewAny', SupplierKycSubmission::class);
 
         /** @var User $reviewer */
         $reviewer = $request->user();
@@ -485,6 +487,10 @@ class SupplierController extends Controller
 
         abort_unless($document->submission()->where('supplier_id', $supplier->id)->exists(), 404);
 
+        // An identity document, as a partner's is: KYC staff only, not anyone
+        // who may open the vendor.
+        Gate::authorize('view', $document->submission);
+
         /** @var User $reviewer */
         $reviewer = $request->user();
 
@@ -503,6 +509,10 @@ class SupplierController extends Controller
 
         return response($contents, 200, [
             'Content-Type' => $document->mime_type,
+            'Cache-Control' => 'no-store, no-cache, must-revalidate, private',
+            'Pragma' => 'no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex, nofollow, noarchive, nosnippet',
             ...($download ? ['Content-Disposition' => sprintf(
                 'attachment; filename="%s"',
                 addslashes(basename($document->original_name)),

@@ -67,6 +67,15 @@ class AcceptStaffInvitation
                 );
             }
 
+            // Banij staff never belong to a business: their platform permissions
+            // would then reach the very business they work in (AssignPlatformRole
+            // refuses the other way round).
+            if ($user->roles()->exists() || $user->permissions()->exists()) {
+                throw new InvalidArgumentException(
+                    'A Banij staff account cannot join a business.'
+                );
+            }
+
             /** @var BusinessAccount $account */
             $account = BusinessAccount::query()->lockForUpdate()->findOrFail($locked->business_account_id);
 

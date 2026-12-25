@@ -3,6 +3,7 @@
 use App\Domain\Catalog\Policies\CatalogPolicy;
 use App\Domain\Inventory\Policies\InventoryPolicy;
 use App\Domain\Storage\Exceptions\FileStorageNotReady;
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\ApplyConfiguredSessionLifetime;
 use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\DefaultReasonUnlessSecurity;
@@ -15,10 +16,12 @@ use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Http\Middleware\EnsureSupplierPasswordIsFresh;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LimitSignUps;
 use App\Http\Middleware\Mobile\DefaultMobileReasonUnlessSecurity;
 use App\Http\Middleware\Mobile\EnsureMobileBusinessActivated;
 use App\Http\Middleware\Mobile\EnsureMobileIdentityHasAccess;
 use App\Http\Middleware\Mobile\EnsureMobileSupplierIsOperational;
+use App\Http\Middleware\Mobile\EnsureMobileSupplierPasswordIsFresh;
 use App\Http\Middleware\Mobile\RequireMobilePassword;
 use App\Http\Middleware\Mobile\RequireMobileTwoFactor;
 use App\Http\Middleware\Mobile\SetMobileLocale;
@@ -41,6 +44,7 @@ use App\Support\Errors\RecordErrorReport;
 use App\Support\Errors\RenderFriendlyError;
 use App\Support\Errors\RestrictedAccess;
 use App\Support\Localization\LinesOutsidePage;
+use App\Support\Security\CloudflareProxies;
 use App\Support\Security\SignInPortal;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -71,6 +75,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // Global, for web, storefront and mobile alike: every uploaded photo
         // is under 2 MB before any rule or store sees it (D66).
         $middleware->append(CompressUploadedImages::class);
+
+        // Global too: every answer carries the browser's safety headers (§36).
+        $middleware->append(AddSecurityHeaders::class);
+
+        // Reached through Cloudflare: only Cloudflare says who the visitor is,
+        // and only the address and scheme, never a host or a path.
+        $middleware->trustProxies(
+            at: CloudflareProxies::RANGES,
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
 
         /*
          * Prepended, not appended: `StartSession` reads `session.lifetime` when
@@ -109,6 +123,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $middleware->web(append: [
+            LimitSignUps::class,
             HandleAppearance::class,
             // A reason is only demanded where it is a security matter.
             DefaultReasonUnlessSecurity::class,
@@ -202,6 +217,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'mobile.activated' => EnsureMobileBusinessActivated::class,
             'mobile.locale' => SetMobileLocale::class,
             'mobile.operational' => EnsureMobileSupplierIsOperational::class,
+            'mobile.supplier-password' => EnsureMobileSupplierPasswordIsFresh::class,
             // Administration (§36): a second factor, a password on the
             // sensitive actions, and the default reason on staff screens.
             'mobile.two-factor' => RequireMobileTwoFactor::class,

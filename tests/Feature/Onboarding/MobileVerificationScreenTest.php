@@ -89,6 +89,23 @@ it('asks for a wait rather than sending again straight away', function () {
         ]);
 });
 
+it('stops a script asking for code after code, or guessing on and on', function () {
+    $user = mobileScreenOwner();
+
+    foreach (range(1, 3) as $ask) {
+        $this->actingAs($user)->post(route('verification.mobile.send'))->assertRedirect();
+    }
+
+    $this->actingAs($user)->post(route('verification.mobile.send'))->assertTooManyRequests();
+
+    // Guessing has a limit of its own, so asking for codes never spends it.
+    foreach (range(1, 10) as $guess) {
+        $this->actingAs($user)->post(route('verification.mobile.verify'), ['code' => '000000'])->assertRedirect();
+    }
+
+    $this->actingAs($user)->post(route('verification.mobile.verify'), ['code' => '000000'])->assertTooManyRequests();
+});
+
 it('confirms the number and moves the account on', function () {
     $user = mobileScreenOwner();
     $code = app(VerificationCodes::class)->issue(SendMobileVerificationCode::PURPOSE, $user->mobile);
