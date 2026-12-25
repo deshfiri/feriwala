@@ -1,4 +1,4 @@
-{{-- Laravel's notification email, but signed "Best regards, Banij" (the trading name from Company details) unless a notification signs itself. --}}
+{{-- Laravel's notification email, but signed "Best regards, Banij" (the trading name from Company details) unless a notification signs itself, and with the line under the button in the email's language. --}}
 <x-mail::message>
 {{-- Greeting --}}
 @if (! empty($greeting))
@@ -47,13 +47,7 @@
 {{-- Subcopy --}}
 @isset($actionText)
 <x-slot:subcopy>
-@lang(
-    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\n".
-    'into your web browser:',
-    [
-        'actionText' => $actionText,
-    ]
-) <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
+{{ __('announcements.mail.button_trouble', ['actionText' => $actionText]) }} <span class="break-all">[{{ $displayableActionUrl }}]({{ $actionUrl }})</span>
 </x-slot:subcopy>
 @endisset
 </x-mail::message>

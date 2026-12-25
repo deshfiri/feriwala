@@ -1,11 +1,10 @@
-/* Banij's email theme: Laravel's default, restyled to match Banij (rounded card, warm grey canvas, accent buttons). The accent colour itself is set inline from Admin → Branding. */
+{{-- Banij's email theme: Laravel's default, restyled to match Banij (rounded card, warm grey canvas, accent buttons). The accent colour itself is set inline from Admin → Branding. A Blade view, not a .css file, so the font list follows the email's language: Bangla emails in Li Ador Noirrit, the app's Bangla face (App\Domain\Notification\MailFonts). --}}
 /* Base */
 
 body,
 body *:not(html):not(style):not(br):not(tr):not(code) {
     box-sizing: border-box;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
-        'Noto Sans Bengali', sans-serif;
+    font-family: {!! \App\Domain\Notification\MailFonts::stack() !!};
     position: relative;
 }
 

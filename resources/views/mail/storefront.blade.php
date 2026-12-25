@@ -27,7 +27,8 @@
     ];
     [$badgeText, $badgeBg] = $tones[$badge['tone'] ?? 'info'] ?? $tones['info'];
     $t = fn (string $key, array $replace = []) => __('messaging.storefront_mail.'.$key, $replace, $lang ?? null);
-    $font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', sans-serif";
+    // Li Ador Noirrit for a Bangla email, as in the Banij software (MailFonts).
+    $font = \App\Domain\Notification\MailFonts::stack($lang ?? null);
     $muted = '#71717a';
     $line = '#ececef';
     $initial = fn (string $name) => mb_strtoupper(mb_substr(trim($name), 0, 1)) ?: '·';
@@ -39,6 +40,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
 <title>{{ $brand['name'] }}</title>
+{!! \App\Domain\Notification\MailFonts::head($lang ?? null) !!}
 </head>
 <body style="margin:0; padding:0; background:#f4f4f5; font-family:{{ $font }}; color:#18181b; -webkit-text-size-adjust:100%;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5; padding:16px 8px;">
