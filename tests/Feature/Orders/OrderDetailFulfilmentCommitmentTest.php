@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Order\Actions\AllocateOrderLineSource;
 use App\Domain\Order\Enums\AllocationSourceType;
+use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
@@ -157,12 +158,14 @@ test('failing through the route with a reason records it and shows it on the nex
     expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Failed)
         ->and($this->commitment->failed_reason)->toBe('Supplier can no longer source this item.');
 
+    // The vendor will not supply it, so the line is given back whole (D131):
+    // no active allocation is left, and staff choose another source.
+    expect($this->commitment->allocation->refresh()->status)->toBe(AllocationStatus::Released)
+        ->and($this->commitment->allocation->release_reason)->toBe('Supplier can no longer source this item.');
+
     $this->actingAs($this->staff)
         ->get(route('admin.orders.show', $this->order->public_id))
-        ->assertInertia(fn ($page) => $page
-            ->where('order.lines.0.allocations.0.fulfilment_commitment.status', 'failed')
-            ->where('order.lines.0.allocations.0.fulfilment_commitment.failed_reason', 'Supplier can no longer source this item.')
-            ->where('order.lines.0.allocations.0.fulfilment_commitment.available_actions', []));
+        ->assertInertia(fn ($page) => $page->where('order.lines.0.allocations', []));
 });
 
 test('the status history timeline accumulates across transitions', function () {

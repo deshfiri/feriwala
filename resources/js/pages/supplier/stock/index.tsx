@@ -27,6 +27,9 @@ type Offer = {
     id: string;
     product_name: string;
     available_quantity: number;
+    /** Held for Banij's orders: reserved, and committed to an order. */
+    reserved_quantity: number;
+    is_available: boolean;
     pending_update: boolean;
     recent_updates: {
         id: string;
@@ -79,20 +82,28 @@ export default function SupplierStock({
                         actionsInline
                         actions={<UpdateQuantity offer={offer} />}
                     >
-                        <p className="text-sm">
-                            {t('supplier.stock.current')}:{' '}
-                            <strong>
-                                {offer.available_quantity.toLocaleString(
-                                    locale,
-                                )}
-                            </strong>
-                            {offer.pending_update && (
-                                <span className="text-muted-foreground">
-                                    {' '}
-                                    · {t('supplier.stock.pending')}
-                                </span>
-                            )}
-                        </p>
+                        <dl className="grid grid-cols-3 gap-4 text-sm">
+                            {(
+                                [
+                                    [
+                                        'physical',
+                                        offer.available_quantity +
+                                            offer.reserved_quantity,
+                                    ],
+                                    ['held', offer.reserved_quantity],
+                                    ['available', offer.available_quantity],
+                                ] as const
+                            ).map(([key, figure]) => (
+                                <div key={key}>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t(`supplier.stock.figures.${key}`)}
+                                    </dt>
+                                    <dd className="text-base font-semibold tabular-nums">
+                                        {figure.toLocaleString(locale)}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
 
                         {offer.recent_updates.length > 0 && (
                             <div className="mt-4">
@@ -162,6 +173,15 @@ function UpdateQuantity({ offer }: { offer: Offer }) {
                             <>
                                 <FormField
                                     label={t('supplier.stock.quantity')}
+                                    description={
+                                        offer.reserved_quantity > 0
+                                            ? t('supplier.stock.held_help', {
+                                                  count: String(
+                                                      offer.reserved_quantity,
+                                                  ),
+                                              })
+                                            : undefined
+                                    }
                                     error={errors.quantity}
                                     required
                                 >
@@ -169,10 +189,11 @@ function UpdateQuantity({ offer }: { offer: Offer }) {
                                         <Input
                                             {...field}
                                             type="number"
-                                            min={0}
+                                            min={offer.reserved_quantity}
                                             name="quantity"
                                             defaultValue={
-                                                offer.available_quantity
+                                                offer.available_quantity +
+                                                offer.reserved_quantity
                                             }
                                             required
                                         />

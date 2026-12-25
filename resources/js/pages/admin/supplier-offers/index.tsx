@@ -21,6 +21,8 @@ type Row = {
     variant_sku: string | null;
     status: string;
     is_preferred: boolean;
+    /** The vendor marked it unavailable for supply (D131). */
+    is_available: boolean;
     supplier_rate: Money;
     platform_rate: Money;
     platform_margin: Money;
@@ -91,6 +93,12 @@ export default function AdminSupplierOffersIndex({
                         <StatusPill
                             tone="info"
                             label={t('supplier.admin.offers.preferred')}
+                        />
+                    )}
+                    {!row.is_available && (
+                        <StatusPill
+                            tone="warning"
+                            label={t('supplier.offers.unavailable')}
                         />
                     )}
                 </div>

@@ -62,6 +62,7 @@ return [
      * as one message in English can quietly cost three in Bangla.
      */
     'templates' => [
+        'supplier_order_allocated' => 'Banij: new order :reference for you to supply, :quantity unit(s). Open your vendor panel to see it.',
         'mobile_verification' => 'Your Banij verification code is :code. It expires in 5 minutes. Do not share it with anyone.',
         'cod_confirmation' => 'Your code to confirm order :reference is :code. It expires in 5 minutes. Do not share it with anyone.',
         'storefront_password_reset' => ':shop: reset your password here: :url (valid :minutes minutes). Ignore this if you did not ask.',
@@ -77,6 +78,10 @@ return [
      * whole and index it (`SmsEvent::describe()`), never path into it.
      */
     'events' => [
+        'supplier_order_allocated' => [
+            'title' => 'New order for a vendor',
+            'description' => 'Tells a vendor that Banij gave it an order line to supply, with the order number.',
+        ],
         'account.activated' => [
             'title' => 'Account activated',
             'description' => 'Sent when a business account is approved and can start trading.',

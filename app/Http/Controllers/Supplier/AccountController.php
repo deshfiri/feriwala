@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Notification\Actions\MarkNotificationsRead;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\SupplierNotificationLink;
 use App\Domain\Supplier\SupplierPlaces;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\RequireSupplierPassword;
@@ -44,15 +45,8 @@ class AccountController extends Controller
                     ? ' '.__('notification.reference', ['reference' => $notification->data['reference']])
                     : '')
             ),
-            // Where this Supplier acts on it: their own stock screen for an
-            // availability decision, the video for a new one (D112), nowhere for the rest.
-            'href' => match (true) {
-                str_starts_with((string) ($notification->data['event'] ?? ''), 'decision.stock_update.') => route('supplier.stock.index'),
-                ($notification->data['event'] ?? null) === 'learning.video_published' => is_string($notification->data['video'] ?? null)
-                    ? route('supplier.learning.show', $notification->data['video'])
-                    : route('supplier.learning.index'),
-                default => null,
-            },
+            // Where this Supplier acts on it: the page it is about (D131).
+            'href' => SupplierNotificationLink::for((array) $notification->data),
             'note' => $notification->data['note'] ?? null,
             'read' => $notification->read_at !== null,
             'created_at' => $notification->created_at?->toIso8601String(),

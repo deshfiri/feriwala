@@ -22,23 +22,20 @@ beforeEach(function () {
     $this->manager = testPlatformStaff(PlatformRole::SupplierManager);
 });
 
-test('a supplier submits an availability update and nothing moves until staff approves it', function () {
+test('a supplier\'s own count takes effect at once, with no staff approval (D131)', function () {
     supplierTestSignIn($this->supplier);
 
     $this->post(route('supplier.stock.updates.store', $this->offer), ['quantity' => 75, 'note' => 'New batch'])
         ->assertSessionHasNoErrors();
 
-    $update = SupplierStockUpdate::query()->firstOrFail();
-
-    expect($update->status)->toBe(StockUpdateStatus::Pending)
-        ->and($update->requested_quantity)->toBe(75)
-        ->and($this->offer->stock->refresh()->quantity)->toBe(10)
-        ->and(SupplierStockMovement::query()->count())->toBe(0);
+    expect(SupplierStockUpdate::query()->count())->toBe(0)
+        ->and($this->offer->stock->refresh()->quantity)->toBe(75)
+        ->and(SupplierStockMovement::query()->sole()->source)->toBe('supplier_update');
 
     $this->get(route('supplier.stock.index'))->assertInertia(fn (Assert $page) => $page
         ->component('supplier/stock/index')
-        ->where('offers.data.0.available_quantity', 10)
-        ->where('offers.data.0.pending_update', true));
+        ->where('offers.data.0.available_quantity', 75)
+        ->where('offers.data.0.pending_update', false));
 });
 
 test('a negative or missing quantity is rejected', function (array $payload) {

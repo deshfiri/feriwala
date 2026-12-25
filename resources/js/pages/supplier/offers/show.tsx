@@ -1,27 +1,49 @@
-import { Head, Link } from '@inertiajs/react';
-import { ImageOff } from 'lucide-react';
+import { Form, Head, Link } from '@inertiajs/react';
+import { ImageOff, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import ConfirmButton from '@/components/confirm/confirm-button';
+import FormField from '@/components/forms/form-field';
+import MoneyInput from '@/components/money-input';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Spinner } from '@/components/ui/spinner';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
-import { index as offersIndex } from '@/routes/supplier/offers';
+import {
+    availability,
+    index as offersIndex,
+    rate as rateRoute,
+} from '@/routes/supplier/offers';
 import { index as stockIndex } from '@/routes/supplier/stock';
 import type { SupplierOwnOffer } from '@/types';
 
 type Offer = SupplierOwnOffer & {
-    rate_history: { supplier_rate: Money; effective_from: string }[];
+    rate_history: {
+        supplier_rate: Money;
+        effective_from: string;
+        by_vendor: boolean;
+    }[];
 };
 
 /**
- * One of the Supplier's own products. The Supplier Base Price and its history
- * are the Supplier's to see; the platform's prices are not, and cannot be
- * changed from here. Stock changes keep going through the existing stock
- * update workflow.
+ * One of the Supplier's own products. The vendor sets its own supply price
+ * here, in force at once, and marks the product available or unavailable for
+ * supply (D131); the platform's prices are never shown and never change from
+ * here. An order already allocated keeps the price it was allocated at.
  */
 export default function SupplierOfferShow({ offer }: { offer: Offer }) {
     const { t, locale } = useTranslation();
@@ -73,20 +95,35 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                         label: t('supplier.nav.products'),
                     }}
                     meta={
-                        <StatusPill
-                            tone={
-                                offer.status === 'active' ? 'success' : 'danger'
-                            }
-                            label={
-                                offer.status === 'active'
-                                    ? t('supplier.offers.state_active')
-                                    : t('supplier.offers.state_suspended')
-                            }
-                        />
+                        <>
+                            <StatusPill
+                                tone={
+                                    offer.status === 'active'
+                                        ? 'success'
+                                        : 'danger'
+                                }
+                                label={
+                                    offer.status === 'active'
+                                        ? t('supplier.offers.state_active')
+                                        : t('supplier.offers.state_suspended')
+                                }
+                            />
+                            {!offer.is_available && (
+                                <StatusPill
+                                    tone="warning"
+                                    label={t('supplier.offers.unavailable')}
+                                />
+                            )}
+                        </>
                     }
+                    actions={<AvailabilitySwitch offer={offer} />}
                 />
 
-                <SectionCard title={t('supplier.offers.rate')}>
+                <SectionCard
+                    title={t('supplier.offers.rate')}
+                    actionsInline
+                    actions={<ChangePrice offer={offer} />}
+                >
                     <div className="flex flex-wrap items-start gap-4">
                         <div className="bg-muted flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-md border">
                             {offer.image ? (
@@ -153,9 +190,20 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                                         key={position}
                                         className="flex flex-wrap justify-between gap-2 py-2"
                                     >
-                                        <MoneyAmount
-                                            amount={change.supplier_rate}
-                                        />
+                                        <span className="flex items-baseline gap-2">
+                                            <MoneyAmount
+                                                amount={change.supplier_rate}
+                                            />
+                                            <span className="text-muted-foreground text-xs">
+                                                {change.by_vendor
+                                                    ? t(
+                                                          'supplier.offers.by_you',
+                                                      )
+                                                    : t(
+                                                          'supplier.offers.by_banij',
+                                                      )}
+                                            </span>
+                                        </span>
                                         <span className="text-muted-foreground">
                                             {t(
                                                 'supplier.offers.effective_from',
@@ -172,5 +220,113 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                 </SectionCard>
             </PageContainer>
         </>
+    );
+}
+
+/** The vendor's own supply price, asked for in a pop-up and in force at once. */
+function ChangePrice({ offer }: { offer: Offer }) {
+    const { t } = useTranslation();
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+                <Pencil aria-hidden="true" />
+                {t('supplier.offers.change_price')}
+            </Button>
+
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {t('supplier.offers.change_price')}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {t('supplier.offers.change_price_help')}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <Form
+                        {...rateRoute.form(offer.id)}
+                        options={{ preserveScroll: true }}
+                        onSuccess={() => setOpen(false)}
+                        className="grid gap-4"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <MoneyInput
+                                    id="vendor-new-price"
+                                    name="rate"
+                                    label={t('supplier.offers.new_price')}
+                                    defaultValue={offer.supplier_rate.amount}
+                                    error={errors.rate}
+                                    required
+                                />
+                                <FormField
+                                    label={t('supplier.offers.price_note')}
+                                    error={errors.note}
+                                >
+                                    {(field) => (
+                                        <Input {...field} name="note" />
+                                    )}
+                                </FormField>
+
+                                <DialogFooter className="gap-2 sm:gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() => setOpen(false)}
+                                    >
+                                        {t('common.actions.cancel')}
+                                    </Button>
+                                    <Button type="submit" disabled={processing}>
+                                        {processing && <Spinner />}
+                                        {t('supplier.offers.save_price')}
+                                    </Button>
+                                </DialogFooter>
+                            </>
+                        )}
+                    </Form>
+                </DialogContent>
+            </Dialog>
+        </>
+    );
+}
+
+/**
+ * Available or unavailable for supply. Marking it unavailable is confirmed
+ * first: no new order comes to it until it is marked available again.
+ */
+function AvailabilitySwitch({ offer }: { offer: Offer }) {
+    const { t } = useTranslation();
+
+    return (
+        <Form
+            {...availability.form(offer.id)}
+            options={{ preserveScroll: true }}
+        >
+            <input
+                type="hidden"
+                name="available"
+                value={offer.is_available ? '0' : '1'}
+            />
+            {offer.is_available ? (
+                <ConfirmButton
+                    type="submit"
+                    variant="outline"
+                    size="sm"
+                    confirm={{
+                        description: t('supplier.offers.unavailable_confirm'),
+                        destructive: false,
+                    }}
+                >
+                    {t('supplier.offers.mark_unavailable')}
+                </ConfirmButton>
+            ) : (
+                <Button type="submit" size="sm">
+                    {t('supplier.offers.mark_available')}
+                </Button>
+            )}
+        </Form>
     );
 }

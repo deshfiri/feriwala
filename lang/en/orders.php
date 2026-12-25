@@ -786,6 +786,7 @@ return [
             'submit' => 'Record collection',
         ],
         'allocation' => [
+            'below_cost' => 'Below cost',
             'action' => 'Assign source',
             'change_action' => 'Change source',
             'split_action' => 'Allocate remaining units',

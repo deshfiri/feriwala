@@ -24,6 +24,9 @@ class SupplierAllocationRefused extends RuntimeException
 
     public const RATE_UNAVAILABLE = 'rate_unavailable';
 
+    /** The vendor marked the offer unavailable for supply (D131). */
+    public const OFFER_UNAVAILABLE = 'offer_unavailable';
+
     public const CURRENCY_MISMATCH = 'currency_mismatch';
 
     public const INSUFFICIENT_AVAILABILITY = 'insufficient_availability';
@@ -41,6 +44,11 @@ class SupplierAllocationRefused extends RuntimeException
     public static function offerInactive(): self
     {
         return new self(self::OFFER_INACTIVE);
+    }
+
+    public static function offerUnavailable(): self
+    {
+        return new self(self::OFFER_UNAVAILABLE);
     }
 
     public static function supplierNotOperational(): self

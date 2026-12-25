@@ -2,6 +2,7 @@
 
 namespace App\Notifications\Supplier;
 
+use App\Domain\Supplier\SupplierNotificationLink;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -100,7 +101,9 @@ abstract class SupplierLifecycleNotification extends Notification implements Sho
      */
     protected function mailButton(): ?array
     {
-        return [__('supplier.mail.open_panel'), route('supplier.dashboard')];
+        $link = SupplierNotificationLink::for(['event' => $this->eventKey(), ...$this->extra()]);
+
+        return [__('supplier.mail.open_panel'), $link ?? route('supplier.dashboard')];
     }
 
     /**

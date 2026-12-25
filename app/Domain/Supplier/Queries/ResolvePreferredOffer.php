@@ -80,6 +80,10 @@ class ResolvePreferredOffer
             throw SupplierAllocationRefused::offerInactive();
         }
 
+        if (! $offer->is_available) {
+            throw SupplierAllocationRefused::offerUnavailable();
+        }
+
         if (! $offer->supplier->isOperational()) {
             throw SupplierAllocationRefused::supplierNotOperational();
         }

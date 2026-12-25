@@ -369,6 +369,10 @@ return [
             'description' => 'We will review every product in the batch and let you know the outcome.',
         ],
 
+        'supplier.order_allocated' => [
+            'title' => 'New order to supply',
+            'description' => 'Banij has given you an order to supply. Open it to see the product, quantity and your price.',
+        ],
         'supplier.fulfilment_commitment_expired' => [
             'title' => 'A fulfilment commitment was cancelled',
             'description' => 'You did not confirm it before the deadline, so it has been cancelled and returned to staff for reassignment.',

@@ -24,10 +24,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $currency_code
  * @property CarbonImmutable $effective_from
  * @property int|null $changed_by
+ * @property int|null $changed_by_supplier_id the vendor itself, when it set the price (D131)
  * @property string $reason
  * @property CarbonImmutable $created_at
  * @property-read SupplierOffer $offer
  * @property-read User|null $changedBy
+ * @property-read Supplier|null $changedBySupplier
  */
 class SupplierOfferPriceChange extends Model
 {
@@ -62,5 +64,13 @@ class SupplierOfferPriceChange extends Model
     public function changedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'changed_by');
+    }
+
+    /**
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function changedBySupplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class, 'changed_by_supplier_id');
     }
 }

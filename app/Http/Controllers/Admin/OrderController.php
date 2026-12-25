@@ -80,6 +80,7 @@ use App\Domain\Order\Queries\WholesaleOrderPayments;
 use App\Domain\Order\StuckOrderThresholds;
 use App\Domain\Risk\Queries\CustomerSuccessRates;
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
@@ -139,6 +140,7 @@ class OrderController extends Controller
         protected AllocationSourceCandidates $candidates,
         protected AllocateOrderLineSource $allocate,
         protected AdvanceSupplierFulfilmentCommitment $advanceCommitment,
+        protected ReleaseSupplierCommitment $releaseCommitment,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected AdvanceOrderDeliveryStatus $advanceDelivery,
         protected AdvanceOrderCourierStatus $advanceCourier,
@@ -1364,8 +1366,9 @@ class OrderController extends Controller
                 'confirm' => $this->advanceCommitment->confirm($commitmentModel, $actor),
                 'start_preparing' => $this->advanceCommitment->startPreparing($commitmentModel, $actor),
                 'mark_ready' => $this->advanceCommitment->markReady($commitmentModel, $actor),
-                'fail' => $this->advanceCommitment->fail($commitmentModel, $actor, $validated['reason']),
-                'cancel' => $this->advanceCommitment->cancel($commitmentModel, $actor, $validated['reason']),
+                // Either way the vendor will not supply it: given back whole, for another source (D131).
+                'fail' => $this->releaseCommitment->handle($commitmentModel, $validated['reason'], $actor, SupplierStatusChangeSource::Staff, failed: true),
+                'cancel' => $this->releaseCommitment->handle($commitmentModel, $validated['reason'], $actor, SupplierStatusChangeSource::Staff),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),
             };
         } catch (InvalidArgumentException|IllegalStateTransition $exception) {

@@ -51,6 +51,8 @@ export type SupplierOfferRow = {
     status: string;
     status_label: string;
     status_tone: StatusTone;
+    /** The vendor marked it unavailable for supply (D131). */
+    is_available: boolean;
     origin: 'supplier_listing' | 'admin_assignment';
     origin_label: string;
     assigned_by: string | null;
@@ -79,11 +81,15 @@ export type SupplierOwnOffer = {
     variant: { label: string; sku: string } | null;
     status: string;
     status_label: string;
+    /** The vendor can supply it now (D131); unavailable products take no new order. */
+    is_available: boolean;
     is_preferred: boolean;
     supplier_rate: Money;
     supply_mode: 'ready_stock' | 'on_demand' | 'pre_order';
     supply_mode_label: string;
     available_quantity: number | null;
+    /** Units held for Banij's orders; physical stock is these plus the available ones. */
+    reserved_quantity: number | null;
     fulfilment_capacity: number | null;
     lead_time_days: number | null;
     origin: 'supplier_listing' | 'admin_assignment';

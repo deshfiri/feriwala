@@ -5,6 +5,7 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierOfferPriceChange;
 use App\Support\Money\Money;
@@ -28,7 +29,10 @@ class SetSupplierOfferRates
         protected DatabaseManager $database,
     ) {}
 
-    public function handle(SupplierOffer $offer, int $reviewerId, Money $supplierRate, Money $platformRate, string $reason): SupplierOffer
+    /**
+     * @param  int|Supplier  $actor  the staff member's id, or the vendor itself setting its own price (D131)
+     */
+    public function handle(SupplierOffer $offer, int|Supplier $actor, Money $supplierRate, Money $platformRate, string $reason): SupplierOffer
     {
         if (trim($reason) === '') {
             throw new InvalidArgumentException('A reason is required and is recorded against every rate change.');
@@ -42,7 +46,10 @@ class SetSupplierOfferRates
             throw new InvalidArgumentException('Neither rate may be negative.');
         }
 
-        return $this->database->transaction(function () use ($offer, $reviewerId, $supplierRate, $platformRate, $reason) {
+        $vendor = $actor instanceof Supplier ? $actor : null;
+        $reviewerId = $actor instanceof Supplier ? null : $actor;
+
+        return $this->database->transaction(function () use ($offer, $vendor, $reviewerId, $supplierRate, $platformRate, $reason) {
             /** @var SupplierOffer $locked */
             $locked = SupplierOffer::query()->lockForUpdate()->findOrFail($offer->id);
 
@@ -60,6 +67,7 @@ class SetSupplierOfferRates
                 'currency_code' => $supplierRate->currency->value,
                 'effective_from' => now(),
                 'changed_by' => $reviewerId,
+                'changed_by_supplier_id' => $vendor?->id,
                 'reason' => $reason,
                 'created_at' => now(),
             ]);
@@ -67,6 +75,8 @@ class SetSupplierOfferRates
             $this->audit->handle(new AuditEntry(
                 action: 'supplier_offer.rates_changed',
                 actorId: $reviewerId,
+                actorType: $vendor === null ? 'user' : 'supplier',
+                actorLabel: $vendor?->business_name,
                 auditableType: SupplierOffer::class,
                 auditableId: $locked->id,
                 before: $before,
