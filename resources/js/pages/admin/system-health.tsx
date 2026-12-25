@@ -108,13 +108,11 @@ export default function SystemHealth({ health, limits }: Props) {
 
                 <StatCardGrid className="lg:grid-cols-4">
                     <StatCard
-                        size="compact"
                         icon={Inbox}
                         label={t('health.stats.waiting')}
                         value={health.waiting.toLocaleString(locale)}
                     />
                     <StatCard
-                        size="compact"
                         icon={Activity}
                         tone={
                             health.problems.includes('workers_quiet')
@@ -125,7 +123,6 @@ export default function SystemHealth({ health, limits }: Props) {
                         value={when(health.worker_seen)}
                     />
                     <StatCard
-                        size="compact"
                         icon={AlarmClock}
                         tone={
                             health.problems.includes('scheduler_quiet')
@@ -136,7 +133,6 @@ export default function SystemHealth({ health, limits }: Props) {
                         value={when(health.scheduler_seen)}
                     />
                     <StatCard
-                        size="compact"
                         icon={XCircle}
                         tone={
                             health.problems.includes('failing')

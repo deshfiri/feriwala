@@ -126,6 +126,7 @@ return [
         'title' => 'Marketing & tracking monitor',
         'subtitle' => 'Every storefront\'s Google, Meta and TikTok integrations, last 24 hours.',
         'pending_queue' => 'Waiting to be sent',
+        'sent_on' => ':platform events sent',
         'integrations' => 'Integrations',
         'website' => 'Storefront',
         'platform' => 'Platform',

@@ -166,7 +166,7 @@ export default function AccountWithdrawalsIndex({
                             value={
                                 <MoneyAmount
                                     amount={figures[key]}
-                                    size="large"
+                                    size="inherit"
                                 />
                             }
                         />

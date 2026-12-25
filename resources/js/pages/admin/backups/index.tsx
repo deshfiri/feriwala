@@ -162,7 +162,6 @@ export default function Backups({
 
                 <StatCardGrid className="lg:grid-cols-4">
                     <StatCard
-                        size="compact"
                         icon={ShieldCheck}
                         tone={status.late ? 'danger' : 'neutral'}
                         label={t('backups.stats.newest')}
@@ -173,7 +172,6 @@ export default function Backups({
                         }
                     />
                     <StatCard
-                        size="compact"
                         icon={CalendarClock}
                         label={t('backups.stats.next')}
                         value={
@@ -183,13 +181,11 @@ export default function Backups({
                         }
                     />
                     <StatCard
-                        size="compact"
                         icon={Archive}
                         label={t('backups.stats.kept')}
                         value={status.kept.toLocaleString(locale)}
                     />
                     <StatCard
-                        size="compact"
                         icon={HardDrive}
                         label={t('backups.stats.space')}
                         value={size(status.kept_bytes)}

@@ -28,7 +28,6 @@ export default function AccountSummary({
             {items.map((item) => (
                 <StatCard
                     key={item.key}
-                    size="compact"
                     label={item.label}
                     value={item.value}
                     hint={item.hint}

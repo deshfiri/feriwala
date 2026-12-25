@@ -205,34 +205,29 @@ export default function StoreUpdates(props: Props) {
 
                 <StatCardGrid className="lg:grid-cols-5">
                     <StatCard
-                        size="compact"
                         icon={Store}
                         label={t('store_updates.stats.stores')}
                         value={counts.stores}
                     />
                     <StatCard
-                        size="compact"
                         icon={CheckCircle2}
                         tone="success"
                         label={t('store_updates.stats.current')}
                         value={counts.current}
                     />
                     <StatCard
-                        size="compact"
                         icon={ArrowUpCircle}
                         tone={counts.behind > 0 ? 'warning' : 'neutral'}
                         label={t('store_updates.stats.behind')}
                         value={counts.behind}
                     />
                     <StatCard
-                        size="compact"
                         icon={Wrench}
                         tone={counts.without_updater > 0 ? 'danger' : 'neutral'}
                         label={t('store_updates.stats.without_updater')}
                         value={counts.without_updater}
                     />
                     <StatCard
-                        size="compact"
                         icon={PowerOff}
                         label={t('store_updates.stats.auto_off')}
                         value={counts.auto_off}

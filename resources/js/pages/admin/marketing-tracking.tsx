@@ -1,10 +1,11 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { Radar } from 'lucide-react';
+import { Hourglass, Radar, Send } from 'lucide-react';
 import TrackingMonitorController from '@/actions/App/Http/Controllers/Admin/TrackingMonitorController';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -59,6 +60,13 @@ const tones: Record<string, StatusTone> = {
     off: 'neutral',
 };
 
+/** The networks' own names, the same in every language. */
+const platformNames: Record<'google' | 'meta' | 'tiktok', string> = {
+    google: 'Google',
+    meta: 'Meta',
+    tiktok: 'TikTok',
+};
+
 const when = (value: string | null) =>
     value ? new Date(value).toLocaleString() : '—';
 
@@ -73,7 +81,7 @@ export default function MarketingTracking({
     recent_errors: recentErrors,
 }: Props) {
     const { t } = useTranslation();
-    const platforms = ['google', 'meta', 'tiktok'];
+    const platforms = ['google', 'meta', 'tiktok'] as const;
     const count = (platform: string, status: string) =>
         totals
             .filter((row) => row.platform === platform && row.status === status)
@@ -210,47 +218,30 @@ export default function MarketingTracking({
                     }
                 />
 
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-                    <div className="bg-card rounded-xl border p-4">
-                        <dt className="text-muted-foreground text-xs">
-                            {t('tracking.monitor.pending_queue')}
-                        </dt>
-                        <dd className="text-2xl font-semibold">
-                            {pendingQueue}
-                        </dd>
-                    </div>
+                <StatCardGrid>
+                    <StatCard
+                        label={t('tracking.monitor.pending_queue')}
+                        value={pendingQueue}
+                        icon={Hourglass}
+                        tone="warning"
+                    />
                     {platforms.map((platform) => (
-                        <div
+                        <StatCard
                             key={platform}
-                            className="bg-card rounded-xl border p-4"
-                        >
-                            <dt className="text-muted-foreground text-xs capitalize">
-                                {platform}
-                            </dt>
-                            <dd className="text-sm max-sm:mt-2 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-3 max-sm:gap-y-1">
-                                <span>
-                                    {t('tracking.labels.sent')}:{' '}
-                                    {count(platform, 'sent')}
-                                    <span className="max-sm:hidden"> · </span>
-                                </span>
-                                <span>
-                                    {t('tracking.labels.failed')}:{' '}
-                                    {count(platform, 'failed')}
-                                    <span className="max-sm:hidden"> · </span>
-                                </span>
-                                <span>
-                                    {t('tracking.labels.pending')}:{' '}
-                                    {count(platform, 'pending')}
-                                    <span className="max-sm:hidden"> · </span>
-                                </span>
-                                <span>
-                                    {t('tracking.labels.duplicates')}:{' '}
-                                    {duplicates(platform)}
-                                </span>
-                            </dd>
-                        </div>
+                            label={t('tracking.monitor.sent_on', {
+                                platform: platformNames[platform],
+                            })}
+                            value={count(platform, 'sent')}
+                            hint={[
+                                `${t('tracking.labels.failed')}: ${count(platform, 'failed')}`,
+                                `${t('tracking.labels.pending')}: ${count(platform, 'pending')}`,
+                                `${t('tracking.labels.duplicates')}: ${duplicates(platform)}`,
+                            ].join(' · ')}
+                            icon={Send}
+                            tone="info"
+                        />
                     ))}
-                </dl>
+                </StatCardGrid>
 
                 <SectionCard
                     title={t('tracking.monitor.integrations')}

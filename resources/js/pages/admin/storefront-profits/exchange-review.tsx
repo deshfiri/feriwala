@@ -1,6 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { Coins } from 'lucide-react';
+import { CircleHelp, Coins, ShoppingBag, Undo2 } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import DataTable from '@/components/data-table/data-table';
 import ReasonTextarea from '@/components/forms/reason-textarea';
@@ -10,6 +10,7 @@ import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
@@ -164,39 +165,41 @@ export default function ExchangeReview({
                 </Notice>
 
                 {/*
-                 * Two to a row on a phone, the amount to give back leading
-                 * on a row of its own; three across from sm, as before.
+                 * The amount to give back first, so on a phone it leads on a
+                 * row of its own; three across from sm in their old order.
                  */}
-                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <div className="bg-card rounded-xl border p-3">
-                        <dt className="text-muted-foreground text-xs">
-                            {t('storefront_profit.exchange_review.orders')}
-                        </dt>
-                        <dd className="text-xl font-semibold tabular-nums">
-                            {summary.orders}
-                        </dd>
-                    </div>
-                    <div className="bg-card rounded-xl border p-3 max-sm:order-first max-sm:col-span-2">
-                        <dt className="text-muted-foreground text-xs">
-                            {t('storefront_profit.exchange_review.total')}
-                        </dt>
-                        <dd className="text-xl font-semibold tabular-nums">
-                            {summary.give_back ? (
-                                <MoneyAmount amount={summary.give_back} />
+                <StatCardGrid className="sm:grid-cols-3 lg:grid-cols-3">
+                    <StatCard
+                        label={t('storefront_profit.exchange_review.total')}
+                        value={
+                            summary.give_back ? (
+                                <MoneyAmount
+                                    amount={summary.give_back}
+                                    size="inherit"
+                                />
                             ) : (
                                 '—'
-                            )}
-                        </dd>
-                    </div>
-                    <div className="bg-card rounded-xl border p-3">
-                        <dt className="text-muted-foreground text-xs">
-                            {t('storefront_profit.exchange_review.unproven')}
-                        </dt>
-                        <dd className="text-xl font-semibold tabular-nums">
-                            {summary.unproven}
-                        </dd>
-                    </div>
-                </dl>
+                            )
+                        }
+                        icon={Undo2}
+                        tone="warning"
+                        className="sm:order-2"
+                    />
+                    <StatCard
+                        label={t('storefront_profit.exchange_review.orders')}
+                        value={summary.orders}
+                        icon={ShoppingBag}
+                        tone="info"
+                        className="sm:order-1"
+                    />
+                    <StatCard
+                        label={t('storefront_profit.exchange_review.unproven')}
+                        value={summary.unproven}
+                        icon={CircleHelp}
+                        tone="neutral"
+                        className="sm:order-3"
+                    />
+                </StatCardGrid>
 
                 {canGiveBack && summary.give_back && (
                     <SectionCard

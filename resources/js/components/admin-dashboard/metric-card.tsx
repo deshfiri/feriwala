@@ -14,7 +14,6 @@ export default function MetricCard({
     icon,
     tone,
     hint,
-    size = 'default',
     className,
 }: {
     label: string;
@@ -22,7 +21,6 @@ export default function MetricCard({
     icon?: LucideIcon;
     tone?: StatCardTone;
     hint?: string;
-    size?: 'default' | 'compact';
     className?: string;
 }) {
     const { t } = useTranslation();
@@ -39,7 +37,6 @@ export default function MetricCard({
                 hint={metric.reason}
                 icon={icon}
                 tone="neutral"
-                size={size}
                 className={className}
             />
         );
@@ -51,7 +48,6 @@ export default function MetricCard({
             value={metric.formatted}
             icon={icon}
             tone={tone}
-            size={size}
             className={className}
             hint={
                 hint ??

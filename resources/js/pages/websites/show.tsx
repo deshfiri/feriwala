@@ -110,7 +110,6 @@ export default function WebsiteShow({
                     <>
                         <WebsiteStatCards>
                             <StatCard
-                                size="compact"
                                 label={t('website.partner_status.store')}
                                 value={website.status_label}
                                 icon={Store}
@@ -121,7 +120,6 @@ export default function WebsiteShow({
                                 }
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.partner_status.link')}
                                 value={
                                     link?.label ??
@@ -131,7 +129,6 @@ export default function WebsiteShow({
                                 tone={linkTones[link?.state ?? ''] ?? 'neutral'}
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.partner_status.version')}
                                 value={storeVersion?.version ?? '—'}
                                 icon={PackageCheck}
@@ -142,7 +139,6 @@ export default function WebsiteShow({
                                 }
                             />
                             <StatCard
-                                size="compact"
                                 label={t('website.partner_status.live_since')}
                                 value={date(liveSince)}
                                 icon={CalendarCheck}

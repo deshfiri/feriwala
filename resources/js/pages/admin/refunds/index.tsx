@@ -150,7 +150,7 @@ export default function AdminRefunds({
                             value={
                                 <MoneyAmount
                                     amount={totals[key].amount}
-                                    size="large"
+                                    size="inherit"
                                 />
                             }
                             hint={t('refunds.totals.count', {

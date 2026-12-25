@@ -71,14 +71,14 @@ export function FinanceDocumentsFrame({
                     icon={Clock}
                     tone="warning"
                     value={
-                        <MoneyAmount amount={figures.awaiting} size="large" />
+                        <MoneyAmount amount={figures.awaiting} size="inherit" />
                     }
                 />
                 <StatCard
                     label={t('package.documents.figures.paid')}
                     icon={CircleCheck}
                     tone="success"
-                    value={<MoneyAmount amount={figures.paid} size="large" />}
+                    value={<MoneyAmount amount={figures.paid} size="inherit" />}
                 />
                 <StatCard
                     label={t('package.documents.figures.invoices')}

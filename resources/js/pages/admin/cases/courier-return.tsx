@@ -218,28 +218,24 @@ export default function CourierReturnPage({
                 {showFigures && (
                     <StatCardGrid>
                         <StatCard
-                            size="compact"
                             label={t('cases.courier_return.lines.sent')}
                             value={totals.sent}
                             icon={Package}
                             tone="brand"
                         />
                         <StatCard
-                            size="compact"
                             label={t('cases.courier_return.lines.restock')}
                             value={totals.restock}
                             icon={PackageCheck}
                             tone="success"
                         />
                         <StatCard
-                            size="compact"
                             label={t('cases.courier_return.lines.damaged')}
                             value={totals.damaged}
                             icon={PackageX}
                             tone="danger"
                         />
                         <StatCard
-                            size="compact"
                             label={t('cases.courier_return.lines.missing')}
                             value={totals.missing}
                             icon={PackageMinus}

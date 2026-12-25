@@ -170,7 +170,6 @@ export default function BatchReview({
                             <div aria-live="polite" className="space-y-3">
                                 <StatCardGrid>
                                     <StatCard
-                                        size="compact"
                                         label={t(
                                             'kyc.review_ui.figures.to_review',
                                         )}
@@ -223,7 +222,6 @@ export default function BatchReview({
                                         }
                                     />
                                     <StatCard
-                                        size="compact"
                                         label={t(
                                             'kyc.review_ui.figures.accepted',
                                         )}
@@ -232,7 +230,6 @@ export default function BatchReview({
                                         tone="success"
                                     />
                                     <StatCard
-                                        size="compact"
                                         label={t(
                                             'kyc.review_ui.figures.sent_back',
                                         )}
@@ -243,7 +240,6 @@ export default function BatchReview({
                                         }
                                     />
                                     <StatCard
-                                        size="compact"
                                         label={t(
                                             'kyc.review_ui.figures.sections',
                                         )}

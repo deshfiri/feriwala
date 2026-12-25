@@ -1,5 +1,14 @@
 import { Head } from '@inertiajs/react';
-import { Receipt } from 'lucide-react';
+import {
+    ArrowUpFromLine,
+    CircleCheck,
+    Coins,
+    Landmark,
+    Lock,
+    Receipt,
+    RotateCcw,
+    Wallet as WalletIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import SupplierWalletAdjustmentController from '@/actions/App/Http/Controllers/Admin/SupplierWalletAdjustmentController';
 import DataTable from '@/components/data-table/data-table';
@@ -7,6 +16,7 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import StatCard, { StatCardGrid } from '@/components/stat-card';
 import EmptyState from '@/components/states/empty-state';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
@@ -164,79 +174,102 @@ export default function AdminSupplierWalletShow({
                     }
                 />
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 max-sm:[&>*:first-child]:col-span-2">
-                    <SectionCard
-                        title={t(
+                <StatCardGrid className="lg:grid-cols-3">
+                    <StatCard
+                        label={t(
                             'supplier.admin.wallets.columns.platform_credit',
                         )}
-                    >
-                        <MoneyAmount
-                            amount={wallet.platform_credit}
-                            size="large"
-                        />
-                    </SectionCard>
-                    <SectionCard
-                        title={t(
+                        value={
+                            <MoneyAmount
+                                amount={wallet.platform_credit}
+                                size="inherit"
+                            />
+                        }
+                        icon={Coins}
+                        tone="brand"
+                    />
+                    <StatCard
+                        label={t(
                             'supplier.admin.wallets.columns.withdrawable_part',
                         )}
-                    >
-                        <MoneyAmount
-                            amount={wallet.withdrawable}
-                            size="large"
-                        />
-                    </SectionCard>
-                    <SectionCard
-                        title={t(
+                        value={
+                            <MoneyAmount
+                                amount={wallet.withdrawable}
+                                size="inherit"
+                            />
+                        }
+                        icon={WalletIcon}
+                        tone="info"
+                    />
+                    <StatCard
+                        label={t(
                             'supplier.admin.wallets.columns.withdrawable_balance',
                         )}
-                    >
-                        <MoneyAmount
-                            amount={wallet.available_for_withdrawal}
-                            size="large"
-                            direction="credit"
-                        />
-                    </SectionCard>
-                </div>
+                        value={
+                            <MoneyAmount
+                                amount={wallet.available_for_withdrawal}
+                                size="inherit"
+                                direction="credit"
+                            />
+                        }
+                        icon={ArrowUpFromLine}
+                        tone="success"
+                    />
+                </StatCardGrid>
 
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                    <SectionCard
-                        title={t('supplier.admin.wallets.columns.total')}
-                    >
-                        <MoneyAmount amount={wallet.total} size="large" />
-                    </SectionCard>
-                    <SectionCard
-                        title={t('supplier.admin.wallets.columns.available')}
-                    >
-                        <MoneyAmount
-                            amount={wallet.available}
-                            size="large"
-                            direction="credit"
-                        />
-                    </SectionCard>
-                    <SectionCard
-                        title={t('supplier.admin.wallets.columns.reserved')}
-                    >
-                        <MoneyAmount amount={wallet.reserved} size="large" />
-                    </SectionCard>
-                    <SectionCard
-                        title={t('supplier.admin.wallets.columns.recovery')}
+                <StatCardGrid>
+                    <StatCard
+                        label={t('supplier.admin.wallets.columns.total')}
+                        value={
+                            <MoneyAmount amount={wallet.total} size="inherit" />
+                        }
+                        icon={Landmark}
+                        tone="brand"
+                    />
+                    <StatCard
+                        label={t('supplier.admin.wallets.columns.available')}
+                        value={
+                            <MoneyAmount
+                                amount={wallet.available}
+                                size="inherit"
+                                direction="credit"
+                            />
+                        }
+                        icon={CircleCheck}
+                        tone="success"
+                    />
+                    <StatCard
+                        label={t('supplier.admin.wallets.columns.reserved')}
+                        value={
+                            <MoneyAmount
+                                amount={wallet.reserved}
+                                size="inherit"
+                            />
+                        }
+                        icon={Lock}
+                        tone="warning"
+                    />
+                    <StatCard
+                        label={t('supplier.admin.wallets.columns.recovery')}
+                        value={
+                            <MoneyAmount
+                                amount={wallet.recovery}
+                                size="inherit"
+                                direction={
+                                    wallet.has_outstanding_recovery
+                                        ? 'debit'
+                                        : 'neutral'
+                                }
+                            />
+                        }
+                        icon={RotateCcw}
                         tone={
                             wallet.has_outstanding_recovery
-                                ? 'destructive'
-                                : undefined
+                                ? 'danger'
+                                : 'neutral'
                         }
-                    >
-                        <MoneyAmount
-                            amount={wallet.recovery}
-                            size="large"
-                            direction={
-                                wallet.has_outstanding_recovery
-                                    ? 'debit'
-                                    : 'neutral'
-                            }
-                        />
-                    </SectionCard>
-                </div>
+                    />
+                </StatCardGrid>
 
                 <SectionCard
                     title={t('supplier.admin.wallets.ledger')}
