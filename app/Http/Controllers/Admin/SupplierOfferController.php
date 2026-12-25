@@ -163,6 +163,7 @@ class SupplierOfferController extends Controller
             'variant_sku' => $offer->variant?->sku,
             'status' => $offer->status->value,
             'is_preferred' => $offer->is_preferred,
+            'is_available' => $offer->is_available,
             'wholesale_enabled' => $offer->wholesale_enabled,
             'partner_selling_enabled' => $offer->partner_selling_enabled,
             'supplier_rate' => $offer->supplier_rate->jsonSerialize(),

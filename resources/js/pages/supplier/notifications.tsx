@@ -61,13 +61,15 @@ export default function SupplierNotifications({
                 />
 
                 {notifications.length === 0 ? (
-                    <EmptyState
-                        icon={Bell}
-                        title={t('supplier.notifications.empty_title')}
-                        description={t(
-                            'supplier.notifications.empty_description',
-                        )}
-                    />
+                    <SectionCard>
+                        <EmptyState
+                            icon={Bell}
+                            title={t('supplier.notifications.empty_title')}
+                            description={t(
+                                'supplier.notifications.empty_description',
+                            )}
+                        />
+                    </SectionCard>
                 ) : (
                     <SectionCard>
                         <PagedList items={notifications} pageKey="page" bleed>

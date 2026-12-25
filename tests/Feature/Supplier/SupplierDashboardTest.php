@@ -1,5 +1,10 @@
 <?php
 
+use App\Domain\Learning\Enums\LearningAudience;
+use App\Domain\Learning\Enums\LearningVideoSource;
+use App\Domain\Learning\Enums\LearningVideoStatus;
+use App\Domain\Learning\Models\LearningCategory;
+use App\Domain\Learning\Models\LearningVideo;
 use App\Domain\Order\Models\Order;
 use App\Domain\Supplier\Actions\OpenSupplierWallet;
 use App\Domain\Supplier\Data\SupplierPostingContext;
@@ -227,5 +232,28 @@ it('sends no sales or period to a vendor who is not open for business yet', func
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->missing('filters')
-            ->missing('sales'));
+            ->missing('sales')
+            ->missing('learning'));
+});
+
+it('ends an open vendor\'s dashboard with the newest Learning Center videos for vendors (D112)', function () {
+    $category = LearningCategory::query()->where('slug', 'getting-started')->firstOrFail();
+    $video = fn (string $title, LearningAudience $audience) => LearningVideo::create([
+        'learning_category_id' => $category->id, 'title' => $title, 'source' => LearningVideoSource::Youtube,
+        'url' => 'https://youtu.be/dQw4w9WgXcQ', 'provider_id' => 'dQw4w9WgXcQ', 'keywords' => [],
+        'status' => LearningVideoStatus::Published, 'published_at' => now()->subHour(),
+        'show_on_dashboard' => true, 'audience' => $audience,
+    ]);
+    $forVendors = $video('For vendors', LearningAudience::Vendors);
+    $video('For partners', LearningAudience::Partners);
+
+    $this->actingAs(Supplier::factory()->create(), 'supplier')
+        ->get(route('supplier.dashboard'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->missing('learning')
+            ->loadDeferredProps('learning', fn (Assert $loaded) => $loaded
+                ->where('learning.url', route('supplier.learning.index'))
+                ->where('learning.videos', fn ($videos) => collect($videos)->pluck('title')->all() === ['For vendors'])
+                ->where('learning.videos.0.url', route('supplier.learning.show', $forVendors->public_id))));
 });

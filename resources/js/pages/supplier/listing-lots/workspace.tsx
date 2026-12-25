@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
-import { archive } from '@/routes/supplier/listing-lots';
+import { archive, index } from '@/routes/supplier/listing-lots';
 import { archive as archiveEntry } from '@/routes/supplier/listing-lots/items';
 import { store as submission } from '@/routes/supplier/listing-lots/submission';
 import ListingLotEntryDialog from './entry-dialog';
@@ -58,7 +58,11 @@ export default function SupplierListingLotWorkspace({
                 <PageHeader
                     title={lot.title ?? lot.reference}
                     description={lot.reference}
-                    actions={
+                    back={{
+                        href: index(),
+                        label: t('supplier.nav.listing_lots'),
+                    }}
+                    meta={
                         <StatusPill
                             tone={lot.status_tone}
                             label={lot.status_label}
@@ -76,13 +80,14 @@ export default function SupplierListingLotWorkspace({
                     <SectionCard
                         key={entry.id}
                         title={entry.product_name}
-                        description={entry.status_label}
+                        badge={
+                            <StatusPill
+                                tone={entry.status_tone}
+                                label={entry.status_label}
+                            />
+                        }
                         actions={
                             <>
-                                <StatusPill
-                                    tone={entry.status_tone}
-                                    label={entry.status_label}
-                                />
                                 {entry.is_editable && (
                                     <>
                                         <Button

@@ -16,6 +16,7 @@ import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { show as showPayable } from '@/routes/supplier/payables';
+import { show as wallet } from '@/routes/supplier/wallet';
 import { show as showWithdrawal } from '@/routes/supplier/withdrawals';
 import type { Column, Paginator } from '@/types';
 
@@ -121,6 +122,10 @@ export default function SupplierWalletTransactions({
                 <PageHeader
                     title={t('supplier.transactions.title')}
                     description={t('supplier.transactions.description')}
+                    back={{
+                        href: wallet(),
+                        label: t('supplier.nav.wallet'),
+                    }}
                 />
 
                 <DataTable

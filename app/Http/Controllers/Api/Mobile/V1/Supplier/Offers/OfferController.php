@@ -4,14 +4,22 @@ namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Offers;
 
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Supplier\Actions\ChangeOwnSupplierRate;
+use App\Domain\Supplier\Actions\SetOwnOfferAvailability;
+use App\Domain\Supplier\Actions\SetOwnSupplierStock;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\ResolvesSupplier;
 use App\Http\Resources\Mobile\Supplier\Offers\SupplierOfferDetailResource;
 use App\Http\Resources\Mobile\Supplier\Offers\SupplierOfferResource;
+use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 /**
  * A Supplier's own products, "My Products" (D25, P13-13). Read-only.
@@ -62,6 +70,79 @@ class OfferController extends MobileController
         $this->attachImages(collect([$model]));
 
         return new SupplierOfferDetailResource($model);
+    }
+
+    /**
+     * Set own supply price
+     *
+     * The vendor's own price per unit, in force at once (D131). Banij's prices
+     * are not touched; an order already allocated keeps the price it had.
+     * `422` for a price that is not above zero.
+     */
+    public function rate(Request $request, string $offer, ChangeOwnSupplierRate $change): SupplierOfferDetailResource
+    {
+        $supplier = $this->supplierFor($request);
+        $model = $supplier->offers()->where('public_id', $offer)->firstOrFail();
+
+        $validated = $request->validate([
+            'rate' => ['required', new DecimalAmountRule],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $change->handle($supplier, $model, DecimalAmount::parse($validated['rate'], Currency::from($model->currency_code)), $validated['note'] ?? null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['rate' => $refused->getMessage()]);
+        }
+
+        return $this->show($request, $offer);
+    }
+
+    /**
+     * Set availability
+     *
+     * Available or unavailable for supply (D131); an unavailable offer takes
+     * no new order until it is marked available again.
+     */
+    public function availability(Request $request, string $offer, SetOwnOfferAvailability $set): SupplierOfferDetailResource
+    {
+        $supplier = $this->supplierFor($request);
+        $model = $supplier->offers()->where('public_id', $offer)->firstOrFail();
+
+        $validated = $request->validate([
+            'available' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $set->handle($supplier, $model, (bool) $validated['available'], $validated['note'] ?? null);
+
+        return $this->show($request, $offer);
+    }
+
+    /**
+     * Set own stock
+     *
+     * The stock the vendor physically holds, in force at once (D131). Units
+     * already held for Banij's orders stay held; `422` for a count below them.
+     * Replaces the older `stock-updates` request, which staff decided.
+     */
+    public function stock(Request $request, string $offer, SetOwnSupplierStock $set): SupplierOfferDetailResource
+    {
+        $supplier = $this->supplierFor($request);
+        $model = $supplier->offers()->where('public_id', $offer)->firstOrFail();
+
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:0'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $set->handle($supplier, $model, (int) $validated['quantity'], $validated['note'] ?? null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['quantity' => $refused->getMessage()]);
+        }
+
+        return $this->show($request, $offer);
     }
 
     /**

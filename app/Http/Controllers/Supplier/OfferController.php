@@ -4,13 +4,21 @@ namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Catalog\Models\ProductMedia;
 use App\Domain\Catalog\ProductMediaStore;
+use App\Domain\Supplier\Actions\ChangeOwnSupplierRate;
+use App\Domain\Supplier\Actions\SetOwnOfferAvailability;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Http\Controllers\Controller;
+use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Rules\DecimalAmountRule;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 /**
  * A Supplier's own products — "My Products" (D25, P13-13, P13-14).
@@ -63,9 +71,61 @@ class OfferController extends Controller
                 'rate_history' => $model->priceHistory->map(fn ($change) => [
                     'supplier_rate' => $change->supplier_rate->jsonSerialize(),
                     'effective_from' => $change->effective_from->toIso8601String(),
+                    // Who set it: the vendor itself, or Banij.
+                    'by_vendor' => $change->changed_by_supplier_id !== null,
                 ])->all(),
             ],
         ]);
+    }
+
+    /**
+     * The vendor's own supply price, in force at once (D131). Banij's prices
+     * are not touched; an order already allocated keeps the price it had.
+     */
+    public function rate(Request $request, string $offer, ChangeOwnSupplierRate $change): RedirectResponse
+    {
+        /** @var Supplier $supplier */
+        $supplier = $request->user('supplier');
+
+        $model = $supplier->offers()->where('public_id', $offer)->firstOrFail();
+
+        $validated = $request->validate([
+            'rate' => ['required', new DecimalAmountRule],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        try {
+            $change->handle($supplier, $model, DecimalAmount::parse($validated['rate'], Currency::from($model->currency_code)), $validated['note'] ?? null);
+        } catch (InvalidArgumentException $refused) {
+            throw ValidationException::withMessages(['rate' => $refused->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('supplier.offers.rate_changed')]);
+
+        return back();
+    }
+
+    /**
+     * Available or unavailable for supply (D131): unavailable products take
+     * no new order until the vendor marks them available again.
+     */
+    public function availability(Request $request, string $offer, SetOwnOfferAvailability $set): RedirectResponse
+    {
+        /** @var Supplier $supplier */
+        $supplier = $request->user('supplier');
+
+        $model = $supplier->offers()->where('public_id', $offer)->firstOrFail();
+
+        $validated = $request->validate([
+            'available' => ['required', 'boolean'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $set->handle($supplier, $model, (bool) $validated['available'], $validated['note'] ?? null);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($validated['available'] ? 'supplier.offers.made_available' : 'supplier.offers.made_unavailable')]);
+
+        return back();
     }
 
     /**
@@ -107,11 +167,14 @@ class OfferController extends Controller
             ],
             'status' => $offer->status->value,
             'status_label' => $offer->status->label(),
+            'is_available' => $offer->is_available,
             'is_preferred' => $offer->is_preferred,
             'supplier_rate' => $offer->supplier_rate->jsonSerialize(),
             'supply_mode' => $offer->supply_mode->value,
             'supply_mode_label' => $offer->supply_mode->label(),
             'available_quantity' => $offer->stock?->quantity,
+            // What the vendor holds: free units plus those held for Banij's orders.
+            'reserved_quantity' => $offer->stock === null ? null : $offer->stock->reserved_quantity + $offer->stock->processing_quantity,
             'fulfilment_capacity' => $offer->fulfilment_capacity,
             'lead_time_days' => $offer->lead_time_days,
             'origin' => $offer->origin->value,

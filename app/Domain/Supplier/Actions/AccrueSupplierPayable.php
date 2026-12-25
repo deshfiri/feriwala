@@ -32,6 +32,7 @@ class AccrueSupplierPayable
     public function __construct(
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
+        protected NotifySupplierOfOrder $notify,
     ) {}
 
     public function handle(OrderItem $item): SupplierPayable
@@ -89,6 +90,9 @@ class AccrueSupplierPayable
                     accountId: $item->supplier_id,
                     module: PermissionModule::SupplierPayable->value,
                 ));
+
+                // The vendor hears of the line once it is really theirs (D131).
+                $this->notify->handle($payable);
 
                 return $payable;
             });
@@ -188,6 +192,9 @@ class AccrueSupplierPayable
                     accountId: $allocation->supplier_id,
                     module: PermissionModule::SupplierPayable->value,
                 ));
+
+                // The vendor hears of the line once it is really theirs (D131).
+                $this->notify->handle($payable);
 
                 return $payable;
             });

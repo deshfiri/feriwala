@@ -21,6 +21,8 @@ class SupplierOfferDetailResource extends SupplierOfferResource
         return [
             ...parent::toArray($request),
             'rate_history' => $this->priceHistory->map(fn ($change) => [
+                // Added in D131: true when the vendor set this price itself.
+                'by_vendor' => $change->changed_by_supplier_id !== null,
                 'supplier_rate' => new MoneyResource($change->supplier_rate),
                 'effective_from' => $change->effective_from->toIso8601String(),
             ])->values()->all(),

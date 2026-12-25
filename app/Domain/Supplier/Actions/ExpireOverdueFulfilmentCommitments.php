@@ -2,11 +2,6 @@
 
 namespace App\Domain\Supplier\Actions;
 
-use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
-use App\Domain\Order\Enums\AllocationStatus;
-use App\Domain\Order\Enums\OrderFulfillmentStatus;
-use App\Domain\Order\Enums\OrderStatusChangeSource;
-use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
@@ -38,9 +33,7 @@ use Throwable;
 class ExpireOverdueFulfilmentCommitments
 {
     public function __construct(
-        protected AdvanceSupplierFulfilmentCommitment $advance,
-        protected CancelSupplierPayable $cancelPayable,
-        protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
+        protected ReleaseSupplierCommitment $release,
         protected DatabaseManager $database,
         protected LogManager $log,
     ) {}
@@ -87,35 +80,11 @@ class ExpireOverdueFulfilmentCommitments
 
             $reason = 'The Vendor confirmation deadline passed without a response.';
 
-            $this->advance->cancel($locked, null, $reason, SupplierStatusChangeSource::System);
+            $this->release->handle($locked, $reason, null, SupplierStatusChangeSource::System);
 
-            /** @var OrderItemAllocation $allocation */
-            $allocation = $locked->allocation;
+            $supplier = $commitment->offer->supplier;
 
-            if ($allocation->payable !== null) {
-                $this->cancelPayable->cancelOne($allocation->payable, $reason);
-            }
-
-            $allocation->forceFill([
-                'status' => AllocationStatus::Released,
-                'released_by' => null,
-                'released_at' => now(),
-                'release_reason' => $reason,
-            ])->save();
-
-            $order = $allocation->order;
-
-            if ($order->canTransitionTo(OrderFulfillmentStatus::SourceAllocationPending, 'fulfillment_status')) {
-                $this->advanceFulfilment->handle(
-                    $order,
-                    OrderFulfillmentStatus::SourceAllocationPending,
-                    null,
-                    $reason,
-                    OrderStatusChangeSource::System,
-                );
-            }
-
-            Notification::send($commitment->offer->supplier, new SupplierFulfilmentCommitmentExpired($commitment));
+            Notification::send($supplier, (new SupplierFulfilmentCommitmentExpired($commitment))->locale($supplier->locale));
 
             return true;
         });

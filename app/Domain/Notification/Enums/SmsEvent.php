@@ -49,6 +49,9 @@ enum SmsEvent: string
     /** A partner's support ticket was answered or changed — only while switched on under Admin → Support → Settings. */
     case SupportTicketUpdate = 'support_ticket_update';
 
+    /** A vendor was given a new order line to supply (D131). */
+    case SupplierOrderAllocated = 'supplier_order_allocated';
+
     /**
      * Whether this event carries a one-time code somebody has to type in —
      * switching it off blocks the flow that waits for the code.

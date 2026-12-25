@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Supplier\Actions\AdvanceSupplierFulfilmentCommitment;
+use App\Domain\Supplier\Actions\ReleaseSupplierCommitment;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Enums\SupplyMode;
@@ -37,7 +38,10 @@ class FulfilmentController extends Controller
 {
     public const PER_PAGE = 20;
 
-    public function __construct(protected AdvanceSupplierFulfilmentCommitment $advance) {}
+    public function __construct(
+        protected AdvanceSupplierFulfilmentCommitment $advance,
+        protected ReleaseSupplierCommitment $release,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -87,7 +91,7 @@ class FulfilmentController extends Controller
         try {
             match ($validated['action']) {
                 'confirm' => $this->advance->confirm($model, null, SupplierStatusChangeSource::Supplier, $expectedReadyAt),
-                'decline' => $this->advance->cancel($model, null, $validated['reason'], SupplierStatusChangeSource::Supplier),
+                'decline' => $this->release->handle($model, $validated['reason'], null, SupplierStatusChangeSource::Supplier),
                 'start_preparing' => $this->advance->startPreparing($model, null, SupplierStatusChangeSource::Supplier),
                 'mark_ready' => $this->advance->markReady($model, null, SupplierStatusChangeSource::Supplier),
                 default => throw new InvalidArgumentException("Unknown fulfilment commitment action [{$validated['action']}]."),

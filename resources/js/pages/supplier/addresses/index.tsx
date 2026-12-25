@@ -8,6 +8,7 @@ import AddressDialog from '@/components/address-book/address-dialog';
 import type { AddressRow } from '@/components/address-book/types';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
+import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -50,11 +51,15 @@ export default function SupplierAddressesIndex({
                 />
 
                 {active.length === 0 ? (
-                    <EmptyState
-                        icon={MapPin}
-                        title={t('address.supplier.empty_title')}
-                        description={t('address.supplier.empty_description')}
-                    />
+                    <SectionCard>
+                        <EmptyState
+                            icon={MapPin}
+                            title={t('address.supplier.empty_title')}
+                            description={t(
+                                'address.supplier.empty_description',
+                            )}
+                        />
+                    </SectionCard>
                 ) : (
                     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {active.map((address) => (
