@@ -29,27 +29,31 @@
 
 @theme {
     /*
-     * Poppins has no Taka sign (৳, U+09F3). Li Ador Noirrit, loaded only for
+     * English is the device's own system font (Project Owner, 2026-12-25):
+     * San Francisco on Apple, Segoe UI on Windows, Roboto on Android. Few of
+     * those draw the Taka sign (৳, U+09F3); Li Ador Noirrit, loaded only for
      * the Bengali block (its unicode-range), draws it, so every amount shows
-     * its ৳ on any computer; Latin text stays Poppins.
+     * its ৳ on any computer while Latin text stays the system font.
      */
     --font-sans:
-        'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif,
-        system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+        system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, 'Li Ador Noirrit', 'Noto Sans Bengali',
+        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
 
     /*
      * Bangla needs a face that actually has the glyphs; falls back gracefully.
-     * Li Ador Noirrit takes the Bengali characters; Poppins is listed before the
-     * Bengali fallbacks so Latin letters on a Bangla page stay Poppins rather
-     * than the fallback's own Latin. Li Ador Noirrit is served from
+     * Li Ador Noirrit takes the Bengali characters; the system font is listed
+     * before the Bengali fallbacks so Latin letters on a Bangla page stay the
+     * system font rather than the fallback's own Latin. Li Ador Noirrit is served from
      * `public/fonts`, and its `@font-face` is written by
      * resources/views/app.blade.php from the files that are there; where one is
      * missing the list simply moves on to Noto Sans Bengali.
      */
     --font-bangla:
-        'Li Ador Noirrit', 'Poppins', 'Noto Sans Bengali', 'Hind Siliguri',
-        ui-sans-serif, system-ui, sans-serif;
+        'Li Ador Noirrit', system-ui, -apple-system, BlinkMacSystemFont,
+        'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali',
+        'Hind Siliguri', sans-serif;
 
     --font-mono:
         ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
@@ -502,7 +506,7 @@ html:not(.dark) {
  * utility, and Tailwind's cascade layers put `utilities` after `base`
  * regardless of selector specificity, so a `:lang(bn)` rule written inside
  * `@layer base` above can never win against it: `body` would keep resolving
- * to Poppins (no Bengali glyphs) for every Bangla page, even with
+ * to the English font for every Bangla page, even with
  * the correct `lang` attribute and a fully loaded Noto Sans Bengali font
  * file. An unlayered rule sits in an implicit final layer that outranks
  * every `@layer` block, layered or not, so this wins regardless of where

@@ -208,7 +208,7 @@
             file exists — a deployment missing one falls back to Noto Sans
             Bengali with no failed requests. `unicode-range` keeps it to Bengali (plus the
             danda and the zero-width joiners conjuncts need), so English and
-            digits on a Bangla page stay Poppins. A Medium request lands on Regular.
+            digits on a Bangla page stay the system font. A Medium request lands on Regular.
         --}}
         @php($banglaFaces = collect([400 => 'Regular', 600 => 'SemiBold', 700 => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
         @if ($banglaFaces->isNotEmpty())

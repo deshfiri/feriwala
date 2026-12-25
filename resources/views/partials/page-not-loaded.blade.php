@@ -29,7 +29,7 @@
 
             box.id = 'page-not-loaded';
             box.setAttribute('role', 'alert');
-            box.style.cssText = 'position:fixed;inset:auto 1rem max(1rem,env(safe-area-inset-bottom));z-index:2147483647;max-width:26rem;margin:0 auto;padding:1.25rem;border:1px solid var(--border,#d6d3d1);border-radius:.75rem;background:var(--card,#fff);color:var(--card-foreground,#1c1917);box-shadow:0 10px 30px rgb(0 0 0/.2);font:400 .9375rem/1.5 Poppins,"Li Ador Noirrit",system-ui,sans-serif;text-align:left';
+            box.style.cssText = 'position:fixed;inset:auto 1rem max(1rem,env(safe-area-inset-bottom));z-index:2147483647;max-width:26rem;margin:0 auto;padding:1.25rem;border:1px solid var(--border,#d6d3d1);border-radius:.75rem;background:var(--card,#fff);color:var(--card-foreground,#1c1917);box-shadow:0 10px 30px rgb(0 0 0/.2);font:400 .9375rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Li Ador Noirrit",sans-serif;text-align:left';
             title.textContent = words.title;
             reason.textContent = words.reason;
             reason.style.cssText = 'margin:.25rem 0 1rem';
