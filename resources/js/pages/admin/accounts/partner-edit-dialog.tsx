@@ -67,14 +67,25 @@ const areasUrl = (district: string) => areas.url({ query: { district } });
  * it is on record. The package and account type keep their own buttons on
  * the page, and the KYC its own page.
  */
+export type PartnerEditPart = 'personal' | 'business';
+
+/** The pop-up's parts each card opens (D130). */
+const PART_SECTIONS: Record<PartnerEditPart, string[]> = {
+    personal: ['personal', 'identity', 'contact'],
+    business: ['business'],
+};
+
 export default function PartnerEditDialog({
     accountId,
     edit,
+    part,
     open,
     onOpenChange,
 }: {
     accountId: string;
     edit: ProfileEdit;
+    /** Which card's details it edits: each card has its own Edit (D130). */
+    part: PartnerEditPart;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
@@ -86,7 +97,6 @@ export default function PartnerEditDialog({
     );
     const [ownMobile, setOwnMobile] = useState(v.business_mobile !== null);
     const [ownEmail, setOwnEmail] = useState(v.business_email !== null);
-    const [hasAddress, setHasAddress] = useState(v.business_address !== null);
     const [verifyMobile, setVerifyMobile] = useState(false);
     const [verifyEmail, setVerifyEmail] = useState(false);
     const [areaPicked, setAreaPicked] = useState(false);
@@ -97,7 +107,6 @@ export default function PartnerEditDialog({
         setIssuingCountry(v.issuing_country ?? '');
         setOwnMobile(v.business_mobile !== null);
         setOwnEmail(v.business_email !== null);
-        setHasAddress(v.business_address !== null);
         setVerifyMobile(false);
         setVerifyEmail(false);
         setAreaPicked(false);
@@ -105,65 +114,56 @@ export default function PartnerEditDialog({
 
     // What each part watches; only the parts that changed are sent.
     const fields: EditField[] = useMemo(
-        () => [
-            { key: 'legal_name', section: 'personal' },
-            { key: 'date_of_birth', section: 'personal' },
-            { key: 'gender', section: 'personal' },
-            { key: 'country', section: 'personal' },
-            { key: 'issuing_country', section: 'identity' },
-            {
-                key: 'mobile',
-                section: 'contact',
-                read: (values) =>
-                    `${values.mobile_country ?? ''} ${phoneDigits(values.mobile ?? '')}`,
-            },
-            { key: 'verify_mobile', section: 'contact' },
-            { key: 'email', section: 'contact' },
-            { key: 'verify_email', section: 'contact' },
-            { key: 'business_name', section: 'business' },
-            {
-                key: 'business_mobile',
-                section: 'business',
-                read: (values) =>
-                    values.use_personal_mobile === '1'
-                        ? 'personal'
-                        : `${values.business_mobile_country ?? ''} ${phoneDigits(values.business_mobile ?? '')}`,
-            },
-            {
-                key: 'business_email',
-                section: 'business',
-                read: (values) =>
-                    values.use_personal_email === '1'
-                        ? 'personal'
-                        : (values.business_email ?? ''),
-            },
-            {
-                key: 'business_address',
-                section: 'business',
-                touched: areaPicked,
-                read: (values) =>
-                    values.has_address === '1'
-                        ? (values.detailed_address ?? '')
-                        : '',
-            },
-            {
-                key: 'domain',
-                section: 'domain',
-                read: (values) =>
-                    values.domain_name
-                        ? `${values.domain_name}${values.domain_extension ?? ''}`
-                        : '',
-            },
-        ],
-        [areaPicked],
+        () =>
+            (
+                [
+                    { key: 'legal_name', section: 'personal' },
+                    { key: 'date_of_birth', section: 'personal' },
+                    { key: 'gender', section: 'personal' },
+                    { key: 'country', section: 'personal' },
+                    { key: 'issuing_country', section: 'identity' },
+                    {
+                        key: 'mobile',
+                        section: 'contact',
+                        read: (values) =>
+                            `${values.mobile_country ?? ''} ${phoneDigits(values.mobile ?? '')}`,
+                    },
+                    { key: 'verify_mobile', section: 'contact' },
+                    { key: 'email', section: 'contact' },
+                    { key: 'verify_email', section: 'contact' },
+                    { key: 'business_name', section: 'business' },
+                    {
+                        key: 'business_mobile',
+                        section: 'business',
+                        read: (values) =>
+                            values.use_personal_mobile === '1'
+                                ? 'personal'
+                                : `${values.business_mobile_country ?? ''} ${phoneDigits(values.business_mobile ?? '')}`,
+                    },
+                    {
+                        key: 'business_email',
+                        section: 'business',
+                        read: (values) =>
+                            values.use_personal_email === '1'
+                                ? 'personal'
+                                : (values.business_email ?? ''),
+                    },
+                    {
+                        key: 'business_address',
+                        section: 'business',
+                        touched: areaPicked,
+                        read: (values) => values.detailed_address ?? '',
+                    },
+                ] satisfies EditField[]
+            ).filter((field) => PART_SECTIONS[part].includes(field.section)),
+        [areaPicked, part],
     );
 
     const sections = [
         { key: 'personal', label: t('account.profile_edit.steps.personal') },
         { key: 'contact', label: t('account.profile_edit.steps.contact') },
         { key: 'business', label: t('account.profile_edit.steps.business') },
-        ...(edit.onboarding ? [{ key: 'domain', label: f('domain') }] : []),
-    ];
+    ].filter((section) => PART_SECTIONS[part].includes(section.key));
 
     const signInMobile = readPhone(v.mobile)?.shown ?? v.mobile ?? '';
 
@@ -346,8 +346,38 @@ export default function PartnerEditDialog({
                                 />
                             )}
                         </FormField>
-                        {/* The business's own contacts and address are the
-                            application's: changed while it is being set up. */}
+                        {/* The business address, in the Banij format, right
+                            under the name; empty until one is given (D130). */}
+                        <div className="space-y-4">
+                            <AreaPicker
+                                idPrefix="profile-business"
+                                initial={v.business_address?.location}
+                                districtsUrl={districtsUrl}
+                                areasUrl={areasUrl}
+                                error={errors.area_id}
+                                postcode={v.business_address?.postcode}
+                                postcodeName="postcode"
+                                postcodeError={errors.postcode}
+                                onPick={() => setAreaPicked(true)}
+                            />
+                            <FormField
+                                label={f('detailed_address')}
+                                error={errors.detailed_address}
+                            >
+                                {(field) => (
+                                    <Input
+                                        {...field}
+                                        name="detailed_address"
+                                        defaultValue={
+                                            v.business_address
+                                                ?.detailed_address ?? ''
+                                        }
+                                    />
+                                )}
+                            </FormField>
+                        </div>
+                        {/* The business's own contacts are the application's:
+                            changed while it is being set up. */}
                         {edit.onboarding && (
                             <>
                                 <div className="grid gap-4 sm:grid-cols-2">
@@ -435,103 +465,8 @@ export default function PartnerEditDialog({
                                         </div>
                                     </div>
                                 </div>
-                                <div className="space-y-4">
-                                    {/* An address on record stays: it can
-                                        be changed, not taken away. */}
-                                    {v.business_address === null && (
-                                        <Toggle
-                                            id="profile-has-address"
-                                            checked={hasAddress}
-                                            onChange={setHasAddress}
-                                            label={t(
-                                                'activation.edit.add_address',
-                                            )}
-                                        />
-                                    )}
-                                    <input
-                                        type="hidden"
-                                        name="has_address"
-                                        value={hasAddress ? '1' : '0'}
-                                    />
-                                    <div
-                                        hidden={!hasAddress}
-                                        className="space-y-4"
-                                    >
-                                        <AreaPicker
-                                            idPrefix="profile-business"
-                                            initial={
-                                                v.business_address?.location
-                                            }
-                                            districtsUrl={districtsUrl}
-                                            areasUrl={areasUrl}
-                                            error={errors.area_id}
-                                            postcode={
-                                                v.business_address?.postcode
-                                            }
-                                            postcodeName="postcode"
-                                            postcodeError={errors.postcode}
-                                            onPick={() => setAreaPicked(true)}
-                                        />
-                                        <FormField
-                                            label={f('detailed_address')}
-                                            error={errors.detailed_address}
-                                        >
-                                            {(field) => (
-                                                <Input
-                                                    {...field}
-                                                    name="detailed_address"
-                                                    defaultValue={
-                                                        v.business_address
-                                                            ?.detailed_address ??
-                                                        ''
-                                                    }
-                                                />
-                                            )}
-                                        </FormField>
-                                    </div>
-                                </div>
                             </>
                         )}
-                    </div>
-                );
-            case 'domain':
-                return (
-                    <div className="grid grid-cols-[1fr_auto] items-start gap-2">
-                        <FormField
-                            label={f('domain')}
-                            error={errors.domain_name}
-                        >
-                            {(field) => (
-                                <Input
-                                    {...field}
-                                    name="domain_name"
-                                    className="font-mono"
-                                    defaultValue={v.domain_name}
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t('activation.edit.extension')}
-                            error={errors.domain_extension}
-                        >
-                            {(field) => (
-                                <NativeSelect
-                                    {...field}
-                                    name="domain_extension"
-                                    className="font-mono"
-                                    defaultValue={v.domain_extension}
-                                >
-                                    {edit.extensions.map((extension) => (
-                                        <option
-                                            key={extension}
-                                            value={extension}
-                                        >
-                                            {extension}
-                                        </option>
-                                    ))}
-                                </NativeSelect>
-                            )}
-                        </FormField>
                     </div>
                 );
             default:
@@ -549,14 +484,23 @@ export default function PartnerEditDialog({
 
                 onOpenChange(next);
             }}
-            title={t('account.profile_edit.title')}
-            description={t('account.profile_edit.description')}
+            title={t(`account.profile_edit.parts.${part}.title`)}
+            description={t(`account.profile_edit.parts.${part}.description`)}
             form={AccountProfileController.update.form(accountId)}
             sections={sections}
             fields={fields}
             reasonContext="account_details"
             transform={(values, changed) => ({
                 ...values,
+                // The address is saved only when it was changed, and then
+                // checked whole; left as it was or empty, it stays (D130).
+                has_address:
+                    (areaPicked ||
+                        (values.detailed_address ?? '') !==
+                            (v.business_address?.detailed_address ?? '')) &&
+                    (values.area_id || values.detailed_address)
+                        ? '1'
+                        : '0',
                 sections: changed,
             })}
         >
