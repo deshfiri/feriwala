@@ -71,7 +71,7 @@ class CouponReportController extends Controller
             // A byte-order mark, so a spreadsheet opens Bangla names as Bangla (D6).
             fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, ['Module', 'From', 'To']);
-            fputcsv($handle, [$module->value, $from?->toDateString() ?? '', $to?->toDateString() ?? '']);
+            fputcsv($handle, [$module->value, $from?->toDateString() ?? '', $to->toDateString()]);
             fputcsv($handle, []);
             fputcsv($handle, ['Code', 'Name', 'Uses', 'Given back', 'Discount given', 'Held now', 'Budget', 'Currency']);
 

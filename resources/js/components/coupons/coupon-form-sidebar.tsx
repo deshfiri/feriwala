@@ -146,6 +146,8 @@ export default function CouponFormSidebar({
                 side="right"
                 data-full-phone=""
                 data-test="coupon-drawer"
+                // With no line under the title, nothing describes the panel.
+                {...(description ? {} : { 'aria-describedby': undefined })}
                 className="w-full gap-0 sm:max-w-2xl"
                 // A new coupon starts in its code; a coupon being changed
                 // opens on the panel itself, its code not selected.
@@ -169,22 +171,15 @@ export default function CouponFormSidebar({
                                     : 'common.coupon_form.create_title',
                             )}
                         </SheetTitle>
-                        <SheetDescription
-                            className={cn(!description && 'sr-only')}
-                        >
-                            {description ??
-                                t(
-                                    editing
-                                        ? 'common.coupon_form.edit_title'
-                                        : 'common.coupon_form.create_title',
-                                )}
-                        </SheetDescription>
+                        {description && (
+                            <SheetDescription>{description}</SheetDescription>
+                        )}
                     </SheetHeader>
 
                     <div
                         ref={body}
                         tabIndex={-1}
-                        className="@container min-h-0 flex-1 overflow-y-auto outline-none overscroll-contain px-4 py-5 sm:px-6"
+                        className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 outline-none sm:px-6"
                     >
                         {marked.length > 0 && (
                             <Notice

@@ -548,6 +548,16 @@ describe('settings hub navigation', () => {
         expect(titles).not.toContain('nav.sourcing_groups');
     });
 
+    it('keeps Coupons out of Finance: staff who may see them reach them through the hub (owner, 2026-12-25)', () => {
+        renderFor({
+            permissions: { 'coupon.view': true, 'payment.view': true },
+            account: null,
+        });
+
+        expect(sidebarTitles).not.toContain('nav.coupons');
+        expect(titles).toContain('nav.settings_hub');
+    });
+
     it('hides Packages from staff without package.view', () => {
         renderFor({ permissions: { 'sms.view': true }, account: null });
 
