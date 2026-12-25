@@ -8,9 +8,10 @@ use App\Support\Money\Money;
 /**
  * A whole cart as the server prices it now (§14, P4-5).
  *
- * The subtotal counts purchasable lines only. A cart with a problem on any line,
- * or a price that has changed since the person last saw it, cannot go on to
- * checkout until that is dealt with.
+ * The subtotal counts every line with a price, problem or not, as the minimum
+ * order amount does (D127). A cart with a problem on any line, or a price that
+ * has changed since the person last saw it, cannot go on to checkout until that
+ * is dealt with, so checkout only ever sees a subtotal of purchasable lines.
  */
 readonly class CartQuote
 {

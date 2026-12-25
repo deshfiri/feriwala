@@ -27,6 +27,8 @@ export type NavItem = {
     icon?: LucideIcon | null;
     isActive?: boolean;
     badge?: NavBadge;
+    /** Shown but closed to this account: a lock beside the label (D125). */
+    locked?: boolean;
 
     /**
      * Child entries. A parent that has them expands to reveal them; its own

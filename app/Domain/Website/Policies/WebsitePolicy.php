@@ -55,16 +55,8 @@ class WebsitePolicy
     }
 
     /**
-     * Ask for a new website. The account's own decision, and a paid one.
-     */
-    public function create(User $user): bool
-    {
-        return $this->runsTheBusiness($user);
-    }
-
-    /**
-     * Stand a website up for a partner, on their behalf. Platform staff only:
-     * the partner's own request is {@see create()}.
+     * Stand a website up for a partner. Platform staff only: a partner never
+     * sets up a website themselves (D125), so there is no `create` ability.
      */
     public function provision(User $user): bool
     {

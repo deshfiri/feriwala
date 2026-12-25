@@ -393,17 +393,56 @@ export default function CouponShow({
                                 {scope}
                             </DetailItem>
                             {coupon.module === 'package' && (
-                                <DetailItem
-                                    label={t(
-                                        'billing.package_coupons.field.package',
-                                    )}
-                                >
-                                    {coupon.package?.label ??
-                                        t(
-                                            'billing.package_coupons.all_packages',
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.package_coupons.field.purchases',
                                         )}
-                                </DetailItem>
+                                    >
+                                        {coupon.purchases
+                                            .map(
+                                                (one) =>
+                                                    choices.purchases.find(
+                                                        (option) =>
+                                                            option.value ===
+                                                            one,
+                                                    )?.label ?? one,
+                                            )
+                                            .join(', ')}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.package_coupons.field.included_packages',
+                                        )}
+                                    >
+                                        {coupon.included_packages.length > 0
+                                            ? coupon.included_packages
+                                                  .map((one) => one.label)
+                                                  .join(', ')
+                                            : none('packages')}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'billing.package_coupons.field.excluded_packages',
+                                        )}
+                                    >
+                                        {coupon.excluded_packages.length > 0
+                                            ? coupon.excluded_packages
+                                                  .map((one) => one.label)
+                                                  .join(', ')
+                                            : none('excluded_packages')}
+                                    </DetailItem>
+                                </>
                             )}
+                            <DetailItem
+                                label={t(
+                                    'billing.package_coupons.field.automatic',
+                                )}
+                            >
+                                {coupon.automatic
+                                    ? `${t('common.yes')} · ${t('billing.package_coupons.field.priority')} ${coupon.priority}`
+                                    : t('common.no')}
+                            </DetailItem>
                             <DetailItem
                                 label={t(
                                     'billing.package_coupons.field.audience',

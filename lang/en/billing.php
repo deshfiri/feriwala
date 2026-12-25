@@ -41,6 +41,8 @@ return [
         'applied' => ':code applied',
         'you_save' => 'You save :amount',
         'line' => 'Coupon :code',
+        'applied_automatically' => ':code applied for you',
+        'yours' => 'Your coupons:',
         'refused' => [
             'missing' => 'Enter a coupon code.',
             'unknown' => 'We do not recognise that code.',
@@ -58,6 +60,8 @@ return [
             'first_purchase_only' => 'That code is for a first purchase only.',
             'returning_only' => 'That code is for partners who have bought before.',
             'budget' => 'That code has reached its limit.',
+            'not_for_purchase' => 'That code is not for this payment.',
+            'not_on_package' => 'That code cannot be used on this package.',
         ],
     ],
 
@@ -163,6 +167,14 @@ return [
         'over_limit' => ['reduce' => 'Lower the discount', 'refuse' => 'Refuse the code'],
         'filter' => ['package' => 'Package', 'partner' => 'Partner', 'from' => 'From', 'to' => 'To', 'all_packages' => 'All packages', 'all_partners' => 'All partners'],
         'archive_confirm' => ['title' => 'Archive :code?', 'body' => 'Nobody new can use it. Checkouts already holding it keep their hold.', 'confirm' => 'Archive'],
+        'purchase' => ['activation' => 'New package', 'upgrade' => 'Upgrade', 'renewal' => 'Renewal', 'reactivation' => 'Renewal after it ran out'],
+        'automatic_on' => 'Applies itself',
+        'pricing' => [
+            'title' => 'Some packages take no coupon yet',
+            'missing' => ':package has no minimum selling price.',
+            'below' => ':package costs less than its minimum selling price.',
+            'fix' => 'Set it under Packages.',
+        ],
         'show' => [
             'figures' => ['uses' => 'Times used', 'given' => 'Discount given', 'held' => 'Held by checkouts', 'left' => 'Budget left'],
             'terms' => 'Terms',
@@ -215,6 +227,11 @@ return [
         ],
         'section' => ['discount' => 'Discount', 'limits' => 'Limits', 'partners' => 'Who can use it', 'budget' => 'Budget', 'summary' => 'Summary'],
         'field' => [
+            'purchases' => 'Works on',
+            'included_packages' => 'Only these packages',
+            'excluded_packages' => 'Never these packages',
+            'automatic' => 'Apply it without a code',
+            'priority' => 'Priority',
             'description' => 'Description',
             'audience' => 'Who',
             'assigned_only' => 'Only partners it is given to',
@@ -240,7 +257,7 @@ return [
             'max_discount' => 'Largest discount',
             'active' => 'Active',
         ],
-        'empty_limit' => ['uses' => 'No limit', 'minimum' => 'No minimum', 'maximum' => 'No maximum', 'end' => 'Never', 'budget' => 'No budget', 'partners' => 'Every partner', 'excluded' => 'Nobody'],
+        'empty_limit' => ['packages' => 'Every package', 'excluded_packages' => 'None', 'uses' => 'No limit', 'minimum' => 'No minimum', 'maximum' => 'No maximum', 'end' => 'Never', 'budget' => 'No budget', 'partners' => 'Every partner', 'excluded' => 'Nobody'],
         'type' => ['percent' => 'Percentage', 'fixed' => 'Fixed amount'],
         'scope' => [
             'package_fee' => 'Package fee',
@@ -251,6 +268,8 @@ return [
         'column' => ['code' => 'Code', 'applies_to' => 'Comes off', 'value' => 'Discount', 'used' => 'Used', 'given' => 'Given', 'budget' => 'Budget', 'starts' => 'Starts', 'expires' => 'Ends', 'status' => 'Status', 'edit' => 'Edit', 'actions' => 'Actions'],
         'summary' => ['up_to' => 'up to :amount', 'min' => 'min :amount', 'per_partner' => ':count per partner'],
         'refused' => [
+            'package_both' => 'A package cannot be both chosen and kept out.',
+            'purchases' => 'Choose at least one payment it works on.',
             'module' => 'A package coupon stays a package coupon, and a wholesale one a wholesale one.',
             'budget' => 'Enter a budget above ৳0, or leave it empty for no budget.',
             'partner_both' => 'A partner cannot be both allowed and kept out.',

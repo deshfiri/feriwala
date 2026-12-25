@@ -7,6 +7,7 @@ use App\Concerns\HasPublicId;
 use App\Domain\Billing\Enums\CouponAudience;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\CouponOverLimit;
+use App\Domain\Billing\Enums\CouponPurchase;
 use App\Domain\Billing\Enums\CouponScope;
 use App\Domain\Billing\Enums\DiscountType;
 use App\Domain\Billing\Enums\RedemptionStatus;
@@ -35,6 +36,9 @@ use RoundingMode;
  * @property Money|null $amount a fixed coupon's amount, flat Taka (D118)
  * @property string $currency_code
  * @property CouponScope $applies_to
+ * @property list<string>|null $purchases the package purchases it works on (D124)
+ * @property bool $automatic applies itself when no code is typed (D124)
+ * @property int $priority the higher first, when two automatic coupons give the same
  * @property int|null $package_id
  * @property Money|null $minimum_spend
  * @property Money|null $maximum_discount
@@ -93,6 +97,9 @@ class Coupon extends Model
             'per_account_limit' => 'integer',
             'audience' => CouponAudience::class,
             'assigned_only' => 'boolean',
+            'purchases' => 'array',
+            'automatic' => 'boolean',
+            'priority' => 'integer',
             'budget_total' => MoneyCast::class,
             'budget_daily' => MoneyCast::class,
             'budget_per_partner' => MoneyCast::class,
@@ -131,6 +138,24 @@ class Coupon extends Model
     public function partners(): HasMany
     {
         return $this->hasMany(CouponPartner::class);
+    }
+
+    /**
+     * @return HasMany<CouponPackage, $this>
+     */
+    public function packageRules(): HasMany
+    {
+        return $this->hasMany(CouponPackage::class);
+    }
+
+    /**
+     * Whether it works on this kind of package purchase. A package coupon
+     * that names none works on a new package only, as every coupon did
+     * before purchases could be chosen.
+     */
+    public function worksOn(CouponPurchase $purchase): bool
+    {
+        return in_array($purchase->value, $this->purchases ?? [CouponPurchase::Activation->value], true);
     }
 
     /**

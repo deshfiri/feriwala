@@ -12,7 +12,6 @@ import {
     Mail,
     Megaphone,
     PackageSearch,
-    Plus,
     Palette,
     Settings,
     Share2,
@@ -44,7 +43,7 @@ import { show as adminIntegration } from '@/routes/admin/websites/integration';
 import { index as adminMarketing } from '@/routes/admin/websites/marketing';
 import { index as adminMessages } from '@/routes/admin/websites/messages';
 import { index as adminProducts } from '@/routes/admin/websites/products';
-import { create as createWebsite, show } from '@/routes/websites';
+import { show } from '@/routes/websites';
 import { index as coupons } from '@/routes/websites/coupons';
 import { index as marketing } from '@/routes/websites/marketing';
 import { index as messages } from '@/routes/websites/messages';
@@ -95,7 +94,7 @@ type Props = {
     website: {
         id: string;
         name: string;
-        host?: string;
+        host?: string | null;
         logo_url?: string | null;
         status?: string;
         status_label?: string;
@@ -125,15 +124,8 @@ export default function WebsiteWorkspace({
     const { t } = useTranslation();
     // The account's other websites, for switching on a day-to-day page.
     const switcher =
-        (
-            usePage().props as {
-                website_switcher?: SwitchWebsite[];
-                website_can_add?: boolean;
-            }
-        ).website_switcher ?? [];
-    const canAdd =
-        (usePage().props as { website_can_add?: boolean }).website_can_add ??
-        false;
+        (usePage().props as { website_switcher?: SwitchWebsite[] })
+            .website_switcher ?? [];
     const standalone = scope === 'partner' && DAY_TO_DAY.includes(current);
     const groups = menu(website.id, scope === 'admin', canManage);
     const here = groups
@@ -224,7 +216,6 @@ export default function WebsiteWorkspace({
                                 <WebsiteSwitcher
                                     current={website}
                                     websites={switcher}
-                                    canAdd={canAdd}
                                     hrefFor={samePlace}
                                 />
                             ) : (
@@ -297,7 +288,6 @@ export default function WebsiteWorkspace({
                             <WebsiteSwitcher
                                 current={website}
                                 websites={switcher}
-                                canAdd={canAdd}
                                 hrefFor={samePlace}
                                 compact
                             />
@@ -550,19 +540,17 @@ function WebsiteMark({ website }: { website: SwitchWebsite }) {
 
 /**
  * The website's name, and the way to another of the account's websites: the
- * same page opens on the one chosen. With room in the package, a new website
- * is one step away.
+ * same page opens on the one chosen. Never a way to add one: Banij sets
+ * websites up (D125).
  */
 function WebsiteSwitcher({
     current,
     websites,
-    canAdd,
     hrefFor,
     compact = false,
 }: {
     current: { id: string; name: string };
     websites: SwitchWebsite[];
-    canAdd: boolean;
     hrefFor: (id: string) => string;
     compact?: boolean;
 }) {
@@ -617,26 +605,6 @@ function WebsiteSwitcher({
                         )}
                     </DropdownMenuItem>
                 ))}
-                {canAdd && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            asChild
-                            className="gap-2.5"
-                            data-test="website-add"
-                        >
-                            <Link href={createWebsite.url()}>
-                                <span
-                                    aria-hidden="true"
-                                    className="grid size-6 shrink-0 place-items-center rounded-md border border-dashed"
-                                >
-                                    <Plus className="size-3.5" />
-                                </span>
-                                {t('website.menu.add')}
-                            </Link>
-                        </DropdownMenuItem>
-                    </>
-                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );

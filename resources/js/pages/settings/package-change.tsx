@@ -8,6 +8,11 @@ import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import { edit as billingAddress } from '@/routes/subscription/billing-address';
 import { store } from '@/routes/subscription/change';
+import PackageChangeController from '@/actions/App/Http/Controllers/Erp/PackageChangeController';
+import CheckoutCoupon, {
+    type CheckoutCouponOutcome,
+    type GivenCoupon,
+} from '@/components/checkout-coupon';
 import { isPositive, type Money } from '@/lib/money';
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
 
@@ -37,12 +42,17 @@ type Option = {
         total_to_remove: number;
         excess: Excess[];
     };
-    quote: { is_payable: boolean };
+    quote: { is_payable: boolean; total: Money };
+    /** This package's own coupon outcome: a code can fit one and not another (D124). */
+    coupon: CheckoutCouponOutcome | null;
 };
 
 type Props = {
     current: { package: string | null; expires_at: string | null };
     options: Option[];
+    /** The code typed for this change, if any. */
+    coupon_code?: string | null;
+    given_coupons?: GivenCoupon[];
     gateways: { name: string; label: string; fx?: GatewayFx | null }[];
     /** Null unless the account has no complete billing address yet. */
     payer_address?: { gateways: string[] } | null;
@@ -66,12 +76,22 @@ type Props = {
 export default function PackageChange({
     current,
     options,
+    coupon_code: couponCode = null,
+    given_coupons: givenCoupons = [],
     gateways,
     payer_address: payerAddress = null,
 }: Props) {
     const { t, locale } = useTranslation();
     const [choosing, setChoosing] = useState<string | null>(null);
     const gateway = gateways[0]?.name ?? '';
+    const upgrades = options.filter((option) => option.direction === 'upgrade');
+    // The box shows the coupon as it stands across the upgrades: applied
+    // where it fits one, otherwise why it fits none. The saving is per package.
+    const outcomes = upgrades
+        .map((option) => option.coupon)
+        .filter((one): one is CheckoutCouponOutcome => one !== null);
+    const pageCoupon =
+        outcomes.find((one) => one.accepted) ?? outcomes[0] ?? null;
 
     const date = (value: string | null) =>
         value === null ? '—' : new Date(value).toLocaleDateString(locale);
@@ -113,6 +133,21 @@ export default function PackageChange({
                     {current.expires_at !== null &&
                         ` · ${t('package.subscription.expires')} ${date(current.expires_at)}`}
                 </p>
+
+                {upgrades.length > 0 && (
+                    <div className="bg-card rounded-xl border p-4">
+                        <CheckoutCoupon
+                            form={PackageChangeController.applyCoupon.form()}
+                            coupon={
+                                pageCoupon === null
+                                    ? null
+                                    : { ...pageCoupon, discount: null }
+                            }
+                            typed={couponCode}
+                            given={givenCoupons}
+                        />
+                    </div>
+                )}
 
                 {options.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
@@ -186,6 +221,29 @@ export default function PackageChange({
                                         </dd>
                                     </div>
 
+                                    {option.coupon?.accepted === true &&
+                                        option.coupon.discount !== null && (
+                                            <div>
+                                                <dt className="text-muted-foreground text-xs">
+                                                    {t('billing.coupons.line', {
+                                                        code:
+                                                            option.coupon
+                                                                .code ?? '',
+                                                    })}
+                                                </dt>
+                                                <dd>
+                                                    <MoneyAmount
+                                                        amount={
+                                                            option.coupon
+                                                                .discount
+                                                        }
+                                                        direction="credit"
+                                                        showSign
+                                                    />
+                                                </dd>
+                                            </div>
+                                        )}
+
                                     {isPositive(option.additional_deposit) && (
                                         <div>
                                             <dt className="text-muted-foreground text-xs">
@@ -201,6 +259,27 @@ export default function PackageChange({
                                         </div>
                                     )}
                                 </dl>
+
+                                {option.coupon !== null && (
+                                    <p
+                                        className={
+                                            option.coupon.accepted
+                                                ? 'text-sm font-medium'
+                                                : 'text-muted-foreground text-sm'
+                                        }
+                                    >
+                                        {option.coupon.accepted ? (
+                                            <>
+                                                {t('package.change.to_pay')}{' '}
+                                                <MoneyAmount
+                                                    amount={option.quote.total}
+                                                />
+                                            </>
+                                        ) : (
+                                            option.coupon.reason
+                                        )}
+                                    </p>
+                                )}
 
                                 {!option.is_allowed && (
                                     <div className="space-y-1 rounded-lg border border-dashed p-3 text-sm">

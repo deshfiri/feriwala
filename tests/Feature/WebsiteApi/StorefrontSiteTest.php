@@ -36,7 +36,8 @@ describe('GET /site', function () {
             ->assertJsonPath('data.name', 'Karim Fashion')
             ->assertJsonPath('data.status', 'open')
             ->assertJsonPath('data.hosts.primary', 'karim.example')
-            ->assertJsonPath('data.hosts.subdomain', $this->website->subdomain.'.'.config('website.storefront_domain'))
+            // Kept for older storefronts, always null: no Banij subdomain (D125).
+            ->assertJsonPath('data.hosts.subdomain', null)
             ->assertJsonPath('data.branding.tagline', 'Cotton for every season')
             ->assertJsonPath('data.contact.email', 'hello@karim.example')
             ->assertJsonPath('data.currency', 'BDT')
@@ -130,22 +131,27 @@ describe('GET /site', function () {
 });
 
 describe('a stated storefront host', function () {
-    it('is accepted when it is this website\'s own subdomain or active domain', function () {
+    it('is accepted when it is this website\'s own active domain', function () {
         WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'karim.example']);
-        $subdomain = $this->website->subdomain.'.'.config('website.storefront_domain');
 
-        foreach ([$subdomain, 'KARIM.example.', 'karim.example:443'] as $host) {
+        foreach (['karim.example', 'KARIM.example.', 'karim.example:443'] as $host) {
             storefrontCall($this->credential, $this->secret, 'site', overrides: [
                 'headers' => ['X-Banij-Storefront-Host' => $host],
             ])->assertOk();
         }
     });
 
+    it('is refused on the website\'s old feriwala.shop subdomain: Banij provides no fallback address (D125)', function () {
+        storefrontCall($this->credential, $this->secret, 'site', overrides: [
+            'headers' => ['X-Banij-Storefront-Host' => $this->website->subdomain.'.feriwala.shop'],
+        ])->assertForbidden()->assertJsonPath('error.code', 'host_mismatch');
+    });
+
     it('is refused when it belongs to another website, so a request cannot change shops', function () {
         $other = Website::factory()->forAccount(websiteTestAccount())->active()->create();
         WebsiteDomain::factory()->serving()->create(['website_id' => $other->id, 'domain' => 'other.example']);
 
-        foreach (['other.example', $other->subdomain.'.'.config('website.storefront_domain')] as $host) {
+        foreach (['other.example', $other->subdomain.'.feriwala.shop'] as $host) {
             storefrontCall($this->credential, $this->secret, 'site', overrides: [
                 'headers' => ['X-Banij-Storefront-Host' => $host],
             ])->assertForbidden()->assertJsonPath('error.code', 'host_mismatch');

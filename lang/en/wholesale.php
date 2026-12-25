@@ -44,7 +44,7 @@ return [
         'checkout' => 'Proceed to checkout',
 
         'problems_title' => 'Some products need attention',
-        'problems_help' => 'Change the quantity or remove the product. A product with a problem is left out of the subtotal until then.',
+        'problems_help' => 'Change the quantity or remove the product to go on to checkout.',
 
         'add' => 'Add to cart',
         'add_quantity' => 'Quantity to order',

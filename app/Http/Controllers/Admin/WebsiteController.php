@@ -136,10 +136,10 @@ class WebsiteController extends Controller
     /**
      * Stand a website up for a partner.
      *
-     * The same action the partner's own request runs, so the package's website
-     * limit, its slot and the setup, domain and hosting charges are exactly what
-     * they would have been had the partner asked: staff create the website, they
-     * do not waive what it costs. A partner at their limit closes one first.
+     * The only way a website comes to be: a partner never sets one up (D125).
+     * The package's website limit, its slot and the setup, domain and hosting
+     * charges all hold: staff create the website, they do not waive what it
+     * costs. A partner at their limit closes one first.
      */
     public function store(Request $request, RequestWebsite $requestWebsite): RedirectResponse
     {
@@ -314,7 +314,7 @@ class WebsiteController extends Controller
                 // What the storefront keeps in its public site.config.json.
                 'website_id' => $website->public_id,
                 'primary_host' => app(WebsiteAddresses::class)->hosts($website)[0]
-                    ?? $website->subdomain.'.'.config('website.storefront_domain'),
+                    ?? $website->host(),
             ],
         ];
     }

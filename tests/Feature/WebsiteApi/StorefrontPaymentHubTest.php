@@ -24,6 +24,7 @@ use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Models\WebhookDelivery;
 use App\Domain\Website\Models\Website;
+use App\Domain\Website\Models\WebsiteDomain;
 use App\Domain\Website\Models\WebsiteProduct;
 use App\Domain\Website\WebsiteAddresses;
 use App\Support\Money\Currency;
@@ -91,6 +92,8 @@ beforeEach(function () {
     // A Conditional account takes cash on delivery only with wallet cover.
     websiteTestWallet($this->account, '100000.00');
     $this->website = Website::factory()->forAccount($this->account)->active()->create(['domain' => 'shop.test']);
+    // Serving, so the shop has a home to send customers back to (D125).
+    WebsiteDomain::factory()->serving()->create(['website_id' => $this->website->id, 'domain' => 'shop.test']);
 
     [$this->credential, $this->secret] = storefrontCredential($this->website, [
         CredentialScope::OrdersWrite, CredentialScope::OrdersRead, CredentialScope::CustomersWrite, CredentialScope::CatalogRead,

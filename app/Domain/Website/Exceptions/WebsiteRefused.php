@@ -58,6 +58,12 @@ class WebsiteRefused extends RuntimeException
     }
 
     /** The address is neither a domain nor a local address. */
+    /** A website with no domain yet has no address to send anything to (D125). */
+    public static function noAddress(): self
+    {
+        return new self(__('website.refused.no_address'), 'website');
+    }
+
     public static function addressInvalid(): self
     {
         return new self(__('website.refused.address_invalid'), 'address');

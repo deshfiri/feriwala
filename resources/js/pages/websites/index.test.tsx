@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
-import { render, screen, within } from '@testing-library/react';
+import { configure, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type {
     WebsiteAllocationCard,
     WebsiteOwnerSummary,
 } from '@/types/website';
+
+configure({ testIdAttribute: 'data-test' });
 
 const websitesPage = vi.hoisted(() => ({
     props: { translations: {} } as Record<string, unknown>,
@@ -44,7 +46,7 @@ function summary(
         hosting_record: null,
         id: '01WEBSITE',
         name: 'Nasrin Fashion',
-        host: 'nasrin.feriwala.shop',
+        host: 'nasrinfashion.com',
         status: 'active',
         status_label: 'Active',
         is_live: true,
@@ -93,39 +95,46 @@ function allocationCard(
 }
 
 describe('the websites a package allocates', () => {
-    it('shows a pending allocation with its package-based dates and a way to set it up', () => {
-        render(
-            <Websites
-                allocations={[allocationCard()]}
-                websites={[]}
-                entitlement={{
-                    allowed: true,
-                    expired: false,
-                    limit: 1,
-                    used: 0,
-                    remaining: 1,
-                }}
-                can={{ create: true }}
-            />,
-        );
+    it('says only that setup is pending, with Contact opening a support ticket', () => {
+        websitesPage.props = {
+            translations: {},
+            account: { managesSupport: true },
+        };
 
-        const card = screen.getByRole('article');
+        try {
+            render(
+                <Websites
+                    allocations={[allocationCard()]}
+                    websites={[]}
+                    entitlement={{
+                        allowed: true,
+                        expired: false,
+                        limit: 1,
+                        used: 0,
+                        remaining: 1,
+                    }}
+                />,
+            );
 
-        expect(
-            within(card).getByText('Karim Traders', { selector: 'h3' }),
-        ).toBeInTheDocument();
-        expect(within(card).getByText('Pending setup')).toBeInTheDocument();
-        expect(
-            within(card).getByText('website.allocation.not_set_up'),
-        ).toBeInTheDocument();
-        expect(
-            within(card).getAllByText('website.allocation.days_left'),
-        ).toHaveLength(2);
-        expect(
-            within(card).getByRole('link', {
-                name: 'website.allocation.set_up',
-            }),
-        ).toBeInTheDocument();
+            expect(
+                screen.getByText('website.index.setup_pending_title'),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByText('website.index.setup_pending_body'),
+            ).toBeInTheDocument();
+            // The one thing to press: a support ticket.
+            expect(screen.getAllByRole('link')).toHaveLength(1);
+            expect(
+                screen.getByRole('link', { name: 'website.index.contact' }),
+            ).toHaveAttribute('href', '/support/create');
+            // No dates, no cards, nothing to set up (D125).
+            expect(
+                screen.queryByText('website.allocation.days_left'),
+            ).not.toBeInTheDocument();
+            expect(screen.queryByRole('article')).not.toBeInTheDocument();
+        } finally {
+            websitesPage.props = { translations: {} };
+        }
     });
 
     it('shows a set-up website once, on its card, with its address and domain', () => {
@@ -164,7 +173,6 @@ describe('the websites a package allocates', () => {
                     used: 1,
                     remaining: 0,
                 }}
-                can={{ create: true }}
             />,
         );
 
@@ -209,7 +217,6 @@ describe('the websites a package allocates', () => {
                     used: 0,
                     remaining: 1,
                 }}
-                can={{ create: true }}
             />,
         );
 
@@ -219,7 +226,7 @@ describe('the websites a package allocates', () => {
         ).toBeInTheDocument();
         // A lapsed term is renewed, not set up.
         expect(
-            screen.queryByRole('link', { name: 'website.allocation.set_up' }),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 
@@ -234,16 +241,26 @@ describe('the websites a package allocates', () => {
         try {
             render(
                 <Websites
-                    allocations={[allocationCard()]}
-                    websites={[]}
+                    allocations={[
+                        allocationCard({
+                            website: {
+                                id: '01WEBSITE',
+                                host: 'nasrin.example.com',
+                                url: 'https://nasrin.example.com',
+                            },
+                            status: 'active',
+                            status_label: 'Active',
+                            status_tone: 'success',
+                        }),
+                    ]}
+                    websites={[summary()]}
                     entitlement={{
                         allowed: true,
                         expired: false,
                         limit: 1,
-                        used: 0,
-                        remaining: 1,
+                        used: 1,
+                        remaining: 0,
                     }}
-                    can={{ create: true }}
                 />,
             );
 
@@ -255,7 +272,7 @@ describe('the websites a package allocates', () => {
 });
 
 describe('the account’s websites', () => {
-    it('says what the package allows rather than hiding the door', () => {
+    it('locks the page when the package has no website', () => {
         render(
             <Websites
                 allocations={[]}
@@ -267,19 +284,24 @@ describe('the account’s websites', () => {
                     used: 0,
                     remaining: 0,
                 }}
-                can={{ create: true }}
             />,
         );
 
+        // Locked (D125): said in a title and a line, nothing to press.
         expect(
-            screen.getByText('website.index.not_entitled'),
+            screen.getByText('website.index.locked_title'),
         ).toBeInTheDocument();
         expect(
-            screen.queryByRole('link', { name: 'website.index.request' }),
+            screen.getByText('website.index.locked_body'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button')).not.toBeInTheDocument();
     });
 
-    it('offers the request only while the package has room left', () => {
+    it('says setup is pending until Banij sets one up, and never offers a request', () => {
         const { unmount } = render(
             <Websites
                 allocations={[]}
@@ -291,14 +313,14 @@ describe('the account’s websites', () => {
                     used: 0,
                     remaining: 1,
                 }}
-                can={{ create: true }}
             />,
         );
 
         expect(
-            screen.getAllByRole('link', { name: 'website.index.request' })
-                .length,
-        ).toBeGreaterThan(0);
+            screen.getByText('website.index.setup_pending_title'),
+        ).toBeInTheDocument();
+        // Contact only for those who may raise a ticket.
+        expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
         unmount();
 
@@ -313,7 +335,6 @@ describe('the account’s websites', () => {
                     used: 1,
                     remaining: 0,
                 }}
-                can={{ create: true }}
             />,
         );
 
@@ -321,11 +342,11 @@ describe('the account’s websites', () => {
             screen.getByText('website.index.limit_reached'),
         ).toBeInTheDocument();
         expect(
-            screen.queryByRole('link', { name: 'website.index.request' }),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 
-    it('offers no request on an expired website entitlement, and says why', () => {
+    it('says why on an expired website entitlement, and shows no setup pending', () => {
         render(
             <Websites
                 allocations={[
@@ -343,7 +364,6 @@ describe('the account’s websites', () => {
                     used: 0,
                     remaining: 0,
                 }}
-                can={{ create: true }}
             />,
         );
 
@@ -354,10 +374,7 @@ describe('the account’s websites', () => {
             screen.queryByText('website.index.limit_reached'),
         ).not.toBeInTheDocument();
         expect(
-            screen.queryByRole('link', { name: 'website.index.request' }),
-        ).not.toBeInTheDocument();
-        expect(
-            screen.queryByRole('link', { name: 'website.allocation.set_up' }),
+            screen.queryByText('website.index.setup_pending_title'),
         ).not.toBeInTheDocument();
     });
 
@@ -386,7 +403,6 @@ describe('the account’s websites', () => {
                     allocations={[]}
                     websites={[summary()]}
                     entitlement={entitlement}
-                    can={{ create: true }}
                 />,
             );
 
@@ -406,7 +422,6 @@ describe('the account’s websites', () => {
                     allocations={[]}
                     websites={[summary()]}
                     entitlement={entitlement}
-                    can={{ create: true }}
                 />,
             );
 
@@ -436,7 +451,6 @@ describe('the account’s websites', () => {
                     used: 1,
                     remaining: null,
                 }}
-                can={{ create: true }}
             />,
         );
 
@@ -470,7 +484,6 @@ describe('a website without a package', () => {
                     used: 1,
                     remaining: 0,
                 }}
-                can={{ create: true }}
             />,
         );
 

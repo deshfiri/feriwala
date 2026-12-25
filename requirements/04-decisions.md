@@ -3744,7 +3744,27 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Who may:** new `coupon.*` permissions (view, create, edit, archive, assign), held by Admin and Package Manager; platform staff only. Every change is audited and written into the coupon's history.
 - **Typing codes is limited** to 10 a minute per person at every checkout, web and app, so codes cannot be guessed.
 
-**Next:** release 2, package side (minimum selling price per package, coupons on upgrades and renewals, a renewal of an expired package as reactivation, automatic coupons, the payment summary); release 3, wholesale side (switched on, a code box, product and category rules, per-product profit protection, delivery coupons, order edits against the saved snapshot); release 4, reports with CSV export.
+**Release 2 — the package side:**
+
+- **Every package gets a minimum selling price** on its form. No coupon takes the package's own fee (the package fee, an upgrade's fee or the renewal fee) below it. Banij keeps no fulfilment cost for a package, so the minimum price is the whole floor; a cost is never taken as zero. Until staff set it, no coupon works on that package, and the Coupons screen lists the packages without one, and any whose fee is already below it. The registration fee is a fee of its own and is not held to the package's minimum.
+- **The most a coupon may take off** is what the minimum leaves: off the package fee, the fee less the minimum; off both fees, as much as keeps the package fee's share of the discount above the minimum (the discount is shared in proportion to the fees); off the registration fee, all of it. A discount over that is lowered to it, or the code refused, as the coupon says (the same choice as for budgets). The partner is told only "That code cannot be used on this package", never the minimum.
+- **A package coupon names the payments it works on:** a new package, an upgrade, a renewal, a renewal after the term ran out (the partner coming back). Every coupon that existed works on a new package only, as before. **It can be kept to chosen packages, or off some.** The single package a coupon named becomes its one chosen package.
+- **Upgrades:** the coupon comes off what is still owed after the credit for unused time, never the credit, and never more than is owed; the extra deposit is never discounted. A move down takes no coupon. **Renewals:** off the renewal fee. Both have a coupon box on their page, on the website and in the app, held at payment as at onboarding.
+- **Coupons that apply themselves:** a coupon can be set to apply without a code. With no code typed, a checkout shows the one that takes most off, or the higher priority when two give the same, with "applied for you" and Remove. Remove means no coupon until one is typed. The coupons staff gave a partner are listed under the box, to use with a tap.
+- **One coupon a payment.** Coupons are not combined.
+- **The purchase keeps how its discount was worked out** (the payment, the package's price, its minimum and the most off) with its snapshot, for staff only.
+
+**Next:** release 3, wholesale side (switched on, a code box, product and category rules, per-product profit protection, delivery coupons, order edits against the saved snapshot); release 4, reports with CSV export.
+
+## D125 — Banij sets up every partner website; a partner never asks for one (2026-12-24) — **amends §16.2 (P5-8) and D88**
+
+**Instructed by the Project Owner on 2026-12-24,** on the partner's "Request a website" page with its `your-shop.feriwala.shop` hint: "remove that and website will be setup from our admin why its showing from the partner panel", then "remove those from the core not just screen … when a website is not setup it will show the mywebsite page but show setup pending with banij consistent UI".
+
+- **Only Banij staff create a website,** from Admin → Websites → Create (`admin.websites.store`, ability `provision`). The package's website limit, its slot and the setup, domain and hosting charges are unchanged: the same action runs, and the partner still pays the charges from their wallet.
+- **Gone from the core, not only the screen:** the partner page, its `websites.create` and `websites.store` routes, the controller methods, the policy's `create` ability, the switcher's "Add website", the package card's "Set up website" and the request classes. Nothing anywhere shows the `feriwala.shop` address hint.
+- **Mobile app:** `can.create` is always `false`. The old `GET /websites/create` and `POST /websites` always answer `403` with the code `website_set_up_by_banij` and a message to show; the app should drop its "Request a website" screen.
+- **Manage website is always in the partner menu** (Project Owner, same day). With no website in the package it carries a lock and opens "Website access locked" ("Your current package does not include a website."). With one Banij has not set up yet, the menu shows nothing extra, and the page says only "Website setup pending" ("Our team is setting up your website. You will be able to manage your website once the setup is complete.") with a **Contact** button that opens a new support ticket. No domain or hosting dates, no cards, nothing that sets anything up ("why there is domain hosting expiring date is showing, and why in the sidebar setup is pending"). Website products, coupons and messages join it once a website exists.
+- **No `feriwala.shop` anywhere** ("remove that feriwala.app from the core"): Banij provides no fallback address. A website's address is its own domain, set up by Banij; until then it has none and screens say "Not set up yet". The `storefront_domain` setting is gone, and `name.feriwala.shop` is no longer recognised for certificates, return links, webhooks or tracking. The store site API keeps `hosts.subdomain`, always `null`. The `subdomain` column stays as each website's unique internal label. Before release, a read-only count on live of open websites with no domain, shown to the owner.
 
 ## D126 — Staff can adjust or cancel any payable, paid or not (2026-12-25) — **amends D122 and D86**
 
@@ -3757,3 +3777,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **A sale's payable after an adjustment:** if the sale changes later (products back, order cancelled), the payable goes down only by what the sale itself lost, never below nothing. One staff set to zero or cancelled still counts as charged, so the storefront profit does not go back to review.
 - **What D122 said that no longer holds:** "Lower amount" and the old "Cancel due" are gone. Money already taken is now given back when the amount goes below it, and a sale's payable can be adjusted by hand. Adding a due by hand stays as D122 says.
 - **Partner side:** the payable shows its amount now, what Banij raised and what was lowered, refunded or cancelled, with each step in its history ("Raised by Banij", "Lowered by Banij", "Refunded to the wallet by Banij") and no staff name. They are notified when a payable is adjusted or cancelled.
+
+## D127 — The wholesale cart's Subtotal matches the minimum order amount (2026-12-24) — **amends §14's cart subtotal; extends D116**
+
+**Asked for by the Project Owner on 2026-12-24:** "make subtotal match the minimum order amount". A cart whose products were all below the per-product minimum showed Subtotal ৳0.00 beside Minimum order amount ৳1,380.00 / ৳500.00.
+
+- **The cart's Subtotal counts every line Banij can still price**, problem or not: the same lines, at the same prices, that the minimum order amount counts. The two figures always agree, on the web and in the app.
+- **A line with no price still counts nowhere.** A product withdrawn from the account has no price, as before.
+- **A problem still closes checkout** until it is fixed or the product is removed. A line below its minimum, over its maximum, short of stock, or on a switched-off variation shows its line total and counts in the Subtotal, but the cart cannot go on. Checkout, coupons and placing the order accept only a ready cart, which has no problem lines, so what anyone pays is unchanged.
+- **Wording:** the "Some products need attention" notice no longer says such a product is left out of the subtotal; it asks to change the quantity or remove the product to go on to checkout.

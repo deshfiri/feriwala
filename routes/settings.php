@@ -103,6 +103,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.renew.show');
     Route::post('settings/subscription/renew', [RenewalController::class, 'pay'])
         ->name('subscription.renew.pay');
+    // A coupon code for the renewal (D124): kept, never spent until payment.
+    Route::post('settings/subscription/renew/coupon', [RenewalController::class, 'applyCoupon'])
+        ->middleware('throttle:coupon-codes')
+        ->name('subscription.renew.coupon');
 
     /*
      * Moving to another package (§8.3). Same group and the same reasoning: an
@@ -113,6 +117,10 @@ Route::middleware(['auth', 'business.activated'])->group(function () {
         ->name('subscription.change.index');
     Route::post('settings/subscription/change', [PackageChangeController::class, 'store'])
         ->name('subscription.change.store');
+    // A coupon code for an upgrade (D124): kept, never spent until payment.
+    Route::post('settings/subscription/change/coupon', [PackageChangeController::class, 'applyCoupon'])
+        ->middleware('throttle:coupon-codes')
+        ->name('subscription.change.coupon');
 
     /*
      * The billing address every online payment is made with, on any gateway.

@@ -6,7 +6,7 @@ import type { Money } from '@/lib/money';
 export type WebsiteSummary = {
     id: string;
     name: string;
-    host: string;
+    host: string | null;
     status: string;
     status_label: string;
     is_live: boolean;
@@ -91,7 +91,7 @@ export type WebsiteAllocationCard = {
     slot: number;
     name: string;
     /** Null until the partner has set the website up. */
-    website: { id: string; host: string; url: string } | null;
+    website: { id: string; host: string | null; url: string | null } | null;
     domain_name: string | null;
     partner_name: string;
     time_left: WebsiteTimeLeft;

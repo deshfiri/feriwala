@@ -172,6 +172,18 @@ export default function PackageDialog({
                                         defaultValue={row?.renewal_fee?.amount}
                                         error={errors.renewal_fee}
                                     />
+                                    <MoneyInput
+                                        id="minimum_price"
+                                        name="minimum_price"
+                                        label={t('package.form.minimum_price')}
+                                        helpText={t(
+                                            'package.form.minimum_price_help',
+                                        )}
+                                        defaultValue={
+                                            row?.minimum_price?.amount
+                                        }
+                                        error={errors.minimum_price}
+                                    />
 
                                     <div className="grid gap-2">
                                         <Label htmlFor="renewal_frequency">

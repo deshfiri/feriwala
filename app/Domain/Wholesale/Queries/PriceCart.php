@@ -32,8 +32,11 @@ use App\Support\Money\Money;
  *   - **price** — {@see WholesalePriceResolver} at the line's quantity, so the
  *     quantity pricing in force today is the price charged.
  *
- * A problem on a line keeps it out of the subtotal; a unit price that differs
- * from what the person was last shown is flagged, never silently charged.
+ * The subtotal counts every line Banij can still price, problem or not, the same
+ * lines the minimum order amount counts, so the two figures always agree (D127).
+ * A problem on a line still keeps the cart from checkout until it is dealt with,
+ * and a unit price that differs from what the person was last shown is flagged,
+ * never silently charged.
  */
 class PriceCart
 {
@@ -85,7 +88,7 @@ class PriceCart
             $line = $this->line($item, $account, $available, $rules);
             $lines[] = $line;
 
-            if ($line->isPurchasable() && $line->lineTotal !== null) {
+            if ($line->lineTotal !== null) {
                 $subtotal = $subtotal->plus($line->lineTotal);
             }
         }

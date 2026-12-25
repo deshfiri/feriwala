@@ -27,6 +27,8 @@ class PayCheckoutRequest extends FormRequest
             'gateway' => ['required', 'string', Rule::in(app(PaymentGatewayManager::class)->availableFor(Currency::base()))],
             /** A coupon code to apply. The server re-validates it and the quote is recalculated; nothing sent here sets a price. */
             'coupon' => ['nullable', 'string', 'max:40'],
+            /** True once the partner removed the coupon that applied itself: pay without it. */
+            'skip_automatic' => ['nullable', 'boolean'],
         ];
     }
 }
