@@ -40,6 +40,7 @@ use App\Support\Errors\ErrorReference;
 use App\Support\Errors\RecordErrorReport;
 use App\Support\Errors\RenderFriendlyError;
 use App\Support\Errors\RestrictedAccess;
+use App\Support\Localization\LinesOutsidePage;
 use App\Support\Security\SignInPortal;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -65,7 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'catalog_per_page']);
+        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'catalog_per_page', LinesOutsidePage::INLINE_COOKIE]);
 
         // Global, for web, storefront and mobile alike: every uploaded photo
         // is under 2 MB before any rule or store sees it (D66).

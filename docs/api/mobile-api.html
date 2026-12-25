@@ -18,10 +18,10 @@
         <tbody>
             <tr><td><code>/docs/mobile</code></td><td>Swagger UI (view <code>docs.swagger</code>)</td></tr>
             <tr><td><code>/docs/mobile.json</code></td><td>Raw OpenAPI 3.1 document</td></tr>
-            <tr><td><code>/docs/mobile/scramble</code></td><td>Scramble's own UI</td></tr>
+            <tr><td><code>/docs/mobile/scramble</code></td><td>Scramble's own UI (staff only)</td></tr>
         </tbody>
     </table>
-    <p>The document is generated from the routes, Form Requests, API Resources and controller PHPDoc by Scramble (<code>App\Providers\ApiServiceProvider</code>), so it cannot drift from the code. Its introduction is <code>docs/api/mobile.md</code>, which is the source of truth for the client-facing rules summarised below. Access is controlled by the <code>viewApiDocs</code> Gate: open when <code>API_DOCS_PUBLIC</code> is true (<code>config('scramble.public')</code>), locally per the config comment, otherwise only a Super Admin or System Administrator. The storefront API has its own document, see <a href="storefront-api.html">Storefront API</a>.</p>
+    <p>The document is generated from the routes, Form Requests, API Resources and controller PHPDoc by Scramble (<code>App\Providers\ApiServiceProvider</code>), so it cannot drift from the code. Its introduction is <code>docs/api/mobile.md</code>, which is the source of truth for the client-facing rules summarised below. Access (<code>App\Http\Middleware\RestrictApiDocumentation</code>): <code>/docs/mobile</code> and <code>/docs/mobile.json</code> are open to anyone (<code>config('scramble.public_apis')</code>), for the app's developer, who has no staff login. Everything else, <code>/docs/mobile/scramble</code> included, follows the <code>viewApiDocs</code> Gate: open when <code>API_DOCS_PUBLIC</code> is true (<code>config('scramble.public')</code>), open locally, otherwise only a Super Admin or System Administrator. Every docs address is limited to 30 requests a minute. The storefront API has its own document, see <a href="storefront-api.html">Storefront API</a>.</p>
 
     <h2>Where it lives</h2>
     <table>
@@ -181,7 +181,7 @@
             <tr><td>Route name</td><td>Swagger tag, via <code>ApiServiceProvider::tagFor()</code>: <code>mobile.v1.wallet.transactions.show</code> is "Wallet"; <code>mobile.v1.supplier.listings.index</code> is "Supplier &middot; Listings"; <code>mobile.v1.wholesale.cart.items.store</code> is "Wholesale &middot; Cart" (admin, supplier and wholesale are split by their second segment); <code>mobile.v1.health</code> is "System". Name every route.</td></tr>
         </tbody>
     </table>
-    <p>The generated document is cached in the <code>file</code> store (<code>config/scramble.php</code> <code>cache</code>); use <code>scramble:cache</code> / <code>scramble:clear</code> if the live document looks stale (Scramble commands, not verified here).</p>
+    <p>The deploy builds each document once with <code>php artisan api-docs:build</code>, into <code>storage/app/api-docs/{api}.json</code> (<code>config('scramble.built_path')</code>), and <code>/docs/{api}.json</code> serves that file as it is. Building one takes seconds and a lot of memory, so a visit never should. With no file (locally, or if the build failed) the document is built on its visit. Scramble's own <code>scramble:cache</code> does not work here: the cache refuses to unserialize objects (<code>cache.serializable_classes</code>), so a cached document never comes back. <code>/docs/mobile/scramble</code> builds the document on every visit, which is why it stays staff-only.</p>
 
     <h2>How to add an endpoint</h2>
     <ol>

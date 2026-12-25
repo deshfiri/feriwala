@@ -9,6 +9,7 @@ use App\Http\Controllers\Erp\BusinessEmailConfirmationController;
 use App\Http\Controllers\Erp\NotificationController;
 use App\Http\Controllers\Erp\StaffInvitationController;
 use App\Http\Controllers\Erp\SupportTicketController as PartnerSupportTicketController;
+use App\Http\Controllers\InterfaceLinesController;
 use App\Http\Controllers\LegacyVendorPathController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Payment\PaymentLinkController;
@@ -47,6 +48,13 @@ Route::get('tracking/{website}/google-ads-offline.csv', GoogleAdsOfflineConversi
 // Language switching is available to guests as well, so the public site and the
 // login screen can be read in Bangla before an account exists (D6).
 Route::put('locale', [LocaleController::class, 'update'])->name('locale.update');
+
+// The interface's lines at an address naming their version, kept by a browser
+// for a year (LinesOutsidePage). The same for everybody, so no session or cookie.
+Route::get('interface-lines/{key}', InterfaceLinesController::class)
+    ->where('key', 'translations-[a-z]{2}-[0-9a-f]{16}')
+    ->withoutMiddleware('web')
+    ->name('interface-lines');
 
 /*
  * A business email proved from its emailed link during onboarding (D113),

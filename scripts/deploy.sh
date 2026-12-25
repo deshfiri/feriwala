@@ -120,6 +120,11 @@ step "Caches and background work"
 php artisan optimize
 php artisan queue:restart
 
+# The API documentation, built once here rather than on each visit: the mobile
+# API's is open to anyone, and building it takes seconds and a lot of memory.
+# A failure only means a document is built on its visit, as before.
+php -d memory_limit=1G artisan api-docs:build || echo "WARNING: the API documentation could not be built; each document will be built on its visit."
+
 # Payments, SMS, store webhooks and tracking each go on their own queue, and a
 # worker started as a bare `queue:work` reads only `default`. So Supervisor
 # keeps one program for those queues, most urgent first, beside whatever

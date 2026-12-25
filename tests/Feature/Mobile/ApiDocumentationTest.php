@@ -1,8 +1,12 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Providers\ApiServiceProvider;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     // The suite runs as `testing`, not `local`, so the gate would close the docs.
@@ -36,15 +40,28 @@ test('Swagger UI renders for each API', function (string $api) {
         ->assertSee('swagger-ui', false);
 })->with(['mobile', 'storefront']);
 
-test('the documentation is closed to the public outside local development', function () {
+test('the mobile documentation is open to anyone, and the storefront\'s only to staff, outside local development', function () {
     config(['scramble.public' => false]);
 
-    $this->get('docs/mobile')->assertForbidden();
-    $this->getJson('docs/mobile.json')->assertForbidden();
+    // For the app's own developer, who has no staff login.
+    $this->get('docs/mobile')->assertOk();
+    $this->getJson('docs/mobile.json')->assertOk();
+
+    $this->get('docs/storefront')->assertForbidden();
+    $this->getJson('docs/storefront.json')->assertForbidden();
+    $this->get('docs/storefront/scramble')->assertForbidden();
+    // Scramble's own viewer builds the document on every visit: staff only.
+    $this->get('docs/mobile/scramble')->assertForbidden();
 
     config(['scramble.public' => true]);
+    $this->get('docs/storefront')->assertOk();
 
-    $this->get('docs/mobile')->assertOk();
+    config(['scramble.public' => false]);
+    $this->seed(RolesAndPermissionsSeeder::class);
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SystemAdministrator))
+        ->get('docs/storefront')
+        ->assertOk();
 });
 
 test('every mobile route is documented, so nothing ships invisible', function () {
@@ -88,4 +105,26 @@ test('the supplier dashboard documents its figures with their real types', funct
             ->map(fn (array $property) => $property['type'])
             ->unique()
             ->all())->toBe(['active_listings' => 'integer']);
+});
+
+test('the deploy builds each document once, and its address serves that file without building it', function () {
+    config(['scramble.built_path' => $folder = sys_get_temp_dir().'/api-docs-'.Str::random(8)]);
+
+    $this->artisan('api-docs:build')->assertSuccessful();
+
+    expect(json_decode((string) file_get_contents("{$folder}/mobile.json"), true)['info']['title'])->toBe('Banij Mobile API')
+        ->and(json_decode((string) file_get_contents("{$folder}/storefront.json"), true)['info']['title'])->toBe('Banij Storefront API');
+
+    // What is served is the built file, as it is.
+    file_put_contents("{$folder}/mobile.json", '{"openapi":"3.1.0","info":{"title":"Built at deploy"},"paths":{}}');
+
+    $this->getJson('docs/mobile.json')
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/json')
+        ->assertJsonPath('info.title', 'Built at deploy');
+
+    File::deleteDirectory($folder);
+
+    // No file: built on the visit, as before.
+    $this->getJson('docs/mobile.json')->assertOk()->assertJsonPath('info.title', 'Banij Mobile API');
 });
