@@ -88,6 +88,7 @@ function supplierKycDefaultsPayload(array $overrides = []): array
         'business_type' => 'private_limited',
         'country_code' => 'BD',
         'business_address' => '12 Motijheel, Dhaka',
+        'business_address_place' => testVendorPlace(),
         'password_mode' => 'set',
         'password' => testStrongPassword(),
         'password_confirmation' => testStrongPassword(),

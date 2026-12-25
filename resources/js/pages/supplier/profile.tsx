@@ -1,15 +1,22 @@
+import BanijAddressFields, {
+    type PlaceForm,
+} from '@/components/address-book/banij-address-fields';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Head } from '@inertiajs/react';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
+import { areas, districts } from '@/routes/supplier/locations';
 import { update } from '@/routes/supplier/profile';
+
+const districtsUrl = districts.url();
+// Stable on purpose: the picker refetches whenever this changes.
+const areasUrl = (district: string) => areas.url({ query: { district } });
 
 export default function SupplierProfile({
     profile,
@@ -19,6 +26,7 @@ export default function SupplierProfile({
         business_name: string;
         contact_person_name: string;
         business_address: string;
+        business_place: PlaceForm | null;
         email: string;
         mobile: string;
         trade_licence_number: string | null;
@@ -110,24 +118,20 @@ export default function SupplierProfile({
                                         />
                                     )}
                                 </FormField>
-                                <FormField
+                                {/* The Banij address format (D128); an
+                                    older text address stays until replaced. */}
+                                <BanijAddressFields
+                                    name="business_address"
                                     label={t(
                                         'supplier.fields.business_address',
                                     )}
-                                    error={errors.business_address}
+                                    initial={profile.business_place}
+                                    oldText={profile.business_address}
+                                    errors={errors}
                                     required
-                                >
-                                    {(field) => (
-                                        <TextArea
-                                            {...field}
-                                            name="business_address"
-                                            defaultValue={
-                                                profile.business_address
-                                            }
-                                            required
-                                        />
-                                    )}
-                                </FormField>
+                                    districtsUrl={districtsUrl}
+                                    areasUrl={areasUrl}
+                                />
                                 <FormField
                                     label={t('supplier.fields.language')}
                                     error={errors.locale}

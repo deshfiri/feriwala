@@ -38,6 +38,7 @@ use App\Domain\Supplier\Models\SupplierKycSubmission;
 use App\Domain\Supplier\Models\SupplierNote;
 use App\Domain\Supplier\Queries\SupplierDocumentStatuses;
 use App\Domain\Supplier\SupplierKycDocumentStore;
+use App\Domain\Supplier\SupplierPlaces;
 use App\Domain\Supplier\SupplierProfile;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -297,6 +298,8 @@ class SupplierController extends Controller
             'contact' => app(ContactVerificationState::class)->for($supplier),
             'assigned_products' => app(ProductSuppliersSection::class)->forSupplier($supplier, $reviewer),
             'profile_form' => Gate::allows('update', $supplier) ? $this->profileForm($supplier) : null,
+            // The Banij addresses behind the business and warehouse text (D128).
+            'place_forms' => Gate::allows('update', $supplier) ? app(SupplierPlaces::class)->forms($supplier) : null,
             'form_options' => [
                 ...ManagedSupplierController::formOptions(),
                 'check_methods' => ManualCheckMethod::options(),

@@ -1,14 +1,18 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import {
     Activity,
     BadgeCheck,
+    Ban,
     Building2,
     CalendarDays,
     ExternalLink,
     History,
     KeyRound,
     Package,
+    Pencil,
+    RotateCcw,
     ShieldCheck,
+    XCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import CompleteSupplierDialog from './complete-supplier-dialog';
@@ -23,20 +27,21 @@ import type {
 } from '@/components/suppliers/supplier-profile-fields';
 import {
     AuditSection,
-    DeactivateSection,
     NotesSection,
     ProfileSection,
     SecuritySection,
 } from './onboarding-sections';
+import VendorEditDialog from './vendor-edit-dialog';
+import type { PlaceForm } from '@/components/address-book/banij-address-fields';
+import {
+    VendorDeactivateDialog,
+    VendorStatusDialog,
+} from './vendor-action-dialogs';
 import type {
     AuditRow,
     SupplierNoteRow,
     SupplierProfile,
 } from './onboarding-sections';
-import ConfirmButton from '@/components/confirm/confirm-button';
-import FormField from '@/components/forms/form-field';
-import SubmitButton from '@/components/forms/submit-button';
-import TextArea from '@/components/forms/text-area';
 import AccountSummary from '@/components/admin/account-summary';
 import KycStandingCard, {
     type KycStanding,
@@ -49,8 +54,6 @@ import SectionCard from '@/components/section-card';
 import SectionTabs, { SectionTabPanel } from '@/components/section-tabs';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import { useUrlTab } from '@/hooks/use-url-tab';
@@ -59,8 +62,6 @@ import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/Mana
 import { index } from '@/routes/admin/suppliers';
 import type { SupplierProductsState } from '@/types';
 import AssignedProductsSection from './assigned-products-section';
-import { store as reactivation } from '@/routes/admin/suppliers/reactivation';
-import { store as suspension } from '@/routes/admin/suppliers/suspension';
 
 type Props = {
     /**
@@ -88,6 +89,8 @@ type Props = {
         kyc_verified_at?: string | null;
     };
     profile_form?: SupplierProfileValues | null;
+    /** The Banij addresses behind the business and warehouse text (D128). */
+    place_forms?: Record<string, PlaceForm | null> | null;
     form_options?: SupplierFormOptions & {
         check_methods: { value: string; label: string }[];
     };
@@ -113,9 +116,6 @@ type Props = {
     }[];
 };
 
-const RAW_ROOT =
-    'border-input focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm';
-
 /**
  * One Supplier application, its KYC evidence, and the decisions staff may
  * take (D25). Each control is drawn only when the server says the viewer may
@@ -130,6 +130,7 @@ export default function AdminSupplierShow({
     assigned_products,
     status_history,
     profile_form = null,
+    place_forms = null,
     form_options,
     verification_links = null,
     verification_history = [],
@@ -138,6 +139,15 @@ export default function AdminSupplierShow({
 }: Props) {
     const { t, locale } = useTranslation();
     const [completing, setCompleting] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [statusChange, setStatusChange] = useState<
+        'suspend' | 'reactivate' | null
+    >(null);
+    const [deactivating, setDeactivating] = useState(false);
+    const canEdit =
+        supplier.can_edit &&
+        profile_form !== null &&
+        form_options !== undefined;
     const [tab, setTab] = useUrlTab(
         ['overview', 'kyc', 'products', 'access', 'activity'] as const,
         'overview',
@@ -148,80 +158,6 @@ export default function AdminSupplierShow({
             : new Date(value).toLocaleDateString(locale, {
                   dateStyle: 'medium',
               });
-
-    const decisionForm = (
-        route: { form: (id: string) => object },
-        label: string,
-        fields: { name: string; label: string; required?: boolean }[],
-        variant: 'default' | 'destructive' | 'outline' = 'default',
-    ) => (
-        <Form
-            {...(route.form(supplier.id) as object)}
-            options={{ preserveScroll: true }}
-            className="space-y-3"
-        >
-            {({
-                processing,
-                errors,
-            }: {
-                processing: boolean;
-                errors: Record<string, string>;
-            }) => (
-                <>
-                    {fields.map((field) => (
-                        <FormField
-                            key={field.name}
-                            label={field.label}
-                            error={errors[field.name]}
-                            required={field.required}
-                        >
-                            {(control) =>
-                                field.name === 'reason' ? (
-                                    <Input
-                                        {...control}
-                                        name={field.name}
-                                        maxLength={1000}
-                                        required={field.required}
-                                    />
-                                ) : (
-                                    <TextArea
-                                        {...control}
-                                        name={field.name}
-                                        rows={2}
-                                        maxLength={1000}
-                                        className={RAW_ROOT}
-                                        required={field.required}
-                                    />
-                                )
-                            }
-                        </FormField>
-                    ))}
-                    {/* Rejecting and suspending ask "Are you sure?" first. */}
-                    {variant === 'destructive' ? (
-                        <ConfirmButton
-                            type="submit"
-                            variant={variant}
-                            className="w-full gap-2"
-                            disabled={processing}
-                            aria-busy={processing || undefined}
-                            confirm={{ confirmLabel: label }}
-                        >
-                            {processing && <Spinner className="size-3.5" />}
-                            {label}
-                        </ConfirmButton>
-                    ) : (
-                        <SubmitButton
-                            processing={processing}
-                            variant={variant}
-                            className="w-full"
-                        >
-                            {label}
-                        </SubmitButton>
-                    )}
-                </>
-            )}
-        </Form>
-    );
 
     const decisionsOpen = kyc_awaits_decision;
 
@@ -268,6 +204,52 @@ export default function AdminSupplierShow({
                                         <ExternalLink aria-hidden="true" />
                                         {t('account.dashboard_access.open')}
                                     </a>
+                                </Button>
+                            )}
+                            {canEdit && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setEditing(true)}
+                                    data-test="open-edit-details"
+                                >
+                                    <Pencil aria-hidden="true" />
+                                    {t('account.edit_details.action')}
+                                </Button>
+                            )}
+                            {supplier.can_suspend && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setStatusChange('suspend')}
+                                    data-test="open-vendor-suspend"
+                                >
+                                    <Ban aria-hidden="true" />
+                                    {t('supplier.admin.suppliers.suspend')}
+                                </Button>
+                            )}
+                            {supplier.can_reactivate && (
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        setStatusChange('reactivate')
+                                    }
+                                    data-test="open-vendor-reactivate"
+                                >
+                                    <RotateCcw aria-hidden="true" />
+                                    {t('supplier.admin.suppliers.reactivate')}
+                                </Button>
+                            )}
+                            {supplier.can_deactivate && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    onClick={() => setDeactivating(true)}
+                                    data-test="open-vendor-deactivate"
+                                >
+                                    <XCircle aria-hidden="true" />
+                                    {t('supplier.onboarding.deactivate')}
                                 </Button>
                             )}
                             {supplier.can_complete && (
@@ -359,70 +341,7 @@ export default function AdminSupplierShow({
                 />
 
                 <SectionTabPanel tab="overview" active={tab}>
-                    {form_options ? (
-                        <ProfileSection
-                            supplier={supplier}
-                            form={profile_form}
-                            options={form_options}
-                        />
-                    ) : null}
-
-                    {(supplier.can_suspend || supplier.can_reactivate) && (
-                        <SectionCard
-                            title={t('account.status_card.title')}
-                            description={t('account.status_card.help')}
-                        >
-                            <div className="max-w-md">
-                                {supplier.can_suspend &&
-                                    decisionForm(
-                                        suspension,
-                                        t('supplier.admin.suppliers.suspend'),
-                                        [
-                                            {
-                                                name: 'reason',
-                                                label: t(
-                                                    'supplier.admin.suppliers.reason',
-                                                ),
-                                                required: true,
-                                            },
-                                            {
-                                                name: 'note',
-                                                label: t(
-                                                    'supplier.admin.suppliers.note',
-                                                ),
-                                            },
-                                        ],
-                                        'destructive',
-                                    )}
-                                {supplier.can_reactivate &&
-                                    decisionForm(
-                                        reactivation,
-                                        t(
-                                            'supplier.admin.suppliers.reactivate',
-                                        ),
-                                        [
-                                            {
-                                                name: 'reason',
-                                                label: t(
-                                                    'supplier.admin.suppliers.reason',
-                                                ),
-                                                required: true,
-                                            },
-                                            {
-                                                name: 'note',
-                                                label: t(
-                                                    'supplier.admin.suppliers.note',
-                                                ),
-                                            },
-                                        ],
-                                    )}
-                            </div>
-                        </SectionCard>
-                    )}
-
-                    {supplier.can_deactivate && (
-                        <DeactivateSection supplierId={supplier.id} />
-                    )}
+                    <ProfileSection supplier={supplier} />
                 </SectionTabPanel>
 
                 <SectionTabPanel tab="kyc" active={tab}>
@@ -535,6 +454,34 @@ export default function AdminSupplierShow({
                     <AuditSection entries={audit} />
                 </SectionTabPanel>
             </PageContainer>
+
+            {canEdit && (
+                <VendorEditDialog
+                    supplierId={supplier.id}
+                    values={profile_form}
+                    options={form_options}
+                    places={place_forms}
+                    open={editing}
+                    onOpenChange={setEditing}
+                />
+            )}
+
+            {(supplier.can_suspend || supplier.can_reactivate) && (
+                <VendorStatusDialog
+                    supplierId={supplier.id}
+                    mode={statusChange ?? 'suspend'}
+                    open={statusChange !== null}
+                    onOpenChange={(open) => !open && setStatusChange(null)}
+                />
+            )}
+
+            {supplier.can_deactivate && (
+                <VendorDeactivateDialog
+                    supplierId={supplier.id}
+                    open={deactivating}
+                    onOpenChange={setDeactivating}
+                />
+            )}
 
             {supplier.can_complete && (
                 <CompleteSupplierDialog

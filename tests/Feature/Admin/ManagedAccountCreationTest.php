@@ -52,6 +52,7 @@ function managedSupplierPayload(array $overrides = []): array
         'business_name' => 'Acme Wholesale',
         'contact_person_name' => 'Jamal Uddin',
         'business_address' => '12 Motijheel, Dhaka',
+        'business_address_place' => testVendorPlace(),
         'email' => 'acme@example.com',
         'mobile' => '+8801812345678',
         'trade_licence_number' => 'TL-100',

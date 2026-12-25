@@ -1,32 +1,19 @@
 import { Form } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { KeyRound } from 'lucide-react';
+import { useState } from 'react';
 import ManagedSupplierController from '@/actions/App/Http/Controllers/Admin/ManagedSupplierController';
 import CountryText from '@/components/country-text';
-import FormField from '@/components/forms/form-field';
-import PasswordGeneratorField from '@/components/forms/password-generator-field';
-import ReasonTextarea from '@/components/forms/reason-textarea';
+import DetailList, { DetailItem } from '@/components/detail-list';
 import SubmitButton from '@/components/forms/submit-button';
 import TextArea from '@/components/forms/text-area';
+import PhoneText from '@/components/phone-text';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
-import SupplierProfileFields from '@/components/suppliers/supplier-profile-fields';
-import type {
-    SupplierFormOptions,
-    SupplierProfileValues,
-} from '@/components/suppliers/supplier-profile-fields';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import PagedList from '@/components/paged-list';
 import { useTranslation } from '@/hooks/use-translation';
 import type { StatusTone } from '@/lib/status';
+import { VendorPasswordDialog } from './vendor-action-dialogs';
 
 export type SupplierProfile = {
     id: string;
@@ -90,202 +77,113 @@ export type AuditRow = {
     created_at: string;
 };
 
-function Detail({ label, value }: { label: string; value: ReactNode }) {
-    return (
-        <div>
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd className="font-medium break-words whitespace-pre-line">
-                {value || '—'}
-            </dd>
-        </div>
-    );
-}
-
-/** Personal and business details, and correcting them. */
-export function ProfileSection({
-    supplier,
-    form,
-    options,
-}: {
-    supplier: SupplierProfile;
-    form: SupplierProfileValues | null;
-    options: SupplierFormOptions;
-}) {
+/**
+ * Personal and business details, read-only (D128): grouped as the edit
+ * sidebar's steps are, so what is read here is where it is changed there.
+ * Changing them is the header's one "Edit details".
+ */
+export function ProfileSection({ supplier }: { supplier: SupplierProfile }) {
     const { t, locale } = useTranslation();
-    const [editing, setEditing] = useState(false);
     const f = (key: string) => t(`supplier.onboarding.fields.${key}`);
+    const text = (value: string | null | undefined) => (
+        <span className="whitespace-pre-line">{value || '—'}</span>
+    );
 
     return (
         <>
-            <SectionCard
-                title={t('supplier.onboarding.sections.personal')}
-                actions={
-                    supplier.can_edit && form ? (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setEditing(true)}
-                        >
-                            <Pencil className="size-4" aria-hidden="true" />
-                            {t('supplier.onboarding.edit')}
-                        </Button>
-                    ) : undefined
-                }
-            >
-                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                    <Detail
-                        label={f('full_name')}
-                        value={supplier.contact_person_name}
-                    />
-                    <Detail label={f('email')} value={supplier.email} />
-                    <Detail label={f('mobile')} value={supplier.mobile} />
-                    <Detail
-                        label={f('alternative_mobile')}
-                        value={supplier.alternative_mobile}
-                    />
+            <SectionCard title={t('supplier.onboarding.sections.personal')}>
+                <DetailList>
+                    <DetailItem label={f('full_name')}>
+                        {text(supplier.contact_person_name)}
+                    </DetailItem>
+                    <DetailItem label={f('email')}>
+                        {text(supplier.email)}
+                    </DetailItem>
+                    <DetailItem label={f('mobile')}>
+                        <PhoneText number={supplier.mobile} />
+                    </DetailItem>
+                    <DetailItem label={f('alternative_mobile')}>
+                        <PhoneText number={supplier.alternative_mobile} />
+                    </DetailItem>
                     {/* Entered before identity moved to the KYC section (D57): shown only when kept. */}
                     {supplier.identity_document_hint && (
-                        <Detail
-                            label={f('identity_document_number')}
-                            value={
-                                supplier.identity_document_hint
-                                    ? `${
-                                          supplier.identity_document_type
-                                              ? t(
-                                                    `supplier.onboarding.identity.${supplier.identity_document_type}`,
-                                                ) + ' · '
-                                              : ''
-                                      }${supplier.identity_document_hint}`
-                                    : null
-                            }
-                        />
+                        <DetailItem label={f('identity_document_number')}>
+                            {`${
+                                supplier.identity_document_type
+                                    ? t(
+                                          `supplier.onboarding.identity.${supplier.identity_document_type}`,
+                                      ) + ' · '
+                                    : ''
+                            }${supplier.identity_document_hint}`}
+                        </DetailItem>
                     )}
                     {supplier.personal_address && (
-                        <Detail
-                            label={f('personal_address')}
-                            value={supplier.personal_address}
-                        />
+                        <DetailItem label={f('personal_address')}>
+                            {text(supplier.personal_address)}
+                        </DetailItem>
                     )}
-                </dl>
+                </DetailList>
             </SectionCard>
 
             <SectionCard title={t('supplier.onboarding.sections.business')}>
-                <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                    <Detail
-                        label={f('business_name')}
-                        value={supplier.business_name}
-                    />
-                    <Detail
-                        label={f('business_type')}
-                        value={supplier.business_type_label}
-                    />
-                    <Detail
-                        label={f('country')}
-                        value={<CountryText country={supplier.country} />}
-                    />
-                    <Detail
-                        label={f('business_registration_number')}
-                        value={supplier.business_registration_number}
-                    />
-                    <Detail
-                        label={f('trade_licence_number')}
-                        value={supplier.trade_licence_number}
-                    />
-                    <Detail
-                        label={f('tax_identification_number')}
-                        value={supplier.tax_identification_number}
-                    />
-                    <Detail
-                        label={f('business_phone')}
-                        value={supplier.business_phone}
-                    />
-                    <Detail
-                        label={f('business_email')}
-                        value={supplier.business_email}
-                    />
-                    <Detail
-                        label={f('website_url')}
-                        value={supplier.website_url}
-                    />
-                    <Detail
-                        label={f('business_address')}
-                        value={supplier.business_address}
-                    />
-                    <Detail
-                        label={f('warehouse_address')}
-                        value={supplier.warehouse_address}
-                    />
-                    <Detail
-                        label={f('business_description')}
-                        value={supplier.business_description}
-                    />
-                    <Detail
-                        label={t('supplier.onboarding.created')}
-                        value={
-                            supplier.created_at
-                                ? `${new Date(supplier.created_at).toLocaleString(locale)}${
-                                      supplier.created_by
-                                          ? ` · ${supplier.created_by}`
-                                          : ''
-                                  }`
-                                : null
-                        }
-                    />
-                </dl>
+                <DetailList>
+                    <DetailItem label={f('business_name')}>
+                        {text(supplier.business_name)}
+                    </DetailItem>
+                    <DetailItem label={f('business_type')}>
+                        {text(supplier.business_type_label)}
+                    </DetailItem>
+                    <DetailItem label={f('country')}>
+                        <CountryText country={supplier.country} />
+                    </DetailItem>
+                    <DetailItem label={f('business_phone')}>
+                        <PhoneText number={supplier.business_phone} />
+                    </DetailItem>
+                    <DetailItem label={f('business_email')}>
+                        {text(supplier.business_email)}
+                    </DetailItem>
+                    <DetailItem label={f('website_url')}>
+                        {text(supplier.website_url)}
+                    </DetailItem>
+                    <DetailItem label={f('business_description')} span>
+                        {text(supplier.business_description)}
+                    </DetailItem>
+                    <DetailItem label={t('supplier.onboarding.created')} span>
+                        {supplier.created_at
+                            ? `${new Date(supplier.created_at).toLocaleString(locale)}${
+                                  supplier.created_by
+                                      ? ` · ${supplier.created_by}`
+                                      : ''
+                              }`
+                            : '—'}
+                    </DetailItem>
+                </DetailList>
             </SectionCard>
 
-            {form && (
-                <Dialog open={editing} onOpenChange={setEditing}>
-                    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
-                        <DialogHeader>
-                            <DialogTitle>
-                                {t('supplier.onboarding.edit_title')}
-                            </DialogTitle>
-                            <DialogDescription>
-                                {t('supplier.onboarding.edit_help')}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <Form
-                            {...ManagedSupplierController.updateDetails.form(
-                                supplier.id,
-                            )}
-                            options={{ preserveScroll: true }}
-                            onSuccess={() => setEditing(false)}
-                            className="space-y-4"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <SupplierProfileFields
-                                        options={options}
-                                        values={form}
-                                        errors={errors}
-                                        editing
-                                    />
-                                    <FormField
-                                        label={t(
-                                            'managed_accounts.fields.reason',
-                                        )}
-                                        error={errors.reason}
-                                        required
-                                    >
-                                        {(field) => (
-                                            <ReasonTextarea
-                                                {...field}
-                                                context="account_details"
-                                                name="reason"
-                                                required
-                                            />
-                                        )}
-                                    </FormField>
-                                    <SubmitButton processing={processing}>
-                                        {t('supplier.onboarding.save_changes')}
-                                    </SubmitButton>
-                                </>
-                            )}
-                        </Form>
-                    </DialogContent>
-                </Dialog>
-            )}
+            <SectionCard title={t('account.profile_edit.steps.registration')}>
+                <DetailList columns={3}>
+                    <DetailItem label={f('business_registration_number')}>
+                        {text(supplier.business_registration_number)}
+                    </DetailItem>
+                    <DetailItem label={f('trade_licence_number')}>
+                        {text(supplier.trade_licence_number)}
+                    </DetailItem>
+                    <DetailItem label={f('tax_identification_number')}>
+                        {text(supplier.tax_identification_number)}
+                    </DetailItem>
+                </DetailList>
+            </SectionCard>
+
+            <SectionCard title={t('account.profile_edit.steps.addresses')}>
+                <DetailList>
+                    <DetailItem label={f('business_address')}>
+                        {text(supplier.business_address)}
+                    </DetailItem>
+                    <DetailItem label={f('warehouse_address')}>
+                        {text(supplier.warehouse_address)}
+                    </DetailItem>
+                </DetailList>
+            </SectionCard>
         </>
     );
 }
@@ -355,141 +253,66 @@ export function DocumentStatusSection({
 }
 
 /**
- * Signing in: whether the Supplier still owes a new password, setting one, or
- * only requiring a change. Passwords are never shown or sent.
+ * Signing in: whether the Supplier still owes a new password. Setting one, or
+ * only requiring a change, opens its own pop-up (D128). Passwords are never
+ * shown or sent.
  */
 export function SecuritySection({ supplier }: { supplier: SupplierProfile }) {
     const { t, locale } = useTranslation();
-    const [resets, setResets] = useState(0);
+    const [password, setPassword] = useState<'set' | 'require' | null>(null);
 
     return (
-        <SectionCard title={t('supplier.onboarding.sections.security')}>
-            <dl className="mb-4 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-                <Detail
-                    label={t('supplier.onboarding.login_label')}
-                    value={`${supplier.email} · ${supplier.mobile}`}
-                />
-                <Detail
-                    label={t('supplier.onboarding.password_status')}
-                    value={
-                        supplier.must_change_password
-                            ? t('supplier.onboarding.password_owed')
-                            : supplier.password_changed_at
-                              ? t('supplier.onboarding.password_changed', {
-                                    date: new Date(
-                                        supplier.password_changed_at,
-                                    ).toLocaleDateString(locale),
-                                })
-                              : t('supplier.onboarding.password_unknown')
-                    }
-                />
-            </dl>
+        <SectionCard
+            title={t('supplier.onboarding.sections.security')}
+            actions={
+                supplier.can_manage_credentials ? (
+                    <div className="flex flex-wrap gap-2">
+                        {!supplier.must_change_password && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setPassword('require')}
+                            >
+                                {t('supplier.onboarding.require_change')}
+                            </Button>
+                        )}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setPassword('set')}
+                            data-test="vendor-set-password"
+                        >
+                            <KeyRound aria-hidden="true" />
+                            {t('supplier.onboarding.set_password')}
+                        </Button>
+                    </div>
+                ) : undefined
+            }
+        >
+            <DetailList>
+                <DetailItem label={t('supplier.onboarding.login_label')}>
+                    {`${supplier.email} · ${supplier.mobile}`}
+                </DetailItem>
+                <DetailItem label={t('supplier.onboarding.password_status')}>
+                    {supplier.must_change_password
+                        ? t('supplier.onboarding.password_owed')
+                        : supplier.password_changed_at
+                          ? t('supplier.onboarding.password_changed', {
+                                date: new Date(
+                                    supplier.password_changed_at,
+                                ).toLocaleDateString(locale),
+                            })
+                          : t('supplier.onboarding.password_unknown')}
+                </DetailItem>
+            </DetailList>
 
             {supplier.can_manage_credentials && (
-                <div className="space-y-4 border-t pt-4">
-                    <Form
-                        {...ManagedSupplierController.setPassword.form(
-                            supplier.id,
-                        )}
-                        options={{ preserveScroll: true }}
-                        resetOnSuccess
-                        // The password boxes keep their own state; a new key
-                        // clears them once the password is set.
-                        onSuccess={() => setResets((count) => count + 1)}
-                        className="space-y-3"
-                    >
-                        {({ processing, errors }) => (
-                            <>
-                                <p className="text-sm font-medium">
-                                    {t('supplier.onboarding.set_password')}
-                                </p>
-                                <PasswordGeneratorField
-                                    key={resets}
-                                    errors={errors}
-                                />
-                                <label className="flex items-center gap-2 text-sm">
-                                    <input
-                                        type="hidden"
-                                        name="must_change_password"
-                                        value="0"
-                                    />
-                                    <input
-                                        type="checkbox"
-                                        name="must_change_password"
-                                        value="1"
-                                        defaultChecked
-                                    />
-                                    {t(
-                                        'supplier.onboarding.must_change_password',
-                                    )}
-                                </label>
-                                <FormField
-                                    label={t('managed_accounts.fields.reason')}
-                                    error={errors.reason}
-                                    required
-                                >
-                                    {(field) => (
-                                        <ReasonTextarea
-                                            {...field}
-                                            context="set_password"
-                                            name="reason"
-                                            required
-                                        />
-                                    )}
-                                </FormField>
-                                <SubmitButton processing={processing}>
-                                    {t('managed_accounts.set_password')}
-                                </SubmitButton>
-                            </>
-                        )}
-                    </Form>
-
-                    {!supplier.must_change_password && (
-                        <Form
-                            {...ManagedSupplierController.setPassword.form(
-                                supplier.id,
-                            )}
-                            options={{ preserveScroll: true }}
-                            resetOnSuccess
-                            className="flex flex-wrap items-end gap-2 border-t pt-4"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <input
-                                        type="hidden"
-                                        name="only_require_change"
-                                        value="1"
-                                    />
-                                    <FormField
-                                        label={t(
-                                            'supplier.onboarding.require_change_reason',
-                                        )}
-                                        error={errors.reason}
-                                        className="min-w-48 flex-1"
-                                        required
-                                    >
-                                        {(field) => (
-                                            <Input
-                                                {...field}
-                                                name="reason"
-                                                required
-                                                minLength={5}
-                                            />
-                                        )}
-                                    </FormField>
-                                    <SubmitButton
-                                        processing={processing}
-                                        variant="outline"
-                                    >
-                                        {t(
-                                            'supplier.onboarding.require_change',
-                                        )}
-                                    </SubmitButton>
-                                </>
-                            )}
-                        </Form>
-                    )}
-                </div>
+                <VendorPasswordDialog
+                    supplierId={supplier.id}
+                    mode={password ?? 'set'}
+                    open={password !== null}
+                    onOpenChange={(open) => !open && setPassword(null)}
+                />
             )}
         </SectionCard>
     );
@@ -638,55 +461,6 @@ export function AuditSection({ entries }: { entries: AuditRow[] }) {
                     )}
                 </PagedList>
             )}
-        </SectionCard>
-    );
-}
-
-/** Closing the account for good. */
-export function DeactivateSection({ supplierId }: { supplierId: string }) {
-    const { t } = useTranslation();
-
-    return (
-        <SectionCard
-            title={t('supplier.onboarding.deactivate_title')}
-            description={t('supplier.onboarding.deactivate_help')}
-        >
-            <Form
-                {...ManagedSupplierController.deactivate.form(supplierId)}
-                options={{ preserveScroll: true }}
-                className="space-y-3"
-            >
-                {({ processing, errors }) => (
-                    <>
-                        <FormField
-                            label={t('managed_accounts.fields.reason')}
-                            error={errors.reason}
-                            required
-                        >
-                            {(field) => (
-                                <ReasonTextarea
-                                    {...field}
-                                    context="account_suspend"
-                                    name="reason"
-                                    required
-                                />
-                            )}
-                        </FormField>
-                        <FormField
-                            label={t('supplier.onboarding.note_to_supplier')}
-                            error={errors.note}
-                        >
-                            {(field) => <Input {...field} name="note" />}
-                        </FormField>
-                        <SubmitButton
-                            processing={processing}
-                            variant="destructive"
-                        >
-                            {t('supplier.onboarding.deactivate')}
-                        </SubmitButton>
-                    </>
-                )}
-            </Form>
         </SectionCard>
     );
 }

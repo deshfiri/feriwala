@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import BanijAddressFields, {
+    type PlaceForm,
+} from '@/components/address-book/banij-address-fields';
 import NativeSelect from '@/components/forms/native-select';
 import CountryPicker from '@/components/forms/country-picker';
 import FormField from '@/components/forms/form-field';
@@ -31,6 +34,7 @@ export default function SupplierProfileFields({
     errors,
     editing = false,
     draft = false,
+    places = null,
     onTargetingChange,
 }: {
     options: SupplierFormOptions;
@@ -40,6 +44,8 @@ export default function SupplierProfileFields({
     editing?: boolean;
     /** A draft may be saved with anything missing. */
     draft?: boolean;
+    /** The Banij addresses to open on, by column (D128). */
+    places?: Record<string, PlaceForm | null> | null;
     /** Told when the business type or country changes: what picks the KYC. */
     onTargetingChange?: (targeting: {
         business_type: string;
@@ -214,19 +220,6 @@ export default function SupplierProfileFields({
                     placeholder="https://"
                 />
                 <TextAreaInput
-                    name="business_address"
-                    label={t('supplier.onboarding.fields.business_address')}
-                    values={values}
-                    errors={errors}
-                    required={required}
-                />
-                <TextAreaInput
-                    name="warehouse_address"
-                    label={t('supplier.onboarding.fields.warehouse_address')}
-                    values={values}
-                    errors={errors}
-                />
-                <TextAreaInput
                     name="business_description"
                     label={t('supplier.onboarding.fields.business_description')}
                     values={values}
@@ -234,11 +227,30 @@ export default function SupplierProfileFields({
                     wide
                 />
             </fieldset>
+
+            {/* Addresses in the Banij address format (D128). */}
+            <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+                <BanijAddressFields
+                    name="business_address"
+                    label={t('supplier.onboarding.fields.business_address')}
+                    initial={places?.business_address ?? null}
+                    oldText={values.business_address ?? null}
+                    errors={errors}
+                    required={required}
+                />
+                <BanijAddressFields
+                    name="warehouse_address"
+                    label={t('supplier.onboarding.fields.warehouse_address')}
+                    initial={places?.warehouse_address ?? null}
+                    oldText={values.warehouse_address ?? null}
+                    errors={errors}
+                />
+            </div>
         </div>
     );
 }
 
-function TextInput({
+export function TextInput({
     name,
     label,
     values,
@@ -271,7 +283,7 @@ function TextInput({
     );
 }
 
-function TextAreaInput({
+export function TextAreaInput({
     name,
     label,
     values,
@@ -306,7 +318,7 @@ function TextAreaInput({
     );
 }
 
-function Phone({
+export function Phone({
     name,
     label,
     values,

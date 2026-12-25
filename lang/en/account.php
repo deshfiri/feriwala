@@ -1,6 +1,38 @@
 <?php
 
 return [
+    'profile_edit' => [
+        'title' => 'Edit details',
+        'description' => 'Every field shows what is on record now. Change what is wrong and save once.',
+        'vendor_description' => 'Every field shows what is on record now. Change what is wrong and save once. Identity documents are checked on the KYC tab.',
+        'steps' => [
+            'personal' => 'Personal information',
+            'contact' => 'Contact information',
+            'business' => 'Business information',
+            'registration' => 'Business registration & documents',
+            'addresses' => 'Business & warehouse address',
+        ],
+        'fields' => [
+            'legal_name' => 'Legal name',
+            'date_of_birth' => 'Date of birth',
+            'gender' => 'Gender',
+            'country' => 'Country of residence',
+            'mobile' => 'Sign-in mobile',
+            'email' => 'Sign-in email',
+            'issuing_country' => 'Document issued by',
+            'business_name' => 'Business name',
+            'business_mobile' => 'Business mobile',
+            'business_email' => 'Business email',
+            'detailed_address' => 'Detailed address',
+            'domain' => 'Preferred domain',
+        ],
+        'discard_title' => 'Discard your changes?',
+        'discard_description' => 'What you changed here has not been saved.',
+        'discard' => 'Discard',
+        'email_locked' => 'The sign-in email cannot be changed.',
+        'saved' => 'Details saved.',
+    ],
+
     'edit_details' => [
         'action' => 'Edit details',
         'title' => 'Edit partner details',

@@ -356,6 +356,17 @@ function testBillingArea(string $name = 'Dhanmondi', string $postcode = '1209'):
 }
 
 /**
+ * A vendor's address in the Banij format (D128), as the vendor forms post it:
+ * an area of the address list and the detailed address.
+ *
+ * @return array{area_id: string, detailed_address: string}
+ */
+function testVendorPlace(string $detailed = '12 Motijheel'): array
+{
+    return ['area_id' => testBillingArea()->area_key, 'detailed_address' => $detailed];
+}
+
+/**
  * An account that has cleared every §5.1 condition and is waiting on us.
  *
  * Built through the real orchestration rather than by setting the columns:
