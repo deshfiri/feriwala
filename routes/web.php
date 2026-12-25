@@ -5,6 +5,7 @@ use App\Http\Controllers\CaseEvidenceController;
 use App\Http\Controllers\ContactVerificationPageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DirectUploadController;
+use App\Http\Controllers\EmailFontController;
 use App\Http\Controllers\Erp\BusinessEmailConfirmationController;
 use App\Http\Controllers\Erp\NotificationController;
 use App\Http\Controllers\Erp\StaffInvitationController;
@@ -36,6 +37,14 @@ Route::get('t/{code}', [ShortLinkController::class, 'show'])
     ->where('code', '[A-Za-z0-9]{10}')
     ->middleware('throttle:60,1')
     ->name('short-link');
+
+// Li Ador Noirrit for a Bangla email (MailFonts): sent as a font other origins
+// may load, which the copy in public/fonts is not. No session or cookie, and no
+// `.ttf` ending, so it is never mistaken for a static file.
+Route::get('email-fonts/li-ador-noirrit/{style}', EmailFontController::class)
+    ->whereIn('style', ['regular', 'semibold', 'bold'])
+    ->withoutMiddleware('web')
+    ->name('email-fonts.show');
 
 /*
  * Google Ads offline click conversions for one storefront, the CSV Google Ads

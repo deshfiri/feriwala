@@ -24,6 +24,7 @@ width: 100% !important;
 }
 }
 </style>
+{!! \App\Domain\Notification\MailFonts::head() !!}
 {!! $head ?? '' !!}
 </head>
 <body>
