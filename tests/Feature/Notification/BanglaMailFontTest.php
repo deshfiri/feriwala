@@ -35,24 +35,37 @@ test('a Bangla email from Banij is set in Li Ador Noirrit, loaded where the mail
 
     // Every element, inlined: the app's Bangla face first, then the fallbacks.
     expect($html)->toContain('font-family: '.MailFonts::BANGLA)
-        ->and(MailFonts::BANGLA)->toStartWith("'Li Ador Noirrit', -apple-system")
+        ->and(MailFonts::BANGLA)->toStartWith("'Li Ador Noirrit', 'Poppins', -apple-system")
         ->toContain("'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', Vrinda, sans-serif");
 
     // The face, out of Outlook's sight, from the address that sends it as a font.
-    expect($html)->toContain("@media screen {\n@font-face { font-family: 'Li Ador Noirrit'; src: url('".route('email-fonts.show', 'regular')."')")
+    expect($html)->toContain("@media screen {\n@font-face { font-family: 'Poppins';")
+        ->toContain("@font-face { font-family: 'Li Ador Noirrit'; src: url('".route('email-fonts.show', 'regular')."')")
         ->toContain(route('email-fonts.show', 'bold'))
         ->toContain('unicode-range: '.MailFonts::BANGLA_RANGE)
         // Outlook on Windows gets faces it has.
         ->toContain('<!--[if mso]><style>body, table, td, th, p, a, span, h1, h2, h3, li { font-family: '.MailFonts::OUTLOOK_BANGLA.' !important; }');
 });
 
-test('an English email from Banij keeps its faces and loads no font', function () {
+test('an English email from Banij is set in Poppins, and loads no Bangla face (2026-12-26)', function () {
     $html = banglaMailFontBanijEmail('en');
 
     expect($html)->toContain('font-family: '.MailFonts::ENGLISH)
+        ->and(MailFonts::ENGLISH)->toStartWith("'Poppins', -apple-system")
+        ->and($html)->toContain("@font-face { font-family: 'Poppins'; src: url('".route('email-fonts.poppins', 'regular')."')")
         ->not->toContain('Li Ador Noirrit')
-        ->not->toContain('@font-face')
         ->not->toContain('[if mso]');
+});
+
+test('Poppins is sent as a font any mail app may load, without a session', function () {
+    $response = $this->get(route('email-fonts.poppins', 'regular'))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'font/woff2')
+        ->assertHeader('Access-Control-Allow-Origin', '*');
+
+    expect($response->headers->getCookies())->toBe([]);
+
+    $this->get('/email-fonts/poppins/heavy')->assertNotFound();
 });
 
 test('a partner shop\'s Bangla email is set in Li Ador Noirrit too, and its English one is not', function () {

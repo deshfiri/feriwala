@@ -25,7 +25,12 @@ use App\Http\Controllers\EmailFontController;
  * conditional comment, and the `@font-face` is kept from it inside
  * `@media screen`, which it ignores.
  *
- * English emails are unchanged.
+ * English is set in Poppins, the English face of the Banij software, in every
+ * email (Project Owner, 2026-12-26: Poppins for English and Li Ador Noirrit for
+ * Bangla, everywhere). A Bangla email names Poppins right after Li Ador
+ * Noirrit, so its English words and digits are Poppins too. Poppins is loaded
+ * the same way, from {@see EmailFontController}; a client that drops web fonts
+ * falls back to the system faces as before.
  */
 final class MailFonts
 {
@@ -34,9 +39,19 @@ final class MailFonts
     /** The Bengali block, the danda, the joiners conjuncts need, and the dotted circle. */
     public const BANGLA_RANGE = 'U+0964-0965, U+0980-09FF, U+200C-200D, U+25CC';
 
-    public const ENGLISH = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', sans-serif";
+    public const ENGLISH_FACE = 'Poppins';
 
-    public const BANGLA = "'Li Ador Noirrit', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', Vrinda, sans-serif";
+    /**
+     * Poppins's weights the emails use: weight => the file in `public/fonts`
+     * and the address's style (`/email-fonts/poppins/{style}`).
+     *
+     * @var array<int, string>
+     */
+    public const POPPINS_WEIGHTS = [400 => 'regular', 600 => 'semibold', 700 => 'bold'];
+
+    public const ENGLISH = "'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', sans-serif";
+
+    public const BANGLA = "'Li Ador Noirrit', 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', 'Kohinoor Bangla', 'Nirmala UI', Vrinda, sans-serif";
 
     /** Outlook on Windows: faces it has, Nirmala UI first for the Bangla. */
     public const OUTLOOK_BANGLA = "'Nirmala UI', 'Segoe UI', Arial, sans-serif";
@@ -63,17 +78,26 @@ final class MailFonts
     }
 
     /**
-     * What a Bangla email's `<head>` needs: the face, and Outlook's own list.
-     * Empty for an English email, and the face is left out when its files are
-     * missing, so the list simply moves on.
+     * What an email's `<head>` needs: Poppins for its English, and for a
+     * Bangla email Li Ador Noirrit and Outlook's own list. A face whose files
+     * are missing is left out, so the list simply moves on.
      */
     public static function head(?string $locale = null): string
     {
-        if (! self::isBangla($locale)) {
-            return '';
+        $faces = '';
+
+        foreach (self::POPPINS_WEIGHTS as $weight => $style) {
+            if (self::poppinsFile($style) === null) {
+                continue;
+            }
+
+            $url = route('email-fonts.poppins', $style);
+            $faces .= "@font-face { font-family: '".self::ENGLISH_FACE."'; src: url('{$url}') format('woff2'); font-weight: {$weight}; font-style: normal; font-display: swap; }\n";
         }
 
-        $faces = '';
+        if (! self::isBangla($locale)) {
+            return $faces === '' ? '' : "<style>\n@media screen {\n{$faces}}\n</style>\n";
+        }
 
         foreach (self::WEIGHTS as $weight => [, $style]) {
             if (self::fontFile($style) === null) {
@@ -87,6 +111,23 @@ final class MailFonts
         $face = $faces === '' ? '' : "<style>\n@media screen {\n{$faces}}\n</style>\n";
 
         return $face.'<!--[if mso]><style>body, table, td, th, p, a, span, h1, h2, h3, li { font-family: '.self::OUTLOOK_BANGLA." !important; }</style><![endif]-->\n";
+    }
+
+    /**
+     * Poppins's file behind an address's style, or null when there is no such
+     * style or its file is missing.
+     */
+    public static function poppinsFile(string $style): ?string
+    {
+        $weight = array_search($style, self::POPPINS_WEIGHTS, true);
+
+        if ($weight === false) {
+            return null;
+        }
+
+        $path = public_path("fonts/poppins-{$weight}.woff2");
+
+        return is_file($path) ? $path : null;
     }
 
     /**

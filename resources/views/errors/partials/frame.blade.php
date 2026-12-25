@@ -43,7 +43,7 @@
         [$brandHex, $buttonHex, $buttonOn, $buttonLiftedOn] = ['#ca6330', '#ca6330', '#ffffff', '#ffffff'];
     }
 
-    $banglaFaces = collect([400 => 'Regular', 600 => 'SemiBold', 700 => 'Bold'])
+    $banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])
         ->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf")));
 @endphp
 {!! $viteFonts !!}
@@ -145,14 +145,14 @@
         gap: 1.5rem;
         padding: 2rem 1rem;
         color: var(--foreground);
-        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Li Ador Noirrit', 'Noto Sans Bengali', sans-serif;
+        font-family: 'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
         font-size: 0.875rem;
         line-height: 1.5;
         -webkit-font-smoothing: antialiased;
     }
 
     :lang(bn) {
-        font-family: 'Li Ador Noirrit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali', 'Hind Siliguri', sans-serif;
+        font-family: 'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif, system-ui, sans-serif;
     }
 
     .logo {
