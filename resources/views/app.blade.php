@@ -205,13 +205,18 @@
             URLs come from `asset()`: a font url() inside the stylesheet resolves
             against the Vite dev server, which does not serve `public/`. The
             files live in `public/fonts`, and a face is only declared when its
-            file exists — a deployment missing one falls back to Noto Sans
-            Bengali with no failed requests. `unicode-range` keeps it to Bengali (plus the
-            danda and the zero-width joiners conjuncts need), so English and
-            digits on a Bangla page stay the system font. A Medium request lands on Regular.
+            file exists. `unicode-range` keeps it to Bengali (plus the danda, the
+            joiners conjuncts need and the Taka sign's block), so every Latin
+            letter and digit is Poppins whatever the language (D132). Each face
+            covers a range of weights, so no browser ever fakes a bold or a
+            medium of its own, and the regular one is fetched with the page,
+            before the text is drawn, as the ৳ of every amount needs it.
         --}}
-        @php($banglaFaces = collect([400 => 'Regular', 600 => 'SemiBold', 700 => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
+        @php($banglaFaces = collect(['100 500' => 'Regular', '501 650' => 'SemiBold', '651 900' => 'Bold'])->filter(fn (string $style) => is_file(public_path("fonts/Li Ador Noirrit {$style}.ttf"))))
         @if ($banglaFaces->isNotEmpty())
+            @if ($banglaFaces->contains('Regular'))
+                <link rel="preload" href="{{ asset('fonts/'.rawurlencode('Li Ador Noirrit Regular.ttf')) }}" as="font" type="font/ttf" crossorigin>
+            @endif
             <style>
                 @foreach ($banglaFaces as $weight => $style)
                     @font-face {

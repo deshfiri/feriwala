@@ -45,6 +45,11 @@ Route::get('email-fonts/li-ador-noirrit/{style}', EmailFontController::class)
     ->whereIn('style', ['regular', 'semibold', 'bold'])
     ->withoutMiddleware('web')
     ->name('email-fonts.show');
+// Poppins for every email's English, the same way (Project Owner, 2026-12-26).
+Route::get('email-fonts/poppins/{style}', [EmailFontController::class, 'poppins'])
+    ->whereIn('style', ['regular', 'semibold', 'bold'])
+    ->withoutMiddleware('web')
+    ->name('email-fonts.poppins');
 
 /*
  * Google Ads offline click conversions for one storefront, the CSV Google Ads

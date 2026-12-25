@@ -29,34 +29,35 @@
 
 @theme {
     /*
-     * English is the device's own system font (Project Owner, 2026-12-25):
-     * San Francisco on Apple, Segoe UI on Windows, Roboto on Android. Few of
-     * those draw the Taka sign (৳, U+09F3); Li Ador Noirrit, loaded only for
-     * the Bengali block (its unicode-range), draws it, so every amount shows
-     * its ৳ on any computer while Latin text stays the system font.
+     * Banij's one typeface list, for every page in every language (D132):
+     * English in Poppins, Bangla in Li Ador Noirrit, mixed in one sentence
+     * too. Each character takes the first face that has it: Poppins has no
+     * Bengali, and Li Ador Noirrit is declared for the Bengali block only (its
+     * unicode-range, app.blade.php), so the choice never depends on the
+     * browser's, the device's or the page's language. The faces after them
+     * are reached only when a file could not be loaded.
      */
     --font-sans:
-        system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-        'Helvetica Neue', Arial, 'Li Ador Noirrit', 'Noto Sans Bengali',
-        sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
-        'Noto Color Emoji';
+        'Poppins', 'Li Ador Noirrit', 'Noto Sans Bengali', ui-sans-serif,
+        system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
 
     /*
      * Bangla needs a face that actually has the glyphs; falls back gracefully.
-     * Li Ador Noirrit takes the Bengali characters; the system font is listed
-     * before the Bengali fallbacks so Latin letters on a Bangla page stay the
-     * system font rather than the fallback's own Latin. Li Ador Noirrit is served from
+     * Li Ador Noirrit takes the Bengali characters; Poppins is listed before the
+     * Bengali fallbacks so Latin letters on a Bangla page stay Poppins rather
+     * than the fallback's own Latin. Li Ador Noirrit is served from
      * `public/fonts`, and its `@font-face` is written by
      * resources/views/app.blade.php from the files that are there; where one is
      * missing the list simply moves on to Noto Sans Bengali.
      */
-    --font-bangla:
-        'Li Ador Noirrit', system-ui, -apple-system, BlinkMacSystemFont,
-        'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Bengali',
-        'Hind Siliguri', sans-serif;
+    --font-bangla: var(--font-sans);
 
-    --font-mono:
-        ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono', monospace;
+    /*
+     * References, codes and numbers in columns: the same two faces, with
+     * figures of one width (below), rather than a monospace face (D132).
+     */
+    --font-mono: var(--font-sans);
 
     /*
      * The smallest step on the type scale: table headings, group labels,
@@ -501,19 +502,26 @@ html:not(.dark) {
 }
 
 /*
- * Bangla renders in a face that has the glyphs (D6) -- deliberately
- * unlayered. `<body class="font-sans">` (app.blade.php) is a Tailwind
- * utility, and Tailwind's cascade layers put `utilities` after `base`
- * regardless of selector specificity, so a `:lang(bn)` rule written inside
- * `@layer base` above can never win against it: `body` would keep resolving
- * to the English font for every Bangla page, even with
- * the correct `lang` attribute and a fully loaded Noto Sans Bengali font
- * file. An unlayered rule sits in an implicit final layer that outranks
- * every `@layer` block, layered or not, so this wins regardless of where
- * Tailwind's own utilities land.
+ * The typeface never depends on a language (D132): the page, the browser and
+ * the device may say Bangla or English, and every character is still Poppins
+ * or Li Ador Noirrit by what it is. Form controls, which browsers give their
+ * own face, take the page's; so do references and codes, with figures of one
+ * width. Unlayered, so no utility or component can put another face first.
  */
-:lang(bn) {
-    font-family: var(--font-bangla);
+html,
+body,
+button,
+input,
+select,
+textarea,
+optgroup,
+option {
+    font-family: var(--font-sans);
+}
+
+.font-mono {
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
 }
 
 /* A scroll area that should not shout, such as the navigation rail. */

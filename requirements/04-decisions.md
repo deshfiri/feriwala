@@ -3836,7 +3836,7 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Lesson notes are written by staff** in the video form's rich text editor (headings, bold, lists, quotes, links), in the field that was the description, so no column was added and search still finds their words. They are cleaned on the server before they are kept (`LessonNotes`, through SafeHtml) and again when shown. Notes from before stay plain paragraphs until saved again. A lesson with no notes shows no notes section.
 - **Removed from the page:** the Your progress, Details and Previous/Next cards and the Related videos grid, which the list and the header now cover.
 
-## D130 — Personal and Business details, each with its own Edit; everything sent for KYC on the account page; the system font for English (2026-12-25) — **amends D128's single pop-up; extends D106**
+## D130 — Personal and Business details, each with its own Edit; everything sent for KYC on the account page (2026-12-25; its font change is reversed by D132) — **amends D128's single pop-up; extends D106**
 
 **Asked for by the Project Owner on 2026-12-25**, after reviewing D128 live: a separate Personal Details and Business Details section on both the partner and the vendor page, each with its own Edit, every piece of registration and KYC information shown, "Not provided" where something is missing, and the English font set to the system font.
 
@@ -3854,3 +3854,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **The KYC tab shows everything sent**, under the KYC card: the latest round that holds anything, group by group as on the review page, read-only. Each file has View and Download, through the routes that authorise and record every access; a vendor's file can now be downloaded too (`supplier_kyc.document_downloaded`). Deciding stays on the review page.
 - **The system font for English** across the web: San Francisco on Apple, Segoe UI on Windows, Roboto on Android, in the app, the error pages, the "page did not load" box and the print controls. Bangla and the Taka sign keep Li Ador Noirrit. Printed invoices, labels and the bill PDF keep Poppins, embedded, because a printed or PDF document cannot rely on the reader's own font.
 - **Still open:** whether home addresses become editable in the Banij format (a vendor would need a new address type).
+
+## D132 — English is always Poppins and Bangla is always Li Ador Noirrit, everywhere; no page is ever left white (2026-12-26) — **reverses D130's system font; extends D6**
+
+**Asked for by the Project Owner on 2026-12-26**: "English Font: Poppins. Bangla Font: Li Ador Noirrit. These fonts must be mandatory across the entire software." D130 had read "Use English Font system Font" as the device's own font; the owner meant Banij's English font across the system.
+
+- **Poppins for every English word, Li Ador Noirrit for every Bangla one:** the app (`--font-sans`, `--font-bangla`), the error pages, the "page did not load" box, the print controls, and every email. A Bangla page or email names Poppins right after Li Ador Noirrit, so its English words and digits are Poppins too. Printed documents and the bill PDF already embed Poppins.
+- **One list, never the language:** every page uses the same list (`--font-sans`, which `--font-bangla` and `--font-mono` now point at); each character takes the first face that has it, so the browser's, the device's and the page's language never change the face. The `:lang(bn)` switch is gone. Form controls, codes and references take the page's face (codes with figures of one width). Li Ador Noirrit is declared for the Bengali block only, covers every weight (100 to 900, so no browser fakes a medium or a bold), and its regular face is preloaded with the page.
+- **Emails load Poppins** from `/email-fonts/poppins/{style}` (regular, semibold, bold), sent as a font any mail app may load, like Li Ador Noirrit's (D6). A client that drops web fonts falls back to the system faces as before.
+- **Enforced:** `tests/Feature/Ui/BanijFontsTest.php` fails the build if any other face is put first.
+- **No page is ever left white.** On 2026-12-26 a broken admin skeleton file (from D130's re-trace) made every admin page opened from the menu go white until reloaded; #292 restored the file. Since then:
+    - a skeleton that names an element it does not have draws nothing instead of throwing, and every shipped skeleton file is checked by `resources/js/lib/skeleton/shipped-files.test.ts`;
+    - a page that fails while it is drawn shows a Reload screen in place of a white one, and the next page opened starts afresh;
+    - a page whose code is from a build replaced by a deploy is loaded again by itself, once, never twice in a row.
