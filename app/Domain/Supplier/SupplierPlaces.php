@@ -9,8 +9,8 @@ use App\Domain\Address\Enums\AddressStatus;
 use App\Domain\Address\Enums\SupplierAddressType;
 use App\Domain\Address\Models\SharedAddress;
 use App\Domain\Location\AddressPlaceInput;
-use App\Domain\Location\Models\AddressArea;
 use App\Domain\Location\Models\BdLocation;
+use App\Domain\Location\PlaceBlock;
 use App\Domain\Location\Queries\AddressDirectory;
 use App\Domain\Supplier\Models\Supplier;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +36,7 @@ class SupplierPlaces
     public function __construct(
         protected SaveSharedAddress $save,
         protected AddressPlaceInput $places,
+        protected PlaceBlock $blocks,
     ) {}
 
     /**
@@ -68,39 +69,11 @@ class SupplierPlaces
         $given = [];
 
         foreach (array_keys(self::BLOCKS) as $block) {
-            $place = $input[$block.'_place'] ?? null;
-            $filled = is_array($place) && array_filter($place, fn ($value) => filled($value)) !== [];
+            $place = $this->blocks->read($input[$block.'_place'] ?? null, $block, in_array($block, $required, true));
 
-            if (! $filled && ! in_array($block, $required, true)) {
-                continue;
+            if ($place !== null) {
+                $given[$block] = $place;
             }
-
-            $validator = validator(is_array($place) ? $place : [], [
-                ...AddressPlaceInput::rules(),
-                'detailed_address' => ['required', 'string', 'max:500'],
-                'postcode' => ['nullable', 'string', 'regex:/^\d{4}$/'],
-            ]);
-
-            if ($validator->fails()) {
-                $errors = [];
-
-                foreach ($validator->errors()->messages() as $field => $messages) {
-                    $errors[$block.'_place.'.$field] = $messages;
-                }
-
-                throw ValidationException::withMessages($errors);
-            }
-
-            $validated = $validator->validated();
-            $resolved = $this->places->resolve($validated);
-            $postcode = filled($validated['postcode'] ?? null) ? (string) $validated['postcode'] : null;
-
-            $given[$block] = [
-                ...$resolved,
-                'detailed_address' => trim((string) $validated['detailed_address']),
-                // As the address book keeps it: the area's own when none is given.
-                'postcode' => $postcode ?? ($resolved['area_id'] === null ? null : AddressArea::query()->whereKey($resolved['area_id'])->value('postal_code')),
-            ];
         }
 
         return $given;

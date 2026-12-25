@@ -6,9 +6,11 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Kyc\Batch\KycRound;
 use App\Domain\Kyc\Batch\KycRoundPresenter;
 use App\Domain\Kyc\Batch\PartnerKycRound;
 use App\Domain\Kyc\Batch\SupplierKycRound;
+use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
@@ -112,6 +114,137 @@ class SubmittedKyc
 
     /** The number each identity document is asked for (D106). */
     protected const ID_NUMBERS = ['nid_number', 'national_id_number', 'passport_number', 'licence_number'];
+
+    /** The KYC numbers a card may fill in (D133). */
+    public const CARD_FIELDS = ['id_number', 'date_of_birth', 'trade_licence_number', 'tin_number', 'bin_number'];
+
+    /** What each card field is asked as, by slot key (D133). */
+    protected const FIELD_SLOTS = [
+        'trade_licence_number' => ['trade_licence_number'],
+        'tin_number' => ['tin', 'tin_number'],
+        'bin_number' => ['bin', 'bin_number'],
+    ];
+
+    /**
+     * Where staff may fill in a partner's missing KYC numbers from the account
+     * page (D133): each field's place in the current round, and whether that
+     * round is still open. Read-only: looking never opens a round.
+     *
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     */
+    public function targetsForPartner(BusinessAccount $account): array
+    {
+        $round = KycSubmission::query()->where('business_account_id', $account->id)->orderByDesc('round')->first();
+
+        return $this->targets($round === null ? null : new PartnerKycRound($round, $this->partnerStore), $round?->status->isEditable() ?? false);
+    }
+
+    /**
+     * {@see targetsForPartner()} for a vendor.
+     *
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     */
+    public function targetsForSupplier(Supplier $supplier): array
+    {
+        $round = $supplier->kycSubmissions()->first();
+
+        return $this->targets($round === null ? null : new SupplierKycRound($round, $this->supplierStore), $round?->status->isEditable() ?? false);
+    }
+
+    /**
+     * Each field's target (`slot:{requirement}:{slot}`), as the round asks it.
+     * The identity number and date of birth come from the document chosen, or
+     * the National ID when none is yet.
+     *
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     */
+    protected function targets(?KycRound $round, bool $open): array
+    {
+        $definition = $round?->definition();
+
+        if ($definition === null) {
+            return ['open' => false, 'targets' => [], 'documents' => [], 'document' => null];
+        }
+
+        $chosen = array_keys(array_filter(
+            $round->evidence(),
+            fn ($item) => ! $item->isRejected(),
+        ));
+        $targets = [];
+        $identity = null;
+        $documents = [];
+
+        foreach ($definition->groups() as $group) {
+            foreach ($group['requirements'] as $requirement) {
+                $keys = array_column($requirement['slots'], 'key');
+                $number = array_values(array_intersect($keys, self::ID_NUMBERS))[0] ?? null;
+
+                if ($number !== null) {
+                    // Every identity document it asks for, so staff say which one (D133).
+                    $label = $number;
+
+                    foreach ($requirement['slots'] as $each) {
+                        if ($each['key'] === $number) {
+                            $label = (string) $each['label'];
+                        }
+                    }
+
+                    $documents[] = [
+                        'key' => (string) $requirement['key'],
+                        'name' => (string) $requirement['name'],
+                        'number_label' => (string) $label,
+                        'number' => 'slot:'.$requirement['key'].':'.$number,
+                        'dob' => in_array('date_of_birth', $keys, true) ? 'slot:'.$requirement['key'].':date_of_birth' : null,
+                    ];
+
+                    $given = array_filter($chosen, fn (string $key) => str_starts_with($key, $requirement['key'].'|') || str_starts_with($key, $requirement['key'].':'));
+                    $better = $given !== [] || ($identity === null && $requirement['name'] === IdentityDocuments::NATIONAL_ID);
+
+                    if ($identity === null || $better) {
+                        $identity = ['requirement' => $requirement['key'], 'number' => $number, 'dob' => in_array('date_of_birth', $keys, true)];
+                    }
+                }
+
+                foreach (self::FIELD_SLOTS as $field => $slots) {
+                    $slot = array_values(array_intersect($keys, $slots))[0] ?? null;
+
+                    if ($slot !== null && ! isset($targets[$field])) {
+                        $targets[$field] = 'slot:'.$requirement['key'].':'.$slot;
+                    }
+                }
+            }
+        }
+
+        if ($identity !== null) {
+            $targets['id_number'] = 'slot:'.$identity['requirement'].':'.$identity['number'];
+
+            if ($identity['dob']) {
+                $targets['date_of_birth'] = 'slot:'.$identity['requirement'].':date_of_birth';
+            }
+        }
+
+        return ['open' => $open, 'targets' => $targets, 'documents' => $documents, 'document' => $identity['requirement'] ?? null];
+    }
+
+    /**
+     * The places an identity number and its date of birth go, for the document
+     * staff chose; the one already given, or the National ID, when none is.
+     *
+     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}  $round
+     * @return array{number: string|null, dob: string|null}|null null for a document the round does not ask for
+     */
+    public static function identityTargets(array $round, ?string $document): ?array
+    {
+        $key = filled($document) ? $document : $round['document'];
+
+        foreach ($round['documents'] as $each) {
+            if ($each['key'] === $key) {
+                return ['number' => $each['number'], 'dob' => $each['dob']];
+            }
+        }
+
+        return filled($document) ? null : ['number' => $round['targets']['id_number'] ?? null, 'dob' => $round['targets']['date_of_birth'] ?? null];
+    }
 
     /**
      * The facts the account page's cards show from the round (D130): the

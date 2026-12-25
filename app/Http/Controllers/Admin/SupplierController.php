@@ -247,6 +247,13 @@ class SupplierController extends Controller
             'kyc' => app(KycStanding::class)->forSupplier($supplier, $reviewer),
             // Everything the vendor sent, read-only, beside it (D130).
             'kyc_submitted' => app(SubmittedKyc::class)->forSupplier($supplier, $reviewer),
+            // Which KYC numbers the Edit pop-ups may fill in, and whether the round is open (D133).
+            'kyc_fill' => (fn (array $round) => [
+                'open' => $round['open'],
+                'fields' => array_keys($round['targets']),
+                'documents' => array_map(fn (array $each) => ['key' => $each['key'], 'name' => $each['name'], 'number_label' => $each['number_label']], $round['documents']),
+                'document' => $round['document'],
+            ])(app(SubmittedKyc::class)->targetsForSupplier($supplier)),
             'supplier' => [
                 'id' => $supplier->public_id,
                 'reference' => $supplier->reference,

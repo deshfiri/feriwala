@@ -7,7 +7,12 @@ import DetailsEditDialog, {
     type EditField,
 } from '@/components/admin/details-edit-dialog';
 import CountryPicker from '@/components/forms/country-picker';
+import DateField from '@/components/forms/date-field';
 import FormField from '@/components/forms/form-field';
+import IdDocumentFields, {
+    type KycFill,
+} from '@/components/kyc/id-document-fields';
+import type { KycFacts } from '@/components/kyc/submitted-kyc';
 import NativeSelect from '@/components/forms/native-select';
 import {
     Phone,
@@ -60,6 +65,8 @@ export default function VendorEditDialog({
     options,
     places = null,
     part,
+    kycFill = null,
+    facts = null,
     open,
     onOpenChange,
 }: {
@@ -70,6 +77,10 @@ export default function VendorEditDialog({
     options: SupplierFormOptions;
     /** The Banij addresses behind the business and warehouse text (D128). */
     places?: Record<string, PlaceForm | null> | null;
+    /** Which KYC numbers may be filled in here, and whether the round is open (D133). */
+    kycFill?: KycFill | null;
+    /** What the KYC round holds now, shown in its fields (D133). */
+    facts?: KycFacts | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
@@ -80,6 +91,45 @@ export default function VendorEditDialog({
     );
     const [picked, setPicked] = useState<Record<string, boolean>>({});
     const f = (key: string) => t(`supplier.onboarding.fields.${key}`);
+
+    // A KYC answer, filled in here into their KYC (D133): what it holds now
+    // shows as the hint, and typing replaces it; left empty, it stays.
+    const kyc = kycFill ?? { open: false, fields: [] };
+    const kycState = (key: string) => {
+        const asked = kyc.fields.includes(key);
+
+        return {
+            disabled: !asked || !kyc.open,
+            // Why it cannot be filled in, in the box itself (no small print).
+            reason: !asked
+                ? t('account.profile_edit.kyc.not_asked')
+                : !kyc.open
+                  ? t('account.profile_edit.kyc.locked')
+                  : null,
+        };
+    };
+    const kycNumber = (
+        key: 'bin_number',
+        label: string,
+        errors: Record<string, string | undefined>,
+    ) => (
+        <FormField
+            label={facts?.[key]?.label ?? label}
+            error={errors[`kyc.${key}`]}
+        >
+            {(field) => (
+                <Input
+                    {...field}
+                    name={`kyc[${key}]`}
+                    placeholder={
+                        kycState(key).reason ?? facts?.[key]?.preview ?? ''
+                    }
+                    disabled={kycState(key).disabled}
+                    autoComplete="off"
+                />
+            )}
+        </FormField>
+    );
     const phone =
         (name: string): EditField['read'] =>
         (form) =>
@@ -134,8 +184,16 @@ export default function VendorEditDialog({
                         touched: picked.warehouse_address,
                         read: (form) => detailedOf(form, 'warehouse_address'),
                     },
-                ] satisfies EditField[]
-            ).filter((field) => PART_SECTIONS[part].includes(field.section)),
+                ] satisfies EditField[] as EditField[]
+            )
+                .concat([
+                    {
+                        key: 'kyc',
+                        section:
+                            part === 'personal' ? 'personal' : 'registration',
+                    },
+                ])
+                .filter((field) => PART_SECTIONS[part].includes(field.section)),
         [picked, part],
     );
 
@@ -212,6 +270,28 @@ export default function VendorEditDialog({
                                 />
                             )}
                         </FormField>
+                        {/* Given with the identity document: into their KYC (D133). */}
+                        <FormField
+                            label={t(
+                                'account.profile_edit.facts.date_of_birth',
+                            )}
+                            error={errors['kyc.date_of_birth']}
+                        >
+                            {(field) => (
+                                <DateField
+                                    {...field}
+                                    name="kyc[date_of_birth]"
+                                    disabled={
+                                        kycState('date_of_birth').disabled
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <IdDocumentFields
+                            kyc={kyc}
+                            facts={facts}
+                            errors={errors}
+                        />
                     </div>
                 );
             case 'business':
@@ -302,6 +382,11 @@ export default function VendorEditDialog({
                             values={values}
                             errors={errors}
                         />
+                        {kycNumber(
+                            'bin_number',
+                            t('account.profile_edit.facts.bin'),
+                            errors,
+                        )}
                     </div>
                 );
             case 'addresses':

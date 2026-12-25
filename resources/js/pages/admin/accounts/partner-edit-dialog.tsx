@@ -9,6 +9,13 @@ import DetailsEditDialog, {
 import CountryPicker from '@/components/forms/country-picker';
 import type { CountryOption } from '@/components/forms/country-list';
 import DateField from '@/components/forms/date-field';
+import BanijAddressFields, {
+    type PlaceForm,
+} from '@/components/address-book/banij-address-fields';
+import IdDocumentFields, {
+    type KycFill,
+} from '@/components/kyc/id-document-fields';
+import type { KycFacts } from '@/components/kyc/submitted-kyc';
 import FormField from '@/components/forms/form-field';
 import NativeSelect from '@/components/forms/native-select';
 import type { DiallingCode } from '@/components/forms/phone-field';
@@ -54,6 +61,10 @@ export type ProfileEdit = {
     genders: Option[];
     dialling_codes: DiallingCode[];
     extensions: string[];
+    /** The owner's home in the Banij format, or null (D133). */
+    home_address?: PlaceForm | null;
+    /** Which KYC numbers may be filled in here, and whether the round is open (D133). */
+    kyc?: KycFill;
 };
 
 const districtsUrl = districts.url();
@@ -79,11 +90,14 @@ export default function PartnerEditDialog({
     accountId,
     edit,
     part,
+    facts = null,
     open,
     onOpenChange,
 }: {
     accountId: string;
     edit: ProfileEdit;
+    /** What the KYC round holds now, shown in its fields (D133). */
+    facts?: KycFacts | null;
     /** Which card's details it edits: each card has its own Edit (D130). */
     part: PartnerEditPart;
     open: boolean;
@@ -100,7 +114,46 @@ export default function PartnerEditDialog({
     const [verifyMobile, setVerifyMobile] = useState(false);
     const [verifyEmail, setVerifyEmail] = useState(false);
     const [areaPicked, setAreaPicked] = useState(false);
+    const [homePicked, setHomePicked] = useState(false);
     const f = (key: string) => t(`account.profile_edit.fields.${key}`);
+
+    // A KYC number, filled in here into their KYC (D133): what it holds now
+    // shows as the hint, and typing replaces it; left empty, it stays.
+    const kyc = edit.kyc ?? { open: false, fields: [] };
+    const kycField = (
+        key: 'trade_licence_number' | 'tin_number' | 'bin_number',
+        label: string,
+        errors: Record<string, string | undefined>,
+    ) => {
+        const asked = kyc.fields.includes(key);
+        const now = facts?.[key]?.preview ?? null;
+
+        return (
+            <FormField
+                key={key}
+                label={facts?.[key]?.label ?? label}
+                error={errors[`kyc.${key}`]}
+            >
+                {(field) => (
+                    <Input
+                        {...field}
+                        name={`kyc[${key}]`}
+                        // Why it cannot be filled in, or what it holds now: in
+                        // the box itself, with no small print under it.
+                        placeholder={
+                            !asked
+                                ? t('account.profile_edit.kyc.not_asked')
+                                : !kyc.open
+                                  ? t('account.profile_edit.kyc.locked')
+                                  : (now ?? '')
+                        }
+                        disabled={!asked || !kyc.open}
+                        autoComplete="off"
+                    />
+                )}
+            </FormField>
+        );
+    };
 
     const reset = () => {
         setCountry(v.country);
@@ -110,6 +163,7 @@ export default function PartnerEditDialog({
         setVerifyMobile(false);
         setVerifyEmail(false);
         setAreaPicked(false);
+        setHomePicked(false);
     };
 
     // What each part watches; only the parts that changed are sent.
@@ -154,9 +208,18 @@ export default function PartnerEditDialog({
                         touched: areaPicked,
                         read: (values) => values.detailed_address ?? '',
                     },
-                ] satisfies EditField[]
-            ).filter((field) => PART_SECTIONS[part].includes(field.section)),
-        [areaPicked, part],
+                ] satisfies EditField[] as EditField[]
+            )
+                .concat([
+                    {
+                        key: 'home_place',
+                        section: 'personal',
+                        touched: homePicked,
+                    },
+                    { key: 'kyc', section: part },
+                ])
+                .filter((field) => PART_SECTIONS[part].includes(field.section)),
+        [areaPicked, homePicked, part],
     );
 
     const sections = [
@@ -223,21 +286,33 @@ export default function PartnerEditDialog({
                                 )}
                             </FormField>
                         )}
-                        {/* Never asked while setting up: offered once on record. */}
-                        {v.date_of_birth !== null && (
-                            <FormField
-                                label={f('date_of_birth')}
-                                error={errors.date_of_birth}
-                            >
-                                {(field) => (
-                                    <DateField
-                                        {...field}
-                                        name="date_of_birth"
-                                        defaultValue={v.date_of_birth ?? ''}
-                                    />
-                                )}
-                            </FormField>
-                        )}
+                        {/* Every field on the card can be filled in here (D133). */}
+                        <FormField
+                            label={f('date_of_birth')}
+                            error={errors.date_of_birth}
+                        >
+                            {(field) => (
+                                <DateField
+                                    {...field}
+                                    name="date_of_birth"
+                                    defaultValue={v.date_of_birth ?? ''}
+                                />
+                            )}
+                        </FormField>
+                        <IdDocumentFields
+                            kyc={kyc}
+                            facts={facts}
+                            errors={errors}
+                        />
+                        <div className="sm:col-span-2">
+                            <BanijAddressFields
+                                name="home"
+                                label={t('account.profile_edit.facts.address')}
+                                initial={edit.home_address ?? null}
+                                errors={errors}
+                                onPick={() => setHomePicked(true)}
+                            />
+                        </div>
                         {v.gender !== null && (
                             <FormField
                                 label={f('gender')}
@@ -375,6 +450,24 @@ export default function PartnerEditDialog({
                                     />
                                 )}
                             </FormField>
+                        </div>
+                        {/* Its licence and tax numbers, into their KYC (D133). */}
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            {kycField(
+                                'trade_licence_number',
+                                t('account.profile_edit.facts.trade_licence'),
+                                errors,
+                            )}
+                            {kycField(
+                                'tin_number',
+                                t('account.profile_edit.facts.tin'),
+                                errors,
+                            )}
+                            {kycField(
+                                'bin_number',
+                                t('account.profile_edit.facts.bin'),
+                                errors,
+                            )}
                         </div>
                         {/* The business's own contacts are the application's:
                             changed while it is being set up. */}
