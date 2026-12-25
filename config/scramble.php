@@ -1,6 +1,6 @@
 <?php
 
-use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
+use App\Http\Middleware\RestrictApiDocumentation;
 use Dedoc\Scramble\OpenApiVersion;
 
 return [
@@ -27,6 +27,19 @@ return [
      * Administrator (`viewApiDocs`, see ApiServiceProvider).
      */
     'public' => (bool) env('API_DOCS_PUBLIC', false),
+
+    /*
+     * The documented APIs open to anyone, whatever `public` says: the mobile
+     * API's, for the app's developer. The storefront API's stays staff-only.
+     * See RestrictApiDocumentation.
+     */
+    'public_apis' => ['mobile'],
+
+    /*
+     * Where `php artisan api-docs:build` (run by the deploy) leaves each API's
+     * document, which `/docs/{api}.json` then serves without building it.
+     */
+    'built_path' => storage_path('app/api-docs'),
 
     /*
      * Your API domain. By default, app domain is used. This is also a part of the default API routes
@@ -163,7 +176,9 @@ return [
 
     'middleware' => [
         'web',
-        RestrictedDocsAccess::class,
+        RestrictApiDocumentation::class,
+        // The mobile API's documentation is open to anyone; keep it cheap.
+        'throttle:30,1',
     ],
 
     'extensions' => [],

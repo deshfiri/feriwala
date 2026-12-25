@@ -3,8 +3,9 @@
 namespace App\Providers;
 
 use App\Domain\Access\Enums\PlatformRole;
+use App\Http\Middleware\RestrictApiDocumentation;
 use App\Models\User;
-use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
+use Closure;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\OpenApi;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
@@ -37,6 +38,39 @@ class ApiServiceProvider extends ServiceProvider
         'mobile' => 'Banij Mobile API',
         'storefront' => 'Banij Storefront API',
     ];
+
+    /**
+     * The name Scramble knows each documented API by.
+     *
+     * @var array<string, string>
+     */
+    public const SCRAMBLE_APIS = [
+        'mobile' => Scramble::DEFAULT_API,
+        'storefront' => 'storefront',
+    ];
+
+    /**
+     * Where `api-docs:build` leaves an API's document for its docs address.
+     */
+    public static function builtDocumentPath(string $api): string
+    {
+        return rtrim((string) config('scramble.built_path'), '/')."/{$api}.json";
+    }
+
+    /**
+     * `/docs/{api}.json`: the document the deploy built, or, when there is none,
+     * Scramble's own route action, which builds it now.
+     */
+    protected static function documentRoute(string $api): Closure
+    {
+        return fn ($router, Closure $build) => $router->get("docs/{$api}.json", function () use ($api, $build) {
+            $path = self::builtDocumentPath($api);
+
+            return is_file($path)
+                ? response((string) file_get_contents($path), 200, ['Content-Type' => 'application/json'])
+                : app()->call($build);
+        });
+    }
 
     public function boot(): void
     {
@@ -112,7 +146,7 @@ class ApiServiceProvider extends ServiceProvider
         });
 
         Scramble::configure()
-            ->expose(ui: '/docs/mobile/scramble', document: '/docs/mobile.json')
+            ->expose(ui: '/docs/mobile/scramble', document: self::documentRoute('mobile'))
             ->withDocumentTransformers(function (OpenApi $document): void {
                 $document->info->title = self::DOCUMENTS['mobile'];
                 $document->info->description = (string) file_get_contents(base_path('docs/api/mobile.md'));
@@ -123,13 +157,13 @@ class ApiServiceProvider extends ServiceProvider
             'api_path' => 'api/storefront/v1',
             'info' => ['version' => '1.0.0', 'description' => ''],
         ])
-            ->expose(ui: '/docs/storefront/scramble', document: '/docs/storefront.json')
+            ->expose(ui: '/docs/storefront/scramble', document: self::documentRoute('storefront'))
             ->withDocumentTransformers(function (OpenApi $document): void {
                 $document->info->title = self::DOCUMENTS['storefront'];
                 $document->info->description = (string) file_get_contents(base_path('docs/api/storefront.md'));
             });
 
-        Route::middleware(['web', RestrictedDocsAccess::class])
+        Route::middleware(['web', RestrictApiDocumentation::class, 'throttle:30,1'])
             ->get('docs/{api}', fn (string $api) => view('docs.swagger', [
                 'title' => self::DOCUMENTS[$api],
                 // Relative on purpose: an absolute url() takes its scheme from the
