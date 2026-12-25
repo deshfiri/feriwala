@@ -95,8 +95,11 @@ const labelClasses = cn(cutClean, fadesWithRail);
  * reads the words down the column and the icons only take over once the rail is
  * collapsed to them.
  */
+// Names in the page's own text colour and medium weight, top level and
+// nested alike: the search rows' former look, swapped with theirs (owner,
+// 2026-12-26).
 const itemClasses = cn(
-    'text-sidebar-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium',
+    'text-foreground h-9 gap-2.5 rounded-lg px-2.5 font-medium',
     '[&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground',
     rowMotion,
     thumbRow,
@@ -461,7 +464,7 @@ const subRowMotion = cn(
  * which menu you are in and which page of it.
  */
 const subButtonClasses = cn(
-    'text-sidebar-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground data-[active=true]:active:bg-nav-active data-[active=true]:active:text-nav-active-foreground h-8 translate-x-0 rounded-lg px-2.5 data-[active=true]:font-semibold',
+    'text-foreground data-[active=true]:bg-nav-active data-[active=true]:text-nav-active-foreground data-[active=true]:hover:bg-nav-active data-[active=true]:hover:text-nav-active-foreground data-[active=true]:active:bg-nav-active data-[active=true]:active:text-nav-active-foreground h-8 translate-x-0 rounded-lg px-2.5 font-medium data-[active=true]:font-semibold',
     subRowMotion,
     thumbRow,
 );
@@ -527,7 +530,7 @@ function NavSubBranch({
                     <SidebarMenuSubButton
                         asChild
                         className={cn(
-                            'text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 w-full translate-x-0 cursor-pointer rounded-lg px-2.5',
+                            'text-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-sidebar-accent-foreground h-8 w-full translate-x-0 cursor-pointer rounded-lg px-2.5 font-medium',
                             subRowMotion,
                             thumbRow,
                             holding && holdingClasses,
@@ -592,7 +595,7 @@ function NavFlyout({
                 <DropdownMenuItem
                     asChild
                     className={cn(
-                        'h-8 cursor-pointer px-2.5',
+                        'h-8 cursor-pointer px-2.5 font-medium',
                         active &&
                             'bg-nav-active text-nav-active-foreground focus:bg-nav-active focus:text-nav-active-foreground focus-visible:ring-nav-active-foreground/80 font-semibold focus-visible:ring-2 focus-visible:ring-inset',
                     )}
