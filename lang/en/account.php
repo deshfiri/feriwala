@@ -33,6 +33,18 @@ return [
         'saved' => 'Details saved.',
         'edit' => 'Edit',
         'not_provided' => 'Not provided',
+        'kyc' => [
+            'id_document' => 'ID document',
+            'locked' => 'Locked: their KYC is under review',
+            'not_asked' => 'Not asked in their KYC',
+        ],
+        'package' => [
+            'name' => 'Package',
+            'status' => 'Status',
+            'paid' => 'Amount paid',
+            'given' => 'How it was given',
+            'expires' => 'Ends on',
+        ],
         'more' => '+:count more',
         'facts' => [
             'id_number' => 'National ID number',
@@ -90,6 +102,7 @@ return [
     ],
 
     'account_type' => [
+        'change' => 'Change',
         'action' => 'Change account type',
         'title' => 'Change account type',
         'description' => 'Both types work the same way. A Conditional account can take a website or manual order only when its wallet covers the wholesale price and delivery charge, unless the customer pays online through Banij.',
