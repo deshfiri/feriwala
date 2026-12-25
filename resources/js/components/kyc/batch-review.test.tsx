@@ -145,11 +145,20 @@ afterEach(() => {
 
 describe('BatchReview', () => {
     it('counts what is left to review in figure cards, and says what the applicant will be told', () => {
-        const text = mount(batch()).textContent ?? '';
+        const view = mount(batch());
+        const text = view.textContent ?? '';
+        // Each figure card is a label (with its one action beside it) over
+        // the figure, so read the pairs rather than the run of text.
+        const figures = Object.fromEntries(
+            [...view.querySelectorAll('dl dt')].map((term) => [
+                term.querySelector('span')?.textContent ?? '',
+                term.nextElementSibling?.textContent ?? '',
+            ]),
+        );
 
         // One not yet reviewed, none accepted, one sent back: no list of small print.
-        expect(text).toContain('kyc.review_ui.figures.to_review1');
-        expect(text).toContain('kyc.review_ui.figures.sent_back1');
+        expect(figures['kyc.review_ui.figures.to_review']).toBe('1');
+        expect(figures['kyc.review_ui.figures.sent_back']).toBe('1');
         expect(text).not.toContain('not reviewed yet');
         expect(text).toContain('Identity — Passport — Slot back: Blurred.');
     });
