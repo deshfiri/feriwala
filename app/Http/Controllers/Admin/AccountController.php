@@ -368,6 +368,19 @@ class AccountController extends Controller
                 'domain_name' => $form['domain']['name'],
                 'domain_extension' => $form['domain']['extension'],
             ],
+            // The owner's home in the Banij format, filled in from the card (D133).
+            'home_address' => ($home = app(OnboardingApplication::class)->residentialAddress($account)) === null
+                ? null
+                : app(OnboardingApplication::class)->addressForm($home),
+            // Which KYC numbers the pop-up may fill in, and whether the round is open (D133).
+            'kyc' => (fn (array $round) => [
+                'open' => $round['open'],
+                'fields' => array_keys($round['targets']),
+                'documents' => array_map(fn (array $each) => ['key' => $each['key'], 'name' => $each['name'], 'number_label' => $each['number_label']], $round['documents']),
+                'document' => $round['document'],
+            ])(
+                app(SubmittedKyc::class)->targetsForPartner($account),
+            ),
             'email_verified' => $form['personal']['email_verified'],
             'mobile_verified' => $form['personal']['mobile_verified'],
             // Vouching by hand is offered while the account is set up (D120).

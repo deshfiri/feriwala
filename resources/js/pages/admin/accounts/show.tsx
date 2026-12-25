@@ -9,6 +9,8 @@ import {
     History,
     KeyRound,
     Package,
+    PackageMinus,
+    PackagePlus,
     Pencil,
     RefreshCw,
     RotateCcw,
@@ -671,24 +673,30 @@ export default function AdminAccountShow({
                             }
                         />
                     )}
-                    {/* Its own place and its own button, as before (D128). */}
+                    {/* Its own place and its own button (D128), drawn as the
+                        cards above it (Project Owner, 2026-12-26). */}
                     <SectionCard
                         title={t('account.account_type.field')}
                         actions={
                             can.manage_identity ? (
                                 <Button
-                                    variant="secondary"
+                                    type="button"
+                                    variant="outline"
                                     size="sm"
                                     onClick={() => setChangingAccountType(true)}
+                                    data-test="change-account-type"
                                 >
-                                    {t('account.account_type.action')}
+                                    <Pencil aria-hidden="true" />
+                                    {t('account.account_type.change')}
                                 </Button>
                             ) : undefined
                         }
                     >
-                        <p className="text-sm font-medium">
-                            {business.account_type_label}
-                        </p>
+                        <DetailList>
+                            <DetailItem label={t('account.account_type.field')}>
+                                {business.account_type_label}
+                            </DetailItem>
+                        </DetailList>
                     </SectionCard>
                     <SectionCard
                         title={t('account.detail.subscription')}
@@ -699,21 +707,26 @@ export default function AdminAccountShow({
                                     {/* Only before activation, and never once paid for (D109). */}
                                     {can.remove_package && (
                                         <Button
+                                            type="button"
                                             variant="outline"
                                             size="sm"
                                             onClick={() =>
                                                 setRemovingPackage(true)
                                             }
                                         >
+                                            <PackageMinus aria-hidden="true" />
                                             {t('package.remove.action')}
                                         </Button>
                                     )}
                                     {assignablePackages.length > 0 && (
                                         <Button
-                                            variant="secondary"
+                                            type="button"
+                                            variant="outline"
                                             size="sm"
                                             onClick={() => setAssigning(true)}
+                                            data-test="assign-package"
                                         >
+                                            <PackagePlus aria-hidden="true" />
                                             {t('package.assign.action')}
                                         </Button>
                                     )}
@@ -721,33 +734,64 @@ export default function AdminAccountShow({
                             ) : undefined
                         }
                     >
-                        {subscription === null ? (
-                            <p className="text-muted-foreground text-sm">
-                                {t('account.detail.no_subscription')}
-                            </p>
-                        ) : (
-                            <div className="space-y-2 text-sm">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-medium">
-                                        {subscription.package}
+                        <DetailList>
+                            <DetailItem
+                                label={t('account.profile_edit.package.name')}
+                            >
+                                {subscription?.package ?? (
+                                    <span className="text-muted-foreground">
+                                        {t('account.detail.no_subscription')}
                                     </span>
-                                    <StatusPill
-                                        tone={subscription.status_tone}
-                                        label={subscription.status_label}
-                                    />
-                                </div>
-
-                                {subscription.paid && (
-                                    <MoneyAmount amount={subscription.paid} />
                                 )}
-
-                                <p className="text-muted-foreground text-xs">
-                                    {subscription.source_label}
-                                    {subscription.expires_at &&
-                                        ` · ${date(subscription.expires_at)}`}
-                                </p>
-                            </div>
-                        )}
+                            </DetailItem>
+                            {subscription && (
+                                <>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.package.status',
+                                        )}
+                                    >
+                                        <StatusPill
+                                            tone={subscription.status_tone}
+                                            label={subscription.status_label}
+                                        />
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.package.paid',
+                                        )}
+                                    >
+                                        {subscription.paid ? (
+                                            <MoneyAmount
+                                                amount={subscription.paid}
+                                            />
+                                        ) : (
+                                            <span className="text-muted-foreground">
+                                                {t(
+                                                    'account.profile_edit.not_provided',
+                                                )}
+                                            </span>
+                                        )}
+                                    </DetailItem>
+                                    <DetailItem
+                                        label={t(
+                                            'account.profile_edit.package.given',
+                                        )}
+                                    >
+                                        {subscription.source_label}
+                                    </DetailItem>
+                                    {subscription.expires_at && (
+                                        <DetailItem
+                                            label={t(
+                                                'account.profile_edit.package.expires',
+                                            )}
+                                        >
+                                            {date(subscription.expires_at)}
+                                        </DetailItem>
+                                    )}
+                                </>
+                            )}
+                        </DetailList>
                     </SectionCard>
                 </SectionTabPanel>
 
@@ -1326,6 +1370,7 @@ export default function AdminAccountShow({
                     accountId={business.id}
                     edit={profileEdit}
                     part={editingPart}
+                    facts={kycSubmitted?.facts}
                     open={editing}
                     onOpenChange={setEditing}
                 />
