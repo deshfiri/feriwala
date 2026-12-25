@@ -151,7 +151,7 @@ class FortifyServiceProvider extends ServiceProvider
                 return true;
             }
 
-            throw InvalidPasskeyException::make('Passkey not recognized. It may have been removed from your account.');
+            throw InvalidPasskeyException::make(__('Passkey not recognized. It may have been removed from your account.'));
         });
 
         Event::listen([Login::class, Logout::class], function (Login|Logout $event) {
