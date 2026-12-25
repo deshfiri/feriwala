@@ -5,6 +5,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Hashing\BcryptHasher;
+use Illuminate\Support\Carbon;
 
 function verificationCodes(): VerificationCodes
 {
@@ -135,19 +136,19 @@ describe('brute force protection', function () {
         $code = $codes->issue('mobile', MOBILE);
 
         CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(VerificationCodes::TTL_SECONDS - 10));
-        Illuminate\Support\Carbon::setTestNow(CarbonImmutable::now());
+        Carbon::setTestNow(CarbonImmutable::now());
 
         try {
             $codes->verify('mobile', MOBILE, $code === '000000' ? '111111' : '000000');
 
             CarbonImmutable::setTestNow(CarbonImmutable::now()->addSeconds(20));
-            Illuminate\Support\Carbon::setTestNow(CarbonImmutable::now());
+            Carbon::setTestNow(CarbonImmutable::now());
 
             // Five minutes from when it was sent, not from the guess.
             expect($codes->verify('mobile', MOBILE, $code))->toBeFalse();
         } finally {
             CarbonImmutable::setTestNow();
-            Illuminate\Support\Carbon::setTestNow();
+            Carbon::setTestNow();
         }
     });
 
