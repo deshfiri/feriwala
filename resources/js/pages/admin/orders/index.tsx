@@ -1,6 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ClipboardList, Eye, SlidersHorizontal, TimerOff } from 'lucide-react';
-import { Fragment, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import { useCardMode } from '@/components/data-table/use-card-mode';
@@ -24,6 +24,7 @@ import { cn } from '@/lib/utils';
 import OrderBulkActions from '@/pages/admin/orders/order-bulk-actions';
 import type { BulkDeliveryOptions } from '@/pages/admin/orders/bulk-delivery-outcome-dialog';
 import OrderQuickView from '@/pages/admin/orders/order-quick-view';
+import OrderStatusBar from '@/pages/admin/orders/order-status-bar';
 import {
     index,
     index as allOrders,
@@ -231,13 +232,11 @@ export default function AdminOrders({
     // under its button, rather than behind the sheet on the page.
     const cards = useCardMode();
     const sectionRef = useRef<HTMLDivElement>(null);
-    const tabsRef = useRef<HTMLDivElement>(null);
 
     useKeepInView(
         sectionRef,
         `[data-section-key="${filters.section ?? 'all'}"]`,
     );
-    useKeepInView(tabsRef, `[data-tab-key="${filters.tab}"]`);
     const storefrontOrders =
         filters.source === 'website' || filters.section === 'store';
     // A section narrows the sources it offers: a store order is always a storefront's.
@@ -595,63 +594,18 @@ export default function AdminOrders({
     );
 
     const tabStrip = (
-        <div
-            ref={tabsRef}
-            role="tablist"
-            aria-label={t('orders.admin.tabs.label')}
-            className="max-sm:edge-fade-x -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto border-b px-4 max-lg:scrollbar-none sm:mx-0 sm:scroll-px-0 sm:px-0"
-        >
-            {tabs.map((tab, index) => {
-                const selected = filters.tab === tab.value;
-                // The exceptions sit apart from the steps.
-                const firstException =
-                    tab.kind === 'exception' &&
-                    tabs[index - 1]?.kind !== 'exception';
-
-                return (
-                    <Fragment key={tab.value}>
-                        {/* The exceptions sit apart from the steps: a divider of its own, never part of a tab. */}
-                        {firstException && (
-                            <span
-                                aria-hidden="true"
-                                className="bg-border mx-1 my-2 w-px shrink-0 self-stretch"
-                                data-test="order-tabs-divider"
-                            />
-                        )}
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={selected}
-                            data-test={`order-tab-${tab.value}`}
-                            data-tab-key={tab.value}
-                            onClick={() =>
-                                // A tab is a stage: leaving it leaves the detailed status too.
-                                setFilters({
-                                    tab:
-                                        tab.value === 'all'
-                                            ? undefined
-                                            : tab.value,
-                                    status: undefined,
-                                })
-                            }
-                            className={cn(
-                                'focus-visible:ring-ring -mb-px flex shrink-0 snap-start items-center gap-2 border-b-2 px-3 py-2 text-sm whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none',
-                                selected
-                                    ? 'border-primary text-foreground font-medium'
-                                    : 'text-muted-foreground hover:text-foreground border-transparent',
-                            )}
-                        >
-                            {t(`orders.admin.tabs.${tab.value}`)}
-                            <span className="bg-muted rounded-full px-1.5 text-xs tabular-nums">
-                                {(counts[tab.value] ?? 0).toLocaleString(
-                                    locale,
-                                )}
-                            </span>
-                        </button>
-                    </Fragment>
-                );
-            })}
-        </div>
+        <OrderStatusBar
+            tabs={tabs}
+            counts={counts}
+            active={filters.tab}
+            onChoose={(value) =>
+                // A tab is a stage: leaving it leaves the detailed status too.
+                setFilters({
+                    tab: value === 'all' ? undefined : value,
+                    status: undefined,
+                })
+            }
+        />
     );
 
     const select = (
