@@ -43,18 +43,21 @@ account. When testing is over, Banij suspends the account or changes its passwor
 
 `GET /websites`
 
-| Key           | Meaning                                                         |
-| ------------- | --------------------------------------------------------------- |
-| `data`        | The account's websites                                          |
-| `allocations` | The website slots the package includes, set up or still waiting |
-| `entitlement` | `allowed`, `limit`, `used`, `remaining`, `expired`              |
-| `can.create`  | Always `false`: Banij sets websites up (D125)                   |
+| Key                   | Meaning                                                         |
+| --------------------- | --------------------------------------------------------------- |
+| `data`                | The account's websites                                          |
+| `allocations`         | The website slots the package includes, set up or still waiting |
+| `entitlement`         | `allowed`, `limit`, `used`, `remaining`, `expired`              |
+| `can.create`          | Always `false`: Banij sets websites up (D125)                   |
+| `can.contact_support` | Whether this person may open a support ticket (show "Contact")  |
 
 ## Step 2. Banij sets the website up
 
 A partner never asks for a website (D125). Banij staff set it up from the admin panel, against
 the partner's package. Until they have, `data` is empty and the package's slot in `allocations`
-is `pending_setup`: show "Setup pending" and that Banij sets it up, with no button.
+is `pending_setup`: show "Setup pending" and that Banij sets it up. Its only button is "Contact",
+shown when `can.contact_support` is `true`, which opens a new support ticket
+(`/support/tickets`, see the generated docs).
 
 A website has an address only once Banij has set its domain up: until then `host` and `url` are
 `null` (show "Not set up yet"). There is no `feriwala.shop` fallback address any more.

@@ -24,9 +24,12 @@ class SupportTicketThread
     public const MESSAGE_LIMIT = 200;
 
     /**
+     * `$attachmentRoute` names the route each file is opened through: the web's
+     * by default, the mobile API's for the app, where the bearer token reaches it.
+     *
      * @return array<string, mixed>
      */
-    public function forPartner(SupportTicket $ticket, User $reader): array
+    public function forPartner(SupportTicket $ticket, User $reader, string $attachmentRoute = 'support.attachments.show'): array
     {
         $ticket->loadMissing(['category', 'website', 'assignee']);
 
@@ -47,7 +50,7 @@ class SupportTicketThread
                         && in_array($ticket->status, [SupportTicketStatus::Resolved, SupportTicketStatus::Closed], true),
                 ],
             ],
-            ...$this->conversation($ticket, staff: false),
+            ...$this->conversation($ticket, staff: false, attachmentRoute: $attachmentRoute),
         ];
     }
 
@@ -114,7 +117,7 @@ class SupportTicketThread
     /**
      * @return array{messages: list<array<string, mixed>>, older_messages: int, history: list<array<string, mixed>>}
      */
-    protected function conversation(SupportTicket $ticket, bool $staff): array
+    protected function conversation(SupportTicket $ticket, bool $staff, string $attachmentRoute = 'support.attachments.show'): array
     {
         $messages = SupportTicketMessage::query()
             ->where('support_ticket_id', $ticket->id)
@@ -152,7 +155,7 @@ class SupportTicketThread
                     'size_bytes' => $file->size_bytes,
                     'url' => $staff
                         ? route('admin.support.attachments.show', [$ticket->public_id, $file->public_id])
-                        : route('support.attachments.show', [$ticket->public_id, $file->public_id]),
+                        : route($attachmentRoute, [$ticket->public_id, $file->public_id]),
                 ])->values()->all(),
             ])->all()),
             'older_messages' => max(0, $older),
