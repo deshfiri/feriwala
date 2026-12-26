@@ -415,7 +415,9 @@ describe('your package', function () {
                 // What it includes, in the comparison's groups, only what it has.
                 ->where('current.includes.0.key', 'wholesale')
                 ->where('current.includes.0.group_label', 'Wholesale Buying')
-                ->where('current.includes', fn ($rows) => collect($rows)->pluck('kind')->doesntContain('no'))
+                ->where('current.includes', fn ($rows) => collect($rows)->pluck('kind')->doesntContain('no')
+                    // Short: no row that only says a core service again.
+                    && collect($rows)->pluck('key')->intersect(['wholesale_prices', 'no_stock', 'website_setup'])->isEmpty())
                 ->where('current.card.badge', 'Best value')
                 ->where('current.is_paid_package', true)
                 ->where('current.can_upgrade', true)

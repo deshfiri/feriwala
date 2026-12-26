@@ -40,9 +40,11 @@ class PackageComparison
     }
 
     /**
-     * What one set of settings includes (D136), in the comparison's groups
-     * and words: only the rows it has, each with its figure where it has one.
-     * For Your package, read from the partner's own term.
+     * What one set of settings includes (D136), in the comparison's groups:
+     * only the rows it has, each with its figure where it has one, in short
+     * words (owner, 2026-12-26: "simple, short"), without the rows that only
+     * say a core service again. For Your package, read from the partner's
+     * own term.
      *
      * @param  callable(PackageFeature): (bool|int|string|null)  $setting
      * @return array<int, array{key: string, group: string, group_label: string, label: string, kind: string, text: string}>
@@ -54,10 +56,13 @@ class PackageComparison
         foreach ($this->build([$setting]) as $row) {
             $cell = $row['cells'][0];
 
-            if ($cell['kind'] !== 'no') {
-                unset($row['cells']);
-                $rows[] = [...$row, ...$cell];
+            if ($cell['kind'] === 'no' || in_array($row['key'], self::REPEATS, true)) {
+                continue;
             }
+
+            unset($row['cells']);
+            $row['label'] = (string) __("package.compare.short.{$row['key']}");
+            $rows[] = [...$row, ...$cell];
         }
 
         return $rows;
@@ -142,6 +147,15 @@ class PackageComparison
 
         return $out;
     }
+
+    /**
+     * Rows that only say again what the row before them says, left out of a
+     * short list: wholesale prices are Wholesale Buying, selling without stock
+     * is Partner Selling, and a website set up by Banij is said with the count.
+     *
+     * @var array<int, string>
+     */
+    protected const REPEATS = ['wholesale_prices', 'no_stock', 'website_setup'];
 
     /**
      * Whole US dollars with their thousands marked: "$200", "$1,500".

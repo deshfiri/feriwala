@@ -1,16 +1,5 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import {
-    Check,
-    Globe,
-    GraduationCap,
-    Headset,
-    PackageOpen,
-    ShoppingCart,
-    Sparkles,
-    TrendingUp,
-    Truck,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Check, PackageOpen, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -28,16 +17,6 @@ import { index as changePackage } from '@/routes/subscription/change';
 import { show as renewSubscription } from '@/routes/subscription/renew';
 import type { AccountSubscriptionRow } from '@/types';
 import ReasonTextarea from '@/components/forms/reason-textarea';
-
-/** Each of the comparison's groups, drawn as on its row (D136). */
-const GROUP_ICONS: Record<string, LucideIcon> = {
-    buying: ShoppingCart,
-    selling: Truck,
-    website: Globe,
-    content: GraduationCap,
-    support: Headset,
-    growth: TrendingUp,
-};
 
 type Props = {
     current: AccountSubscriptionRow | null;
@@ -185,18 +164,6 @@ function CurrentTerm({
 
         return all;
     }, []);
-    const weight = (group: (typeof groups)[number]) => group.rows.length + 1;
-    const half = groups.reduce((sum, group) => sum + weight(group), 0) / 2;
-    const columns: (typeof groups)[] = [[], []];
-    let filled = 0;
-
-    for (const group of groups) {
-        const left =
-            columns[1].length === 0 &&
-            (columns[0].length === 0 || filled + weight(group) / 2 <= half);
-        columns[left ? 0 : 1].push(group);
-        filled += left ? weight(group) : 0;
-    }
 
     return (
         <SectionCard
@@ -294,62 +261,41 @@ function CurrentTerm({
                         {/* The comparison's groups and rows, for this
                             package alone: what it has, never what it has not.
                             The groups side by side, so the list stays short. */}
-                        {/* Whole groups in two columns of about the same
-                            length, so both start and end together. */}
+                        {/* Each group under a small heading, its items in
+                            short words in neat columns. */}
                         <div
-                            className="grid gap-x-10 gap-y-5 text-sm md:grid-cols-2"
+                            className="space-y-4 text-sm"
                             data-test="package-includes"
                         >
-                            {columns.map((column, index) => (
-                                <div key={index} className="space-y-5">
-                                    {column.map((group) => {
-                                        const Icon =
-                                            GROUP_ICONS[group.key] ?? Check;
-
-                                        return (
-                                            <section key={group.key}>
-                                                <h4 className="border-border flex items-center gap-2.5 border-b pb-2.5">
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="bg-brand-subtle text-brand flex size-7 shrink-0 items-center justify-center rounded-md"
-                                                    >
-                                                        <Icon className="size-4" />
-                                                    </span>
-                                                    <span className="font-semibold">
-                                                        {group.label}
-                                                    </span>
-                                                </h4>
-                                                <ul>
-                                                    {group.rows.map((row) => (
-                                                        <li
-                                                            key={row.key}
-                                                            className="border-border flex items-start justify-between gap-3 border-b py-2"
-                                                        >
-                                                            <span className="flex min-w-0 items-start gap-2.5">
-                                                                <Check
-                                                                    className="text-brand mt-0.5 size-4 shrink-0"
-                                                                    strokeWidth={
-                                                                        3
-                                                                    }
-                                                                    aria-hidden="true"
-                                                                />
-                                                                <span>
-                                                                    {row.label}
-                                                                </span>
-                                                            </span>
-                                                            {row.kind !==
-                                                                'yes' && (
-                                                                <span className="shrink-0 font-medium tabular-nums">
-                                                                    {row.text}
-                                                                </span>
-                                                            )}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </section>
-                                        );
-                                    })}
-                                </div>
+                            {groups.map((group) => (
+                                <section key={group.key}>
+                                    <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
+                                        {group.label}
+                                    </h4>
+                                    <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+                                        {group.rows.map((row) => (
+                                            <li
+                                                key={row.key}
+                                                className="flex items-start gap-2"
+                                            >
+                                                <Check
+                                                    className="text-brand mt-0.5 size-4 shrink-0"
+                                                    strokeWidth={3}
+                                                    aria-hidden="true"
+                                                />
+                                                <span>
+                                                    {row.label}
+                                                    {row.kind !== 'yes' && (
+                                                        <span className="font-semibold tabular-nums">
+                                                            {' · '}
+                                                            {row.text}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
                             ))}
                         </div>
                     </div>
