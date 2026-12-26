@@ -81,6 +81,7 @@ import {
 
 import { useTranslation } from '@/hooks/use-translation';
 import { useWorkingAccount } from '@/hooks/use-working-account';
+import { lockRestrictedEntries } from '@/lib/restrictions';
 import { dashboard } from '@/routes';
 import { index as addresses } from '@/routes/addresses';
 import { index as allocatedStock } from '@/routes/allocated-stock';
@@ -1665,14 +1666,33 @@ export function useNavigation(): {
         group.items.filter((item) => item.footer),
     );
 
+    /*
+     * A lock beside each entry whose page staff have restricted (D137). The
+     * entry stays and still opens its page, which says what is restricted.
+     */
+    const lockRules: Array<[string, string[]]> = [
+        [myProducts().url, ['my_products']],
+        [partnerContentLibrary().url, ['content_library']],
+        [websiteGo('manage').url, ['website_management']],
+        [
+            websiteGo('products').url,
+            ['product_management', 'product_publishing', 'partner_selling'],
+        ],
+        [websiteGo('coupons').url, ['coupon_management']],
+        [clientWithdrawals().url, ['wallet_withdrawal']],
+        [staffDirectory().url, ['team_management']],
+    ];
+    const lock = (items: NavItem[]) =>
+        lockRestrictedEntries(items, account?.restrictions ?? [], lockRules);
+
     return {
         sidebarGroups: visibleSidebarGroups
             .map((group) => ({
                 ...group,
-                items: group.items.filter((item) => !item.footer),
+                items: lock(group.items.filter((item) => !item.footer)),
             }))
             .filter((group) => group.items.length > 0),
-        sidebarFooter,
+        sidebarFooter: lock(sidebarFooter),
         searchGroups: searchGroups.filter((group) => group.items.length > 0),
     };
 }

@@ -8,6 +8,8 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Payout\Enums\PayoutOwnerType;
 use App\Domain\Payout\Models\PayoutMethod;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\SupplierWithdrawalChangeSource;
 use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
@@ -66,6 +68,9 @@ class RequestSupplierWithdrawal
         if (app(SupplierKycRestrictions::class)->blocksWithdrawals($supplier)) {
             throw SupplierWithdrawalRefused::heldForVerification();
         }
+
+        // Staff stopped new withdrawals for this vendor (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($supplier, RestrictedFeature::WithdrawalRequests);
 
         if (! $payoutMethod->ownedBy(PayoutOwnerType::Supplier, $supplier->id) || ! $payoutMethod->isActive()) {
             throw SupplierWithdrawalRefused::payoutMethodNotUsable();

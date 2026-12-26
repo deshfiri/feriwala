@@ -695,6 +695,28 @@ return [
         'urgent' => 'জরুরি',
     ],
 
+    // একটি অ্যাকাউন্টে স্টাফ যে ফিচার সীমিত করতে পারেন (D137)।
+    'restricted_feature' => [
+        'wholesale_ordering' => 'হোলসেল অর্ডার',
+        'partner_selling' => 'পার্টনার সেলিং',
+        'website_management' => 'ওয়েবসাইট ব্যবস্থাপনা',
+        'storefront_access' => 'স্টোরফ্রন্ট অ্যাক্সেস',
+        'product_publishing' => 'পণ্য প্রকাশ',
+        'product_management' => 'পণ্য ব্যবস্থাপনা',
+        'manual_order_creation' => 'হাতে অর্ডার তৈরি',
+        'order_modification' => 'অর্ডার পরিবর্তন',
+        'my_products' => 'মাই প্রোডাক্টস',
+        'wallet_withdrawal' => 'ওয়ালেট উত্তোলন',
+        'content_library' => 'কনটেন্ট লাইব্রেরি',
+        'coupon_management' => 'কুপন ব্যবস্থাপনা',
+        'team_management' => 'টিম ব্যবস্থাপনা',
+        'product_submission' => 'পণ্য জমা',
+        'product_modification' => 'পণ্য পরিবর্তন',
+        'price_modification' => 'দাম পরিবর্তন',
+        'stock_management' => 'স্টক ব্যবস্থাপনা',
+        'product_supply' => 'পণ্য সরবরাহ',
+        'withdrawal_requests' => 'উত্তোলনের অনুরোধ',
+    ],
     'supplier_fulfilment_commitment' => [
         'awaiting_confirmation' => 'গ্রহণের অপেক্ষায়',
         'confirmed' => 'গৃহীত',

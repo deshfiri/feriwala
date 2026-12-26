@@ -5,6 +5,7 @@ import {
     ClipboardCheck,
     FileClock,
     FileText,
+    Lock,
     ShieldQuestion,
     Store,
     Users,
@@ -51,6 +52,8 @@ type Row = {
     status: string;
     status_label: string;
     status_tone: StatusTone;
+    /** Features staff have restricted (D137). */
+    restrictions_in_force?: number;
     submitted_at: string | null;
     created_at: string | null;
 };
@@ -255,7 +258,22 @@ export default function AdminSuppliersIndex({
             card: 'badge',
             header: t('supplier.admin.suppliers.columns.status'),
             cell: (row) => (
-                <StatusPill tone={row.status_tone} label={row.status_label} />
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <StatusPill
+                        tone={row.status_tone}
+                        label={row.status_label}
+                    />
+                    {/* Beside the status, never in its place (D137). */}
+                    {(row.restrictions_in_force ?? 0) > 0 && (
+                        <StatusPill
+                            tone="warning"
+                            icon={Lock}
+                            label={t('restriction.panel.pill', {
+                                count: row.restrictions_in_force ?? 0,
+                            })}
+                        />
+                    )}
+                </span>
             ),
         },
         {

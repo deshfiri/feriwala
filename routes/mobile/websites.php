@@ -24,24 +24,26 @@ Route::middleware('mobile.activated')->prefix('websites')->name('websites.')->gr
     Route::post('{website}/charges/{charge}/payment', [WebsiteController::class, 'payCharge'])->name('charges.pay');
     Route::put('{website}/maintenance', [WebsiteController::class, 'updateMaintenance'])->name('maintenance.update');
 
-    Route::get('{website}/settings', [WebsiteSettingsController::class, 'show'])->name('settings.show');
-    Route::put('{website}/settings', [WebsiteSettingsController::class, 'update'])->name('settings.update');
-    Route::put('{website}/settings/sms-verification', [WebsiteSettingsController::class, 'updateSmsVerification'])->name('settings.sms-verification.update');
-    Route::put('{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])->name('settings.social.update');
+    Route::get('{website}/settings', [WebsiteSettingsController::class, 'show'])->middleware('restricted:website_management')->name('settings.show');
+    Route::put('{website}/settings', [WebsiteSettingsController::class, 'update'])->middleware('restricted:website_management')->name('settings.update');
+    Route::put('{website}/settings/sms-verification', [WebsiteSettingsController::class, 'updateSmsVerification'])->middleware('restricted:website_management')->name('settings.sms-verification.update');
+    Route::put('{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])->middleware('restricted:website_management')->name('settings.social.update');
     // What the shop tells its customers, by email and SMS (D42).
-    Route::put('{website}/notifications', [WebsiteSettingsController::class, 'updateNotifications'])->name('notifications.update');
+    Route::put('{website}/notifications', [WebsiteSettingsController::class, 'updateNotifications'])->middleware('restricted:website_management')->name('notifications.update');
     Route::post('{website}/settings/{asset}', [WebsiteSettingsController::class, 'updateImage'])
         ->whereIn('asset', ['logo', 'banner', 'favicon'])
+        ->middleware('restricted:website_management')
         ->name('settings.image.update');
     Route::delete('{website}/settings/{asset}', [WebsiteSettingsController::class, 'destroyImage'])
         ->whereIn('asset', ['logo', 'banner', 'favicon'])
+        ->middleware('restricted:website_management')
         ->name('settings.image.destroy');
 
     Route::get('{website}/products', [WebsiteProductController::class, 'index'])->name('products.index');
-    Route::post('{website}/products', [WebsiteProductController::class, 'store'])->name('products.store');
-    Route::patch('{website}/products/{selection}', [WebsiteProductController::class, 'update'])->name('products.update');
+    Route::post('{website}/products', [WebsiteProductController::class, 'store'])->middleware('restricted:product_management')->name('products.store');
+    Route::patch('{website}/products/{selection}', [WebsiteProductController::class, 'update'])->middleware('restricted:product_management')->name('products.update');
     Route::put('{website}/products/{selection}/publication', [WebsiteProductController::class, 'updatePublication'])->name('products.publication.update');
-    Route::delete('{website}/products/{selection}', [WebsiteProductController::class, 'destroy'])->name('products.destroy');
+    Route::delete('{website}/products/{selection}', [WebsiteProductController::class, 'destroy'])->middleware('restricted:product_management')->name('products.destroy');
 
     Route::get('{website}/categories', [WebsiteCategoryController::class, 'index'])->name('categories.index');
 
@@ -52,11 +54,11 @@ Route::middleware('mobile.activated')->prefix('websites')->name('websites.')->gr
 
     Route::get('{website}/orders', [WebsiteOrderController::class, 'index'])->name('orders.index');
     Route::get('{website}/orders/{order}', [WebsiteOrderController::class, 'show'])->name('orders.show');
-    Route::post('{website}/orders/{order}/cancellation', [WebsiteOrderController::class, 'cancel'])->name('orders.cancellation.store');
+    Route::post('{website}/orders/{order}/cancellation', [WebsiteOrderController::class, 'cancel'])->middleware('restricted:order_modification')->name('orders.cancellation.store');
     Route::post('{website}/orders/{order}/returns', [WebsiteOrderController::class, 'requestReturn'])->name('orders.returns.store');
     Route::post('{website}/orders/{order}/returns/{return}/cancellation', [WebsiteOrderController::class, 'cancelReturn'])->name('orders.returns.cancellation.store');
 
-    Route::get('{website}/integration', [WebsiteIntegrationController::class, 'show'])->name('integration.show');
-    Route::post('{website}/deliveries/{delivery}/retry', [WebsiteIntegrationController::class, 'retryDelivery'])->name('deliveries.retry');
-    Route::post('{website}/sync', [WebsiteIntegrationController::class, 'syncNow'])->name('sync.store');
+    Route::get('{website}/integration', [WebsiteIntegrationController::class, 'show'])->middleware('restricted:website_management')->name('integration.show');
+    Route::post('{website}/deliveries/{delivery}/retry', [WebsiteIntegrationController::class, 'retryDelivery'])->middleware('restricted:website_management')->name('deliveries.retry');
+    Route::post('{website}/sync', [WebsiteIntegrationController::class, 'syncNow'])->middleware('restricted:website_management')->name('sync.store');
 });

@@ -9,6 +9,8 @@ use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\ProductEligibility;
 use App\Domain\Catalog\PurchasedProducts;
 use App\Domain\Package\Entitlements;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
 use App\Domain\Website\Exceptions\WebsiteRefused;
@@ -55,6 +57,9 @@ class SelectProductForWebsite
         }
 
         $account = $website->businessAccount;
+
+        // Staff stopped new Partner Selling products for this account (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($account, RestrictedFeature::PartnerSelling);
 
         if (! $this->eligibility->isEligible($product, $account, SalesChannel::PartnerSelling)) {
             throw WebsiteRefused::productNotEligible();

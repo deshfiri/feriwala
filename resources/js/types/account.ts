@@ -51,6 +51,8 @@ export interface AccountContext {
      * up, the package and invoices, support and settings (D109).
      */
     isActivated?: boolean;
+    /** Features staff have restricted, and when each ends (D137). */
+    restrictions?: Array<{ feature: string; ends_at: string | null }>;
 }
 
 export interface StaffMember {

@@ -125,7 +125,7 @@ Route::get('banks/{bankCode}/branches', [BankLookupController::class, 'branches'
  */
 Route::prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::get('/', [ErpAccountWithdrawalController::class, 'index'])->name('index');
-    Route::get('create', [ErpAccountWithdrawalController::class, 'create'])->name('create');
-    Route::post('/', [ErpAccountWithdrawalController::class, 'store'])->name('store');
+    Route::get('create', [ErpAccountWithdrawalController::class, 'create'])->middleware('restricted:wallet_withdrawal,erp/withdrawals/create')->name('create');
+    Route::post('/', [ErpAccountWithdrawalController::class, 'store'])->middleware('restricted:wallet_withdrawal')->name('store');
     Route::get('{withdrawal}', [ErpAccountWithdrawalController::class, 'show'])->name('show');
 });

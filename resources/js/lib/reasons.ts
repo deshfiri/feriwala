@@ -8,6 +8,8 @@
  */
 export type ReasonContext =
     | 'generic'
+    | 'restriction_apply'
+    | 'restriction_change'
     | 'product'
     | 'product_trash'
     | 'product_delete'
@@ -233,6 +235,21 @@ export const REASON_PRESETS: Record<ReasonContext, string[]> = {
         'security_review_complete',
         'issue_resolved',
         'requested_by_owner',
+    ],
+    // Stopping single features of an account, and changing or ending that (D137).
+    restriction_apply: [
+        'policy_violation',
+        'suspicious_activity',
+        'fraud_suspected',
+        'payment_overdue',
+        'kyc_outstanding',
+        'chargebacks_or_disputes',
+    ],
+    restriction_change: [
+        'issue_resolved',
+        'data_correction',
+        'requested_by_owner',
+        'policy_violation',
     ],
     account_suspend: [
         'policy_violation',
@@ -833,6 +850,8 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'sign_in_unlock',
     'account_suspend',
     'account_reactivate',
+    'restriction_apply',
+    'restriction_change',
     'activation_hold',
     'activation_suspend',
     'wallet',

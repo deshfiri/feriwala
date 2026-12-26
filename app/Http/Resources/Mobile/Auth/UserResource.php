@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Auth;
 
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -46,6 +47,10 @@ class UserResource extends JsonResource
                 'status' => $account->status->value,
                 'is_activated' => $account->isActivated(),
             ],
+            /**
+             * @var list<array{feature: string, ends_at: string|null}> Features staff have restricted for the business, and when each ends (null: until removed). The app draws a lock on them; the API refuses them with `403 feature_restricted` (D137).
+             */
+            'restrictions' => app(FeatureRestrictions::class)->forScreens($account),
         ];
     }
 }

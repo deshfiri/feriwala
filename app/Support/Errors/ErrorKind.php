@@ -20,6 +20,8 @@ enum ErrorKind: string
     case AccountInactive = 'account_inactive';
     case AccountUnverified = 'account_unverified';
     case SupplierNotApproved = 'supplier_not_approved';
+    // One feature staff stopped for this account (D137); the rest of the account works.
+    case FeatureRestricted = 'feature_restricted';
     case InsufficientBalance = 'insufficient_balance';
     case WebsiteExpired = 'website_expired';
     case Kyc = 'kyc';
@@ -58,7 +60,7 @@ enum ErrorKind: string
     {
         return match ($this) {
             self::PackageExpired, self::PackageFeature, self::PackageLimit => 'package',
-            self::Permission, self::WrongAccount, self::ViewingAsPartner => 'lock',
+            self::Permission, self::WrongAccount, self::ViewingAsPartner, self::FeatureRestricted => 'lock',
             self::AccountInactive, self::AccountUnverified, self::SupplierNotApproved, self::Kyc => 'account',
             self::InsufficientBalance, self::Payment => 'wallet',
             self::NotFound => 'search',

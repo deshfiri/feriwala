@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head, Link, useForm } from '@inertiajs/react';
 import {
     AlertTriangle,
@@ -180,6 +181,7 @@ export default function WholesaleOrder({
                         </>
                     }
                 />
+                <RestrictionNotices features={['order_modification']} />
 
                 {editor && !editor.can_edit && editor.closed_message && (
                     <Notice

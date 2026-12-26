@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { PackageSearch, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -400,6 +401,13 @@ export default function WebsiteProducts({
                             </Button>
                         )
                     }
+                />
+                <RestrictionNotices
+                    features={[
+                        'product_management',
+                        'product_publishing',
+                        'partner_selling',
+                    ]}
                 />
 
                 <DataTable

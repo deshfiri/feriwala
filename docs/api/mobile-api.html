@@ -114,6 +114,7 @@
             <tr><td><code>wrong_audience</code></td><td><code>EnsureMobileIdentityHasAccess</code></td><td>Sign in with the right kind of account.</td></tr>
             <tr><td><code>account_not_activated</code></td><td><code>EnsureMobileBusinessActivated</code></td><td>Send the person to onboarding (<code>GET /onboarding</code>).</td></tr>
             <tr><td><code>no_business_account</code></td><td><code>EnsureMobileBusinessActivated</code></td><td>The login has no business (platform staff, invitees); the area is not theirs.</td></tr>
+            <tr><td><code>feature_restricted</code></td><td><code>EnsureFeatureIsNotRestricted</code>, Actions (D137)</td><td>Show "Access Restricted" for that feature (<code>feature</code>, <code>ends_at</code>) with a way to open a support ticket; the rest of the app works.</td></tr>
             <tr><td><code>two_factor_required</code></td><td><code>RequireMobileTwoFactor</code> (admin routes)</td><td>Send the person to the security screen to enrol.</td></tr>
         </tbody>
     </table>

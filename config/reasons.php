@@ -41,6 +41,9 @@ return [
         'admin.accounts.reactivate',
         'admin.suppliers.suspension.*',
         'admin.suppliers.reactivation.*',
+        // Stopping single features, changing or ending that (D137).
+        'admin.accounts.restrictions.*',
+        'admin.suppliers.restrictions.*',
         'admin.accounts.verify-contact',
         'admin.suppliers.verify-contact',
 

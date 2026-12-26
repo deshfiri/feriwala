@@ -12,6 +12,8 @@ use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Data\WebsiteCustomerDetails;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
@@ -85,6 +87,9 @@ class PlaceOrderOnBehalf
         ?int $paymentWindowMinutes = null,
         ?string $couponCode = null,
     ): array {
+        // Staff stopped this account placing orders by hand (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($website->businessAccount, RestrictedFeature::ManualOrderCreation);
+
         $mobile = $this->mobiles->normalise($customer['mobile']);
 
         if ($mobile === null) {

@@ -11,6 +11,8 @@ use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Queries\PartnerCollectionHolds;
 use App\Domain\Payout\Enums\PayoutOwnerType;
 use App\Domain\Payout\Models\PayoutMethod;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Actions\RequestSupplierWithdrawal;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -76,6 +78,9 @@ class RequestAccountWithdrawal
                 $this->kycRestrictions->refusalReason($account),
             );
         }
+
+        // Staff stopped new withdrawals for this account (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($account, RestrictedFeature::WalletWithdrawal);
 
         if (! $payoutMethod->ownedBy(PayoutOwnerType::BusinessAccount, $account->id) || ! $payoutMethod->isActive()) {
             throw AccountWithdrawalRefused::payoutMethodNotUsable();

@@ -21,6 +21,7 @@ use App\Domain\Kyc\Enums\KycRoundPurpose;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Kyc\Queries\SubmittedKyc;
+use App\Domain\Restriction\Queries\RestrictionPanel;
 use App\Domain\Sourcing\Queries\ProductSuppliersSection;
 use App\Domain\Supplier\Actions\ApproveSupplierKyc;
 use App\Domain\Supplier\Actions\CompleteSupplierManually;
@@ -121,6 +122,8 @@ class SupplierController extends Controller
             ->when($request->filled('submitted_to'), fn ($query) => $query->where('submitted_at', '<=', $request->date('submitted_to')))
             ->select('suppliers.*')
             ->selectRaw("{$latestKyc} as kyc_status")
+            // How many features staff have restricted, for the pill beside the status (D137).
+            ->withCount(['featureRestrictions as restrictions_in_force' => fn ($query) => $query->inForce()])
             ->when(
                 in_array($request->string('sort')->toString(), self::SORTABLE, true),
                 fn ($query) => $query->orderBy(
@@ -146,6 +149,7 @@ class SupplierController extends Controller
                 'status' => $supplier->status->value,
                 'status_label' => $supplier->status->label(),
                 'status_tone' => $supplier->status->tone(),
+                'restrictions_in_force' => (int) ($supplier->restrictions_in_force ?? 0),
                 'submitted_at' => $supplier->submitted_at?->toIso8601String(),
                 'created_at' => $supplier->created_at?->toIso8601String(),
             ]);
@@ -306,10 +310,13 @@ class SupplierController extends Controller
                 'can_complete' => CompleteSupplierManually::eligible($supplier) && Gate::allows('decide', Supplier::class),
                 'can_suspend' => $supplier->status === SupplierStatus::Approved && Gate::allows('suspend', $supplier),
                 'can_reactivate' => $supplier->status === SupplierStatus::Suspended && Gate::allows('reactivate', $supplier),
+                'can_restrict' => Gate::allows('restrictFeatures', $supplier),
             ],
             // A round waiting for a decision, so the KYC tab can say so.
             'kyc_awaits_decision' => $round !== null && self::roundAwaitsDecision($supplier, $round) && Gate::allows('decide', Supplier::class),
             'contact' => app(ContactVerificationState::class)->for($supplier),
+            // Single features stopped without suspending, and their history (D137).
+            'restrictions' => app(RestrictionPanel::class)->for($supplier),
             'assigned_products' => app(ProductSuppliersSection::class)->forSupplier($supplier, $reviewer),
             'profile_form' => Gate::allows('update', $supplier) ? $this->profileForm($supplier) : null,
             // The Banij addresses behind the business and warehouse text (D128).

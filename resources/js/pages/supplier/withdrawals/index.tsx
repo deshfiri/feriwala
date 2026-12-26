@@ -1,5 +1,7 @@
+import { useRestriction } from '@/lib/restrictions';
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { Banknote } from 'lucide-react';
+import { Banknote, Lock } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -45,6 +47,7 @@ export default function SupplierWithdrawalsIndex({
     statuses: { value: string; label: string }[];
 }) {
     const { t, locale } = useTranslation();
+    const withdrawLocked = useRestriction('withdrawal_requests') !== null;
     const { getFilter, setFilter } = useTableQuery({ only: RELOAD_PROPS });
 
     const columns: Column<Row>[] = [
@@ -108,13 +111,25 @@ export default function SupplierWithdrawalsIndex({
                     title={t('supplier.withdrawals.title')}
                     description={t('supplier.withdrawals.description')}
                     actions={
-                        <Button size="sm" asChild>
-                            <Link href={create()}>
+                        withdrawLocked ? (
+                            <Button
+                                size="sm"
+                                disabled
+                                data-test="restricted-action"
+                            >
+                                <Lock className="size-4" aria-hidden="true" />
                                 {t('supplier.withdrawals.request')}
-                            </Link>
-                        </Button>
+                            </Button>
+                        ) : (
+                            <Button size="sm" asChild>
+                                <Link href={create()}>
+                                    {t('supplier.withdrawals.request')}
+                                </Link>
+                            </Button>
+                        )
                     }
                 />
+                <RestrictionNotices features={['withdrawal_requests']} />
 
                 <DataTable
                     columns={columns}

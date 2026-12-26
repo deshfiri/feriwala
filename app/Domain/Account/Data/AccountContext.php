@@ -11,6 +11,7 @@ use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Wholesale\Models\CartItem;
@@ -32,6 +33,9 @@ use App\Models\User;
  */
 readonly class AccountContext
 {
+    /**
+     * @param  list<array{feature: string, ends_at: string|null}>  $restrictions
+     */
     public function __construct(
         public string $id,
         public string $name,
@@ -120,6 +124,13 @@ readonly class AccountContext
          * person's own settings (D109); the routes refuse the rest anyway.
          */
         public bool $isActivated = false,
+
+        /*
+         * Features staff have restricted for this account, and when each
+         * ends (D137): the menu draws a lock beside them, and their pages show
+         * the locked state. Never the reason.
+         */
+        public array $restrictions = [],
     ) {}
 
     public static function forUser(User $user, StaffAllowance $allowance, ?Entitlements $entitlements = null): ?self
@@ -185,6 +196,7 @@ readonly class AccountContext
             logoUrl: $account->logoUrl(),
             editsBusiness: $role->hasPermission(AccountPermission::UpdateAccount),
             isActivated: $account->status->isActivated(),
+            restrictions: app(FeatureRestrictions::class)->forScreens($account),
         );
     }
 }

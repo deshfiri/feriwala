@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('mobile.operational')->group(function () {
     Route::get('offers', [OfferController::class, 'index'])->name('offers.index');
     Route::get('offers/{offer}', [OfferController::class, 'show'])->name('offers.show');
-    Route::post('offers/{offer}/rate', [OfferController::class, 'rate'])->name('offers.rate');
-    Route::post('offers/{offer}/availability', [OfferController::class, 'availability'])->name('offers.availability');
-    Route::post('offers/{offer}/stock', [OfferController::class, 'stock'])->name('offers.stock');
+    Route::post('offers/{offer}/rate', [OfferController::class, 'rate'])->middleware('restricted:price_modification')->name('offers.rate');
+    Route::post('offers/{offer}/availability', [OfferController::class, 'availability'])->middleware('restricted:stock_management')->name('offers.availability');
+    Route::post('offers/{offer}/stock', [OfferController::class, 'stock'])->middleware('restricted:stock_management')->name('offers.stock');
 });
