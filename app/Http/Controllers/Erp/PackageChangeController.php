@@ -3,35 +3,51 @@
 namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
+use App\Domain\Account\Enums\AccountPermission;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\CalculatePackageChangeQuote;
 use App\Domain\Billing\Actions\CollectPayerAddress;
+use App\Domain\Billing\Actions\PayPaymentFromWallet;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\ReserveCoupon;
+use App\Domain\Billing\Actions\SettleWalletPart;
 use App\Domain\Billing\CouponFinder;
 use App\Domain\Billing\Data\ActivationQuote;
 use App\Domain\Billing\Data\CouponOutcome;
 use App\Domain\Billing\Data\PackagePurchase;
+use App\Domain\Billing\Data\QuoteLine;
+use App\Domain\Billing\Data\SplitPaymentQuote;
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Billing\Enums\CouponModule;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Enums\PaymentStatus;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\PackageCouponPicker;
 use App\Domain\Package\Actions\OpenPackageChange;
 use App\Domain\Package\Data\PackageChangePlan;
+use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\PackageCard;
 use App\Domain\Package\PackageChangePlanner;
 use App\Domain\Package\Queries\AccountHoldings;
+use App\Domain\Wallet\Enums\LedgerTransactionType;
+use App\Domain\Wallet\Exceptions\WalletOperationRefused;
+use App\Domain\Wallet\WalletPaymentMethod;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Data\PaymentIntent;
 use App\Integrations\Payment\Exceptions\GatewayUnavailable;
 use App\Integrations\Payment\GatewayNavigation;
 use App\Integrations\Payment\PaymentGatewayManager;
+use App\Models\User;
 use App\Support\Money\Currency;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Exceptions\InvalidDecimalAmount;
+use App\Support\Money\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -68,6 +84,8 @@ class PackageChangeController extends Controller
         protected CouponFinder $finder,
         protected ReserveCoupon $reserveCoupon,
         protected PackageCard $cards,
+        protected PayPaymentFromWallet $payFromWallet,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     public function index(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
@@ -152,6 +170,7 @@ class PackageChangeController extends Controller
         }
 
         $coupon = $this->couponOutcome($request, $account, $package, $plan);
+        $quote = $this->quoteFor($plan, $account, $coupon);
         $available = $gateways->availableFor(Currency::base());
 
         return Inertia::render('settings/package-checkout', [
@@ -161,7 +180,7 @@ class PackageChangeController extends Controller
             ],
             'current' => $current->terms()?->name,
             'effective_from' => $plan->effectiveFrom->toIso8601String(),
-            'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
+            'quote' => $quote->toArray(),
             'coupon' => $coupon?->toArray(),
             'coupon_code' => $request->session()->get($this->picker->codeKey(self::COUPON_CHECKOUT)),
             'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
@@ -171,7 +190,100 @@ class PackageChangeController extends Controller
                 'fx' => $gateways->conversionNotice($name, Currency::base()),
             ], $available),
             'payer_address' => $payerAddress->forCheckout($account, array_values($available)),
+
+            // The wallet (D139): the whole price when it can, else a part of it
+            // with the rest online. Never for a wallet deposit, which is money
+            // going into the wallet.
+            ...$this->walletChoice($account, $quote),
         ]);
+    }
+
+    /**
+     * @return array{wallet: array<string, mixed>|null, wallet_part: array<string, mixed>|null}
+     */
+    protected function walletChoice(BusinessAccount $account, ActivationQuote $quote): array
+    {
+        if (! $quote->isPayable() || $this->carriesDeposit($quote)) {
+            return ['wallet' => null, 'wallet_part' => null];
+        }
+
+        $offer = WalletPaymentMethod::offer($account, $quote->total());
+        $part = WalletPaymentMethod::partOf($account, $quote->total());
+
+        return [
+            'wallet' => $offer,
+            'wallet_part' => $part === null ? null : [
+                'balance' => $offer['balance'],
+                'wallet' => $part->jsonSerialize(),
+                'online' => $quote->total()->minus($part)->jsonSerialize(),
+            ],
+        ];
+    }
+
+    /**
+     * Give back the wallet money set aside for moves this account started and
+     * did not pay for.
+     */
+    protected function releaseEarlierWalletParts(BusinessAccount $account): void
+    {
+        $changes = UserPackage::query()
+            ->where('business_account_id', $account->id)
+            ->where('status', UserPackageStatus::PendingPayment)
+            ->whereIn('source', [SubscriptionSource::Upgrade, SubscriptionSource::Downgrade])
+            ->get();
+
+        foreach ($changes as $change) {
+            Payment::query()
+                ->where('payable_type', $change->getMorphClass())
+                ->where('payable_id', $change->id)
+                ->whereNull('wallet_part_of_payment_id')
+                ->whereIn('status', [PaymentStatus::Draft, PaymentStatus::Initiated])
+                ->get()
+                ->each(fn (Payment $payment) => DB::transaction(fn () => $this->walletParts->giveBack($payment)));
+        }
+    }
+
+    protected function carriesDeposit(ActivationQuote $quote): bool
+    {
+        return collect($quote->paymentLines())->contains(fn (QuoteLine $line) => $line->type === AllocationType::WalletDeposit);
+    }
+
+    /**
+     * The part of the price the wallet pays, checked against what it can spend
+     * now and what the person was shown (D139, as D138 does for wholesale).
+     * Null when the whole price goes to the gateway.
+     *
+     * @throws ValidationException
+     */
+    protected function walletPart(BusinessAccount $account, ActivationQuote $quote, string $gateway, ?string $seen): ?Money
+    {
+        if ($seen === null || $seen === '') {
+            return null;
+        }
+
+        if (WalletPaymentMethod::is($gateway) || $this->carriesDeposit($quote)) {
+            throw ValidationException::withMessages(['gateway' => __('wallet.pay.unavailable')]);
+        }
+
+        if (WalletPaymentMethod::canCover($account, $quote->total())) {
+            throw ValidationException::withMessages(['wallet_part' => __('package.change.wallet_covers_all')]);
+        }
+
+        $part = WalletPaymentMethod::partOf($account, $quote->total())
+            ?? throw ValidationException::withMessages(['wallet_part' => __('wallet.pay.insufficient')]);
+
+        // Only compared, never used: the part is always the wallet's own figure.
+        try {
+            $shown = DecimalAmount::parseOrNull($seen, $quote->total()->currency);
+        } catch (InvalidDecimalAmount) {
+            $shown = null;
+        }
+
+        if ($shown === null || ! $shown->equals($part)) {
+            throw ValidationException::withMessages(['wallet_part' => __('package.change.wallet_changed')]);
+        }
+
+        return $part;
     }
 
     /**
@@ -187,8 +299,18 @@ class PackageChangeController extends Controller
 
         $validated = $request->validate([
             'package' => ['required', 'string'],
-            'gateway' => ['required', 'string', Rule::in($gateways->availableFor(Currency::base()))],
+            // A gateway, or the wallet for the whole price (D139).
+            'gateway' => ['required', 'string', Rule::in([...$gateways->availableFor(Currency::base()), WalletPaymentMethod::NAME])],
+            // The wallet's part when it pays some and the gateway the rest.
+            'wallet_part' => ['nullable', 'string', 'max:32'],
         ]);
+        $byWallet = WalletPaymentMethod::is($validated['gateway']);
+        $payer = $request->user('web');
+
+        // The wallet is spent by the owner or a manager, never by any member,
+        // in whole or in part (as paying a renewal from it is).
+        $usesWallet = $byWallet || filled($validated['wallet_part'] ?? null);
+        abort_unless($payer instanceof User && (! $usesWallet || ($payer->accountRole()?->hasPermission(AccountPermission::UpdateAccount) ?? false)), 403);
 
         $current = $this->currentTerm($account);
         $target = Package::query()->where('slug', $validated['package'])->first();
@@ -197,8 +319,26 @@ class PackageChangeController extends Controller
             return to_route('subscription.change.index');
         }
 
-        // Every payment is made with a complete billing address.
-        $payerAddress->requireFrom($account, $request);
+        // Every online payment is made with a complete billing address; the
+        // wallet takes none.
+        if (! $byWallet) {
+            $payerAddress->requireFrom($account, $request);
+        }
+
+        // An earlier attempt left unpaid gives its wallet money back first, so
+        // what the wallet can spend now is all of it (D139).
+        $this->releaseEarlierWalletParts($account);
+
+        // Worked out before anything is opened, so a wallet that cannot pay
+        // leaves nothing behind.
+        $plan = $this->planner->plan($current, $target, $this->holdings->counts($account));
+        $quote = $this->quoteFor($plan, $account, $this->couponOutcome($request, $account, $target, $plan));
+
+        if ($byWallet && ($this->carriesDeposit($quote) || ! WalletPaymentMethod::canCover($account, $quote->total()))) {
+            throw ValidationException::withMessages(['gateway' => __('wallet.pay.insufficient')]);
+        }
+
+        $walletPart = $this->walletPart($account, $quote, $validated['gateway'], $validated['wallet_part'] ?? null);
 
         try {
             $change = $this->open->handle($account, $current, $target, $this->holdings->counts($account));
@@ -213,6 +353,11 @@ class PackageChangeController extends Controller
         $coupon = $this->couponOutcome($request, $account, $target, $plan);
         $quote = $this->quoteFor($plan, $account, $coupon);
 
+        // The figure the wallet's part was checked against must still stand.
+        if ($walletPart !== null && ! WalletPaymentMethod::partOf($account, $quote->total())?->equals($walletPart)) {
+            throw ValidationException::withMessages(['wallet_part' => __('package.change.wallet_changed')]);
+        }
+
         if (! $quote->isPayable()) {
             // Nothing to pay — a downgrade onto a free plan, or an upgrade the
             // credit covers in full. It still has to be settled deliberately,
@@ -222,9 +367,12 @@ class PackageChangeController extends Controller
                 ->with('info', __('package.change.nothing_to_pay'));
         }
 
+        // Part from the wallet: the gateway is paid the rest (D138, D139).
+        $split = $walletPart === null ? null : SplitPaymentQuote::share($quote, $walletPart);
+
         $payment = $record->handle(
             account: $account,
-            quote: $quote,
+            quote: $split['online'] ?? $quote,
             purpose: $plan->isUpgrade()
                 ? PaymentPurpose::PackageUpgrade
                 : PaymentPurpose::PackageDowngrade,
@@ -244,6 +392,44 @@ class PackageChangeController extends Controller
         }
 
         $payment->forceFill(['gateway' => $validated['gateway']])->save();
+
+        if ($byWallet) {
+            try {
+                $this->payFromWallet->handle(
+                    $payment,
+                    $payer,
+                    LedgerTransactionType::PackageFeeDebit,
+                    (string) __('package.change.wallet_description', ['package' => $target->name]),
+                );
+            } catch (RuntimeException $exception) {
+                throw ValidationException::withMessages(['gateway' => $exception->getMessage()]);
+            }
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('package.change.paid_from_wallet', ['package' => $target->name])]);
+
+            return to_route('subscription.show');
+        }
+
+        if ($split !== null) {
+            // Money set aside is never held without an end: with no deadline
+            // configured, a part-wallet payment still runs out in a day, and
+            // the sweep gives the wallet its money back.
+            if ($payment->expires_at === null) {
+                $payment->forceFill(['expires_at' => now()->addDay()])->save();
+            }
+
+            try {
+                $this->walletParts->open(
+                    $payment,
+                    $split['wallet'],
+                    LedgerTransactionType::PackageFeeDebit,
+                    (string) __('package.change.wallet_description', ['package' => $target->name]),
+                );
+            } catch (WalletOperationRefused) {
+                // The balance moved since it was read: pay again with what is there now.
+                throw ValidationException::withMessages(['wallet_part' => __('package.change.wallet_changed')]);
+            }
+        }
 
         try {
             $redirect = $gateways->driver($validated['gateway'])->initiate(

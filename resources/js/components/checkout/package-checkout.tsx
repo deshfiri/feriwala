@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import { Package as PackageIcon } from 'lucide-react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import CheckoutCoupon, {
     type CheckoutCouponOutcome,
     type GivenCoupon,
@@ -60,6 +60,22 @@ export type CheckoutGateway = {
     name: string;
     label: string;
     fx?: GatewayFx | null;
+};
+
+/** The wallet as a way to pay (D139), as the server worked it out. */
+export type CheckoutWallet = {
+    name: string;
+    label: string;
+    balance: Money | null;
+    /** Whether it can pay the whole price. */
+    sufficient: boolean;
+};
+
+/** A short wallet: what it pays, and what is left to pay online. */
+export type CheckoutWalletPart = {
+    balance: Money | null;
+    wallet: Money;
+    online: Money;
 };
 
 /** What is being paid for, each part on its own line, the coupon and the total. */
@@ -195,14 +211,26 @@ export function PackagePaymentCard({
     onGateway,
     payerAddress,
     errors,
+    wallet = null,
+    walletPart = null,
+    usePart = false,
+    onUsePart,
 }: {
     gateways: CheckoutGateway[];
     gateway: string;
     onGateway: (name: string) => void;
     payerAddress: PayerAddress | null;
     errors: Record<string, string | undefined>;
+    /** The wallet, where this checkout offers it (D139). */
+    wallet?: CheckoutWallet | null;
+    /** A short wallet's part, with the rest online. */
+    walletPart?: CheckoutWalletPart | null;
+    usePart?: boolean;
+    onUsePart?: (on: boolean) => void;
 }) {
     const { t } = useTranslation();
+    const byWallet = wallet !== null && gateway === wallet.name;
+    const splitting = walletPart !== null && usePart && !byWallet;
 
     return (
         <SectionCard
@@ -210,13 +238,49 @@ export function PackagePaymentCard({
             description={t('onboarding.checkout.redirect_notice')}
         >
             <div className="space-y-4">
-                {gateways.length > 0 ? (
+                {gateways.length > 0 || wallet !== null ? (
                     <ChoiceList
                         kind="radio"
                         label={t('onboarding.checkout.pay_with')}
                         stacked
                         data-test="checkout-gateways"
                     >
+                        {wallet !== null && (
+                            <ChoiceRow
+                                kind="radio"
+                                name="gateway"
+                                value={wallet.name}
+                                checked={byWallet}
+                                disabled={!wallet.sufficient}
+                                onPick={() => onGateway(wallet.name)}
+                                title={t('package.change.wallet_title')}
+                                description={
+                                    wallet.sufficient
+                                        ? wallet.balance &&
+                                          t('package.change.wallet_available', {
+                                              amount: wallet.balance.formatted,
+                                          })
+                                        : t('package.change.wallet_short')
+                                }
+                                data-test="pay-by-wallet"
+                            />
+                        )}
+                        {walletPart !== null && (
+                            <ChoiceRow
+                                kind="checkbox"
+                                value="1"
+                                checked={usePart && !byWallet}
+                                disabled={byWallet}
+                                onPick={(on) => onUsePart?.(on)}
+                                title={t('package.change.wallet_part', {
+                                    amount: walletPart.wallet.formatted,
+                                })}
+                                description={t(
+                                    'package.change.wallet_part_help',
+                                )}
+                                data-test="pay-part-from-wallet"
+                            />
+                        )}
                         {gateways.map((option) => (
                             <ChoiceRow
                                 key={option.name}
@@ -255,21 +319,66 @@ export function PackagePaymentCard({
                     />
                 )}
 
-                {errors.gateway && (
+                {splitting && (
+                    <>
+                        <input
+                            type="hidden"
+                            name="wallet_part"
+                            value={walletPart.wallet.amount}
+                        />
+                        <dl
+                            className="space-y-2 border-t pt-4 text-sm"
+                            data-test="wallet-part"
+                        >
+                            {walletPart.balance && (
+                                <SplitRow
+                                    label={t('package.change.split_balance')}
+                                >
+                                    <MoneyAmount amount={walletPart.balance} />
+                                </SplitRow>
+                            )}
+                            <SplitRow label={t('package.change.split_wallet')}>
+                                <MoneyAmount
+                                    amount={walletPart.wallet}
+                                    direction="debit"
+                                />
+                            </SplitRow>
+                            <SplitRow label={t('package.change.split_online')}>
+                                <MoneyAmount
+                                    amount={walletPart.online}
+                                    className="font-semibold"
+                                />
+                            </SplitRow>
+                        </dl>
+                    </>
+                )}
+
+                {(errors.gateway ?? errors.wallet_part) && (
                     <p className="text-danger text-sm font-medium">
-                        {errors.gateway}
+                        {errors.gateway ?? errors.wallet_part}
                     </p>
                 )}
 
                 {/* Asked only when the chosen method needs a postal address
                     and none is on file (D39). */}
-                <PayerAddressFields
-                    payerAddress={payerAddress}
-                    gateway={gateway}
-                    errors={errors}
-                />
+                {!byWallet && (
+                    <PayerAddressFields
+                        payerAddress={payerAddress}
+                        gateway={gateway}
+                        errors={errors}
+                    />
+                )}
             </div>
         </SectionCard>
+    );
+}
+
+function SplitRow({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="flex items-center justify-between gap-4">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="tabular-nums">{children}</dd>
+        </div>
     );
 }
 
@@ -278,10 +387,13 @@ export function PackagePayButton({
     processing,
     disabled,
     total,
+    label,
 }: {
     processing: boolean;
     disabled: boolean;
     total: Money;
+    /** Instead of "Pay ৳…": paying from the wallet says so. */
+    label?: string;
 }) {
     const { t } = useTranslation();
 
@@ -293,7 +405,8 @@ export function PackagePayButton({
                 disabled={disabled}
                 className="w-full sm:w-auto sm:min-w-48"
             >
-                {t('onboarding.checkout.pay', { amount: total.formatted })}
+                {label ??
+                    t('onboarding.checkout.pay', { amount: total.formatted })}
             </SubmitButton>
         </div>
     );

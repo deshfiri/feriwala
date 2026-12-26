@@ -133,6 +133,7 @@ return [
     ],
 
     'pay' => [
+        'unavailable' => 'The wallet cannot pay this right now. Try again, or pay online.',
         'method' => 'Wallet',
         'available' => 'Available to spend: :amount',
         'insufficient' => 'Not enough in your wallet for this payment.',
