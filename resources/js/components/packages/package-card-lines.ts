@@ -90,7 +90,7 @@ export function automaticCardLines(
     for (const key of [
         'premium_support',
         'one_to_one_support',
-        'dedicated_manager',
+        'dedicated_consultant',
     ]) {
         if (on(features, key)) {
             lines.push(t(`package.card.auto.${key}`));

@@ -174,7 +174,7 @@ class PackageLineupCommand extends Command
                 PackageFeature::ContentLibrary->value => '0',
                 PackageFeature::PremiumSupport->value => '1',
                 PackageFeature::OneToOneSupport->value => '0',
-                PackageFeature::DedicatedManager->value => '0',
+                PackageFeature::DedicatedConsultant->value => '0',
                 PackageFeature::AdBudgetUsd->value => '0',
             ],
         ];
@@ -199,7 +199,9 @@ class PackageLineupCommand extends Command
                     ['en' => 'Domain and hosting free for the first year', 'bn' => 'প্রথম বছর ডোমেইন ও হোস্টিং ফ্রি'],
                     ['en' => 'Sell unlimited products', 'bn' => 'সীমাহীন পণ্য বিক্রি করুন'],
                     ['en' => 'Banij packs and delivers every order', 'bn' => 'প্রতিটি অর্ডার বণিজ প্যাক ও ডেলিভারি করে'],
-                    ['en' => 'Free product photos and videos for your website', 'bn' => 'আপনার ওয়েবসাইটের জন্য ফ্রি পণ্যের ছবি ও ভিডিও'],
+                    ['en' => 'Set your own price and keep the profit', 'bn' => 'নিজের দাম ঠিক করুন, লাভ আপনার'],
+                    ['en' => 'Cash on delivery and online payment', 'bn' => 'ক্যাশ অন ডেলিভারি ও অনলাইন পেমেন্ট'],
+                    ['en' => 'Free product content: promotional photos and videos', 'bn' => 'ফ্রি পণ্যের কনটেন্ট: প্রোমোশনাল ছবি ও ভিডিও'],
                     ['en' => '3 logins', 'bn' => '3টি লগইন'],
                     ['en' => 'One-to-one support', 'bn' => 'ওয়ান-টু-ওয়ান সাপোর্ট'],
                 ],
@@ -219,7 +221,7 @@ class PackageLineupCommand extends Command
                 PackageFeature::ContentLibrary->value => '1',
                 PackageFeature::PremiumSupport->value => '1',
                 PackageFeature::OneToOneSupport->value => '1',
-                PackageFeature::DedicatedManager->value => '0',
+                PackageFeature::DedicatedConsultant->value => '0',
                 PackageFeature::AdBudgetUsd->value => '0',
             ],
         ];
@@ -240,7 +242,7 @@ class PackageLineupCommand extends Command
                 'badge_bn' => null,
                 'builds_on_package_id' => $pro->id,
                 'card_lines' => [
-                    ['en' => 'A dedicated manager who looks after your business with Banij', 'bn' => 'একজন নিজস্ব ম্যানেজার, যিনি বণিজে আপনার ব্যবসা দেখাশোনা করেন'],
+                    ['en' => 'A dedicated business consultant to help your business grow', 'bn' => 'আপনার ব্যবসা বাড়াতে একজন নিজস্ব বিজনেস কনসালট্যান্ট'],
                     ['en' => '$200 ad budget to promote your business', 'bn' => 'আপনার ব্যবসার প্রচারে $200 বিজ্ঞাপন বাজেট'],
                     ['en' => '2 websites, both set up by Banij', 'bn' => '2টি ওয়েবসাইট, দুটোই বণিজ সেট আপ করে দেয়'],
                     ['en' => 'Domain and hosting free for 2 years', 'bn' => '2 বছর ডোমেইন ও হোস্টিং ফ্রি'],
@@ -261,7 +263,7 @@ class PackageLineupCommand extends Command
                 PackageFeature::ContentLibrary->value => '1',
                 PackageFeature::PremiumSupport->value => '1',
                 PackageFeature::OneToOneSupport->value => '1',
-                PackageFeature::DedicatedManager->value => '1',
+                PackageFeature::DedicatedConsultant->value => '1',
                 PackageFeature::AdBudgetUsd->value => '200',
             ],
         ];

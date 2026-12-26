@@ -7,12 +7,17 @@ use App\Domain\Package\Models\Package;
 
 /**
  * The packages side by side, in detail (D136): everything a partner gets, and
- * everything they do not, one row each, in groups (price, buying, selling,
- * website, content and training, team and support, growth).
+ * everything they do not, one row each, in groups (buying, selling, website,
+ * content and training, team and support, growth). The price and how long a
+ * package lasts head its column on the page, as on its card.
  *
  * Every row is read from the package's own settings, so changing a package
- * changes its column and nothing is written twice. The one exception is the
- * training videos, which every partner has whatever their package. Each cell
+ * changes its column and nothing is written twice. Some rows are what comes
+ * with a setting, everything Banij already does for every partner who has it:
+ * with Partner Selling, setting their own price, cash on delivery and online
+ * payment, taking orders themselves, fake order protection and profit to the
+ * wallet; with a website, discount coupons, ad tracking and order updates to
+ * customers. The training videos are every partner's, whatever their package. Each cell
  * is said in words ("2 years", "Unlimited", "Not included") with a kind the
  * page draws a tick or a dash from, so nothing is read from colour alone.
  */
@@ -32,12 +37,6 @@ class PackageComparison
         $sells = fn (Package $package) => $on($package, PackageFeature::PartnerSellingEnabled);
 
         $groups = [
-            'price' => [
-                'price' => fn (Package $package) => ['kind' => 'value', 'text' => $this->price($package)],
-                'lasts' => fn (Package $package) => ['kind' => 'value', 'text' => $package->validity_days === null
-                    ? (string) __('package.compare.lifetime')
-                    : trans_choice('package.compare.days', $package->validity_days, ['count' => $package->validity_days])],
-            ],
             'buying' => [
                 'wholesale' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::WholesaleEnabled)),
             ],
@@ -47,6 +46,11 @@ class PackageComparison
                 'products' => fn (Package $package) => $sells($package)
                     ? $this->count($package->feature(PackageFeature::ProductPublishLimit))
                     : $this->yesNo(false),
+                'own_price' => fn (Package $package) => $this->yesNo($sells($package)),
+                'payments' => fn (Package $package) => $this->yesNo($sells($package)),
+                'take_orders' => fn (Package $package) => $this->yesNo($sells($package)),
+                'fraud_protection' => fn (Package $package) => $this->yesNo($sells($package)),
+                'wallet' => fn (Package $package) => $this->yesNo($sells($package)),
             ],
             'website' => [
                 'website_setup' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
@@ -59,6 +63,9 @@ class PackageComparison
                 'hosting' => fn (Package $package) => $this->hasWebsite($package) && $on($package, PackageFeature::HostingIncluded)
                     ? $this->length($package->feature(PackageFeature::HostingValidityMonths))
                     : $this->yesNo(false),
+                'coupons' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
+                'ad_tracking' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
+                'customer_updates' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
             ],
             'content' => [
                 'content_library' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::ContentLibrary)),
@@ -72,7 +79,7 @@ class PackageComparison
                 ),
                 'premium_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::PremiumSupport)),
                 'one_to_one_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::OneToOneSupport)),
-                'dedicated_manager' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::DedicatedManager)),
+                'dedicated_consultant' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::DedicatedConsultant)),
             ],
             'growth' => [
                 'ad_budget' => fn (Package $package) => (int) $package->feature(PackageFeature::AdBudgetUsd) > 0
@@ -104,16 +111,6 @@ class PackageComparison
     public static function dollars(int $whole): string
     {
         return '$'.strrev(implode(',', str_split(strrev((string) $whole), 3)));
-    }
-
-    /**
-     * The one-time price as a card shows it: "৳49,500", paisa only when there are any.
-     */
-    protected function price(Package $package): string
-    {
-        $text = $package->fee->format();
-
-        return str_ends_with($text, '.00') ? substr($text, 0, -3) : $text;
     }
 
     protected function hasWebsite(Package $package): bool

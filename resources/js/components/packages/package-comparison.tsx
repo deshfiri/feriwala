@@ -1,5 +1,6 @@
 import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
 import { Fragment } from 'react';
+import type { ReactNode } from 'react';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -11,65 +12,97 @@ export type ComparisonCell = {
 
 export type ComparisonRow = {
     key: string;
-    /** The group the row sits under: price, buying, selling, website… */
+    /** The group the row sits under: buying, selling, website… */
     group: string;
     group_label: string;
     label: string;
     cells: ComparisonCell[];
 };
 
+/** One package's column: its name, and what heads and ends it. */
+export type ComparisonColumn = {
+    name: string;
+    /** The price, as its card shows it. */
+    price?: ReactNode;
+    /** Under the price: "One-time · lifetime", or how long it lasts. */
+    term?: string;
+    /** The column's Choose button, under the last row. */
+    action?: ReactNode;
+    /** Outlined like its card when it carries a badge. */
+    highlighted?: boolean;
+};
+
 /**
  * Every package side by side, in detail (D136): one row for each thing a
- * partner gets or does not, under a heading for its group.
+ * partner gets or does not, under a heading for its group. Each column is
+ * headed by the package's name, price and length, and ends in its Choose
+ * button, so the table is read and acted on in one place.
  *
  * Each cell is said in words as well as drawn, a tick, a dash or the figure,
  * so nothing rests on an icon or a colour alone (§33.9). On a phone the table
  * scrolls sideways with the row names held in place.
  */
 export default function PackageComparison({
-    packages,
+    columns,
     rows,
-    highlighted = [],
 }: {
-    /** The packages' names, in the order the cells are. */
-    packages: string[];
+    columns: ComparisonColumn[];
     rows: ComparisonRow[];
-    /** Which columns carry a badge, outlined like their card. */
-    highlighted?: boolean[];
 }) {
     const { t } = useTranslation();
 
-    if (rows.length === 0 || packages.length === 0) {
+    if (rows.length === 0 || columns.length === 0) {
         return null;
     }
+
+    const shade = (index: number) =>
+        columns[index]?.highlighted && 'bg-brand-subtle/50';
+    const hasActions = columns.some((column) => column.action);
 
     return (
         <SectionCard title={t('package.compare.title')} contentClassName="p-0">
             <div className="overflow-x-auto">
                 <table
-                    className="w-full min-w-[30rem] border-collapse text-sm"
+                    className="w-full min-w-[34rem] border-collapse text-sm"
                     data-test="package-comparison"
                 >
                     <thead>
                         <tr className="border-border border-b">
                             <th
                                 scope="col"
-                                className="bg-card sticky left-0 w-[38%] px-4 py-3 text-left font-medium sm:px-5"
+                                className="bg-card sticky left-0 z-10 w-[40%] px-4 py-4 text-left font-medium sm:px-5"
                             >
                                 <span className="sr-only">
                                     {t('package.compare.feature')}
                                 </span>
                             </th>
-                            {packages.map((name, index) => (
+                            {columns.map((column, index) => (
                                 <th
                                     key={index}
                                     scope="col"
                                     className={cn(
-                                        'px-3 py-3 text-center font-semibold',
-                                        highlighted[index] && 'text-brand',
+                                        'px-3 py-4 text-center align-top font-normal',
+                                        shade(index),
                                     )}
                                 >
-                                    {name}
+                                    <span
+                                        className={cn(
+                                            'text-foreground block font-semibold',
+                                            column.highlighted && 'text-brand',
+                                        )}
+                                    >
+                                        {column.name}
+                                    </span>
+                                    {column.price && (
+                                        <span className="text-foreground mt-1 block text-base font-semibold tabular-nums">
+                                            {column.price}
+                                        </span>
+                                    )}
+                                    {column.term && (
+                                        <span className="text-muted-foreground block text-xs">
+                                            {column.term}
+                                        </span>
+                                    )}
                                 </th>
                             ))}
                         </tr>
@@ -84,20 +117,20 @@ export default function PackageComparison({
                                     >
                                         <th
                                             scope="colgroup"
-                                            colSpan={packages.length + 1}
-                                            className="bg-muted/60 text-foreground px-4 pt-4 pb-2 text-left text-xs font-semibold tracking-wide uppercase sm:px-5"
+                                            colSpan={columns.length + 1}
+                                            className="bg-muted/60 text-foreground px-4 pt-3.5 pb-2 text-left text-xs font-semibold tracking-wide uppercase sm:px-5"
                                         >
                                             {row.group_label}
                                         </th>
                                     </tr>
                                 )}
                                 <tr
-                                    className="border-border border-b last:border-b-0"
+                                    className="border-border border-b"
                                     data-test={`compare-row-${row.key}`}
                                 >
                                     <th
                                         scope="row"
-                                        className="bg-card text-muted-foreground sticky left-0 px-4 py-3 text-left font-normal sm:px-5"
+                                        className="bg-card text-muted-foreground sticky left-0 z-10 px-4 py-2.5 text-left font-normal sm:px-5"
                                     >
                                         {row.label}
                                     </th>
@@ -105,9 +138,8 @@ export default function PackageComparison({
                                         <td
                                             key={index}
                                             className={cn(
-                                                'px-3 py-3 text-center',
-                                                highlighted[index] &&
-                                                    'bg-brand-subtle/50',
+                                                'px-3 py-2.5 text-center',
+                                                shade(index),
                                             )}
                                         >
                                             <Cell cell={cell} />
@@ -117,6 +149,24 @@ export default function PackageComparison({
                             </Fragment>
                         ))}
                     </tbody>
+                    {hasActions && (
+                        <tfoot>
+                            <tr>
+                                <td className="bg-card sticky left-0 z-10 px-4 py-4 sm:px-5" />
+                                {columns.map((column, index) => (
+                                    <td
+                                        key={index}
+                                        className={cn(
+                                            'px-3 py-4',
+                                            shade(index),
+                                        )}
+                                    >
+                                        {column.action}
+                                    </td>
+                                ))}
+                            </tr>
+                        </tfoot>
+                    )}
                 </table>
             </div>
         </SectionCard>

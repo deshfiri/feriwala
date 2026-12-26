@@ -276,9 +276,9 @@ describe('setting up the three packages', function () {
             ->and($wholesale->feature(PackageFeature::ContentLibrary))->toBeFalse()
             ->and($pro->feature(PackageFeature::ContentLibrary))->toBeTrue()
             ->and($pro->feature(PackageFeature::OneToOneSupport))->toBeTrue()
-            ->and($pro->feature(PackageFeature::DedicatedManager))->toBeFalse()
+            ->and($pro->feature(PackageFeature::DedicatedConsultant))->toBeFalse()
             ->and($pro->feature(PackageFeature::AdBudgetUsd))->toBe(0)
-            ->and($enterprise->feature(PackageFeature::DedicatedManager))->toBeTrue()
+            ->and($enterprise->feature(PackageFeature::DedicatedConsultant))->toBeTrue()
             ->and($enterprise->feature(PackageFeature::AdBudgetUsd))->toBe(200)
             ->and($enterprise->feature(PackageFeature::StaffLimit))->toBeNull();
     });

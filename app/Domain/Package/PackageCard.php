@@ -113,7 +113,7 @@ class PackageCard
         foreach ([
             'premium_support' => PackageFeature::PremiumSupport,
             'one_to_one_support' => PackageFeature::OneToOneSupport,
-            'dedicated_manager' => PackageFeature::DedicatedManager,
+            'dedicated_consultant' => PackageFeature::DedicatedConsultant,
         ] as $key => $service) {
             if ($feature($service) === true) {
                 $lines[] = __("package.card.auto.{$key}");

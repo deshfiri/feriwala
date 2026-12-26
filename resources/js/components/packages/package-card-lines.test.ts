@@ -29,11 +29,10 @@ const t = translatorOf({
                 logins: '{1} 1 login|[2,*] :count logins',
                 logins_unlimited: 'Unlimited logins',
                 content_library:
-                    'Free product photos and videos for your website',
+                    'Free product content: promotional photos and videos',
                 premium_support: 'Premium support',
                 one_to_one_support: 'One-to-one support',
-                dedicated_manager:
-                    'A dedicated manager who looks after your business',
+                dedicated_consultant: 'A dedicated business consultant',
                 ad_budget: ':amount ad budget to promote your business',
                 years: '{1} 1 year|[2,*] :count years',
                 months: '{1} 1 month|[2,*] :count months',
@@ -52,17 +51,17 @@ describe('automaticCardLines', () => {
                     content_library: '1',
                     premium_support: '1',
                     one_to_one_support: '1',
-                    dedicated_manager: '1',
+                    dedicated_consultant: '1',
                     ad_budget_usd: '1500',
                 },
                 t,
             ),
         ).toEqual([
             '1 login',
-            'Free product photos and videos for your website',
+            'Free product content: promotional photos and videos',
             'Premium support',
             'One-to-one support',
-            'A dedicated manager who looks after your business',
+            'A dedicated business consultant',
             '$1,500 ad budget to promote your business',
         ]);
     });

@@ -276,16 +276,16 @@ describe('the card', function () {
             PackageFeature::ContentLibrary->value => '1',
             PackageFeature::PremiumSupport->value => '1',
             PackageFeature::OneToOneSupport->value => '1',
-            PackageFeature::DedicatedManager->value => '1',
+            PackageFeature::DedicatedConsultant->value => '1',
             PackageFeature::AdBudgetUsd->value => '1500',
         ]);
 
         expect(app(PackageCard::class)->automatic($package->fresh('features')))->toBe([
             '1 login',
-            'Free product photos and videos for your website',
+            'Free product content: promotional photos and videos',
             'Premium support',
             'One-to-one support',
-            'A dedicated manager who looks after your business',
+            'A dedicated business consultant',
             '$1,500 ad budget to promote your business',
         ]);
     });
@@ -338,20 +338,17 @@ describe('choosing a package', function () {
                 ->where('packages.1.card.builds_on', 'Banij Wholesale')
                 ->where('packages.1.card.is_lifetime', true)
                 ->where('comparison', fn ($rows) => collect($rows)->pluck('key')->all() === [
-                    'price', 'lasts',
                     'wholesale',
-                    'partner_selling', 'delivery', 'products',
-                    'website_setup', 'websites', 'domain', 'hosting',
+                    'partner_selling', 'delivery', 'products', 'own_price', 'payments', 'take_orders', 'fraud_protection', 'wallet',
+                    'website_setup', 'websites', 'domain', 'hosting', 'coupons', 'ad_tracking', 'customer_updates',
                     'content_library', 'training',
-                    'logins', 'premium_support', 'one_to_one_support', 'dedicated_manager',
+                    'logins', 'premium_support', 'one_to_one_support', 'dedicated_consultant',
                     'ad_budget',
                 ])
-                ->where('comparison.0.group_label', 'Price')
-                ->where('comparison.0.cells.0.text', '৳990')
-                ->where('comparison.1.cells.0.text', 'Lifetime')
-                ->where('comparison.7.key', 'websites')
-                ->where('comparison.7.cells.0.kind', 'no')
-                ->where('comparison.7.cells.1.text', '1'),
+                ->where('comparison.0.group_label', 'Buying')
+                ->where('comparison.10.key', 'websites')
+                ->where('comparison.10.cells.0.kind', 'no')
+                ->where('comparison.10.cells.1.text', '1'),
             );
     });
 
@@ -367,7 +364,7 @@ describe('choosing a package', function () {
                 PackageFeature::ContentLibrary->value => '1',
                 PackageFeature::PremiumSupport->value => '1',
                 PackageFeature::OneToOneSupport->value => '1',
-                PackageFeature::DedicatedManager->value => '1',
+                PackageFeature::DedicatedConsultant->value => '1',
                 PackageFeature::AdBudgetUsd->value => '200',
             ]),
         ];
@@ -375,15 +372,18 @@ describe('choosing a package', function () {
         $rows = collect(app(PackageComparison::class)->rows(array_map(fn (Package $one) => $one->fresh('features'), $packages)))
             ->mapWithKeys(fn (array $row) => [$row['key'] => array_map(fn (array $cell) => $cell['text'], $row['cells'])]);
 
-        expect($rows['price'])->toBe(['৳49,500', '৳99,500'])
-            ->and($rows['delivery'])->toBe(['Not included', 'Included'])
+        expect($rows['delivery'])->toBe(['Not included', 'Included'])
             ->and($rows['products'])->toBe(['Not included', 'Unlimited'])
+            // What comes with Partner Selling, and with a website.
+            ->and($rows['payments'])->toBe(['Not included', 'Included'])
+            ->and($rows['wallet'])->toBe(['Not included', 'Included'])
+            ->and($rows['coupons'])->toBe(['Not included', 'Not included'])
             ->and($rows['content_library'])->toBe(['Not included', 'Included'])
             ->and($rows['training'])->toBe(['Included', 'Included'])
             ->and($rows['logins'])->toBe(['1', 'Unlimited'])
             ->and($rows['premium_support'])->toBe(['Included', 'Included'])
             ->and($rows['one_to_one_support'])->toBe(['Not included', 'Included'])
-            ->and($rows['dedicated_manager'])->toBe(['Not included', 'Included'])
+            ->and($rows['dedicated_consultant'])->toBe(['Not included', 'Included'])
             ->and($rows['ad_budget'])->toBe(['Not included', '$200']);
     });
 });

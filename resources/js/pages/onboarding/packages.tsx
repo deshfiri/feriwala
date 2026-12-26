@@ -86,11 +86,45 @@ export default function Packages({
 
                         {packages.length > 1 && (
                             <PackageComparison
-                                packages={packages.map((option) => option.name)}
                                 rows={comparison}
-                                highlighted={packages.map((option) =>
-                                    Boolean(option.card.badge),
-                                )}
+                                columns={packages.map((option) => ({
+                                    name: option.name,
+                                    highlighted: Boolean(option.card.badge),
+                                    price: (
+                                        <MoneyAmount
+                                            amount={option.activation_total}
+                                            size="inherit"
+                                        />
+                                    ),
+                                    term: option.card.is_lifetime
+                                        ? t('package.compare.lifetime')
+                                        : t('package.compare.days', {
+                                              count:
+                                                  option.card.validity_days ??
+                                                  0,
+                                          }),
+                                    action: (
+                                        <ChooseButton
+                                            option={option}
+                                            isSelected={
+                                                option.slug === selected_slug
+                                            }
+                                            label={
+                                                option.slug === selected_slug
+                                                    ? t(
+                                                          'package.choose.continue',
+                                                      )
+                                                    : t(
+                                                          'package.compare.choose',
+                                                      )
+                                            }
+                                            ariaLabel={t(
+                                                'package.choose.choose_this',
+                                                { name: option.name },
+                                            )}
+                                        />
+                                    ),
+                                }))}
                             />
                         )}
                     </div>
@@ -108,7 +142,6 @@ function Option({
     isSelected: boolean;
 }) {
     const { t } = useTranslation();
-    const highlighted = Boolean(option.card.badge);
 
     return (
         <PackageCard
@@ -149,27 +182,50 @@ function Option({
                 )
             }
             action={
-                <Form action={`/packages/${option.slug}/select`} method="post">
-                    {({ processing }) => (
-                        <SubmitButton
-                            processing={processing}
-                            variant={
-                                isSelected || highlighted
-                                    ? 'default'
-                                    : 'outline'
-                            }
-                            className="w-full"
-                            data-tall=""
-                        >
-                            {isSelected
-                                ? t('package.choose.continue')
-                                : t('package.choose.choose_this', {
-                                      name: option.name,
-                                  })}
-                        </SubmitButton>
-                    )}
-                </Form>
+                <ChooseButton
+                    option={option}
+                    isSelected={isSelected}
+                    label={
+                        isSelected
+                            ? t('package.choose.continue')
+                            : t('package.choose.choose_this', {
+                                  name: option.name,
+                              })
+                    }
+                />
             }
         />
+    );
+}
+
+/** Choosing a package, from its card or from the bottom of its column. */
+function ChooseButton({
+    option,
+    isSelected,
+    label,
+    ariaLabel,
+}: {
+    option: PackageOption;
+    isSelected: boolean;
+    label: string;
+    /** For a short label: the package it chooses, said in full. */
+    ariaLabel?: string;
+}) {
+    const highlighted = Boolean(option.card.badge);
+
+    return (
+        <Form action={`/packages/${option.slug}/select`} method="post">
+            {({ processing }) => (
+                <SubmitButton
+                    processing={processing}
+                    variant={isSelected || highlighted ? 'default' : 'outline'}
+                    className="w-full"
+                    data-tall=""
+                    aria-label={ariaLabel}
+                >
+                    {label}
+                </SubmitButton>
+            )}
+        </Form>
     );
 }

@@ -57,7 +57,7 @@ enum PackageFeature: string
     /*
      * What Banij's people do for the account (D136): free product photos and
      * videos from the Content Library, premium and one-to-one support, a
-     * manager of its own, and an ad budget in whole US dollars spent on
+     * business consultant of its own, and an ad budget in whole US dollars spent on
      * promoting the business. Each is a promise staff keep, recorded on the
      * package and captured on every subscription, so who is owed what can be
      * read from the account rather than remembered.
@@ -65,7 +65,7 @@ enum PackageFeature: string
     case ContentLibrary = 'content_library';
     case PremiumSupport = 'premium_support';
     case OneToOneSupport = 'one_to_one_support';
-    case DedicatedManager = 'dedicated_manager';
+    case DedicatedConsultant = 'dedicated_consultant';
     case AdBudgetUsd = 'ad_budget_usd';
 
     public function type(): PackageFeatureType
@@ -83,7 +83,7 @@ enum PackageFeature: string
             self::ContentLibrary,
             self::PremiumSupport,
             self::OneToOneSupport,
-            self::DedicatedManager => PackageFeatureType::Boolean,
+            self::DedicatedConsultant => PackageFeatureType::Boolean,
 
             self::ProductPublishLimit,
             self::OrderLimit,
@@ -125,7 +125,7 @@ enum PackageFeature: string
             self::ContentLibrary => 'Free product photos and videos',
             self::PremiumSupport => 'Premium support',
             self::OneToOneSupport => 'One-to-one support',
-            self::DedicatedManager => 'Dedicated manager',
+            self::DedicatedConsultant => 'Dedicated business consultant',
             self::AdBudgetUsd => 'Ad budget (US dollars)',
         };
     }
@@ -163,7 +163,7 @@ enum PackageFeature: string
             self::ContentLibrary,
             self::PremiumSupport,
             self::OneToOneSupport,
-            self::DedicatedManager,
+            self::DedicatedConsultant,
             self::AdBudgetUsd,
         ];
     }
@@ -209,7 +209,7 @@ enum PackageFeature: string
             self::ContentLibrary,
             self::PremiumSupport,
             self::OneToOneSupport,
-            self::DedicatedManager => false,
+            self::DedicatedConsultant => false,
 
             self::ProductPublishLimit,
             self::OrderLimit,

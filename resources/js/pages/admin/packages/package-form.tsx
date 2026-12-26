@@ -41,7 +41,7 @@ const SERVICES = [
     'content_library',
     'premium_support',
     'one_to_one_support',
-    'dedicated_manager',
+    'dedicated_consultant',
     'ad_budget_usd',
 ];
 
