@@ -31,6 +31,8 @@ type Offer = {
     /** Held for Banij's orders: reserved, and committed to an order. */
     reserved_quantity: number;
     is_available: boolean;
+    /** Handed over to Banij (D131). */
+    supplied_quantity: number;
     pending_update: boolean;
     recent_updates: {
         id: string;
@@ -84,7 +86,7 @@ export default function SupplierStock({
                         actionsInline
                         actions={<UpdateQuantity offer={offer} />}
                     >
-                        <dl className="grid grid-cols-3 gap-4 text-sm">
+                        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                             {(
                                 [
                                     [
@@ -94,6 +96,7 @@ export default function SupplierStock({
                                     ],
                                     ['held', offer.reserved_quantity],
                                     ['available', offer.available_quantity],
+                                    ['supplied', offer.supplied_quantity],
                                 ] as const
                             ).map(([key, figure]) => (
                                 <div key={key}>

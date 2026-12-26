@@ -134,7 +134,9 @@ test('every legal transition is reachable through the advance route, not just co
     ]), ['action' => 'mark_ready'])->assertSessionHasNoErrors();
 
     expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Ready)
-        ->and($this->commitment->status->isTerminal())->toBeTrue();
+        ->and($this->commitment->status->isTerminal())->toBeFalse()
+        // Ready for pickup now leads on to the handover and Banij's check (D131), but holds no capacity.
+        ->and($this->commitment->status->holdsCapacity())->toBeFalse();
 });
 
 test('failing or cancelling through the route needs no reason', function () {

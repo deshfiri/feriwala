@@ -21,12 +21,16 @@ type Payable = {
     status: string;
     status_label: string;
     status_tone: string;
+    paid_on_approval: boolean;
+    approved_quantity: number;
     delivered_at: string | null;
     payment_settled_at: string | null;
     eligible_at: string | null;
     settled_at: string | null;
     created_at: string;
     reversals: {
+        kind: string;
+        kind_label: string;
         quantity: number;
         amount: Money;
         reason: string;
@@ -94,14 +98,31 @@ export default function SupplierPayableShow({ payable }: { payable: Payable }) {
                             <dd>{payable.quantity.toLocaleString(locale)}</dd>
                         </div>
                     </dl>
-                    <p className="text-muted-foreground mt-4 text-xs">
-                        {payable.delivered_at
-                            ? t('supplier.payables.delivered')
-                            : t('supplier.payables.awaiting_delivery')}
-                        {' · '}
-                        {payable.payment_settled_at
-                            ? t('supplier.payables.payment_settled')
-                            : t('supplier.payables.awaiting_payment')}
+                    <p className="text-muted-foreground mt-4 text-sm">
+                        {payable.paid_on_approval ? (
+                            <>
+                                {t('supplier.payables.paid_on_approval')}
+                                {' · '}
+                                {payable.eligible_at
+                                    ? t('supplier.payables.approved_units', {
+                                          approved: String(
+                                              payable.approved_quantity,
+                                          ),
+                                          quantity: String(payable.quantity),
+                                      })
+                                    : t('supplier.payables.awaiting_approval')}
+                            </>
+                        ) : (
+                            <>
+                                {payable.delivered_at
+                                    ? t('supplier.payables.delivered')
+                                    : t('supplier.payables.awaiting_delivery')}
+                                {' · '}
+                                {payable.payment_settled_at
+                                    ? t('supplier.payables.payment_settled')
+                                    : t('supplier.payables.awaiting_payment')}
+                            </>
+                        )}
                     </p>
                 </SectionCard>
 
@@ -114,7 +135,18 @@ export default function SupplierPayableShow({ payable }: { payable: Payable }) {
                                     className="space-y-0.5 py-2 first:pt-0 last:pb-0"
                                 >
                                     <div className="flex flex-wrap justify-between gap-2">
-                                        <MoneyAmount amount={reversal.amount} />
+                                        <span className="flex items-center gap-2">
+                                            <MoneyAmount
+                                                amount={reversal.amount}
+                                                direction="debit"
+                                            />
+                                            <span className="text-muted-foreground">
+                                                {reversal.kind_label} ·{' '}
+                                                {reversal.quantity.toLocaleString(
+                                                    locale,
+                                                )}
+                                            </span>
+                                        </span>
                                         <span className="text-muted-foreground text-xs">
                                             {new Date(
                                                 reversal.created_at,

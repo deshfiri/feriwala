@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\Api\Mobile\V1\Supplier\Wallet;
 
-use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierLedgerEntryType;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
-use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierWallet;
+use App\Domain\Supplier\Queries\SupplierEarnings;
 use App\Http\Controllers\Api\Mobile\V1\MobileController;
 use App\Http\Controllers\Api\Mobile\V1\Supplier\ResolvesSupplier;
 use App\Http\Requests\Mobile\Supplier\Wallet\SupplierStatementRequest;
@@ -40,7 +39,7 @@ class WalletController extends MobileController
      * the supplier's payable totals by status, and the ten latest statement
      * entries.
      *
-     * @response array{wallet: SupplierWalletResource|null, payable_totals: array{pending: MoneyResource, eligible: MoneyResource, settled: MoneyResource}, recent_entries: list<SupplierLedgerEntryResource>}
+     * @response array{wallet: SupplierWalletResource|null, payable_totals: array{pending: MoneyResource, eligible: MoneyResource, settled: MoneyResource, earned: MoneyResource, withdrawn: MoneyResource}, recent_entries: list<SupplierLedgerEntryResource>}
      */
     public function show(Request $request): JsonResponse
     {
@@ -90,23 +89,12 @@ class WalletController extends MobileController
     }
 
     /**
+     * The vendor's money figures, from the one place they are worked out (D131).
+     *
      * @return array<string, MoneyResource>
      */
     protected function payableTotals(Supplier $supplier, Currency $currency): array
     {
-        $total = fn (PayableStatus $status) => new MoneyResource(Money::fromDecimal(
-            (string) (SupplierPayable::query()
-                ->where('supplier_id', $supplier->id)
-                ->where('currency_code', $currency->value)
-                ->where('status', $status)
-                ->sum('gross_amount') ?: '0'),
-            $currency,
-        ));
-
-        return [
-            'pending' => $total(PayableStatus::Pending),
-            'eligible' => $total(PayableStatus::Eligible),
-            'settled' => $total(PayableStatus::Settled),
-        ];
+        return array_map(fn (Money $amount) => new MoneyResource($amount), SupplierEarnings::for($supplier, $currency));
     }
 }

@@ -185,6 +185,7 @@ it('settles a payable exactly once when two workers race to settle it', function
         'currency_code' => 'BDT',
         'status' => PayableStatus::Eligible,
         'triggering_event' => 'order_placed',
+        'earning_rule' => 'delivery_and_payment',
         'idempotency_key' => 'race:payable:'.$item->id,
         'delivered_at' => now(),
         'payment_settled_at' => now(),

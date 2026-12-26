@@ -283,6 +283,12 @@ class GiveBackOrderStock
         }
 
         if ($reservation->supplierStock !== null) {
+            // Handed over to Banij already (D131): the units are Banij's now
+            // and never go back to the vendor's stock.
+            if (SupplierStockMovement::query()->where('stock_reservation_id', $reservation->id)->where('source', 'handed_over')->exists()) {
+                return;
+            }
+
             $this->vendorLedger->move(
                 $reservation->supplierStock,
                 StockBucket::Processing,

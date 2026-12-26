@@ -4,6 +4,7 @@ namespace App\Domain\Reporting\Queries;
 
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Metric;
+use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierPayable;
@@ -20,8 +21,11 @@ use Illuminate\Support\Facades\DB;
  *              another source cancels one and raises another.
  *   Orders     The orders those lines belong to; two lines of one order are one.
  *   Delivered  The same claims by the day they were delivered, less what came back.
- *   Earnings   Delivered, less the COD fees Banij charged in the period. What the
- *              goods cost the Vendor is theirs alone, so this is not their profit.
+ *   Earnings   What the Vendor earned in the period, less the fees Banij charged
+ *              in it: a claim made since D131 release 3 counts on the day Banij
+ *              approved the goods, net of the units not approved; an older one
+ *              on the day it was delivered, as before. What the goods cost the
+ *              Vendor is theirs alone, so this is not their profit.
  *
  * Scoped by this Vendor's own `supplier_id` and nothing else (§31.3). Never the
  * platform's rate, its margin, or who bought.
@@ -65,6 +69,23 @@ class VendorSales
             ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
             ->value('amount'));
 
+        // Paid on Banij's approval of the goods (D131): earned the day it was approved.
+        $approved = Metric::decimal($this->claims($supplier)
+            ->where('claims.earning_rule', PayableEarningRule::GoodsApproval->value)
+            ->whereNotNull('claims.eligible_at')
+            ->when($from !== null, fn (Builder $q) => $q->where('claims.eligible_at', '>=', $from))
+            ->when($to !== null, fn (Builder $q) => $q->where('claims.eligible_at', '<=', $to))
+            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->value('amount'));
+
+        $deliveredOnOldRule = Metric::decimal($this->claims($supplier)
+            ->where('claims.earning_rule', PayableEarningRule::DeliveryAndPayment->value)
+            ->whereNotNull('claims.delivered_at')
+            ->when($from !== null, fn (Builder $q) => $q->where('claims.delivered_at', '>=', $from))
+            ->when($to !== null, fn (Builder $q) => $q->where('claims.delivered_at', '<=', $to))
+            ->selectRaw('coalesce(sum('.self::NET.'), 0)::numeric(19,2)::text as amount')
+            ->value('amount'));
+
         $fees = Metric::decimal(DB::table('delivery_success_fees')
             ->where('supplier_id', $supplier->id)
             ->where('currency_code', 'BDT')
@@ -77,7 +98,7 @@ class VendorSales
             'sales' => Metric::decimal($sold->sales ?? null),
             'orders' => (int) ($sold->orders ?? 0),
             'delivered' => $delivered,
-            'earnings' => bcsub($delivered, $fees, 2),
+            'earnings' => bcsub(bcadd($deliveredOnOldRule, $approved, 2), $fees, 2),
         ];
     }
 

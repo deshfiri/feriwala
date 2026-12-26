@@ -5,6 +5,7 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
@@ -18,9 +19,12 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use LogicException;
 
 /**
- * Commits a Supplier to fulfil one order line from an on_demand or
- * pre_order offer -- the concurrency-safe capacity reservation the batch's
- * own spec requires (correction 7).
+ * Commits a Supplier to fulfil one order line -- since D131 (release 2)
+ * every line given to a vendor, whatever its supply mode, so the vendor
+ * accepts or rejects each; first built for on_demand and pre_order offers as
+ * the concurrency-safe capacity reservation (correction 7). A line checkout
+ * gave the vendor gets one through {@see forCheckoutLine()}, with no staff
+ * allocation behind it.
  *
  * `forAllocation()` **is** the reservation: it locks the {@see SupplierOffer}
  * row, sums every non-terminal commitment already against it, and refuses
@@ -62,7 +66,7 @@ class RecordSupplierFulfilmentCommitment
                         ->where('supplier_offer_id', $offer->id)
                         ->whereIn('status', array_map(
                             fn (FulfilmentCommitmentStatus $status) => $status->value,
-                            SupplierFulfilmentCommitment::nonTerminalStatuses(),
+                            SupplierFulfilmentCommitment::capacityStatuses(),
                         ))
                         ->sum('quantity');
 
@@ -73,6 +77,7 @@ class RecordSupplierFulfilmentCommitment
 
                 $commitment = SupplierFulfilmentCommitment::create([
                     'order_item_allocation_id' => $allocation->id,
+                    'order_item_id' => $allocation->order_item_id,
                     'supplier_offer_id' => $offer->id,
                     'quantity' => $allocation->quantity,
                     'due_at' => $this->dueAt($offer),
@@ -84,7 +89,7 @@ class RecordSupplierFulfilmentCommitment
                 $commitment->recordStatusChange(
                     null,
                     FulfilmentCommitmentStatus::AwaitingConfirmation,
-                    new StatusChange(reason: 'Allocated to a non-ready-stock offer.'),
+                    new StatusChange(reason: 'Allocated to the vendor; waiting for it to accept.'),
                     ['source' => SupplierStatusChangeSource::System],
                 );
 
@@ -107,6 +112,75 @@ class RecordSupplierFulfilmentCommitment
         } catch (UniqueConstraintViolationException $exception) {
             $racedWith = SupplierFulfilmentCommitment::query()
                 ->where('order_item_allocation_id', $allocation->id)
+                ->first();
+
+            if ($racedWith === null) {
+                throw $exception;
+            }
+
+            return $racedWith;
+        }
+    }
+
+    /**
+     * The commitment for a line wholesale checkout gave a vendor's preferred
+     * offer (D131): the vendor accepts or rejects it like any other. One live
+     * commitment per such line; a retry returns it.
+     */
+    public function forCheckoutLine(OrderItem $item): SupplierFulfilmentCommitment
+    {
+        if ($item->supplier_offer_id === null) {
+            throw new LogicException('Only a line checkout gave a Vendor offer can carry a fulfilment commitment.');
+        }
+
+        $live = fn () => SupplierFulfilmentCommitment::query()
+            ->where('order_item_id', $item->id)
+            ->whereNull('order_item_allocation_id')
+            ->whereNotIn('status', [FulfilmentCommitmentStatus::Failed->value, FulfilmentCommitmentStatus::Cancelled->value])
+            ->first();
+
+        if (($existing = $live()) !== null) {
+            return $existing;
+        }
+
+        try {
+            return $this->database->transaction(function () use ($item) {
+                /** @var SupplierOffer $offer */
+                $offer = SupplierOffer::query()->lockForUpdate()->findOrFail($item->supplier_offer_id);
+
+                $commitment = SupplierFulfilmentCommitment::create([
+                    'order_item_id' => $item->id,
+                    'supplier_offer_id' => $offer->id,
+                    'quantity' => (int) ($item->supplier_allocated_quantity ?? $item->quantity),
+                    'due_at' => $this->dueAt($offer),
+                    'confirmation_due_at' => CarbonImmutable::now()->addHours(
+                        (int) config('supplier.fulfilment_confirmation_deadline_hours', 48),
+                    ),
+                ]);
+
+                $commitment->recordStatusChange(
+                    null,
+                    FulfilmentCommitmentStatus::AwaitingConfirmation,
+                    new StatusChange(reason: 'Given to the vendor at checkout; waiting for it to accept.'),
+                    ['source' => SupplierStatusChangeSource::System],
+                );
+
+                $this->audit->handle(new AuditEntry(
+                    action: 'supplier_fulfilment_commitment.created',
+                    auditableType: SupplierFulfilmentCommitment::class,
+                    auditableId: $commitment->id,
+                    after: ['order_item' => $item->public_id, 'offer' => $offer->public_id, 'quantity' => $commitment->quantity],
+                    accountId: $offer->supplier_id,
+                    module: PermissionModule::Order->value,
+                ));
+
+                return $commitment;
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            $racedWith = SupplierFulfilmentCommitment::query()
+                ->where('order_item_id', $item->id)
+                ->whereNull('order_item_allocation_id')
+                ->whereNotIn('status', [FulfilmentCommitmentStatus::Failed->value, FulfilmentCommitmentStatus::Cancelled->value])
                 ->first();
 
             if ($racedWith === null) {

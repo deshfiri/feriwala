@@ -391,6 +391,14 @@ return [
             'description' => 'We will review every product in the batch and let you know the outcome.',
         ],
 
+        'supplier.goods_approved' => [
+            'title' => 'Banij approved your goods',
+            'description' => 'Banij checked the goods you handed over and approved them. Open the order to see how many.',
+        ],
+        'supplier.goods_rejected' => [
+            'title' => 'Banij did not approve your goods',
+            'description' => 'Banij checked the goods you handed over and approved none of them. Open the order to see why.',
+        ],
         'supplier.order_allocated' => [
             'title' => 'New order to supply',
             'description' => 'Banij has given you an order to supply. Open it to see the product, quantity and your price.',

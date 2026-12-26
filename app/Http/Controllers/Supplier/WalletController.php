@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\Supplier;
 
-use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierLedgerEntryType;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
-use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierWallet;
+use App\Domain\Supplier\Queries\SupplierEarnings;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
@@ -107,21 +106,13 @@ class WalletController extends Controller
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * The vendor's money figures, from the one place they are worked out (D131).
+     *
+     * @return array<string, mixed>
      */
     protected function payableTotals(Supplier $supplier, Currency $currency): array
     {
-        $base = fn (PayableStatus $status) => (string) (SupplierPayable::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('currency_code', $currency->value)
-            ->where('status', $status)
-            ->sum('gross_amount') ?: '0');
-
-        return [
-            'pending' => Money::fromDecimal($base(PayableStatus::Pending), $currency)->jsonSerialize(),
-            'eligible' => Money::fromDecimal($base(PayableStatus::Eligible), $currency)->jsonSerialize(),
-            'settled' => Money::fromDecimal($base(PayableStatus::Settled), $currency)->jsonSerialize(),
-        ];
+        return array_map(fn (Money $amount) => $amount->jsonSerialize(), SupplierEarnings::for($supplier, $currency));
     }
 
     /**

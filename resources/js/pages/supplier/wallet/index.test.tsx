@@ -76,6 +76,8 @@ describe('supplier wallet dashboard', () => {
                     pending: money('0.00'),
                     eligible: money('0.00'),
                     settled: money('0.00'),
+                    earned: money('0.00'),
+                    withdrawn: money('0.00'),
                 }}
                 recent_entries={[]}
             />,
@@ -103,6 +105,8 @@ describe('supplier wallet dashboard', () => {
                     pending: money('0.00'),
                     eligible: money('0.00'),
                     settled: money('3000.00'),
+                    earned: money('3000.00'),
+                    withdrawn: money('0.00'),
                 }}
                 recent_entries={[]}
             />,
@@ -132,6 +136,8 @@ describe('supplier wallet dashboard', () => {
                     pending: money('0.00'),
                     eligible: money('0.00'),
                     settled: money('2000.00'),
+                    earned: money('2000.00'),
+                    withdrawn: money('0.00'),
                 }}
                 recent_entries={[]}
             />,
@@ -163,6 +169,8 @@ describe('supplier wallet dashboard', () => {
                     pending: money('0.00'),
                     eligible: money('0.00'),
                     settled: money('0.00'),
+                    earned: money('0.00'),
+                    withdrawn: money('0.00'),
                 }}
                 recent_entries={[]}
             />,

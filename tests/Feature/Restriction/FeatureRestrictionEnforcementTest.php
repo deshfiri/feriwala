@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Order\Actions\PlaceOrderOnBehalf;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\WebsiteCheckoutRules;
@@ -14,6 +15,7 @@ use App\Domain\Restriction\Enums\RestrictedFeature;
 use App\Domain\Restriction\Enums\RestrictionLength;
 use App\Domain\Restriction\Exceptions\FeatureRestricted;
 use App\Domain\Restriction\FeatureRestrictions;
+use App\Domain\Supplier\Actions\PlaceSupplierStockOrder;
 use App\Domain\Supplier\Actions\RequestSupplierWithdrawal;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
@@ -244,5 +246,11 @@ describe('a vendor', function () {
         restrictionEnforce($this, $this->supplier, [RestrictedFeature::ProductSupply]);
 
         expect($resolve)->toThrow(SupplierAllocationRefused::class);
+
+        // Nor ordered stock from by Banij (D131).
+        $warehouse = Warehouse::create(['code' => 'CTG', 'name' => 'Chattogram']);
+
+        expect(fn () => app(PlaceSupplierStockOrder::class)->handle($this->offer, $warehouse, 2, $this->admin))
+            ->toThrow(InvalidArgumentException::class, __('restriction.supply_restricted'));
     });
 });

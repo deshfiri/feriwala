@@ -5,17 +5,22 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Actions\GiveBackOrderStock;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderStatusChangeSource;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Order\Queries\OrderLineReservation;
 use App\Domain\Supplier\Enums\SupplierStatusChangeSource;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierPayable;
+use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
 use InvalidArgumentException;
+use LogicException;
 
 /**
  * A vendor's commitment that will not be supplied, given back whole (D131):
@@ -36,6 +41,8 @@ class ReleaseSupplierCommitment
         protected CancelSupplierPayable $cancelPayable,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected GiveBackOrderStock $stock,
+        protected HandOverSupplierGoods $handover,
+        protected SupplierStockLedger $ledger,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -66,19 +73,44 @@ class ReleaseSupplierCommitment
                 ? $this->advance->fail($locked, $actor, $reason, $source)
                 : $this->advance->cancel($locked, $actor, $reason, $source);
 
-            /** @var OrderItemAllocation $allocation */
-            $allocation = OrderItemAllocation::query()->lockForUpdate()->findOrFail($locked->order_item_allocation_id);
-            $order = $allocation->order;
+            // A stock order Banij placed for its own warehouse: give the held
+            // units back and cancel its payable; there is no order (D131).
+            if ($locked->isStockOrder()) {
+                $this->releaseStockOrder($locked, $reason, $actor, $source, $failed);
 
-            if ($allocation->reservation !== null) {
-                $this->stock->giveBack($allocation->reservation, $order, $order->reference.': '.$reason);
+                return $locked->refresh();
             }
 
-            if ($allocation->payable !== null) {
-                $this->cancelPayable->cancelOne($allocation->payable, $reason, $actor?->id);
+            // A staff allocation's, or a line checkout gave the vendor (D131).
+            /** @var OrderItemAllocation|null $allocation */
+            $allocation = $locked->order_item_allocation_id === null
+                ? null
+                : OrderItemAllocation::query()->lockForUpdate()->findOrFail($locked->order_item_allocation_id);
+            $item = $locked->orderItem;
+
+            if ($item === null) {
+                throw new LogicException('A vendor order for an order line names its line.');
             }
 
-            if ($allocation->status === AllocationStatus::Active) {
+            $order = $item->order;
+
+            $reservation = $allocation !== null
+                ? $allocation->reservation
+                : OrderLineReservation::current($item);
+
+            if ($reservation !== null && ($allocation !== null || $reservation->supplier_offer_stock_id !== null)) {
+                $this->stock->giveBack($reservation, $order, $order->reference.': '.$reason);
+            }
+
+            $payable = $allocation !== null
+                ? $allocation->payable
+                : SupplierPayable::query()->where('order_item_id', $item->id)->whereNull('order_item_allocation_id')->latest('id')->first();
+
+            if ($payable !== null) {
+                $this->cancelPayable->cancelOne($payable, $reason, $actor?->id);
+            }
+
+            if ($allocation !== null && $allocation->status === AllocationStatus::Active) {
                 $allocation->forceFill([
                     'status' => AllocationStatus::Released,
                     'released_by' => $actor?->id,
@@ -115,5 +147,44 @@ class ReleaseSupplierCommitment
 
             return $locked->refresh();
         });
+    }
+
+    protected function releaseStockOrder(SupplierFulfilmentCommitment $commitment, string $reason, ?User $actor, SupplierStatusChangeSource $source, bool $failed): void
+    {
+        $held = $this->handover->heldForStockOrder($commitment);
+
+        if ($held !== null && ! $commitment->status->isHandedOver()) {
+            $this->ledger->move(
+                $held,
+                StockBucket::Reserved,
+                StockBucket::Available,
+                $commitment->quantity,
+                'stock_order_released',
+                idempotencyKey: 'stock-order-released:'.$commitment->public_id,
+                reason: $commitment->reference.': '.$reason,
+            );
+        }
+
+        $payable = SupplierPayable::query()->where('supplier_fulfilment_commitment_id', $commitment->id)->first();
+
+        if ($payable !== null) {
+            $this->cancelPayable->cancelOne($payable, $reason, $actor?->id);
+        }
+
+        $this->audit->handle(new AuditEntry(
+            action: $failed ? 'supplier_commitment.failed' : 'supplier_commitment.released',
+            actorId: $actor?->id,
+            actorType: match ($source) {
+                SupplierStatusChangeSource::Supplier => 'supplier',
+                SupplierStatusChangeSource::System, SupplierStatusChangeSource::Scheduler => 'system',
+                default => 'user',
+            },
+            actorLabel: $source === SupplierStatusChangeSource::Supplier ? $commitment->offer->supplier->business_name : null,
+            auditableType: SupplierFulfilmentCommitment::class,
+            auditableId: $commitment->id,
+            after: ['stock_order' => $commitment->reference],
+            reason: $reason,
+            module: PermissionModule::SupplierStock->value,
+        ));
     }
 }

@@ -14,10 +14,13 @@ use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\Data\ReturnedLine;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Exceptions\ReturnRefused;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Supplier\Actions\ReverseSupplierPayable;
+use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Models\SupplierOfferStock;
+use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\SupplierStockLedger;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -114,6 +117,17 @@ class RestoreReturnedStock
             return;
         }
 
+        // Goods Banij approved and paid the vendor for are Banij's: they come
+        // back into the warehouse, and the vendor keeps its pay (D131).
+        if ($this->wasBoughtFromVendor($orderItem)) {
+            $item->forceFill([
+                'stock_movement_id' => $this->restore($item, $line, $warehouse, $actor, arriving: true),
+                'restored_at' => CarbonImmutable::now(),
+            ])->save();
+
+            return;
+        }
+
         if ($orderItem->isSupplierBacked()) {
             $movementId = $this->restoreToSupplier($item, $line, $actor);
 
@@ -144,7 +158,7 @@ class RestoreReturnedStock
      *
      * @throws ReturnRefused
      */
-    protected function restore(OrderReturnItem $item, ReturnedLine $line, Warehouse $warehouse, User $actor): int
+    protected function restore(OrderReturnItem $item, ReturnedLine $line, Warehouse $warehouse, User $actor, bool $arriving = false): int
     {
         $orderItem = $item->orderItem;
 
@@ -158,7 +172,9 @@ class RestoreReturnedStock
         try {
             $movement = $this->ledger->move(
                 $stock,
-                StockBucket::Sold,
+                // Units bought from a vendor were never sold out of this
+                // warehouse, so they arrive here rather than leave Sold.
+                $arriving ? null : StockBucket::Sold,
                 $line->disposition->bucket(),
                 $line->quantity,
                 StockMovementType::Adjustment,
@@ -176,6 +192,18 @@ class RestoreReturnedStock
         }
 
         return $movement->id;
+    }
+
+    /**
+     * Whether Banij already approved, and so bought, this vendor line's goods (D131).
+     */
+    protected function wasBoughtFromVendor(OrderItem $orderItem): bool
+    {
+        return SupplierPayable::query()
+            ->where('order_item_id', $orderItem->id)
+            ->where('earning_rule', PayableEarningRule::GoodsApproval->value)
+            ->whereNotNull('supplier_goods_receipt_id')
+            ->exists();
     }
 
     /**
