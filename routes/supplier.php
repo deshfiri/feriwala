@@ -30,6 +30,7 @@ use App\Http\Controllers\Supplier\PayableController;
 use App\Http\Controllers\Supplier\PayoutMethodController;
 use App\Http\Controllers\Supplier\PurchaseInvoiceController;
 use App\Http\Controllers\Supplier\StockController;
+use App\Http\Controllers\Supplier\SupportTicketController as SupplierSupportTicketController;
 use App\Http\Controllers\Supplier\WalletController;
 use App\Http\Controllers\Supplier\WithdrawalController;
 use App\Http\Middleware\RequireSupplierPassword;
@@ -118,6 +119,23 @@ Route::prefix('vendor')
             Route::get('notifications', [AccountController::class, 'notifications'])->name('notifications.index');
             Route::post('notifications/read', [AccountController::class, 'markNotificationsRead'])->name('notifications.read');
             Route::post('notifications/{notification}/read', [AccountController::class, 'markNotificationRead'])->name('notifications.read-one');
+
+            /*
+             * Support tickets with Banij (D137): the partner's tickets, queue
+             * and conversation, for any vendor that can sign in. Approved or
+             * not: a vendor still applying is exactly who needs help.
+             */
+            Route::prefix('support')->name('support.')->group(function () {
+                Route::get('/', [SupplierSupportTicketController::class, 'index'])->name('index');
+                Route::get('create', [SupplierSupportTicketController::class, 'create'])->name('create');
+                Route::post('/', [SupplierSupportTicketController::class, 'store'])->middleware(['throttle:10,1,supplier-support-open', 'direct-uploads:25,5,attachments'])->name('store');
+                Route::get('{ticket}', [SupplierSupportTicketController::class, 'show'])->name('show');
+                Route::post('{ticket}/replies', [SupplierSupportTicketController::class, 'reply'])->middleware(['throttle:20,1,supplier-support-reply', 'direct-uploads:25,5,attachments'])->name('replies.store');
+                Route::post('{ticket}/close', [SupplierSupportTicketController::class, 'close'])->name('close');
+                Route::post('{ticket}/reopen', [SupplierSupportTicketController::class, 'reopen'])->name('reopen');
+                Route::post('{ticket}/rating', [SupplierSupportTicketController::class, 'rate'])->name('rating.store');
+                Route::get('{ticket}/attachments/{attachment}', [SupplierSupportTicketController::class, 'attachment'])->name('attachments.show');
+            });
             Route::get('profile', [AccountController::class, 'profile'])->name('profile.edit');
             Route::patch('profile', [AccountController::class, 'updateProfile'])->name('profile.update');
             // A Supplier cannot delete or erase itself, nor ask to: only staff

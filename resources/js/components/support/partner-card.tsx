@@ -22,6 +22,8 @@ import type { StatusTone } from '@/lib/status';
 import { websiteStatusTone } from '@/lib/website';
 
 export type SupportPartner = {
+    /** A partner business, or a vendor (D137). */
+    kind?: 'partner' | 'vendor';
     id: string;
     name: string;
     partner_number: string | null;
@@ -107,7 +109,13 @@ export default function PartnerCard({ partner }: { partner: SupportPartner }) {
     const shown = actions.filter((action) => action.href !== null);
 
     return (
-        <SectionCard title={t('support.partner_panel.title')}>
+        <SectionCard
+            title={
+                partner.kind === 'vendor'
+                    ? t('support.partner_panel.vendor')
+                    : t('support.partner_panel.title')
+            }
+        >
             <div className="grid gap-4">
                 <div className="flex items-start gap-3">
                     <PersonAvatar name={partner.name} size="lg" />

@@ -3,6 +3,7 @@
 namespace App\Domain\SupportTicket\Actions;
 
 use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketPriority;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
@@ -111,6 +112,92 @@ class OpenSupportTicket
             $this->attachments->store($message, $author, $files);
 
             $ticket->reads()->create(['user_id' => $author->id, 'last_read_at' => $now]);
+
+            $agent = $this->autoAssign->pick($ticket->department);
+
+            if ($agent !== null) {
+                $ticket->forceFill(['assigned_to' => $agent->id])->save();
+                $ticket->events()->create([
+                    'actor_id' => null,
+                    'type' => SupportTicketEvent::ASSIGNED,
+                    'from_value' => null,
+                    'to_value' => $agent->name,
+                    'reason' => __('support.assignment.automatic_reason'),
+                    'is_public' => false,
+                    'created_at' => $now,
+                ]);
+            }
+
+            return $ticket;
+        });
+
+        $this->announce->opened($ticket);
+
+        return $ticket;
+    }
+
+    /**
+     * A vendor opening a ticket (D137): the vendor comes from the session,
+     * never the form. The one record it may point at is a catalogue product;
+     * partner records (orders, websites, payments) are never a vendor's.
+     *
+     * @param  array{category: string, subject: string, description: string, related_kind?: string|null, related_id?: string|null}  $input
+     * @param  list<UploadedFile>  $files
+     */
+    public function forVendor(Supplier $supplier, array $input, array $files = []): SupportTicket
+    {
+        $category = SupportCategory::query()->active()->where('public_id', $input['category'])->first();
+
+        if ($category === null) {
+            throw SupportTicketRefused::because('category', 'category');
+        }
+
+        $related = null;
+        $kind = $input['related_kind'] ?? null;
+
+        if (filled($kind) || filled($input['related_id'] ?? null)) {
+            if ($kind !== 'product') {
+                throw SupportTicketRefused::because('related_kind', 'related_kind');
+            }
+
+            $related = $this->related->product((string) ($input['related_id'] ?? ''));
+
+            if ($related === null) {
+                throw SupportTicketRefused::because('related', 'related_id');
+            }
+        }
+
+        $this->attachments->check($files);
+
+        $now = CarbonImmutable::now();
+
+        $ticket = $this->database->transaction(function () use ($supplier, $category, $related, $kind, $input, $files, $now) {
+            /** @var SupportTicket $ticket */
+            $ticket = SupportTicket::query()->create([
+                'supplier_id' => $supplier->id,
+                'support_category_id' => $category->id,
+                'support_department_id' => $category->department?->is_active ? $category->support_department_id : null,
+                'subject' => trim($input['subject']),
+                'status' => SupportTicketStatus::Open,
+                'priority' => SupportTicketPriority::Normal,
+                'related_kind' => $related === null ? null : $kind,
+                'related_id' => $related['id'] ?? null,
+                'related_label' => $related['label'] ?? null,
+                'last_activity_at' => $now,
+                'last_partner_message_at' => $now,
+            ]);
+
+            /** @var SupportTicketMessage $message */
+            $message = $ticket->messages()->create([
+                'author_id' => null,
+                'author_type' => SupportTicketMessage::BY_VENDOR,
+                'visibility' => SupportTicketMessage::PUBLIC,
+                'body' => trim($input['description']),
+            ]);
+
+            $this->attachments->store($message, $supplier, $files);
+
+            $ticket->reads()->create(['supplier_id' => $supplier->id, 'last_read_at' => $now]);
 
             $agent = $this->autoAssign->pick($ticket->department);
 

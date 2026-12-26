@@ -4,9 +4,11 @@ namespace App\Domain\SupportTicket\Actions;
 
 use App\Domain\Notification\BanijMailBrand;
 use App\Domain\Notification\ShortLinks;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Data\SupportTicketUpdate;
 use App\Domain\SupportTicket\Enums\SupportNotificationKind;
 use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
+use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\SupportSignatures;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -31,7 +33,7 @@ class ComposeSupportTicketUpdate
         protected ShortLinks $links,
     ) {}
 
-    public function mail(SupportNotificationDelivery $delivery, User $recipient): SupportTicketUpdate
+    public function mail(SupportNotificationDelivery $delivery, User|Supplier $recipient): SupportTicketUpdate
     {
         $ticket = $delivery->ticket;
         $kind = $delivery->kind;
@@ -46,7 +48,7 @@ class ComposeSupportTicketUpdate
                 'reference' => $ticket->reference,
                 'subject' => Str::limit($ticket->subject, 70),
             ]),
-            greeting: __('support.notify.greeting', ['name' => $recipient->name]),
+            greeting: __('support.notify.greeting', ['name' => $recipient instanceof Supplier ? ($recipient->contact_person_name ?: $recipient->business_name) : $recipient->name]),
             intro: __('support.notify.intro.'.$kind->value, [
                 'agent' => $agentName ?? __('support.notify.our_team'),
                 'days' => (int) config('support.reopen_window_days', 7),
@@ -63,24 +65,32 @@ class ComposeSupportTicketUpdate
                 array_map('trim', explode("\n", $this->signatures->for($delivery->agent))),
                 fn (string $line) => $line !== '',
             )),
-            url: route('support.show', $ticket->public_id),
+            url: $this->ticketUrl($ticket),
             action: $kind->invitesReply() ? __('support.notify.action_reply') : __('support.notify.action_view'),
             footnote: __('support.notify.why', ['brand' => $this->brand->details()['name']]),
         );
+    }
+
+    /** The ticket's own page on the partner panel, or the vendor panel for a vendor's (D137). */
+    protected function ticketUrl(SupportTicket $ticket, bool $absolute = true): string
+    {
+        return $ticket->isVendors()
+            ? route('supplier.support.show', $ticket->public_id, $absolute)
+            : route('support.show', $ticket->public_id, $absolute);
     }
 
     /**
      * The text message: one line and a short link to the ticket, which leads
      * through sign-in to the partner's own ticket page.
      */
-    public function sms(SupportNotificationDelivery $delivery, User $recipient): string
+    public function sms(SupportNotificationDelivery $delivery, User|Supplier $recipient): string
     {
         $ticket = $delivery->ticket;
 
         $link = $this->links->to(
-            route('support.show', $ticket->public_id, false),
+            $this->ticketUrl($ticket, false),
             'support_ticket',
-            $recipient,
+            $recipient instanceof User ? $recipient : null,
             CarbonImmutable::now()->addDays(self::LINK_DAYS),
         );
 

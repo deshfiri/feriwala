@@ -2,6 +2,7 @@
 
 namespace App\Domain\SupportTicket\Actions;
 
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportDeliveryStatus;
 use App\Domain\SupportTicket\Enums\SupportNotificationKind;
 use App\Domain\SupportTicket\Jobs\DeliverSupportTicketNotification;
@@ -37,7 +38,7 @@ class NotifySupportTicketPartners
     ) {}
 
     /**
-     * @param  Collection<int, User>  $recipients
+     * @param  Collection<int, User|Supplier>|Collection<int, User>  $recipients  a partner's members, or the vendor (D137)
      */
     public function handle(
         SupportTicket $ticket,
@@ -60,7 +61,7 @@ class NotifySupportTicketPartners
 
         $now = CarbonImmutable::now();
 
-        foreach ($recipients->unique('id') as $recipient) {
+        foreach ($recipients->unique(fn (User|Supplier $who) => $who::class.$who->id) as $recipient) {
             foreach ($channels as $channel) {
                 $address = $channel === SupportNotificationDelivery::MAIL
                     ? (filled($recipient->email) ? $recipient->email : null)
@@ -68,7 +69,8 @@ class NotifySupportTicketPartners
 
                 $delivery = $this->record([
                     'support_ticket_id' => $ticket->id,
-                    'user_id' => $recipient->id,
+                    'user_id' => $recipient instanceof User ? $recipient->id : null,
+                    'supplier_id' => $recipient instanceof Supplier ? $recipient->id : null,
                     'agent_id' => $agent?->id,
                     'support_ticket_message_id' => $messageKey,
                     'kind' => $kind,

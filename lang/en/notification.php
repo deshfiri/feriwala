@@ -98,6 +98,7 @@ return [
         'support.ticket.opened' => ['title' => 'New support ticket', 'description' => 'A partner opened a ticket for your team.'],
         'support.ticket.received' => ['title' => 'Support ticket received', 'description' => 'We have your ticket and will reply here.'],
         'support.ticket.partner_replied' => ['title' => 'Partner replied', 'description' => 'There is a new reply on a support ticket.'],
+        'support.ticket.vendor_replied' => ['title' => 'Vendor replied', 'description' => 'There is a new reply from a vendor on a support ticket.'],
         'support.ticket.agent_replied' => ['title' => 'Banij support replied', 'description' => 'There is a new reply on your support ticket.'],
         'support.ticket.awaiting_reply' => ['title' => 'Support needs your reply', 'description' => 'Banij support asked for more information on your ticket.'],
         'support.ticket.in_progress' => ['title' => 'Support is working on your ticket', 'description' => 'Banij support started work on your ticket.'],

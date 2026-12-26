@@ -154,6 +154,13 @@ export default function AdminSupportIndex({
                     >
                         {row.partner}
                     </span>
+                    {/* A vendor's ticket says so (D137). */}
+                    {row.customer_kind === 'vendor' && (
+                        <StatusPill
+                            tone="neutral"
+                            label={t('support.partner_panel.vendor')}
+                        />
+                    )}
                 </div>
             ),
         },
@@ -476,8 +483,10 @@ export default function AdminSupportIndex({
                             </div>
                             <TicketPreview row={row} viewer="staff" />
                             <div className="text-muted-foreground text-xs">
-                                {row.reference} · {row.partner} ·{' '}
-                                {row.assignee ?? t('support.unassigned')} ·{' '}
+                                {row.reference} · {row.partner}
+                                {row.customer_kind === 'vendor' &&
+                                    ` (${t('support.partner_panel.vendor')})`}{' '}
+                                · {row.assignee ?? t('support.unassigned')} ·{' '}
                                 {ago(row.last_activity_at)}
                             </div>
                         </div>

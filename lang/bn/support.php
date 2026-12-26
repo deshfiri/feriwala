@@ -127,6 +127,7 @@ return [
         'you' => 'আপনি',
         'banij' => 'বণিজ সাপোর্ট',
         'partner' => 'পার্টনার',
+        'vendor' => 'ভেন্ডর',
         'note' => 'অভ্যন্তরীণ নোট',
         'files' => 'ফাইল পাঠানো হয়েছে',
     ],
@@ -189,8 +190,10 @@ return [
     'no_response_yet' => 'এখনও উত্তর হয়নি',
     'internal_help' => 'অভ্যন্তরীণ নোট শুধু বণিজ স্টাফ দেখেন। পার্টনারকে কখনো জানানো হয় না।',
     'public_help' => 'পার্টনার এই উত্তর দেখবেন এবং নোটিফিকেশন পাবেন।',
+    'public_help_vendor' => 'ভেন্ডর এই উত্তর দেখবেন এবং নোটিফিকেশন পাবেন।',
     'internal_toggle' => 'অভ্যন্তরীণ নোট',
     'agent_placeholder' => 'পার্টনারকে উত্তর দিন…',
+    'agent_placeholder_vendor' => 'ভেন্ডরকে উত্তর দিন…',
     'note_placeholder' => 'টিমের জন্য নোট…',
     'add_note' => 'নোট যোগ করুন',
     'then' => 'তারপর',
@@ -209,8 +212,10 @@ return [
     // The ticket screens: who wrote what, and where it stands.
     'from_banij' => 'বণিজ সাপোর্ট',
     'from_partner' => 'পার্টনার',
+    'from_vendor' => 'ভেন্ডর',
     'message_count' => ':count টি বার্তা',
     'reply_to_partner' => 'পার্টনারকে উত্তর',
+    'reply_to_vendor' => 'ভেন্ডরকে উত্তর',
     'opened_ago' => 'খোলা হয়েছে :when',
     'manage' => 'টিকিট পরিচালনা',
     'save' => 'সংরক্ষণ',
@@ -239,6 +244,8 @@ return [
     // Beside a ticket: the partner who raised it.
     'partner_panel' => [
         'title' => 'পার্টনার',
+        // A vendor's ticket (D137).
+        'vendor' => 'ভেন্ডর',
         'account' => 'অ্যাকাউন্ট',
         'orders' => 'অর্ডার (:count)',
         'wallet' => 'ওয়ালেট',

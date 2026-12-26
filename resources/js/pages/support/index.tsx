@@ -16,7 +16,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { create, index, show } from '@/routes/support';
+import { useSupportPaths } from '@/lib/support-paths';
+import { index } from '@/routes/support';
 import type { Column, Paginator } from '@/types';
 import type { SupportOption, SupportTicketRow } from '@/types/support';
 
@@ -51,6 +52,7 @@ export default function SupportIndex({
     priorities = [],
 }: Props) {
     const { t, locale } = useTranslation();
+    const paths = useSupportPaths();
     const ago = useAgo();
     const { setFilter } = useTableQuery({ only: ['tickets', 'filters'] });
     const filtered = Boolean(
@@ -94,7 +96,7 @@ export default function SupportIndex({
             cell: (row) => (
                 <div className="min-w-0">
                     <Link
-                        href={show(row.id)}
+                        href={paths.show(row.id)}
                         className="inline-flex items-center gap-2 font-medium underline-offset-4 hover:underline"
                     >
                         {row.unread && (
@@ -105,7 +107,7 @@ export default function SupportIndex({
                         )}
                         <span className="truncate">{row.subject}</span>
                     </Link>
-                    <TicketPreview row={row} viewer="partner" />
+                    <TicketPreview row={row} viewer={paths.viewer} />
                     <div className="text-muted-foreground text-xs">
                         <span className="font-mono">{row.reference}</span> ·{' '}
                         {row.category}
@@ -173,7 +175,7 @@ export default function SupportIndex({
                     description={t('support.description')}
                     actions={
                         <Button asChild>
-                            <Link href={create()}>
+                            <Link href={paths.create()}>
                                 <Plus />
                                 {t('support.new_ticket')}
                             </Link>
@@ -306,7 +308,7 @@ export default function SupportIndex({
                         <div className="has-[a:hover]:bg-surface-hover has-[a:active]:bg-surface-hover relative -mx-4 -my-3 space-y-1.5 px-4 py-3 transition-colors">
                             <div className="flex items-start justify-between gap-3">
                                 <Link
-                                    href={show(row.id)}
+                                    href={paths.show(row.id)}
                                     className="inline-flex min-w-0 items-center gap-2 text-sm font-medium after:absolute after:inset-0"
                                 >
                                     {row.unread && (
@@ -324,7 +326,7 @@ export default function SupportIndex({
                                     label={row.status_label}
                                 />
                             </div>
-                            <TicketPreview row={row} viewer="partner" />
+                            <TicketPreview row={row} viewer={paths.viewer} />
                             <div className="text-muted-foreground text-xs">
                                 {row.reference} · {row.category} ·{' '}
                                 {ago(row.last_activity_at)}

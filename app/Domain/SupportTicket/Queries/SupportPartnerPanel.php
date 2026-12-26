@@ -7,6 +7,7 @@ use App\Domain\Billing\Models\Payment;
 use App\Domain\Billing\Policies\BillingSettingsPolicy;
 use App\Domain\Order\Models\Order;
 use App\Domain\Package\Queries\AccountSubscription;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Models\SupportTicket;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Domain\Wallet\Models\Wallet;
@@ -37,6 +38,10 @@ class SupportPartnerPanel
      */
     public function for(SupportTicket $ticket, User $viewer): array
     {
+        if ($ticket->isVendors()) {
+            return $this->forVendor($ticket, $viewer);
+        }
+
         /** @var BusinessAccount $account */
         $account = $ticket->account()->with('owner')->firstOrFail();
         $owner = $account->owner;
@@ -56,6 +61,7 @@ class SupportPartnerPanel
             ->get(['id', 'public_id', 'name', 'subdomain', 'domain', 'status']);
 
         return [
+            'kind' => 'partner',
             'id' => $account->public_id,
             'name' => $account->name,
             'partner_number' => $account->partner_number,
@@ -99,6 +105,66 @@ class SupportPartnerPanel
             'related_url' => $this->relatedUrl($ticket, $viewer),
             'recent_tickets' => $this->access->scopeForStaff(SupportTicket::query(), $viewer)
                 ->where('business_account_id', $account->id)
+                ->whereKeyNot($ticket->id)
+                ->latest('last_activity_at')
+                ->limit(self::RECENT_TICKETS)
+                ->get(['id', 'public_id', 'reference', 'subject', 'status', 'last_activity_at'])
+                ->map(fn (SupportTicket $other) => [
+                    'id' => $other->public_id,
+                    'reference' => $other->reference,
+                    'subject' => $other->subject,
+                    'status_label' => $other->status->label(),
+                    'status_tone' => $other->status->tone(),
+                    'at' => $other->last_activity_at->toIso8601String(),
+                ])->values()->all(),
+        ];
+    }
+
+    /**
+     * The vendor behind a vendor's ticket (D137), in the same shape the card
+     * reads: who it is, how to reach them, its page and its other tickets.
+     *
+     * @return array<string, mixed>
+     */
+    protected function forVendor(SupportTicket $ticket, User $viewer): array
+    {
+        /** @var Supplier $supplier */
+        $supplier = $ticket->supplier()->firstOrFail();
+        $gate = Gate::forUser($viewer);
+
+        return [
+            'kind' => 'vendor',
+            'id' => $supplier->public_id,
+            'name' => $supplier->business_name,
+            'partner_number' => $supplier->reference,
+            'status_label' => $supplier->status->label(),
+            'status_tone' => $supplier->status->tone(),
+            'account_type' => __('support.partner_panel.vendor'),
+            'package' => null,
+            'owner' => [
+                'name' => (string) ($supplier->contact_person_name ?: $supplier->business_name),
+                'email' => $supplier->email,
+                'mobile' => $supplier->mobile,
+            ],
+            'websites' => [],
+            'counts' => [
+                'orders' => 0,
+                'open_tickets' => SupportTicket::query()
+                    ->where('supplier_id', $supplier->id)
+                    ->whereIn('status', ['open', 'in_progress', 'awaiting_reply'])
+                    ->count(),
+            ],
+            'links' => [
+                'account' => $gate->allows('view', $supplier) ? route('admin.suppliers.show', $supplier->public_id) : null,
+                'orders' => null,
+                'wallet' => null,
+                'dashboard' => $gate->allows('openDashboard', $supplier)
+                    ? DashboardAccessController::supplierLink($supplier, $viewer)
+                    : null,
+            ],
+            'related_url' => null,
+            'recent_tickets' => $this->access->scopeForStaff(SupportTicket::query(), $viewer)
+                ->where('supplier_id', $supplier->id)
                 ->whereKeyNot($ticket->id)
                 ->latest('last_activity_at')
                 ->limit(self::RECENT_TICKETS)
