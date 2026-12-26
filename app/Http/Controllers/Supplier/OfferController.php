@@ -168,6 +168,9 @@ class OfferController extends Controller
             'status' => $offer->status->value,
             'status_label' => $offer->status->label(),
             'is_available' => $offer->is_available,
+            // Asked Banij to make it available again; staff decide (owner, 2026-12-26).
+            'availability_requested_at' => $offer->availability_requested_at?->toIso8601String(),
+            'supplied_quantity' => $offer->stock?->sold_quantity,
             'is_preferred' => $offer->is_preferred,
             'supplier_rate' => $offer->supplier_rate->jsonSerialize(),
             'supply_mode' => $offer->supply_mode->value,

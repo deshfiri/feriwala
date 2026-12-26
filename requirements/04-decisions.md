@@ -3898,6 +3898,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Where it shows:** the vendor's Finance → Purchase invoices (list, the document, Print, Download PDF) and a View invoice button on a paid payable. Staff see every vendor's under Finance (needs `supplier_payable.view`). The app gets `purchase-invoices`, one invoice, and its `pdf`. The PDF is always in English, like Banij's other documents; the screen follows the reader's language.
 - **Payables paid before this release** get their invoice when the migration runs, oldest first, for the amount their wallet entry credited.
 
+**Vendor panel, as the owner approved it (2026-12-26)**
+
+- **Switching a product back on is Banij's call.** The vendor switches a product off at once; switching it back on is a request (`supplier_offers.availability_requested_at`, `_note`). Staff see "Asks to be available again" on the vendor product page and Make available, or Keep unavailable with a reason (`DecideOfferAvailabilityRequest`); the vendor is told either way. The list says Unavailable, or Waiting for Banij once asked. The app's `availability` endpoint behaves the same.
+- **An unavailable product takes no new stock**, and staff cannot approve a new batch onto it.
+- **Stock and price are changed only on a product's own page**; the Stock & availability page is an overview that opens each product. No bulk select or bulk upload (owner's choice).
+- **Notifications** are behind the bell in the top bar only, no longer in the sidebar.
+- **Withdrawals hold the payout methods** on a tab, with Withdrawable, In progress and Paid out figures, as the Partner panel does; Payout methods leaves the sidebar.
+- **Addresses** are the Partner panel's list: search, a type filter, and Edit, Make default and Archive on each row.
+- **The dashboard** follows the Partner dashboard: the period's figures, an Orders and earnings chart and a breakdown of the vendor's orders, best-selling products and recent orders, then orders, products and finance (with Total earned and Total withdrawn) and the latest wallet transactions.
+
 ## D132 — English is always Poppins and Bangla is always Li Ador Noirrit, everywhere; no page is ever left white (2026-12-26) — **reverses D130's system font; extends D6**
 
 **Asked for by the Project Owner on 2026-12-26**: "English Font: Poppins. Bangla Font: Li Ador Noirrit. These fonts must be mandatory across the entire software." D130 had read "Use English Font system Font" as the device's own font; the owner meant Banij's English font across the system.

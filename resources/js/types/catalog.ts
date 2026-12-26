@@ -83,6 +83,10 @@ export type SupplierOwnOffer = {
     status_label: string;
     /** The vendor can supply it now (D131); unavailable products take no new order. */
     is_available: boolean;
+    /** Asked Banij to make it available again; staff approve or refuse. */
+    availability_requested_at?: string | null;
+    /** Handed over to Banij so far (D131). */
+    supplied_quantity?: number | null;
     is_preferred: boolean;
     supplier_rate: Money;
     supply_mode: 'ready_stock' | 'on_demand' | 'pre_order';
