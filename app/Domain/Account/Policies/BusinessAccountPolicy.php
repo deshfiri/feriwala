@@ -119,6 +119,19 @@ class BusinessAccountPolicy
     }
 
     /**
+     * Restricting single features of a trading business, and changing or
+     * ending those restrictions (D137). Never one's own account.
+     */
+    public function restrictFeatures(User $user, BusinessAccount $account): bool
+    {
+        if ($user->belongsToAccount($account)) {
+            return false;
+        }
+
+        return $user->can($this->permission(PermissionAction::Restrict));
+    }
+
+    /**
      * Lifting a suspension (§5.3).
      *
      * Separately grantable from `account.suspend` so a narrow role can be

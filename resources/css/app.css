@@ -1454,8 +1454,18 @@ body:has([data-slot='sheet-content'][data-full-phone][data-state='open'])
 @media (min-width: 48rem) {
     /* Many filters get a row of their own: row 1 = search … actions. */
     /* Pages hand over either the controls or one wrapper holding them. */
+    /* A page may keep them beside the search instead (data-inline), whose
+       search then gives up some width so the row fits. */
+    [data-slot='data-table-toolbar']:has(
+            [data-slot='data-table-filters'][data-inline]
+        )
+        [data-slot='data-table-search'] {
+        min-width: 9rem;
+    }
+
+    /* A page may keep them beside the search instead (data-inline). */
     [data-slot='data-table-toolbar']:has([data-slot='data-table-search'])
-        [data-slot='data-table-filters']:is(
+        [data-slot='data-table-filters']:not([data-inline]):is(
             :has(> :nth-child(3)),
             :has(> :only-child > :nth-child(3))
         ) {

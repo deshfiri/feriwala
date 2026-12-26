@@ -1,5 +1,7 @@
+import { useRestriction } from '@/lib/restrictions';
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { Banknote, CircleCheck, Clock, CreditCard } from 'lucide-react';
+import { Banknote, CircleCheck, Clock, CreditCard, Lock } from 'lucide-react';
 import { useState } from 'react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
@@ -63,6 +65,7 @@ export default function SupplierWithdrawalsIndex({
     figures: { withdrawable: Money; in_progress: Money; paid: Money };
 }) {
     const { t, locale } = useTranslation();
+    const withdrawLocked = useRestriction('withdrawal_requests') !== null;
     const [tab, setTab] = useState<Tab>(() =>
         typeof window !== 'undefined' &&
         new URLSearchParams(window.location.search).get('tab') === 'methods'
@@ -148,13 +151,25 @@ export default function SupplierWithdrawalsIndex({
                     title={t('supplier.withdrawals.title')}
                     description={t('supplier.withdrawals.description')}
                     actions={
-                        <Button size="sm" asChild>
-                            <Link href={create()}>
+                        withdrawLocked ? (
+                            <Button
+                                size="sm"
+                                disabled
+                                data-test="restricted-action"
+                            >
+                                <Lock className="size-4" aria-hidden="true" />
                                 {t('supplier.withdrawals.request')}
-                            </Link>
-                        </Button>
+                            </Button>
+                        ) : (
+                            <Button size="sm" asChild>
+                                <Link href={create()}>
+                                    {t('supplier.withdrawals.request')}
+                                </Link>
+                            </Button>
+                        )
                     }
                 />
+                <RestrictionNotices features={['withdrawal_requests']} />
 
                 <StatCardGrid className="lg:grid-cols-3">
                     {(

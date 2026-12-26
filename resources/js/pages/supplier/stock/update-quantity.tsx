@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { Pencil } from 'lucide-react';
+import { Lock, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import FormField from '@/components/forms/form-field';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
+import { useRestriction } from '@/lib/restrictions';
 import { store } from '@/routes/supplier/stock/updates';
 
 export type StockOffer = {
@@ -26,11 +27,27 @@ export type StockOffer = {
 
 /**
  * Asks for the stock the vendor holds, and a note, in a pop-up. Only on a
- * product's own page (owner, 2026-12-26).
+ * product's own page (owner, 2026-12-26). Locked while staff restrict stock
+ * management (D137); the server refuses it either way.
  */
 export default function UpdateQuantity({ offer }: { offer: StockOffer }) {
     const { t } = useTranslation();
     const [open, setOpen] = useState(false);
+    const stockLocked = useRestriction('stock_management') !== null;
+
+    if (stockLocked) {
+        return (
+            <Button
+                variant="outline"
+                size="sm"
+                disabled
+                data-test="restricted-action"
+            >
+                <Lock aria-hidden="true" />
+                {t('supplier.stock.update')}
+            </Button>
+        );
+    }
 
     return (
         <>

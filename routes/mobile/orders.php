@@ -18,7 +18,7 @@ Route::middleware('mobile.activated')->prefix('orders')->name('orders.')->group(
     Route::prefix('store-orders')->name('store-orders.')->group(function () {
         Route::get('/', [StoreOrderController::class, 'index'])->name('index');
         Route::get('{order}', [StoreOrderController::class, 'show'])->name('show');
-        Route::post('{order}/cancellation', [StoreOrderController::class, 'cancel'])->name('cancel');
+        Route::post('{order}/cancellation', [StoreOrderController::class, 'cancel'])->middleware('restricted:order_modification')->name('cancel');
     });
 
     Route::prefix('stores')->name('stores.')->group(function () {

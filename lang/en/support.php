@@ -58,6 +58,67 @@ return [
         'created' => 'Opened',
         'last_reply' => 'Last update',
         'last_activity' => 'Last activity',
+        'priority' => 'Priority',
+    ],
+
+    // The queue's filters, short so they sit in one row; the first choice means all.
+    'filter' => [
+        'status' => 'Status',
+        'priority' => 'Priority',
+        'category' => 'Category',
+        'department' => 'Department',
+        'agent' => 'Agent',
+        'unread' => 'Unread',
+        'sort_activity' => 'Recent',
+        'sort_created' => 'Newest',
+        'search' => 'Search tickets',
+    ],
+
+    // How long the partner has waited for Banij's reply.
+    'waiting' => [
+        'minutes' => ':count min',
+        'hours' => ':count h',
+        'days' => ':count d',
+        'label' => 'Waiting :time',
+        'title' => 'The partner has waited this long for our reply',
+    ],
+
+    // One change to the tickets selected in the queue.
+    'bulk' => [
+        'status_label' => 'Change status',
+        'assign_label' => 'Assign to',
+        'priority_label' => 'Set priority',
+        'unassign' => 'Nobody (unassign)',
+        'resolve_title' => 'Resolve the selected tickets',
+        'resolve_help' => 'The same resolution is saved on each ticket and sent to its partner.',
+        'resolve' => 'Resolve',
+        'close_title' => 'Close the selected tickets?',
+        'close_body' => 'Each partner is told their ticket is closed.',
+        'close' => 'Close tickets',
+        'status' => [
+            'done' => '{0} No tickets changed|{1} 1 ticket moved to :status|[2,*] :count tickets moved to :status',
+            'unchanged' => ':count already there',
+            'refused' => ':count not changed',
+            'none' => '{1} 1 ticket not changed|[2,*] :count tickets not changed',
+        ],
+        'assigned' => [
+            'done' => '{0} No tickets assigned|{1} 1 ticket assigned to :agent|[2,*] :count tickets assigned to :agent',
+            'unchanged' => ':count already with that agent',
+            'refused' => ':count not assigned',
+            'none' => '{1} 1 ticket not assigned|[2,*] :count tickets not assigned',
+        ],
+        'unassigned' => [
+            'done' => '{0} No tickets unassigned|{1} 1 ticket unassigned|[2,*] :count tickets unassigned',
+            'unchanged' => ':count already unassigned',
+            'refused' => ':count not unassigned',
+            'none' => '{1} 1 ticket not unassigned|[2,*] :count tickets not unassigned',
+        ],
+        'priority' => [
+            'done' => '{0} No priorities changed|{1} 1 ticket set to :priority|[2,*] :count tickets set to :priority',
+            'unchanged' => ':count already at that priority',
+            'refused' => ':count not changed',
+            'none' => '{1} 1 ticket not changed|[2,*] :count tickets not changed',
+        ],
     ],
 
     'from' => 'From',
@@ -295,6 +356,7 @@ return [
         'agent' => 'Choose a member of staff who works support tickets.',
         'department' => 'That department is switched off.',
         'no_change' => 'Nothing changed.',
+        'not_found' => 'Ticket not found.',
     ],
 
     // Signing the emails a ticket update sends (App\Domain\SupportTicket\SupportSignatures).

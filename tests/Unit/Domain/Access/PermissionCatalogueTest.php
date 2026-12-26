@@ -24,8 +24,9 @@ describe('the specification', function () {
         // Replace for order revisions (D38) — and Manage staff, so an Admin
         // runs the team below them without redefining what a role may do —
         // and Send verification code, Verify mobile, Verify email, Manage
-        // credentials and Deactivate for staff-run Supplier onboarding.
-        expect(PermissionAction::cases())->toHaveCount(47);
+        // credentials and Deactivate for staff-run Supplier onboarding — and
+        // Restrict, for stopping single features without suspending (D137).
+        expect(PermissionAction::cases())->toHaveCount(48);
     });
 
     it('defines exactly the twenty-two administrative roles', function () {

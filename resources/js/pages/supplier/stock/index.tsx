@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { Boxes } from 'lucide-react';
 import TablePagination from '@/components/data-table/table-pagination';
@@ -54,6 +55,7 @@ export default function SupplierStock({
                     title={t('supplier.stock.title')}
                     description={t('supplier.stock.description')}
                 />
+                <RestrictionNotices features={['stock_management']} />
 
                 {offers.total === 0 && (
                     <SectionCard>

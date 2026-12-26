@@ -78,6 +78,11 @@ return [
             'reason' => 'Your account has to be verified before you can do this.',
             'solution' => 'Complete your account verification. You will be able to continue once it is approved.',
         ],
+        'feature_restricted' => [
+            'title' => 'Access Restricted',
+            'reason' => 'Your access to this feature is currently restricted.',
+            'solution' => 'Please open a support ticket for help. The rest of your account works as usual.',
+        ],
         'supplier_not_approved' => [
             'title' => 'Vendor account not approved yet',
             'reason' => 'Your vendor account is not yet approved for this action.',

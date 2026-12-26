@@ -4,6 +4,11 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Restriction\Actions\ApplyFeatureRestrictions;
+use App\Domain\Restriction\Data\RestrictionRequest;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\Enums\RestrictionLength;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Notifications\Supplier\SupplierOfferAvailabilityDecided;
@@ -96,6 +101,26 @@ it('takes no new stock while a product is unavailable', function () {
         ->assertSessionHasErrors();
 
     expect($this->offer->stock->refresh()->quantity)->toBe(10);
+});
+
+it('locks the product page\'s stock change while staff restrict stock management (D137)', function () {
+    app(ApplyFeatureRestrictions::class)->handle(
+        $this->staff,
+        $this->supplier,
+        [new RestrictionRequest(RestrictedFeature::StockManagement, RestrictionLength::Days7)],
+        'Internal reason the vendor never sees',
+    );
+    app(FeatureRestrictions::class)->forget();
+
+    $this->actingAs($this->supplier, 'supplier')
+        ->get(route('supplier.offers.show', $this->offer->public_id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('supplier/offers/show')
+            ->where('supplierAccount.restrictions.0.feature', 'stock_management'));
+
+    $this->actingAs($this->supplier, 'supplier')
+        ->post(route('supplier.stock.updates.store', $this->offer->public_id), ['quantity' => 5])
+        ->assertForbidden();
 });
 
 it('refuses a decision from staff who may not edit vendor products', function () {

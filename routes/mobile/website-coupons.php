@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware('mobile.activated')->prefix('websites/{website}/coupons')->name('websites.coupons.')->group(function () {
     Route::get('/', [WebsiteCouponController::class, 'index'])->name('index');
-    Route::post('/', [WebsiteCouponController::class, 'store'])->name('store');
+    Route::post('/', [WebsiteCouponController::class, 'store'])->middleware('restricted:coupon_management')->name('store');
     Route::get('{coupon}', [WebsiteCouponController::class, 'show'])->name('show');
-    Route::put('{coupon}', [WebsiteCouponController::class, 'update'])->name('update');
-    Route::delete('{coupon}', [WebsiteCouponController::class, 'destroy'])->name('destroy');
+    Route::put('{coupon}', [WebsiteCouponController::class, 'update'])->middleware('restricted:coupon_management')->name('update');
+    Route::delete('{coupon}', [WebsiteCouponController::class, 'destroy'])->middleware('restricted:coupon_management')->name('destroy');
 });

@@ -4,6 +4,8 @@ namespace App\Domain\Supplier\Queries;
 
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductVariant;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Data\SupplierAllocation;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
 use App\Domain\Supplier\Models\SupplierOffer;
@@ -85,6 +87,11 @@ class ResolvePreferredOffer
         }
 
         if (! $offer->supplier->isOperational()) {
+            throw SupplierAllocationRefused::supplierNotOperational();
+        }
+
+        // Staff stopped this vendor supplying new orders (D137).
+        if (app(FeatureRestrictions::class)->restricts($offer->supplier, RestrictedFeature::ProductSupply)) {
             throw SupplierAllocationRefused::supplierNotOperational();
         }
 

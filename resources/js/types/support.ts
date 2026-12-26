@@ -35,6 +35,8 @@ export type SupportTicketRow = {
     priority?: string;
     priority_label?: string;
     priority_tone?: StatusTone;
+    /** Since when the partner has waited for Banij's reply (staff list only). */
+    waiting_since?: string | null;
 };
 
 export type SupportAttachment = {

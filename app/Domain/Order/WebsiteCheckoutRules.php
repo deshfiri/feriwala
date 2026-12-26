@@ -5,6 +5,8 @@ namespace App\Domain\Order;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Kyc\KycRestrictions;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\CodTerms;
 use App\Domain\Website\Models\Website;
 use App\Domain\Website\WebsiteAddresses;
@@ -46,13 +48,22 @@ class WebsiteCheckoutRules
      *
      * @throws WebsiteOrderRefused
      */
-    public function assertAcceptingOrders(Website $website): void
+    public function assertAcceptingOrders(Website $website, bool $fromStorefront = true): void
     {
         if (! $website->status->isLive()) {
             throw WebsiteOrderRefused::notAcceptingOrders();
         }
 
         if ($this->kycRestrictions->blocksNewOrders($website->businessAccount)) {
+            throw WebsiteOrderRefused::notAcceptingOrders();
+        }
+
+        /*
+         * Staff stopped the storefront taking new orders (D137): the shop
+         * stays open to browse, and says what a paused shop says. An order the
+         * partner places by hand is Manual Order Creation's to stop, not this.
+         */
+        if ($fromStorefront && app(FeatureRestrictions::class)->restricts($website->businessAccount, RestrictedFeature::StorefrontAccess)) {
             throw WebsiteOrderRefused::notAcceptingOrders();
         }
     }

@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Form, Head, router, setLayoutProps } from '@inertiajs/react';
 import {
     Activity,
@@ -175,7 +178,7 @@ const CALM = ['connected', 'synchronizing', 'not_connected'];
  * No credential secret ever reaches this screen: keys are shown by their id and
  * last four characters (D32 §2).
  */
-export default function WebsiteIntegration({
+function WebsiteIntegrationPage({
     connection,
     can,
     website,
@@ -684,6 +687,29 @@ export default function WebsiteIntegration({
             </WebsiteWorkspace>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function WebsiteIntegration(
+    props: ComponentProps<typeof WebsiteIntegrationPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('website.menu.integration')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <WebsiteIntegrationPage {...props} />;
 }
 
 WebsiteIntegration.layout = {

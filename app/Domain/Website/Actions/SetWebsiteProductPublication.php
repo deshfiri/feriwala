@@ -10,6 +10,8 @@ use App\Domain\Inventory\Queries\PartnerStockAvailability;
 use App\Domain\Kyc\KycRestrictions;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebhookEvent;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Enums\WebsiteSyncStatus;
@@ -99,6 +101,9 @@ class SetWebsiteProductPublication
                 $this->kycRestrictions->refusalReason($website->businessAccount),
             );
         }
+
+        // Staff stopped new publishing for this account (D137); unpublishing still works.
+        app(FeatureRestrictions::class)->ensureAllowed($website->businessAccount, RestrictedFeature::ProductPublishing);
 
         /** @var WebsiteProduct $published */
         $published = $this->lock->run(
