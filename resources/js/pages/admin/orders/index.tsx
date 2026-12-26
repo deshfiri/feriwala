@@ -903,8 +903,7 @@ export default function AdminOrders({
                                 </NativeSelect>
                             )}
                             {filters.section !== 'store' &&
-                                (sectionSources.length > 1 ||
-                                    filters.source) &&
+                                (sectionSources.length > 1 || filters.source) &&
                                 select(
                                     'source',
                                     t('orders.admin.filter_source'),
