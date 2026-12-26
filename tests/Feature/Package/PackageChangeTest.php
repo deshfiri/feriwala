@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 
 /*
  * Pinned to a whole second, not merely frozen. Timestamps round-trip through
@@ -256,9 +257,10 @@ describe('opening a change', function () {
 
     it('stores the dates that were quoted', function () {
         // Recomputing them at settlement would move the effective date by
-        // however long the payment took.
-        $large = changeTestPackage('9000.00');
-        $small = changeTestPackage('5000.00');
+        // however long the payment took. A move down, so from a free package:
+        // a paid one only moves up (D136).
+        $large = changeTestPackage('0.00');
+        $small = changeTestPackage('0.00');
         [$account, $current] = changeTestAccount($large);
 
         $change = app(OpenPackageChange::class)->handle($account, $current, $small);
@@ -342,8 +344,9 @@ describe('when the change is paid for', function () {
     });
 
     it('leaves the current term running when a downgrade is scheduled', function () {
-        $large = changeTestPackage('9000.00', staffLimit: 10);
-        $small = changeTestPackage('5000.00', staffLimit: 2);
+        // Free packages: a paid one only moves up (D136).
+        $large = changeTestPackage('0.00', staffLimit: 10);
+        $small = changeTestPackage('0.00', staffLimit: 2);
         [$account, $current] = changeTestAccount($large);
 
         $change = app(OpenPackageChange::class)->handle($account, $current, $small);
@@ -357,10 +360,11 @@ describe('when the change is paid for', function () {
          * "Effective at the end of the term" has to mean something. The pointer
          * moves to the smaller term straight away, and `Entitlements` falls
          * back to whichever term entitles *now* — so the account keeps what it
-         * paid for until the day it ends.
+         * paid for until the day it ends. Free packages: a paid one only
+         * moves up (D136).
          */
-        $large = changeTestPackage('9000.00', staffLimit: 10);
-        $small = changeTestPackage('5000.00', staffLimit: 2);
+        $large = changeTestPackage('0.00', staffLimit: 10);
+        $small = changeTestPackage('0.00', staffLimit: 2);
         [$account, $current] = changeTestAccount($large);
 
         $change = app(OpenPackageChange::class)->handle($account, $current, $small);
@@ -402,6 +406,49 @@ describe('when the change is paid for', function () {
     });
 });
 
+describe('from a paid package', function () {
+    it('refuses to move down: the only way is up (D136)', function () {
+        $large = changeTestPackage('9000.00');
+        $small = changeTestPackage('5000.00');
+        [$account, $current] = changeTestAccount($large);
+
+        expect(fn () => app(OpenPackageChange::class)->handle($account, $current, $small))
+            ->toThrow(RuntimeException::class, 'From a paid package you can only move up to a bigger one.');
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->count())->toBe(1);
+    });
+
+    it('offers only bigger packages on the change screen', function () {
+        $middle = changeTestPackage('5000.00');
+        changeTestPackage('2000.00');
+        $bigger = changeTestPackage('9000.00');
+        [$account] = changeTestAccount($middle);
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('options', 1)
+                ->where('options.0.slug', $bigger->slug)
+                ->where('options.0.direction', 'upgrade'),
+            );
+    });
+
+    it('refuses a move down sent straight to the route', function () {
+        $large = changeTestPackage('9000.00');
+        $small = changeTestPackage('5000.00');
+        [$account] = changeTestAccount($large);
+        testBillingAddress($account);
+
+        $this->actingAs($account->owner)
+            ->from(route('subscription.change.index'))
+            ->post(route('subscription.change.store'), ['package' => $small->slug, 'gateway' => 'sslcommerz'])
+            ->assertSessionHasErrors();
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->count())->toBe(1);
+    });
+});
+
 describe('the change screen', function () {
     it('lists what each plan would cost and when it applies', function () {
         $small = changeTestPackage('5000.00');
@@ -421,9 +468,10 @@ describe('the change screen', function () {
     });
 
     it('shows a plan the account is over rather than hiding it', function () {
-        // D16 again: the three figures, on the screen, not a refusal.
-        $large = changeTestPackage('9000.00', staffLimit: 10);
-        changeTestPackage('5000.00', staffLimit: 0);
+        // D16 again: the three figures, on the screen, not a refusal. Free
+        // packages, as only those offer a move down (D136).
+        $large = changeTestPackage('0.00', staffLimit: 10);
+        changeTestPackage('0.00', staffLimit: 0);
         [$account] = changeTestAccount($large);
 
         $this->actingAs($account->owner)

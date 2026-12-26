@@ -96,8 +96,11 @@ class PackageChangeController extends MobileController
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
-            ->map(function (Package $package) use ($current, $counts, $account, $code, $skipAutomatic) {
-                $plan = $this->planner->plan($current, $package, $counts);
+            ->map(fn (Package $package) => [$package, $this->planner->plan($current, $package, $counts)])
+            // From a paid package the only way is up (D136).
+            ->filter(fn (array $pair) => $pair[1]->isUpgrade() || ! $current->isPaidPackage())
+            ->map(function (array $pair) use ($account, $code, $skipAutomatic) {
+                [$package, $plan] = $pair;
                 $coupon = $this->couponOutcome($code, $skipAutomatic, $account, $package, $plan);
 
                 return array_merge($plan->toArray(), [
@@ -106,6 +109,7 @@ class PackageChangeController extends MobileController
                     'coupon' => $coupon?->toArray(),
                 ]);
             })
+            ->values()
             ->all();
 
         return new JsonResponse([

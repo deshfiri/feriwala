@@ -262,6 +262,12 @@ return [
     ],
 
     'subscription' => [
+        'upgrade' => 'Upgrade package',
+        'upgrade_note' => 'Your package is yours for life. You can move up to a bigger package at any time.',
+        'top_package' => 'You are on our biggest package.',
+        'valid' => 'Valid',
+        'lifetime' => 'Lifetime',
+        'what_you_get' => 'What you get',
         'title' => 'Your package',
         'description' => 'What you are on, what it grants, and when it renews.',
         'nav' => 'Package',
@@ -319,9 +325,11 @@ return [
     ],
 
     'change' => [
+        'upgrade_only' => 'From a paid package you can only move up to a bigger one.',
+        'upgrade' => 'Upgrade package',
         'billing_address_needed' => 'Add your billing address before paying for a package change: every online payment is made with it.',
-        'title' => 'Change your package',
-        'description' => 'Move to another plan. Upgrades apply now; smaller plans start when your current term ends.',
+        'title' => 'Upgrade your package',
+        'description' => 'Move up to a bigger package. It applies straight away, and you pay only the difference.',
         'action' => 'Change package',
         'line' => ':package package',
         'credit' => 'Credit for the rest of your current term',
@@ -392,6 +400,7 @@ return [
     ],
 
     'cancel' => [
+        'paid_package' => 'A paid package is yours for life and cannot be cancelled. You can move up to a bigger package.',
         'action' => 'Cancel this package',
         'title' => 'Cancel your package?',
         'description' => 'Your package features stop immediately — this does not run to the end of your term.',

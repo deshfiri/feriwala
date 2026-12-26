@@ -1,10 +1,11 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { PackageOpen } from 'lucide-react';
+import { Check, PackageOpen, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
 import PagedList from '@/components/paged-list';
+import SectionCard from '@/components/section-card';
 import EmptyState from '@/components/states/empty-state';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
@@ -141,25 +142,37 @@ function CurrentTerm({
     canCancel: boolean;
     renewalBlocker: string | null;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
+    const date = (value: string) =>
+        new Date(value).toLocaleDateString(locale, {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+    const lines = subscription.card?.lines ?? [];
 
     return (
-        <section className="bg-card space-y-4 rounded-xl border p-4">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <h2 className="font-medium">{subscription.package}</h2>
-                    <p className="text-muted-foreground text-sm">
-                        <Dates subscription={subscription} />
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-3">
+        <SectionCard
+            title={subscription.package ?? ''}
+            badge={
+                <span className="inline-flex flex-wrap gap-1.5">
                     {/* Never colour alone (§33.9): the pill carries its label. */}
                     <StatusPill
                         tone={subscription.status_tone}
                         label={subscription.status_label}
                     />
-
+                    {subscription.card?.badge && (
+                        <StatusPill
+                            tone="info"
+                            icon={Sparkles}
+                            label={subscription.card.badge}
+                            className="border-brand/25 bg-brand-subtle text-brand"
+                        />
+                    )}
+                </span>
+            }
+            actions={
+                <>
                     {canRenew && (
                         <Button asChild size="sm">
                             <Link href={renewSubscription()}>
@@ -168,80 +181,85 @@ function CurrentTerm({
                         </Button>
                     )}
 
-                    {subscription.entitles && (
-                        <Button asChild variant="secondary" size="sm">
+                    {/* A paid package moves only up (D136). */}
+                    {subscription.entitles && subscription.can_upgrade && (
+                        <Button asChild size="sm" data-test="upgrade-package">
                             <Link href={changePackage()}>
-                                {t('package.change.action')}
+                                {t('package.subscription.upgrade')}
                             </Link>
                         </Button>
                     )}
-                </div>
-            </header>
-
-            {subscription.in_grace_period && (
-                <p className="text-sm font-medium" role="status">
-                    {t('package.subscription.in_grace')}
-                </p>
-            )}
-
-            {!canRenew && renewalBlocker !== null && (
-                <p className="text-muted-foreground text-sm">
-                    {renewalBlocker}
-                </p>
-            )}
-
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                {subscription.paid && (
-                    <Detail label={t('package.subscription.paid')}>
-                        {/* Formatted server-side, never computed here (§36.1). */}
-                        <MoneyAmount amount={subscription.paid} />
-                    </Detail>
+                </>
+            }
+            data-test="current-package"
+        >
+            <div className="space-y-5">
+                {subscription.in_grace_period && (
+                    <p className="text-sm font-medium" role="status">
+                        {t('package.subscription.in_grace')}
+                    </p>
                 )}
 
-                {subscription.renewal_fee && (
-                    <Detail label={t('package.subscription.renewal')}>
-                        <MoneyAmount amount={subscription.renewal_fee} />
-                        {subscription.renewal_frequency && (
-                            <span className="text-muted-foreground">
-                                {' · '}
-                                {t(
-                                    `package.frequency.${subscription.renewal_frequency}`,
-                                )}
-                            </span>
-                        )}
+                {!canRenew &&
+                    renewalBlocker !== null &&
+                    subscription.expires_at !== null && (
+                        <p className="text-muted-foreground text-sm">
+                            {renewalBlocker}
+                        </p>
+                    )}
+
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm md:grid-cols-4">
+                    {subscription.started_at && (
+                        <Detail label={t('package.subscription.started')}>
+                            {date(subscription.started_at)}
+                        </Detail>
+                    )}
+
+                    <Detail label={t('package.subscription.valid')}>
+                        {subscription.expires_at
+                            ? `${t('package.subscription.expires')} ${date(subscription.expires_at)}`
+                            : t('package.subscription.lifetime')}
                     </Detail>
+
+                    {subscription.paid && (
+                        <Detail label={t('package.subscription.paid')}>
+                            {/* Formatted server-side, never computed here (§36.1). */}
+                            <MoneyAmount amount={subscription.paid} />
+                        </Detail>
+                    )}
+
+                    <Detail label={t('package.subscription.source')}>
+                        {subscription.source_label}
+                    </Detail>
+                </dl>
+
+                {lines.length > 0 && (
+                    <div className="border-border space-y-3 border-t pt-5">
+                        <h3 className="text-sm font-semibold">
+                            {t('package.subscription.what_you_get')}
+                        </h3>
+
+                        <ul
+                            className="grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2"
+                            data-test="package-lines"
+                        >
+                            {lines.map((line) => (
+                                <li key={line} className="flex gap-2.5">
+                                    <Check
+                                        className="text-brand mt-0.5 size-4 shrink-0"
+                                        strokeWidth={3}
+                                        aria-hidden="true"
+                                    />
+                                    <span>{line}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
                 )}
 
-                <Detail label={t('package.subscription.source')}>
-                    {subscription.source_label}
-                </Detail>
-            </dl>
-
-            {subscription.features && subscription.features.length > 0 && (
-                <div className="space-y-2">
-                    <h3 className="text-sm font-medium">
-                        {t('package.subscription.entitlements')}
-                    </h3>
-
-                    {/* Already on a card, so no surface colour of its own. */}
-                    <ul className="divide-border divide-y rounded-xl border text-sm">
-                        {subscription.features.map((feature) => (
-                            <li
-                                key={feature.key}
-                                className="flex flex-wrap items-center justify-between gap-2 p-3"
-                            >
-                                <span>{feature.label}</span>
-                                <span className="text-muted-foreground">
-                                    <FeatureValue feature={feature} />
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-            )}
-
-            {subscription.entitles && canCancel && <CancelTerm />}
-        </section>
+                {subscription.entitles && canCancel && <CancelTerm />}
+            </div>
+        </SectionCard>
     );
 }
 
@@ -350,42 +368,6 @@ function Detail({
             <dd>{children}</dd>
         </div>
     );
-}
-
-/**
- * A limit of null is **unlimited** and zero is **none at all** — §8.1 keeps
- * those apart, so the reader must see them apart too.
- */
-function FeatureValue({
-    feature,
-}: {
-    feature: NonNullable<AccountSubscriptionRow['features']>[number];
-}) {
-    const { t } = useTranslation();
-
-    if (feature.type === 'boolean') {
-        return (
-            <>
-                {feature.value
-                    ? t('package.subscription.included')
-                    : t('package.subscription.not_included')}
-            </>
-        );
-    }
-
-    if (feature.type === 'limit') {
-        if (feature.value === null) {
-            return <>{t('package.subscription.unlimited')}</>;
-        }
-
-        return feature.value === 0 ? (
-            <>{t('package.subscription.none')}</>
-        ) : (
-            <>{feature.value}</>
-        );
-    }
-
-    return <>{feature.value ?? '—'}</>;
 }
 
 function Dates({ subscription }: { subscription: AccountSubscriptionRow }) {

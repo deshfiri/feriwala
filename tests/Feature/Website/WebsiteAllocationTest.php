@@ -843,8 +843,10 @@ describe('one allocation slot per permitted website (D30 §9)', function () {
 
         // Downgraded to one website. A downgrade takes effect when the current
         // term ends, so the one-website subscription governs from then on.
+        // Moving down is for a free package (D136), so the term held is made one.
         $this->travelTo(CarbonImmutable::parse('2027-02-01 09:30:00'));
-        $change = app(OpenPackageChange::class)->handle($account, $old, websiteAllocationWebsitePackage(fee: '5000.00'));
+        $old->forceFill(['terms' => array_merge($old->terms ?? [], ['fee' => '0.00'])])->save();
+        $change = app(OpenPackageChange::class)->handle($account, $old, websiteAllocationWebsitePackage(fee: '0.00'));
         $current = app(ActivatePackageChange::class)->handle($change);
         $this->travelTo(CarbonImmutable::parse('2027-10-20 09:30:00'));
 

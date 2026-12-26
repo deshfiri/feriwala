@@ -4,6 +4,7 @@ namespace App\Domain\Package;
 
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Models\Package;
+use App\Domain\Package\Models\UserPackage;
 
 /**
  * What a package's card says to a partner (D136), in their language.
@@ -50,14 +51,66 @@ class PackageCard
     }
 
     /**
+     * What a partner's own term includes, as its card says it (D136).
+     *
+     * Every line from the package and the ones it builds on, so the partner
+     * reads all they have, not only what this one adds. When the term holds
+     * something other than the package says today (§8.3: a package edited
+     * after it was bought), the lines are worked out from the term itself, so
+     * the page never promises what the account does not hold.
+     *
+     * @return array{name: string, badge: string|null, lines: array<int, string>, is_lifetime: bool}
+     */
+    public function forSubscription(UserPackage $subscription, ?string $locale = null): array
+    {
+        $terms = $subscription->terms();
+        $package = $subscription->package;
+        $bangla = ($locale ?? app()->getLocale()) === 'bn';
+
+        $drifted = $package === null || $terms === null || collect(PackageFeature::editable())
+            ->contains(fn (PackageFeature $one) => $terms->feature($one) !== $package->feature($one));
+
+        if ($drifted) {
+            $lines = $terms === null ? [] : $this->automaticFrom(fn (PackageFeature $one) => $terms->feature($one));
+        } else {
+            $lines = [];
+            $chain = [];
+
+            for ($one = $package; $one !== null && ! in_array($one->id, $chain, true); $one = $one->buildsOn) {
+                $chain[] = $one->id;
+                $lines = [...$this->lines($one, $bangla), ...$lines];
+            }
+
+            $lines = array_values(array_unique($lines));
+        }
+
+        return [
+            'name' => (string) ($terms->name ?? $package?->name),
+            'badge' => $package === null ? null : $this->pick($package->badge, $package->badge_bn, $bangla),
+            'lines' => $lines,
+            'is_lifetime' => $subscription->expires_at === null,
+        ];
+    }
+
+    /**
      * Lines worked out from what the package allows, in plain words.
      *
      * @return array<int, string>
      */
     public function automatic(Package $package): array
     {
+        return $this->automaticFrom(fn (PackageFeature $one) => $package->feature($one));
+    }
+
+    /**
+     * Lines worked out from any source of settings: a package, or a term.
+     *
+     * @param  callable(PackageFeature): (bool|int|string|null)  $feature
+     * @return array<int, string>
+     */
+    protected function automaticFrom(callable $feature): array
+    {
         $lines = [];
-        $feature = fn (PackageFeature $one) => $package->feature($one);
 
         if ($feature(PackageFeature::WholesaleEnabled) === true) {
             $lines[] = __('package.card.auto.wholesale');

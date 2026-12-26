@@ -87,8 +87,11 @@ class PackageChangeController extends Controller
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
-            ->map(function (Package $package) use ($current, $counts, $account, $request) {
-                $plan = $this->planner->plan($current, $package, $counts);
+            ->map(fn (Package $package) => [$package, $this->planner->plan($current, $package, $counts)])
+            // From a paid package the only way is up (D136).
+            ->filter(fn (array $pair) => $pair[1]->isUpgrade() || ! $current->isPaidPackage())
+            ->map(function (array $pair) use ($account, $request) {
+                [$package, $plan] = $pair;
                 // Each package's own coupon outcome: a code can be for one package and not another.
                 $coupon = $this->couponOutcome($request, $account, $package, $plan);
 
@@ -100,6 +103,7 @@ class PackageChangeController extends Controller
                     'coupon' => $coupon?->toArray(),
                 ]);
             })
+            ->values()
             ->all();
 
         return Inertia::render('settings/package-change', [

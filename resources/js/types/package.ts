@@ -121,6 +121,18 @@ export type AccountSubscriptionRow = {
         /** Null on a limit means unlimited; zero means none at all (§8.1). */
         value: boolean | number | string | null;
     }[];
+
+    /** Current term only: what it includes, as its card says it (D136). */
+    card?: {
+        name: string;
+        badge: string | null;
+        lines: string[];
+        is_lifetime: boolean;
+    };
+    /** Current term only: a paid package is never cancelled or moved down. */
+    is_paid_package?: boolean;
+    /** Current term only: whether a bigger package is on sale. */
+    can_upgrade?: boolean;
 };
 
 /** One line a package's card carries, in English and Bangla (D136). */

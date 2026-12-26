@@ -388,6 +388,51 @@ describe('choosing a package', function () {
     });
 });
 
+describe('your package', function () {
+    it('shows the partner their package as its card, every line it builds on, and only a move up', function () {
+        $wholesale = packageBuilderPackage(['name' => 'Banij Wholesale', 'slug' => 'banij-wholesale', 'fee' => Money::fromDecimal('990.00', Currency::BDT), 'card_lines' => [
+            ['en' => 'Buy from Banij at wholesale prices', 'bn' => null],
+        ]]);
+        $pro = packageBuilderPackage(['name' => 'Banij Pro', 'badge' => 'Best value', 'builds_on_package_id' => $wholesale->id, 'card_lines' => [
+            ['en' => 'Your own website, set up by Banij', 'bn' => null],
+        ]]);
+        packageBuilderPackage(['name' => 'Banij Enterprise', 'fee' => Money::fromDecimal('99500.00', Currency::BDT)]);
+        $term = packageBuilderLifetimeTerm($pro);
+
+        $this->actingAs($term->businessAccount->owner)
+            ->get(route('subscription.show'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('current.card.lines', ['Buy from Banij at wholesale prices', 'Your own website, set up by Banij'])
+                ->where('current.card.badge', 'Best value')
+                ->where('current.is_paid_package', true)
+                ->where('current.can_upgrade', true)
+                ->where('can.cancel', false),
+            );
+    });
+
+    it('says what the term holds when the package has changed since', function () {
+        $package = packageBuilderPackage(features: [PackageFeature::StaffLimit->value => '2'], attributes: ['card_lines' => [
+            ['en' => 'Unlimited staff logins', 'bn' => null],
+        ]]);
+        $term = packageBuilderLifetimeTerm($package);
+
+        // The package now promises more than this partner bought (§8.3).
+        app(ManagePackages::class)->update($package, [], [PackageFeature::StaffLimit->value => ManagePackages::UNLIMITED], null, $this->admin);
+
+        expect(app(PackageCard::class)->forSubscription($term->fresh())['lines'])->toContain('2 staff logins')
+            ->not->toContain('Unlimited staff logins');
+    });
+
+    it('offers no move up from the biggest package', function () {
+        $term = packageBuilderLifetimeTerm(packageBuilderPackage(['fee' => Money::fromDecimal('99500.00', Currency::BDT)]));
+
+        $this->actingAs($term->businessAccount->owner)
+            ->get(route('subscription.show'))
+            ->assertInertia(fn (Assert $page) => $page->where('current.can_upgrade', false));
+    });
+});
+
 describe('moving up from a lifetime package', function () {
     it('costs the difference between the two packages', function () {
         $pro = packageBuilderPackage(['fee' => Money::fromDecimal('49500.00', Currency::BDT)]);
