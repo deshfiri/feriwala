@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Mobile\Supplier\Account;
 
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Restriction\FeatureRestrictions;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,6 +36,9 @@ class SupplierProfileResource extends JsonResource
             'tax_identification_number' => $this->tax_identification_number,
             /** Preferred language, `en` or `bn`. */
             'locale' => $this->locale,
-        ];
+            /**
+             * @var list<array{feature: string, ends_at: string|null}> Features staff have restricted for this vendor, and when each ends (null: until removed). Refused with `403 feature_restricted` (D137).
+             */
+            'restrictions' => app(FeatureRestrictions::class)->forScreens($this->resource),
     }
 }

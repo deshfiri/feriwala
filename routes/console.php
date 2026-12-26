@@ -35,6 +35,7 @@ use App\Domain\Order\Actions\RetryCodConfirmationCodes;
 use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Package\Actions\SweepSubscriptionLifecycle;
 use App\Domain\Referral\Actions\ReleaseDueReferralCommissions;
+use App\Domain\Restriction\Actions\ExpireFeatureRestrictions;
 use App\Domain\Risk\Actions\ForgetOldRiskData;
 use App\Domain\Storage\Actions\CheckDirectUploads;
 use App\Domain\Storage\Actions\ClearServerCopies;
@@ -871,4 +872,14 @@ Schedule::call(fn () => app(ProductSearchIndex::class)->rebuild())
     ->dailyAt('04:10')
     ->onOneServer()
     ->withoutOverlapping()
-    ->description('Make the whole product search again (D98)');
+    ->description('Make the whole product search again (D98)'); /*
+ * Feature restrictions whose time ran out (D137). The feature came back the
+ * moment its restriction ended, because every check reads the clock; this
+ * closes the row, records it and tells the account, once.
+ */
+Schedule::call(fn () => app(ExpireFeatureRestrictions::class)->sweep())
+    ->name('feature-restriction-expiry')
+    ->everyMinute()
+    ->onOneServer()
+    ->withoutOverlapping()
+    ->description('Close and announce feature restrictions that have run out (D137)');

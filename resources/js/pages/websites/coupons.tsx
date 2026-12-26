@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, router, setLayoutProps } from '@inertiajs/react';
 import { Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -241,6 +242,7 @@ export default function WebsiteCoupons({
                         </Button>
                     }
                 />
+                <RestrictionNotices features={['coupon_management']} />
 
                 <DataTable
                     columns={columns}

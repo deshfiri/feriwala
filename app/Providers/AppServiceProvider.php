@@ -13,6 +13,7 @@ use App\Domain\Notification\MailSettings;
 use App\Domain\Order\Actions\SyncCancelledOrderRefund;
 use App\Domain\Order\Actions\SyncReturnRefund;
 use App\Domain\Order\Actions\SyncUndeliveredRefund;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Events\WalletCredited;
 use App\Http\Middleware\RequirePasswordInPlace;
@@ -74,6 +75,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One error reference per request: the log, the error report and the pop-up quote the same one.
         $this->app->scoped(ErrorReference::class);
+        $this->app->scoped(FeatureRestrictions::class);
         $this->app->scoped(ContactVerificationLog::class);
 
         // Every queued notification waits and tries again before it counts as failed.

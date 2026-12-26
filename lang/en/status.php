@@ -710,4 +710,27 @@ return [
         'high' => 'High',
         'urgent' => 'Urgent',
     ],
+
+    // Features staff may restrict for one account (D137).
+    'restricted_feature' => [
+        'wholesale_ordering' => 'Wholesale Ordering',
+        'partner_selling' => 'Partner Selling',
+        'website_management' => 'Website Management',
+        'storefront_access' => 'Storefront Access',
+        'product_publishing' => 'Product Publishing',
+        'product_management' => 'Product Management',
+        'manual_order_creation' => 'Manual Order Creation',
+        'order_modification' => 'Order Modification',
+        'my_products' => 'My Products',
+        'wallet_withdrawal' => 'Wallet Withdrawal',
+        'content_library' => 'Content Library',
+        'coupon_management' => 'Coupon Management',
+        'team_management' => 'Team Management',
+        'product_submission' => 'Product Submission',
+        'product_modification' => 'Product Modification',
+        'price_modification' => 'Price Modification',
+        'stock_management' => 'Stock Management',
+        'product_supply' => 'Product Supply',
+        'withdrawal_requests' => 'Withdrawal Requests',
+    ],
 ];

@@ -1,3 +1,5 @@
+import { useRestriction } from '@/lib/restrictions';
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head, router, usePage } from '@inertiajs/react';
 import { UserPlus, Users } from 'lucide-react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -40,6 +42,7 @@ export default function Staff({
     can,
 }: Props) {
     const { t } = useTranslation();
+    const teamLocked = useRestriction('team_management') !== null;
     const { account } = usePage().props;
 
     // A package with no staff facility has no staff page. The route refuses
@@ -78,6 +81,7 @@ export default function Staff({
                     title={t('common.settings.staff.title')}
                     description={t('common.settings.staff.description')}
                 />
+                <RestrictionNotices features={['team_management']} />
 
                 <p className="text-muted-foreground text-sm">{seatsLeft}</p>
 
@@ -229,7 +233,7 @@ export default function Staff({
                     />
                 ) : null}
 
-                {can.invite ? (
+                {can.invite && !teamLocked ? (
                     <>
                         <Separator />
 

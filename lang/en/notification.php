@@ -164,6 +164,28 @@ return [
             'description' => 'You now have full access to your Banij account.',
         ],
 
+        // Feature restrictions (D137). :features is filled in when it is read.
+        'restriction.applied' => [
+            'title' => 'Some features of your account are restricted',
+            'description' => 'Restricted: :features. Everything else works as usual.',
+        ],
+        'restriction.extended' => [
+            'title' => 'A restriction on your account was extended',
+            'description' => 'Now restricted: :features.',
+        ],
+        'restriction.changed' => [
+            'title' => 'A restriction on your account was changed',
+            'description' => 'Now restricted: :features.',
+        ],
+        'restriction.removed' => [
+            'title' => 'A restriction on your account was removed',
+            'description' => 'You can use :features again.',
+        ],
+        'restriction.expired' => [
+            'title' => 'A restriction on your account has ended',
+            'description' => 'You can use :features again.',
+        ],
+
         'account.suspended' => [
             'title' => 'Your account has been suspended',
             'description' => 'Contact support to find out what is needed to restore access.',

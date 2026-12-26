@@ -9,6 +9,7 @@ use App\Http\Middleware\CompressUploadedImages;
 use App\Http\Middleware\DefaultReasonUnlessSecurity;
 use App\Http\Middleware\EnsureAccountIsEntitled;
 use App\Http\Middleware\EnsureBusinessAccountIsActivated;
+use App\Http\Middleware\EnsureFeatureIsNotRestricted;
 use App\Http\Middleware\EnsureIdentityHasPlatformAccess;
 use App\Http\Middleware\EnsureOnboardingStepIsOpen;
 use App\Http\Middleware\EnsurePlatformStaff;
@@ -170,6 +171,10 @@ return Application::configure(basePath: dirname(__DIR__))
              * administration is permission-driven and needs no package (D23).
              */
             'entitled' => EnsureAccountIsEntitled::class,
+
+            // `restricted:wallet_withdrawal`: a feature staff stopped for this
+            // account (D137). Partner and vendor routes, web and mobile.
+            'restricted' => EnsureFeatureIsNotRestricted::class,
 
             /*
              * A second factor before administration (§36). Applied to the admin

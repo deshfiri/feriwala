@@ -1,12 +1,13 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
-    Ban,
     BadgeCheck,
+    Ban,
     Building2,
     CalendarClock,
     CalendarX,
     CreditCard,
     FileText,
+    Lock,
     ShieldQuestion,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -232,7 +233,22 @@ export default function AdminAccountsIndex({
             key: 'status',
             header: t('accounts.columns.status'),
             cell: (row) => (
-                <StatusPill tone={row.status_tone} label={row.status_label} />
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <StatusPill
+                        tone={row.status_tone}
+                        label={row.status_label}
+                    />
+                    {/* Beside the status, never in its place (D137). */}
+                    {(row.restrictions_in_force ?? 0) > 0 && (
+                        <StatusPill
+                            tone="warning"
+                            icon={Lock}
+                            label={t('restriction.panel.pill', {
+                                count: row.restrictions_in_force ?? 0,
+                            })}
+                        />
+                    )}
+                </span>
             ),
         },
         {

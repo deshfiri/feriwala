@@ -49,6 +49,12 @@ class SupplierPolicy
         return $user->can($this->permission(PermissionAction::Suspend));
     }
 
+    /** Restricting single features of a vendor, and changing or ending them (D137). */
+    public function restrictFeatures(User $user, Supplier $supplier): bool
+    {
+        return $user->can($this->permission(PermissionAction::Restrict));
+    }
+
     /**
      * Putting a KYC document on a Supplier's round on its behalf.
      *

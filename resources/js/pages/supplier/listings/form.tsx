@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Head, useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
@@ -62,7 +65,7 @@ const emptyItem = (): ItemInput => ({
     return_conditions: '',
 });
 
-export default function SupplierListingForm({
+function SupplierListingFormPage({
     listing,
     options,
 }: {
@@ -568,4 +571,31 @@ export default function SupplierListingForm({
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function SupplierListingForm(
+    props: ComponentProps<typeof SupplierListingFormPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={
+                    props.restricted.feature === 'product_modification'
+                        ? t('supplier.listings.edit')
+                        : t('supplier.listings.new')
+                }
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <SupplierListingFormPage {...props} />;
 }

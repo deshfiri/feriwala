@@ -1,3 +1,4 @@
+import { RestrictionSummary } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import {
     ArrowRight,
@@ -146,6 +147,9 @@ export default function SupplierDashboard({
                         </>
                     }
                 />
+
+                {/* What staff have restricted, and until when (D137). */}
+                <RestrictionSummary />
 
                 {/* Until the account is open, what happens next is said first. */}
                 {!isOperational && (

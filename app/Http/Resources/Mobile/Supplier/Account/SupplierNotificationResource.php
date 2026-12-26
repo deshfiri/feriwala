@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Account;
 
+use App\Domain\Restriction\RestrictionNotice;
 use App\Domain\Supplier\SupplierNotificationLink;
 use App\Notifications\Supplier\SupplierLifecycleNotification;
 use Illuminate\Http\Request;
@@ -31,10 +32,12 @@ class SupplierNotificationResource extends JsonResource
             /** What happened, e.g. `supplier.approved`; the app may use it to choose where a tap leads. */
             'event' => $event,
             'title' => SupplierLifecycleNotification::line($event, 'title'),
-            'description' => trim(
-                SupplierLifecycleNotification::line($event, 'description')
-                .(filled($reference) ? ' '.__('notification.reference', ['reference' => $reference]) : '')
-            ),
+            'description' => RestrictionNotice::isRestrictionEvent($event)
+                ? (string) RestrictionNotice::description((array) $this->data)
+                : trim(
+                    SupplierLifecycleNotification::line($event, 'description')
+                    .(filled($reference) ? ' '.__('notification.reference', ['reference' => $reference]) : '')
+                ),
             /** A reviewer's own note, when one was written for the supplier. */
             'note' => $this->data['note'] ?? null,
             // The panel page it is about, for the app to open (D131); null when it is about no page.

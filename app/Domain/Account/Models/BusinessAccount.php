@@ -14,6 +14,7 @@ use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Referral\Models\AccountReferral;
+use App\Domain\Restriction\Models\FeatureRestriction;
 use App\Domain\Storage\ManagedStorage;
 use App\Domain\Storage\Models\StoredFile;
 use App\Models\User;
@@ -200,6 +201,16 @@ class BusinessAccount extends Model
     public function memberships(): HasMany
     {
         return $this->hasMany(AccountMembership::class);
+    }
+
+    /**
+     * Features staff stopped for this account, open and ended (D137).
+     *
+     * @return HasMany<FeatureRestriction, $this>
+     */
+    public function featureRestrictions(): HasMany
+    {
+        return $this->hasMany(FeatureRestriction::class);
     }
 
     /**

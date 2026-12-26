@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Supplier;
 
 use App\Domain\Notification\Actions\MarkNotificationsRead;
+use App\Domain\Restriction\RestrictionNotice;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\SupplierNotificationLink;
 use App\Domain\Supplier\SupplierPlaces;
@@ -39,12 +40,14 @@ class AccountController extends Controller
         $notifications = $supplier->notifications()->latest()->limit(50)->get()->map(fn ($notification) => [
             'id' => $notification->id,
             'title' => SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'title'),
-            'description' => trim(
-                SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'description')
-                .(filled($notification->data['reference'] ?? null)
-                    ? ' '.__('notification.reference', ['reference' => $notification->data['reference']])
-                    : '')
-            ),
+            'description' => RestrictionNotice::isRestrictionEvent((string) ($notification->data['event'] ?? ''))
+                ? (string) RestrictionNotice::description((array) $notification->data)
+                : trim(
+                    SupplierLifecycleNotification::line((string) ($notification->data['event'] ?? 'unknown'), 'description')
+                    .(filled($notification->data['reference'] ?? null)
+                        ? ' '.__('notification.reference', ['reference' => $notification->data['reference']])
+                        : '')
+                ),
             // Where this Supplier acts on it: the page it is about (D131).
             'href' => SupplierNotificationLink::for((array) $notification->data),
             'note' => $notification->data['note'] ?? null,

@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, MapPin, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -42,7 +45,7 @@ type Props = {
  * discounts, taxes or charges delivery on anything: a coupon is sent as a code, an
  * address as the address, and every figure shown comes back from the server.
  */
-export default function WholesaleCheckout({ checkout }: Props) {
+function WholesaleCheckoutPage({ checkout }: Props) {
     const { t } = useTranslation();
     const coupon = checkout.coupon;
 
@@ -773,6 +776,29 @@ function AddressPicker({ checkout }: { checkout: CheckoutSummary }) {
             )}
         </SectionCard>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function WholesaleCheckout(
+    props: ComponentProps<typeof WholesaleCheckoutPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('wholesale.checkout.title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <WholesaleCheckoutPage {...props} />;
 }
 
 WholesaleCheckout.layout = {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\ContactVerificationController;
+use App\Http\Controllers\Admin\FeatureRestrictionController;
 use App\Http\Controllers\Admin\ManagedSupplierController;
 use App\Http\Controllers\Admin\StaffEnteredDetailController;
 use App\Http\Controllers\Admin\SupplierAllocationController;
@@ -68,6 +69,10 @@ Route::post('vendors/{supplier}/approval', [SupplierController::class, 'approve'
 Route::post('vendors/{supplier}/rejection', [SupplierController::class, 'reject'])->name('suppliers.rejection.store');
 Route::post('vendors/{supplier}/suspension', [SupplierController::class, 'suspend'])->name('suppliers.suspension.store');
 Route::post('vendors/{supplier}/reactivation', [SupplierController::class, 'reactivate'])->name('suppliers.reactivation.store');
+// Restricting single features without suspending (D137).
+Route::post('vendors/{supplier}/restrictions', [FeatureRestrictionController::class, 'storeForVendor'])->name('suppliers.restrictions.store');
+Route::put('vendors/{supplier}/restrictions/{restriction}', [FeatureRestrictionController::class, 'updateForVendor'])->name('suppliers.restrictions.update');
+Route::post('vendors/{supplier}/restrictions/remove', [FeatureRestrictionController::class, 'removeForVendor'])->name('suppliers.restrictions.remove');
 
 // The Product Listing Request queue (P13-9, P13-11).
 Route::get('vendor-listings', [SupplierListingController::class, 'index'])->name('supplier-listings.index');

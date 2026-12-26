@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Head } from '@inertiajs/react';
 import { useState } from 'react';
 import { ProductHeader } from '@/components/content-library/collection-parts';
@@ -9,7 +12,7 @@ import { index as contentLibrary } from '@/routes/content-library';
 import type { ContentPage, ContentProduct } from '@/types/content-library';
 
 /** One product's content for a Partner, release by release, the newest first. */
-export default function ContentLibraryProduct({
+function ContentLibraryProductPage({
     product,
     contents,
 }: {
@@ -54,6 +57,29 @@ export default function ContentLibraryProduct({
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function ContentLibraryProduct(
+    props: ComponentProps<typeof ContentLibraryProductPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('content_library.title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <ContentLibraryProductPage {...props} />;
 }
 
 ContentLibraryProduct.layout = {

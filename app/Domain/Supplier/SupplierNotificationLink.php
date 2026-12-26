@@ -31,6 +31,7 @@ final class SupplierNotificationLink
             $event === 'learning.video_published' => $id('video') !== null
                 ? route('supplier.learning.show', $id('video'))
                 : route('supplier.learning.index'),
+            str_starts_with($event, 'restriction.') => route('supplier.dashboard'),
             str_starts_with($event, 'supplier.kyc_') || str_starts_with($event, 'supplier.reverif') => route('supplier.kyc.create'),
             default => null,
         };

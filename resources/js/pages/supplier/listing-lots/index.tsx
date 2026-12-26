@@ -1,5 +1,7 @@
+import { useRestriction } from '@/lib/restrictions';
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
-import { Layers, Plus } from 'lucide-react';
+import { Layers, Lock, Plus } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -28,6 +30,7 @@ export default function SupplierListingLotsIndex({
     lots: Paginator<Row>;
 }) {
     const { t, locale } = useTranslation();
+    const submitLocked = useRestriction('product_submission') !== null;
 
     const columns: Column<Row>[] = [
         {
@@ -90,13 +93,26 @@ export default function SupplierListingLotsIndex({
                     title={t('supplier.listing_lots.title')}
                     description={t('supplier.listing_lots.description')}
                     actions={
-                        <Button asChild>
-                            <Link href={create()}>
-                                <Plus className="size-4" aria-hidden="true" />
+                        submitLocked ? (
+                            <Button disabled data-test="restricted-action">
+                                <Lock className="size-4" aria-hidden="true" />
                                 {t('supplier.listing_lots.new')}
-                            </Link>
-                        </Button>
+                            </Button>
+                        ) : (
+                            <Button asChild>
+                                <Link href={create()}>
+                                    <Plus
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    {t('supplier.listing_lots.new')}
+                                </Link>
+                            </Button>
+                        )
                     }
+                />
+                <RestrictionNotices
+                    features={['product_submission', 'product_modification']}
                 />
 
                 <DataTable

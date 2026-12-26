@@ -130,7 +130,7 @@ class PlaceWebsiteOrder
          * what it may say about payment (D12). A coupon is checked when the
          * order is priced (D44).
          */
-        $this->rules->assertAcceptingOrders($website);
+        $this->rules->assertAcceptingOrders($website, ! $submission->isManual);
         $this->rules->assertPaymentRequest(
             $website,
             $submission->paymentMethod,

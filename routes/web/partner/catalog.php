@@ -34,11 +34,14 @@ Route::get('my-products/{product}/history', [MyProductsController::class, 'histo
     ->name('catalog.mine.history');
 // Send my stock to me (2026-12-15): the quote, then holding, placing and paying.
 Route::post('my-products/send/quote', [WholesaleOrderController::class, 'sendQuote'])
+    ->middleware('restricted:my_products')
     ->name('catalog.mine.send.quote');
 Route::post('my-products/send', [WholesaleOrderController::class, 'send'])
+    ->middleware('restricted:my_products')
     ->name('catalog.mine.send');
 // Put a bought product on one of the Partner's storefronts, or take it off.
 Route::put('my-products/{product}/websites/{website}', [MyProductWebsiteController::class, 'update'])
+    ->middleware('restricted:my_products')
     ->name('catalog.mine.websites.update');
 Route::get('catalog/{product}', [BusinessCatalogController::class, 'product'])
     ->name('catalog.show')
@@ -65,25 +68,28 @@ Route::get('allocated-stock', [AllocatedStockController::class, 'index'])
  * downloads in a row never use up the ones other screens share.
  */
 Route::prefix('content-library')->name('content-library.')->group(function () {
-    Route::get('/', [PartnerContentLibraryController::class, 'index'])->name('index');
-    Route::post('read-all', [PartnerContentLibraryController::class, 'readAll'])->name('read-all');
+    Route::get('/', [PartnerContentLibraryController::class, 'index'])->middleware('restricted:content_library,content-library/index')->name('index');
+    Route::post('read-all', [PartnerContentLibraryController::class, 'readAll'])->middleware('restricted:content_library')->name('read-all');
 
-    Route::get('items/{item}', [PartnerContentLibraryController::class, 'item'])->name('items.show');
-    Route::post('items/{item}/seen', [PartnerContentLibraryController::class, 'seen'])->name('items.seen');
+    Route::get('items/{item}', [PartnerContentLibraryController::class, 'item'])->middleware('restricted:content_library')->name('items.show');
+    Route::post('items/{item}/seen', [PartnerContentLibraryController::class, 'seen'])->middleware('restricted:content_library')->name('items.seen');
     Route::get('items/{item}/download', [PartnerContentLibraryController::class, 'download'])
         ->middleware('throttle:120,1,content-downloads')
+        ->middleware('restricted:content_library')
         ->name('items.download');
 
-    Route::get('archives/{archive}', [PartnerContentLibraryController::class, 'archiveState'])->name('archives.show');
+    Route::get('archives/{archive}', [PartnerContentLibraryController::class, 'archiveState'])->middleware('restricted:content_library')->name('archives.show');
     Route::get('archives/{archive}/download', [PartnerContentLibraryController::class, 'archiveDownload'])
         ->middleware('throttle:60,1,content-downloads')
+        ->middleware('restricted:content_library')
         ->name('archives.download');
 
-    Route::get('products/{product}/items', [PartnerContentLibraryController::class, 'items'])->name('products.items');
+    Route::get('products/{product}/items', [PartnerContentLibraryController::class, 'items'])->middleware('restricted:content_library')->name('products.items');
     Route::post('products/{product}/archives', [PartnerContentLibraryController::class, 'archive'])
         ->middleware('throttle:20,1,content-archives')
+        ->middleware('restricted:content_library')
         ->name('products.archives.store');
 
     // One Product's content, release by release; last, because any word fits here.
-    Route::get('{product}', [PartnerContentLibraryController::class, 'show'])->name('show');
+    Route::get('{product}', [PartnerContentLibraryController::class, 'show'])->middleware('restricted:content_library,content-library/show')->name('show');
 });

@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link, router } from '@inertiajs/react';
 import { History, ImageOff, PackagePlus, Search, Truck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -128,6 +129,7 @@ export default function MyProducts({ products, filters, send }: Props) {
                     title={t('partner_products.my_products.title')}
                     description={t('partner_products.my_products.description')}
                 />
+                <RestrictionNotices features={['my_products']} />
 
                 <DataTable
                     columns={columns}

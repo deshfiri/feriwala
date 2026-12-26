@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import AccountWithdrawalController from '@/actions/App/Http/Controllers/Erp/AccountWithdrawalController';
@@ -49,7 +52,7 @@ type Props = {
  * creating a second request — the button is also disabled while the request
  * is in flight, as a first line of defence.
  */
-export default function AccountWithdrawalCreate({
+function AccountWithdrawalCreatePage({
     available_balance: availableBalance,
     minimum,
     maximum,
@@ -184,4 +187,27 @@ export default function AccountWithdrawalCreate({
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function AccountWithdrawalCreate(
+    props: ComponentProps<typeof AccountWithdrawalCreatePage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('withdrawal.erp.request')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <AccountWithdrawalCreatePage {...props} />;
 }
