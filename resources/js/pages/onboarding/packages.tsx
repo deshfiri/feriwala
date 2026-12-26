@@ -80,6 +80,7 @@ export default function Packages({
                                     key={option.slug}
                                     option={option}
                                     isSelected={option.slug === selected_slug}
+                                    anySelected={selected_slug !== null}
                                 />
                             ))}
                         </div>
@@ -89,7 +90,10 @@ export default function Packages({
                                 rows={comparison}
                                 columns={packages.map((option) => ({
                                     name: option.name,
-                                    highlighted: Boolean(option.card.badge),
+                                    highlighted:
+                                        selected_slug !== null
+                                            ? option.slug === selected_slug
+                                            : Boolean(option.card.badge),
                                     price: (
                                         <MoneyAmount
                                             amount={option.activation_total}
@@ -109,6 +113,7 @@ export default function Packages({
                                             isSelected={
                                                 option.slug === selected_slug
                                             }
+                                            anySelected={selected_slug !== null}
                                             label={
                                                 option.slug === selected_slug
                                                     ? t(
@@ -137,9 +142,11 @@ export default function Packages({
 function Option({
     option,
     isSelected,
+    anySelected,
 }: {
     option: PackageOption;
     isSelected: boolean;
+    anySelected: boolean;
 }) {
     const { t } = useTranslation();
 
@@ -149,6 +156,7 @@ function Option({
             name={option.name}
             face={option.card}
             selected={isSelected}
+            anySelected={anySelected}
             data-test={`package-${option.slug}`}
             price={
                 <MoneyAmount amount={option.activation_total} size="inherit" />
@@ -185,6 +193,7 @@ function Option({
                 <ChooseButton
                     option={option}
                     isSelected={isSelected}
+                    anySelected={anySelected}
                     label={
                         isSelected
                             ? t('package.choose.continue')
@@ -202,11 +211,14 @@ function Option({
 function ChooseButton({
     option,
     isSelected,
+    anySelected,
     label,
     ariaLabel,
 }: {
     option: PackageOption;
     isSelected: boolean;
+    /** Once one is chosen, only its button is filled, badge or not. */
+    anySelected: boolean;
     label: string;
     /** For a short label: the package it chooses, said in full. */
     ariaLabel?: string;
@@ -218,7 +230,11 @@ function ChooseButton({
             {({ processing }) => (
                 <SubmitButton
                     processing={processing}
-                    variant={isSelected || highlighted ? 'default' : 'outline'}
+                    variant={
+                        isSelected || (highlighted && !anySelected)
+                            ? 'default'
+                            : 'outline'
+                    }
                     className="w-full"
                     data-tall=""
                     aria-label={ariaLabel}

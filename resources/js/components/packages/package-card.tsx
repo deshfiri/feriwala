@@ -28,6 +28,7 @@ export default function PackageCard({
     action,
     footer,
     selected = false,
+    anySelected = false,
     className,
     'data-test': dataTest,
 }: {
@@ -43,6 +44,11 @@ export default function PackageCard({
     footer?: ReactNode;
     /** The package this partner has already chosen. */
     selected?: boolean;
+    /**
+     * Whether any package is chosen: then only the chosen card is outlined,
+     * so two cards never look picked at once. The badge stays.
+     */
+    anySelected?: boolean;
     className?: string;
     'data-test'?: string;
 }) {
@@ -79,7 +85,7 @@ export default function PackageCard({
                 }
                 className={cn(
                     'flex-1',
-                    (highlighted || selected) &&
+                    (selected || (highlighted && !anySelected)) &&
                         'border-brand ring-brand ring-1',
                 )}
                 contentClassName="flex flex-1 flex-col"
