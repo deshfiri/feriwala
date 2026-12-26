@@ -243,6 +243,24 @@ class AdminOrderIndex
     }
 
     /**
+     * The sources the Source box offers: only those some order came from, in
+     * the order the enum declares them (owner 2026-12-26). A source no order
+     * has (Manual, API, Admin, today) would only offer an empty list; the one
+     * chosen stays, so the box can always show what is in force.
+     *
+     * @return list<string>
+     */
+    public function sourcesInUse(?string $chosen): array
+    {
+        $used = array_flip(Order::query()->toBase()->distinct()->pluck('source')->map(fn (mixed $source) => (string) $source)->all());
+
+        return array_values(array_map(
+            fn (OrderSource $source) => $source->value,
+            array_filter(OrderSource::cases(), fn (OrderSource $source) => isset($used[$source->value]) || $chosen === $source->value),
+        ));
+    }
+
+    /**
      * How many orders each section would show under the other filters.
      *
      * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
