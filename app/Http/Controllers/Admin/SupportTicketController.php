@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\SupportTicket\Actions\BulkUpdateSupportTickets;
 use App\Domain\SupportTicket\Actions\ChangeSupportTicketStatus;
 use App\Domain\SupportTicket\Actions\PostSupportMessage;
 use App\Domain\SupportTicket\Actions\RouteSupportTicket;
@@ -21,6 +22,7 @@ use App\Domain\SupportTicket\Queries\SupportTicketThread;
 use App\Domain\SupportTicket\SupportTicketAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Feedback\BulkActionToast;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -243,6 +245,66 @@ class SupportTicketController extends Controller
         }
 
         return back()->with('success', __('support.flash.priority'));
+    }
+
+    /**
+     * One change to the tickets selected in the queue: their status, the agent
+     * they are assigned to, or their priority. Each ticket is changed as it would
+     * be on its own page; the page is told how many changed, how many were
+     * already that way, and which were refused and why.
+     */
+    public function bulk(Request $request, BulkUpdateSupportTickets $bulk): RedirectResponse
+    {
+        $user = $this->staff($request);
+
+        $validated = $request->validate([
+            'tickets' => ['required', 'array', 'min:1', 'max:'.BulkUpdateSupportTickets::MAX],
+            'tickets.*' => ['required', 'string', 'max:40'],
+            'action' => ['required', Rule::in(['status', 'assign', 'priority'])],
+            'status' => ['required_if:action,status', 'nullable', Rule::enum(SupportTicketStatus::class)],
+            'resolution_summary' => ['nullable', 'string', 'max:5000'],
+            // An agent's public id, or "none" to unassign.
+            'assigned_to' => ['required_if:action,assign', 'nullable', 'string', 'max:40'],
+            'priority' => ['required_if:action,priority', 'nullable', Rule::enum(SupportTicketPriority::class)],
+            'reason' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        /** @var list<string> $ids */
+        $ids = array_values($validated['tickets']);
+        $reason = $validated['reason'] ?? null;
+
+        if ($validated['action'] === 'status') {
+            $to = SupportTicketStatus::from($validated['status']);
+
+            // Asked once for them all, as a resolution is on one ticket.
+            if ($to === SupportTicketStatus::Resolved && blank($validated['resolution_summary'] ?? null)) {
+                throw ValidationException::withMessages(['resolution_summary' => __('support.errors.resolution_required')]);
+            }
+
+            $result = $bulk->status($user, $ids, $to, $reason, $validated['resolution_summary'] ?? null);
+            $toast = BulkActionToast::make('support.bulk.status', $result['changed'], $result['unchanged'], $result['refused'], ['status' => $to->label()]);
+        } elseif ($validated['action'] === 'assign') {
+            $agent = $validated['assigned_to'] === 'none'
+                ? null
+                : User::query()->where('public_id', $validated['assigned_to'])->first();
+
+            if ($validated['assigned_to'] !== 'none' && $agent === null) {
+                throw ValidationException::withMessages(['assigned_to' => __('support.errors.agent')]);
+            }
+
+            $result = $bulk->assign($user, $ids, $agent, $reason);
+            $toast = $agent === null
+                ? BulkActionToast::make('support.bulk.unassigned', $result['changed'], $result['unchanged'], $result['refused'])
+                : BulkActionToast::make('support.bulk.assigned', $result['changed'], $result['unchanged'], $result['refused'], ['agent' => $agent->name]);
+        } else {
+            $priority = SupportTicketPriority::from($validated['priority']);
+            $result = $bulk->priority($user, $ids, $priority, $reason);
+            $toast = BulkActionToast::make('support.bulk.priority', $result['changed'], $result['unchanged'], $result['refused'], ['priority' => $priority->label()]);
+        }
+
+        Inertia::flash(['toast' => $toast]);
+
+        return back();
     }
 
     public function attachment(Request $request, string $ticket, string $attachment, SupportAttachmentResponse $response): HttpResponse
