@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handler = (event: { detail: Record<string, unknown> }) => void;
 
-const { handlers, visit, reload } = vi.hoisted(() => ({
+const { handlers, visit, reload, flushAll } = vi.hoisted(() => ({
     handlers: new Map<string, Set<Handler>>(),
     visit: vi.fn(),
     reload: vi.fn(),
+    flushAll: vi.fn(),
 }));
 
 vi.mock('@inertiajs/react', () => ({
@@ -21,6 +22,7 @@ vi.mock('@inertiajs/react', () => ({
         },
         visit,
         reload,
+        flushAll,
     },
 }));
 
@@ -90,6 +92,7 @@ describe('back navigation', () => {
         handlers.clear();
         visit.mockClear();
         reload.mockClear();
+        flushAll.mockClear();
         frames = [];
         window.requestAnimationFrame = (frame) => frames.push(frame);
         scrollTo = vi.fn((_left: number, top: number) => scrolledTo(top));
@@ -264,14 +267,33 @@ describe('back navigation', () => {
         expect(reload).toHaveBeenCalledTimes(1);
     });
 
+    it('lets go of every page fetched in advance once something was changed (owner, 2026-12-26)', () => {
+        // A ticket answered: the list a sidebar link fetched before must not be shown.
+        open('/admin/support/01J0TICKET');
+        emit('before', {
+            visit: {
+                id: 'reply',
+                method: 'post',
+                prefetch: false,
+                async: false,
+            },
+        });
+        emit('success', { visitId: 'reply' });
+
+        expect(flushAll).toHaveBeenCalledTimes(1);
+    });
+
     it('does not read a list again when nothing was changed', () => {
         window.history.replaceState({}, '', '/admin/orders?page=2');
         emit('navigate', { page: {} });
         open('/admin/orders/01J0ORDER');
+        emit('success', { visitId: '/admin/orders/01J0ORDER' });
         traverseTo('/admin/orders?page=2');
         paint();
 
         expect(reload).not.toHaveBeenCalled();
+        // Only looking at a page keeps what was fetched in advance.
+        expect(flushAll).not.toHaveBeenCalled();
     });
 
     it('forgets every place on signing out, for the next person on this tab', () => {

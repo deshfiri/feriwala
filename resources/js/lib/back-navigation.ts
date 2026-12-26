@@ -286,8 +286,9 @@ export function followBack(href: string): boolean {
 
 /*
  * A page brought back from history shows what it held when it was left. After
- * something was changed since (an order confirmed, a payout approved), it is
- * read again where it stands, so the list does not show the old status.
+ * something was changed since (an order confirmed, a payout approved, a ticket
+ * answered), it is read again where it stands, so the list does not show the
+ * old status; and no page fetched in advance before the change is shown.
  */
 let tick = 0;
 let changedAt = 0;
@@ -405,6 +406,11 @@ export function startBackNavigation(): () => void {
 
             if (id !== undefined && changing.delete(id)) {
                 changedAt = ++tick;
+                // A page fetched before the change (a sidebar link a pointer
+                // rested on, kept for a while) would show it as it was: a
+                // ticket list without the reply just sent (owner, 2026-12-26).
+                // Every one is fetched afresh on its next visit.
+                router.flushAll();
             }
 
             shownAt.set(window.location.pathname, ++tick);

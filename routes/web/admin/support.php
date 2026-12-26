@@ -29,6 +29,8 @@ Route::delete('support/saved-replies/{reply}', [SupportSavedReplyController::cla
 // An agent's own signature on the emails their replies send.
 Route::get('support/signature', [SupportSignatureController::class, 'edit'])->name('support.signature.edit');
 Route::put('support/signature', [SupportSignatureController::class, 'update'])->name('support.signature.update');
+// One change to many tickets from the queue: status, agent or priority.
+Route::post('support/bulk', [AdminSupportTicketController::class, 'bulk'])->name('support.bulk');
 Route::get('support/{ticket}', [AdminSupportTicketController::class, 'show'])->name('support.show');
 Route::post('support/{ticket}/replies', [AdminSupportTicketController::class, 'reply'])->middleware('direct-uploads:25,5,attachments')->name('support.replies.store');
 Route::put('support/{ticket}/status', [AdminSupportTicketController::class, 'status'])->name('support.status.update');

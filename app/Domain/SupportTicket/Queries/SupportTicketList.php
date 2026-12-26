@@ -207,7 +207,26 @@ class SupportTicketList
                 'priority' => $ticket->priority->value,
                 'priority_label' => $ticket->priority->label(),
                 'priority_tone' => $ticket->priority->tone(),
+                'waiting_since' => $this->waitingSince($ticket)?->toIso8601String(),
             ] : []),
         ];
+    }
+
+    /**
+     * Since when the partner has waited for Banij's reply: their last message,
+     * while the ticket is still Banij's to answer (open or in progress) and no
+     * agent has written since. Null when Banij is waiting on the partner, or the
+     * ticket is resolved or closed.
+     */
+    protected function waitingSince(SupportTicket $ticket): ?CarbonImmutable
+    {
+        $partner = $ticket->last_partner_message_at;
+        $agent = $ticket->last_agent_message_at;
+
+        if (! in_array($ticket->status, [SupportTicketStatus::Open, SupportTicketStatus::InProgress], true) || $partner === null) {
+            return null;
+        }
+
+        return $agent === null || $partner->greaterThan($agent) ? $partner : null;
     }
 }
