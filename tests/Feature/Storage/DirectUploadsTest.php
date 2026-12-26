@@ -651,6 +651,8 @@ describe('the server keeps no file', function () {
         expect($writes)->toBe([
             // Reports an operator asked for, kept for them to read: the old-to-new business ID list (D102) among them.
             'Console/Commands/BusinessIdsCommand.php',
+            // The package terms dry run's report (D136).
+            'Console/Commands/PackageTermsCommand.php',
             'Domain/Order/Actions/ReconcileStorefrontHistory.php',
             'Domain/Order/Actions/RepairStorefrontProfitDistributions.php',
             // Puts a picture that only an address names on R2, then removes its copy here.
