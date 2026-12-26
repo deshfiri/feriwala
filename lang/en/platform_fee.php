@@ -13,7 +13,7 @@ return [
     // Admin → Settings → Payments.
     'settings' => [
         'title' => 'Platform fee',
-        'description' => 'A share of the product price after discounts. Delivery, tax and other fees never count. A change is for new orders only; orders already placed keep their rate.',
+        'description' => 'A share of the product price after discounts. A change is for new orders only.',
         'off' => 'Off',
         'example' => ':fee on :products of products',
         'percent' => 'Rate (%)',
@@ -22,6 +22,7 @@ return [
         'saved' => 'Platform fee saved.',
         'history' => 'Change history',
         'started_at' => 'Started at :rate',
+        'started_off' => 'Started switched off',
     ],
 
     // A wallet's history.

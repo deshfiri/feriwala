@@ -612,6 +612,7 @@ describe('orders credited under the earlier formula', function () {
             claimedTotals: ['subtotal' => $money('2600.00'), 'discount' => $money('0.00'), 'shipping' => $money('100.00'), 'tax' => $money('0.00'), 'grand_total' => $money('2700.00')],
             paymentMethod: 'cod',
         ));
+        $order = platformFeeForget($order);
         reconcileDeliveredAgo($order);
 
         // Credited by the 2026-11-28 code: net goods − base + delivery, so the

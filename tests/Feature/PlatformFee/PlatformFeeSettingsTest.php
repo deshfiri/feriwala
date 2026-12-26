@@ -1,0 +1,223 @@
+<?php
+
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Billing\DeliveryChargeSettings;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\Models\PlatformFeeRate;
+use App\Domain\PlatformFee\PlatformFeeRates;
+use App\Domain\Settings\Enums\SettingType;
+use App\Domain\Settings\SettingsRepository;
+use App\Support\Money\Money;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+
+/*
+ * The Platform fee's rates (D140), on Admin → Settings → Payments: one for each
+ * kind of sale, each switched on and set on its own, every change kept.
+ */
+
+beforeEach(function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
+});
+
+/** What the card sends: both rates as they start, with `$changes` over them. */
+function platformFeeSettingsPayload(array $changes = []): array
+{
+    return ['rates' => array_replace_recursive([
+        'partner_cod' => ['enabled' => '1', 'percent' => '1'],
+        'partner_online' => ['enabled' => '0', 'percent' => '0'],
+    ], $changes)];
+}
+
+function platformFeeSettingsSave(array $payload, bool $confirmed = true): TestResponse
+{
+    return test()
+        ->withSession($confirmed ? ['auth.password_confirmed_at' => now()->getTimestamp()] : [])
+        ->put(route('admin.gateways.platform-fee.update'), $payload);
+}
+
+describe('what it starts at', function () {
+    it('charges cash on delivery 1% and orders paid online nothing, with an example of each', function () {
+        $this->actingAs($this->admin)->get(route('admin.gateways.switches'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('can.manage_platform_fee', true)
+                ->where('platform_fee.max', '20')
+                ->has('platform_fee.rates', 2)
+                ->where('platform_fee.rates.0.category', 'partner_cod')
+                ->where('platform_fee.rates.0.enabled', true)
+                ->where('platform_fee.rates.0.percent', '1')
+                ->where('platform_fee.rates.0.example.products.amount', '1000.00')
+                ->where('platform_fee.rates.0.example.fee.amount', '10.00')
+                ->where('platform_fee.rates.1.category', 'partner_online')
+                ->where('platform_fee.rates.1.enabled', false)
+                ->where('platform_fee.rates.1.percent', '0')
+                ->where('platform_fee.rates.1.example.fee.amount', '0.00')
+                ->has('platform_fee.history', 2)
+                ->where('platform_fee.history.0.before', null)
+                ->where('platform_fee.history.0.by', null));
+    });
+
+    it('takes over the COD fee as it was set on the day it replaces it', function (?string $codFee, string $percent) {
+        $settings = app(SettingsRepository::class);
+        $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
+
+        if ($codFee !== null) {
+            $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, $codFee);
+        } else {
+            DB::table('settings')->where('key', DeliveryChargeSettings::SUCCESS_FEE_PERCENT)->delete();
+        }
+
+        $migration = require database_path('migrations/2027_03_25_100000_create_platform_fee_tables.php');
+        $migration->down();
+        $migration->up();
+
+        $rates = app(PlatformFeeRates::class)->all();
+
+        expect($rates['partner_cod']->percent)->toBe($percent)
+            ->and($rates['partner_cod']->is_enabled)->toBeTrue()
+            ->and($rates['partner_online']->charged())->toBe('0.00');
+    })->with([
+        'set to 2.5%' => ['2.5', '2.50'],
+        'set to nothing' => ['0', '0.00'],
+        'never set: 1%' => [null, '1.00'],
+    ]);
+});
+
+describe('changing a rate', function () {
+    it('saves a new version of each rate that changed, keeps the one before, and records who did', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '1.5'], 'partner_online' => ['enabled' => '1', 'percent' => '2']]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $rates = app(PlatformFeeRates::class);
+        $audit = AuditLog::query()->where('action', 'platform_fee.rates_changed')->sole();
+
+        expect($rates->current(PlatformFeeCategory::PartnerCod)->charged())->toBe('1.50')
+            ->and($rates->current(PlatformFeeCategory::PartnerCod)->version)->toBe(2)
+            ->and($rates->current(PlatformFeeCategory::PartnerCod)->changed_by)->toBe($this->admin->id)
+            ->and($rates->current(PlatformFeeCategory::PartnerOnline)->charged())->toBe('2.00')
+            ->and(PlatformFeeRate::query()->where('category', 'partner_cod')->where('version', 1)->sole()->percent)->toBe('1.00')
+            ->and($audit->actor_id)->toBe($this->admin->id)
+            ->and($audit->before['partner_cod'])->toBe(['enabled' => true, 'percent' => '1.00', 'version' => 1])
+            ->and($audit->after['partner_cod'])->toBe(['enabled' => true, 'percent' => '1.50', 'version' => 2])
+            ->and($audit->before['partner_online'])->toBe(['enabled' => false, 'percent' => '0.00', 'version' => 1])
+            ->and($audit->after['partner_online'])->toBe(['enabled' => true, 'percent' => '2.00', 'version' => 2]);
+
+        $this->get(route('admin.gateways.switches'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('platform_fee.rates.0.percent', '1.5')
+                ->where('platform_fee.rates.0.example.fee.amount', '15.00')
+                ->has('platform_fee.history', 4)
+                ->where('platform_fee.history.0.label', 'Partner Selling, paid online')
+                ->where('platform_fee.history.0.before', ['enabled' => false, 'percent' => '0'])
+                ->where('platform_fee.history.0.after', ['enabled' => true, 'percent' => '2'])
+                ->where('platform_fee.history.0.by', $this->admin->name)
+                ->where('platform_fee.history.1.before', ['enabled' => true, 'percent' => '1'])
+                ->where('platform_fee.history.1.after', ['enabled' => true, 'percent' => '1.5']));
+    });
+
+    it('changes one rate and leaves the other as it is', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_online' => ['enabled' => '1', 'percent' => '0.75']]))->assertSessionHasNoErrors();
+
+        $rates = app(PlatformFeeRates::class);
+
+        expect($rates->current(PlatformFeeCategory::PartnerOnline)->charged())->toBe('0.75')
+            ->and($rates->current(PlatformFeeCategory::PartnerCod)->version)->toBe(1);
+    });
+
+    it('charges nothing while a fee is off, and keeps its rate for when it is on again', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['enabled' => '0', 'percent' => '3']]))->assertSessionHasNoErrors();
+        $off = app(PlatformFeeRates::class)->current(PlatformFeeCategory::PartnerCod);
+
+        expect($off->percent)->toBe('3.00')
+            ->and($off->charged())->toBe('0.00')
+            ->and(app(PlatformFeeRates::class)->on(Money::fromDecimal('1000.00'), PlatformFeeCategory::PartnerCod)->toDecimal())->toBe('0.00');
+    });
+
+    it('writes nothing when nothing changed', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '1.00']]))->assertSessionHasNoErrors();
+
+        expect(PlatformFeeRate::query()->count())->toBe(2)
+            ->and(AuditLog::query()->where('action', 'platform_fee.rates_changed')->exists())->toBeFalse();
+    });
+
+    it('refuses anything that is not a rate from 0 to 20', function (mixed $percent) {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => $percent]]))
+            ->assertSessionHasErrors(['rates.partner_cod.percent' => __('platform_fee.settings.percent_invalid', ['max' => '20'])]);
+
+        expect(PlatformFeeRate::query()->count())->toBe(2);
+    })->with([
+        'below zero' => '-1',
+        'over the highest rate' => '20.01',
+        'three decimals' => '1.005',
+        'words' => 'one',
+        'an exponent' => '1e1',
+        'spaces inside' => '1 0',
+        'a list' => [['1']],
+    ]);
+
+    it('asks for every rate and switch', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave([])->assertSessionHasErrors(['rates.partner_cod.enabled', 'rates.partner_cod.percent', 'rates.partner_online.enabled', 'rates.partner_online.percent']);
+    });
+
+    it('takes the highest rate and nothing at all', function (string $percent, string $saved) {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => $percent]]))->assertSessionHasNoErrors();
+
+        expect(app(PlatformFeeRates::class)->current(PlatformFeeCategory::PartnerCod)->charged())->toBe($saved);
+    })->with(['20%' => ['20', '20.00'], '0%' => ['0', '0.00']]);
+});
+
+describe('who may change it', function () {
+    it('asks for the password first, and changes nothing until it is given', function () {
+        $this->actingAs($this->admin);
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '5']]), confirmed: false)
+            ->assertRedirect(route('password.confirm'));
+
+        expect(PlatformFeeRate::query()->count())->toBe(2);
+    });
+
+    it('refuses staff who may not price Banij\'s fees with a 403, and shows them no form', function () {
+        $this->actingAs(testPlatformStaff(PlatformRole::OrderManager));
+
+        platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '5']]))->assertForbidden();
+
+        expect(PlatformFeeRate::query()->count())->toBe(2);
+    });
+
+    it('refuses a Partner', function () {
+        $this->actingAs(testBusinessAccount()->owner);
+
+        expect(platformFeeSettingsSave(platformFeeSettingsPayload(['partner_cod' => ['percent' => '0']]))->status())->toBeIn([302, 403, 404])
+            ->and(PlatformFeeRate::query()->count())->toBe(2);
+    });
+});
+
+it('keeps every rate it has ever had, whatever the application does', function (Closure $change) {
+    expect(fn () => DB::transaction($change))->toThrow(QueryException::class);
+})->with([
+    'an edit' => fn () => DB::table('platform_fee_rates')->update(['percent' => '9.00']),
+    'a delete' => fn () => DB::table('platform_fee_rates')->delete(),
+    'a rate over 100%' => fn () => DB::table('platform_fee_rates')->insert(['category' => 'partner_cod', 'version' => 9, 'is_enabled' => true, 'percent' => '101.00', 'created_at' => now()]),
+    'the same version twice' => fn () => DB::table('platform_fee_rates')->insert(['category' => 'partner_cod', 'version' => 1, 'is_enabled' => true, 'percent' => '1.00', 'created_at' => now()]),
+    'a kind of sale nobody knows' => fn () => DB::table('platform_fee_rates')->insert(['category' => 'something_else', 'version' => 1, 'is_enabled' => true, 'percent' => '1.00', 'created_at' => now()]),
+]);

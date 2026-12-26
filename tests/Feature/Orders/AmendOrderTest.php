@@ -38,7 +38,10 @@ use App\Domain\Order\Exceptions\OrderRevisionRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderRevision;
+use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\PlatformFee\Actions\ChangePlatformFeeRates;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Domain\Wallet\Data\PostingContext;
@@ -289,8 +292,9 @@ describe('the Partner\'s own stock and profit', function () {
             // 1 × ৳1,000 + 2 × ৳1,200: the oldest lot first, already paid for (formula 4).
             ->and($preview['profit']['prepaid_cost']['amount'])->toBe('3400.00')
             ->and($preview['profit']['product_base_price']['amount'])->toBe('0.00')
-            // Only the 1% COD charge on the ৳7,800 the customer pays comes off.
-            ->and($preview['profit']['cod_charge']['amount'])->toBe('78.00')
+            // Only the 1% Platform fee on the ৳7,800 of products comes off.
+            ->and($preview['profit']['platform_fee']['amount'])->toBe('78.00')
+            ->and($preview['profit']['cod_charge'])->toBeNull()
             ->and($preview['profit']['partner_profit']['amount'])->toBe('7722.00');
     });
 
@@ -304,7 +308,7 @@ describe('the Partner\'s own stock and profit', function () {
         }
         $profit = app(SettleStorefrontProfit::class)->confirmCodCollection($this->staff, $order->refresh(), $order->total);
 
-        // Three units at the ৳1,500 wholesale price, less the 1% COD charge (৳78).
+        // Three units at the ৳1,500 wholesale price, less the 1% Platform fee (৳78).
         expect($profit->selling_amount?->toDecimal())->toBe('7800.00')
             ->and($profit->cost_amount?->toDecimal())->toBe('4500.00')
             ->and($profit->profit_amount?->toDecimal())->toBe('3222.00');
@@ -592,6 +596,53 @@ describe('over HTTP', function () {
     });
 });
 
+describe('the Platform fee when an order is changed (D140)', function () {
+    /** What it comes to on the order as it stands now. */
+    function amendOrderPlatformFee(Order $order): string
+    {
+        $calculator = app(StorefrontProfitCalculator::class);
+        $order = Order::query()->findOrFail($order->id);
+
+        return $calculator->totals($order, $calculator->lines($order))['platform_fee']->toDecimal();
+    }
+
+    it('follows the products at the rate the order was placed under, and keeps the change on record', function (Closure $change, string $products, string $fee) {
+        $order = amendOrderPlace(2);
+        app(ChangePlatformFeeRates::class)->handle($this->staff, ['partner_cod' => ['enabled' => true, 'percent' => '9']]);
+
+        amendOrderApply($order, $change($order));
+
+        $audit = AuditLog::query()->where('action', 'platform_fee.recalculated')->sole();
+
+        expect(amendOrderPlatformFee($order))->toBe($fee)
+            ->and($audit->before)->toEqual(['products' => '5200.00', 'amount' => '52.00'])
+            ->and($audit->after['products'])->toBe($products)
+            ->and($audit->after['amount'])->toBe($fee)
+            ->and($audit->after['order'])->toBe($order->reference)
+            ->and($audit->actor_id)->toBe($this->staff->id)
+            // What it was placed under stays, and nothing is taken before the profit is paid.
+            ->and($order->platformFee->refresh()->amount->toDecimal())->toBe('52.00')
+            ->and(PlatformFeeEntry::query()->count())->toBe(0);
+    })->with([
+        'more units' => [fn (Order $order) => amendOrderRequest($order, [amendOrderLine($order, 3)]), '7800.00', '78.00'],
+        'fewer units' => [fn (Order $order) => amendOrderRequest($order, [amendOrderLine($order, 1)]), '2600.00', '26.00'],
+        'a product added' => [fn (Order $order) => amendOrderRequest($order, [amendOrderLine($order, 2), ['id' => null, 'sku' => test()->other->sku, 'quantity' => 1, 'unit_price' => null]]), '8200.00', '82.00'],
+        'a product swapped for another' => [fn (Order $order) => amendOrderRequest($order, [['id' => null, 'sku' => test()->other->sku, 'quantity' => 1, 'unit_price' => null]]), '3000.00', '30.00'],
+        'a lower price' => [fn (Order $order) => amendOrderRequest($order, [amendOrderLine($order, 2, '2550.00')], ['password' => true]), '5100.00', '51.00'],
+        'a discount' => [fn (Order $order) => amendOrderRequest($order, null, ['discount' => '200.00', 'password' => true]), '5000.00', '50.00'],
+    ]);
+
+    it('is not touched by the delivery charge alone', function () {
+        $order = amendOrderPlace(2);
+
+        amendOrderApply($order, amendOrderRequest($order, null, ['delivery' => '100.00', 'password' => true]));
+
+        expect($order->refresh()->total->toDecimal())->toBe('5300.00')
+            ->and(amendOrderPlatformFee($order))->toBe('52.00')
+            ->and(AuditLog::query()->where('action', 'platform_fee.recalculated')->exists())->toBeFalse();
+    });
+});
+
 describe('the preview', function () {
     it('shows the totals, money and Partner profit saving would give, and writes nothing', function () {
         $order = amendOrderPlace(2);
@@ -606,26 +657,29 @@ describe('the preview', function () {
             ->and($preview['profit']['net_selling']['amount'])->toBe('7800.00')
             ->and($preview['profit']['product_base_price']['amount'])->toBe('4500.00')
             ->and($preview['profit']['delivery_charge']['amount'])->toBe('0.00')
-            ->and($preview['profit']['cod_charge']['amount'])->toBe('78.00')
+            ->and($preview['profit']['platform_fee']['amount'])->toBe('78.00')
+            ->and($preview['profit']['platform_fee_percent'])->toBe('1')
+            ->and($preview['profit']['cod_charge'])->toBeNull()
             ->and($preview['profit']['partner_profit']['amount'])->toBe('3222.00')
-            // The base price and the COD charge Banij keeps.
+            // The base price and the Platform fee Banij keeps.
             ->and($preview['profit']['banij_receivable']['amount'])->toBe('4578.00')
             ->and($order->refresh()->total->toDecimal())->toBe('5200.00')
             ->and(OrderItem::query()->count())->toBe($items)
             ->and(OrderRevision::query()->count())->toBe(0);
     });
 
-    it('shows the COD charge at the COD fee rate set in Delivery settings, with the rate', function () {
+    it('shows the COD charge at the rate set in Delivery settings on an order from before the Platform fee', function () {
         $settings = app(SettingsRepository::class);
         $settings->define(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, 'delivery', SettingType::Decimal, label: 'COD fee (%)');
         $settings->set(DeliveryChargeSettings::SUCCESS_FEE_PERCENT, '2');
-        $order = amendOrderPlace(2);
+        $order = platformFeeForget(amendOrderPlace(2));
 
         $preview = app(AmendOrder::class)->preview($this->staff, $order, amendOrderRequest($order, [amendOrderLine($order, 3)]));
 
         // 2% of the ৳7,800 the customer pays.
         expect($preview['profit']['cod_charge']['amount'])->toBe('156.00')
             ->and($preview['profit']['cod_charge_percent'])->toBe('2.00')
+            ->and($preview['profit']['platform_fee'])->toBeNull()
             ->and($preview['profit']['partner_profit']['amount'])->toBe('3144.00')
             ->and(__('orders.amend.profit.cod_charge', ['percent' => $preview['profit']['cod_charge_percent']]))->toBe('COD charge (2.00% of the customer\'s payment, cash on delivery only)');
     });

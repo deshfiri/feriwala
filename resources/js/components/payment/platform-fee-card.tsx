@@ -228,12 +228,14 @@ function RateHistory({
                                 <p className="tabular-nums">
                                     {change.before
                                         ? `${read(change.before)} → ${read(change.after)}`
-                                        : t(
-                                              'platform_fee.settings.started_at',
-                                              {
-                                                  rate: read(change.after),
-                                              },
-                                          )}
+                                        : change.after.enabled
+                                          ? t(
+                                                'platform_fee.settings.started_at',
+                                                { rate: read(change.after) },
+                                            )
+                                          : t(
+                                                'platform_fee.settings.started_off',
+                                            )}
                                 </p>
                             </div>
                             <div className="text-muted-foreground text-end text-xs max-sm:w-full max-sm:text-start">

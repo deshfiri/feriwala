@@ -94,9 +94,10 @@ use InvalidArgumentException;
  * own example: 2 × ৳1,300 with ৳120 delivery (৳2,720 COD), wholesale ৳750 a
  * unit. The customer keeps one and returns one.
  *
- *   - Collected ৳1,420: Banij takes ৳750 + ৳120 + 1% (৳14.20); the Partner's
- *     profit is ৳535.80.
- *   - Collected ৳800: ৳800 − ৳750 − ৳120 − ৳8 = −৳78, the Partner owes ৳78.
+ *   - Collected ৳1,420: Banij takes ৳750 + ৳120 + a 1% Platform fee on the
+ *     ৳1,300 product (৳13, D140); the Partner's profit is ৳537.
+ *   - Collected ৳800: what was not paid comes off the product, so the fee is 1%
+ *     of ৳680: ৳800 − ৳750 − ৳120 − ৳6.80 = −৳76.80, the Partner owes ৳76.80.
  *   - The returned unit carries the return charge (50% of ৳120 = ৳60) on
  *     whoever staff say is responsible, and comes back to Returns alone.
  *   - A returned unit found damaged costs its wholesale price (৳750) to the
@@ -229,7 +230,7 @@ function partialBalance(): string
 }
 
 describe('the money on a partial delivery', function () {
-    it('gives the Partner ৳535.80 when the customer keeps one and pays ৳1,420, and charges the ৳60 return', function () {
+    it('gives the Partner ৳537 when the customer keeps one and pays ৳1,420, and charges the ৳60 return', function () {
         $order = partialShippedOrder();
 
         $outcome = partialRecord($order);
@@ -241,7 +242,7 @@ describe('the money on a partial delivery', function () {
             ->and(partialCharges($order))->toBe(['return_charge:partner:60.00']);
 
         $profit = partialProfit($order);
-        expect($profit->profit_amount->toDecimal())->toBe('535.80')
+        expect($profit->profit_amount->toDecimal())->toBe('537.00')
             ->and($profit->cost_amount->toDecimal())->toBe('750.00')
             ->and($profit->status)->toBe(StorefrontProfitStatus::Holding);
 
@@ -250,10 +251,10 @@ describe('the money on a partial delivery', function () {
         app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
 
         expect(partialProfit($order)->status)->toBe(StorefrontProfitStatus::Released)
-            ->and(partialBalance())->toBe('475.80');
+            ->and(partialBalance())->toBe('477.00');
     });
 
-    it('charges the Partner the ৳78 shortfall when the customer keeps one but pays only ৳800', function () {
+    it('charges the Partner the ৳76.80 shortfall when the customer keeps one but pays only ৳800', function () {
         $order = partialShippedOrder();
 
         $outcome = partialRecord($order, collected: '800.00', reason: 'Customer paid less for the kept item.');
@@ -261,12 +262,12 @@ describe('the money on a partial delivery', function () {
         expect($outcome->cod_adjustment_amount->toDecimal())->toBe('620.00');
 
         $profit = partialProfit($order);
-        expect($profit->profit_amount->toDecimal())->toBe('-78.00');
+        expect($profit->profit_amount->toDecimal())->toBe('-76.80');
 
         $this->travelTo(now()->addHours(25));
         app(ReleaseDueStorefrontProfits::class)->handle(CarbonImmutable::now());
 
-        expect(partialCharges($order))->toBe(['return_charge:partner:60.00', 'cod_shortfall:partner:78.00'])
+        expect(partialCharges($order))->toBe(['return_charge:partner:60.00', 'cod_shortfall:partner:76.80'])
             ->and(partialProfit($order)->status)->toBe(StorefrontProfitStatus::NoProfit);
     });
 
@@ -276,7 +277,7 @@ describe('the money on a partial delivery', function () {
         partialRecord($order, responsibility: ChargeResponsibility::Customer);
 
         expect(partialCharges($order))->toBe(['return_charge:customer:60.00'])
-            ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('535.80');
+            ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('537.00');
     });
 
     it('refuses what does not add up', function (array $kept, ?string $collected, ?string $reason, string $message) {
@@ -560,7 +561,7 @@ describe('a partial delivery nobody has counted', function () {
             // The 24 hours were over already: the next sweep pays it.
             // Its 24 hours are over, so the Partner is not told to wait for them.
             ->and($this->account->owner->notifications()->get()->pluck('data.event')->all())->not->toContain('orders.storefront_profit_pending')
-            ->and(partialAfterHold($order))->toBe(['released', null, '535.80'])
+            ->and(partialAfterHold($order))->toBe(['released', null, '537.00'])
             ->and(partialProfit($order)->collected_amount->toDecimal())->toBe('1420.00');
     });
 
@@ -575,7 +576,7 @@ describe('a partial delivery nobody has counted', function () {
         app(ReceiveCourierReturn::class)->handle(testPlatformStaff(PlatformRole::SuperAdmin), $return, [$return->items()->sole()->public_id => ['restock' => 1, 'damaged' => 0]]);
 
         expect(partialProfit($order)->cod_confirmed_by)->toBe($this->staff->id)
-            ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('535.80');
+            ->and(partialProfit($order)->profit_amount->toDecimal())->toBe('537.00');
     });
 
     it('settles an order the customer kept nothing of: no profit, and the return charged when it is back', function () {
@@ -629,9 +630,9 @@ describe('a partial delivery nobody has counted', function () {
             ->and(CourierReturn::query()->where('order_id', $order->id)->sole()->status)->toBe(CourierReturnStatus::Cancelled)
             ->and(partialAfterHold($order))->toBe(['released', null, $profit]);
     })->with([
-        'in full' => [null, null, '1072.80'],
-        // ৳2,000 − ৳1,500 − ৳120 − 1% of ৳2,000.
-        'paying less' => ['2000.00', 'One item had a scratch.', '360.00'],
+        'in full' => [null, null, '1074.00'],
+        // ৳2,000 − ৳1,500 − ৳120 − 1% of the ৳1,880 the products came to.
+        'paying less' => ['2000.00', 'One item had a scratch.', '361.20'],
     ]);
 
     it('counts what is already back, and charges the return at once', function () {
@@ -650,6 +651,12 @@ describe('a partial delivery nobody has counted', function () {
             ->and(partialBalance())->toBe('440.00');
     });
 
+    /** Placed before the Platform fee (D140), as every order paid before its count is. */
+    function partialOldOrder(): Order
+    {
+        return platformFeeForget(partialShippedOrder());
+    }
+
     /** As it was until 2026-12-16: credited on the whole order, a day before this. */
     function partialCreditedEarly(Order $order, string $amount = '1072.80'): void
     {
@@ -664,7 +671,7 @@ describe('a partial delivery nobody has counted', function () {
     }
 
     it('takes back what was paid before anybody counted', function (int $kept, ?string $paid, string $left, string $collected) {
-        $order = partialShippedOrder();
+        $order = partialOldOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
 
@@ -696,7 +703,7 @@ describe('a partial delivery nobody has counted', function () {
     ]);
 
     it('pays the rest when what was kept earned more than the whole order did', function () {
-        $order = partialShippedOrder();
+        $order = partialOldOrder();
         partialCourierSays($order);
         // As when the product sold at a loss is the one that came back: less was credited than the rest earned.
         partialCreditedEarly($order, '230.80');
@@ -709,7 +716,7 @@ describe('a partial delivery nobody has counted', function () {
 
     it('charges a loss the count finds after the profit was paid, as if it had been counted in time', function () {
         websiteTestWallet($this->account, '500.00');
-        $order = partialShippedOrder();
+        $order = partialOldOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
 
@@ -725,7 +732,7 @@ describe('a partial delivery nobody has counted', function () {
     });
 
     it('still receives the parcel after all of a paid profit was taken back', function () {
-        $order = partialShippedOrder();
+        $order = partialOldOrder();
         partialCourierSays($order);
         partialCreditedEarly($order);
         partialCount($order, 0, ['deliveryChargeCollected' => partialTaka('120.00')]);
@@ -759,7 +766,7 @@ describe('a partial delivery nobody has counted', function () {
             ->and(partialCharges($order))->toBe($charges);
     })->with([
         'paid in full: nothing owed' => [null, []],
-        'paid less: what it was short by then' => ['800.00', ['cod_shortfall:partner:78.00']],
+        'paid less: what it was short by then' => ['800.00', ['cod_shortfall:partner:76.80']],
     ]);
 
     /*
@@ -988,7 +995,7 @@ describe('a partial delivery nobody has counted', function () {
         $this->actingAs($this->staff)
             ->postJson(route('admin.orders.delivery-outcome.preview', $order->public_id), ['outcome' => 'partially_delivered', 'kept' => [$line->public_id => 2], 'collected_cod' => '2000.00', 'adjustment_reason' => 'Scratched'])
             ->assertJsonPath('valid', true)
-            ->assertJsonPath('preview.partner_profit.amount', '360.00')
+            ->assertJsonPath('preview.partner_profit.amount', '361.20')
             ->assertJsonPath('charges', []);
 
         $save(['outcome' => 'partially_delivered', 'kept' => [$line->public_id => 2]])->assertSessionHasNoErrors();

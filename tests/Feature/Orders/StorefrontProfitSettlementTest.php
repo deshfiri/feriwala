@@ -475,7 +475,7 @@ describe('who earns, and how much', function () {
 });
 
 describe('the formula and its breakdown', function () {
-    it('takes the delivery charge out of the final selling price once, and gives Banij it with no purchase cost on the Partner\'s own units', function (int $quantity, int $deliveryFee, string $delivery, string $customerTotal, string $prepaid, string $banij, string $partner) {
+    it('takes the delivery charge out of the final selling price once, and gives Banij it with no purchase cost on the Partner\'s own units', function (int $quantity, int $deliveryFee, string $delivery, string $customerTotal, string $prepaid, string $platformFee, string $banij, string $partner) {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
         websiteTestFee(FeeType::WebsiteDelivery, $deliveryFee);
         [$account, $website] = storefrontProfitPartner(AccountType::Conditional, '1500.00');
@@ -503,7 +503,7 @@ describe('the formula and its breakdown', function () {
         // The delivery charge is in the final selling price exactly once (it is
         // the customer's total, which counts it once) and comes out once.
         expect($breakdown['customer_total'])->toBe($customerTotal)
-            ->and($breakdown['formula'])->toBe('final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - cod_charge')
+            ->and($breakdown['formula'])->toBe('final_selling_price - calculated_wholesale_price - delivery_charge - tax - banij_fees - platform_fee')
             ->and($breakdown['final_selling_price'])->toBe($customerTotal)
             ->and($profit->selling_amount->toDecimal())->toBe($customerTotal)
             ->and($breakdown['delivery_charge'])->toBe($delivery)
@@ -514,19 +514,18 @@ describe('the formula and its breakdown', function () {
             ->and($breakdown['banij_receivable'])->toBe($banij)
             ->and($breakdown['partner_profit'])->toBe($partner)
             ->and($profit->profit_amount->toDecimal())->toBe($partner)
-            // The COD charge: 1% of what the customer paid (selling price plus delivery).
+            // The Platform fee: 1% of the products, never of the delivery charge (D140).
             ->and($breakdown['payment_method'])->toBe('cod')
             ->and($breakdown['customer_collection'])->toBe($customerTotal)
-            ->and($breakdown['cod_charge'])->toBe($money($customerTotal)->percentage('1')->toDecimal())
-            ->and($money($customerTotal)->minus($money($delivery))->minus($money($breakdown['cod_charge']))->toDecimal())->toBe($partner)
-            ->and($money($delivery)->plus($money($breakdown['cod_charge']))->toDecimal())->toBe($banij)
+            ->and($breakdown['platform_fee'])->toBe($platformFee)
+            ->and($breakdown['cod_charge'])->toBe('0.00')
             ->and($money($partner)->plus($money($banij))->plus($money($breakdown['tax_not_owned']))->toDecimal())->toBe($customerTotal);
     })->with([
-        // Partner: final less delivery less the 1% COD charge; Banij: delivery plus
-        // the COD charge. The ৳1,000 lot cost is reported as already paid.
-        '৳1,600 final with ৳100 delivery, ৳1,000 own stock' => [1, 10000, '100.00', '1600.00', '1000.00', '116.00', '1484.00'],
-        'free delivery: ৳1,500 final, ৳1,000 own stock' => [1, 0, '0.00', '1500.00', '1000.00', '15.00', '1485.00'],
-        'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '131.00', '2969.00'],
+        // Partner: final less delivery less the 1% Platform fee; Banij: delivery plus
+        // the fee. The ৳1,000 lot cost is reported as already paid.
+        '৳1,600 final with ৳100 delivery, ৳1,000 own stock' => [1, 10000, '100.00', '1600.00', '1000.00', '15.00', '115.00', '1485.00'],
+        'free delivery: ৳1,500 final, ৳1,000 own stock' => [1, 0, '0.00', '1500.00', '1000.00', '15.00', '15.00', '1485.00'],
+        'two units, ৳3,100 final with ৳100 delivery' => [2, 10000, '100.00', '3100.00', '2000.00', '30.00', '130.00', '2970.00'],
     ]);
 
     it('keeps final selling = Partner profit + Banij receivable + tax, with delivery in it once', function (array $lineFigures, string $delivery, ?string $deliveryTax, string $deliveryTaxMode, string $final, string $tax, string $profit, string $banij, string $codFee = '0.00') {
@@ -1281,7 +1280,8 @@ function storefrontProfitForgetLots(Order $order): void
 }
 
 /*
- * The 1% cash-on-delivery charge (owner's rule of 2026-12-03, formula 2):
+ * The 1% cash-on-delivery charge (owner's rule of 2026-12-03, formula 2), which
+ * an order placed before the Platform fee (D140) keeps to the end:
  * on a cash-on-delivery order the Partner bears 1% of the customer collection —
  * the product selling price plus the delivery charge; never on an online order.
  *
@@ -1291,8 +1291,8 @@ function storefrontProfitForgetLots(Order $order): void
  * The unit is the Partner's own, bought at ৳600: paid then, so it is reported
  * as the prepaid cost and never charged again (formula 4).
  */
-describe('the 1% cash-on-delivery charge', function () {
-    /** ৳1,000 product, ৳80 delivery, the Partner's own unit bought at ৳600. */
+describe('the 1% cash-on-delivery charge, on an order from before the Platform fee', function () {
+    /** ৳1,000 product, ৳80 delivery, the Partner's own unit bought at ৳600: placed before the Platform fee. */
     function codChargeOrder(string $method): array
     {
         FeeRule::query()->where('fee_type', FeeType::WebsiteDelivery->value)->delete();
@@ -1311,7 +1311,7 @@ describe('the 1% cash-on-delivery charge', function () {
             paymentMethod: $method,
         ));
 
-        return [$account, $order->refresh()];
+        return [$account, platformFeeForget($order)];
     }
 
     it('takes 1% of the selling price plus delivery off a cash-on-delivery profit, and credits it 24 hours after delivery', function () {
@@ -1321,8 +1321,8 @@ describe('the 1% cash-on-delivery charge', function () {
 
         $profit = storefrontProfitOf($order);
         expect($profit->status)->toBe(StorefrontProfitStatus::Holding)
-            ->and($profit->formula_version)->toBe(StorefrontProfitCalculator::CURRENT_FORMULA)
-            ->and($profit->breakdown['formula_version'])->toBe(StorefrontProfitCalculator::CURRENT_FORMULA)
+            ->and($profit->formula_version)->toBe(StorefrontProfitCalculator::COD_FEE_FORMULA)
+            ->and($profit->breakdown['formula_version'])->toBe(StorefrontProfitCalculator::COD_FEE_FORMULA)
             ->and($profit->breakdown['payment_method'])->toBe('cod')
             ->and($profit->breakdown['customer_collection'])->toBe('1080.00')
             ->and($profit->breakdown['cod_charge'])->toBe('10.80')
@@ -1385,7 +1385,7 @@ describe('the 1% cash-on-delivery charge', function () {
 
     it('never takes the charge back from a profit credited before it, when it is worked out again', function () {
         [$account, $website] = storefrontProfitPartner(AccountType::NonConditional);
-        $order = storefrontProfitPlace($website, 2, '2600.00');
+        $order = platformFeeForget(storefrontProfitPlace($website, 2, '2600.00'));
         $delivered = CarbonImmutable::parse('2026-11-01 10:00:00');
         storefrontProfitDeliver($order, $delivered);
         storefrontProfitSweep($delivered->addHours(24));
@@ -1442,8 +1442,9 @@ describe('the 1% cash-on-delivery charge', function () {
 });
 
 /*
- * The COD fee rate (owner's decision of 2026-12-14): the charge above is the
- * COD fee set in Admin → Delivery settings (stored as the delivery success
+ * The COD fee rate (owner's decision of 2026-12-14), for the same orders from
+ * before the Platform fee: the charge above is the COD fee set in Admin →
+ * Delivery settings (stored as the delivery success
  * fee), 1% unless changed. A profit not yet credited takes the current rate; a
  * profit credited keeps the rate it was credited at.
  *
