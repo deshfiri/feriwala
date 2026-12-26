@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Wallet as WalletIcon } from 'lucide-react';
+import { Banknote, Coins, Wallet as WalletIcon } from 'lucide-react';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -84,6 +84,8 @@ export default function SupplierWalletIndex({
                             line, each explained under its figure. */}
                         <StatCardGrid className="lg:grid-cols-3">
                             <StatCard
+                                icon={WalletIcon}
+                                tone="brand"
                                 label={t('supplier.wallet.total')}
                                 value={
                                     <MoneyAmount
@@ -93,6 +95,8 @@ export default function SupplierWalletIndex({
                                 }
                             />
                             <StatCard
+                                icon={Coins}
+                                tone="info"
                                 label={t('supplier.wallet.usable')}
                                 hint={t('supplier.wallet.usable_help')}
                                 value={
@@ -103,6 +107,8 @@ export default function SupplierWalletIndex({
                                 }
                             />
                             <StatCard
+                                icon={Banknote}
+                                tone="success"
                                 label={t('supplier.wallet.available')}
                                 hint={t('supplier.wallet.available_help')}
                                 value={
