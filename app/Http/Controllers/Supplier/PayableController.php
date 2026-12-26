@@ -52,6 +52,10 @@ class PayableController extends Controller
             'payable' => [
                 ...$this->row($model),
                 'approved_quantity' => $model->approvedQuantity(),
+                'purchase_invoice' => $model->purchaseInvoice === null ? null : [
+                    'id' => $model->purchaseInvoice->public_id,
+                    'number' => $model->purchaseInvoice->number,
+                ],
                 'reversals' => $model->reversals->map(fn ($reversal) => [
                     'kind' => $reversal->kind->value,
                     'kind_label' => __('supplier.payables.reversal_kinds.'.$reversal->kind->value),

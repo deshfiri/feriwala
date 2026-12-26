@@ -9,6 +9,7 @@ import { index as supplierListingLots } from '@/routes/admin/supplier-listing-lo
 import { index as supplierListings } from '@/routes/admin/supplier-listings';
 import { index as supplierOffers } from '@/routes/admin/supplier-offers';
 import { index as supplierPayables } from '@/routes/admin/supplier-payables';
+import { index as supplierPurchaseInvoices } from '@/routes/admin/supplier-purchase-invoices';
 import { index as supplierStock } from '@/routes/admin/supplier-stock';
 import { index as supplierStockOrders } from '@/routes/admin/supplier-stock-orders';
 import { index as supplierWallets } from '@/routes/admin/supplier-wallets';
@@ -54,6 +55,11 @@ export const SUPPLIER_PAGE_SETS: Record<SupplierPageSet, () => Tab[]> = {
         {
             key: 'payables',
             href: supplierPayables().url,
+            permission: 'supplier_payable.view',
+        },
+        {
+            key: 'purchase_invoices',
+            href: supplierPurchaseInvoices().url,
             permission: 'supplier_payable.view',
         },
         {

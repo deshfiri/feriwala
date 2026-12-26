@@ -28,6 +28,7 @@ import { index as listings } from '@/routes/supplier/listings';
 import { index as notifications } from '@/routes/supplier/notifications';
 import { index as offers } from '@/routes/supplier/offers';
 import { index as payables } from '@/routes/supplier/payables';
+import { index as purchaseInvoices } from '@/routes/supplier/purchase-invoices';
 import { index as payoutMethods } from '@/routes/supplier/payout-methods';
 import { edit as profile } from '@/routes/supplier/profile';
 import { edit as security } from '@/routes/supplier/security';
@@ -164,6 +165,10 @@ export default function SupplierLayout({
                         ? [
                               entry(t('supplier.nav.wallet'), wallet()),
                               entry(t('supplier.nav.payables'), payables()),
+                              entry(
+                                  t('supplier.nav.purchase_invoices'),
+                                  purchaseInvoices(),
+                              ),
                               entry(
                                   t('supplier.nav.withdrawals'),
                                   withdrawals(),

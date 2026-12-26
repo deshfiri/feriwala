@@ -37,6 +37,7 @@ class SettleSupplierPayable
     public function __construct(
         protected SupplierWalletService $wallets,
         protected OpenSupplierWallet $openWallet,
+        protected IssueSupplierPurchaseInvoice $invoices,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
     ) {}
@@ -78,6 +79,9 @@ class SettleSupplierPayable
                 'settled_at' => now(),
                 'settlement_reference' => $entry->reference,
             ])->save();
+
+            // What the credit paid for, written down for both sides (D131 release 4).
+            $this->invoices->handle($locked, $entry);
 
             $locked->transitionWithHistory(
                 PayableStatus::Settled,

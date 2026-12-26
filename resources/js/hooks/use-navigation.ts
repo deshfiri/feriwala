@@ -50,6 +50,7 @@ import {
     PenLine,
     Receipt,
     ReceiptText,
+    FileText,
     RefreshCw,
     RotateCcw,
     Settings,
@@ -181,6 +182,7 @@ import type { NavGroup, NavItem } from '@/types';
 /** The icon each Vendor Finance page carries in the sidebar. */
 const SUPPLIER_FINANCE_ICONS: Record<string, NavItem['icon']> = {
     payables: ReceiptText,
+    purchase_invoices: FileText,
     wallets: WalletIcon,
     withdrawals: ArrowDownToLine,
 };

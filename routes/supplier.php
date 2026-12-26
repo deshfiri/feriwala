@@ -28,6 +28,7 @@ use App\Http\Controllers\Supplier\ListingMediaDownloadController;
 use App\Http\Controllers\Supplier\OfferController;
 use App\Http\Controllers\Supplier\PayableController;
 use App\Http\Controllers\Supplier\PayoutMethodController;
+use App\Http\Controllers\Supplier\PurchaseInvoiceController;
 use App\Http\Controllers\Supplier\StockController;
 use App\Http\Controllers\Supplier\WalletController;
 use App\Http\Controllers\Supplier\WithdrawalController;
@@ -237,6 +238,12 @@ Route::prefix('vendor')
                 Route::get('allocations/{item}', [AllocationController::class, 'show'])->name('allocations.show');
                 Route::get('payables', [PayableController::class, 'index'])->name('payables.index');
                 Route::get('payables/{payable}', [PayableController::class, 'show'])->name('payables.show');
+
+                // A purchase invoice for every payment Banij made for goods (D131 release 4).
+                Route::get('purchase-invoices', [PurchaseInvoiceController::class, 'index'])->name('purchase-invoices.index');
+                Route::get('purchase-invoices/{invoice}', [PurchaseInvoiceController::class, 'show'])->name('purchase-invoices.show');
+                Route::get('purchase-invoices/{invoice}/pdf', [PurchaseInvoiceController::class, 'download'])->name('purchase-invoices.pdf');
+                Route::get('purchase-invoices/{invoice}/print', [PurchaseInvoiceController::class, 'print'])->name('purchase-invoices.print');
 
                 /*
                  * Self-service fulfilment commitments (Advanced Order

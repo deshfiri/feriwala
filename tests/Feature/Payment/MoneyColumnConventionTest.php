@@ -120,6 +120,7 @@ const MONEY_COLUMN_INVENTORY = [
     'supplier_offers' => ['supplier_rate', 'platform_rate'],
     'supplier_payable_reversals' => ['amount'],
     'supplier_payables' => ['supplier_rate', 'gross_amount'],
+    'supplier_purchase_invoices' => ['unit_rate', 'total'],
     'supplier_product_listing_items' => ['supplier_rate'],
     'supplier_wallets' => ['total', 'platform_credit', 'reserved', 'recovery', 'reserved_platform_credit'],
     'supplier_withdrawals' => ['amount'],
