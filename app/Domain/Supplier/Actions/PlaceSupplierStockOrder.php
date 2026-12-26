@@ -9,6 +9,8 @@ use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Inventory\Enums\StockBucket;
 use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\PayableChangeSource;
 use App\Domain\Supplier\Enums\PayableEarningRule;
@@ -76,6 +78,11 @@ class PlaceSupplierStockOrder
 
             if (! $locked->isActive() || ! $locked->is_available || ! $locked->supplier->isOperational()) {
                 throw new InvalidArgumentException(__('supplier.admin.stock_orders.refused.offer'));
+            }
+
+            // Staff stopped this vendor supplying new orders (D137).
+            if (app(FeatureRestrictions::class)->restricts($locked->supplier, RestrictedFeature::ProductSupply)) {
+                throw new InvalidArgumentException((string) __('restriction.supply_restricted'));
             }
 
             /** @var SupplierOfferPriceChange|null $price */

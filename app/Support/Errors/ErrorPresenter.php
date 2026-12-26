@@ -249,11 +249,13 @@ class ErrorPresenter
                 ErrorKind::InsufficientBalance => 'wallet.top-up.create',
                 ErrorKind::Kyc, ErrorKind::AccountUnverified => 'kyc.create',
                 ErrorKind::WebsiteExpired => 'websites.index',
+                ErrorKind::FeatureRestricted => 'support.create',
                 ErrorKind::Permission, ErrorKind::WrongAccount, ErrorKind::NotFound, ErrorKind::AccountInactive => 'dashboard',
                 default => null,
             },
             'supplier' => match ($kind) {
                 ErrorKind::Kyc, ErrorKind::AccountUnverified, ErrorKind::SupplierNotApproved => 'supplier.kyc.create',
+                ErrorKind::FeatureRestricted => 'supplier.support.create',
                 ErrorKind::Permission, ErrorKind::WrongAccount, ErrorKind::NotFound => 'supplier.dashboard',
                 default => null,
             },
@@ -296,6 +298,7 @@ class ErrorPresenter
             ErrorKind::InsufficientBalance => 'add_balance',
             ErrorKind::Kyc, ErrorKind::AccountUnverified, ErrorKind::SupplierNotApproved => 'verify_account',
             ErrorKind::WebsiteExpired => 'websites',
+            ErrorKind::FeatureRestricted => 'contact_support',
             default => 'dashboard',
         };
     }

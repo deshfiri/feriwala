@@ -17,6 +17,7 @@ import { SupplierAccountMenu } from '@/components/supplier/supplier-header';
 import BalancePill from '@/components/wallet/balance-pill';
 import { useTranslation } from '@/hooks/use-translation';
 import { AppFrame } from '@/layouts/app/app-frame';
+import { lockRestrictedEntries } from '@/lib/restrictions';
 import { dashboard } from '@/routes/supplier';
 import { index as addresses } from '@/routes/supplier/addresses';
 import { index as allocations } from '@/routes/supplier/allocations';
@@ -48,6 +49,8 @@ type SupplierAccount = {
     status_label: string;
     operational: boolean;
     unread_notifications: number;
+    /** Features staff have restricted, and when each ends (D137). */
+    restrictions?: Array<{ feature: string; ends_at: string | null }>;
 };
 
 /**
@@ -215,6 +218,23 @@ export default function SupplierLayout({
         ]),
     ];
 
+    /*
+     * A lock beside each entry whose page staff have restricted (D137). The
+     * entry stays and still opens its page, which says what is restricted.
+     */
+    const lockRules: Array<[string, string[]]> = [
+        [offers().url, ['price_modification', 'stock_management']],
+        [listings().url, ['product_submission', 'product_modification']],
+        [listingLots().url, ['product_submission', 'product_modification']],
+        [stock().url, ['stock_management']],
+        [withdrawals().url, ['withdrawal_requests']],
+    ];
+    const restricted = account?.restrictions ?? [];
+    const lockedGroups: NavGroup[] = groups.map((group) => ({
+        ...group,
+        items: lockRestrictedEntries(group.items, restricted, lockRules),
+    }));
+
     // Search finds the pinned entries too, under the group they belong to.
     const searchGroups: NavGroup[] = groups.map((group, index) =>
         index === groups.length - 1
@@ -232,7 +252,7 @@ export default function SupplierLayout({
             mainId="supplier-main"
             skipLabel={t('supplier.nav.skip')}
             home={dashboard()}
-            groups={groups}
+            groups={lockedGroups}
             footer={footer}
             searchGroups={searchGroups}
             accountCard={

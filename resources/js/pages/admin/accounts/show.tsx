@@ -1,3 +1,12 @@
+import RestrictionsPanel, {
+    RestrictedPill,
+    type RestrictionPanelData,
+} from '@/components/restrictions/restrictions-panel';
+import {
+    remove as removeRestrictions,
+    store as storeRestrictions,
+    update as updateRestriction,
+} from '@/routes/admin/accounts/restrictions';
 import { Head, Link } from '@inertiajs/react';
 import {
     Activity,
@@ -8,6 +17,7 @@ import {
     ExternalLink,
     History,
     KeyRound,
+    Lock,
     Package,
     PackageMinus,
     PackagePlus,
@@ -189,6 +199,8 @@ type Props = {
         withdraw_kyc_request: boolean;
         suspend: boolean;
         reactivate: boolean;
+        /** Stopping single features, changing or ending that (D137). */
+        restrict?: boolean;
         complete_manually: boolean;
         upload_kyc_document: boolean;
         verify_kyc_on_the_spot: boolean;
@@ -212,6 +224,8 @@ type Props = {
     /** The cards' facts: the KYC's own, then numbers staff typed in (D134). */
     kyc_facts?: KycFacts | null;
     can_reveal_kyc?: boolean;
+    /** Features stopped without suspending, and their history (D137). */
+    restrictions?: RestrictionPanelData | null;
     /** The partner's websites once set up, each opening its page here (D130). */
     websites?: WebsiteLink[];
     blockers: string[];
@@ -259,6 +273,7 @@ export default function AdminAccountShow({
     kyc_submitted: kycSubmitted = null,
     kyc_facts: kycFacts = null,
     can_reveal_kyc: canRevealKyc = false,
+    restrictions = null,
     websites = [],
     can,
     blockers,
@@ -321,6 +336,8 @@ export default function AdminAccountShow({
     const [suspending, setSuspending] = useState<
         'suspend' | 'reactivate' | null
     >(null);
+    const [restricting, setRestricting] = useState(false);
+    const restrictedCount = restrictions?.in_force.length ?? 0;
 
     const date = (value: string | null) =>
         value === null ? '—' : new Date(value).toLocaleDateString(locale);
@@ -350,6 +367,11 @@ export default function AdminAccountShow({
                             <StatusPill
                                 tone={business.status_tone}
                                 label={business.status_label}
+                            />
+                            {/* Beside the status, never in its place (D137). */}
+                            <RestrictedPill
+                                count={restrictedCount}
+                                onClick={() => setRestricting(true)}
                             />
                             <span className="text-muted-foreground text-xs">
                                 {business.account_type_label}
@@ -425,6 +447,22 @@ export default function AdminAccountShow({
                                     {t('account.complete_manually.action')}
                                 </Button>
                             )}
+
+                            {restrictions &&
+                                (can.restrict || restrictedCount > 0) && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setRestricting(true)}
+                                        data-test="restrictions-open"
+                                    >
+                                        <Lock
+                                            aria-hidden="true"
+                                            className="size-4"
+                                        />
+                                        {t('restriction.panel.action')}
+                                    </Button>
+                                )}
 
                             {/* §5.3 both ways. Mutually exclusive by status,
                                 so only the one that can actually happen is
@@ -1326,6 +1364,24 @@ export default function AdminAccountShow({
                     </SectionCard>
                 </SectionTabPanel>
             </PageContainer>
+
+            {restrictions && (
+                <RestrictionsPanel
+                    open={restricting}
+                    onOpenChange={setRestricting}
+                    panel={restrictions}
+                    canRestrict={can.restrict === true}
+                    urls={{
+                        store: storeRestrictions.url(business.id),
+                        update: (id) =>
+                            updateRestriction.url({
+                                account: business.id,
+                                restriction: id,
+                            }),
+                        remove: removeRestrictions.url(business.id),
+                    }}
+                />
+            )}
 
             <CompleteAccountDialog
                 accountId={business.id}

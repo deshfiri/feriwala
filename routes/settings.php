@@ -193,12 +193,16 @@ Route::middleware(['auth', 'verified', 'business.activated'])->group(function ()
     Route::middleware('entitled:staff_limit')->group(function () {
         Route::get('settings/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::post('settings/staff/invitations', [StaffController::class, 'invite'])
+            ->middleware('restricted:team_management')
             ->name('staff.invitations.store');
         Route::delete('settings/staff/invitations/{invitation}', [StaffController::class, 'revokeInvitation'])
+            ->middleware('restricted:team_management')
             ->name('staff.invitations.destroy');
         Route::patch('settings/staff/{staff}', [StaffController::class, 'updateRole'])
+            ->middleware('restricted:team_management')
             ->name('staff.update');
         Route::delete('settings/staff/{staff}', [StaffController::class, 'remove'])
+            ->middleware('restricted:team_management')
             ->name('staff.destroy');
     });
 });

@@ -12,6 +12,8 @@ use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\ProductSourceLinkStatus;
 use App\Domain\Order\Exceptions\AllocationRefused;
 use App\Domain\Order\Models\ProductSourceLink;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Enums\OfferStatus;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Models\User;
@@ -110,6 +112,11 @@ class ConfirmProductSourceLink
 
         if (! $offer->supplier->isOperational()) {
             throw AllocationRefused::because('That Vendor is not operational.');
+        }
+
+        // Staff stopped this vendor supplying new orders (D137).
+        if (app(FeatureRestrictions::class)->restricts($offer->supplier, RestrictedFeature::ProductSupply)) {
+            throw AllocationRefused::because((string) __('restriction.supply_restricted'));
         }
 
         if ($offer->product_id === $orderedProduct->id && $offer->product_variant_id === $orderedVariant?->id) {

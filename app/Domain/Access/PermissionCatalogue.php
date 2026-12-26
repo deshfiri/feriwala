@@ -61,6 +61,9 @@ class PermissionCatalogue
                 Action::Export, Action::Archive, Action::ViewSensitiveData,
                 Action::Suspend, Action::Reactivate,
 
+                // Stopping single features without suspending (D137).
+                Action::Restrict,
+
                 // Deciding a request to have an account erased, and erasing it
                 // (§5.3). Nobody erases their own account; they ask, and a person
                 // holding this decides. Handed to staff by an administrator.
@@ -242,6 +245,9 @@ class PermissionCatalogue
             //   supplier.view / supplier.approve / supplier.suspend
             Module::Supplier->value => [
                 Action::View, Action::Approve, Action::Suspend,
+
+                // Stopping single features of a vendor without suspending (D137).
+                Action::Restrict,
 
                 // Deciding a Supplier's request to have its account erased, and
                 // erasing it. The same arrangement as ccount.delete.

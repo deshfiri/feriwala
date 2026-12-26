@@ -11,6 +11,7 @@ use App\Domain\Account\StaffAllowance;
 use App\Domain\Notification\Events\NotificationsChanged;
 use App\Domain\Notification\Queries\RecentNotifications;
 use App\Domain\Package\Entitlements;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Risk\RiskSettings;
 use App\Domain\Settings\Branding;
 use App\Domain\Supplier\Models\Supplier;
@@ -453,7 +454,7 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * @return array{business_name: string, reference: string, status: string, status_label: string, operational: bool, unread_notifications: int}|null
+     * @return array{business_name: string, reference: string, status: string, status_label: string, operational: bool, unread_notifications: int, restrictions: list<array{feature: string, ends_at: string|null}>}|null
      */
     protected function supplierAccount(Request $request): ?array
     {
@@ -471,6 +472,8 @@ class HandleInertiaRequests extends Middleware
             'status_label' => $supplier->status->label(),
             'operational' => $supplier->isOperational(),
             'unread_notifications' => $supplier->unreadNotifications()->count(),
+            // Features staff restricted, and when each ends (D137).
+            'restrictions' => app(FeatureRestrictions::class)->forScreens($supplier),
         ];
     }
 
