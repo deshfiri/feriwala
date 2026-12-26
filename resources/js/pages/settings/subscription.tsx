@@ -11,7 +11,6 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
-import { cn } from '@/lib/utils';
 import { index as choosePackage } from '@/routes/packages';
 import { cancel as cancelSubscription } from '@/routes/subscription';
 import { index as changePackage } from '@/routes/subscription/change';
@@ -263,22 +262,22 @@ function CurrentTerm({
                             package alone: what it has, never what it has not.
                             The groups side by side, so the list stays short. */}
                         <div
-                            className="gap-x-8 text-sm md:columns-2 xl:columns-3"
+                            className="space-y-5 text-sm"
                             data-test="package-includes"
                         >
-                            {groups.map((group, index) => (
-                                <section
-                                    key={group.key}
-                                    className={cn(index > 0 && 'mt-4')}
-                                >
-                                    <h4 className="text-muted-foreground border-border break-after-avoid border-b pb-1.5 text-xs font-semibold tracking-wide uppercase">
+                            {groups.map((group) => (
+                                <section key={group.key}>
+                                    <h4 className="text-muted-foreground border-border border-b pb-2 text-xs font-semibold tracking-wide uppercase">
                                         {group.label}
                                     </h4>
-                                    <ul>
+                                    {/* A group's items in a grid: one row's
+                                        items share a height, so every line
+                                        runs straight across. */}
+                                    <ul className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
                                         {group.rows.map((row) => (
                                             <li
                                                 key={row.key}
-                                                className="border-border flex break-inside-avoid items-start justify-between gap-3 border-b py-1.5"
+                                                className="border-border flex items-start justify-between gap-3 border-b py-2"
                                             >
                                                 <span className="flex min-w-0 items-start gap-2">
                                                     <Check
