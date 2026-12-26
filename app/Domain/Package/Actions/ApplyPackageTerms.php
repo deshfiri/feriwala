@@ -333,7 +333,8 @@ class ApplyPackageTerms
         $changes = [];
 
         foreach (PackageFeature::editable() as $feature) {
-            $from = $held?->feature($feature) ?? $feature->default();
+            // The term's own value: null on a limit is unlimited, never "none".
+            $from = $held !== null ? $held->feature($feature) : $feature->default();
             $to = $this->higher($feature, $from, $terms->feature($feature));
 
             if ($from !== $to) {

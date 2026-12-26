@@ -7,6 +7,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Package\Actions\ApplyPackageTerms;
 use App\Domain\Package\Actions\ManagePackages;
 use App\Domain\Package\Data\SubscriptionTerms;
+use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\SubscriptionSource;
 use App\Domain\Package\Enums\UserPackageStatus;
@@ -183,6 +184,19 @@ it('never lowers what a customer already had', function () {
     expect($terms->feature(PackageFeature::StaffLimit))->toBe(5)
         ->and($terms->feature(PackageFeature::ApiAccess))->toBeTrue()
         ->and($terms->feature(PackageFeature::ProductPublishLimit))->toBeNull();
+});
+
+it('leaves a moved customer with unlimited products, and a dry run says nothing more would change', function () {
+    $customer = packageTermsCustomer($this->pro);
+    packageTermsNewPro($this->pro);
+
+    app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+    $preview = app(ApplyPackageTerms::class)->preview($this->pro->fresh());
+
+    expect(app(Entitlements::class)->limit($customer->businessAccount->fresh(), PackageFeature::ProductPublishLimit))->toBeNull()
+        // Unlimited is not read back as none (D136, found on the live move).
+        ->and($preview['moving'][0]['changes'])->toBe([]);
 });
 
 it('changes nothing the second time', function () {
