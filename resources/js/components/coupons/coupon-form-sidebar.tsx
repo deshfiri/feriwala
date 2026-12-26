@@ -78,11 +78,19 @@ export default function CouponFormSidebar({
     errors,
     onSubmit,
     children,
+    title,
+    submitLabel,
+    'data-test': dataTest = 'coupon-drawer',
 }: {
     open: boolean;
     onClose: () => void;
     /** Changing a coupon rather than making one. */
     editing: boolean;
+    /** In place of "Create coupon" or "Edit coupon", for another form in the same panel. */
+    title?: string;
+    /** In place of "Create coupon" or "Save changes". */
+    submitLabel?: string;
+    'data-test'?: string;
     description?: string;
     dirty: boolean;
     processing: boolean;
@@ -145,7 +153,7 @@ export default function CouponFormSidebar({
             <SheetContent
                 side="right"
                 data-full-phone=""
-                data-test="coupon-drawer"
+                data-test={dataTest}
                 // With no line under the title, nothing describes the panel.
                 {...(description ? {} : { 'aria-describedby': undefined })}
                 className="w-full gap-0 sm:max-w-2xl"
@@ -165,11 +173,12 @@ export default function CouponFormSidebar({
                 >
                     <SheetHeader className="border-border border-b px-4 py-4 pr-12 sm:px-6">
                         <SheetTitle className="text-lg">
-                            {t(
-                                editing
-                                    ? 'common.coupon_form.edit_title'
-                                    : 'common.coupon_form.create_title',
-                            )}
+                            {title ??
+                                t(
+                                    editing
+                                        ? 'common.coupon_form.edit_title'
+                                        : 'common.coupon_form.create_title',
+                                )}
                         </SheetTitle>
                         {description && (
                             <SheetDescription>{description}</SheetDescription>
@@ -212,11 +221,12 @@ export default function CouponFormSidebar({
                             data-test="coupon-submit"
                         >
                             {processing && <Spinner />}
-                            {t(
-                                editing
-                                    ? 'common.coupon_form.save'
-                                    : 'common.coupon_form.create',
-                            )}
+                            {submitLabel ??
+                                t(
+                                    editing
+                                        ? 'common.coupon_form.save'
+                                        : 'common.coupon_form.create',
+                                )}
                         </Button>
                     </SheetFooter>
                 </form>
