@@ -12,6 +12,7 @@ use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
 use App\Domain\Package\PackageCard;
 use App\Domain\Package\PackageChangePlanner;
+use App\Domain\Package\PackageComparison;
 use App\Domain\Settings\Enums\SettingType;
 use App\Domain\Settings\SettingsRepository;
 use App\Support\Money\Currency;
@@ -138,6 +139,15 @@ describe('limits', function () {
             ->assertSessionHasErrors('features.'.PackageFeature::StaffLimit->value);
     });
 
+    it('refuses an unlimited ad budget, which is always a figure', function () {
+        $this->actingAs($this->admin)
+            ->from(route('admin.packages.index'))
+            ->post(route('admin.packages.store'), packageBuilderForm([
+                'features' => [PackageFeature::AdBudgetUsd->value => ManagePackages::UNLIMITED],
+            ]))
+            ->assertSessionHasErrors('features.'.PackageFeature::AdBudgetUsd->value);
+    });
+
     it('keeps what a package grants when it is taken off sale', function () {
         $package = packageBuilderPackage(
             features: [PackageFeature::StaffLimit->value => '2', PackageFeature::DedicatedWebsite->value => '1', PackageFeature::WebsiteLimit->value => '1'],
@@ -258,6 +268,27 @@ describe('the card', function () {
             '3 logins',
         ]);
     });
+
+    it('says what Banij does for them, the ad budget in dollars', function () {
+        $package = packageBuilderPackage(features: [
+            PackageFeature::WholesaleEnabled->value => '0',
+            PackageFeature::StaffLimit->value => '0',
+            PackageFeature::ContentLibrary->value => '1',
+            PackageFeature::PremiumSupport->value => '1',
+            PackageFeature::OneToOneSupport->value => '1',
+            PackageFeature::DedicatedManager->value => '1',
+            PackageFeature::AdBudgetUsd->value => '1500',
+        ]);
+
+        expect(app(PackageCard::class)->automatic($package->fresh('features')))->toBe([
+            '1 login',
+            'Free product photos and videos for your website',
+            'Premium support',
+            'One-to-one support',
+            'A dedicated manager who looks after your business',
+            '$1,500 ad budget to promote your business',
+        ]);
+    });
 });
 
 describe('a copy', function () {
@@ -306,10 +337,54 @@ describe('choosing a package', function () {
                 ->where('packages.1.card.badge', 'Best value')
                 ->where('packages.1.card.builds_on', 'Banij Wholesale')
                 ->where('packages.1.card.is_lifetime', true)
-                ->where('comparison.2.key', 'websites')
-                ->where('comparison.2.cells.0.kind', 'no')
-                ->where('comparison.2.cells.1.text', '1'),
+                ->where('comparison', fn ($rows) => collect($rows)->pluck('key')->all() === [
+                    'price', 'lasts',
+                    'wholesale',
+                    'partner_selling', 'delivery', 'products',
+                    'website_setup', 'websites', 'domain', 'hosting',
+                    'content_library', 'training',
+                    'logins', 'premium_support', 'one_to_one_support', 'dedicated_manager',
+                    'ad_budget',
+                ])
+                ->where('comparison.0.group_label', 'Price')
+                ->where('comparison.0.cells.0.text', '৳990')
+                ->where('comparison.1.cells.0.text', 'Lifetime')
+                ->where('comparison.7.key', 'websites')
+                ->where('comparison.7.cells.0.kind', 'no')
+                ->where('comparison.7.cells.1.text', '1'),
             );
+    });
+
+    it('shows in detail what each package has and has not', function () {
+        $packages = [
+            packageBuilderPackage(['slug' => 'banij-wholesale'], [
+                PackageFeature::PartnerSellingEnabled->value => '0',
+                PackageFeature::PremiumSupport->value => '1',
+            ]),
+            packageBuilderPackage(['slug' => 'banij-enterprise', 'fee' => Money::fromDecimal('99500.00', Currency::BDT)], [
+                PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
+                PackageFeature::StaffLimit->value => ManagePackages::UNLIMITED,
+                PackageFeature::ContentLibrary->value => '1',
+                PackageFeature::PremiumSupport->value => '1',
+                PackageFeature::OneToOneSupport->value => '1',
+                PackageFeature::DedicatedManager->value => '1',
+                PackageFeature::AdBudgetUsd->value => '200',
+            ]),
+        ];
+
+        $rows = collect(app(PackageComparison::class)->rows(array_map(fn (Package $one) => $one->fresh('features'), $packages)))
+            ->mapWithKeys(fn (array $row) => [$row['key'] => array_map(fn (array $cell) => $cell['text'], $row['cells'])]);
+
+        expect($rows['price'])->toBe(['৳49,500', '৳99,500'])
+            ->and($rows['delivery'])->toBe(['Not included', 'Included'])
+            ->and($rows['products'])->toBe(['Not included', 'Unlimited'])
+            ->and($rows['content_library'])->toBe(['Not included', 'Included'])
+            ->and($rows['training'])->toBe(['Included', 'Included'])
+            ->and($rows['logins'])->toBe(['1', 'Unlimited'])
+            ->and($rows['premium_support'])->toBe(['Included', 'Included'])
+            ->and($rows['one_to_one_support'])->toBe(['Not included', 'Included'])
+            ->and($rows['dedicated_manager'])->toBe(['Not included', 'Included'])
+            ->and($rows['ad_budget'])->toBe(['Not included', '$200']);
     });
 });
 

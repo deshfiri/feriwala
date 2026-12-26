@@ -36,6 +36,18 @@ type EditableCharge = {
 /** Settings that are a number of months, where no cap reads "Never ends". */
 const MONTHS = ['domain_validity_months', 'hosting_validity_months'];
 
+/** What Banij's people do for the account, in a section of their own. */
+const SERVICES = [
+    'content_library',
+    'premium_support',
+    'one_to_one_support',
+    'dedicated_manager',
+    'ad_budget_usd',
+];
+
+/** Limits that are always a figure, with no Unlimited switch. */
+const FIGURE_ONLY = ['ad_budget_usd'];
+
 /** Shown only once the package includes a website. */
 const WEBSITE_ONLY = [
     'website_limit',
@@ -514,6 +526,10 @@ export default function PackageForm({
                 </div>
                 <div className="grid grid-cols-1 items-start gap-4 @min-[30rem]:grid-cols-2">
                     {features.map((feature) => {
+                        if (SERVICES.includes(feature.key)) {
+                            return null;
+                        }
+
                         if (WEBSITE_ONLY.includes(feature.key) && !hasWebsite) {
                             return null;
                         }
@@ -544,6 +560,32 @@ export default function PackageForm({
                             />
                         );
                     })}
+                </div>
+            </section>
+
+            <section className="min-w-0" data-test="package-services">
+                <div className="mb-4">
+                    <h3 className="text-foreground text-base font-semibold">
+                        {t('package.form.section_services')}
+                    </h3>
+                    <p className="text-muted-foreground text-sm">
+                        {t('package.form.section_services_help')}
+                    </p>
+                </div>
+                <div className="grid grid-cols-1 items-start gap-4 @min-[30rem]:grid-cols-2">
+                    {features
+                        .filter((feature) => SERVICES.includes(feature.key))
+                        .map((feature) => (
+                            <FeatureControl
+                                key={feature.key}
+                                feature={feature}
+                                value={data.features[feature.key] ?? ''}
+                                onChange={(value) =>
+                                    setFeature(feature.key, value)
+                                }
+                                error={fieldErrors[`features.${feature.key}`]}
+                            />
+                        ))}
                 </div>
             </section>
 
@@ -724,6 +766,7 @@ function FeatureControl({
     }
 
     const unlimited = value === 'unlimited';
+    const figureOnly = FIGURE_ONLY.includes(feature.key);
     const noCap = MONTHS.includes(feature.key)
         ? t('package.form.no_end')
         : t('package.form.unlimited');
@@ -751,16 +794,18 @@ function FeatureControl({
                         onChange={(event) => onChange(event.target.value)}
                         className="min-w-0 flex-1"
                     />
-                    <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm">
-                        <ToggleSwitch
-                            checked={unlimited}
-                            label={noCap}
-                            onCheckedChange={(checked) =>
-                                onChange(checked ? 'unlimited' : '')
-                            }
-                        />
-                        <span>{noCap}</span>
-                    </label>
+                    {!figureOnly && (
+                        <label className="flex h-9 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm">
+                            <ToggleSwitch
+                                checked={unlimited}
+                                label={noCap}
+                                onCheckedChange={(checked) =>
+                                    onChange(checked ? 'unlimited' : '')
+                                }
+                            />
+                            <span>{noCap}</span>
+                        </label>
+                    )}
                 </div>
             )}
         </FormField>

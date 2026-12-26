@@ -133,6 +133,13 @@ class SavePackageRequest extends FormRequest
                         __('package.form.limit_invalid'),
                     );
                 }
+
+                if ($value === ManagePackages::UNLIMITED && $feature->type() === PackageFeatureType::Limit && ! $feature->allowsUnlimited()) {
+                    $validator->errors()->add(
+                        "features.{$key}",
+                        __('package.form.limit_needs_figure'),
+                    );
+                }
             }
 
             /*

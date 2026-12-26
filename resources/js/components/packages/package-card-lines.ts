@@ -83,7 +83,34 @@ export function automaticCardLines(
             : t('package.card.auto.logins', { count: staff + 1 }),
     );
 
+    if (on(features, 'content_library')) {
+        lines.push(t('package.card.auto.content_library'));
+    }
+
+    for (const key of [
+        'premium_support',
+        'one_to_one_support',
+        'dedicated_manager',
+    ]) {
+        if (on(features, key)) {
+            lines.push(t(`package.card.auto.${key}`));
+        }
+    }
+
+    const budget = limit(features, 'ad_budget_usd') ?? 0;
+
+    if (budget > 0) {
+        lines.push(
+            t('package.card.auto.ad_budget', { amount: dollars(budget) }),
+        );
+    }
+
     return lines;
+}
+
+/** Whole US dollars with their thousands marked: "$200", "$1,500". */
+function dollars(whole: number): string {
+    return `$${String(Math.trunc(whole)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
 function freeFor(key: string, months: number | null, t: Translate): string {

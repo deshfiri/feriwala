@@ -44,7 +44,7 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           case "$PRO" in *[!a-z0-9-]*) echo "The slug may hold only a-z, 0-9 and -."; exit 1;; esac
-          if [ "$STEP" = 'terms' ]; then command="packages:apply-terms $PRO"; else command="packages:lineup --pro=$PRO"; fi
+          if [ "$STEP" = 'terms' ]; then command="packages:apply-terms $PRO"; else command="packages:lineup --pro=$PRO --remove-others"; fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key

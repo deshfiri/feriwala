@@ -265,7 +265,66 @@ describe('setting up the three packages', function () {
             ->and($customer->fresh()->expires_at)->not->toBeNull();
     });
 
+    it('gives each package what Banij does for it', function () {
+        $this->artisan('packages:lineup', ['--pro' => 'pro', '--apply' => true])->assertSuccessful();
+
+        $wholesale = Package::query()->where('slug', 'banij-wholesale')->firstOrFail();
+        $pro = $this->pro->fresh(['features']);
+        $enterprise = Package::query()->where('slug', 'banij-enterprise')->firstOrFail();
+
+        expect($wholesale->feature(PackageFeature::PremiumSupport))->toBeTrue()
+            ->and($wholesale->feature(PackageFeature::ContentLibrary))->toBeFalse()
+            ->and($pro->feature(PackageFeature::ContentLibrary))->toBeTrue()
+            ->and($pro->feature(PackageFeature::OneToOneSupport))->toBeTrue()
+            ->and($pro->feature(PackageFeature::DedicatedManager))->toBeFalse()
+            ->and($pro->feature(PackageFeature::AdBudgetUsd))->toBe(0)
+            ->and($enterprise->feature(PackageFeature::DedicatedManager))->toBeTrue()
+            ->and($enterprise->feature(PackageFeature::AdBudgetUsd))->toBe(200)
+            ->and($enterprise->feature(PackageFeature::StaffLimit))->toBeNull();
+    });
+
+    it('removes the old packages, and only hides one someone is still on', function () {
+        $unused = packageTermsOldPackage('starter');
+        $held = packageTermsOldPackage('growth');
+        $customer = packageTermsCustomer($held);
+
+        // A dry run removes nothing.
+        $this->artisan('packages:lineup', ['--pro' => 'pro', '--remove-others' => true])->assertSuccessful();
+        expect(Package::query()->count())->toBe(3);
+
+        $this->artisan('packages:lineup', ['--pro' => 'pro', '--apply' => true, '--remove-others' => true])->assertSuccessful();
+
+        $held = $held->fresh();
+
+        expect(Package::query()->pluck('slug')->sort()->values()->all())->toBe(['banij-enterprise', 'banij-wholesale', 'growth', 'pro'])
+            ->and(Package::withTrashed()->find($unused->id)?->trashed())->toBeTrue()
+            ->and($held->is_active)->toBeFalse()
+            ->and($held->is_public)->toBeFalse()
+            // The customer keeps what they bought.
+            ->and($customer->fresh()->package_id)->toBe($held->id)
+            ->and($customer->fresh()->status)->toBe(UserPackageStatus::Active);
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'package.archived']);
+    });
+
     it('refuses without the customers\' package named', function () {
         $this->artisan('packages:lineup')->assertFailed();
     });
 });
+
+/**
+ * An old package, on sale and listed, that is not one of the three.
+ */
+function packageTermsOldPackage(string $slug): Package
+{
+    return app(ManagePackages::class)->create([
+        'name' => ucfirst($slug),
+        'slug' => $slug,
+        'fee' => Money::fromDecimal('5000.00', Currency::BDT),
+        'currency_code' => 'BDT',
+        'validity_days' => 365,
+        'grace_period_days' => 0,
+        'is_active' => true,
+        'is_public' => true,
+    ], [], [], test()->admin);
+}

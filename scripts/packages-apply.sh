@@ -40,7 +40,7 @@ ls -la "$DUMP"
 case "$STEP" in
     lineup)
         printf '\n==> Setting up the three packages\n'
-        php artisan packages:lineup --pro="$PRO" --apply --no-ansi
+        php artisan packages:lineup --pro="$PRO" --apply --remove-others --no-ansi
         ;;
     terms)
         printf '\n==> Moving the current customers\n'

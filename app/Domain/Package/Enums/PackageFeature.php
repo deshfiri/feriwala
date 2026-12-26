@@ -54,6 +54,20 @@ enum PackageFeature: string
     case SupportLevel = 'support_level';
     case ReportAccess = 'report_access';
 
+    /*
+     * What Banij's people do for the account (D136): free product photos and
+     * videos from the Content Library, premium and one-to-one support, a
+     * manager of its own, and an ad budget in whole US dollars spent on
+     * promoting the business. Each is a promise staff keep, recorded on the
+     * package and captured on every subscription, so who is owed what can be
+     * read from the account rather than remembered.
+     */
+    case ContentLibrary = 'content_library';
+    case PremiumSupport = 'premium_support';
+    case OneToOneSupport = 'one_to_one_support';
+    case DedicatedManager = 'dedicated_manager';
+    case AdBudgetUsd = 'ad_budget_usd';
+
     public function type(): PackageFeatureType
     {
         return match ($this) {
@@ -65,7 +79,11 @@ enum PackageFeature: string
             self::FulfillmentEnabled,
             self::CourierEnabled,
             self::WholesaleEnabled,
-            self::PartnerSellingEnabled => PackageFeatureType::Boolean,
+            self::PartnerSellingEnabled,
+            self::ContentLibrary,
+            self::PremiumSupport,
+            self::OneToOneSupport,
+            self::DedicatedManager => PackageFeatureType::Boolean,
 
             self::ProductPublishLimit,
             self::OrderLimit,
@@ -74,7 +92,8 @@ enum PackageFeature: string
             self::SmsQuota,
             self::ExternalStoreLimit,
             self::DomainValidityMonths,
-            self::HostingValidityMonths => PackageFeatureType::Limit,
+            self::HostingValidityMonths,
+            self::AdBudgetUsd => PackageFeatureType::Limit,
 
             self::SupportLevel,
             self::ReportAccess => PackageFeatureType::Text,
@@ -103,6 +122,11 @@ enum PackageFeature: string
             self::PartnerSellingEnabled => 'Partner Selling',
             self::SupportLevel => 'Support level',
             self::ReportAccess => 'Report access',
+            self::ContentLibrary => 'Free product photos and videos',
+            self::PremiumSupport => 'Premium support',
+            self::OneToOneSupport => 'One-to-one support',
+            self::DedicatedManager => 'Dedicated manager',
+            self::AdBudgetUsd => 'Ad budget (US dollars)',
         };
     }
 
@@ -116,6 +140,10 @@ enum PackageFeature: string
      * support level were only words on a card; and connecting outside stores
      * was closed to partners by D30. Offering a setting that does nothing is
      * how a package comes to promise what the software does not do.
+     *
+     * The services at the end are kept by Banij's people rather than checked
+     * by the software, so they are offered: a package records what it
+     * promises, and every account on it carries that promise.
      *
      * @return array<int, self>
      */
@@ -132,7 +160,21 @@ enum PackageFeature: string
             self::HostingValidityMonths,
             self::ProductPublishLimit,
             self::StaffLimit,
+            self::ContentLibrary,
+            self::PremiumSupport,
+            self::OneToOneSupport,
+            self::DedicatedManager,
+            self::AdBudgetUsd,
         ];
+    }
+
+    /**
+     * Limits that are always a figure: an ad budget is so many dollars, never
+     * "unlimited".
+     */
+    public function allowsUnlimited(): bool
+    {
+        return $this->type() === PackageFeatureType::Limit && $this !== self::AdBudgetUsd;
     }
 
     public function isEditable(): bool
@@ -163,14 +205,19 @@ enum PackageFeature: string
             self::ExternalStoreAccess,
             self::ApiAccess,
             self::FulfillmentEnabled,
-            self::CourierEnabled => false,
+            self::CourierEnabled,
+            self::ContentLibrary,
+            self::PremiumSupport,
+            self::OneToOneSupport,
+            self::DedicatedManager => false,
 
             self::ProductPublishLimit,
             self::OrderLimit,
             self::StaffLimit,
             self::WebsiteLimit,
             self::ExternalStoreLimit,
-            self::SmsQuota => 0,
+            self::SmsQuota,
+            self::AdBudgetUsd => 0,
 
             // A year, the length a domain registration and a hosting plan are
             // normally sold for. Only read when the package includes a website.

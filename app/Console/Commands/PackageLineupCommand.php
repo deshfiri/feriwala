@@ -27,15 +27,19 @@ use Illuminate\Support\Facades\DB;
  * - no option: a dry run listing every package and what would change.
  * - `--apply`: does it, through the same actions as the editor, so each change
  *   is in the audit log; run again, it changes nothing new.
- * - `--hide-others`: also takes every other package off the public list (they
- *   stay on sale for anyone already on them, and in the editor).
+ * - `--remove-others`: also retires every other package (owner, 2026-12-26:
+ *   "if there are any old packages that are not valid now, remove those").
+ *   Retiring is the editor's own Archive: the package leaves every list for
+ *   good while the records that name it still read. One that someone still
+ *   holds, or a KYC rule still names, cannot be retired; it is taken off sale
+ *   and off the list instead, and says why.
  */
 class PackageLineupCommand extends Command
 {
     protected $signature = 'packages:lineup
         {--pro= : The slug of the package current customers are on, to become Banij Pro}
         {--apply : Make the changes (run without it first)}
-        {--hide-others : Take every other package off the public list}';
+        {--remove-others : Retire every other package (or hide it, when someone is still on it)}';
 
     protected $description = 'Set up Banij Wholesale, Banij Pro and Banij Enterprise (dry run unless --apply)';
 
@@ -55,18 +59,28 @@ class PackageLineupCommand extends Command
         $wholesale = Package::query()->where('slug', 'banij-wholesale')->first();
         $enterprise = Package::query()->where('slug', 'banij-enterprise')->first();
         $others = Package::query()
-            ->where('is_public', true)
             ->whereNotIn('id', array_filter([$pro->id, $wholesale?->id, $enterprise?->id]))
-            ->pluck('slug')
-            ->all();
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
         $this->line('');
         $this->components->twoColumnDetail("{$pro->slug}", 'becomes Banij Pro, in place');
         $this->components->twoColumnDetail('banij-wholesale', $wholesale ? 'brought up to date' : 'made new');
         $this->components->twoColumnDetail('banij-enterprise', $enterprise ? 'brought up to date' : 'made new');
 
-        if ($this->option('hide-others')) {
-            $this->components->twoColumnDetail('Taken off the public list', $others === [] ? 'none' : implode(', ', $others));
+        if ($this->option('remove-others')) {
+            foreach ($others as $other) {
+                $blockers = $manage->blockers($other);
+
+                $this->components->twoColumnDetail($other->slug, $blockers === []
+                    ? 'removed'
+                    : 'kept but hidden and off sale: '.$this->why($blockers));
+            }
+
+            if ($others->isEmpty()) {
+                $this->components->twoColumnDetail('Other packages', 'none');
+            }
         }
 
         if (! $this->option('apply')) {
@@ -88,9 +102,13 @@ class PackageLineupCommand extends Command
             $pro = $this->save($manage, $by, $pro, $pro->slug, $this->pro($wholesale), 2);
             $this->save($manage, $by, $enterprise, 'banij-enterprise', $this->enterprise($pro), 3);
 
-            if ($this->option('hide-others')) {
-                foreach (Package::query()->whereIn('slug', $others)->get() as $other) {
-                    $manage->update($other, ['is_public' => false], null, null, $by);
+            if ($this->option('remove-others')) {
+                foreach ($others as $other) {
+                    if ($manage->blockers($other) === []) {
+                        $manage->archive($other, $by);
+                    } else {
+                        $manage->update($other, ['is_active' => false, 'is_public' => false], null, null, $by);
+                    }
                 }
             }
         });
@@ -153,6 +171,11 @@ class PackageLineupCommand extends Command
                 PackageFeature::PartnerSellingEnabled->value => '0',
                 PackageFeature::DedicatedWebsite->value => '0',
                 PackageFeature::StaffLimit->value => '0',
+                PackageFeature::ContentLibrary->value => '0',
+                PackageFeature::PremiumSupport->value => '1',
+                PackageFeature::OneToOneSupport->value => '0',
+                PackageFeature::DedicatedManager->value => '0',
+                PackageFeature::AdBudgetUsd->value => '0',
             ],
         ];
     }
@@ -174,7 +197,8 @@ class PackageLineupCommand extends Command
                 'card_lines' => [
                     ['en' => 'Your own website, set up by Banij', 'bn' => 'আপনার নিজের ওয়েবসাইট, বণিজ সেট আপ করে দেয়'],
                     ['en' => 'Domain and hosting free for the first year', 'bn' => 'প্রথম বছর ডোমেইন ও হোস্টিং ফ্রি'],
-                    ['en' => 'Sell unlimited products. Banij packs and delivers every order', 'bn' => 'সীমাহীন পণ্য বিক্রি করুন। প্রতিটি অর্ডার বণিজ প্যাক ও ডেলিভারি করে'],
+                    ['en' => 'Sell unlimited products', 'bn' => 'সীমাহীন পণ্য বিক্রি করুন'],
+                    ['en' => 'Banij packs and delivers every order', 'bn' => 'প্রতিটি অর্ডার বণিজ প্যাক ও ডেলিভারি করে'],
                     ['en' => 'Free product photos and videos for your website', 'bn' => 'আপনার ওয়েবসাইটের জন্য ফ্রি পণ্যের ছবি ও ভিডিও'],
                     ['en' => '3 logins', 'bn' => '3টি লগইন'],
                     ['en' => 'One-to-one support', 'bn' => 'ওয়ান-টু-ওয়ান সাপোর্ট'],
@@ -192,6 +216,11 @@ class PackageLineupCommand extends Command
                 PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
                 // The owner and two staff: three logins.
                 PackageFeature::StaffLimit->value => '2',
+                PackageFeature::ContentLibrary->value => '1',
+                PackageFeature::PremiumSupport->value => '1',
+                PackageFeature::OneToOneSupport->value => '1',
+                PackageFeature::DedicatedManager->value => '0',
+                PackageFeature::AdBudgetUsd->value => '0',
             ],
         ];
     }
@@ -212,7 +241,7 @@ class PackageLineupCommand extends Command
                 'builds_on_package_id' => $pro->id,
                 'card_lines' => [
                     ['en' => 'A dedicated manager who looks after your business with Banij', 'bn' => 'একজন নিজস্ব ম্যানেজার, যিনি বণিজে আপনার ব্যবসা দেখাশোনা করেন'],
-                    ['en' => '$200 ad budget to promote your websites', 'bn' => 'আপনার ওয়েবসাইটের প্রচারে $200 বিজ্ঞাপন বাজেট'],
+                    ['en' => '$200 ad budget to promote your business', 'bn' => 'আপনার ব্যবসার প্রচারে $200 বিজ্ঞাপন বাজেট'],
                     ['en' => '2 websites, both set up by Banij', 'bn' => '2টি ওয়েবসাইট, দুটোই বণিজ সেট আপ করে দেয়'],
                     ['en' => 'Domain and hosting free for 2 years', 'bn' => '2 বছর ডোমেইন ও হোস্টিং ফ্রি'],
                     ['en' => 'Unlimited logins', 'bn' => 'সীমাহীন লগইন'],
@@ -229,8 +258,33 @@ class PackageLineupCommand extends Command
                 PackageFeature::HostingValidityMonths->value => '24',
                 PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
                 PackageFeature::StaffLimit->value => ManagePackages::UNLIMITED,
+                PackageFeature::ContentLibrary->value => '1',
+                PackageFeature::PremiumSupport->value => '1',
+                PackageFeature::OneToOneSupport->value => '1',
+                PackageFeature::DedicatedManager->value => '1',
+                PackageFeature::AdBudgetUsd->value => '200',
             ],
         ];
+    }
+
+    /**
+     * Why a package cannot be retired, in counts only (GitHub keeps the log).
+     *
+     * @param  array<string, array<int, string>>  $blockers
+     */
+    protected function why(array $blockers): string
+    {
+        $reasons = [];
+
+        if (isset($blockers['subscriptions'])) {
+            $reasons[] = $blockers['subscriptions'][0].' customer(s) still on it';
+        }
+
+        if (isset($blockers['kyc_requirements'])) {
+            $reasons[] = count($blockers['kyc_requirements']).' KYC rule(s) name it';
+        }
+
+        return implode(', ', $reasons);
     }
 
     /**

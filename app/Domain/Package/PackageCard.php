@@ -106,6 +106,26 @@ class PackageCard
             ? __('package.card.auto.logins_unlimited')
             : trans_choice('package.card.auto.logins', (int) $staff + 1, ['count' => (int) $staff + 1]);
 
+        if ($feature(PackageFeature::ContentLibrary) === true) {
+            $lines[] = __('package.card.auto.content_library');
+        }
+
+        foreach ([
+            'premium_support' => PackageFeature::PremiumSupport,
+            'one_to_one_support' => PackageFeature::OneToOneSupport,
+            'dedicated_manager' => PackageFeature::DedicatedManager,
+        ] as $key => $service) {
+            if ($feature($service) === true) {
+                $lines[] = __("package.card.auto.{$key}");
+            }
+        }
+
+        $budget = (int) $feature(PackageFeature::AdBudgetUsd);
+
+        if ($budget > 0) {
+            $lines[] = __('package.card.auto.ad_budget', ['amount' => PackageComparison::dollars($budget)]);
+        }
+
         return array_map(fn (mixed $line) => (string) $line, $lines);
     }
 

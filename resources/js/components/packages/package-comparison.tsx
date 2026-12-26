@@ -1,4 +1,5 @@
 import { Check, Infinity as InfinityIcon, Minus } from 'lucide-react';
+import { Fragment } from 'react';
 import SectionCard from '@/components/section-card';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
@@ -10,12 +11,16 @@ export type ComparisonCell = {
 
 export type ComparisonRow = {
     key: string;
+    /** The group the row sits under: price, buying, selling, website… */
+    group: string;
+    group_label: string;
     label: string;
     cells: ComparisonCell[];
 };
 
 /**
- * Every package side by side, one row per thing a partner compares (D136).
+ * Every package side by side, in detail (D136): one row for each thing a
+ * partner gets or does not, under a heading for its group.
  *
  * Each cell is said in words as well as drawn, a tick, a dash or the figure,
  * so nothing rests on an icon or a colour alone (§33.9). On a phone the table
@@ -69,28 +74,47 @@ export default function PackageComparison({
                             ))}
                         </tr>
                     </thead>
-                    <tbody className="divide-border divide-y">
-                        {rows.map((row) => (
-                            <tr key={row.key}>
-                                <th
-                                    scope="row"
-                                    className="bg-card text-muted-foreground sticky left-0 px-4 py-3 text-left font-normal sm:px-5"
-                                >
-                                    {row.label}
-                                </th>
-                                {row.cells.map((cell, index) => (
-                                    <td
-                                        key={index}
-                                        className={cn(
-                                            'px-3 py-3 text-center',
-                                            highlighted[index] &&
-                                                'bg-brand-subtle/50',
-                                        )}
+                    <tbody>
+                        {rows.map((row, rowIndex) => (
+                            <Fragment key={row.key}>
+                                {row.group !== rows[rowIndex - 1]?.group && (
+                                    <tr
+                                        className="border-border border-b"
+                                        data-test={`compare-group-${row.group}`}
                                     >
-                                        <Cell cell={cell} />
-                                    </td>
-                                ))}
-                            </tr>
+                                        <th
+                                            scope="colgroup"
+                                            colSpan={packages.length + 1}
+                                            className="bg-muted/60 text-foreground px-4 pt-4 pb-2 text-left text-xs font-semibold tracking-wide uppercase sm:px-5"
+                                        >
+                                            {row.group_label}
+                                        </th>
+                                    </tr>
+                                )}
+                                <tr
+                                    className="border-border border-b last:border-b-0"
+                                    data-test={`compare-row-${row.key}`}
+                                >
+                                    <th
+                                        scope="row"
+                                        className="bg-card text-muted-foreground sticky left-0 px-4 py-3 text-left font-normal sm:px-5"
+                                    >
+                                        {row.label}
+                                    </th>
+                                    {row.cells.map((cell, index) => (
+                                        <td
+                                            key={index}
+                                            className={cn(
+                                                'px-3 py-3 text-center',
+                                                highlighted[index] &&
+                                                    'bg-brand-subtle/50',
+                                            )}
+                                        >
+                                            <Cell cell={cell} />
+                                        </td>
+                                    ))}
+                                </tr>
+                            </Fragment>
                         ))}
                     </tbody>
                 </table>

@@ -28,6 +28,13 @@ const t = translatorOf({
                     'Sell unlimited products. Banij packs and delivers every order',
                 logins: '{1} 1 login|[2,*] :count logins',
                 logins_unlimited: 'Unlimited logins',
+                content_library:
+                    'Free product photos and videos for your website',
+                premium_support: 'Premium support',
+                one_to_one_support: 'One-to-one support',
+                dedicated_manager:
+                    'A dedicated manager who looks after your business',
+                ad_budget: ':amount ad budget to promote your business',
                 years: '{1} 1 year|[2,*] :count years',
                 months: '{1} 1 month|[2,*] :count months',
             },
@@ -36,6 +43,30 @@ const t = translatorOf({
 });
 
 describe('automaticCardLines', () => {
+    it('says what Banij does for them, the ad budget in dollars', () => {
+        expect(
+            automaticCardLines(
+                {
+                    wholesale_enabled: '0',
+                    staff_limit: '0',
+                    content_library: '1',
+                    premium_support: '1',
+                    one_to_one_support: '1',
+                    dedicated_manager: '1',
+                    ad_budget_usd: '1500',
+                },
+                t,
+            ),
+        ).toEqual([
+            '1 login',
+            'Free product photos and videos for your website',
+            'Premium support',
+            'One-to-one support',
+            'A dedicated manager who looks after your business',
+            '$1,500 ad budget to promote your business',
+        ]);
+    });
+
     it('gives the lines the server gives for the same settings', () => {
         expect(
             automaticCardLines(

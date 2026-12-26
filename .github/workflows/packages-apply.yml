@@ -5,7 +5,9 @@ name: packages-apply
 # a database backup, then the step (D136). CHANGES DATA. Run `packages` (the
 # dry run) for the same step first and read what it says.
 #   - lineup: sets up Banij Wholesale, Banij Pro (the package named in "pro",
-#     changed in place) and Banij Enterprise. Customers are not moved by this.
+#     changed in place) and Banij Enterprise, and removes every other package
+#     (one someone is still on is hidden and taken off sale instead).
+#     Customers are not moved by this.
 #   - terms: gives the named package's current customers its current terms:
 #     lifetime, nothing lowered, unpaid renewals closed, nothing charged or
 #     sent. Prints a batch to undo it with.
