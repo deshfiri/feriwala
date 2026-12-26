@@ -125,10 +125,17 @@ export type WholesaleOrderDetail = WholesaleOrderSummary & {
         gateway: string | null;
         expires_at: string | null;
         window_open: boolean;
+        /** Set only when paid part from the wallet and the rest online (D138). */
+        online_amount?: Money | null;
+        wallet_amount?: Money | null;
+        /** Both parts paid; until then the wallet's is only set aside. */
+        parts_paid?: boolean;
     } | null;
     stock: { state: OrderStockState; held_until: string | null };
     timeline: { status: OrderStatusValue; at: string; note: string | null }[];
     invoice: { id: string; number: string } | null;
+    /** The wallet part's own invoice (D138). */
+    wallet_invoice?: { id: string; number: string } | null;
 };
 
 export type Paginated<T> = {

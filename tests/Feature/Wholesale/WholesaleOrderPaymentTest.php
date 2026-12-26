@@ -1891,3 +1891,156 @@ describe('the business cancelling a paid order before processing (D34, amended 2
             ->assertInertia(fn ($page) => $page->where('can.cancel', true)->where('can.cancel_refunds', true));
     });
 });
+
+/**
+ * Confirm Karim's checkout to pay part from the wallet and the rest at
+ * SSLCommerz, and place the order, sending the wallet's part as shown.
+ */
+function wholesaleOrderPlaceSplit(string $walletPartSeen): TestResponse
+{
+    return wholesaleOrderPlace([
+        'payment_method' => 'sslcommerz',
+        'pay_part_from_wallet' => '1',
+        'wallet_part' => $walletPartSeen,
+    ]);
+}
+
+describe('part from the wallet, the rest online (D138)', function () {
+    beforeEach(function () {
+        // 6,000 taka to spend, of which 2,000 is platform credit: short of the 20,000 order.
+        $this->wallet = wholesaleOrderWalletFunded('2000.00', '4000.00');
+    });
+
+    it('shows what the wallet pays and what is left to pay online, worked out on the server', function () {
+        $this->get(route('wholesale.checkout.show'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('checkout.wallet_part.balance.amount', '6000.00')
+                ->where('checkout.wallet_part.wallet.amount', '6000.00')
+                ->where('checkout.wallet_part.online.amount', '14000.00'));
+    });
+
+    it('sets the wallet\'s part aside and sends only the rest to the gateway', function () {
+        wholesaleOrderPlaceSplit('6000.00')->assertSessionHasNoErrors()->assertRedirect('https://pay.test/go');
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $online = $order->payment;
+        $part = $online->walletPart;
+        $this->wallet->refresh();
+
+        expect($order->total->toDecimal())->toBe('20000.00')
+            ->and($online->amount->toDecimal())->toBe('14000.00')
+            ->and($online->gateway)->toBe('sslcommerz')
+            ->and($part->amount->toDecimal())->toBe('6000.00')
+            ->and($part->gateway)->toBe('wallet')
+            ->and($part->status)->toBe(PaymentStatus::Draft)
+            ->and($part->payable_id)->toBe($order->id)
+            // Set aside, not spent: nothing left to spend twice, nothing gone yet.
+            ->and($this->wallet->total->toDecimal())->toBe('6000.00')
+            ->and($this->wallet->reserved->toDecimal())->toBe('6000.00')
+            ->and($this->wallet->usableBalance()->toDecimal())->toBe('0.00')
+            ->and(LedgerEntry::query()->where('payment_id', $part->id)->count())->toBe(0);
+    });
+
+    it('spends what was set aside when the gateway confirms the rest, and the two invoices carry the order once', function () {
+        wholesaleOrderPlaceSplit('6000.00')->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $this->validation['tran_id'] = $order->payment?->reference;
+        $this->validation['currency_amount'] = '14000.00';
+
+        wholesaleOrderNotify($order)->assertOk();
+
+        $order->refresh();
+        $part = $order->payment->walletPart;
+        $this->wallet->refresh();
+        $invoices = Invoice::query()->whereIn('payment_id', [$order->payment_id, $part->id])->get();
+
+        expect($order->status)->toBe(OrderStatus::Paid)
+            ->and($order->payment->status)->toBe(PaymentStatus::Paid)
+            ->and($part->status)->toBe(PaymentStatus::Paid)
+            ->and($part->settled_amount?->toDecimal())->toBe('6000.00')
+            ->and($this->wallet->total->toDecimal())->toBe('0.00')
+            ->and($this->wallet->reserved->toDecimal())->toBe('0.00')
+            ->and($this->wallet->platform_credit->toDecimal())->toBe('0.00')
+            ->and($invoices)->toHaveCount(2)
+            ->and($invoices->reduce(fn (Money $sum, Invoice $invoice) => $sum->plus($invoice->total), Money::zero(Currency::BDT))->toDecimal())->toBe('20000.00')
+            ->and($order->paidWithOrder()?->toDecimal())->toBe('20000.00');
+
+        // Platform credit first, then withdrawable money, each addressed to the wallet part.
+        expect(LedgerEntry::query()->where('payment_id', $part->id)->get()->map(fn (LedgerEntry $entry) => $entry->balance_type->value.':'.$entry->amount()->toDecimal())->sort()->values()->all())
+            ->toBe(['platform_credit:2000.00', 'withdrawable:4000.00']);
+
+        // A repeated notification spends nothing again.
+        wholesaleOrderNotify($order)->assertOk();
+
+        expect($this->wallet->refresh()->total->toDecimal())->toBe('0.00')
+            ->and(LedgerEntry::query()->where('payment_id', $part->id)->count())->toBe(2);
+    });
+
+    it('gives the wallet\'s part back at once when the gateway declines, and cancels the order like any declined payment', function () {
+        wholesaleOrderPlaceSplit('6000.00')->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $this->validation['status'] = 'FAILED';
+
+        $this->get(route('wholesale.orders.payment.failed', ['order' => $order->public_id, ...wholesaleOrderIpn((string) $order->payment?->reference)]));
+
+        $order->refresh();
+        $this->wallet->refresh();
+
+        expect($order->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->payment->status)->toBe(PaymentStatus::Failed)
+            ->and($order->payment->walletPart->status)->toBe(PaymentStatus::Cancelled)
+            ->and($this->wallet->reserved->toDecimal())->toBe('0.00')
+            ->and($this->wallet->usableBalance()->toDecimal())->toBe('6000.00')
+            ->and($this->wallet->total->toDecimal())->toBe('6000.00');
+    });
+
+    it('gives it back when the payment window closes', function () {
+        wholesaleOrderPlaceSplit('6000.00')->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        $this->travelTo($order->payment->expires_at->addMinute());
+        app(ExpireUnpaidOrders::class)->handle();
+
+        expect($order->refresh()->status)->toBe(OrderStatus::Cancelled)
+            ->and($order->payment->walletPart->status)->toBe(PaymentStatus::Cancelled)
+            ->and($this->wallet->refresh()->usableBalance()->toDecimal())->toBe('6000.00');
+    });
+
+    it('refuses, and keeps nothing, when the wallet can spend another amount than the page showed', function () {
+        wholesaleOrderPlaceSplit('5000.00')->assertSessionHasErrors('payment_method');
+
+        expect(Order::query()->count())->toBe(0)
+            ->and(Payment::query()->count())->toBe(0)
+            ->and($this->wallet->refresh()->reserved->toDecimal())->toBe('0.00');
+    });
+
+    it('refuses to split an order the wallet can pay alone', function () {
+        wholesaleOrderWalletFunded('0.00', '0.00');
+        app(WalletService::class)->credit($this->wallet, LedgerTransactionType::SalesCredit, Money::fromDecimal('14000.00', Currency::BDT), new PostingContext(source: 'test', description: 'More', idempotencyKey: 'fund:more'));
+
+        wholesaleOrderPlaceSplit('20000.00')->assertSessionHasErrors('payment_method');
+
+        expect(Order::query()->count())->toBe(0);
+    });
+
+    it('returns both parts to the wallet when the business cancels the paid order', function () {
+        wholesaleOrderPlaceSplit('6000.00')->assertSessionHasNoErrors();
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+        $this->validation['tran_id'] = $order->payment?->reference;
+        $this->validation['currency_amount'] = '14000.00';
+        wholesaleOrderNotify($order)->assertOk();
+
+        $this->post(route('wholesale.orders.cancellation.store', $order->public_id), ['reason' => 'Ordered the wrong model.'])
+            ->assertSessionHasNoErrors();
+
+        $order->refresh();
+        $this->wallet->refresh();
+
+        // The wallet's part as it was spent; the online part as withdrawable money (D34).
+        expect($order->status)->toBe(OrderStatus::Refunded)
+            ->and($order->payment->status)->toBe(PaymentStatus::Refunded)
+            ->and($order->payment->walletPart->status)->toBe(PaymentStatus::Refunded)
+            ->and($this->wallet->total->toDecimal())->toBe('20000.00')
+            ->and($this->wallet->platform_credit->toDecimal())->toBe('2000.00');
+    });
+});

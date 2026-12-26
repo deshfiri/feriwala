@@ -652,13 +652,33 @@ class Order extends Model
      */
     public function productCostWasPaid(): bool
     {
-        $payment = $this->payment;
+        $paid = $this->paidWithOrder();
 
         return $this->source === OrderSource::ErpWholesale
             && $this->isNonConditional()
-            && $payment !== null
-            && $payment->amount->currency === $this->total->currency
-            && ! $payment->amount->lessThan($this->total);
+            && $paid !== null
+            && $paid->currency === $this->total->currency
+            && ! $paid->lessThan($this->total);
+    }
+
+    /**
+     * What the payment the order was placed with comes to: the online payment,
+     * with its part paid from the wallet when it has one (D138). Null without a
+     * payment.
+     */
+    public function paidWithOrder(): ?Money
+    {
+        $payment = $this->payment;
+
+        if ($payment === null) {
+            return null;
+        }
+
+        $part = $payment->walletPart;
+
+        return $part !== null && $part->status->isSettled() && $part->amount->currency === $payment->amount->currency
+            ? $payment->amount->plus($part->amount)
+            : $payment->amount;
     }
 
     /**

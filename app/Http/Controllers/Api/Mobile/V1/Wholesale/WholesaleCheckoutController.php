@@ -188,7 +188,14 @@ class WholesaleCheckoutController extends MobileController
         $validated = $request->validated();
 
         try {
-            $confirm->handle($this->person($request), $account, $validated['payment_method'], $validated['fingerprint']);
+            $confirm->handle(
+                $this->person($request),
+                $account,
+                $validated['payment_method'],
+                $validated['fingerprint'],
+                (bool) ($validated['pay_part_from_wallet'] ?? false),
+                $validated['wallet_part'] ?? null,
+            );
         } catch (CheckoutRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -263,6 +270,8 @@ class WholesaleCheckoutController extends MobileController
         // standing choice only while it can cover the whole total (D34).
         $wallet = WalletPaymentMethod::offer($account, $quote->total);
         $standing = $wallet['sufficient'] ? [...$methods, WalletPaymentMethod::NAME] : $methods;
+        // Short, with something to spend: the wallet pays that and a gateway the rest (D138).
+        $walletPart = WalletPaymentMethod::partOf($account, $quote->total);
         $book = $this->addressBook($account->id, $quote->billingAddress);
         $pending = app(PlaceWholesaleOrder::class)->awaitingPaymentFor($cart);
 
@@ -278,7 +287,12 @@ class WholesaleCheckoutController extends MobileController
                 ], $methods),
                 $wallet,
             ],
-            'confirmation' => $this->confirmation($cart, $fingerprint, $standing),
+            'confirmation' => $this->confirmation($cart, $fingerprint, $standing, $walletPart !== null),
+            'wallet_part' => $walletPart === null ? null : [
+                'balance' => WalletPaymentMethod::spendable($account, $quote->total),
+                'wallet' => $walletPart,
+                'online' => $quote->total->minus($walletPart),
+            ],
             'coupon_code' => $cart->coupon_code,
             'address_book' => $book['rows'],
             'selected_address_id' => $book['selected'],
@@ -333,9 +347,9 @@ class WholesaleCheckoutController extends MobileController
      * still take the payment.
      *
      * @param  array<int, string>  $methods
-     * @return array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money}|null
+     * @return array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money, pay_part_from_wallet: bool}|null
      */
-    protected function confirmation(Cart $cart, string $fingerprint, array $methods): ?array
+    protected function confirmation(Cart $cart, string $fingerprint, array $methods, bool $walletCanPayPart = false): ?array
     {
         if ($cart->confirmed_at === null
             || $cart->payment_method === null
@@ -345,7 +359,8 @@ class WholesaleCheckoutController extends MobileController
 
         $stands = $cart->confirmed_fingerprint !== null
             && hash_equals($cart->confirmed_fingerprint, $fingerprint)
-            && in_array($cart->payment_method, $methods, true);
+            && in_array($cart->payment_method, $methods, true)
+            && (! $cart->pay_part_from_wallet || $walletCanPayPart);
 
         return [
             'status' => $stands ? 'confirmed' : 'stale',
@@ -353,6 +368,7 @@ class WholesaleCheckoutController extends MobileController
                 'name' => $cart->payment_method,
                 'label' => $this->gatewayLabel($cart->payment_method),
             ],
+            'pay_part_from_wallet' => $cart->pay_part_from_wallet,
             'confirmed_at' => $cart->confirmed_at->toIso8601String(),
             'total' => $cart->confirmed_total,
         ];

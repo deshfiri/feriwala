@@ -23,7 +23,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class CheckoutResource extends JsonResource
 {
     /**
-     * @param  array{fingerprint: string, payment_methods: list<array<string, mixed>>, confirmation: array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money}|null, coupon_code: string|null, address_book: list<array<string, mixed>>, selected_address_id: string|null, pending_order: array{id: string, reference: string}|null, resale_channels: list<string>}  $context
+     * @param  array{fingerprint: string, payment_methods: list<array<string, mixed>>, confirmation: array{status: string, payment_method: array{name: string, label: string}, confirmed_at: string, total: Money, pay_part_from_wallet?: bool}|null, wallet_part?: array{balance: Money|null, wallet: Money, online: Money}|null, coupon_code: string|null, address_book: list<array<string, mixed>>, selected_address_id: string|null, pending_order: array{id: string, reference: string}|null, resale_channels: list<string>}  $context
      */
     public function __construct(CheckoutQuote $resource, protected array $context)
     {
@@ -50,6 +50,18 @@ class CheckoutResource extends JsonResource
                 'payment_method' => $confirmation['payment_method'],
                 'confirmed_at' => $confirmation['confirmed_at'],
                 'total' => new MoneyResource($confirmation['total']),
+                /** Part from the wallet, the rest through `payment_method` (D138). */
+                'pay_part_from_wallet' => $confirmation['pay_part_from_wallet'] ?? false,
+            ],
+            /**
+             * The wallet cannot cover the order but has something to spend, or `null`: it pays
+             * `wallet` and a gateway the rest, `online` (D138). Offer it as a choice beside the
+             * gateways; send `pay_part_from_wallet` and `wallet_part` = `wallet.amount`.
+             */
+            'wallet_part' => ($context['wallet_part'] ?? null) === null ? null : [
+                'balance' => MoneyResource::nullable($context['wallet_part']['balance']),
+                'wallet' => new MoneyResource($context['wallet_part']['wallet']),
+                'online' => new MoneyResource($context['wallet_part']['online']),
             ],
             'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->cart->lines),
             'subtotal' => new MoneyResource($quote->cart->subtotal),

@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Billing\Actions\SettleCouponRedemption;
+use App\Domain\Billing\Actions\SettleWalletPart;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\OrderStatus;
@@ -52,6 +53,7 @@ class CancelUnpaidOrder
         protected CancelSupplierPayable $supplierPayables,
         protected DatabaseManager $database,
         protected DistributedLock $lock,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -123,6 +125,9 @@ class CancelUnpaidOrder
             if ($open) {
                 $this->closePayment($payment, $why);
             }
+
+            // What the wallet set aside to pay part of it is spendable again (D138).
+            $this->walletParts->giveBack($payment);
 
             $this->stock->handle($locked, $actor, $why->reason(), withCourier: $withCourier);
 

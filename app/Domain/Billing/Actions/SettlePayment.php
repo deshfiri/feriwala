@@ -62,6 +62,7 @@ class SettlePayment
         protected LogManager $log,
         protected MarkExchangePaid $exchangePaid,
         protected FinishWholesaleChange $wholesaleChanges,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -207,7 +208,10 @@ class SettlePayment
          * refund. Recorded rather than thrown, because an exception here would
          * leave confirmed money with no durable record anywhere.
          */
-        if ($wasClosed) {
+        // Part of it was to come from the wallet, and that was given back (D138):
+        // the online money alone does not pay for the purchase. Held for a person,
+        // like any confirmed money for a purchase that is over.
+        if ($wasClosed || ! $this->walletParts->canSpend($payment)) {
             $this->flagForReconciliation($payment, $result, $gatewayReference);
 
             return $result;
@@ -227,6 +231,9 @@ class SettlePayment
             }
 
             $locked->transitionTo(PaymentStatus::Paid);
+
+            // What the wallet set aside is spent with it, in this transaction (D138).
+            $this->walletParts->spend($locked);
 
             $locked->forceFill([
                 'gateway_reference' => $gatewayReference,
@@ -870,6 +877,9 @@ class SettlePayment
          * fewer promotion than the administrator granted.
          */
         $this->couponRedemptions->release($payment);
+
+        // What the wallet set aside for it is spendable again at once (D138).
+        $this->database->transaction(fn () => $this->walletParts->giveBack($payment));
 
         /*
          * And an order waiting on it is cancelled with its stock given back

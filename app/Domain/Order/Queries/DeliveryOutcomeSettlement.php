@@ -534,7 +534,7 @@ class DeliveryOutcomeSettlement
         $gatewayFee = $zero;
         $otherCharges = $zero;
         $profit = null;
-        $collected = $online ? ($order->payment->amount ?? $order->total) : ($collectedCod ?? $deliveryCollected ?? $zero);
+        $collected = $online ? ($order->paidWithOrder() ?? $order->total) : ($collectedCod ?? $deliveryCollected ?? $zero);
 
         if (($outcome->isDelivered() || $returned !== null) && $order->source === OrderSource::Website) {
             $totals = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $adjustment);
