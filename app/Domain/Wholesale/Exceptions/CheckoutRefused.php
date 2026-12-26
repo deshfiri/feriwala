@@ -62,6 +62,24 @@ class CheckoutRefused extends RuntimeException
         return new self(__('orders.refused.wallet_insufficient'), 'payment_method');
     }
 
+    /** Part from the wallet, but the wallet has nothing it can spend (D138). */
+    public static function walletEmpty(): self
+    {
+        return new self(__('wholesale.refused.wallet_empty'), 'payment_method');
+    }
+
+    /** Part from the wallet, but the wallet now covers the whole order: pay it all from there (D138). */
+    public static function walletCoversAll(): self
+    {
+        return new self(__('wholesale.refused.wallet_covers_all'), 'payment_method');
+    }
+
+    /** The wallet can spend another amount than the person was shown (D138). */
+    public static function walletChanged(): self
+    {
+        return new self(__('wholesale.refused.wallet_changed'), 'payment_method');
+    }
+
     /**
      * What the person agreed to is no longer what the server prices now.
      */

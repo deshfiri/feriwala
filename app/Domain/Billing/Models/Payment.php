@@ -50,6 +50,10 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $funds_destination where the customer's money went (`platform` or `partner`)
  * @property int|null $website_id the Storefront the payment was taken for, frozen with its ownership
  * @property int|null $partner_gateway_configuration_version_id the exact Partner gateway version a Partner-owned payment is verified and reconciled with
+ * @property int|null $wallet_part_of_payment_id the online payment this is the wallet part of (D138)
+ * @property int|null $wallet_claim_id the wallet reservation a wallet part's money is set aside by (D138)
+ * @property-read Payment|null $walletPart
+ * @property-read Payment|null $onlinePart
  * @property-read BusinessAccount|null $businessAccount
  * @property-read PartnerGatewayConfigurationVersion|null $partnerGatewayVersion
  */
@@ -257,6 +261,27 @@ class Payment extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
+    }
+
+    /**
+     * What the wallet pays of this online payment's purchase, set aside while the
+     * payer is at the gateway (D138). Null when it is paid wholly one way.
+     *
+     * @return HasOne<Payment, $this>
+     */
+    public function walletPart(): HasOne
+    {
+        return $this->hasOne(Payment::class, 'wallet_part_of_payment_id');
+    }
+
+    /**
+     * The online payment this is the wallet part of (D138).
+     *
+     * @return BelongsTo<Payment, $this>
+     */
+    public function onlinePart(): BelongsTo
+    {
+        return $this->belongsTo(Payment::class, 'wallet_part_of_payment_id');
     }
 
     /**

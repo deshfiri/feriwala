@@ -120,6 +120,7 @@ class WholesaleOrderController extends MobileController
                 $validated['fingerprint'],
                 $validated['customer_note'] ?? null,
                 isset($validated['intended_resale_channel']) ? IntendedResaleChannel::from($validated['intended_resale_channel']) : null,
+                $validated['wallet_part'] ?? null,
             );
         } catch (OrderRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);

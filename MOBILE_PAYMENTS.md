@@ -81,6 +81,33 @@ decimal strings in Taka, for example `"500.00"`.
   `checking` or `failed`. `failed` and `cancelled` change nothing by themselves.
 - **Gateway down:** `503 gateway_unavailable`.
 
+### Part from the wallet, the rest online (D138)
+
+When the wallet cannot cover the order but has something to spend, `GET /wholesale/checkout`
+carries `wallet_part`: `{ balance, wallet, online }` (Money each). It is `null` when the wallet
+covers the whole order (offer `wallet` as today) or has nothing to spend. Every figure is the
+server's; the app shows them and never works one out.
+
+- **Offer it** beside the gateways, for example as a switch on the wallet row: "Use ৳6,000 from
+  your wallet and pay the rest online". When it is on, show Order total, Wallet balance
+  (`balance`), Paid from wallet (`wallet`) and Pay online (`online`), and the person still
+  chooses a gateway for the rest.
+- **Confirm:** `POST /wholesale/checkout/confirmation` with
+  `{ "payment_method": "<gateway>", "fingerprint": "...", "pay_part_from_wallet": true, "wallet_part": "<wallet.amount>" }`.
+  `confirmation.pay_part_from_wallet` is then `true`.
+- **Place:** `POST /wholesale/orders` with `{ "fingerprint": "...", "wallet_part": "<wallet.amount>" }`.
+  The `redirect_url` goes to the gateway for the `online` amount only.
+- **Refusals (`422`, field `payment_method`):** the wallet's balance moved since the checkout was
+  read (fetch it again and show the new figures), the wallet now covers the whole order (choose
+  `wallet`), or it has nothing to spend. Nothing is placed or held.
+- **What happens to the wallet's part:** it is set aside at once, so it cannot be spent twice. It
+  is taken only when the gateway confirms the rest. If the gateway declines or the person
+  cancels there, it goes back at once and the order is cancelled, as a declined payment always
+  does. If the person never comes back, it goes back when the payment time runs out.
+- **Paying an order still waiting:** `POST /wholesale/orders/{order}/payment` pays the online
+  part; the wallet's part is already set aside. Choosing `wallet` there pays the rest from the
+  wallet too, when it can.
+
 ## 4. Website charges and renewals (paid from the wallet, no gateway)
 
 | Method | Path                                             |

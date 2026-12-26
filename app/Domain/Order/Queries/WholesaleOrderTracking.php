@@ -53,7 +53,7 @@ class WholesaleOrderTracking
     {
         return $this->ownedBy($account)
             ->where('public_id', $publicId)
-            ->with(['items.stockReservation', 'payment.invoice', 'statusHistory', 'placedBy'])
+            ->with(['items.stockReservation', 'payment.invoice', 'payment.walletPart.invoice', 'statusHistory', 'placedBy'])
             ->first();
     }
 
@@ -89,6 +89,10 @@ class WholesaleOrderTracking
     {
         $payment = $order->payment;
         $invoice = $payment?->invoice;
+        // Part paid from the wallet, the rest online (D138); none once it was given back.
+        $walletPart = $payment?->walletPart;
+        $walletPart = $walletPart !== null && $walletPart->status !== PaymentStatus::Cancelled ? $walletPart : null;
+        $walletInvoice = $walletPart?->invoice;
         // Each line's photo, read in one query for the whole order.
         $order->loadMissing(['items.product.media' => fn ($media) => $media->where('type', ProductMedia::TYPE_IMAGE)->orderBy('position')]);
         $images = app(ProductMediaStore::class);
@@ -139,6 +143,10 @@ class WholesaleOrderTracking
                 'window_open' => in_array($payment->status, PaymentStatus::open(), true)
                     && $payment->expires_at !== null
                     && $payment->expires_at->isFuture(),
+                // Shown only when the order is paid in two parts.
+                'online_amount' => $walletPart === null ? null : $payment->amount->jsonSerialize(),
+                'wallet_amount' => $walletPart?->amount->jsonSerialize(),
+                'parts_paid' => $walletPart?->status->isSettled() ?? false,
             ],
             'stock' => $this->stock($order),
             'timeline' => $order->statusHistory->map(fn (OrderStatusChange $change) => [
@@ -149,6 +157,11 @@ class WholesaleOrderTracking
             'invoice' => $invoice === null ? null : [
                 'id' => $invoice->public_id,
                 'number' => $invoice->number,
+            ],
+            // The wallet part's own invoice, for its share of the same lines (D138).
+            'wallet_invoice' => $walletInvoice === null ? null : [
+                'id' => $walletInvoice->public_id,
+                'number' => $walletInvoice->number,
             ],
         ];
     }

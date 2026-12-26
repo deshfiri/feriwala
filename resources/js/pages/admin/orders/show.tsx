@@ -214,6 +214,13 @@ export type AdminOrderDetail = {
         expires_at: string | null;
         completed_at: string | null;
         reconciliation_reason: string | null;
+        /** Part paid from the wallet beside the online payment (D138). */
+        wallet_part?: {
+            reference: string;
+            amount: Money;
+            online_amount: Money;
+            status: string;
+        } | null;
     } | null;
     invoice: { number: string } | null;
     /**
@@ -1035,6 +1042,43 @@ export default function AdminOrder({
                                             {order.payment.reference}
                                         </span>
                                     </DetailItem>
+                                    {order.payment.wallet_part && (
+                                        <>
+                                            <DetailItem
+                                                label={t(
+                                                    'orders.payment.online_part',
+                                                )}
+                                            >
+                                                <MoneyAmount
+                                                    amount={
+                                                        order.payment
+                                                            .wallet_part
+                                                            .online_amount
+                                                    }
+                                                />
+                                            </DetailItem>
+                                            <DetailItem
+                                                label={t(
+                                                    'orders.admin.fields.wallet_part',
+                                                )}
+                                            >
+                                                <MoneyAmount
+                                                    amount={
+                                                        order.payment
+                                                            .wallet_part.amount
+                                                    }
+                                                />
+                                                {` · ${order.payment.wallet_part.status} · `}
+                                                <span className="font-mono">
+                                                    {
+                                                        order.payment
+                                                            .wallet_part
+                                                            .reference
+                                                    }
+                                                </span>
+                                            </DetailItem>
+                                        </>
+                                    )}
                                     <DetailItem
                                         label={t(
                                             'orders.admin.fields.expires_at',

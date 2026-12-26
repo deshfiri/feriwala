@@ -141,6 +141,8 @@ return [
         'description' => 'Wholesale order :order',
         'change_description' => 'Change :number to wholesale order :order',
         'change_hold_description' => 'Set aside for a change to wholesale order :order',
+        'part' => 'Use :amount from your wallet and pay the rest online',
+        'part_hold_description' => 'Set aside for wholesale order :order, the rest paid online',
         'refund_description' => 'Refund for wholesale order :order',
     ],
 

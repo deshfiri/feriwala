@@ -155,6 +155,10 @@ class WholesaleOrderController extends Controller
             // order are one step there (amended 2026-12-13). Without it, the cart's
             // standing confirmation is used, as the mobile app sends it.
             'payment_method' => ['nullable', 'string', 'max:32'],
+            // Part from the wallet, the rest through the payment method (D138), and
+            // the wallet's part as it was shown: compared, never used.
+            'pay_part_from_wallet' => ['sometimes', 'boolean'],
+            'wallet_part' => ['nullable', 'string', 'max:32'],
             'customer_note' => ['nullable', 'string', 'max:1000'],
             'intended_resale_channel' => ['nullable', Rule::enum(IntendedResaleChannel::class)],
         ]);
@@ -163,7 +167,14 @@ class WholesaleOrderController extends Controller
             try {
                 // Confirming the same summary with the same method again changes
                 // nothing, so a repeated click places one order.
-                $confirm->handle($this->person($request), $account, (string) $validated['payment_method'], $validated['fingerprint']);
+                $confirm->handle(
+                    $this->person($request),
+                    $account,
+                    (string) $validated['payment_method'],
+                    $validated['fingerprint'],
+                    (bool) ($validated['pay_part_from_wallet'] ?? false),
+                    $validated['wallet_part'] ?? null,
+                );
             } catch (CheckoutRefused $refused) {
                 throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
             }
@@ -176,6 +187,7 @@ class WholesaleOrderController extends Controller
                 $validated['fingerprint'],
                 $validated['customer_note'] ?? null,
                 isset($validated['intended_resale_channel']) ? IntendedResaleChannel::from($validated['intended_resale_channel']) : null,
+                $validated['wallet_part'] ?? null,
             );
         } catch (OrderRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);

@@ -141,6 +141,21 @@ export type CheckoutConfirmation = {
     payment_method: CheckoutPaymentMethod;
     confirmed_at: string;
     total: Money;
+    /** Part from the wallet, the rest through `payment_method` (D138). */
+    pay_part_from_wallet?: boolean;
+};
+
+/**
+ * The wallet cannot cover the order but has something to spend: it pays that,
+ * and a gateway the rest (D138). Every figure is the server's.
+ */
+export type CheckoutWalletPart = {
+    /** What the wallet can spend now. */
+    balance: Money | null;
+    /** What it pays of this order. */
+    wallet: Money;
+    /** What is left to pay online. */
+    online: Money;
 };
 
 export type WholesaleDestination = 'warehouse' | 'address';
@@ -149,6 +164,8 @@ export type CheckoutSummary = {
     fingerprint: string;
     payment_methods: CheckoutPaymentMethod[];
     confirmation: CheckoutConfirmation | null;
+    /** Null when the wallet covers the order, or has nothing to spend. */
+    wallet_part?: CheckoutWalletPart | null;
     lines: CheckoutLine[];
     subtotal: Money;
     coupon: CheckoutCoupon | null;

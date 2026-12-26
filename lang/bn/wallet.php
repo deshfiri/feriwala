@@ -130,6 +130,8 @@ return [
         'description' => 'পাইকারি অর্ডার :order',
         'change_description' => 'পাইকারি অর্ডার :order-এর পরিবর্তন :number',
         'change_hold_description' => 'পাইকারি অর্ডার :order-এর পরিবর্তনের জন্য আলাদা রাখা',
+        'part' => 'ওয়ালেট থেকে :amount দিন, বাকিটা অনলাইনে পরিশোধ করুন',
+        'part_hold_description' => 'পাইকারি অর্ডার :order-এর জন্য আলাদা রাখা, বাকিটা অনলাইনে পরিশোধ',
         'refund_description' => 'পাইকারি অর্ডার :order-এর ফেরত',
     ],
 
