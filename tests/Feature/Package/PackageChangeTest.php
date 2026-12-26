@@ -449,6 +449,41 @@ describe('from a paid package', function () {
     });
 });
 
+describe('the upgrade checkout', function () {
+    it('is the package checkout: the order line by line, the total and how to pay (D136)', function () {
+        $middle = changeTestPackage('5000.00');
+        $bigger = changeTestPackage('9000.00');
+        [$account] = changeTestAccount($middle);
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.checkout', $bigger))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('settings/package-checkout')
+                ->where('package.slug', $bigger->slug)
+                ->where('current', $middle->name)
+                ->has('quote.lines', 2)
+                ->where('quote.lines.1.is_deduction', true)
+                ->where('quote.is_payable', true)
+                ->has('gateways'),
+            );
+    });
+
+    it('sends a move down, or the package already held, back to the list', function () {
+        $middle = changeTestPackage('5000.00');
+        $smaller = changeTestPackage('2000.00');
+        [$account] = changeTestAccount($middle);
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.checkout', $smaller))
+            ->assertRedirect(route('subscription.change.index'));
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.change.checkout', $middle))
+            ->assertRedirect(route('subscription.change.index'));
+    });
+});
+
 describe('the change screen', function () {
     it('lists what each plan would cost and when it applies', function () {
         $small = changeTestPackage('5000.00');

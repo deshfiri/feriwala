@@ -1,0 +1,300 @@
+import { Link } from '@inertiajs/react';
+import type { InertiaLinkProps } from '@inertiajs/react';
+import { Package as PackageIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import CheckoutCoupon, {
+    type CheckoutCouponOutcome,
+    type GivenCoupon,
+} from '@/components/checkout-coupon';
+import SubmitButton from '@/components/forms/submit-button';
+import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
+import GatewayName from '@/components/gateway-name';
+import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
+import MoneyAmount from '@/components/money-amount';
+import Notice from '@/components/notice';
+import PayerAddressFields, {
+    type PayerAddress,
+} from '@/components/payer-address-fields';
+import SectionCard from '@/components/section-card';
+import { Button } from '@/components/ui/button';
+import { useTranslation } from '@/hooks/use-translation';
+import type { Money } from '@/lib/money';
+
+/*
+ * The package checkout's parts (§9), one look for buying a package and for
+ * moving up to a bigger one (D136): what is being paid for, line by line,
+ * with the coupon and the total; then how to pay; then the button that says
+ * the amount. Nothing is worked out here: the figures arrive calculated and
+ * are only shown (§36.1).
+ */
+
+export type CheckoutQuoteLine = {
+    type: string;
+    label: string;
+    amount: Money;
+    is_deduction: boolean;
+};
+
+/** One rate's share of the tax, behind the single Tax line (D19). */
+export type CheckoutTaxCharge = {
+    code: string;
+    label: string;
+    rate_basis_points: number;
+    mode: string;
+    net: Money;
+    tax: Money;
+    gross: Money;
+};
+
+export type CheckoutQuote = {
+    lines: CheckoutQuoteLine[];
+    subtotal: Money;
+    total: Money;
+    currency: string;
+    is_payable: boolean;
+    tax: CheckoutTaxCharge[];
+    tax_included: Money;
+};
+
+export type CheckoutGateway = {
+    name: string;
+    label: string;
+    fx?: GatewayFx | null;
+};
+
+/** What is being paid for, each part on its own line, the coupon and the total. */
+export function PackageOrderCard({
+    name,
+    subtitle,
+    quote,
+    couponForm,
+    coupon,
+    couponTyped,
+    given,
+    changeHref,
+    changeLabel,
+}: {
+    name: string;
+    subtitle?: string | null;
+    quote: CheckoutQuote;
+    couponForm: ComponentProps<typeof CheckoutCoupon>['form'];
+    coupon: CheckoutCouponOutcome | null;
+    /** The code typed, when the outcome itself has none to show. */
+    couponTyped?: string | null;
+    given: GivenCoupon[];
+    /** The way back to choosing, at the top. */
+    changeHref: InertiaLinkProps['href'];
+    changeLabel: string;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard
+            title={t('onboarding.checkout.order')}
+            actions={
+                <Button asChild variant="outline" size="sm">
+                    <Link href={changeHref}>{changeLabel}</Link>
+                </Button>
+            }
+            contentClassName="p-0 sm:p-0"
+        >
+            <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
+                <span
+                    aria-hidden="true"
+                    className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-lg"
+                >
+                    <PackageIcon className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <p className="text-base font-semibold">{name}</p>
+                    {subtitle && (
+                        <p className="text-muted-foreground text-sm">
+                            {subtitle}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            <dl className="divide-border divide-y border-t">
+                {quote.lines.map((line, index) => (
+                    <div
+                        key={`${line.type}-${index}`}
+                        className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
+                    >
+                        <dt className="text-sm">{line.label}</dt>
+                        <dd>
+                            {/* A discount comes off: "−৳1,000.00",
+                                never "+", in the colour of a saving. */}
+                            {line.is_deduction ? (
+                                <span className="text-success tabular-nums">
+                                    −
+                                    <MoneyAmount
+                                        amount={line.amount}
+                                        direction="credit"
+                                    />
+                                </span>
+                            ) : (
+                                <MoneyAmount amount={line.amount} />
+                            )}
+                        </dd>
+                    </div>
+                ))}
+
+                {/*
+                    The tax behind the single Tax line, per rate (D19). Inclusive
+                    tax is shown here and nowhere else: it is already inside the
+                    fees above, and a second line would read as a second charge.
+                */}
+                {quote.tax.map((charge) => (
+                    <div
+                        key={`${charge.code}-${charge.rate_basis_points}-${charge.mode}`}
+                        className="text-muted-foreground flex items-center justify-between gap-4 px-4 py-2.5 text-sm sm:px-5"
+                    >
+                        <dt>
+                            {t('billing.tax.checkout_line', {
+                                label: charge.label,
+                                net: charge.net.formatted,
+                            })}
+                            {charge.mode === 'inclusive' &&
+                                ` · ${t('billing.tax.checkout_included', { amount: charge.tax.formatted })}`}
+                        </dt>
+                        <dd className="tabular-nums">{charge.tax.formatted}</dd>
+                    </div>
+                ))}
+
+                {/* A coupon code, just above what it changes (D118). */}
+                <div className="px-4 py-3 sm:px-5">
+                    <dt className="sr-only">{t('billing.coupons.title')}</dt>
+                    <dd>
+                        <CheckoutCoupon
+                            form={couponForm}
+                            coupon={coupon}
+                            typed={couponTyped}
+                            given={given}
+                        />
+                    </dd>
+                </div>
+
+                <div className="bg-muted/60 flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
+                    <dt className="text-sm font-semibold">
+                        {t('onboarding.checkout.total_payable')}
+                    </dt>
+                    <dd>
+                        <MoneyAmount amount={quote.total} size="large" />
+                    </dd>
+                </div>
+            </dl>
+        </SectionCard>
+    );
+}
+
+/** How to pay: the gateways, and the postal address when one is needed (D39). */
+export function PackagePaymentCard({
+    gateways,
+    gateway,
+    onGateway,
+    payerAddress,
+    errors,
+}: {
+    gateways: CheckoutGateway[];
+    gateway: string;
+    onGateway: (name: string) => void;
+    payerAddress: PayerAddress | null;
+    errors: Record<string, string | undefined>;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <SectionCard
+            title={t('onboarding.checkout.pay_title')}
+            description={t('onboarding.checkout.redirect_notice')}
+        >
+            <div className="space-y-4">
+                {gateways.length > 0 ? (
+                    <ChoiceList
+                        kind="radio"
+                        label={t('onboarding.checkout.pay_with')}
+                        stacked
+                        data-test="checkout-gateways"
+                    >
+                        {gateways.map((option) => (
+                            <ChoiceRow
+                                key={option.name}
+                                kind="radio"
+                                name="gateway"
+                                value={option.name}
+                                checked={gateway === option.name}
+                                onPick={() => onGateway(option.name)}
+                                title={
+                                    <GatewayName
+                                        name={option.name}
+                                        label={option.label}
+                                    />
+                                }
+                                description={
+                                    option.fx ? (
+                                        <GatewayFxNote fx={option.fx} />
+                                    ) : undefined
+                                }
+                            />
+                        ))}
+                    </ChoiceList>
+                ) : (
+                    <Notice
+                        tone="warning"
+                        role="alert"
+                        title={t('onboarding.checkout.no_gateway')}
+                        action={
+                            <Link
+                                href="/support"
+                                className="text-foreground text-sm font-medium underline underline-offset-4"
+                            >
+                                {t('onboarding.status.contact_support')}
+                            </Link>
+                        }
+                    />
+                )}
+
+                {errors.gateway && (
+                    <p className="text-danger text-sm font-medium">
+                        {errors.gateway}
+                    </p>
+                )}
+
+                {/* Asked only when the chosen method needs a postal address
+                    and none is on file (D39). */}
+                <PayerAddressFields
+                    payerAddress={payerAddress}
+                    gateway={gateway}
+                    errors={errors}
+                />
+            </div>
+        </SectionCard>
+    );
+}
+
+/** The amount restated on the button: the last chance to notice it is wrong. */
+export function PackagePayButton({
+    processing,
+    disabled,
+    total,
+}: {
+    processing: boolean;
+    disabled: boolean;
+    total: Money;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <div className="flex justify-end">
+            <SubmitButton
+                processing={processing}
+                processingLabel={t('onboarding.checkout.processing')}
+                disabled={disabled}
+                className="w-full sm:w-auto sm:min-w-48"
+            >
+                {t('onboarding.checkout.pay', { amount: total.formatted })}
+            </SubmitButton>
+        </div>
+    );
+}

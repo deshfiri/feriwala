@@ -1,5 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
 import Heading from '@/components/heading';
 import MoneyAmount from '@/components/money-amount';
 import Notice from '@/components/notice';
@@ -7,16 +6,14 @@ import PackageCard from '@/components/packages/package-card';
 import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
-import { edit as billingAddress } from '@/routes/subscription/billing-address';
-import { store } from '@/routes/subscription/change';
-import PackageChangeController from '@/actions/App/Http/Controllers/Erp/PackageChangeController';
-import CheckoutCoupon, {
-    type CheckoutCouponOutcome,
-    type GivenCoupon,
+import { checkout } from '@/routes/subscription/change';
+import type {
+    CheckoutCouponOutcome,
+    GivenCoupon,
 } from '@/components/checkout-coupon';
 import { isPositive, type Money } from '@/lib/money';
 import type { PackageCardFace } from '@/types';
-import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
+import type { GatewayFx } from '@/components/gateway-fx-note';
 
 type Excess = {
     feature: string;
@@ -77,25 +74,8 @@ type Props = {
  * No figure is computed here. They arrive calculated and this renders them
  * (§36.1).
  */
-export default function PackageChange({
-    current,
-    options,
-    coupon_code: couponCode = null,
-    given_coupons: givenCoupons = [],
-    gateways,
-    payer_address: payerAddress = null,
-}: Props) {
+export default function PackageChange({ current, options }: Props) {
     const { t, locale } = useTranslation();
-    const [choosing, setChoosing] = useState<string | null>(null);
-    const gateway = gateways[0]?.name ?? '';
-    const upgrades = options.filter((option) => option.direction === 'upgrade');
-    // The box shows the coupon as it stands across the upgrades: applied
-    // where it fits one, otherwise why it fits none. The saving is per package.
-    const outcomes = upgrades
-        .map((option) => option.coupon)
-        .filter((one): one is CheckoutCouponOutcome => one !== null);
-    const pageCoupon =
-        outcomes.find((one) => one.accepted) ?? outcomes[0] ?? null;
 
     const date = (value: string | null) =>
         value === null ? '—' : new Date(value).toLocaleDateString(locale);
@@ -105,25 +85,6 @@ export default function PackageChange({
             <Head title={t('package.change.title')} />
 
             <h1 className="sr-only">{t('package.change.title')}</h1>
-
-            {/* Every online payment is made with a complete billing address:
-                added once, under Settings, before a change is paid for. */}
-            {payerAddress !== null && (
-                <Notice
-                    tone="warning"
-                    className="mb-4"
-                    role="status"
-                    data-test="billing-address-needed"
-                >
-                    {t('package.change.billing_address_needed')}{' '}
-                    <Link
-                        href={billingAddress()}
-                        className="font-medium underline underline-offset-4"
-                    >
-                        {t('common.settings.nav.billing_address')}
-                    </Link>
-                </Notice>
-            )}
 
             <div className="space-y-4 sm:space-y-6">
                 <Heading
@@ -137,21 +98,6 @@ export default function PackageChange({
                     {current.expires_at !== null &&
                         ` · ${t('package.subscription.expires')} ${date(current.expires_at)}`}
                 </p>
-
-                {upgrades.length > 0 && (
-                    <div className="bg-card rounded-xl border p-4">
-                        <CheckoutCoupon
-                            form={PackageChangeController.applyCoupon.form()}
-                            coupon={
-                                pageCoupon === null
-                                    ? null
-                                    : { ...pageCoupon, discount: null }
-                            }
-                            typed={couponCode}
-                            given={givenCoupons}
-                        />
-                    </div>
-                )}
 
                 {options.length === 0 ? (
                     <p className="text-muted-foreground text-sm">
@@ -261,70 +207,29 @@ export default function PackageChange({
                                     }
                                     action={
                                         option.is_allowed ? (
-                                            <Form
-                                                {...store.form()}
-                                                options={{
-                                                    preserveScroll: true,
-                                                }}
-                                                onSubmit={() =>
-                                                    setChoosing(option.slug)
+                                            <Button
+                                                asChild
+                                                className="w-full"
+                                                data-tall=""
+                                                variant={
+                                                    option.card.badge
+                                                        ? 'default'
+                                                        : 'outline'
                                                 }
                                             >
-                                                {({ processing, errors }) => (
-                                                    <>
-                                                        <input
-                                                            type="hidden"
-                                                            name="package"
-                                                            value={option.slug}
-                                                        />
-                                                        {/* One gateway is chosen for
-                                                            the whole page; the server
-                                                            validates it against what
-                                                            is actually available. */}
-                                                        <input
-                                                            type="hidden"
-                                                            name="gateway"
-                                                            value={gateway}
-                                                        />
-
-                                                        <GatewayFxNote
-                                                            fx={gateways[0]?.fx}
-                                                        />
-
-                                                        {errors.package && (
-                                                            <p className="text-danger mb-2 text-sm font-medium">
-                                                                {errors.package}
-                                                            </p>
-                                                        )}
-
-                                                        <Button
-                                                            type="submit"
-                                                            className="w-full"
-                                                            data-tall=""
-                                                            variant={
-                                                                option.card
-                                                                    .badge
-                                                                    ? 'default'
-                                                                    : 'outline'
-                                                            }
-                                                            disabled={
-                                                                payerAddress !==
-                                                                    null ||
-                                                                (processing &&
-                                                                    choosing ===
-                                                                        option.slug)
-                                                            }
-                                                        >
-                                                            {t(
-                                                                'package.change.choose_named',
-                                                                {
-                                                                    name: option.package,
-                                                                },
-                                                            )}
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                <Link
+                                                    href={checkout(option.slug)}
+                                                    data-test={`checkout-${option.slug}`}
+                                                >
+                                                    {t(
+                                                        'package.change.continue',
+                                                        {
+                                                            package:
+                                                                option.package,
+                                                        },
+                                                    )}
+                                                </Link>
+                                            </Button>
                                         ) : (
                                             <Notice
                                                 tone="warning"

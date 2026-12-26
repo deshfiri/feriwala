@@ -1,56 +1,25 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Package as PackageIcon } from 'lucide-react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
-import SubmitButton from '@/components/forms/submit-button';
-import { ChoiceList, ChoiceRow } from '@/components/kyc/choice-list';
-import MoneyAmount from '@/components/money-amount';
-import Notice from '@/components/notice';
+import {
+    PackageOrderCard,
+    PackagePayButton,
+    PackagePaymentCard,
+    type CheckoutGateway,
+    type CheckoutQuote,
+} from '@/components/checkout/package-checkout';
 import OnboardingSteps from '@/components/onboarding/onboarding-steps';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
-import SectionCard from '@/components/section-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import CheckoutController from '@/actions/App/Http/Controllers/Erp/CheckoutController';
-import CheckoutCoupon, {
-    type CheckoutCouponOutcome,
-    type GivenCoupon,
+import type {
+    CheckoutCouponOutcome,
+    GivenCoupon,
 } from '@/components/checkout-coupon';
 import { useTranslation } from '@/hooks/use-translation';
-import type { Money } from '@/lib/money';
-import GatewayName from '@/components/gateway-name';
-import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
-import PayerAddressFields, {
-    type PayerAddress,
-} from '@/components/payer-address-fields';
+import type { PayerAddress } from '@/components/payer-address-fields';
 
-type QuoteLine = {
-    type: string;
-    label: string;
-    amount: Money;
-    is_deduction: boolean;
-};
-
-/** One rate's share of the tax, behind the single Tax line (D19). */
-type TaxCharge = {
-    code: string;
-    label: string;
-    rate_basis_points: number;
-    mode: string;
-    net: Money;
-    tax: Money;
-    gross: Money;
-};
-
-type Quote = {
-    lines: QuoteLine[];
-    subtotal: Money;
-    total: Money;
-    currency: string;
-    is_payable: boolean;
-    tax: TaxCharge[];
-    tax_included: Money;
-};
+type Quote = CheckoutQuote;
 
 /**
  * The activation checkout (§9).
@@ -87,7 +56,7 @@ export default function Checkout({
         /** Money arrived after the checkout expired. Do not invite another. */
         reconciling: boolean;
     };
-    gateways: { name: string; label: string; fx?: GatewayFx | null }[];
+    gateways: CheckoutGateway[];
     /** Null unless a gateway needs a postal address the account lacks. */
     payer_address?: PayerAddress | null;
 }) {
@@ -140,205 +109,33 @@ export default function Checkout({
 
                 {/* What is being paid for, each part on its own line (§9),
                     and the way back to the packages at the top. */}
-                <SectionCard
-                    title={t('onboarding.checkout.order')}
-                    actions={
-                        <Button asChild variant="outline" size="sm">
-                            <Link href="/packages">
-                                {t('onboarding.checkout.change_package')}
-                            </Link>
-                        </Button>
+                <PackageOrderCard
+                    name={pkg.name}
+                    subtitle={
+                        pkg.validity_days
+                            ? t('onboarding.checkout.validity', {
+                                  days: pkg.validity_days,
+                              })
+                            : null
                     }
-                    contentClassName="p-0 sm:p-0"
-                >
-                    <div className="flex items-center gap-3 px-4 py-4 sm:px-5">
-                        <span
-                            aria-hidden="true"
-                            className="bg-brand-subtle text-brand flex size-10 shrink-0 items-center justify-center rounded-lg"
-                        >
-                            <PackageIcon className="size-5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                            <p className="text-base font-semibold">
-                                {pkg.name}
-                            </p>
-                            {pkg.validity_days && (
-                                <p className="text-muted-foreground text-sm">
-                                    {t('onboarding.checkout.validity', {
-                                        days: pkg.validity_days,
-                                    })}
-                                </p>
-                            )}
-                        </div>
-                    </div>
-
-                    <dl className="divide-border divide-y border-t">
-                        {quote.lines.map((line) => (
-                            <div
-                                key={line.type}
-                                className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
-                            >
-                                <dt className="text-sm">{line.label}</dt>
-                                <dd>
-                                    {/* A discount comes off: "−৳1,000.00",
-                                        never "+", in the colour of a saving. */}
-                                    {line.is_deduction ? (
-                                        <span className="text-success tabular-nums">
-                                            −
-                                            <MoneyAmount
-                                                amount={line.amount}
-                                                direction="credit"
-                                            />
-                                        </span>
-                                    ) : (
-                                        <MoneyAmount amount={line.amount} />
-                                    )}
-                                </dd>
-                            </div>
-                        ))}
-
-                        {/*
-                            The tax behind the single Tax line, per rate (D19).
-                            A rolled-up figure cannot answer "at what rate, on
-                            what", which is the question anybody filing a
-                            return has. Inclusive tax is shown here and nowhere
-                            else: it is already inside the fees above, and a
-                            second line would read as a second charge.
-                        */}
-                        {quote.tax.map((charge) => (
-                            <div
-                                key={`${charge.code}-${charge.rate_basis_points}-${charge.mode}`}
-                                className="text-muted-foreground flex items-center justify-between gap-4 px-4 py-2.5 text-sm sm:px-5"
-                            >
-                                <dt>
-                                    {t('billing.tax.checkout_line', {
-                                        label: charge.label,
-                                        net: charge.net.formatted,
-                                    })}
-                                    {charge.mode === 'inclusive' &&
-                                        ` · ${t('billing.tax.checkout_included', { amount: charge.tax.formatted })}`}
-                                </dt>
-                                <dd className="tabular-nums">
-                                    {charge.tax.formatted}
-                                </dd>
-                            </div>
-                        ))}
-
-                        {/* A coupon code, just above what it changes (D118). */}
-                        <div className="px-4 py-3 sm:px-5">
-                            <dt className="sr-only">
-                                {t('billing.coupons.title')}
-                            </dt>
-                            <dd>
-                                <CheckoutCoupon
-                                    form={CheckoutController.applyCoupon.form()}
-                                    coupon={coupon}
-                                    given={given_coupons}
-                                />
-                            </dd>
-                        </div>
-
-                        <div className="bg-muted/60 flex items-center justify-between gap-4 px-4 py-4 sm:px-5">
-                            <dt className="text-sm font-semibold">
-                                {t('onboarding.checkout.total_payable')}
-                            </dt>
-                            <dd>
-                                <MoneyAmount
-                                    amount={quote.total}
-                                    size="large"
-                                />
-                            </dd>
-                        </div>
-                    </dl>
-                </SectionCard>
+                    quote={quote}
+                    couponForm={CheckoutController.applyCoupon.form()}
+                    coupon={coupon}
+                    given={given_coupons}
+                    changeHref="/packages"
+                    changeLabel={t('onboarding.checkout.change_package')}
+                />
 
                 <Form action="/checkout" method="post" className="space-y-4">
                     {({ processing, errors }) => (
                         <>
-                            <SectionCard
-                                title={t('onboarding.checkout.pay_title')}
-                                description={t(
-                                    'onboarding.checkout.redirect_notice',
-                                )}
-                            >
-                                <div className="space-y-4">
-                                    {gateways.length > 0 ? (
-                                        <ChoiceList
-                                            kind="radio"
-                                            label={t(
-                                                'onboarding.checkout.pay_with',
-                                            )}
-                                            stacked
-                                            data-test="checkout-gateways"
-                                        >
-                                            {gateways.map((option) => (
-                                                <ChoiceRow
-                                                    key={option.name}
-                                                    kind="radio"
-                                                    name="gateway"
-                                                    value={option.name}
-                                                    checked={
-                                                        gateway === option.name
-                                                    }
-                                                    onPick={() =>
-                                                        setGateway(option.name)
-                                                    }
-                                                    title={
-                                                        <GatewayName
-                                                            name={option.name}
-                                                            label={option.label}
-                                                        />
-                                                    }
-                                                    description={
-                                                        option.fx ? (
-                                                            <GatewayFxNote
-                                                                fx={option.fx}
-                                                            />
-                                                        ) : undefined
-                                                    }
-                                                />
-                                            ))}
-                                        </ChoiceList>
-                                    ) : (
-                                        <Notice
-                                            tone="warning"
-                                            role="alert"
-                                            title={t(
-                                                'onboarding.checkout.no_gateway',
-                                            )}
-                                            action={
-                                                <Link
-                                                    href="/support"
-                                                    className="text-foreground text-sm font-medium underline underline-offset-4"
-                                                >
-                                                    {t(
-                                                        'onboarding.status.contact_support',
-                                                    )}
-                                                </Link>
-                                            }
-                                        />
-                                    )}
-
-                                    {errors.gateway && (
-                                        <p className="text-danger text-sm font-medium">
-                                            {errors.gateway}
-                                        </p>
-                                    )}
-
-                                    {/*
-                                        EPS needs the payer's postal address,
-                                        and a new Partner pays before
-                                        onboarding asks where they live (D39).
-                                        Asked here only when the chosen method
-                                        needs it and none is on file.
-                                    */}
-                                    <PayerAddressFields
-                                        payerAddress={payerAddress}
-                                        gateway={gateway}
-                                        errors={errors}
-                                    />
-                                </div>
-                            </SectionCard>
+                            <PackagePaymentCard
+                                gateways={gateways}
+                                gateway={gateway}
+                                onGateway={setGateway}
+                                payerAddress={payerAddress}
+                                errors={errors}
+                            />
 
                             {deadline.expires_at !== null && (
                                 <p className="text-muted-foreground text-sm">
@@ -350,28 +147,17 @@ export default function Checkout({
                                 </p>
                             )}
 
-                            {/* The amount is restated on the button: the last
-                                chance to notice it is wrong. */}
-                            <div className="flex justify-end">
-                                <SubmitButton
-                                    processing={processing}
-                                    processingLabel={t(
-                                        'onboarding.checkout.processing',
-                                    )}
-                                    disabled={
-                                        gateways.length === 0 ||
-                                        !quote.is_payable ||
-                                        // A payment is already being reconciled.
-                                        // Paying again would be paying twice.
-                                        deadline.reconciling
-                                    }
-                                    className="w-full sm:w-auto sm:min-w-48"
-                                >
-                                    {t('onboarding.checkout.pay', {
-                                        amount: quote.total.formatted,
-                                    })}
-                                </SubmitButton>
-                            </div>
+                            <PackagePayButton
+                                processing={processing}
+                                total={quote.total}
+                                disabled={
+                                    gateways.length === 0 ||
+                                    !quote.is_payable ||
+                                    // A payment is already being reconciled.
+                                    // Paying again would be paying twice.
+                                    deadline.reconciling
+                                }
+                            />
                         </>
                     )}
                 </Form>

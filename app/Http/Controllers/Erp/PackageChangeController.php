@@ -127,6 +127,54 @@ class PackageChangeController extends Controller
     }
 
     /**
+     * The checkout for moving to `$package` (D136): the same page as buying a
+     * package, with the order line by line, the coupon, the total, how to pay
+     * and the billing address. Only a move the account may make: from a paid
+     * package, only up; a move it does not fit goes back to the list, which
+     * says why.
+     */
+    public function checkout(Request $request, Package $package, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $current = $this->currentTerm($account);
+
+        if ($current === null) {
+            return to_route('packages.index');
+        }
+
+        $package->loadMissing(['features', 'charges']);
+        $plan = $package->isAvailable() && $package->id !== $current->package_id
+            ? $this->planner->plan($current, $package, $this->holdings->counts($account))
+            : null;
+
+        if ($plan === null || ! $plan->isAllowed() || (! $plan->isUpgrade() && $current->isPaidPackage())) {
+            return to_route('subscription.change.index');
+        }
+
+        $coupon = $this->couponOutcome($request, $account, $package, $plan);
+        $available = $gateways->availableFor(Currency::base());
+
+        return Inertia::render('settings/package-checkout', [
+            'package' => [
+                'slug' => $package->slug,
+                'name' => $package->name,
+            ],
+            'current' => $current->terms()?->name,
+            'effective_from' => $plan->effectiveFrom->toIso8601String(),
+            'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
+            'coupon' => $coupon?->toArray(),
+            'coupon_code' => $request->session()->get($this->picker->codeKey(self::COUPON_CHECKOUT)),
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
+            'gateways' => array_map(fn (string $name) => [
+                'name' => $name,
+                'label' => config("payment.gateways.{$name}.label", $name),
+                'fx' => $gateways->conversionNotice($name, Currency::base()),
+            ], $available),
+            'payer_address' => $payerAddress->forCheckout($account, array_values($available)),
+        ]);
+    }
+
+    /**
      * Open the change and hand off to the gateway.
      */
     public function store(
