@@ -69,6 +69,11 @@ class OpenPackageChange
 
             $plan = $this->planner->plan($locked, $target, $currentCounts);
 
+            // From a paid package the only way is up (owner, 2026-12-26, D136).
+            if (! $plan->isUpgrade() && $locked->isPaidPackage()) {
+                throw new RuntimeException((string) __('package.change.upgrade_only'));
+            }
+
             if (! $plan->isAllowed()) {
                 throw new RuntimeException('This account is over the limits of that package.');
             }

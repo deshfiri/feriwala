@@ -52,6 +52,14 @@ function mobilePackagesTarget(string $fee = '8000.00'): Package
     ]);
 }
 
+/**
+ * Makes the term one for a free package: only those can be cancelled (D136).
+ */
+function mobilePackagesFreeTerm(UserPackage $term): void
+{
+    $term->forceFill(['terms' => array_merge($term->terms ?? [], ['fee' => '0.00'])])->save();
+}
+
 function mobilePackagesRenewable(UserPackage $term): void
 {
     $term->forceFill(['expires_at' => now()->addDays(5)])->save();
@@ -132,6 +140,7 @@ describe('the subscription', function () {
     });
 
     test('is cancelled with a reason, and the term stops', function () {
+        mobilePackagesFreeTerm($this->term);
         Sanctum::actingAs($this->owner);
 
         $this->postJson(route('mobile.v1.packages.subscription.cancel'), ['reason' => 'Closing the business'])
@@ -166,9 +175,20 @@ describe('the subscription', function () {
             ->assertJsonPath('current.id', $this->term->public_id)
             ->assertJsonMissing(['id' => $theirs->public_id]);
 
+        mobilePackagesFreeTerm($this->term);
         $this->postJson(route('mobile.v1.packages.subscription.cancel'), ['reason' => 'Closing the business'])->assertOk();
 
         expect($theirs->refresh()->status)->toBe(UserPackageStatus::Active);
+    });
+
+    test('a paid package is never cancelled, only moved up (D136)', function () {
+        Sanctum::actingAs($this->owner);
+
+        $this->postJson(route('mobile.v1.packages.subscription.cancel'), ['reason' => 'Closing the business'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reason');
+
+        expect($this->term->refresh()->status)->toBe(UserPackageStatus::Active);
     });
 
     test('a login with no business account has no subscription', function () {

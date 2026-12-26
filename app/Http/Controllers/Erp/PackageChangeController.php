@@ -21,6 +21,7 @@ use App\Domain\Package\Data\PackageChangePlan;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Package\PackageCard;
 use App\Domain\Package\PackageChangePlanner;
 use App\Domain\Package\Queries\AccountHoldings;
 use App\Http\Controllers\Controller;
@@ -66,6 +67,7 @@ class PackageChangeController extends Controller
         protected PackageCouponPicker $picker,
         protected CouponFinder $finder,
         protected ReserveCoupon $reserveCoupon,
+        protected PackageCard $cards,
     ) {}
 
     public function index(Request $request, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
@@ -81,21 +83,27 @@ class PackageChangeController extends Controller
 
         $options = Package::query()
             ->available()
-            ->with(['features', 'charges'])
+            ->with(['features', 'charges', 'buildsOn'])
             ->whereKeyNot($current->package_id)
             ->orderBy('fee')
             ->get()
-            ->map(function (Package $package) use ($current, $counts, $account, $request) {
-                $plan = $this->planner->plan($current, $package, $counts);
+            ->map(fn (Package $package) => [$package, $this->planner->plan($current, $package, $counts)])
+            // From a paid package the only way is up (D136).
+            ->filter(fn (array $pair) => $pair[1]->isUpgrade() || ! $current->isPaidPackage())
+            ->map(function (array $pair) use ($account, $request) {
+                [$package, $plan] = $pair;
                 // Each package's own coupon outcome: a code can be for one package and not another.
                 $coupon = $this->couponOutcome($request, $account, $package, $plan);
 
                 return array_merge($plan->toArray(), [
                     'slug' => $package->slug,
+                    // What the package's card says (D136).
+                    'card' => $this->cards->present($package),
                     'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
                     'coupon' => $coupon?->toArray(),
                 ]);
             })
+            ->values()
             ->all();
 
         return Inertia::render('settings/package-change', [
@@ -115,6 +123,54 @@ class PackageChangeController extends Controller
 
             // Asked for once, before the first payment, when none is on file.
             'payer_address' => $payerAddress->forCheckout($account, array_values($gateways->availableFor(Currency::base()))),
+        ]);
+    }
+
+    /**
+     * The checkout for moving to `$package` (D136): the same page as buying a
+     * package, with the order line by line, the coupon, the total, how to pay
+     * and the billing address. Only a move the account may make: from a paid
+     * package, only up; a move it does not fit goes back to the list, which
+     * says why.
+     */
+    public function checkout(Request $request, Package $package, PaymentGatewayManager $gateways, CollectPayerAddress $payerAddress): Response|RedirectResponse
+    {
+        $account = $this->businessAccountFor($request);
+        $current = $this->currentTerm($account);
+
+        if ($current === null) {
+            return to_route('packages.index');
+        }
+
+        $package->loadMissing(['features', 'charges']);
+        $plan = $package->isAvailable() && $package->id !== $current->package_id
+            ? $this->planner->plan($current, $package, $this->holdings->counts($account))
+            : null;
+
+        if ($plan === null || ! $plan->isAllowed() || (! $plan->isUpgrade() && $current->isPaidPackage())) {
+            return to_route('subscription.change.index');
+        }
+
+        $coupon = $this->couponOutcome($request, $account, $package, $plan);
+        $available = $gateways->availableFor(Currency::base());
+
+        return Inertia::render('settings/package-checkout', [
+            'package' => [
+                'slug' => $package->slug,
+                'name' => $package->name,
+            ],
+            'current' => $current->terms()?->name,
+            'effective_from' => $plan->effectiveFrom->toIso8601String(),
+            'quote' => $this->quoteFor($plan, $account, $coupon)->toArray(),
+            'coupon' => $coupon?->toArray(),
+            'coupon_code' => $request->session()->get($this->picker->codeKey(self::COUPON_CHECKOUT)),
+            'given_coupons' => $this->finder->givenTo($account, CouponModule::Package),
+            'gateways' => array_map(fn (string $name) => [
+                'name' => $name,
+                'label' => config("payment.gateways.{$name}.label", $name),
+                'fx' => $gateways->conversionNotice($name, Currency::base()),
+            ], $available),
+            'payer_address' => $payerAddress->forCheckout($account, array_values($available)),
         ]);
     }
 

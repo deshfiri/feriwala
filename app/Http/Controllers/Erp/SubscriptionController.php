@@ -56,7 +56,8 @@ class SubscriptionController extends Controller
              */
             'can' => [
                 'renew' => $term !== null && $policy->isRenewable($term),
-                'cancel' => $this->managesAccount($request),
+                // A paid package is never cancelled by the partner (D136).
+                'cancel' => $this->managesAccount($request) && ! ($term?->isPaidPackage() ?? false),
             ],
 
             // Why not, in the account holder's own words. A missing button that
