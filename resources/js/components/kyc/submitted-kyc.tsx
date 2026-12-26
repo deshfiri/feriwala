@@ -21,6 +21,8 @@ export type KycFact = {
     preview: string | null;
     requirement: string;
     slot: string;
+    /** A number staff typed in by hand (D134): its own recorded reveal route. */
+    url?: string;
 } | null;
 
 /** What the account page's cards take from the round (D130). */
@@ -210,13 +212,15 @@ export function KycFactValue({
     const { t } = useTranslation();
 
     if (fact?.preview) {
+        const own = fact.url;
+
         return (
             <RevealableValue
                 requirement={fact.requirement}
                 slot={fact.slot}
                 preview={fact.preview}
                 allowed={allowed}
-                url={url}
+                url={own ? () => own : url}
             />
         );
     }

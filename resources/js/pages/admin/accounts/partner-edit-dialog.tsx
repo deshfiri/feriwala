@@ -13,6 +13,7 @@ import BanijAddressFields, {
     type PlaceForm,
 } from '@/components/address-book/banij-address-fields';
 import IdDocumentFields, {
+    kycInput,
     type KycFill,
 } from '@/components/kyc/id-document-fields';
 import type { KycFacts } from '@/components/kyc/submitted-kyc';
@@ -117,16 +118,21 @@ export default function PartnerEditDialog({
     const [homePicked, setHomePicked] = useState(false);
     const f = (key: string) => t(`account.profile_edit.fields.${key}`);
 
-    // A KYC number, filled in here into their KYC (D133): what it holds now
-    // shows as the hint, and typing replaces it; left empty, it stays.
+    // A KYC number, filled in here: into their KYC while it is open (D133),
+    // kept as typed in by staff otherwise (D134). What is on record now shows
+    // as the hint, and typing replaces it; left empty, it stays.
     const kyc = edit.kyc ?? { open: false, fields: [] };
     const kycField = (
         key: 'trade_licence_number' | 'tin_number' | 'bin_number',
         label: string,
         errors: Record<string, string | undefined>,
     ) => {
-        const asked = kyc.fields.includes(key);
-        const now = facts?.[key]?.preview ?? null;
+        const input = kycInput(
+            kyc,
+            key,
+            facts?.[key]?.preview,
+            t('account.profile_edit.kyc.given'),
+        );
 
         return (
             <FormField
@@ -138,16 +144,10 @@ export default function PartnerEditDialog({
                     <Input
                         {...field}
                         name={`kyc[${key}]`}
-                        // Why it cannot be filled in, or what it holds now: in
-                        // the box itself, with no small print under it.
-                        placeholder={
-                            !asked
-                                ? t('account.profile_edit.kyc.not_asked')
-                                : !kyc.open
-                                  ? t('account.profile_edit.kyc.locked')
-                                  : (now ?? '')
-                        }
-                        disabled={!asked || !kyc.open}
+                        // What is on record now: in the box itself, with no
+                        // small print under it.
+                        placeholder={input.placeholder}
+                        disabled={input.disabled}
                         autoComplete="off"
                     />
                 )}

@@ -11,10 +11,12 @@ use App\Domain\Kyc\Enums\KycAudience;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\Models\KycBatch;
+use App\Domain\Kyc\Models\StaffEnteredDetail;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -292,12 +294,12 @@ describe('filling in what is missing (D133)', function () {
                 ->where('kyc_submitted.facts.id_number.label', 'Passport number')
                 ->where('kyc_submitted.facts.id_number.requirement', $passport));
 
-        // A document the round does not ask for is refused.
+        // A document that is not one of the three is refused.
         $this->actingAs($this->superAdmin, 'web')
             ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
                 'kyc' => ['id_document' => 'no_such_document', 'id_number' => 'X1'],
             ]))
-            ->assertSessionHasErrors('kyc.id_number');
+            ->assertSessionHasErrors('kyc.id_document');
     });
 
     it('refuses a KYC number once the round has been sent for review', function () {
@@ -314,6 +316,53 @@ describe('filling in what is missing (D133)', function () {
             ->assertSessionHasErrors('kyc.id_number');
     });
 
+    it('keeps numbers their KYC never asked for as typed in by staff, after activation, masked until revealed on record', function () {
+        $account = testBusinessAccount(AccountStatus::Active);
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('profile_edit.kyc.modes.id_number', 'manual')
+                ->where('profile_edit.kyc.modes.tin_number', 'manual')
+                ->where('profile_edit.kyc.documents.1.key', 'Passport'));
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_document' => 'Passport', 'id_number' => 'A01234567', 'tin_number' => '123456789012'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $detail = StaffEnteredDetail::query()->where('business_account_id', $account->id)->where('field', 'id_number')->sole();
+        expect($detail->document)->toBe('Passport')
+            ->and(DB::table('staff_entered_details')->where('id', $detail->id)->value('value'))->not->toContain('A01234567');
+
+        $this->actingAs($this->superAdmin, 'web')->get(route('admin.accounts.show', $account))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('kyc_facts.id_document', 'Passport')
+                ->where('kyc_facts.id_number.label', 'Passport number')
+                ->where('kyc_facts.id_number.preview', '•••••4567')
+                ->where('kyc_facts.tin_number.preview', '••••••••9012')
+                ->where('kyc_facts.id_number.url', route('admin.accounts.entered-detail', [$account, 'id_number'])));
+
+        $this->actingAs($this->superAdmin, 'web')
+            ->getJson(route('admin.accounts.entered-detail', [$account, 'id_number']))
+            ->assertOk()
+            ->assertJson(['value' => 'A01234567']);
+
+        expect(AuditLog::query()->where('action', 'account.details_entered_by_staff')->sole()->after)->toMatchArray(['id_number' => '•••••4567', 'id_document' => 'Passport'])
+            ->and(AuditLog::query()->where('action', 'account.entered_detail_viewed')->exists())->toBeTrue();
+
+        // Typed again, it replaces the one kept.
+        $this->actingAs($this->superAdmin, 'web')
+            ->put(route('admin.accounts.details.profile', $account), accountCardsPersonal($account, [
+                'kyc' => ['id_document' => 'National ID', 'id_number' => '1990123456789'],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        expect(StaffEnteredDetail::query()->where('business_account_id', $account->id)->where('field', 'id_number')->sole())
+            ->document->toBe('National ID')
+            ->value->toBe('1990123456789');
+    });
+
     it("keeps the owner's home in the Banij format, recorded", function () {
         $account = testBusinessAccount(AccountStatus::Active);
 
@@ -328,7 +377,7 @@ describe('filling in what is missing (D133)', function () {
     });
 });
 
-it("refuses a vendor's KYC number while they have no open round, and saves nothing", function () {
+it("keeps a vendor's numbers as typed in by staff while they have no open round", function () {
     $supplier = Supplier::factory()->create(['business_type' => 'sole_proprietorship', 'country_code' => 'BD', 'contact_person_name' => 'Before']);
 
     $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
@@ -336,10 +385,30 @@ it("refuses a vendor's KYC number while they have no open round, and saves nothi
             'contact_person_name' => 'After',
             'mobile' => (string) $supplier->mobile,
             'country_code' => 'BD',
-            'kyc' => ['bin_number' => '000111222'],
+            'kyc' => ['bin_number' => '000111222', 'date_of_birth' => '1990-05-04'],
             'reason' => 'The account holder asked for this change.',
         ])
-        ->assertSessionHasErrors('kyc.bin_number');
+        ->assertSessionHasNoErrors();
 
-    expect($supplier->refresh()->contact_person_name)->toBe('Before');
+    expect($supplier->refresh()->contact_person_name)->toBe('After')
+        ->and(StaffEnteredDetail::query()->where('supplier_id', $supplier->id)->pluck('value', 'field')->all())
+        ->toEqual(['bin_number' => '000111222', 'date_of_birth' => '1990-05-04'])
+        ->and(AuditLog::query()->where('action', 'supplier.details_entered_by_staff')->exists())->toBeTrue();
+});
+
+it('refuses a date of birth that is not a past date, and saves nothing', function () {
+    $supplier = Supplier::factory()->create(['business_type' => 'sole_proprietorship', 'country_code' => 'BD', 'contact_person_name' => 'Before']);
+
+    $this->actingAs(testPlatformStaff(PlatformRole::SupplierManager), 'web')
+        ->put(route('admin.suppliers.details.update', $supplier), [
+            'contact_person_name' => 'After',
+            'mobile' => (string) $supplier->mobile,
+            'country_code' => 'BD',
+            'kyc' => ['date_of_birth' => now()->addDay()->toDateString()],
+            'reason' => 'The account holder asked for this change.',
+        ])
+        ->assertSessionHasErrors('kyc.date_of_birth');
+
+    expect($supplier->refresh()->contact_person_name)->toBe('Before')
+        ->and(StaffEnteredDetail::query()->count())->toBe(0);
 });

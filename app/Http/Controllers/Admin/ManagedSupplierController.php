@@ -7,6 +7,7 @@ use App\Domain\Account\Actions\VerifyContactManually;
 use App\Domain\Account\ContactVerification\ManualCheckMethod;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Kyc\Actions\SaveStaffEnteredDetails;
 use App\Domain\Kyc\Actions\UploadKycDocumentOnBehalf;
 use App\Domain\Kyc\Exceptions\KycUploadRefused;
 use App\Domain\Kyc\Queries\SubmittedKyc;
@@ -127,36 +128,19 @@ class ManagedSupplierController extends Controller
             ->with('success', __('supplier.onboarding.draft_deleted'));
     }
 
-    public function updateDetails(Request $request, Supplier $supplier, UpdateSupplierProfileByStaff $update, SupplierPlaces $places, SubmittedKyc $submittedKyc, UploadKycDocumentOnBehalf $kycOnBehalf): RedirectResponse
+    public function updateDetails(Request $request, Supplier $supplier, UpdateSupplierProfileByStaff $update, SupplierPlaces $places, SubmittedKyc $submittedKyc, UploadKycDocumentOnBehalf $kycOnBehalf, SaveStaffEnteredDetails $enteredDetails): RedirectResponse
     {
         Gate::authorize('update', $supplier);
 
         // A missing KYC number (or the date of birth given with the identity
-        // document) typed in here goes into their KYC, while it is open (D133).
-        $round = $submittedKyc->targetsForSupplier($supplier);
+        // document) typed in here goes into their KYC while the round that
+        // asks it is open (D133); otherwise it is kept as typed in by staff
+        // (D134). One the KYC already holds stays as it is.
+        $typed = SubmittedKyc::typed($submittedKyc->targetsForSupplier($supplier), (array) $request->input('kyc', []), $request->input('kyc.id_document'));
         $kycValues = [];
 
-        foreach (SubmittedKyc::CARD_FIELDS as $field) {
-            $value = trim((string) $request->input('kyc.'.$field, ''));
-
-            if ($value === '') {
-                continue;
-            }
-
-            // An identity number and its date of birth go under the document
-            // chosen: National ID, Passport or Driving Licence.
-            $identity = SubmittedKyc::identityTargets($round, $request->input('kyc.id_document'));
-            $target = match ($field) {
-                'id_number' => $identity['number'] ?? null,
-                'date_of_birth' => $identity['dob'] ?? null,
-                default => $round['targets'][$field] ?? null,
-            };
-
-            if (mb_strlen($value) > 255 || ! $round['open'] || $target === null) {
-                throw ValidationException::withMessages(['kyc.'.$field => __('kyc.manage.locked')]);
-            }
-
-            $kycValues[$target] = ['field' => $field, 'value' => $value];
+        foreach ($typed['kyc'] as $each) {
+            $kycValues[$each['target']] = ['field' => $each['field'], 'value' => $each['value']];
         }
 
         // Addresses in the Banij format (D128): a block left empty keeps the
@@ -180,19 +164,21 @@ class ManagedSupplierController extends Controller
             $input[$block] = $places->preview($place);
         }
 
-        DB::transaction(function () use ($request, $supplier, $update, $input, $places, $given, $kycValues, $kycOnBehalf): void {
+        DB::transaction(function () use ($request, $supplier, $update, $input, $places, $given, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
             $update->handle($this->actor($request), $supplier, $input);
             $places->save($supplier->refresh(), $given);
 
             if ($kycValues !== []) {
                 try {
-                    $kycOnBehalf->forSupplierMany($supplier, $this->actor($request), [], (string) $input['reason'], values: array_map(fn (array $typed) => $typed['value'], $kycValues));
+                    $kycOnBehalf->forSupplierMany($supplier, $this->actor($request), [], (string) $input['reason'], values: array_map(fn (array $each) => $each['value'], $kycValues));
                 } catch (InvalidArgumentException $refused) {
                     $field = $refused instanceof KycUploadRefused ? ($kycValues[$refused->target]['field'] ?? array_values($kycValues)[0]['field']) : array_values($kycValues)[0]['field'];
 
                     throw ValidationException::withMessages(['kyc.'.$field => $refused->getMessage()]);
                 }
             }
+
+            $enteredDetails->handle($this->actor($request), $supplier, $typed['manual'], $typed['document'], (string) $input['reason']);
         });
 
         return back()->with('success', __('account.profile_edit.saved'));
