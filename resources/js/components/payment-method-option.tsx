@@ -21,18 +21,25 @@ export type PaymentMethodChoice = {
  * A wallet that cannot cover the payment stays on the screen, greyed out and
  * saying so in words, rather than disappearing — the person is told where it is
  * and why it cannot be used, and nothing here compares an amount in the browser.
+ *
+ * Where the screen lets the wallet pay part and a gateway the rest (D138), a
+ * short wallet with something to spend is given as `part`, the amount it would
+ * pay: it becomes a box to tick beside the gateways instead of a greyed-out row.
  */
 export default function PaymentMethodOption({
     option,
     selected,
     onSelect,
+    part = null,
 }: {
     option: PaymentMethodChoice;
     selected: boolean;
     onSelect: () => void;
+    part?: Money | null;
 }) {
     const { t } = useTranslation();
-    const usable = option.sufficient !== false;
+    const asPart = part !== null && option.sufficient === false;
+    const usable = option.sufficient !== false || asPart;
     const isWallet = option.balance !== undefined && option.balance !== null;
 
     return (
@@ -47,9 +54,9 @@ export default function PaymentMethodOption({
             )}
         >
             <input
-                type="radio"
-                name="payment_method"
-                value={option.name}
+                type={asPart ? 'checkbox' : 'radio'}
+                name={asPart ? 'pay_part_from_wallet' : 'payment_method'}
+                value={asPart ? '1' : option.name}
                 checked={selected && usable}
                 disabled={!usable}
                 onChange={onSelect}
@@ -58,11 +65,16 @@ export default function PaymentMethodOption({
             <span className="min-w-0">
                 <GatewayName name={option.name} label={option.label} />
                 <GatewayFxNote fx={option.fx} />
-                {isWallet && option.balance && (
+                {isWallet && option.balance && !asPart && (
                     <span className="text-muted-foreground block text-xs">
                         {t('wallet.pay.available', {
                             amount: option.balance.formatted,
                         })}
+                    </span>
+                )}
+                {asPart && (
+                    <span className="text-muted-foreground block text-xs">
+                        {t('wallet.pay.part', { amount: part?.formatted })}
                     </span>
                 )}
                 {!usable && (

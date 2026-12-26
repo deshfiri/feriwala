@@ -465,3 +465,74 @@ describe('wholesale checkout wallet', () => {
         expect(screen.getAllByText('Wallet').length).toBeGreaterThan(0);
     });
 });
+
+/**
+ * Part from the wallet, the rest online (D138): a short wallet with money to
+ * spend is a box to tick; ticked, the page shows the server's figures and sends
+ * the gateway, the choice and the wallet's part as shown.
+ */
+describe('wholesale checkout, part from the wallet (D138)', () => {
+    const short = () =>
+        checkout({
+            confirmation: null,
+            payment_methods: [
+                { name: 'sslcommerz', label: 'SSLCommerz' },
+                {
+                    name: 'wallet',
+                    label: 'Wallet',
+                    balance: money('6000.00'),
+                    sufficient: false,
+                },
+            ],
+            wallet_part: {
+                balance: money('6000.00'),
+                wallet: money('6000.00'),
+                online: money('14000.00'),
+            },
+        });
+
+    it('offers the short wallet as a box to tick, not a greyed-out choice', () => {
+        render(<WholesaleCheckout checkout={short()} />);
+
+        const tick = document.querySelector(
+            'input[name="pay_part_from_wallet"]',
+        ) as HTMLInputElement;
+
+        expect(tick).toHaveAttribute('type', 'checkbox');
+        expect(tick).not.toBeDisabled();
+        expect(tick).not.toBeChecked();
+        expect(screen.getByText('wallet.pay.part')).toBeInTheDocument();
+        expect(screen.queryByText('wallet.pay.insufficient')).toBeNull();
+        expect(document.querySelector('[data-test="wallet-part"]')).toBeNull();
+    });
+
+    it('shows the total, the balance, the wallet part and what is left online once ticked, and sends them as shown', () => {
+        render(<WholesaleCheckout checkout={short()} />);
+
+        fireEvent.click(
+            document.querySelector(
+                'input[name="pay_part_from_wallet"]',
+            ) as HTMLInputElement,
+        );
+
+        const breakdown = document.querySelector(
+            '[data-test="wallet-part"]',
+        ) as HTMLElement;
+
+        expect(breakdown).toHaveTextContent('wholesale.checkout.split.balance');
+        expect(breakdown).toHaveTextContent('wholesale.checkout.split.wallet');
+        expect(breakdown).toHaveTextContent('wholesale.checkout.split.online');
+        expect(breakdown).toHaveTextContent('৳14000.00');
+
+        const form = screen
+            .getByRole('button', { name: /wholesale\.checkout\.place\.online/ })
+            .closest('form') as HTMLFormElement;
+        const sent = Object.fromEntries(new FormData(form).entries());
+
+        expect(sent).toMatchObject({
+            payment_method: 'sslcommerz',
+            pay_part_from_wallet: '1',
+            wallet_part: '6000.00',
+        });
+    });
+});

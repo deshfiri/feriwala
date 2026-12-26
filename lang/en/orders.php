@@ -175,6 +175,8 @@ return [
 
     'payment' => [
         'reference' => 'Payment reference',
+        'online_part' => 'Paid online',
+        'wallet_held' => 'Set aside from wallet',
         'method' => 'Payment method',
         'status' => 'Payment status',
         'stock' => 'Stock',
@@ -594,6 +596,7 @@ return [
             'payment_method' => 'Paid by',
             'reference' => 'Payment reference',
             'gateway' => 'Gateway',
+            'wallet_part' => 'Paid from wallet',
             'expires_at' => 'Payment window closes',
             'completed_at' => 'Paid',
             'reservation' => 'Stock reservation',
@@ -1517,6 +1520,7 @@ return [
         'download' => 'Download PDF',
         'view' => 'View invoice :number',
         'view_short' => 'View invoice',
+        'view_wallet_short' => 'Wallet part invoice',
         'none' => 'The invoice is issued once your payment is confirmed.',
         'computer_generated' => 'This is a computer-generated invoice. No signature is required.',
         'ship_to' => 'Ship to',

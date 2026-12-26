@@ -107,6 +107,12 @@ return [
             'none' => 'No payment method is available right now. Please contact support.',
         ],
 
+        'split' => [
+            'balance' => 'Wallet balance',
+            'wallet' => 'Paid from wallet',
+            'online' => 'Pay online',
+        ],
+
         'place' => [
             'help' => 'Pay online or from your wallet.',
             'online' => 'Continue to payment',
@@ -242,5 +248,8 @@ return [
         'billing_address_incomplete' => 'Complete your billing address — street, city, district and 4-digit postcode — before paying online.',
         'payment_method_unavailable' => 'Choose one of the payment methods offered.',
         'checkout_changed' => 'Your order changed while this page was open. Review the updated summary and confirm again.',
+        'wallet_empty' => 'Your wallet has nothing to spend right now. Choose a payment method for the whole order.',
+        'wallet_covers_all' => 'Your wallet now covers the whole order. Choose Wallet to pay it all from there.',
+        'wallet_changed' => 'Your wallet balance changed while this page was open. Check the new amounts and try again.',
     ],
 ];

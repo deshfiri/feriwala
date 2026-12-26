@@ -5,6 +5,8 @@ namespace App\Domain\Order\Actions;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Billing\Actions\RecordPaymentFromQuote;
 use App\Domain\Billing\Actions\ReserveCoupon;
+use App\Domain\Billing\Actions\SettleWalletPart;
+use App\Domain\Billing\Data\SplitPaymentQuote;
 use App\Domain\Billing\Enums\PaymentPurpose;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Catalog\Models\ProductAttributeValue;
@@ -29,11 +31,15 @@ use App\Domain\Supplier\Actions\AccrueSupplierPayable;
 use App\Domain\Supplier\Actions\AllocateSupplierOrderLine;
 use App\Domain\Supplier\Data\SupplierAllocation;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
+use App\Domain\Wallet\Enums\LedgerTransactionType;
+use App\Domain\Wallet\Exceptions\WalletOperationRefused;
 use App\Domain\Wallet\WalletPaymentMethod;
+use App\Domain\Wholesale\Actions\ConfirmCheckout;
 use App\Domain\Wholesale\Actions\OpenCart;
 use App\Domain\Wholesale\Data\CheckoutLineCharge;
 use App\Domain\Wholesale\Data\CheckoutQuote;
 use App\Domain\Wholesale\Data\WholesalePaymentQuote;
+use App\Domain\Wholesale\Exceptions\CheckoutRefused;
 use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Domain\Wholesale\WholesaleMinimums;
@@ -103,6 +109,7 @@ class PlaceWholesaleOrder
         protected DatabaseManager $database,
         protected StockEnforcement $enforcement,
         protected ReservationWindows $windows,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -114,6 +121,7 @@ class PlaceWholesaleOrder
         string $fingerprintSeen,
         ?string $customerNote = null,
         ?IntendedResaleChannel $resaleChannel = null,
+        ?string $walletPartSeen = null,
     ): Order {
         /*
          * An outstanding KYC re-verification can stop new wholesale orders
@@ -143,7 +151,7 @@ class PlaceWholesaleOrder
 
         try {
             return $this->database->transaction(
-                fn () => $this->place($user, $account, $cart, $fingerprintSeen, $customerNote, $resaleChannel)
+                fn () => $this->place($user, $account, $cart, $fingerprintSeen, $customerNote, $resaleChannel, $walletPartSeen)
             );
         } catch (UniqueConstraintViolationException $exception) {
             // A racing submission of the same confirmation won. Its order is the answer.
@@ -185,6 +193,7 @@ class PlaceWholesaleOrder
         string $fingerprintSeen,
         ?string $customerNote,
         ?IntendedResaleChannel $resaleChannel,
+        ?string $walletPartSeen = null,
     ): Order {
         /** @var Cart $cart */
         $cart = Cart::query()->whereKey($cart->id)->lockForUpdate()->firstOrFail();
@@ -245,9 +254,23 @@ class PlaceWholesaleOrder
             throw OrderRefused::walletInsufficient();
         }
 
+        // Part from the wallet, the rest online (D138): what the wallet can spend
+        // now, and only the amount the person was shown.
+        $walletPart = null;
+
+        if ($cart->pay_part_from_wallet) {
+            try {
+                $walletPart = ConfirmCheckout::assertWalletPart($account, $paymentQuote->total(), $cart->payment_method, $walletPartSeen);
+            } catch (CheckoutRefused $refused) {
+                throw new OrderRefused($refused->getMessage(), $refused->field);
+            }
+        }
+
+        $split = $walletPart === null ? null : SplitPaymentQuote::share($paymentQuote, $walletPart);
+
         $payment = $this->payments->handle(
             account: $account,
-            quote: $paymentQuote,
+            quote: $split['online'] ?? $paymentQuote,
             purpose: PaymentPurpose::WholesaleOrder,
             idempotencyKey: 'wholesale-payment:'.Str::after($key, 'wholesale-order:'),
         );
@@ -277,6 +300,20 @@ class PlaceWholesaleOrder
                     : GatewayCredentials::LIVE),
             'expires_at' => $this->paymentDeadline($reservations),
         ])->save();
+
+        if ($split !== null) {
+            try {
+                $this->walletParts->open(
+                    $payment,
+                    $split['wallet'],
+                    LedgerTransactionType::WholesaleOrderDebit,
+                    __('wallet.pay.part_hold_description', ['order' => $order->reference]),
+                );
+            } catch (WalletOperationRefused) {
+                // The balance moved since it was read: nothing of this order is kept.
+                throw new OrderRefused(__('wholesale.refused.wallet_changed'), 'payment_method');
+            }
+        }
 
         $this->holdCoupon($account, $payment, $quote);
 

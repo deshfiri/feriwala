@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SupplierListingController;
 use App\Http\Controllers\Admin\SupplierListingLotReviewController;
 use App\Http\Controllers\Admin\SupplierOfferController;
 use App\Http\Controllers\Admin\SupplierPayableController;
+use App\Http\Controllers\Admin\SupplierPurchaseInvoiceController;
 use App\Http\Controllers\Admin\SupplierStockController;
 use App\Http\Controllers\Admin\SupplierStockOrderController;
 use App\Http\Controllers\Admin\SupplierWalletController;
@@ -108,6 +109,12 @@ Route::post('vendor-offers/{offer}/stock-adjustment', [SupplierStockController::
 // Order allocation and Supplier payables (P13-21, P13-22).
 Route::get('vendor-allocations', [SupplierAllocationController::class, 'index'])->name('supplier-allocations.index');
 Route::get('vendor-allocations/{item}', [SupplierAllocationController::class, 'show'])->name('supplier-allocations.show');
+// A purchase invoice for every payment Banij made a vendor for goods (D131 release 4).
+Route::get('vendor-purchase-invoices', [SupplierPurchaseInvoiceController::class, 'index'])->name('supplier-purchase-invoices.index');
+Route::get('vendor-purchase-invoices/{invoice}', [SupplierPurchaseInvoiceController::class, 'show'])->name('supplier-purchase-invoices.show');
+Route::get('vendor-purchase-invoices/{invoice}/pdf', [SupplierPurchaseInvoiceController::class, 'download'])->name('supplier-purchase-invoices.pdf');
+Route::get('vendor-purchase-invoices/{invoice}/print', [SupplierPurchaseInvoiceController::class, 'print'])->name('supplier-purchase-invoices.print');
+
 // Stock Banij orders from a vendor for its own warehouse (D131).
 Route::get('vendor-stock-orders', [SupplierStockOrderController::class, 'index'])->name('supplier-stock-orders.index');
 Route::post('vendor-stock-orders', [SupplierStockOrderController::class, 'store'])->name('supplier-stock-orders.store');

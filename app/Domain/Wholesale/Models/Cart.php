@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property bool $coupon_off the partner removed a coupon that applied itself (D124)
  * @property string $currency_code
  * @property string|null $payment_method
+ * @property bool $pay_part_from_wallet the wallet pays what it can and the payment method the rest (D138)
  * @property WholesaleDestination|null $destination Store at Banij Warehouse or deliver, chosen at checkout
  * @property CarbonImmutable|null $confirmed_at
  * @property string|null $confirmed_fingerprint
@@ -57,6 +58,7 @@ class Cart extends Model
         return [
             'destination' => WholesaleDestination::class,
             'coupon_off' => 'boolean',
+            'pay_part_from_wallet' => 'boolean',
             'confirmed_at' => 'immutable_datetime',
             'confirmed_total' => MoneyCast::class,
             'created_at' => 'immutable_datetime',

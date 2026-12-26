@@ -15,8 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * Every payment a wholesale order has had: the one it was placed with, and one
- * for each later change that added to it (D71).
+ * Every payment a wholesale order has had: the one it was placed with and its
+ * part paid from the wallet (D138), and one for each later change that added to
+ * it (D71).
  *
  * Money that arrived for a change not made yet, or never to be made, is not the
  * order's: it is counted only once the change is, or goes to the wallet.
@@ -39,6 +40,8 @@ class WholesaleOrderPayments
         return Payment::query()
             ->where(fn (Builder $query) => $query
                 ->whereKey($order->payment_id)
+                // What the wallet paid of the order, beside the online payment (D138).
+                ->orWhere(fn (Builder $part) => $part->whereNotNull('wallet_part_of_payment_id')->where('wallet_part_of_payment_id', $order->payment_id))
                 ->orWhere(fn (Builder $change) => $change
                     ->where('purpose', PaymentPurpose::WholesaleAdjustment->value)
                     ->where('payable_type', $order->getMorphClass())

@@ -3,6 +3,7 @@
 namespace App\Domain\Order\Actions;
 
 use App\Domain\Billing\Actions\SettlePayment;
+use App\Domain\Billing\Actions\SettleWalletPart;
 use App\Domain\Billing\Enums\PaymentStatus;
 use App\Domain\Billing\Models\Payment;
 use App\Domain\Order\Enums\OrderStatus;
@@ -41,6 +42,7 @@ class PayOrderFromWallet
         protected SettlePayment $settlement,
         protected DistributedLock $lock,
         protected DatabaseManager $database,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -145,6 +147,10 @@ class PayOrderFromWallet
             }
 
             $payment->transitionTo(PaymentStatus::Paid);
+
+            // Started as part wallet, part online, and the rest is now paid from the
+            // wallet too: what was set aside is spent with it (D138).
+            $this->walletParts->spend($payment);
 
             $payment->forceFill([
                 'gateway_reference' => $debit?->reference,

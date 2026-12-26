@@ -408,3 +408,42 @@ describe('the gateway sending the person back', function () {
         'cancelled' => 'mobile.v1.wholesale.orders.payment.cancelled',
     ]);
 });
+
+describe('part from the wallet, the rest online (D138)', function () {
+    test('the checkout offers the wallet\'s part, and the order sends only the rest to the gateway', function () {
+        $wallet = mobileWholesaleWalletFunded($this->karim, '6000.00');
+        Sanctum::actingAs($this->karim->owner);
+
+        $this->getJson(route('mobile.v1.wholesale.checkout.show'))
+            ->assertOk()
+            ->assertJsonPath('data.wallet_part.wallet.amount', '6000.00')
+            ->assertJsonPath('data.wallet_part.online.amount', '14000.00');
+
+        $this->postJson(route('mobile.v1.wholesale.checkout.confirmation.store'), [
+            'payment_method' => 'sslcommerz',
+            'fingerprint' => mobileWholesaleFingerprint($this->karim),
+            'pay_part_from_wallet' => true,
+            'wallet_part' => '6000.00',
+        ])->assertOk()->assertJsonPath('data.confirmation.pay_part_from_wallet', true);
+
+        mobileWholesalePlace(['wallet_part' => '6000.00'])
+            ->assertCreated()
+            ->assertJsonPath('redirect_url', 'https://pay.test/go');
+
+        $order = Order::query()->where('business_account_id', $this->karim->id)->sole();
+
+        expect($order->payment->amount->toDecimal())->toBe('14000.00')
+            ->and($order->payment->walletPart->amount->toDecimal())->toBe('6000.00')
+            ->and($wallet->refresh()->usableBalance()->toDecimal())->toBe('0.00');
+    });
+
+    test('a wallet part the app did not send, or one that moved, places nothing', function () {
+        mobileWholesaleWalletFunded($this->karim, '6000.00');
+        app(ConfirmCheckout::class)->handle($this->karim->owner, $this->karim, 'sslcommerz', mobileWholesaleFingerprint($this->karim), true, '6000.00');
+
+        mobileWholesalePlace()->assertUnprocessable()->assertJsonValidationErrors('payment_method');
+        mobileWholesalePlace(['wallet_part' => '5999.99'])->assertUnprocessable();
+
+        expect(Order::query()->count())->toBe(0);
+    });
+});

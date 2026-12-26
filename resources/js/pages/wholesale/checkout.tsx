@@ -293,7 +293,16 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
     const chosen = methods.find((option) => option.name === method);
     // The wallet carries a balance; a gateway never does.
     const byWallet = chosen?.balance !== undefined && chosen?.balance !== null;
-    const total = checkout.total.formatted;
+    // Short, with something to spend: it pays that and the gateway the rest (D138).
+    const walletPart = checkout.wallet_part ?? null;
+    const [usePart, setUsePart] = useState(
+        walletPart !== null &&
+            checkout.confirmation?.pay_part_from_wallet === true,
+    );
+    const splitting = usePart && walletPart !== null && !byWallet;
+    const total = splitting
+        ? walletPart.online.formatted
+        : checkout.total.formatted;
 
     return (
         <SectionCard
@@ -318,14 +327,31 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                                 {t('wholesale.checkout.payment.legend')}
                             </legend>
 
-                            {methods.map((option) => (
-                                <PaymentMethodOption
-                                    key={option.name}
-                                    option={option}
-                                    selected={method === option.name}
-                                    onSelect={() => setMethod(option.name)}
-                                />
-                            ))}
+                            {methods.map((option) => {
+                                const part =
+                                    option.balance &&
+                                    option.sufficient === false
+                                        ? (walletPart?.wallet ?? null)
+                                        : null;
+
+                                return (
+                                    <PaymentMethodOption
+                                        key={option.name}
+                                        option={option}
+                                        part={part}
+                                        selected={
+                                            part
+                                                ? usePart
+                                                : method === option.name
+                                        }
+                                        onSelect={() =>
+                                            part
+                                                ? setUsePart(!usePart)
+                                                : setMethod(option.name)
+                                        }
+                                    />
+                                );
+                            })}
 
                             {usableMethods.length === 0 && (
                                 <p className="text-danger text-sm">
@@ -333,6 +359,57 @@ function PlaceOrderPanel({ checkout }: { checkout: CheckoutSummary }) {
                                 </p>
                             )}
                         </fieldset>
+
+                        {splitting && (
+                            <>
+                                <input
+                                    type="hidden"
+                                    name="wallet_part"
+                                    value={walletPart.wallet.amount}
+                                />
+                                <dl
+                                    className="space-y-3 border-t pt-4 text-sm"
+                                    data-test="wallet-part"
+                                >
+                                    <SummaryRow
+                                        label={t('wholesale.checkout.total')}
+                                    >
+                                        <MoneyAmount amount={checkout.total} />
+                                    </SummaryRow>
+                                    {walletPart.balance && (
+                                        <SummaryRow
+                                            label={t(
+                                                'wholesale.checkout.split.balance',
+                                            )}
+                                        >
+                                            <MoneyAmount
+                                                amount={walletPart.balance}
+                                            />
+                                        </SummaryRow>
+                                    )}
+                                    <SummaryRow
+                                        label={t(
+                                            'wholesale.checkout.split.wallet',
+                                        )}
+                                    >
+                                        <MoneyAmount
+                                            amount={walletPart.wallet}
+                                            direction="debit"
+                                        />
+                                    </SummaryRow>
+                                    <SummaryRow
+                                        label={t(
+                                            'wholesale.checkout.split.online',
+                                        )}
+                                    >
+                                        <MoneyAmount
+                                            amount={walletPart.online}
+                                            className="font-semibold"
+                                        />
+                                    </SummaryRow>
+                                </dl>
+                            </>
+                        )}
 
                         <InputError
                             message={

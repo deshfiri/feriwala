@@ -630,6 +630,28 @@ function PaymentCard({ order }: Props) {
                         {order.payment.gateway}
                     </Row>
                 )}
+                {order.payment?.wallet_amount && (
+                    <Row
+                        label={t(
+                            order.payment.parts_paid
+                                ? 'wholesale.checkout.split.wallet'
+                                : 'orders.payment.wallet_held',
+                        )}
+                    >
+                        <MoneyAmount amount={order.payment.wallet_amount} />
+                    </Row>
+                )}
+                {order.payment?.online_amount && (
+                    <Row
+                        label={t(
+                            order.payment.parts_paid
+                                ? 'orders.payment.online_part'
+                                : 'wholesale.checkout.split.online',
+                        )}
+                    >
+                        <MoneyAmount amount={order.payment.online_amount} />
+                    </Row>
+                )}
                 {order.payment && (
                     <Row label={t('orders.payment.reference')}>
                         <span className="font-mono text-xs">
@@ -642,53 +664,72 @@ function PaymentCard({ order }: Props) {
                 </Row>
             </dl>
 
-            <div className="border-border mt-4 border-t pt-4">
+            <div className="border-border mt-4 space-y-2 border-t pt-4">
                 {order.invoice ? (
-                    <div className="grid grid-cols-2 gap-2">
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="w-full min-w-0"
-                        >
-                            <Link
-                                href={invoiceShow(order.invoice.id)}
-                                data-test="wholesale-invoice-view"
-                            >
-                                <FileText
-                                    className="size-4 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span className="truncate">
-                                    {t('orders.invoice.view_short')}
-                                </span>
-                            </Link>
-                        </Button>
-                        <Button
-                            asChild
-                            variant="outline"
-                            className="w-full min-w-0"
-                        >
-                            <a
-                                href={invoicePdf(order.invoice.id).url}
-                                data-test="wholesale-invoice-pdf"
-                            >
-                                <Download
-                                    className="size-4 shrink-0"
-                                    aria-hidden="true"
-                                />
-                                <span className="truncate">
-                                    {t('orders.invoice.download')}
-                                </span>
-                            </a>
-                        </Button>
-                    </div>
+                    <InvoiceButtons invoice={order.invoice} />
                 ) : (
                     <p className="text-muted-foreground text-xs">
                         {t('orders.invoice.none')}
                     </p>
                 )}
+                {order.wallet_invoice && (
+                    <InvoiceButtons invoice={order.wallet_invoice} walletPart />
+                )}
             </div>
         </SectionCard>
+    );
+}
+
+/**
+ * View and download one invoice. An order paid part from the wallet has a second
+ * one, for the wallet's part (D138), drawn the same way.
+ */
+function InvoiceButtons({
+    invoice,
+    walletPart = false,
+}: {
+    invoice: { id: string; number: string };
+    walletPart?: boolean;
+}) {
+    const { t } = useTranslation();
+
+    return (
+        <div className="grid grid-cols-2 gap-2">
+            <Button asChild variant="outline" className="w-full min-w-0">
+                <Link
+                    href={invoiceShow(invoice.id)}
+                    data-test={
+                        walletPart
+                            ? 'wholesale-wallet-invoice-view'
+                            : 'wholesale-invoice-view'
+                    }
+                >
+                    <FileText className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                        {t(
+                            walletPart
+                                ? 'orders.invoice.view_wallet_short'
+                                : 'orders.invoice.view_short',
+                        )}
+                    </span>
+                </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full min-w-0">
+                <a
+                    href={invoicePdf(invoice.id).url}
+                    data-test={
+                        walletPart
+                            ? 'wholesale-wallet-invoice-pdf'
+                            : 'wholesale-invoice-pdf'
+                    }
+                >
+                    <Download className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">
+                        {t('orders.invoice.download')}
+                    </span>
+                </a>
+            </Button>
+        </div>
     );
 }
 
