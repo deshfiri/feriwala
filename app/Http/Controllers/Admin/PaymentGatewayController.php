@@ -14,6 +14,7 @@ use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\StuckOrderThresholds;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\PlatformFee\Queries\PlatformFeeSettings;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
@@ -105,7 +106,8 @@ class PaymentGatewayController extends Controller
             'platform_fee' => app(PlatformFeeSettings::class)->summary(),
             // The payment gateway fee (D54): its rate and who covers it on top-ups.
             'gateway_fee' => [
-                'percent' => app(PaymentGatewayFee::class)->percent(),
+                // Written as the Platform fee above it: "3", not "3.00".
+                'percent' => PlatformFeeRates::shown(app(PaymentGatewayFee::class)->percent()),
                 'topup_partner_pays' => app(PaymentGatewayFee::class)->topUpPartnerPays(),
                 'max' => PaymentGatewayFee::MAX_PERCENT,
                 'examples' => app(PaymentGatewayFee::class)->examples(),

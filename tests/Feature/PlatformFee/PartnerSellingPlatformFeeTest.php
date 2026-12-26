@@ -434,6 +434,20 @@ describe('what the Partner and staff are shown', function () {
             ->assertInertia(fn (Assert $page) => $page->where('profit.breakdown.platform_fee.amount', '10.00'));
     });
 
+    it('shows an online order both fees, each with its own rate', function () {
+        platformFeeRate(PlatformFeeCategory::PartnerOnline, '2');
+        $order = platformFeeOrder('online');
+        platformFeePay($order);
+        platformFeeDeliver($order);
+
+        $this->actingAs($this->account->owner)->get(route('store-orders.show', $order->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('profit.breakdown.platform_fee.amount', '20.00')
+                ->where('profit.breakdown.platform_fee_percent', '2')
+                ->where('profit.breakdown.gateway_fee.amount', '33.00')
+                ->where('profit.breakdown.gateway_fee_percent', '3'));
+    });
+
     it('states it on the settlement statement, apart from the payment gateway fee', function () {
         platformFeeRate(PlatformFeeCategory::PartnerOnline, '2');
         $order = platformFeeOrder('online');

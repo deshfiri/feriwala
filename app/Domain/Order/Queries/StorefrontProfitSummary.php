@@ -115,7 +115,7 @@ class StorefrontProfitSummary
                 'cod_charge_percent' => (string) ($breakdown['cod_charge_percent'] ?? '0'),
                 // The payment gateway fee, on an order paid online (D54).
                 'gateway_fee' => $money($breakdown['gateway_fee'] ?? '0'),
-                'gateway_fee_percent' => isset($breakdown['gateway_fee_percent']) ? (string) $breakdown['gateway_fee_percent'] : null,
+                'gateway_fee_percent' => isset($breakdown['gateway_fee_percent']) ? PlatformFeeRates::shown((string) $breakdown['gateway_fee_percent']) : null,
                 'gateway_fee_payer' => isset($breakdown['gateway_fee_payer']) ? (string) $breakdown['gateway_fee_payer'] : null,
                 'formula_version' => $profit->formula_version,
             ],
