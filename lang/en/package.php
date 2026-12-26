@@ -308,7 +308,6 @@ return [
         'reason_help' => 'Recorded in the audit trail. Not shown to the account.',
         'starts_at' => 'Applies from',
         'expires_at' => 'Ends',
-        'expires_help' => 'Leave blank for a term that does not expire.',
         'submit' => 'Assign',
         'done' => 'Package assigned.',
 

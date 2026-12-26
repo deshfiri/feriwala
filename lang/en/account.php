@@ -35,8 +35,7 @@ return [
         'not_provided' => 'Not provided',
         'kyc' => [
             'id_document' => 'ID document',
-            'locked' => 'Locked: their KYC is under review',
-            'not_asked' => 'Not asked in their KYC',
+            'given' => 'Already given in their KYC',
         ],
         'package' => [
             'name' => 'Package',

@@ -35,6 +35,7 @@ import VendorEditDialog, { type VendorEditPart } from './vendor-edit-dialog';
 import type { KycFill } from '@/components/kyc/id-document-fields';
 import SubmittedKycSection, {
     KycFactValue,
+    type KycFacts,
     type SubmittedKyc,
 } from '@/components/kyc/submitted-kyc';
 import { evidenceValue as kycEvidenceValue } from '@/routes/admin/suppliers/kyc';
@@ -111,6 +112,9 @@ type Props = {
     kyc: KycStanding;
     /** Everything sent for verification, read-only (D130). */
     kyc_submitted?: SubmittedKyc | null;
+    /** The cards' facts: the KYC's own, then numbers staff typed in (D134). */
+    kyc_facts?: KycFacts | null;
+    can_reveal_kyc?: boolean;
     /** Which KYC numbers the Edit pop-ups may fill in (D133). */
     kyc_fill?: KycFill | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
@@ -137,6 +141,8 @@ export default function AdminSupplierShow({
     supplier,
     kyc,
     kyc_submitted: kycSubmitted = null,
+    kyc_facts: kycFacts = null,
+    can_reveal_kyc: canRevealKyc = false,
     kyc_fill: kycFill = null,
     kyc_awaits_decision = false,
     contact,
@@ -362,15 +368,12 @@ export default function AdminSupplierShow({
                     {/* Each card's own Edit (D130): no second button in the header. */}
                     <ProfileSection
                         supplier={supplier}
-                        facts={kycSubmitted?.facts}
+                        facts={kycFacts ?? kycSubmitted?.facts}
                         fact={(value, fallback) => (
                             <KycFactValue
                                 fact={value}
                                 fallback={fallback}
-                                allowed={
-                                    kycSubmitted?.batch?.review
-                                        .can_view_sensitive ?? false
-                                }
+                                allowed={canRevealKyc}
                                 url={(requirement, slot) =>
                                     kycEvidenceValue.url(supplier.id, {
                                         query: { requirement, slot },
@@ -520,7 +523,7 @@ export default function AdminSupplierShow({
                     key={editingPart}
                     part={editingPart}
                     kycFill={kycFill}
-                    facts={kycSubmitted?.facts}
+                    facts={kycFacts ?? kycSubmitted?.facts}
                     supplierId={supplier.id}
                     values={profile_form}
                     options={form_options}
