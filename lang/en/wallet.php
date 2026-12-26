@@ -135,6 +135,8 @@ return [
     'pay' => [
         'method' => 'Wallet',
         'available' => 'Available to spend: :amount',
+        'balance' => 'Balance',
+        'short' => 'Not enough',
         'insufficient' => 'Not enough in your wallet for this payment.',
         'no_wallet' => 'Your wallet is not open yet.',
         'paid' => 'Paid from your wallet.',
