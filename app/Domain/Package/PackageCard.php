@@ -53,10 +53,11 @@ class PackageCard
     /**
      * What a partner's own term includes, as its card says it (D136).
      *
-     * The package's own lines and, when it builds on another, that package's
-     * name, so the page reads as its card does: "Everything in Banij Pro,
-     * plus:" and what this one adds (a base package's "first year" never
-     * sits beside this one's "2 years"). When the term holds
+     * Everything the partner has, written out (owner, 2026-12-26: "Everything
+     * in …" means nothing on their own page): the lines of the packages it
+     * builds on first, then its own. A line a bigger package says again its
+     * own way is left out of the smaller one's (see {@see self::SUPERSEDED}),
+     * so "first year" never sits beside "2 years". When the term holds
      * something other than the package says today (§8.3: a package edited
      * after it was bought), the lines are worked out from the term itself, so
      * the page never promises what the account does not hold.
@@ -74,16 +75,84 @@ class PackageCard
 
         $lines = $drifted
             ? ($terms === null ? [] : $this->automaticFrom(fn (PackageFeature $one) => $terms->feature($one)))
-            : $this->lines($package, $bangla);
+            : $this->everything($package, $bangla);
 
         return [
             'name' => (string) ($terms->name ?? $package?->name),
             'badge' => $package === null ? null : $this->pick($package->badge, $package->badge_bn, $bangla),
             // Lines worked out from the term are complete on their own.
-            'builds_on' => $drifted ? null : $package->buildsOn?->name,
+            'builds_on' => null,
             'lines' => $lines,
             'is_lifetime' => $subscription->expires_at === null,
         ];
+    }
+
+    /**
+     * What a package's lines are about when a bigger package says the same
+     * thing its own way: websites, domain, hosting and logins. Read in both
+     * languages, as the lines are written in both.
+     *
+     * @var array<int, array<int, string>>
+     */
+    protected const SUPERSEDED = [
+        ['website', 'ওয়েবসাইট'],
+        ['domain', 'ডোমেইন'],
+        ['hosting', 'হোস্টিং'],
+        ['login', 'লগইন'],
+    ];
+
+    /**
+     * Every line from the package and the ones it builds on, smallest first,
+     * a smaller package's line left out where a bigger one covers its topic.
+     *
+     * @return array<int, string>
+     */
+    protected function everything(Package $package, bool $bangla): array
+    {
+        $chain = [];
+
+        for ($one = $package; $one !== null && ! array_key_exists($one->id, $chain); $one = $one->buildsOn) {
+            $chain[$one->id] = $this->lines($one, $bangla);
+        }
+
+        $lines = [];
+
+        // From the package itself down: a line stays unless a bigger one already speaks to its topic.
+        foreach ($chain as $own) {
+            $kept = array_filter($own, fn (string $line) => ! collect($lines)->contains(
+                fn (string $bigger) => $this->sameTopic($line, $bigger),
+            ));
+            $lines = [...$lines, ...array_values($kept)];
+        }
+
+        // Read smallest first, as the packages build up.
+        $ordered = [];
+
+        foreach (array_reverse($chain, true) as $own) {
+            foreach ($own as $line) {
+                if (in_array($line, $lines, true) && ! in_array($line, $ordered, true)) {
+                    $ordered[] = $line;
+                }
+            }
+        }
+
+        return $ordered;
+    }
+
+    protected function sameTopic(string $line, string $other): bool
+    {
+        $line = mb_strtolower($line);
+        $other = mb_strtolower($other);
+
+        foreach (self::SUPERSEDED as $words) {
+            foreach ($words as $word) {
+                if (str_contains($line, $word) && str_contains($other, $word)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

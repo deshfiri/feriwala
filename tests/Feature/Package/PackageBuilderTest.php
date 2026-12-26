@@ -397,7 +397,7 @@ describe('choosing a package', function () {
 });
 
 describe('your package', function () {
-    it('shows the partner their package as its card, the one it builds on by name, and only a move up', function () {
+    it('writes out everything the partner has, the package it builds on included, and offers only a move up', function () {
         $wholesale = packageBuilderPackage(['name' => 'Banij Wholesale', 'slug' => 'banij-wholesale', 'fee' => Money::fromDecimal('990.00', Currency::BDT), 'card_lines' => [
             ['en' => 'Buy from Banij at wholesale prices', 'bn' => null],
         ]]);
@@ -411,8 +411,8 @@ describe('your package', function () {
             ->get(route('subscription.show'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.card.lines', ['Your own website, set up by Banij'])
-                ->where('current.card.builds_on', 'Banij Wholesale')
+                ->where('current.card.lines', ['Buy from Banij at wholesale prices', 'Your own website, set up by Banij'])
+                ->where('current.card.builds_on', null)
                 ->where('current.card.badge', 'Best value')
                 ->where('current.is_paid_package', true)
                 ->where('current.can_upgrade', true)
@@ -431,6 +431,24 @@ describe('your package', function () {
 
         expect(app(PackageCard::class)->forSubscription($term->fresh())['lines'])->toContain('2 staff logins')
             ->not->toContain('Unlimited staff logins');
+    });
+
+    it('leaves out a smaller package\'s line that the bigger one says its own way', function () {
+        $pro = packageBuilderPackage(['name' => 'Banij Pro', 'card_lines' => [
+            ['en' => 'Partner Selling: Banij packs and delivers every order', 'bn' => null],
+            ['en' => 'Domain and hosting free for the first year', 'bn' => null],
+            ['en' => '2 staff logins', 'bn' => null],
+        ]]);
+        $enterprise = packageBuilderPackage(['name' => 'Banij Enterprise', 'builds_on_package_id' => $pro->id, 'card_lines' => [
+            ['en' => 'Domain and hosting free for 2 years', 'bn' => null],
+            ['en' => 'Unlimited staff logins', 'bn' => null],
+        ]]);
+
+        expect(app(PackageCard::class)->forSubscription(packageBuilderLifetimeTerm($enterprise))['lines'])->toBe([
+            'Partner Selling: Banij packs and delivers every order',
+            'Domain and hosting free for 2 years',
+            'Unlimited staff logins',
+        ]);
     });
 
     it('offers no move up from the biggest package', function () {

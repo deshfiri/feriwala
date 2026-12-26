@@ -183,7 +183,12 @@ function CurrentTerm({
 
                     {/* A paid package moves only up (D136). */}
                     {subscription.entitles && subscription.can_upgrade && (
-                        <Button asChild size="sm" data-test="upgrade-package">
+                        <Button
+                            asChild
+                            variant="secondary"
+                            size="sm"
+                            data-test="upgrade-package"
+                        >
                             <Link href={changePackage()}>
                                 {t('package.subscription.upgrade')}
                             </Link>
@@ -236,11 +241,7 @@ function CurrentTerm({
                 {lines.length > 0 && (
                     <div className="border-border space-y-3 border-t pt-5">
                         <h3 className="text-sm font-semibold">
-                            {subscription.card?.builds_on
-                                ? t('package.card.everything_in', {
-                                      name: subscription.card.builds_on,
-                                  })
-                                : t('package.subscription.what_you_get')}
+                            {t('package.subscription.what_you_get')}
                         </h3>
 
                         <ul
@@ -250,7 +251,7 @@ function CurrentTerm({
                             {lines.map((line) => (
                                 <li key={line} className="flex gap-2.5">
                                     <Check
-                                        className="text-brand mt-0.5 size-4 shrink-0"
+                                        className="text-brand mt-0.5 -ml-[0.1667rem] size-4 shrink-0"
                                         strokeWidth={3}
                                         aria-hidden="true"
                                     />
