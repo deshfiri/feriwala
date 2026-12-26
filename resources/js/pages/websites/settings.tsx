@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import EditCard, { EditForm } from '@/components/edit-card';
 import type { SummaryItem } from '@/components/edit-card';
 import RichTextEditor, { RICH_TEXT } from '@/components/forms/rich-text-editor';
@@ -93,7 +96,7 @@ const controlClass =
  * the central catalogue and are selected, never authored by a partner (§12,
  * P5-14).
  */
-export default function WebsiteSettings({
+function WebsiteSettingsPage({
     scope = 'partner',
     website,
     themes,
@@ -1104,6 +1107,29 @@ function DesignFields({
             </div>
         </div>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function WebsiteSettings(
+    props: ComponentProps<typeof WebsiteSettingsPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('nav.manage_websites')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <WebsiteSettingsPage {...props} />;
 }
 
 WebsiteSettings.layout = {

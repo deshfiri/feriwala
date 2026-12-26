@@ -42,6 +42,7 @@ class ExpireUnpaidPayments
     public function __construct(
         protected SettleCouponRedemption $couponRedemptions,
         protected DatabaseManager $database,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -112,6 +113,9 @@ class ExpireUnpaidPayments
 
             $locked->transitionTo(PaymentStatus::Cancelled);
 
+            // What its wallet set aside comes back with it (D138, D139).
+            $this->walletParts->giveBack($locked);
+
             $locked->forceFill([
                 'cancelled_at' => now(),
 
@@ -150,6 +154,9 @@ class ExpireUnpaidPayments
         return Payment::query()
             // Nor is a wholesale change's: closing that gives back the part its wallet had set aside (D71).
             ->whereNotIn('purpose', [PaymentPurpose::WholesaleOrder, PaymentPurpose::WebsiteOrder, PaymentPurpose::WholesaleAdjustment])
+            // A wallet part is closed with its online payment, never on its own:
+            // closing it alone would leave the money it set aside reserved.
+            ->whereNull('wallet_part_of_payment_id')
             ->whereIn('status', self::EXPIRABLE)
             ->whereNotNull('expires_at')
             ->where('expires_at', '<=', CarbonImmutable::now());

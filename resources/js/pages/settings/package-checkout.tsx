@@ -11,6 +11,8 @@ import {
     PackagePaymentCard,
     type CheckoutGateway,
     type CheckoutQuote,
+    type CheckoutWallet,
+    type CheckoutWalletPart,
 } from '@/components/checkout/package-checkout';
 import Heading from '@/components/heading';
 import type { PayerAddress } from '@/components/payer-address-fields';
@@ -33,6 +35,8 @@ export default function PackageCheckout({
     given_coupons: givenCoupons = [],
     gateways,
     payer_address: payerAddress = null,
+    wallet = null,
+    wallet_part: walletPart = null,
 }: {
     package: { slug: string; name: string };
     /** The package the account is on now. */
@@ -45,9 +49,19 @@ export default function PackageCheckout({
     gateways: CheckoutGateway[];
     /** Null unless a gateway needs a postal address the account lacks. */
     payer_address?: PayerAddress | null;
+    /** The wallet as a way to pay (D139); null where it cannot be offered. */
+    wallet?: CheckoutWallet | null;
+    /** A short wallet's part, with the rest online. */
+    wallet_part?: CheckoutWalletPart | null;
 }) {
     const { t } = useTranslation();
-    const [gateway, setGateway] = useState(gateways[0]?.name ?? '');
+    // The wallet first when it can pay it all; a gateway otherwise.
+    const [gateway, setGateway] = useState(
+        wallet?.sufficient ? wallet.name : (gateways[0]?.name ?? ''),
+    );
+    const [usePart, setUsePart] = useState(false);
+    const byWallet = wallet !== null && gateway === wallet.name;
+    const splitting = walletPart !== null && usePart && !byWallet;
     const title = t('package.change.checkout_title', { package: pkg.name });
 
     return (
@@ -104,13 +118,27 @@ export default function PackageCheckout({
                                 onGateway={setGateway}
                                 payerAddress={payerAddress}
                                 errors={errors}
+                                wallet={wallet}
+                                walletPart={walletPart}
+                                usePart={usePart}
+                                onUsePart={setUsePart}
                             />
 
                             <PackagePayButton
                                 processing={processing}
-                                total={quote.total}
+                                total={
+                                    splitting ? walletPart.online : quote.total
+                                }
+                                label={
+                                    byWallet
+                                        ? t('package.change.pay_wallet', {
+                                              amount: quote.total.formatted,
+                                          })
+                                        : undefined
+                                }
                                 disabled={
-                                    gateways.length === 0 || !quote.is_payable
+                                    !quote.is_payable ||
+                                    (!byWallet && gateways.length === 0)
                                 }
                             />
                         </>

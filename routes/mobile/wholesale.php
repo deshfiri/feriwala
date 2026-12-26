@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
  * client sends is priced. Closed until the business is activated.
  */
 Route::middleware('mobile.activated')->prefix('wholesale')->name('wholesale.')->group(function () {
-    Route::prefix('cart')->name('cart.')->group(function () {
+    Route::prefix('cart')->name('cart.')->middleware('restricted:wholesale_ordering')->group(function () {
         Route::get('/', [WholesaleCartController::class, 'show'])->name('show');
         Route::post('items', [WholesaleCartController::class, 'store'])->name('items.store');
         Route::patch('items/{item}', [WholesaleCartController::class, 'update'])->name('items.update');
@@ -20,7 +20,7 @@ Route::middleware('mobile.activated')->prefix('wholesale')->name('wholesale.')->
         Route::post('prices', [WholesaleCartController::class, 'acceptPrices'])->name('prices.accept');
     });
 
-    Route::prefix('checkout')->name('checkout.')->group(function () {
+    Route::prefix('checkout')->name('checkout.')->middleware('restricted:wholesale_ordering')->group(function () {
         Route::get('/', [WholesaleCheckoutController::class, 'show'])->name('show');
         Route::put('coupon', [WholesaleCheckoutController::class, 'applyCoupon'])->middleware('throttle:coupon-codes')->name('coupon.apply');
         Route::delete('coupon', [WholesaleCheckoutController::class, 'removeCoupon'])->name('coupon.remove');
@@ -35,9 +35,9 @@ Route::middleware('mobile.activated')->prefix('wholesale')->name('wholesale.')->
 
     Route::prefix('orders')->name('orders.')->group(function () {
         Route::get('/', [WholesaleOrderController::class, 'index'])->name('index');
-        Route::post('/', [WholesaleOrderController::class, 'store'])->name('store');
+        Route::post('/', [WholesaleOrderController::class, 'store'])->middleware('restricted:wholesale_ordering')->name('store');
         Route::get('{order}', [WholesaleOrderController::class, 'show'])->name('show');
-        Route::post('{order}/cancellation', [WholesaleOrderController::class, 'cancel'])->name('cancellation.store');
+        Route::post('{order}/cancellation', [WholesaleOrderController::class, 'cancel'])->middleware('restricted:order_modification')->name('cancellation.store');
         Route::post('{order}/payment', [WholesaleOrderController::class, 'pay'])->name('payment.store');
 
         // The app tells the server the gateway sent the person back, and what it said.

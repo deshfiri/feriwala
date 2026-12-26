@@ -195,7 +195,7 @@ enum PlatformRole: string
                  */
                 Module::Account->value => [
                     ...$manage, ...$review,
-                    Action::Suspend, Action::Reactivate, Action::ManageSettings,
+                    Action::Suspend, Action::Reactivate, Action::Restrict, Action::ManageSettings,
                     Action::SendVerificationCode, Action::VerifyMobile, Action::VerifyEmail,
                 ],
                 Module::Package->value => $manage,
@@ -447,7 +447,7 @@ enum PlatformRole: string
             // the boundary actually falls.
             self::SupplierManager => [
                 Module::Supplier->value => [
-                    Action::View, Action::Approve, Action::Suspend,
+                    Action::View, Action::Approve, Action::Suspend, Action::Restrict,
                     Action::Create, Action::Edit, Action::Verify,
                     // Staff-run onboarding. Deactivating (closing for good)
                     // stays with administrators.
