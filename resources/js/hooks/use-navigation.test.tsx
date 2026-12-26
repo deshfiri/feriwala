@@ -1115,6 +1115,7 @@ describe('admin sidebar organisation', () => {
         ]);
         expect(finance?.items?.[1].items?.map((item) => item.title)).toEqual([
             'nav.supplier_tabs.payables',
+            'nav.supplier_tabs.purchase_invoices',
             'nav.supplier_tabs.wallets',
             'nav.supplier_tabs.withdrawals',
         ]);

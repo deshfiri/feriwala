@@ -86,6 +86,10 @@ class SupplierPayableController extends Controller
                 ...$this->row($payable),
                 ...$payable->suppliedItem(),
                 'approved_quantity' => $payable->approvedQuantity(),
+                'purchase_invoice' => $payable->purchaseInvoice === null ? null : [
+                    'id' => $payable->purchaseInvoice->public_id,
+                    'number' => $payable->purchaseInvoice->number,
+                ],
                 'left_quantity' => $payable->quantity - $payable->reversedQuantity(),
                 'reversals' => $payable->reversals->map(fn ($reversal) => [
                     'kind' => $reversal->kind->value,

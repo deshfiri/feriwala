@@ -1,12 +1,14 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/supplier/payables';
+import { show as purchaseInvoice } from '@/routes/supplier/purchase-invoices';
 
 type Payable = {
     id: string;
@@ -23,6 +25,7 @@ type Payable = {
     status_tone: string;
     paid_on_approval: boolean;
     approved_quantity: number;
+    purchase_invoice: { id: string; number: string } | null;
     delivered_at: string | null;
     payment_settled_at: string | null;
     eligible_at: string | null;
@@ -64,6 +67,19 @@ export default function SupplierPayableShow({ payable }: { payable: Payable }) {
                             tone={payable.status_tone as never}
                             label={payable.status_label}
                         />
+                    }
+                    actions={
+                        payable.purchase_invoice && (
+                            <Button variant="outline" asChild>
+                                <Link
+                                    href={purchaseInvoice(
+                                        payable.purchase_invoice.id,
+                                    )}
+                                >
+                                    {t('supplier.purchase_invoices.view')}
+                                </Link>
+                            </Button>
+                        )
                     }
                 />
 
