@@ -194,7 +194,6 @@ export default function ForceDeleteDialog({ row, open, onOpenChange }: Props) {
                 <FormField
                     label={t('catalog.products.force_delete.reason_label')}
                     hint={t('catalog.products.force_delete.reason_help')}
-                    required
                 >
                     {(field) => (
                         <ReasonTextarea

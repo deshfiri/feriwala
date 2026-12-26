@@ -535,7 +535,6 @@ export default function AdminSupplierListingLotShow({
                                                 error={errorFor(
                                                     `entries.${entryIndex}.reason`,
                                                 )}
-                                                required
                                                 className="sm:col-span-2"
                                             >
                                                 {(field) => (
