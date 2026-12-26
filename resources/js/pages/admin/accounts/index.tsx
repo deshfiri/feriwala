@@ -308,7 +308,7 @@ export default function AdminAccountsIndex({
                 />
 
                 {/* The same cards, seven to a row, as the Supplier workspace. */}
-                <StatCardGrid className="sm:grid-cols-4 xl:grid-cols-7">
+                <StatCardGrid className="sm:grid-cols-4 2xl:grid-cols-7">
                     {tiles.map((tile) => (
                         <button
                             key={tile.key}

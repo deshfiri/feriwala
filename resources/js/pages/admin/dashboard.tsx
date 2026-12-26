@@ -436,7 +436,7 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
                     title={t('dashboard.admin.revenue.title')}
                     description={t('dashboard.admin.revenue.description')}
                 >
-                    <StatCardGrid className="lg:grid-cols-3 xl:grid-cols-5">
+                    <StatCardGrid className="min-[1400px]:grid-cols-5 lg:grid-cols-3">
                         {kpis.revenue.pieces.map((piece) => (
                             <MetricCard
                                 key={piece.key}
