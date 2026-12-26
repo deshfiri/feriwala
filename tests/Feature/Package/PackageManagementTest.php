@@ -374,11 +374,13 @@ describe('the admin screen', function () {
             ->toBe(3);
     });
 
-    it('offers and saves the external store features in the package form (D29)', function () {
+    it('no longer offers the external store features, but still reads one sent (D29, D30, D136)', function () {
+        // D30 closed connecting outside stores to partners, so the editor no
+        // longer offers a setting that does nothing (D136).
         $this->actingAs($this->admin)
             ->get(route('admin.packages.index'))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('features', fn ($features) => collect($features)->whereIn('key', ['external_store_access', 'external_store_limit'])->count() === 2));
+                ->where('features', fn ($features) => collect($features)->whereIn('key', ['external_store_access', 'external_store_limit'])->count() === 0));
 
         $this->actingAs($this->admin)
             ->from(route('admin.packages.index'))
