@@ -40,6 +40,9 @@ export type StorefrontProfitRow = {
     profit: Money | null;
     payment_method?: string | null;
     delivery_charge?: Money | null;
+    /** The Platform fee and its rate, or before it the COD charge: never both (D140). */
+    platform_fee?: Money | null;
+    platform_fee_percent?: string | null;
     cod_charge?: Money | null;
     /** On an order paid online: the payment gateway fee (D54). */
     gateway_fee?: Money | null;

@@ -12,6 +12,12 @@ export type StorefrontProfitBreakdown = {
     delivery: Money | null;
     customer_collection: Money | null;
     cost: Money | null;
+    /** The Platform fee (D140): null when there is none, its rate being 0%. */
+    platform_fee?: Money | null;
+    /** Null on an order from before the Platform fee, which has the COD charge. */
+    platform_fee_percent?: string | null;
+    platform_fee_products?: Money | null;
+    /** Nothing on an order under the Platform fee: never both. */
     cod_charge: Money | null;
     cod_charge_percent: string;
     /** On an order paid online: the payment gateway fee the Partner covered (D54). */
@@ -57,7 +63,8 @@ export type StorefrontProfitSummary = {
 /**
  * The calculation, line by line, as the server froze it: selling price,
  * delivery charge, total customer payment, then what comes off it — product
- * cost, delivery charge and, on a cash-on-delivery order, the COD charge.
+ * cost, delivery charge, the Platform fee and, on an order paid online, the
+ * payment gateway fee.
  */
 export function StorefrontProfitBreakdownList({
     profit,
@@ -106,9 +113,20 @@ export function StorefrontProfitBreakdownList({
                 b.delivery,
                 'debit',
             )}
-            {/* Cash on delivery carries the COD charge; an order paid online the
-                payment gateway fee instead (D54), and never a COD line. */}
+            {b.platform_fee
+                ? row(
+                      t('storefront_profit.partner.fields.platform_fee_of', {
+                          percent: b.platform_fee_percent ?? '',
+                          amount: b.platform_fee_products?.formatted ?? '',
+                      }),
+                      b.platform_fee,
+                      'debit',
+                  )
+                : null}
+            {/* An order from before the Platform fee: cash on delivery carries
+                the COD charge, never an order paid online. */}
             {cod &&
+                !b.platform_fee_percent &&
                 (b.cod_charge ? (
                     row(
                         b.customer_collection

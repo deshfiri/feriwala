@@ -93,7 +93,7 @@ class StorefrontProfitOwnStockBackPayCommand extends Command
                     $business = $profit->businessAccount->name ?? '—';
                     $credited = $profit->released_at?->toDateString() ?? '—';
 
-                    if ($profit->formula_version < StorefrontProfitCalculator::CURRENT_FORMULA) {
+                    if ($profit->formula_version < StorefrontProfitCalculator::COD_FEE_FORMULA) {
                         $old[] = [
                             $profit->order->reference, $business, $credited, $profit->formula_version, $units,
                             $charged->format(), $split[self::OWED]->format(), $split[self::NOT_OWED]->format(), $split[self::DECIDE]->format(),

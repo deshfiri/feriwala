@@ -16,6 +16,8 @@ use App\Domain\Order\Exceptions\ReceivableStockUnavailable;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderHoldReservation;
 use App\Domain\Order\Models\OrderReceivableCollection;
+use App\Domain\PlatformFee\Actions\SettlePlatformFee;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Risk\OrderHolds;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\LedgerTransactionType;
@@ -77,6 +79,7 @@ class CollectPartnerReceivable
         protected RecordAuditLog $audit,
         protected LogManager $log,
         protected OrderHolds $risk,
+        protected SettlePlatformFee $platformFees,
     ) {}
 
     /**
@@ -255,6 +258,19 @@ class CollectPartnerReceivable
             'wallet_transaction_id' => $debit?->id,
             'status_reason' => null,
         ])->save();
+
+        // The order's Platform fee was part of that share (D140).
+        if (($fee = $order->platformFee) !== null) {
+            $this->platformFees->handle(
+                fee: $fee,
+                paymentMethod: $fee->payment_method,
+                products: $fee->base_amount,
+                stands: $fee->amount,
+                cause: PlatformFeeEntry::RECEIVABLE,
+                subject: $collection,
+                walletTransactionId: $debit?->id,
+            );
+        }
 
         $this->audit->handle(new AuditEntry(
             action: 'order_receivable.collected',

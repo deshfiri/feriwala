@@ -20,7 +20,7 @@ import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import { isZero } from '@/lib/money';
+import { isNegative, isZero } from '@/lib/money';
 import type { Money } from '@/lib/money';
 import { xsrfToken } from '@/lib/xsrf';
 import {
@@ -256,7 +256,23 @@ export default function CreateCase({
                   },
               ]
             : []),
-        // Cash on delivery: Banij's COD fee on what the courier collects.
+        // The Platform fee on the price difference, given back when it is less.
+        ...(type === 'exchange' && estimate.platform_fee
+            ? [
+                  {
+                      label: t('cases.create.platform_fee', {
+                          percent: estimate.platform_fee_percent ?? '',
+                      }),
+                      note: t(
+                          isNegative(estimate.platform_fee)
+                              ? 'cases.create.platform_fee_back_note'
+                              : 'cases.create.platform_fee_note',
+                      ),
+                      value: <MoneyAmount amount={estimate.platform_fee} />,
+                  },
+              ]
+            : []),
+        // An order from before it: the COD fee on what the courier collects.
         ...(type === 'exchange' && estimate.cod_fee
             ? [
                   {

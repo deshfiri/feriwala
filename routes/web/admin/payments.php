@@ -5,9 +5,11 @@ use App\Http\Controllers\Admin\DeliveryAttemptLimitController;
 use App\Http\Controllers\Admin\PaymentGatewayController;
 use App\Http\Controllers\Admin\PaymentGatewayFeeController;
 use App\Http\Controllers\Admin\PaymentLogController;
+use App\Http\Controllers\Admin\PlatformFeeController;
 use App\Http\Controllers\Admin\ReturnChargeRateController;
 use App\Http\Controllers\Admin\StorefrontPaymentHubController;
 use App\Http\Controllers\Admin\StuckOrderThresholdController;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -66,6 +68,11 @@ Route::get('settings/payments', [PaymentGatewayController::class, 'switches'])
 // The gateway every new payment goes through, like the default courier.
 Route::put('settings/payments/default', [PaymentGatewayController::class, 'makeDefault'])
     ->name('gateways.default');
+
+// The Platform fee (D140): its rates, for new orders only.
+Route::put('settings/payments/platform-fee', [PlatformFeeController::class, 'update'])
+    ->middleware(RequirePassword::class)
+    ->name('gateways.platform-fee.update');
 
 // The payment gateway fee (D54): its rate, and who covers it on top-ups.
 Route::put('settings/payments/gateway-fee', [PaymentGatewayFeeController::class, 'update'])

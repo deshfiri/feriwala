@@ -15,8 +15,8 @@ return [
         'maximum_charge_help' => 'Blank means no cap.',
         'free_delivery_threshold' => 'Free-delivery order threshold',
         'free_delivery_threshold_help' => 'Blank means delivery is never free regardless of order value.',
-        'delivery_success_fee_percent' => 'COD fee (%)',
-        'delivery_success_fee_percent_help' => 'Banij\'s cash-on-delivery fee. Taken from the Partner\'s profit on the cash the courier collects on a COD sale, and charged to the vendor on their gross payable for the line when delivery is confirmed.',
+        'delivery_success_fee_percent' => 'COD fee on older orders (%)',
+        'delivery_success_fee_percent_help' => 'Only orders placed before the Platform fee use this. The Platform fee for new orders is in Settings, under Payments.',
         'settings_saved' => 'Delivery charge settings saved.',
 
         'rules_title' => 'Weight-tier rules',

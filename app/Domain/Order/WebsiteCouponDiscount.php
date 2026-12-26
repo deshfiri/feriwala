@@ -12,6 +12,8 @@ use App\Domain\Order\Data\WebsiteOrderQuote;
 use App\Domain\Order\Exceptions\WebsiteOrderRefused;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Package\Entitlements;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Website\Enums\WebsiteCouponScope;
 use App\Domain\Website\Enums\WebsiteCouponType;
 use App\Domain\Website\Models\Website;
@@ -38,7 +40,7 @@ class WebsiteCouponDiscount
         protected WholesalePriceResolver $wholesalePrices,
         protected ResolveWebsitePriceRule $priceRules,
         protected Entitlements $entitlements,
-        protected CodFeeRate $codFee,
+        protected PlatformFeeRates $platformFees,
     ) {}
 
     /**
@@ -127,11 +129,13 @@ class WebsiteCouponDiscount
 
         $goods = $quote->subtotal->minus($quote->discount)->minus($quote->tax->includedTotal());
 
-        if ($claim->paymentMethod === 'cod') {
-            // The COD fee at today's rate, on all the courier will collect.
-            $left = $left->minus($this->codFee->charge($goods->plus($quote->delivery)));
-        } elseif (! PaymentGatewayFee::customerPays($website)) {
-            // Online, the Partner covers the payment gateway fee instead (D54).
+        $cod = $claim->paymentMethod === 'cod';
+
+        // The Platform fee this order would be placed under (D140).
+        $left = $left->minus($this->platformFees->on($goods, PlatformFeeCategory::forPartnerSelling($cod ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE)));
+
+        if (! $cod && ! PaymentGatewayFee::customerPays($website)) {
+            // Online, the Partner covers the payment gateway fee too (D54).
             $left = $left->minus(app(PaymentGatewayFee::class)->on($quote->total));
         }
 

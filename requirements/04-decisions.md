@@ -3992,3 +3992,33 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Who:** the wallet is spent by the account owner only (the permission to change the account), never by a staff member, whole or in part.
 - **Never** for a wallet deposit line (money going into the wallet), and never for a payment of nothing.
 - **Not yet:** the first package bought at sign-up, renewals (lifetime packages have none) and the mobile app's upgrade, which keep paying online.
+
+## D140 — One Platform fee, in four separate rates, replaces the COD fee (2026-12-27) — **amends D40, D54, D55, D131 and D138 (architecture-locked: wallet settlement and payment direction — approved by the Project Owner); D36's receivable gains a line**
+
+**Asked for by the Project Owner on 2026-12-27** ("Implement a complete, centralized Platform Fee Management System across Banij by replacing the existing COD Fee system…", then "Extend the centralized Platform Fee Management System to include vendors"). The plan below, with its three rules for the cases the request left open, was sent before anything was built and approved the same day.
+
+**The four rates.** Each is switched on or off and set on its own, from 0% to 20%, in Admin → Settings → Payments.
+
+| Rate                              | Who pays                        | Worked out on                                   | Taken when                               | Starts at          |
+| --------------------------------- | ------------------------------- | ----------------------------------------------- | ---------------------------------------- | ------------------ |
+| Partner Selling, cash on delivery | The partner, from their profit  | The products the customer kept, after discounts | The profit is paid                       | The COD fee's rate |
+| Partner Selling, paid online      | The partner, from their profit  | The same                                        | The same                                 | 0%, off            |
+| Wholesale buying                  | The partner, in the order total | The products, after discounts and coupons       | The order is paid                        | 0%, off            |
+| Vendor                            | The vendor, from their payment  | Approved units × the agreed rate                | Banij approves the goods and pays (D131) | 0%, off            |
+
+- **Worked out on products only.** Never on delivery, tax, the payment gateway fee, another fee or itself. The COD fee was taken on the delivery charge as well: at 1%, ৳1,000 of products and ৳100 of delivery now come to ৳10, not ৳11.
+- **The payment gateway fee (D54) is another fee.** An order paid online may carry both, each on its own line. Neither replaces the other.
+- **A partner website's customer sees nothing new and pays nothing more.**
+- **Each order or payable keeps the rates it was made with**, the other payment method's rate included, in a record that is never changed (`platform_fees`). A new rate reaches only what is made after it. Every change of a rate is a new row with who and when (`platform_fee_rates`).
+- **It follows the products.** Products added or removed, a quantity, a price or a discount changed, a partial delivery, a return: the fee is worked out again on what is left, at the order's own rate. A changed delivery charge alone does not move it. Cancelled or fully returned, all of it goes back; partly returned, its share.
+- **Every fee taken or given back is a permanent row** (`platform_fee_entries`) that names what it came from: the wallet entry, the payable, the exchange. What was taken so far is compared with what the sale now comes to and only the difference is written, so nothing is taken or given back twice. The whole fee counts as taken when the sale is settled, even where the partner still owes part of the loss it left (D72).
+
+**The three open cases, as approved.**
+
+1. **The customer pays less at the door (D55).** The whole reduction comes off the products: ৳1,000 of products and ৳100 of delivery, ৳900 collected, is a fee on ৳800.
+2. **A partner's own payment gateway (D36).** Banij never holds that money, so the fee is one more line of what the partner owes Banij for the order. No screen can turn this on today; it applies if one ever does.
+3. **Exchanges (D35).** The partner pays what they would have paid had the customer bought the new product first: the fee moves with the price difference, up or down, at the original order's rate. ৳1,000 swapped for ৳1,300 adds ৳3; for ৳700 it gives back ৳3.
+
+**What was there before.** A storefront order placed before this has no fee record: it finishes under the COD fee, still called that, and its pages, statements and reports read as they did. No wholesale order or vendor payable made before its release ever gets a Platform fee. The COD fee's setting stays for those older orders and older vendor payables until nothing uses it.
+
+**In four releases.** Settings and Partner Selling; wholesale; vendors; reports (a Platform fees page, Platform fees in revenue, the old COD fee setting removed). Each is shown to the owner before it is tested in full, and goes live only on their word.

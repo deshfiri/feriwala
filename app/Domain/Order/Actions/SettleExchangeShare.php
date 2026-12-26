@@ -29,6 +29,8 @@ use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Order\Queries\ReturnRefundAmount;
 use App\Domain\Order\Queries\StorefrontProfitCalculator;
 use App\Domain\Order\Queries\UnitsBack;
+use App\Domain\PlatformFee\Actions\SettlePlatformFee;
+use App\Domain\PlatformFee\Models\PlatformFeeEntry;
 use App\Domain\Wallet\Actions\OpenWallet;
 use App\Domain\Wallet\Data\PostingContext;
 use App\Domain\Wallet\Enums\BalanceType;
@@ -57,14 +59,19 @@ use Throwable;
  *         − Banij's extra wholesale cost: the replacement units' wholesale less
  *           the returned units', on the profit's own cost rules (central stock,
  *           or the Partner's own cost lots)
- *         − the 1% COD charge on the cash the courier actually collected (COD)
+ *         − the Platform fee of the order it replaces (D140): that order's own rate
+ *           on the price difference, without tax, up or down, as though the customer
+ *           had bought this product to begin with
+ *         − on an order from before the Platform fee, the COD fee on the cash the
+ *           courier actually collected (COD) instead
  *         − the gateway fee, when the Partner covers it on the storefront (online)
  *         − any COD shortfall: what was due less what was collected.
  *
  * The delivery the customer paid is Banij's: it is never in the goods. When the
  * shop collected the difference itself, Banij received nothing, and the Partner
- * is charged Banij's part instead: its extra wholesale cost and any delivery the
- * customer paid. A same-product swap is the goods already sold: nothing.
+ * is charged Banij's part instead: its extra wholesale cost, the Platform fee and
+ * any delivery the customer paid. A same-product swap is the goods already sold:
+ * nothing.
  *
  * Worked out when the replacement is delivered — on what the customer kept, when
  * they kept only part — held for 24 hours, and worked out again under the case's
@@ -119,6 +126,7 @@ class SettleExchangeShare
         protected ReturnRefundAmount $values,
         protected PartnerStockCostLots $lots,
         protected PaymentGatewayFee $gatewayFee,
+        protected SettlePlatformFee $platformFees,
         protected RecordAuditLog $audit,
         protected LogManager $log,
     ) {}
@@ -293,7 +301,8 @@ class SettleExchangeShare
             $allBack = $unitsBack >= (int) $replacement->items->sum('quantity');
 
             if ($posted->isPositive()) {
-                $stands = $this->figures($case, $replacement)['share'];
+                $figures = $this->figures($case, $replacement);
+                $stands = $figures['share'];
 
                 if ($stands === null) {
                     $this->flagForReview($case, $unitsBack);
@@ -312,7 +321,7 @@ class SettleExchangeShare
                     return;
                 }
 
-                $this->charges->handle(
+                $charge = $this->charges->handle(
                     case: $case,
                     kind: ReturnChargeKind::ExchangeShare,
                     amount: $due,
@@ -321,6 +330,7 @@ class SettleExchangeShare
                     subject: 'came-back-'.$unitsBack,
                 );
 
+                $this->followWithPlatformFee($case, $allBack ? [] : $figures['breakdown'], PlatformFeeEntry::RETURNED, $charge?->wallet_transaction_id);
                 $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'taken_back' => $takenBack->plus($due)->toDecimal()]])->save();
                 $this->auditCameBack($case, $unitsBack, 'taken_back', $due);
 
@@ -345,6 +355,7 @@ class SettleExchangeShare
                 }
             }
 
+            $this->followWithPlatformFee($case, [], PlatformFeeEntry::RETURNED);
             $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'given_back' => $given->toDecimal()]])->save();
             $this->auditCameBack($case, $unitsBack, 'given_back', $given);
         });
@@ -379,7 +390,8 @@ class SettleExchangeShare
             $currency = Currency::from($case->currency_code);
             /** @var Money $posted */
             $posted = $case->exchange_partner_share;
-            $stands = $this->figures($case, $replacement)['share'];
+            $figures = $this->figures($case, $replacement);
+            $stands = $figures['share'];
             $outcome = OrderDeliveryOutcome::currentFor($replacement);
             $notKept = array_sum($outcome?->returnedQuantities($replacement) ?? []);
 
@@ -413,7 +425,7 @@ class SettleExchangeShare
                 return;
             }
 
-            $this->charges->handle(
+            $charge = $this->charges->handle(
                 case: $case,
                 kind: ReturnChargeKind::ExchangeShare,
                 amount: $due,
@@ -421,6 +433,8 @@ class SettleExchangeShare
                 reason: $reason,
                 subject: 'counted',
             );
+
+            $this->followWithPlatformFee($case, $figures['breakdown'], PlatformFeeEntry::RETURNED, $charge?->wallet_transaction_id);
 
             $case->forceFill(['exchange_share_breakdown' => [...$breakdown, 'taken_back' => $takenBack->plus($due)->toDecimal()]])->save();
             $this->auditCameBack($case, $notKept, 'taken_back', $due);
@@ -584,6 +598,9 @@ class SettleExchangeShare
             )->customerDue;
 
         [$collector, $awaiting] = $this->collector($case);
+        // The Platform fee the first order was placed under (D140): none before it,
+        // when an exchange paid the COD fee on its cash.
+        $terms = $case->originalOrder?->platformFee;
         $collected = null;
         $shortfall = $codCharge = $fee = $banijPart = $zero;
         $codPercent = $feePercent = null;
@@ -595,10 +612,12 @@ class SettleExchangeShare
 
             // Banij's COD fee (the rate in Delivery settings) on the cash collected, without
             // the tax in it, as on a Storefront sale; frozen the first time it is worked out.
-            $base = $counted->minus($tax->isPositive() ? $tax : $zero);
-            $frozenCod = $case->exchange_share_breakdown['cod_charge_percent'] ?? null;
-            $codPercent = is_string($frozenCod) ? $frozenCod : app(CodFeeRate::class)->percent();
-            $codCharge = app(CodFeeRate::class)->charge($base->isPositive() ? $base : $zero, $codPercent);
+            if ($terms === null) {
+                $base = $counted->minus($tax->isPositive() ? $tax : $zero);
+                $frozenCod = $case->exchange_share_breakdown['cod_charge_percent'] ?? null;
+                $codPercent = is_string($frozenCod) ? $frozenCod : app(CodFeeRate::class)->percent();
+                $codCharge = app(CodFeeRate::class)->charge($base->isPositive() ? $base : $zero, $codPercent);
+            }
         } elseif ($collector === 'gateway') {
             $payment = $replacement->gatewayPayment();
             $collected = $payment !== null && $payment->status->isSettled() ? $payment->amount : $due;
@@ -613,9 +632,16 @@ class SettleExchangeShare
                 $feePercent = is_string($frozen) ? $frozen : $this->gatewayFee->percent();
                 $fee = $counted->isPositive() ? $counted->percentage($feePercent) : $zero;
             }
-        } elseif ($collector === 'shop') {
+        }
+
+        // What was let off at the door comes off the products, as on a sale. Below zero when
+        // the replacement costs less: that part of the first order's fee is given back.
+        $feeProducts = $terms === null || $lines === [] ? $zero : $goods->minus($shortfall);
+        $platformFee = $terms === null ? $zero : $feeProducts->percentage($terms->percent);
+
+        if ($collector === 'shop') {
             // Banij never had the money: what is Banij's is owed to it.
-            $banijPart = $extra->plus($customerDelivery);
+            $banijPart = $extra->plus($customerDelivery)->plus($platformFee);
         }
 
         // An exchange made before the difference was shared is settled as it was then.
@@ -624,7 +650,7 @@ class SettleExchangeShare
             $legacy || $lines === [] => $zero,
             $unproven !== null => null,
             $collector === 'shop' => $banijPart->negated(),
-            default => $goods->minus($extra)->minus($codCharge)->minus($fee)->minus($shortfall),
+            default => $goods->minus($extra)->minus($platformFee)->minus($codCharge)->minus($fee)->minus($shortfall),
         };
 
         return [
@@ -644,6 +670,9 @@ class SettleExchangeShare
                 'due' => $due->toDecimal(),
                 'collected' => $collected?->toDecimal(),
                 'cod_shortfall' => $shortfall->toDecimal(),
+                'platform_fee_percent' => $terms?->percent,
+                'platform_fee_products' => $feeProducts->toDecimal(),
+                'platform_fee' => $platformFee->toDecimal(),
                 'cod_charge_percent' => $codPercent,
                 'cod_charge' => $codCharge->toDecimal(),
                 'gateway_fee_percent' => $feePercent,
@@ -819,6 +848,12 @@ class SettleExchangeShare
             'exchange_share_release_at' => $status === self::NONE ? null : $deliveredAt->addHours(self::HOLD_HOURS),
         ])->save();
 
+        // Nothing left to post once its fee is off: the fee is taken all the same, until
+        // the share comes to something again.
+        if (in_array($status, [self::NONE, self::HOLDING], true)) {
+            $this->followWithPlatformFee($case, $status === self::NONE ? $figures['breakdown'] : [], PlatformFeeEntry::EXCHANGED);
+        }
+
         if ($status === $before) {
             return;
         }
@@ -909,6 +944,8 @@ class SettleExchangeShare
             'exchange_share_wallet_transaction_id' => $transactionId,
         ])->save();
 
+        $this->followWithPlatformFee($case, $case->exchange_share_breakdown ?? [], PlatformFeeEntry::EXCHANGED, $transactionId);
+
         $this->audit->handle(new AuditEntry(
             action: 'order_return.exchange_share_posted',
             actorType: 'system',
@@ -924,6 +961,34 @@ class SettleExchangeShare
             accountId: $case->business_account_id,
             module: 'return',
         ));
+    }
+
+    /**
+     * Keep the exchange's part of the Platform fee where the share just moved to
+     * (D140). Nothing for an order from before it.
+     *
+     * @param  array<string, mixed>  $breakdown  the figures the share now stands on; none when nothing of it does
+     */
+    protected function followWithPlatformFee(OrderReturn $case, array $breakdown, string $cause, ?int $transactionId = null): void
+    {
+        $fee = $case->originalOrder?->platformFee;
+
+        if ($fee === null) {
+            return;
+        }
+
+        $figure = fn (string $key): Money => Money::fromDecimal((string) ($breakdown[$key] ?? '0'), Currency::from($case->currency_code));
+
+        $this->platformFees->handle(
+            fee: $fee,
+            paymentMethod: $fee->payment_method,
+            products: $figure('platform_fee_products'),
+            stands: $figure('platform_fee'),
+            cause: $cause,
+            subject: $case,
+            walletTransactionId: $transactionId,
+            track: 'exchange:'.$case->public_id,
+        );
     }
 
     /**

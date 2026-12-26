@@ -14,6 +14,7 @@ use App\Domain\Billing\Queries\GatewayPaymentTotals;
 use App\Domain\Billing\StorefrontPaymentHub;
 use App\Domain\Order\DeliveryAttemptLimit;
 use App\Domain\Order\StuckOrderThresholds;
+use App\Domain\PlatformFee\Queries\PlatformFeeSettings;
 use App\Http\Controllers\Controller;
 use App\Integrations\Payment\Contracts\TestsConnection;
 use App\Integrations\Payment\Data\GatewayOutcome;
@@ -100,6 +101,8 @@ class PaymentGatewayController extends Controller
             'modes' => ConfigureGateway::MODES,
             // The partner storefront payment hub (D41): its default and its switch.
             'storefront_hub' => $hub->summary(),
+            // The Platform fee (D140): each rate, an example of it, and every change.
+            'platform_fee' => app(PlatformFeeSettings::class)->summary(),
             // The payment gateway fee (D54): its rate and who covers it on top-ups.
             'gateway_fee' => [
                 'percent' => app(PaymentGatewayFee::class)->percent(),
@@ -118,7 +121,10 @@ class PaymentGatewayController extends Controller
                 'days' => app(StuckOrderThresholds::class)->days(),
                 'max' => StuckOrderThresholds::CEILING,
             ],
-            'can' => ['manage' => BillingSettingsPolicy::canManageGateways($actor)],
+            'can' => [
+                'manage' => BillingSettingsPolicy::canManageGateways($actor),
+                'manage_platform_fee' => BillingSettingsPolicy::canManage($actor),
+            ],
         ]);
     }
 

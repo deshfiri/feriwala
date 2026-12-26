@@ -529,8 +529,12 @@ class DeliveryOutcomeSettlement
             $zero,
         );
 
+        // The Platform fee it is under, or before that the COD charge: never both (D140),
+        // and no line for a fee of nothing.
+        $terms = ($order->isExchange() ? $order->originalOrder : $order)?->platformFee;
+        $platformFee = null;
         $productCost = $zero;
-        $codCharge = $zero;
+        $codCharge = $terms === null ? $zero : null;
         $gatewayFee = $zero;
         $otherCharges = $zero;
         $profit = null;
@@ -539,7 +543,8 @@ class DeliveryOutcomeSettlement
         if (($outcome->isDelivered() || $returned !== null) && $order->source === OrderSource::Website) {
             $totals = $this->profits->totals($order, $this->profits->lines($order, $returned), null, $adjustment);
             $productCost = $totals['cost'] ?? $zero;
-            $codCharge = $totals['cod_charge'];
+            $platformFee = $totals['platform_fee']->isPositive() ? $totals['platform_fee'] : null;
+            $codCharge = $terms === null ? $totals['cod_charge'] : null;
             $gatewayFee = $totals['gateway_fee'];
             $otherCharges = $totals['fees'];
             $profit = $totals['profit'];
@@ -553,6 +558,7 @@ class DeliveryOutcomeSettlement
             'product_cost' => $productCost,
             'delivery_charge' => $order->delivery,
             'return_charge' => $payable ? $returnCharge : $zero,
+            'platform_fee' => $platformFee,
             'cod_charge' => $codCharge,
             'gateway_fee' => $gatewayFee,
             'other_charges' => $otherCharges,

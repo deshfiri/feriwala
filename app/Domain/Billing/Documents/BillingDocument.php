@@ -154,6 +154,8 @@ class BillingDocument
                 : null,
             $less(__('storefront_profit.statement.product_cost'), $amount('cost')),
             $less(__('storefront_profit.statement.delivery_charge'), $amount('delivery')),
+            $less(__('storefront_profit.statement.platform_fee', ['percent' => (string) ($breakdown['platform_fee_percent'] ?? '0')]), $amount('platform_fee')),
+            // An order from before the Platform fee has the COD fee instead (D140).
             $online
                 ? $less(__('storefront_profit.statement.gateway_fee'), $gatewayFee)
                 : $less(__('storefront_profit.statement.cod_charge', ['percent' => (string) ($breakdown['cod_charge_percent'] ?? '0')]), $amount('cod_charge')),

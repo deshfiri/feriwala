@@ -2,7 +2,11 @@
 
 namespace App\Domain\Cases\Queries;
 
+use App\Domain\Inventory\PartnerStockCostLots;
+use App\Domain\Order\Actions\SettleExchangeShare;
 use App\Domain\Order\CodFeeRate;
+use App\Domain\Order\Data\ExchangeLine;
+use App\Domain\Order\Data\ExchangeQuote;
 use App\Domain\Order\Data\ExchangeSplit;
 use App\Domain\Order\Enums\ExchangeDeliveryBearer;
 use App\Domain\Order\Enums\ExchangePaymentMethod;
@@ -13,6 +17,7 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\PriceExchange;
 use App\Domain\Order\Queries\ReturnChargeCalculator;
 use App\Domain\Order\Queries\ReturnEligibility;
+use App\Domain\PlatformFee\PlatformFeeRates;
 use App\Domain\Website\Models\Website;
 use App\Support\Money\Money;
 
@@ -37,6 +42,7 @@ class CaseEstimate
         protected ReturnEligibility $eligibility,
         protected PriceExchange $pricing,
         protected CodFeeRate $codFee,
+        protected PartnerStockCostLots $lots,
     ) {}
 
     /**
@@ -61,7 +67,11 @@ class CaseEstimate
             // What the customer pays, by cash on delivery or online (D35, amended 2027-01-16).
             'customer_pays' => null,
             'delivery_bearer' => $bearer?->value,
-            // Banij's COD fee on the cash the courier collects for the exchange (D35, amended 2027-01-16).
+            // The Platform fee on the price difference, at the first order's own rate (D140):
+            // below zero, part of that fee back, when the replacement costs less.
+            'platform_fee' => null,
+            'platform_fee_percent' => null,
+            // On an order from before it, the COD fee on the cash the courier collects instead.
             'cod_fee' => null,
             'cod_fee_percent' => null,
         ];
@@ -98,20 +108,28 @@ class CaseEstimate
 
         $split = ExchangeSplit::of($quote, $bearer);
 
-        // Cash on delivery: Banij's COD fee (the rate in Delivery settings) on what the courier
-        // collects, without the tax in it, taken from the Partner's share as on a Storefront sale.
-        $codFee = Money::zero($quote->currency);
+        // Banij's fee, taken from the Partner's share as on a Storefront sale.
+        $fee = Money::zero($quote->currency);
+        $terms = ($order->isExchange() ? $order->originalOrder : $order)?->platformFee;
 
-        if (($payment ?? ExchangePaymentMethod::Cod) === ExchangePaymentMethod::Cod && $split->customerDue->isPositive()) {
+        if ($terms !== null) {
+            $fee = $this->goodsDifference($quote)->percentage($terms->percent);
+
+            if (! $fee->isZero()) {
+                $estimate['platform_fee_percent'] = PlatformFeeRates::shown($terms->percent);
+                $estimate['platform_fee'] = $fee->jsonSerialize();
+            }
+        } elseif (($payment ?? ExchangePaymentMethod::Cod) === ExchangePaymentMethod::Cod && $split->customerDue->isPositive()) {
+            // The COD fee (the rate in Delivery settings) on what the courier collects, without the tax in it.
             $base = $split->customerDue->minus($quote->tax);
             $estimate['cod_fee_percent'] = $this->codFee->percent();
-            $codFee = $this->codFee->charge($base->isPositive() ? $base : Money::zero($quote->currency), $estimate['cod_fee_percent']);
-            $estimate['cod_fee'] = $codFee->jsonSerialize();
+            $fee = $this->codFee->charge($base->isPositive() ? $base : Money::zero($quote->currency), $estimate['cod_fee_percent']);
+            $estimate['cod_fee'] = $fee->jsonSerialize();
         }
 
         $estimate['exchange_delivery'] = $quote->delivery->jsonSerialize();
-        // The charges: the return charge, the delivery unless the customer pays it, and the COD fee.
-        $estimate['estimated_total'] = $returnCharge->plus($split->chargedDelivery)->plus($codFee)->jsonSerialize();
+        // The charges: the return charge, the delivery unless the customer pays it, and the fee.
+        $estimate['estimated_total'] = $returnCharge->plus($split->chargedDelivery)->plus($fee)->jsonSerialize();
         $estimate['exchange'] = [
             ...$quote->preview(),
             // The cheaper replacement's difference as priced, and what is left of it for the customer
@@ -122,5 +140,23 @@ class CaseEstimate
         $estimate['customer_pays'] = $split->customerDue->jsonSerialize();
 
         return $estimate;
+    }
+
+    /**
+     * The price difference without its tax, up or down, which the Platform fee is
+     * on: what {@see SettleExchangeShare::figures()} works out once it is delivered.
+     */
+    protected function goodsDifference(ExchangeQuote $quote): Money
+    {
+        return array_reduce($quote->lines, function (Money $sum, ExchangeLine $line): Money {
+            if ($line->sameProduct) {
+                return $sum;
+            }
+
+            $returned = $line->replaces;
+            $returnedTax = $this->lots->share($returned->tax->plus($returned->tax_included), $returned->quantity, 0, $line->quantity);
+
+            return $sum->plus($line->subtotal)->minus($line->taxIncluded)->minus($line->credit)->plus($returnedTax);
+        }, Money::zero($quote->currency));
     }
 }

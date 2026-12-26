@@ -362,7 +362,7 @@ class RepairStorefrontProfitDistributions
     {
         $before = $profit->profit_amount?->toDecimal();
         $lines = $this->calculator->lines($order);
-        $totals = $this->calculator->totals($order, $lines, StorefrontProfitCalculator::CURRENT_FORMULA);
+        $totals = $this->calculator->totals($order, $lines, $this->calculator->currentFormula($order));
         $after = $totals['profit']?->toDecimal();
         $missing = array_values(array_unique(array_filter(array_map(fn (array $line) => $line['unproven'], $lines))));
 

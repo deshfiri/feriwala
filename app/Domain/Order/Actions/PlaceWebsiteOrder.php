@@ -36,6 +36,8 @@ use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Queries\PriceWebsiteOrder;
 use App\Domain\Order\WebsiteCheckoutRules;
 use App\Domain\Package\Entitlements;
+use App\Domain\PlatformFee\Actions\RecordOrderPlatformFee;
+use App\Domain\PlatformFee\Enums\PlatformFeeCategory;
 use App\Domain\Risk\Actions\ProtectWebsiteOrder;
 use App\Domain\Website\Actions\RecordWebsiteCustomer;
 use App\Domain\Website\CheckoutVerification;
@@ -75,7 +77,8 @@ use Throwable;
  *      customer and both addresses as they were, and every line snapshotted at
  *      the price it sold for;
  *   4. every line's stock is reserved for the website's owner, in product order,
- *      so two orders never take the same stock in opposite orders.
+ *      so two orders never take the same stock in opposite orders;
+ *   5. the Platform fee it is placed under is kept with it (D140).
  *
  * Any refusal rolls back all of it. **The same order is never taken twice**: the
  * storefront's idempotency key and its own order reference are both unique in
@@ -114,6 +117,7 @@ class PlaceWebsiteOrder
         protected ProtectWebsiteOrder $protection,
         protected ResolvePayerAddress $payerAddress,
         protected FinishUnfinishedOrder $unfinished,
+        protected RecordOrderPlatformFee $platformFee,
     ) {}
 
     /**
@@ -338,6 +342,9 @@ class PlaceWebsiteOrder
         }
 
         $this->writeLines($order, $quote, $reservations);
+
+        // The Platform fee it is placed under, kept with it for good (D140).
+        $this->platformFee->handle($order, $submission->isCashOnDelivery() ? PlatformFeeCategory::COD : PlatformFeeCategory::ONLINE);
 
         /*
          * A cash-on-delivery payment names no gateway: the money is collected
