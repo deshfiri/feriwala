@@ -181,7 +181,7 @@ describe('Send to me', () => {
             '/images/eps_logo.png',
         );
         expect(byTest('wallet-icon')).toBeInTheDocument();
-        expect(screen.getByText('wallet.pay.available')).toBeInTheDocument();
+        expect(screen.getByText('wallet.pay.balance')).toBeInTheDocument();
         expect(byTest('send-to-me-pay')).toBeDisabled();
     });
 
@@ -264,7 +264,7 @@ describe('Send to me', () => {
 
         expect(radio('wallet')).toBeDisabled();
         expect(radio('eps')).toBeChecked();
-        expect(screen.getByText('wallet.pay.insufficient')).toBeInTheDocument();
+        expect(screen.getByText('wallet.pay.short')).toBeInTheDocument();
         expect(byTest('send-top-up')).toHaveAttribute(
             'href',
             expect.stringContaining('/wallet/top-up'),

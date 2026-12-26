@@ -463,6 +463,22 @@ describe('wholesale checkout wallet', () => {
             document.querySelectorAll('[data-test="wallet-icon"]').length,
         ).toBeGreaterThan(0);
         expect(screen.getAllByText('Wallet').length).toBeGreaterThan(0);
+
+        // Its balance as a figure on the row's right, label over amount, and
+        // every row one height (owner 2026-12-26).
+        const balance = document.querySelector(
+            '[data-test="wallet-balance"]',
+        ) as HTMLElement;
+
+        expect(balance).toHaveTextContent('wallet.pay.balance');
+        expect(balance).toHaveTextContent('৳50000.00');
+        expect(
+            [
+                ...document.querySelectorAll(
+                    'label:has(input[name="payment_method"])',
+                ),
+            ].map((row) => row.className.includes('min-h-18')),
+        ).toEqual([true, true]);
     });
 });
 
@@ -502,7 +518,11 @@ describe('wholesale checkout, part from the wallet (D138)', () => {
         expect(tick).not.toBeDisabled();
         expect(tick).not.toBeChecked();
         expect(screen.getByText('wallet.pay.part')).toBeInTheDocument();
-        expect(screen.queryByText('wallet.pay.insufficient')).toBeNull();
+        expect(screen.queryByText('wallet.pay.short')).toBeNull();
+        // The breakdown gives the balance: the row shows only its own line.
+        expect(
+            document.querySelector('[data-test="wallet-balance"]'),
+        ).toBeNull();
         expect(document.querySelector('[data-test="wallet-part"]')).toBeNull();
     });
 
