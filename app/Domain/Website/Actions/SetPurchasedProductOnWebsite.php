@@ -3,6 +3,8 @@
 namespace App\Domain\Website\Actions;
 
 use App\Domain\Catalog\Models\Product;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Website\Enums\WebsiteProductStatus;
 use App\Domain\Website\Exceptions\WebsiteRefused;
 use App\Domain\Website\Models\Website;
@@ -52,6 +54,9 @@ class SetPurchasedProductOnWebsite
         if (! $published) {
             return $selection === null ? null : $this->publication->unpublish($selection, $actor);
         }
+
+        // Staff stopped putting My Products on the website (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($website->businessAccount, RestrictedFeature::MyProducts);
 
         $selection ??= $this->select->handle($website, $product, $actor);
 

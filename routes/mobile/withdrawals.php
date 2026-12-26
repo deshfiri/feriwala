@@ -7,6 +7,6 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('mobile.activated')->prefix('withdrawals')->name('withdrawals.')->group(function () {
     Route::get('/', [WithdrawalController::class, 'index'])->name('index');
     Route::get('options', [WithdrawalController::class, 'options'])->name('options');
-    Route::post('/', [WithdrawalController::class, 'store'])->name('store');
+    Route::post('/', [WithdrawalController::class, 'store'])->middleware('restricted:wallet_withdrawal')->name('store');
     Route::get('{withdrawal}', [WithdrawalController::class, 'show'])->name('show');
 });

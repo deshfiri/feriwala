@@ -20,6 +20,8 @@ export type AccountDirectoryRow = {
     mobile_verified: boolean;
     status_label: string;
     status_tone: StatusTone;
+    /** Features staff have restricted (D137). */
+    restrictions_in_force?: number;
     package: string | null;
     package_status: string | null;
     registered_at: string | null;

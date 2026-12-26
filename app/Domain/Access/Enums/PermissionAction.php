@@ -71,6 +71,13 @@ enum PermissionAction: string
     case Reactivate = 'reactivate';
 
     /**
+     * Stopping single features of a partner or vendor for a time, short of
+     * suspending them, and changing or ending that (D137). Sensitive on the
+     * same terms as suspending.
+     */
+    case Restrict = 'restrict';
+
+    /**
      * Marking a payment paid by hand when the gateway's own confirmation did not
      * land. Its own verb, not `approve` or `reverse_transaction`: it brings money
      * onto the books rather than sending it back, and who may do it is worth
@@ -199,6 +206,7 @@ enum PermissionAction: string
             self::Suspend => 'Suspend',
             self::Review => 'Review',
             self::Reactivate => 'Reactivate',
+            self::Restrict => 'Restrict features',
             self::SettleManually => 'Settle manually',
             self::Activate => 'Activate',
             self::Assign => 'Assign',
@@ -255,6 +263,8 @@ enum PermissionAction: string
              * same terms as imposing one.
              */
             self::Reactivate,
+            // Stopping part of an account, or lifting it (D137).
+            self::Restrict,
             self::SettleManually,
             // A revision that changes what someone pays opens a payment or a
             // refund (D38): password, two factor and a reason, like a refund.

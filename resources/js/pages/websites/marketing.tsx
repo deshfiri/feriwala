@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import EditCard, { EditForm } from '@/components/edit-card';
 import { Form, Head, setLayoutProps } from '@inertiajs/react';
 import AdminWebsiteMarketingController from '@/actions/App/Http/Controllers/Admin/WebsiteMarketingController';
@@ -89,7 +92,7 @@ const when = (value: string | null) =>
  * Saved secrets are never sent to this page — only whether each is set — so a
  * secret box left empty keeps what is saved.
  */
-export default function WebsiteMarketing({
+function WebsiteMarketingPage({
     scope = 'partner',
     website,
     options,
@@ -659,6 +662,29 @@ function FieldHint({ field }: { field: string }) {
     return text !== key ? (
         <p className="text-muted-foreground text-xs">{text}</p>
     ) : null;
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function WebsiteMarketing(
+    props: ComponentProps<typeof WebsiteMarketingPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('website.menu.marketing')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <WebsiteMarketingPage {...props} />;
 }
 
 WebsiteMarketing.layout = {

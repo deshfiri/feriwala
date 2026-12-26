@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { ImageOff, PackageCheck } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
@@ -158,6 +159,9 @@ export default function SupplierOffersIndex({
                 <PageHeader
                     title={t('supplier.offers.title')}
                     description={t('supplier.offers.rates_description')}
+                />
+                <RestrictionNotices
+                    features={['price_modification', 'stock_management']}
                 />
 
                 <DataTable
