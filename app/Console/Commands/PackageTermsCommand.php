@@ -54,6 +54,7 @@ class PackageTermsCommand extends Command
 
             $this->components->twoColumnDetail('Package', $preview['package'].($preview['lifetime'] ? ' (lifetime)' : ''));
             $this->components->twoColumnDetail('Customers who would move', (string) count($preview['moving']));
+            $this->components->twoColumnDetail('Unpaid sign-ups who would get the new terms', (string) count($preview['unpaid']));
             $this->components->twoColumnDetail('Skipped', (string) count($preview['skipped']));
             $this->summarise($preview['moving'], $preview['skipped']);
             $this->components->info("Dry run: nothing was changed. The full list is on the server at {$file}.");
@@ -67,6 +68,7 @@ class PackageTermsCommand extends Command
         $this->components->twoColumnDetail('Moved', (string) $done['moved']);
         $this->components->twoColumnDetail('Already on these terms', (string) $done['unchanged']);
         $this->components->twoColumnDetail('Unpaid renewals cancelled', (string) $done['renewals_cancelled']);
+        $this->components->twoColumnDetail('Unpaid sign-ups given the new terms', (string) $done['unpaid_moved']);
         $this->components->twoColumnDetail('Skipped', (string) count($done['skipped']));
         $this->components->info("Done. To undo it: packages:apply-terms --undo={$done['batch']}. Kept at {$file}.");
 

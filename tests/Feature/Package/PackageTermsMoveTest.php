@@ -4,6 +4,7 @@ use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Billing\Models\Payment;
 use App\Domain\Package\Actions\ApplyPackageTerms;
 use App\Domain\Package\Actions\ManagePackages;
 use App\Domain\Package\Data\SubscriptionTerms;
@@ -197,6 +198,62 @@ it('leaves a moved customer with unlimited products, and a dry run says nothing 
     expect(app(Entitlements::class)->limit($customer->businessAccount->fresh(), PackageFeature::ProductPublishLimit))->toBeNull()
         // Unlimited is not read back as none (D136, found on the live move).
         ->and($preview['moving'][0]['changes'])->toBe([]);
+});
+
+describe('a package chosen at sign-up and not paid for yet', function () {
+    it('gets the new terms for when it is paid, at the price that was quoted, and is not made active', function () {
+        Notification::fake();
+        $quotedFee = $this->pro->fee->toDecimal();
+        $unpaid = packageTermsCustomer($this->pro, [
+            'status' => UserPackageStatus::PendingPayment,
+            'started_at' => null,
+            'expires_at' => null,
+            'grace_ends_at' => null,
+        ]);
+        $unpaid->businessAccount->forceFill(['status' => AccountStatus::PaymentPending])->save();
+        packageTermsNewPro($this->pro);
+
+        $preview = app(ApplyPackageTerms::class)->preview($this->pro->fresh());
+        $done = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+        $unpaid = $unpaid->fresh();
+
+        expect($preview['unpaid'])->toHaveCount(1)
+            ->and($done['unpaid_moved'])->toBe(1)
+            // The package as it is now, for when they pay.
+            ->and($unpaid->terms()->feature(PackageFeature::ProductPublishLimit))->toBeNull()
+            ->and($unpaid->terms()->feature(PackageFeature::StaffLimit))->toBe(2)
+            ->and($unpaid->terms()->validityDays)->toBeNull()
+            // At the price they were shown.
+            ->and($unpaid->terms()->fee->toDecimal())->toBe($quotedFee)
+            // Still not paid, nothing activated, charged or sent (owner: "do not make them active").
+            ->and($unpaid->status)->toBe(UserPackageStatus::PendingPayment)
+            ->and($unpaid->started_at)->toBeNull()
+            ->and($unpaid->businessAccount->fresh()->status)->toBe(AccountStatus::PaymentPending)
+            ->and(Payment::query()->count())->toBe(0);
+
+        Notification::assertNothingSent();
+
+        // And it can be put back with the rest of the batch.
+        app(ApplyPackageTerms::class)->undo($done['batch']);
+        expect($unpaid->fresh()->terms()->feature(PackageFeature::ProductPublishLimit))->toBe(10);
+    });
+
+    it('leaves a move to another package that waits for payment alone', function () {
+        $change = packageTermsCustomer($this->pro, [
+            'status' => UserPackageStatus::PendingPayment,
+            'source' => SubscriptionSource::Upgrade,
+            'started_at' => null,
+            'expires_at' => null,
+            'grace_ends_at' => null,
+        ]);
+        $before = $change->terms;
+        packageTermsNewPro($this->pro);
+
+        $done = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+        expect($done['unpaid_moved'])->toBe(0)
+            ->and($change->fresh()->terms)->toEqual($before);
+    });
 });
 
 it('changes nothing the second time', function () {
