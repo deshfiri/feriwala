@@ -270,18 +270,7 @@ class ManagePackages
      */
     protected function syncFeatures(Package $package, array $features): void
     {
-        /*
-         * Only the features the editor offers, and any sent anyway, are
-         * replaced. One the editor no longer shows (D136) keeps whatever the
-         * package already said about it, rather than being dropped by a form
-         * that never mentioned it.
-         */
-        $replaced = array_unique([
-            ...array_map(fn (PackageFeature $one) => $one->value, PackageFeature::editable()),
-            ...array_map('strval', array_keys($features)),
-        ]);
-
-        $package->features()->whereIn('feature', $replaced)->delete();
+        $package->features()->delete();
 
         foreach ($features as $key => $value) {
             $feature = PackageFeature::tryFrom((string) $key);

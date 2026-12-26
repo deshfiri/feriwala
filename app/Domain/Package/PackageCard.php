@@ -42,9 +42,7 @@ class PackageCard
     public function lines(Package $package, bool $bangla = false): array
     {
         $written = array_values(array_filter(array_map(
-            fn (mixed $line) => is_array($line)
-                ? $this->pick($line['en'] ?? null, $line['bn'] ?? null, $bangla)
-                : null,
+            fn (array $line) => $this->pick($line['en'], $line['bn'], $bangla),
             $package->card_lines ?? [],
         )));
 

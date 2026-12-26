@@ -207,6 +207,11 @@ class SavePackageRequest extends FormRequest
                 : null;
         }
 
+        // No grace is zero days: the column holds a number, never nothing.
+        if (array_key_exists('grace_period_days', $attributes) && $attributes['grace_period_days'] === null) {
+            $attributes['grace_period_days'] = 0;
+        }
+
         return [
             ...$attributes,
             'fee' => DecimalAmount::parse($this->validated('fee'), $currency),

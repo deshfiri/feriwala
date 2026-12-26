@@ -163,7 +163,7 @@ export default function PackageForm({
                 ...rest,
                 // A lifetime package has no term, so nothing renews.
                 validity_days: lifetime ? '' : current.validity_days,
-                grace_period_days: lifetime ? '' : current.grace_period_days,
+                grace_period_days: lifetime ? '0' : current.grace_period_days,
                 renewal_fee: lifetime ? '' : current.renewal_fee,
                 renewal_frequency: lifetime ? '' : current.renewal_frequency,
                 // The editor counts logins with the owner's; the package
@@ -372,9 +372,10 @@ export default function PackageForm({
                     errors={fieldErrors}
                     onFill={() =>
                         setLines(
-                            automaticCardLines(seatFeatures, t).map(
-                                (line) => ({ en: line, bn: '' }),
-                            ),
+                            automaticCardLines(seatFeatures, t).map((line) => ({
+                                en: line,
+                                bn: '',
+                            })),
                         )
                     }
                 />

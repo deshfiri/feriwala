@@ -1,0 +1,254 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Package\Actions\ManagePackages;
+use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Package\Enums\UserPackageStatus;
+use App\Domain\Package\Models\Package;
+use App\Models\User;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Sets up Banij's three lifetime packages (owner, 2026-12-26, D136): Banij
+ * Wholesale, Banij Pro and Banij Enterprise, with the prices, settings and
+ * card lines the owner approved.
+ *
+ * Banij Pro is the package every current customer is on, changed **in place**
+ * (named by `--pro`), so nobody is moved off it; Wholesale and Enterprise are
+ * made new, or brought up to date if they are already there. Charges and the
+ * lowest coupon price are left as they are, for the owner to set. Customers
+ * get the new Pro only through `packages:apply-terms`, afterwards.
+ *
+ * - no option: a dry run listing every package and what would change.
+ * - `--apply`: does it, through the same actions as the editor, so each change
+ *   is in the audit log; run again, it changes nothing new.
+ * - `--hide-others`: also takes every other package off the public list (they
+ *   stay on sale for anyone already on them, and in the editor).
+ */
+class PackageLineupCommand extends Command
+{
+    protected $signature = 'packages:lineup
+        {--pro= : The slug of the package current customers are on, to become Banij Pro}
+        {--apply : Make the changes (run without it first)}
+        {--hide-others : Take every other package off the public list}';
+
+    protected $description = 'Set up Banij Wholesale, Banij Pro and Banij Enterprise (dry run unless --apply)';
+
+    public function handle(ManagePackages $manage): int
+    {
+        $this->listPackages();
+
+        $proSlug = $this->option('pro');
+        $pro = is_string($proSlug) && $proSlug !== '' ? Package::query()->where('slug', $proSlug)->first() : null;
+
+        if ($pro === null) {
+            $this->components->error('Name the package current customers are on with --pro=<slug>. Nothing was changed.');
+
+            return self::FAILURE;
+        }
+
+        $wholesale = Package::query()->where('slug', 'banij-wholesale')->first();
+        $enterprise = Package::query()->where('slug', 'banij-enterprise')->first();
+        $others = Package::query()
+            ->where('is_public', true)
+            ->whereNotIn('id', array_filter([$pro->id, $wholesale?->id, $enterprise?->id]))
+            ->pluck('slug')
+            ->all();
+
+        $this->line('');
+        $this->components->twoColumnDetail("{$pro->slug}", 'becomes Banij Pro, in place');
+        $this->components->twoColumnDetail('banij-wholesale', $wholesale ? 'brought up to date' : 'made new');
+        $this->components->twoColumnDetail('banij-enterprise', $enterprise ? 'brought up to date' : 'made new');
+
+        if ($this->option('hide-others')) {
+            $this->components->twoColumnDetail('Taken off the public list', $others === [] ? 'none' : implode(', ', $others));
+        }
+
+        if (! $this->option('apply')) {
+            $this->components->info('Dry run: nothing was changed.');
+
+            return self::SUCCESS;
+        }
+
+        $by = User::role(PlatformRole::SuperAdmin->value)->orderBy('id')->first();
+
+        if ($by === null) {
+            $this->components->error('No Super Admin to record the change under. Nothing was changed.');
+
+            return self::FAILURE;
+        }
+
+        DB::transaction(function () use ($manage, $by, $pro, $wholesale, $enterprise, $others) {
+            $wholesale = $this->save($manage, $by, $wholesale, 'banij-wholesale', $this->wholesale(), 1);
+            $pro = $this->save($manage, $by, $pro, $pro->slug, $this->pro($wholesale), 2);
+            $this->save($manage, $by, $enterprise, 'banij-enterprise', $this->enterprise($pro), 3);
+
+            if ($this->option('hide-others')) {
+                foreach (Package::query()->whereIn('slug', $others)->get() as $other) {
+                    $manage->update($other, ['is_public' => false], null, null, $by);
+                }
+            }
+        });
+
+        $this->listPackages();
+        $this->components->info('Done. Next: packages:apply-terms '.$pro->slug.' (a dry run first) to give current customers the new Pro.');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @param  array{attributes: array<string, mixed>, features: array<string, string>}  $definition
+     */
+    protected function save(ManagePackages $manage, User $by, ?Package $package, string $slug, array $definition, int $order): Package
+    {
+        $attributes = [
+            ...$definition['attributes'],
+            'slug' => $slug,
+            'currency_code' => 'BDT',
+            'validity_days' => null,
+            'renewal_fee' => null,
+            'renewal_frequency' => null,
+            'grace_period_days' => 0,
+            'is_active' => true,
+            'is_public' => true,
+            'sort_order' => $order,
+        ];
+
+        if ($package === null) {
+            return $manage->create($attributes, $definition['features'], [], $by);
+        }
+
+        // Charges left as they are: the owner sets them.
+        return $manage->update($package, $attributes, $definition['features'], null, $by);
+    }
+
+    /**
+     * @return array{attributes: array<string, mixed>, features: array<string, string>}
+     */
+    protected function wholesale(): array
+    {
+        return [
+            'attributes' => [
+                'name' => 'Banij Wholesale',
+                'fee' => Money::fromDecimal('990.00', Currency::BDT),
+                'short_description' => 'For buyers who want Banij wholesale prices.',
+                'short_description_bn' => 'যাঁরা বণিজের হোলসেল দামে কিনতে চান।',
+                'badge' => null,
+                'badge_bn' => null,
+                'builds_on_package_id' => null,
+                'card_lines' => [
+                    ['en' => 'Buy from Banij at wholesale prices', 'bn' => 'হোলসেল দামে বণিজ থেকে কিনুন'],
+                    ['en' => 'Premium support', 'bn' => 'প্রিমিয়াম সাপোর্ট'],
+                    ['en' => 'Free training videos', 'bn' => 'ফ্রি ট্রেনিং ভিডিও'],
+                    ['en' => '1 login', 'bn' => '1টি লগইন'],
+                ],
+            ],
+            'features' => [
+                PackageFeature::WholesaleEnabled->value => '1',
+                PackageFeature::PartnerSellingEnabled->value => '0',
+                PackageFeature::DedicatedWebsite->value => '0',
+                PackageFeature::StaffLimit->value => '0',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{attributes: array<string, mixed>, features: array<string, string>}
+     */
+    protected function pro(Package $wholesale): array
+    {
+        return [
+            'attributes' => [
+                'name' => 'Banij Pro',
+                'fee' => Money::fromDecimal('49500.00', Currency::BDT),
+                'short_description' => 'For sellers who want their own website without holding stock.',
+                'short_description_bn' => 'যাঁরা স্টক না রেখে নিজের ওয়েবসাইটে বিক্রি করতে চান।',
+                'badge' => 'Best value',
+                'badge_bn' => 'সেরা মূল্য',
+                'builds_on_package_id' => $wholesale->id,
+                'card_lines' => [
+                    ['en' => 'Your own website, set up by Banij', 'bn' => 'আপনার নিজের ওয়েবসাইট, বণিজ সেট আপ করে দেয়'],
+                    ['en' => 'Domain and hosting free for the first year', 'bn' => 'প্রথম বছর ডোমেইন ও হোস্টিং ফ্রি'],
+                    ['en' => 'Sell unlimited products. Banij packs and delivers every order', 'bn' => 'সীমাহীন পণ্য বিক্রি করুন। প্রতিটি অর্ডার বণিজ প্যাক ও ডেলিভারি করে'],
+                    ['en' => 'Free product photos and videos for your website', 'bn' => 'আপনার ওয়েবসাইটের জন্য ফ্রি পণ্যের ছবি ও ভিডিও'],
+                    ['en' => '3 logins', 'bn' => '3টি লগইন'],
+                    ['en' => 'One-to-one support', 'bn' => 'ওয়ান-টু-ওয়ান সাপোর্ট'],
+                ],
+            ],
+            'features' => [
+                PackageFeature::WholesaleEnabled->value => '1',
+                PackageFeature::PartnerSellingEnabled->value => '1',
+                PackageFeature::DedicatedWebsite->value => '1',
+                PackageFeature::WebsiteLimit->value => '1',
+                PackageFeature::DomainIncluded->value => '1',
+                PackageFeature::DomainValidityMonths->value => '12',
+                PackageFeature::HostingIncluded->value => '1',
+                PackageFeature::HostingValidityMonths->value => '12',
+                PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
+                // The owner and two staff: three logins.
+                PackageFeature::StaffLimit->value => '2',
+            ],
+        ];
+    }
+
+    /**
+     * @return array{attributes: array<string, mixed>, features: array<string, string>}
+     */
+    protected function enterprise(Package $pro): array
+    {
+        return [
+            'attributes' => [
+                'name' => 'Banij Enterprise',
+                'fee' => Money::fromDecimal('99500.00', Currency::BDT),
+                'short_description' => 'For businesses that want to grow fast with more websites and personal help.',
+                'short_description_bn' => 'যে ব্যবসা আরও ওয়েবসাইট আর ব্যক্তিগত সাহায্যে দ্রুত বাড়তে চায়।',
+                'badge' => null,
+                'badge_bn' => null,
+                'builds_on_package_id' => $pro->id,
+                'card_lines' => [
+                    ['en' => 'A dedicated manager who looks after your business with Banij', 'bn' => 'একজন নিজস্ব ম্যানেজার, যিনি বণিজে আপনার ব্যবসা দেখাশোনা করেন'],
+                    ['en' => '$200 ad budget to promote your websites', 'bn' => 'আপনার ওয়েবসাইটের প্রচারে $200 বিজ্ঞাপন বাজেট'],
+                    ['en' => '2 websites, both set up by Banij', 'bn' => '2টি ওয়েবসাইট, দুটোই বণিজ সেট আপ করে দেয়'],
+                    ['en' => 'Domain and hosting free for 2 years', 'bn' => '2 বছর ডোমেইন ও হোস্টিং ফ্রি'],
+                    ['en' => 'Unlimited logins', 'bn' => 'সীমাহীন লগইন'],
+                ],
+            ],
+            'features' => [
+                PackageFeature::WholesaleEnabled->value => '1',
+                PackageFeature::PartnerSellingEnabled->value => '1',
+                PackageFeature::DedicatedWebsite->value => '1',
+                PackageFeature::WebsiteLimit->value => '2',
+                PackageFeature::DomainIncluded->value => '1',
+                PackageFeature::DomainValidityMonths->value => '24',
+                PackageFeature::HostingIncluded->value => '1',
+                PackageFeature::HostingValidityMonths->value => '24',
+                PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
+                PackageFeature::StaffLimit->value => ManagePackages::UNLIMITED,
+            ],
+        ];
+    }
+
+    /**
+     * Every package: slug, name, fee, on sale, listed, customers it grants.
+     */
+    protected function listPackages(): void
+    {
+        $this->table(
+            ['Slug', 'Name', 'Fee', 'Lasts', 'On sale', 'Listed', 'Customers on it'],
+            Package::query()->orderBy('sort_order')->orderBy('id')->get()->map(fn (Package $package) => [
+                $package->slug,
+                $package->name,
+                $package->fee->format(),
+                $package->validity_days === null ? 'lifetime' : "{$package->validity_days} days",
+                $package->is_active ? 'yes' : 'no',
+                $package->is_public ? 'yes' : 'no',
+                $package->subscriptions()->whereIn('status', UserPackageStatus::entitling())->count(),
+            ])->all(),
+        );
+    }
+}

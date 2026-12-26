@@ -1,0 +1,271 @@
+<?php
+
+use App\Domain\Access\Enums\PlatformRole;
+use App\Domain\Account\Enums\AccountStatus;
+use App\Domain\Account\Models\BusinessAccount;
+use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Package\Actions\ApplyPackageTerms;
+use App\Domain\Package\Actions\ManagePackages;
+use App\Domain\Package\Data\SubscriptionTerms;
+use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Package\Enums\SubscriptionSource;
+use App\Domain\Package\Enums\UserPackageStatus;
+use App\Domain\Package\Models\Package;
+use App\Domain\Package\Models\UserPackage;
+use App\Support\Money\Currency;
+use App\Support\Money\Money;
+use Carbon\CarbonImmutable;
+use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Facades\Notification;
+
+/*
+ * Moving a package's current customers to what it says today (D136): every
+ * partner on the old yearly Pro gets the new lifetime Pro, and nothing else
+ * about them changes.
+ */
+
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-26 10:00:00'));
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $this->admin = testPlatformStaff(PlatformRole::SuperAdmin);
+
+    // The old Pro: yearly, two staff, ten products, one website.
+    $this->pro = app(ManagePackages::class)->create([
+        'name' => 'Pro',
+        'slug' => 'pro',
+        'fee' => Money::fromDecimal('15000.00', Currency::BDT),
+        'renewal_fee' => Money::fromDecimal('15000.00', Currency::BDT),
+        'renewal_frequency' => 'yearly',
+        'currency_code' => 'BDT',
+        'validity_days' => 365,
+        'grace_period_days' => 14,
+        'is_active' => true,
+        'is_public' => true,
+    ], [
+        PackageFeature::DedicatedWebsite->value => '1',
+        PackageFeature::WebsiteLimit->value => '1',
+        PackageFeature::ProductPublishLimit->value => '10',
+        PackageFeature::StaffLimit->value => '2',
+    ], [], $this->admin);
+});
+
+/**
+ * A customer on `$package`, as their subscription was bought.
+ *
+ * @param  array<string, mixed>  $overrides
+ */
+function packageTermsCustomer(Package $package, array $overrides = [], ?callable $tweakTerms = null): UserPackage
+{
+    $account = BusinessAccount::factory()->create(['status' => AccountStatus::Active]);
+    $terms = SubscriptionTerms::capture($package->load(['features', 'charges']))->toArray();
+
+    if ($tweakTerms !== null) {
+        $terms = $tweakTerms($terms);
+    }
+
+    $subscription = UserPackage::create([
+        'business_account_id' => $account->id,
+        'package_id' => $package->id,
+        'status' => UserPackageStatus::Active,
+        'source' => SubscriptionSource::Purchase,
+        'started_at' => now()->subDays(300),
+        'expires_at' => now()->addDays(65),
+        'grace_ends_at' => now()->addDays(79),
+        'paid_fee' => $package->fee,
+        'currency_code' => 'BDT',
+        'terms' => $terms,
+        'terms_captured_at' => now()->subDays(300),
+        ...$overrides,
+    ]);
+
+    $account->forceFill(['current_user_package_id' => $subscription->id])->save();
+
+    return $subscription;
+}
+
+/** The new Pro: lifetime, unlimited products, three logins. */
+function packageTermsNewPro(Package $pro): Package
+{
+    return app(ManagePackages::class)->update($pro, [
+        'name' => 'Banij Pro',
+        'fee' => Money::fromDecimal('49500.00', Currency::BDT),
+        'validity_days' => null,
+        'renewal_fee' => null,
+        'renewal_frequency' => null,
+        'grace_period_days' => 0,
+    ], [
+        PackageFeature::DedicatedWebsite->value => '1',
+        PackageFeature::WebsiteLimit->value => '1',
+        PackageFeature::DomainIncluded->value => '1',
+        PackageFeature::HostingIncluded->value => '1',
+        PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
+        PackageFeature::StaffLimit->value => '2',
+    ], null, test()->admin);
+}
+
+it('changes nothing until the package\'s customers are moved on purpose', function () {
+    $customer = packageTermsCustomer($this->pro);
+
+    packageTermsNewPro($this->pro);
+
+    // The customer keeps the copy they bought (§8.3).
+    expect($customer->fresh()->terms()->feature(PackageFeature::ProductPublishLimit))->toBe(10)
+        ->and($customer->fresh()->expires_at)->not->toBeNull();
+});
+
+it('shows who would move and changes nothing on a dry run', function () {
+    $customer = packageTermsCustomer($this->pro);
+    packageTermsCustomer($this->pro, ['status' => UserPackageStatus::Expired, 'expires_at' => now()->subDay()]);
+    packageTermsNewPro($this->pro);
+
+    $preview = app(ApplyPackageTerms::class)->preview($this->pro->fresh());
+
+    expect($preview['lifetime'])->toBeTrue()
+        ->and($preview['moving'])->toHaveCount(1)
+        ->and($preview['moving'][0]['changes'])->toContain('product_publish_limit: 10 → unlimited')
+        ->and(collect($preview['skipped'])->pluck('reason')->all())->toBe(['ended'])
+        ->and($customer->fresh()->terms()->feature(PackageFeature::ProductPublishLimit))->toBe(10);
+});
+
+it('gives every current customer the new lifetime Pro, and nothing else', function () {
+    Notification::fake();
+
+    $customer = packageTermsCustomer($this->pro);
+    $due = packageTermsCustomer($this->pro, ['status' => UserPackageStatus::RenewalDue, 'expires_at' => now()->addDays(5)]);
+    $unpaidRenewal = UserPackage::create([
+        'business_account_id' => $due->business_account_id,
+        'package_id' => $this->pro->id,
+        'status' => UserPackageStatus::PendingPayment,
+        'source' => SubscriptionSource::Renewal,
+        'renews_user_package_id' => $due->id,
+        'currency_code' => 'BDT',
+    ]);
+    packageTermsNewPro($this->pro);
+
+    $done = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+    expect($done['moved'])->toBe(2)
+        ->and($done['renewals_cancelled'])->toBe(1);
+
+    foreach ([$customer, $due] as $one) {
+        $one = $one->fresh();
+
+        expect($one->id)->toBe($one->businessAccount->current_user_package_id)
+            ->and($one->status)->toBe(UserPackageStatus::Active)
+            ->and($one->expires_at)->toBeNull()
+            ->and($one->grace_ends_at)->toBeNull()
+            ->and($one->terms()->name)->toBe('Banij Pro')
+            ->and($one->terms()->feature(PackageFeature::ProductPublishLimit))->toBeNull()
+            ->and($one->terms()->feature(PackageFeature::DomainIncluded))->toBeTrue();
+    }
+
+    expect($unpaidRenewal->fresh()->status)->toBe(UserPackageStatus::Cancelled);
+    expect(AuditLog::query()->where('action', ApplyPackageTerms::AUDIT_ACTION)->count())->toBe(2);
+
+    // Nothing is charged and nobody is told.
+    Notification::assertNothingSent();
+});
+
+it('never lowers what a customer already had', function () {
+    $customer = packageTermsCustomer($this->pro, tweakTerms: function (array $terms) {
+        // Given five staff and API access by hand, at some point.
+        $terms['features'][PackageFeature::StaffLimit->value] = 5;
+        $terms['features'][PackageFeature::ApiAccess->value] = true;
+
+        return $terms;
+    });
+    packageTermsNewPro($this->pro);
+
+    app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+    $terms = $customer->fresh()->terms();
+
+    expect($terms->feature(PackageFeature::StaffLimit))->toBe(5)
+        ->and($terms->feature(PackageFeature::ApiAccess))->toBeTrue()
+        ->and($terms->feature(PackageFeature::ProductPublishLimit))->toBeNull();
+});
+
+it('changes nothing the second time', function () {
+    packageTermsCustomer($this->pro);
+    packageTermsNewPro($this->pro);
+
+    app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+    $again = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+    expect($again['moved'])->toBe(0)
+        ->and($again['unchanged'])->toBe(1);
+});
+
+it('leaves an account part way through a package change alone', function () {
+    $customer = packageTermsCustomer($this->pro);
+    UserPackage::create([
+        'business_account_id' => $customer->business_account_id,
+        'package_id' => $this->pro->id,
+        'status' => UserPackageStatus::PendingPayment,
+        'source' => SubscriptionSource::Upgrade,
+        'currency_code' => 'BDT',
+    ]);
+    packageTermsNewPro($this->pro);
+
+    $done = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+
+    expect($done['moved'])->toBe(0)
+        ->and(collect($done['skipped'])->pluck('reason')->all())->toContain('moving to another package')
+        ->and($customer->fresh()->expires_at)->not->toBeNull();
+});
+
+it('puts a batch back exactly', function () {
+    $customer = packageTermsCustomer($this->pro);
+    $bought = $customer->fresh();
+    packageTermsNewPro($this->pro);
+
+    $done = app(ApplyPackageTerms::class)->apply($this->pro->fresh());
+    $undone = app(ApplyPackageTerms::class)->undo($done['batch']);
+
+    $customer = $customer->fresh();
+
+    expect($undone['restored'])->toBe(1)
+        ->and($customer->terms)->toEqual($bought->terms)
+        ->and($customer->expires_at?->toIso8601String())->toBe($bought->expires_at?->toIso8601String())
+        ->and($customer->grace_ends_at?->toIso8601String())->toBe($bought->grace_ends_at?->toIso8601String());
+});
+
+describe('setting up the three packages', function () {
+    it('changes nothing on a dry run', function () {
+        $this->artisan('packages:lineup', ['--pro' => 'pro'])->assertSuccessful();
+
+        expect(Package::query()->count())->toBe(1)
+            ->and($this->pro->fresh()->name)->toBe('Pro');
+    });
+
+    it('makes Wholesale and Enterprise and turns the customers\' package into Banij Pro, in place', function () {
+        $customer = packageTermsCustomer($this->pro);
+
+        $this->artisan('packages:lineup', ['--pro' => 'pro', '--apply' => true])->assertSuccessful();
+        // Run again: nothing new.
+        $this->artisan('packages:lineup', ['--pro' => 'pro', '--apply' => true])->assertSuccessful();
+
+        $pro = $this->pro->fresh(['features']);
+        $wholesale = Package::query()->where('slug', 'banij-wholesale')->firstOrFail();
+        $enterprise = Package::query()->where('slug', 'banij-enterprise')->firstOrFail();
+
+        expect(Package::query()->count())->toBe(3)
+            ->and($pro->name)->toBe('Banij Pro')
+            ->and($pro->fee->toDecimal())->toBe('49500.00')
+            ->and($pro->validity_days)->toBeNull()
+            ->and($pro->badge)->toBe('Best value')
+            ->and($pro->builds_on_package_id)->toBe($wholesale->id)
+            ->and($pro->feature(PackageFeature::ProductPublishLimit))->toBeNull()
+            ->and($wholesale->fee->toDecimal())->toBe('990.00')
+            ->and($enterprise->fee->toDecimal())->toBe('99500.00')
+            ->and($enterprise->builds_on_package_id)->toBe($pro->id)
+            ->and($enterprise->feature(PackageFeature::WebsiteLimit))->toBe(2)
+            // Still on the same package, and still on what they bought until moved.
+            ->and($customer->fresh()->package_id)->toBe($pro->id)
+            ->and($customer->fresh()->expires_at)->not->toBeNull();
+    });
+
+    it('refuses without the customers\' package named', function () {
+        $this->artisan('packages:lineup')->assertFailed();
+    });
+});
