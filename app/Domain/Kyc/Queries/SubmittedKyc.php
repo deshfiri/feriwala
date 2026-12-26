@@ -14,11 +14,13 @@ use App\Domain\Kyc\IdentityDocuments;
 use App\Domain\Kyc\KycDocumentStore;
 use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Kyc\Models\StaffEnteredDetail;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierKycDocument;
 use App\Domain\Supplier\SupplierKycDocumentStore;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Everything a partner or a vendor sent for verification, as the account page
@@ -130,25 +132,37 @@ class SubmittedKyc
      * page (D133): each field's place in the current round, and whether that
      * round is still open. Read-only: looking never opens a round.
      *
-     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null, holds: list<string>, modes: array<string, string>}
      */
     public function targetsForPartner(BusinessAccount $account): array
     {
         $round = KycSubmission::query()->where('business_account_id', $account->id)->orderByDesc('round')->first();
+        $given = KycSubmission::query()
+            ->where('business_account_id', $account->id)
+            ->where(fn ($query) => $query->has('documents')->orHas('fields'))
+            ->orderByDesc('round')
+            ->first();
 
-        return $this->targets($round === null ? null : new PartnerKycRound($round, $this->partnerStore), $round?->status->isEditable() ?? false);
+        return $this->withModes(
+            $this->targets($round === null ? null : new PartnerKycRound($round, $this->partnerStore), $round?->status->isEditable() ?? false),
+            $this->facts($given === null ? null : $this->presenter->present(new PartnerKycRound($given, $this->partnerStore))),
+        );
     }
 
     /**
      * {@see targetsForPartner()} for a vendor.
      *
-     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null, holds: list<string>, modes: array<string, string>}
      */
     public function targetsForSupplier(Supplier $supplier): array
     {
         $round = $supplier->kycSubmissions()->first();
+        $given = $supplier->kycSubmissions()->where(fn ($query) => $query->has('documents')->orHas('fields'))->first();
 
-        return $this->targets($round === null ? null : new SupplierKycRound($round, $this->supplierStore), $round?->status->isEditable() ?? false);
+        return $this->withModes(
+            $this->targets($round === null ? null : new SupplierKycRound($round, $this->supplierStore), $round?->status->isEditable() ?? false),
+            $this->facts($given === null ? null : $this->presenter->present(new SupplierKycRound($given, $this->supplierStore))),
+        );
     }
 
     /**
@@ -156,7 +170,7 @@ class SubmittedKyc
      * The identity number and date of birth come from the document chosen, or
      * the National ID when none is yet.
      *
-     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null}
      */
     protected function targets(?KycRound $round, bool $open): array
     {
@@ -230,7 +244,7 @@ class SubmittedKyc
      * The places an identity number and its date of birth go, for the document
      * staff chose; the one already given, or the National ID, when none is.
      *
-     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}  $round
+     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null, holds?: list<string>, modes?: array<string, string>}  $round
      * @return array{number: string|null, dob: string|null}|null null for a document the round does not ask for
      */
     public static function identityTargets(array $round, ?string $document): ?array
@@ -238,12 +252,175 @@ class SubmittedKyc
         $key = filled($document) ? $document : $round['document'];
 
         foreach ($round['documents'] as $each) {
-            if ($each['key'] === $key) {
+            if ($each['key'] === $key && $each['number'] !== null) {
                 return ['number' => $each['number'], 'dob' => $each['dob']];
             }
         }
 
         return filled($document) ? null : ['number' => $round['targets']['id_number'] ?? null, 'dob' => $round['targets']['date_of_birth'] ?? null];
+    }
+
+    /**
+     * What each card field may do (D134): go into the KYC while its round is
+     * open and asks for it; stay as it is when the KYC already holds it and
+     * cannot take a change; otherwise be kept as typed in by staff, so a
+     * number the KYC never asked for, or typed after activation, still has
+     * its place. Every identity document is offered, asked for or not.
+     *
+     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null}  $round
+     * @param  array<string, mixed>  $facts
+     * @return array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null, holds: list<string>, modes: array<string, string>}
+     */
+    protected function withModes(array $round, array $facts): array
+    {
+        $names = array_column($round['documents'], 'name');
+
+        foreach ([IdentityDocuments::NATIONAL_ID, IdentityDocuments::PASSPORT, IdentityDocuments::DRIVING_LICENCE] as $name) {
+            if (! in_array($name, $names, true)) {
+                $round['documents'][] = ['key' => $name, 'name' => $name, 'number_label' => self::numberLabel($name), 'number' => null, 'dob' => null];
+            }
+        }
+
+        $holds = array_values(array_filter(self::CARD_FIELDS, fn (string $field) => ($facts[$field] ?? null) !== null));
+        $modes = [];
+
+        foreach (self::CARD_FIELDS as $field) {
+            $target = $round['targets'][$field] ?? null;
+            $takes = $round['open'] && $target !== null;
+            $modes[$field] = $takes ? 'kyc' : (in_array($field, $holds, true) ? 'locked' : 'manual');
+        }
+
+        return [...$round, 'holds' => $holds, 'modes' => $modes];
+    }
+
+    /** What an identity document's number is called, in the current language. */
+    public static function numberLabel(string $document): string
+    {
+        foreach (IdentityDocuments::slots($document) as $slot) {
+            if (($slot['evidence'] ?? null) === 'value') {
+                return (string) (app()->getLocale() === 'bn' ? $slot['label_bn'] : $slot['label']);
+            }
+        }
+
+        return __('account.profile_edit.facts.id_number');
+    }
+
+    /**
+     * The KYC numbers typed into an Edit pop-up, split by where each goes
+     * (D133, D134): into the open round that asks for it, or kept as typed
+     * in by staff. One the KYC already holds and cannot change is refused.
+     *
+     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string|null, dob: string|null}>, document: string|null, holds?: list<string>, modes?: array<string, string>}  $round
+     * @param  array<string, mixed>  $input  the request's `kyc` block
+     * @return array{kyc: list<array{field: string, target: string, value: string}>, manual: array<string, string>, document: string|null}
+     *
+     * @throws ValidationException
+     */
+    public static function typed(array $round, array $input, ?string $document): array
+    {
+        $identity = self::identityTargets($round, $document);
+        $key = filled($document) ? $document : $round['document'];
+        $name = null;
+
+        foreach ($round['documents'] as $each) {
+            if ($each['key'] === $key) {
+                $name = $each['name'];
+            }
+        }
+
+        if (filled($document) && $name === null) {
+            throw ValidationException::withMessages(['kyc.id_document' => __('validation.in', ['attribute' => 'id document'])]);
+        }
+
+        $kyc = [];
+        $manual = [];
+
+        foreach (self::CARD_FIELDS as $field) {
+            $value = trim(is_scalar($input[$field] ?? null) ? (string) $input[$field] : '');
+
+            if ($value === '') {
+                continue;
+            }
+
+            if (mb_strlen($value) > 255) {
+                throw ValidationException::withMessages(['kyc.'.$field => __('validation.max.string', ['attribute' => $field, 'max' => 255])]);
+            }
+
+            $target = match ($field) {
+                'id_number' => $identity['number'] ?? null,
+                'date_of_birth' => $identity['dob'] ?? null,
+                default => $round['targets'][$field] ?? null,
+            };
+
+            if ($round['open'] && $target !== null) {
+                $kyc[] = ['field' => $field, 'target' => $target, 'value' => $value];
+
+                continue;
+            }
+
+            if (in_array($field, $round['holds'] ?? [], true)) {
+                throw ValidationException::withMessages(['kyc.'.$field => __('account.profile_edit.kyc.given')]);
+            }
+
+            if ($field === 'date_of_birth' && (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1 || strtotime($value) === false || $value >= now()->toDateString())) {
+                throw ValidationException::withMessages(['kyc.date_of_birth' => __('validation.before', ['attribute' => __('account.profile_edit.facts.date_of_birth'), 'date' => __('validation.attributes.today')])]);
+            }
+
+            $manual[$field] = $value;
+        }
+
+        return ['kyc' => $kyc, 'manual' => $manual, 'document' => $name ?? IdentityDocuments::NATIONAL_ID];
+    }
+
+    /**
+     * The facts the cards show (D130, D134): what the KYC holds first; where
+     * it holds nothing, what staff typed in by hand, masked, each with the
+     * recorded route that reveals it.
+     *
+     * @param  array<string, mixed>|null  $facts  the KYC's own facts, or null
+     * @return array<string, mixed>
+     */
+    public function cardFacts(BusinessAccount|Supplier $subject, ?array $facts): array
+    {
+        $facts ??= ['id_document' => null, 'id_number' => null, 'date_of_birth' => null, 'trade_licence_number' => null, 'tin_number' => null, 'bin_number' => null];
+
+        $details = StaffEnteredDetail::query()
+            ->where($subject instanceof BusinessAccount ? 'business_account_id' : 'supplier_id', $subject->id)
+            ->get()
+            ->keyBy('field');
+
+        foreach ($details as $field => $detail) {
+            if (($facts[$field] ?? null) !== null) {
+                continue;
+            }
+
+            if ($field === 'date_of_birth') {
+                $facts['date_of_birth'] = $detail->value;
+
+                continue;
+            }
+
+            $facts[$field] = [
+                'label' => match ($field) {
+                    'id_number' => self::numberLabel((string) $detail->document),
+                    'trade_licence_number' => __('account.profile_edit.facts.trade_licence'),
+                    'tin_number' => __('account.profile_edit.facts.tin'),
+                    default => __('account.profile_edit.facts.bin'),
+                },
+                'preview' => $detail->masked(),
+                'requirement' => 'entered',
+                'slot' => $field,
+                'url' => $subject instanceof BusinessAccount
+                    ? route('admin.accounts.entered-detail', ['account' => $subject, 'field' => $field])
+                    : route('admin.suppliers.entered-detail', ['supplier' => $subject, 'field' => $field]),
+            ];
+
+            if ($field === 'id_number') {
+                $facts['id_document'] = $detail->document;
+            }
+        }
+
+        return $facts;
     }
 
     /**

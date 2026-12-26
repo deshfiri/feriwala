@@ -21,6 +21,7 @@ use App\Domain\Account\Queries\AccountDossier;
 use App\Domain\Account\Queries\ContactVerificationState;
 use App\Domain\Account\Queries\PartnerSearch;
 use App\Domain\Kyc\Actions\CaptureRoundRequirements;
+use App\Domain\Kyc\Models\KycBatch;
 use App\Domain\Kyc\Models\KycSubmission;
 use App\Domain\Kyc\Queries\KycStanding;
 use App\Domain\Kyc\Queries\KycUpdateRequestOptions;
@@ -167,7 +168,10 @@ class AccountController extends Controller
             // Where the KYC stands now, shown the same way as a vendor's.
             'kyc' => app(KycStanding::class)->forPartner($account, $viewer),
             // Everything the partner sent, read-only, beside it (D130).
-            'kyc_submitted' => app(SubmittedKyc::class)->forPartner($account, $viewer),
+            'kyc_submitted' => $submitted = app(SubmittedKyc::class)->forPartner($account, $viewer),
+            // What the cards show: the KYC's own facts, then numbers staff typed in (D134).
+            'kyc_facts' => app(SubmittedKyc::class)->cardFacts($account, $submitted['facts'] ?? null),
+            'can_reveal_kyc' => $viewer->can('viewSensitive', KycBatch::class),
             /*
              * The partner's websites once set up, by the address each is
              * reached at, each opening its page here (D130). A website with no
@@ -387,6 +391,8 @@ class AccountController extends Controller
                 'fields' => array_keys($round['targets']),
                 'documents' => array_map(fn (array $each) => ['key' => $each['key'], 'name' => $each['name'], 'number_label' => $each['number_label']], $round['documents']),
                 'document' => $round['document'],
+                // Per field: into the KYC, kept as typed in by staff, or held by the KYC (D134).
+                'modes' => $round['modes'],
             ])(
                 app(SubmittedKyc::class)->targetsForPartner($account),
             ),
