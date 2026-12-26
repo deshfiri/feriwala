@@ -190,18 +190,18 @@ Route::prefix('vendor')
                     ->name('learning.progress');
 
                 Route::get('listings', [ListingController::class, 'index'])->name('listings.index');
-                Route::get('listings/create', [ListingController::class, 'create'])->name('listings.create');
-                Route::post('listings', [ListingController::class, 'store'])->name('listings.store');
+                Route::get('listings/create', [ListingController::class, 'create'])->middleware('restricted:product_submission,supplier/listings/form')->name('listings.create');
+                Route::post('listings', [ListingController::class, 'store'])->middleware('restricted:product_submission')->name('listings.store');
                 Route::get('listings/{listing}', [ListingController::class, 'show'])->name('listings.show');
-                Route::get('listings/{listing}/edit', [ListingController::class, 'edit'])->name('listings.edit');
-                Route::patch('listings/{listing}', [ListingController::class, 'update'])->name('listings.update');
-                Route::post('listings/{listing}/submission', [ListingController::class, 'submit'])->name('listings.submission.store');
-                Route::post('listings/{listing}/archive', [ListingController::class, 'archive'])->name('listings.archive');
+                Route::get('listings/{listing}/edit', [ListingController::class, 'edit'])->middleware('restricted:product_modification,supplier/listings/form')->name('listings.edit');
+                Route::patch('listings/{listing}', [ListingController::class, 'update'])->middleware('restricted:product_modification')->name('listings.update');
+                Route::post('listings/{listing}/submission', [ListingController::class, 'submit'])->middleware('restricted:product_submission')->name('listings.submission.store');
+                Route::post('listings/{listing}/archive', [ListingController::class, 'archive'])->middleware('restricted:product_modification')->name('listings.archive');
 
-                Route::post('listings/{listing}/media', [ListingMediaController::class, 'store'])->middleware('direct-uploads:5,1,file')->name('listings.media.store');
-                Route::patch('listings/{listing}/media/{media}', [ListingMediaController::class, 'update'])->name('listings.media.update');
-                Route::post('listings/{listing}/media/reorder', [ListingMediaController::class, 'reorder'])->name('listings.media.reorder');
-                Route::delete('listings/{listing}/media/{media}', [ListingMediaController::class, 'destroy'])->name('listings.media.destroy');
+                Route::post('listings/{listing}/media', [ListingMediaController::class, 'store'])->middleware('direct-uploads:5,1,file')->middleware('restricted:product_modification')->name('listings.media.store');
+                Route::patch('listings/{listing}/media/{media}', [ListingMediaController::class, 'update'])->middleware('restricted:product_modification')->name('listings.media.update');
+                Route::post('listings/{listing}/media/reorder', [ListingMediaController::class, 'reorder'])->middleware('restricted:product_modification')->name('listings.media.reorder');
+                Route::delete('listings/{listing}/media/{media}', [ListingMediaController::class, 'destroy'])->middleware('restricted:product_modification')->name('listings.media.destroy');
                 Route::get('listings/media/{media}/download', [ListingMediaDownloadController::class, 'show'])->name('listings.media.download');
 
                 /*
@@ -212,26 +212,26 @@ Route::prefix('vendor')
                  * already covers it without a parallel route tree.
                  */
                 Route::get('listing-lots', [ListingLotController::class, 'index'])->name('listing-lots.index');
-                Route::get('listing-lots/create', [ListingLotController::class, 'create'])->name('listing-lots.create');
-                Route::post('listing-lots', [ListingLotController::class, 'store'])->name('listing-lots.store');
+                Route::get('listing-lots/create', [ListingLotController::class, 'create'])->middleware('restricted:product_submission,supplier/listing-lots/create')->name('listing-lots.create');
+                Route::post('listing-lots', [ListingLotController::class, 'store'])->middleware('restricted:product_submission')->name('listing-lots.store');
                 Route::get('listing-lots/{lot}', [ListingLotController::class, 'show'])->name('listing-lots.show');
-                Route::post('listing-lots/{lot}/submission', [ListingLotController::class, 'submit'])->name('listing-lots.submission.store');
-                Route::post('listing-lots/{lot}/archive', [ListingLotController::class, 'archive'])->name('listing-lots.archive');
+                Route::post('listing-lots/{lot}/submission', [ListingLotController::class, 'submit'])->middleware('restricted:product_submission')->name('listing-lots.submission.store');
+                Route::post('listing-lots/{lot}/archive', [ListingLotController::class, 'archive'])->middleware('restricted:product_modification')->name('listing-lots.archive');
 
-                Route::post('listing-lots/{lot}/items', [ListingLotItemController::class, 'store'])->name('listing-lots.items.store');
-                Route::patch('listing-lots/{lot}/items/{item}', [ListingLotItemController::class, 'update'])->name('listing-lots.items.update');
-                Route::post('listing-lots/{lot}/items/{item}/archive', [ListingLotItemController::class, 'destroy'])->name('listing-lots.items.archive');
+                Route::post('listing-lots/{lot}/items', [ListingLotItemController::class, 'store'])->middleware('restricted:product_submission')->name('listing-lots.items.store');
+                Route::patch('listing-lots/{lot}/items/{item}', [ListingLotItemController::class, 'update'])->middleware('restricted:product_modification')->name('listing-lots.items.update');
+                Route::post('listing-lots/{lot}/items/{item}/archive', [ListingLotItemController::class, 'destroy'])->middleware('restricted:product_modification')->name('listing-lots.items.archive');
 
                 // Approved Products and their offers (D25, P13-13).
                 Route::get('offers', [OfferController::class, 'index'])->name('offers.index');
                 Route::get('offers/{offer}', [OfferController::class, 'show'])->name('offers.show');
                 // The vendor's own price and availability, in force at once (D131).
-                Route::post('offers/{offer}/rate', [OfferController::class, 'rate'])->name('offers.rate');
-                Route::post('offers/{offer}/availability', [OfferController::class, 'availability'])->name('offers.availability');
+                Route::post('offers/{offer}/rate', [OfferController::class, 'rate'])->middleware('restricted:price_modification')->name('offers.rate');
+                Route::post('offers/{offer}/availability', [OfferController::class, 'availability'])->middleware('restricted:stock_management')->name('offers.availability');
 
                 // Availability foundation (D25, P13-15).
                 Route::get('stock', [StockController::class, 'index'])->name('stock.index');
-                Route::post('offers/{offer}/stock-updates', [StockController::class, 'store'])->name('stock.updates.store');
+                Route::post('offers/{offer}/stock-updates', [StockController::class, 'store'])->middleware('restricted:stock_management')->name('stock.updates.store');
 
                 // Order allocation and Supplier payables (D25, P13-21, P13-22).
                 Route::get('allocations', [AllocationController::class, 'index'])->name('allocations.index');
@@ -288,8 +288,8 @@ Route::prefix('vendor')
                 Route::get('locations/{type}/{sourceId}/children', [LocationLookupController::class, 'children'])->name('locations.children');
 
                 Route::get('withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
-                Route::get('withdrawals/create', [WithdrawalController::class, 'create'])->name('withdrawals.create');
-                Route::post('withdrawals', [WithdrawalController::class, 'store'])->name('withdrawals.store');
+                Route::get('withdrawals/create', [WithdrawalController::class, 'create'])->middleware('restricted:withdrawal_requests,supplier/withdrawals/create')->name('withdrawals.create');
+                Route::post('withdrawals', [WithdrawalController::class, 'store'])->middleware('restricted:withdrawal_requests')->name('withdrawals.store');
                 Route::get('withdrawals/{withdrawal}', [WithdrawalController::class, 'show'])->name('withdrawals.show');
             });
         });

@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ApplicationEditController;
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\ContactVerificationController;
 use App\Http\Controllers\Admin\DashboardAccessController;
+use App\Http\Controllers\Admin\FeatureRestrictionController;
 use App\Http\Controllers\Admin\KycManageController;
 use App\Http\Controllers\Admin\KycReverificationCancellationController;
 use App\Http\Controllers\Admin\KycUpdateRequestController;
@@ -146,6 +147,17 @@ Route::post('accounts/{account}/suspend', [AccountController::class, 'suspend'])
     ->name('accounts.suspend');
 Route::post('accounts/{account}/reactivate', [AccountController::class, 'reactivate'])
     ->name('accounts.reactivate');
+
+/*
+ * Restricting single features without suspending (D137): several at once,
+ * a new end for one, or ending several. Each needs a reason.
+ */
+Route::post('accounts/{account}/restrictions', [FeatureRestrictionController::class, 'storeForPartner'])
+    ->name('accounts.restrictions.store');
+Route::put('accounts/{account}/restrictions/{restriction}', [FeatureRestrictionController::class, 'updateForPartner'])
+    ->name('accounts.restrictions.update');
+Route::post('accounts/{account}/restrictions/remove', [FeatureRestrictionController::class, 'removeForPartner'])
+    ->name('accounts.restrictions.remove');
 
 /*
  * Locking and unlocking a login (§6, P1-17).

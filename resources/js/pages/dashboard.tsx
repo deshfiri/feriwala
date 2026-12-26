@@ -1,3 +1,4 @@
+import { RestrictionSummary } from '@/components/restrictions/restricted-state';
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import PartnerOverview, {
@@ -76,6 +77,9 @@ export default function Dashboard({
 
             <PageContainer>
                 <DashboardHeader greeting={greeting} standing={standing} />
+
+                {/* What staff have restricted, and until when (D137). */}
+                <RestrictionSummary />
 
                 {/* Banij is waiting on their verification: said first, with the
                     way to it, not left for them to find under a menu. */}

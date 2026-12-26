@@ -1,3 +1,5 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import FormField from '@/components/forms/form-field';
@@ -9,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/hooks/use-translation';
 import { index, store } from '@/routes/supplier/listing-lots';
 
-export default function SupplierListingLotCreate() {
+function SupplierListingLotCreatePage() {
     const { t } = useTranslation();
 
     const form = useForm({
@@ -63,4 +65,25 @@ export default function SupplierListingLotCreate() {
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function SupplierListingLotCreate(
+    props: Record<string, never> & { restricted?: RestrictedPageProp },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('supplier.listing_lots.create_title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <SupplierListingLotCreatePage />;
 }

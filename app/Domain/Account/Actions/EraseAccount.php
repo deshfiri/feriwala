@@ -285,6 +285,9 @@ class EraseAccount
         // Identity and business numbers staff typed in by hand (D134).
         $run->purge('staff_entered_details', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds));
 
+        // Features staff restricted, with the reasons they gave (D137).
+        $run->purge('feature_restrictions', fn (Builder $q) => $q->whereIn('business_account_id', $accountIds));
+
         // Where money was to be sent, and where goods were to be sent.
         $run->purge('payout_methods', fn (Builder $q) => $q->where('owner_type', 'business_account')->whereIn('owner_id', $accountIds), ['label', 'details', 'last_four', 'fingerprint']);
         $run->purge('shared_addresses', fn (Builder $q) => $q->where('owner_type', 'business_account')->whereIn('owner_id', $accountIds), ['contact_name', 'contact_mobile', 'detailed_address', 'landmark', 'postcode', 'location_snapshot']);
@@ -399,6 +402,7 @@ class EraseAccount
         $run->purge('notifications', fn (Builder $q) => $q->where('notifiable_type', $morph)->where('notifiable_id', $id));
         $run->purge('supplier_kyc_fields', fn (Builder $q) => $q->whereIn('supplier_kyc_submission_id', $submissions()));
         $run->purge('staff_entered_details', fn (Builder $q) => $q->where('supplier_id', $id));
+        $run->purge('feature_restrictions', fn (Builder $q) => $q->where('supplier_id', $id));
         $run->purge('supplier_kyc_documents', fn (Builder $q) => $q->whereIn('supplier_kyc_submission_id', $submissions()), ['original_name', 'path', 'checksum']);
         $run->purge('supplier_listing_media', fn (Builder $q) => $q->whereIn('supplier_product_listing_id', $listings()), ['path', 'alt_text']);
         $run->purge('stored_files', fn (Builder $q) => $q->where('fileable_type', $morph)->where('fileable_id', $id), ['path']);

@@ -1,3 +1,12 @@
+import RestrictionsPanel, {
+    RestrictedPill,
+    type RestrictionPanelData,
+} from '@/components/restrictions/restrictions-panel';
+import {
+    remove as removeRestrictions,
+    store as storeRestrictions,
+    update as updateRestriction,
+} from '@/routes/admin/suppliers/restrictions';
 import { Head } from '@inertiajs/react';
 import {
     Activity,
@@ -8,6 +17,7 @@ import {
     ExternalLink,
     History,
     KeyRound,
+    Lock,
     Package,
     Pencil,
     RotateCcw,
@@ -94,6 +104,8 @@ type Props = {
         can_upload_kyc_document: boolean;
         can_suspend: boolean;
         can_reactivate: boolean;
+        /** Stopping single features, changing or ending that (D137). */
+        can_restrict?: boolean;
         kyc_verified_at?: string | null;
     };
     profile_form?: SupplierProfileValues | null;
@@ -119,6 +131,8 @@ type Props = {
     kyc_fill?: KycFill | null;
     /** Email/mobile standing, including what staff confirmed by hand. */
     contact: ContactState;
+    /** Features stopped without suspending, and their history (D137). */
+    restrictions?: RestrictionPanelData | null;
     /** Staff-only: Products this Supplier has; null without product_supplier.view. */
     assigned_products: SupplierProductsState | null;
     status_history: {
@@ -146,6 +160,7 @@ export default function AdminSupplierShow({
     kyc_fill: kycFill = null,
     kyc_awaits_decision = false,
     contact,
+    restrictions = null,
     assigned_products,
     status_history,
     profile_form = null,
@@ -160,6 +175,8 @@ export default function AdminSupplierShow({
     const [completing, setCompleting] = useState(false);
     const [editing, setEditing] = useState(false);
     const [editingPart, setEditingPart] = useState<VendorEditPart>('personal');
+    const [restricting, setRestricting] = useState(false);
+    const restrictedCount = restrictions?.in_force.length ?? 0;
     const [statusChange, setStatusChange] = useState<
         'suspend' | 'reactivate' | null
     >(null);
@@ -217,6 +234,11 @@ export default function AdminSupplierShow({
                                 tone={supplier.status_tone}
                                 label={supplier.status_label}
                             />
+                            {/* Beside the status, never in its place (D137). */}
+                            <RestrictedPill
+                                count={restrictedCount}
+                                onClick={() => setRestricting(true)}
+                            />
                             {supplier.business_type_label && (
                                 <span className="text-muted-foreground text-xs">
                                     {supplier.business_type_label}
@@ -241,6 +263,19 @@ export default function AdminSupplierShow({
                                     </a>
                                 </Button>
                             )}
+                            {restrictions &&
+                                (supplier.can_restrict ||
+                                    restrictedCount > 0) && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setRestricting(true)}
+                                        data-test="restrictions-open"
+                                    >
+                                        <Lock aria-hidden="true" />
+                                        {t('restriction.panel.action')}
+                                    </Button>
+                                )}
                             {supplier.can_suspend && (
                                 <Button
                                     variant="outline"
@@ -530,6 +565,24 @@ export default function AdminSupplierShow({
                     places={place_forms}
                     open={editing}
                     onOpenChange={setEditing}
+                />
+            )}
+
+            {restrictions && (
+                <RestrictionsPanel
+                    open={restricting}
+                    onOpenChange={setRestricting}
+                    panel={restrictions}
+                    canRestrict={supplier.can_restrict === true}
+                    urls={{
+                        store: storeRestrictions.url(supplier.id),
+                        update: (id) =>
+                            updateRestriction.url({
+                                supplier: supplier.id,
+                                restriction: id,
+                            }),
+                        remove: removeRestrictions.url(supplier.id),
+                    }}
                 />
             )}
 

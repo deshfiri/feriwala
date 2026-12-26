@@ -47,8 +47,10 @@ Route::post('websites/{website}/charges/{charge}/payment', [WebsiteController::c
 // New storefront versions for the partner's own store (D51).
 Route::post('websites/{website}/store-update', [WebsiteStoreUpdateController::class, 'update'])
     ->middleware('throttle:'.config('store_updates.partner_per_hour', 6).',60')
+    ->middleware('restricted:website_management')
     ->name('websites.store-update');
 Route::put('websites/{website}/store-update/auto', [WebsiteStoreUpdateController::class, 'auto'])
+    ->middleware('restricted:website_management')
     ->name('websites.store-update.auto');
 
 /*
@@ -60,54 +62,73 @@ Route::put('websites/{website}/store-update/auto', [WebsiteStoreUpdateController
  * browser cannot send a file with PUT.
  */
 Route::get('websites/{website}/settings', [WebsiteSettingsController::class, 'edit'])
+    ->middleware('restricted:website_management,websites/settings')
     ->name('websites.settings.edit');
 Route::get('websites/{website}/settings/{section}', [WebsiteSettingsController::class, 'edit'])
     ->whereIn('section', WebsiteSections::SETTINGS)
+    ->middleware('restricted:website_management,websites/settings')
     ->name('websites.settings.section');
 Route::put('websites/{website}/settings', [WebsiteSettingsController::class, 'update'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.update');
 // Whether this storefront's cash-on-delivery customers confirm with an SMS code.
 Route::put('websites/{website}/settings/sms-verification', [WebsiteSettingsController::class, 'updateSmsVerification'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.sms-verification.update');
 // Whether this storefront offers online payment at checkout (D41).
 // What the shop tells its customers, by email (free) and SMS (charged) (D42).
 Route::put('websites/{website}/settings/notifications', [WebsiteSettingsController::class, 'updateNotifications'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.notifications.update');
 Route::put('websites/{website}/settings/online-payment', [WebsiteSettingsController::class, 'updateOnlinePayment'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.online-payment.update');
 // Who covers the payment gateway fee on this storefront's online orders (D54).
 Route::put('websites/{website}/settings/gateway-fee', [WebsiteSettingsController::class, 'updateGatewayFee'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.gateway-fee.update');
 Route::put('websites/{website}/settings/social', [WebsiteSettingsController::class, 'updateSocial'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.social.update');
 // The home page slider: add, arrange, change, remove its pictures.
 // The home page's sections and the product labels (D52).
 Route::put('websites/{website}/settings/home-sections', [WebsiteHomeController::class, 'updateSections'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.home-sections.update');
 Route::post('websites/{website}/settings/labels', [WebsiteHomeController::class, 'storeLabel'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.labels.store');
 Route::put('websites/{website}/settings/labels/{label}', [WebsiteHomeController::class, 'updateLabel'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.labels.update');
 Route::delete('websites/{website}/settings/labels/{label}', [WebsiteHomeController::class, 'destroyLabel'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.labels.destroy');
 Route::put('websites/{website}/products/{selection}/labels', [WebsiteHomeController::class, 'updateProductLabels'])
+    ->middleware('restricted:product_management')
     ->name('websites.products.labels.update');
 Route::post('websites/{website}/settings/slides', [WebsiteSettingsController::class, 'storeSlide'])
     ->middleware('direct-uploads:5,1,image')
+    ->middleware('restricted:website_management')
     ->name('websites.settings.slides.store');
 Route::post('websites/{website}/settings/slides/order', [WebsiteSettingsController::class, 'reorderSlides'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.slides.reorder');
 Route::post('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'updateSlide'])
     ->middleware('direct-uploads:5,1,image')
+    ->middleware('restricted:website_management')
     ->name('websites.settings.slides.update');
 Route::delete('websites/{website}/settings/slides/{slide}', [WebsiteSettingsController::class, 'destroySlide'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.slides.destroy');
 Route::post('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'updateImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
     ->middleware('direct-uploads:5,1,image')
+    ->middleware('restricted:website_management')
     ->name('websites.settings.image.update');
 Route::delete('websites/{website}/settings/{asset}', [WebsiteSettingsController::class, 'destroyImage'])
     ->whereIn('asset', ['logo', 'banner', 'favicon'])
+    ->middleware('restricted:website_management')
     ->name('websites.settings.image.destroy');
 
 /*
@@ -121,12 +142,15 @@ Route::delete('websites/{website}/settings/{asset}', [WebsiteSettingsController:
 Route::get('websites/{website}/products', [WebsiteProductController::class, 'index'])
     ->name('websites.products.index');
 Route::post('websites/{website}/products', [WebsiteProductController::class, 'store'])
+    ->middleware('restricted:product_management')
     ->name('websites.products.store');
 Route::patch('websites/{website}/products/{selection}', [WebsiteProductController::class, 'update'])
+    ->middleware('restricted:product_management')
     ->name('websites.products.update');
 Route::put('websites/{website}/products/{selection}/publication', [WebsiteProductController::class, 'updatePublication'])
     ->name('websites.products.publication.update');
 Route::delete('websites/{website}/products/{selection}', [WebsiteProductController::class, 'destroy'])
+    ->middleware('restricted:product_management')
     ->name('websites.products.destroy');
 
 /*
@@ -144,6 +168,7 @@ Route::get('websites/{website}/orders', [WebsiteOrderController::class, 'index']
 Route::get('websites/{website}/orders/{order}', [WebsiteOrderController::class, 'show'])
     ->name('websites.orders.show');
 Route::post('websites/{website}/orders/{order}/cancellation', [WebsiteOrderController::class, 'cancel'])
+    ->middleware('restricted:order_modification')
     ->name('websites.orders.cancellation.store');
 // Asking for a return on the customer's behalf, and withdrawing one (P6-12).
 Route::post('websites/{website}/orders/{order}/returns', [WebsiteOrderController::class, 'requestReturn'])
@@ -152,6 +177,7 @@ Route::post('websites/{website}/orders/{order}/returns/{return}/cancellation', [
     ->name('websites.orders.returns.cancellation.store');
 
 Route::get('websites/{website}/integration', [WebsiteIntegrationController::class, 'show'])
+    ->middleware('restricted:website_management,websites/integration')
     ->name('websites.integration.show');
 
 // The storefront's API credentials are issued, rotated and revoked by
@@ -161,8 +187,10 @@ Route::get('websites/{website}/integration', [WebsiteIntegrationController::clas
 // webhook address and its signing secret are set, rotated and switched
 // off by authorised platform staff only (D32 §2, Option P1).
 Route::post('websites/{website}/deliveries/{delivery}/retry', [WebsiteIntegrationController::class, 'retryDelivery'])
+    ->middleware('restricted:website_management')
     ->name('websites.deliveries.retry');
 Route::post('websites/{website}/sync', [WebsiteIntegrationController::class, 'syncNow'])
+    ->middleware('restricted:website_management')
     ->name('websites.sync.store');
 
 // The shop's own arrangement of what it sells (§15, P5-4).
@@ -181,28 +209,37 @@ Route::get('websites/{website}/coupons', [WebsiteCouponController::class, 'index
 Route::get('websites/{website}/coupons/products', [WebsiteCouponController::class, 'products'])
     ->name('websites.coupons.products');
 Route::post('websites/{website}/coupons', [WebsiteCouponController::class, 'store'])
+    ->middleware('restricted:coupon_management')
     ->name('websites.coupons.store');
 Route::put('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'update'])
+    ->middleware('restricted:coupon_management')
     ->name('websites.coupons.update');
 Route::patch('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'toggle'])
+    ->middleware('restricted:coupon_management')
     ->name('websites.coupons.toggle');
 Route::delete('websites/{website}/coupons/{coupon}', [WebsiteCouponController::class, 'destroy'])
+    ->middleware('restricted:coupon_management')
     ->name('websites.coupons.destroy');
 
 // Marketing & Tracking Integrations: Google, Meta and TikTok for this storefront.
 Route::get('websites/{website}/marketing', [WebsiteMarketingController::class, 'index'])
+    ->middleware('restricted:website_management,websites/marketing')
     ->name('websites.marketing.index');
 Route::put('websites/{website}/marketing/options', [WebsiteMarketingController::class, 'options'])
+    ->middleware('restricted:website_management')
     ->name('websites.marketing.options');
 Route::put('websites/{website}/marketing/{platform}', [WebsiteMarketingController::class, 'update'])
     ->whereIn('platform', ['google', 'meta', 'tiktok'])
+    ->middleware('restricted:website_management')
     ->name('websites.marketing.update');
 Route::post('websites/{website}/marketing/{platform}/test', [WebsiteMarketingController::class, 'test'])
     ->whereIn('platform', ['google', 'meta', 'tiktok'])
     ->middleware('throttle:20,1')
+    ->middleware('restricted:website_management')
     ->name('websites.marketing.test');
 Route::post('websites/{website}/marketing/{platform}/retry', [WebsiteMarketingController::class, 'retry'])
     ->whereIn('platform', ['google', 'meta', 'tiktok'])
+    ->middleware('restricted:website_management')
     ->name('websites.marketing.retry');
 
 /*

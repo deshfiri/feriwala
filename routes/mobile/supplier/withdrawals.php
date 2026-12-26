@@ -8,6 +8,6 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('mobile.operational')->group(function () {
     Route::get('withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
     Route::get('withdrawals/options', [WithdrawalController::class, 'options'])->name('withdrawals.options');
-    Route::post('withdrawals', [WithdrawalController::class, 'store'])->name('withdrawals.store');
+    Route::post('withdrawals', [WithdrawalController::class, 'store'])->middleware('restricted:withdrawal_requests')->name('withdrawals.store');
     Route::get('withdrawals/{withdrawal}', [WithdrawalController::class, 'show'])->name('withdrawals.show');
 });

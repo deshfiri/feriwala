@@ -29,6 +29,7 @@ use App\Domain\Kyc\Queries\SubmittedKyc;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
 use App\Domain\Package\Models\UserPackage;
+use App\Domain\Restriction\Queries\RestrictionPanel;
 use App\Domain\Website\Models\Website;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -92,6 +93,8 @@ class AccountController extends Controller
             // Searching, the partner it plainly is comes first, unless a column was chosen to sort by.
             ->when(! in_array($sort, self::SORTABLE, true), fn ($query) => app(PartnerSearch::class)->rank($query, $request->string('search')->toString()))
             ->orderBy(in_array($sort, self::SORTABLE, true) ? $sort : 'created_at', $direction)
+            // How many features staff have restricted, for the pill beside the status (D137).
+            ->withCount(['featureRestrictions as restrictions_in_force' => fn ($query) => $query->inForce()])
             ->paginate(25)
             ->withQueryString()
             ->through(fn (BusinessAccount $account) => [
@@ -105,6 +108,7 @@ class AccountController extends Controller
                 'mobile_verified' => $account->owner?->mobile_verified_at !== null,
                 'status_label' => $account->status->label(),
                 'status_tone' => $account->status->tone(),
+                'restrictions_in_force' => (int) ($account->restrictions_in_force ?? 0),
                 'package' => $account->currentPackage?->package?->name,
                 'package_status' => $account->currentPackage?->status->label(),
                 'registered_at' => $account->created_at?->toIso8601String(),
@@ -172,6 +176,8 @@ class AccountController extends Controller
             // What the cards show: the KYC's own facts, then numbers staff typed in (D134).
             'kyc_facts' => app(SubmittedKyc::class)->cardFacts($account, $submitted['facts'] ?? null),
             'can_reveal_kyc' => $viewer->can('viewSensitive', KycBatch::class),
+            // Single features stopped without suspending, and their history (D137).
+            'restrictions' => app(RestrictionPanel::class)->for($account),
             /*
              * The partner's websites once set up, by the address each is
              * reached at, each opening its page here (D130). A website with no
@@ -257,6 +263,8 @@ class AccountController extends Controller
                     : Gate::allows('suspendTrading', $account),
                 'reactivate' => $account->status === AccountStatus::Suspended
                     && Gate::allows('reactivate', $account),
+                // Stopping single features, changing or ending that (D137).
+                'restrict' => Gate::allows('restrictFeatures', $account),
 
                 // Confirming a contact by hand and managing the owner's
                 // password-setup link: each its own permission.

@@ -12,6 +12,7 @@ use App\Domain\Notification\Enums\StaffQueue;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Restriction\RestrictionNotice;
 use App\Models\User;
 use App\Notifications\Backup\DatabaseBackupLate;
 use App\Notifications\ContentLibrary\ContentReleased;
@@ -100,6 +101,11 @@ class RecentNotifications
      */
     protected function description(string $event, array $data): ?string
     {
+        // Which features, and until when, in the reader's language (D137).
+        if (RestrictionNotice::isRestrictionEvent($event)) {
+            return RestrictionNotice::description($data);
+        }
+
         foreach (self::DETAIL_KEYS as $key) {
             if (filled($data[$key] ?? null) && is_string($data[$key])) {
                 return $data[$key];
@@ -216,6 +222,13 @@ class RecentNotifications
 
             'account.suspended',
             'account.onboarding_package_assigned' => route('onboarding.status'),
+
+            // The dashboard lists what is restricted and until when (D137).
+            'restriction.applied',
+            'restriction.extended',
+            'restriction.changed',
+            'restriction.removed',
+            'restriction.expired' => route('dashboard'),
 
             // A partner website that needs a person: the part of its admin page
             // where it is put right, for those who may see it.
