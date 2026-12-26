@@ -58,7 +58,7 @@ class ApplyPackageTerms
     /**
      * What would change, changing nothing.
      *
-     * @return array{package: string, lifetime: bool, moving: array<int, array<string, mixed>>, skipped: array<int, array<string, mixed>>}
+     * @return array{package: string, lifetime: bool, moving: array<int, array<string, mixed>>, unpaid: array<int, array<string, mixed>>, skipped: array<int, array<string, mixed>>}
      */
     public function preview(Package $package): array
     {
@@ -75,10 +75,17 @@ class ApplyPackageTerms
             $moving[] = $this->describe($subscription, $terms);
         }
 
+        $unpaid = [];
+
+        foreach ($this->unpaidChoices($package)->get() as $subscription) {
+            $unpaid[] = $this->describe($subscription, $terms);
+        }
+
         return [
             'package' => $package->name,
             'lifetime' => $package->validity_days === null,
             'moving' => $moving,
+            'unpaid' => $unpaid,
             'skipped' => $this->skipped($package),
         ];
     }
@@ -86,7 +93,7 @@ class ApplyPackageTerms
     /**
      * Make the move. Run again, it changes nothing already moved.
      *
-     * @return array{batch: string, moved: int, unchanged: int, renewals_cancelled: int, skipped: array<int, array<string, mixed>>}
+     * @return array{batch: string, moved: int, unchanged: int, renewals_cancelled: int, unpaid_moved: int, skipped: array<int, array<string, mixed>>}
      */
     public function apply(Package $package): array
     {
@@ -166,11 +173,52 @@ class ApplyPackageTerms
             });
         }
 
+        $unpaidMoved = 0;
+
+        foreach ($this->unpaidChoices($package)->pluck('id') as $id) {
+            $this->database->transaction(function () use ($id, $package, $batch, &$unpaidMoved) {
+                /** @var UserPackage|null $subscription */
+                $subscription = UserPackage::query()->whereKey($id)->lockForUpdate()->first();
+
+                if ($subscription === null
+                    || $subscription->status !== UserPackageStatus::PendingPayment
+                    || $subscription->package_id !== $package->id
+                    || $subscription->renews_user_package_id !== null
+                    || $subscription->source !== SubscriptionSource::Purchase) {
+                    return;
+                }
+
+                $before = $this->snapshot($subscription);
+
+                $subscription->terms = $this->mergedKeepingPrice($subscription, SubscriptionTerms::capture($package));
+                $subscription->terms_captured_at = now()->toImmutable();
+
+                $after = $this->snapshot($subscription);
+
+                if ($this->sameTerms($before, $after)) {
+                    return;
+                }
+
+                $subscription->save();
+                $unpaidMoved++;
+
+                $this->audit->handle(new AuditEntry(
+                    action: self::AUDIT_ACTION,
+                    auditableType: UserPackage::class,
+                    auditableId: $subscription->id,
+                    before: $before,
+                    after: [...$after, 'batch' => $batch, 'unpaid' => true],
+                    module: 'package',
+                ));
+            });
+        }
+
         return [
             'batch' => $batch,
             'moved' => $moved,
             'unchanged' => $unchanged,
             'renewals_cancelled' => $renewalsCancelled,
+            'unpaid_moved' => $unpaidMoved,
             'skipped' => $this->skipped($package),
         ];
     }
@@ -254,6 +302,50 @@ class ApplyPackageTerms
     }
 
     /**
+     * For a package chosen and not yet paid for (owner, 2026-12-26): the new
+     * copy's features and length, the more generous kept, and every figure of
+     * money exactly as it was quoted when the package was chosen. So paying
+     * later gives the package as it is now, at the price they were shown.
+     *
+     * @return array<string, mixed>
+     */
+    protected function mergedKeepingPrice(UserPackage $subscription, SubscriptionTerms $new): array
+    {
+        $merged = $this->merged($subscription, $new);
+        $held = $subscription->terms()?->toArray();
+
+        if ($held === null) {
+            return $merged;
+        }
+
+        foreach (['fee', 'registration_fee', 'renewal_fee', 'required_deposit', 'minimum_balance', 'currency_code', 'charges'] as $money) {
+            if (array_key_exists($money, $held)) {
+                $merged[$money] = $held[$money];
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Packages chosen at sign-up and not yet paid for: what they will get when
+     * they pay. Not renewals (those are cancelled on a lifetime move) and not a
+     * move to another package (that one carries its own terms).
+     *
+     * @return Builder<UserPackage>
+     */
+    protected function unpaidChoices(Package $package)
+    {
+        return UserPackage::query()
+            ->with('businessAccount')
+            ->where('package_id', $package->id)
+            ->where('status', UserPackageStatus::PendingPayment)
+            ->whereNull('renews_user_package_id')
+            ->where('source', SubscriptionSource::Purchase)
+            ->orderBy('id');
+    }
+
+    /**
      * The more generous of two values for one feature: unlimited over any
      * number, the larger number, granted over not.
      */
@@ -308,6 +400,9 @@ class ApplyPackageTerms
             ->where('package_id', $package->id)
             ->whereIn('status', [UserPackageStatus::Expired, UserPackageStatus::Cancelled, UserPackageStatus::PendingPayment])
             ->whereNull('renews_user_package_id')
+            // An unpaid sign-up is moved too (unpaidChoices), not skipped.
+            ->where(fn ($query) => $query->where('status', '!=', UserPackageStatus::PendingPayment)
+                ->orWhere('source', '!=', SubscriptionSource::Purchase))
             ->orderBy('id')
             ->get();
 
@@ -333,7 +428,8 @@ class ApplyPackageTerms
         $changes = [];
 
         foreach (PackageFeature::editable() as $feature) {
-            $from = $held?->feature($feature) ?? $feature->default();
+            // The term's own value: null on a limit is unlimited, never "none".
+            $from = $held !== null ? $held->feature($feature) : $feature->default();
             $to = $this->higher($feature, $from, $terms->feature($feature));
 
             if ($from !== $to) {
