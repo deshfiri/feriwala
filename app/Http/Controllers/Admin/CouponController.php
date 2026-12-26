@@ -539,6 +539,11 @@ class CouponController extends Controller
             'coupons_allowed' => $rule->coupons_allowed,
         ];
 
+        // A product's own rule shows the product as the picker lists it: photo and BPC.
+        $photos = collect(app(CouponProductChoices::class)->withPhotos(
+            $rules->map(fn (WholesaleProfitRule $rule) => $rule->product)->filter()->values()->all(),
+        ))->keyBy('id');
+
         return [
             'configured' => app(WholesaleProfitProtection::class)->isConfigured(),
             'general' => $general === null ? null : $figures($general),
@@ -547,6 +552,8 @@ class CouponController extends Controller
                 'target' => $rule->scope,
                 'target_id' => $rule->scope === WholesaleProfitRule::CATEGORY ? $rule->category?->public_id : $rule->product?->public_id,
                 'label' => $rule->scope === WholesaleProfitRule::CATEGORY ? $rule->category?->name : $rule->product?->name,
+                'sku' => $rule->scope === WholesaleProfitRule::PRODUCT ? $rule->product?->sku : null,
+                'image' => $rule->scope === WholesaleProfitRule::PRODUCT ? ($photos->get((string) $rule->product?->public_id)['image'] ?? null) : null,
                 ...$figures($rule),
             ])->values()->all()),
         ];
