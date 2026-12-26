@@ -261,37 +261,36 @@ function CurrentTerm({
                         {/* The comparison's groups and rows, for this
                             package alone: what it has, never what it has not.
                             The groups side by side, so the list stays short. */}
-                        {/* Each group under a small heading, its items in
-                            short words in neat columns. */}
+                        {/* One item to a row, each group under its small
+                            heading, the figure at the right. */}
                         <div
-                            className="space-y-4 text-sm"
+                            className="space-y-5 text-sm"
                             data-test="package-includes"
                         >
                             {groups.map((group) => (
                                 <section key={group.key}>
-                                    <h4 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
+                                    <h4 className="text-muted-foreground border-border border-b pb-2 text-xs font-semibold tracking-wide uppercase">
                                         {group.label}
                                     </h4>
-                                    <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+                                    <ul className="divide-border divide-y">
                                         {group.rows.map((row) => (
                                             <li
                                                 key={row.key}
-                                                className="flex items-start gap-2"
+                                                className="flex items-center justify-between gap-4 py-2.5"
                                             >
-                                                <Check
-                                                    className="text-brand mt-0.5 size-4 shrink-0"
-                                                    strokeWidth={3}
-                                                    aria-hidden="true"
-                                                />
-                                                <span>
-                                                    {row.label}
-                                                    {row.kind !== 'yes' && (
-                                                        <span className="font-semibold tabular-nums">
-                                                            {' · '}
-                                                            {row.text}
-                                                        </span>
-                                                    )}
+                                                <span className="flex min-w-0 items-center gap-2.5">
+                                                    <Check
+                                                        className="text-brand size-4 shrink-0"
+                                                        strokeWidth={3}
+                                                        aria-hidden="true"
+                                                    />
+                                                    <span>{row.label}</span>
                                                 </span>
+                                                {row.kind !== 'yes' && (
+                                                    <span className="shrink-0 font-semibold tabular-nums">
+                                                        {row.text}
+                                                    </span>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
