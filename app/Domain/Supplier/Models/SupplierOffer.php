@@ -45,6 +45,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property OfferStatus $status
  * @property bool $is_available the vendor can supply it now (D131); unavailable offers take no new allocation
  * @property CarbonImmutable|null $availability_changed_at
+ * @property CarbonImmutable|null $availability_requested_at the vendor asked Banij to make it available again
+ * @property string|null $availability_request_note
  * @property OfferOrigin $origin
  * @property int|null $assigned_by
  * @property CarbonImmutable|null $assigned_at
@@ -96,6 +98,7 @@ class SupplierOffer extends Model
             'is_preferred' => 'boolean',
             'is_available' => 'boolean',
             'availability_changed_at' => 'immutable_datetime',
+            'availability_requested_at' => 'immutable_datetime',
             'wholesale_enabled' => 'boolean',
             'partner_selling_enabled' => 'boolean',
             'supplier_rate' => MoneyCast::class,

@@ -7,6 +7,7 @@ use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Supplier\Actions\ActivateSupplierOffer;
+use App\Domain\Supplier\Actions\DecideOfferAvailabilityRequest;
 use App\Domain\Supplier\Actions\SetPreferredSupplierOffer;
 use App\Domain\Supplier\Actions\SetSupplierOfferRates;
 use App\Domain\Supplier\Actions\SuspendSupplierOffer;
@@ -68,6 +69,32 @@ class SupplierOfferController extends Controller
                 ])->all(),
             ],
         ]);
+    }
+
+    /**
+     * Approve or refuse a vendor's request to make a product available again.
+     */
+    public function decideAvailability(Request $request, SupplierOffer $offer, DecideOfferAvailabilityRequest $decide): RedirectResponse
+    {
+        Gate::authorize('edit', $offer);
+
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approve,refuse'],
+            'reason' => ['nullable', 'string', 'max:1000', 'required_if:decision,refuse'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $decide->handle($offer, $user, $validated['decision'] === 'approve', $validated['reason'] ?? null);
+        } catch (InvalidArgumentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __($validated['decision'] === 'approve' ? 'supplier.admin.offers.availability.approved' : 'supplier.admin.offers.availability.refused')]);
+
+        return back();
     }
 
     public function setRates(Request $request, SupplierOffer $offer, SetSupplierOfferRates $action): RedirectResponse
@@ -171,6 +198,9 @@ class SupplierOfferController extends Controller
             'status' => $offer->status->value,
             'is_preferred' => $offer->is_preferred,
             'is_available' => $offer->is_available,
+            // The vendor asked Banij to make it available again (owner, 2026-12-26).
+            'availability_requested_at' => $offer->availability_requested_at?->toIso8601String(),
+            'availability_request_note' => $offer->availability_request_note,
             'wholesale_enabled' => $offer->wholesale_enabled,
             'partner_selling_enabled' => $offer->partner_selling_enabled,
             'supplier_rate' => $offer->supplier_rate->jsonSerialize(),

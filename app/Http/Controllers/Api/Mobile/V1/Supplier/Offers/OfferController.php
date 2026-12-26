@@ -101,8 +101,10 @@ class OfferController extends MobileController
     /**
      * Set availability
      *
-     * Available or unavailable for supply (D131); an unavailable offer takes
-     * no new order until it is marked available again.
+     * `available: false` marks it unavailable at once: it takes no new order
+     * or stock. `available: true` on an unavailable offer asks Banij to make it
+     * available again; staff approve or refuse, and `availability_requested_at`
+     * is set until they do (owner, 2026-12-26).
      */
     public function availability(Request $request, string $offer, SetOwnOfferAvailability $set): SupplierOfferDetailResource
     {

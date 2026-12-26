@@ -23,6 +23,8 @@ type Row = {
     is_preferred: boolean;
     /** The vendor marked it unavailable for supply (D131). */
     is_available: boolean;
+    /** The vendor asked Banij to make it available again. */
+    availability_requested_at: string | null;
     supplier_rate: Money;
     platform_rate: Money;
     platform_margin: Money;
@@ -98,7 +100,11 @@ export default function AdminSupplierOffersIndex({
                     {!row.is_available && (
                         <StatusPill
                             tone="warning"
-                            label={t('supplier.offers.unavailable')}
+                            label={t(
+                                row.availability_requested_at
+                                    ? 'supplier.admin.offers.availability.requested'
+                                    : 'supplier.offers.unavailable',
+                            )}
                         />
                     )}
                 </div>

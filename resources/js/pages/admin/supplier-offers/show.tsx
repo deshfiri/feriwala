@@ -27,6 +27,7 @@ import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-offers';
 import { store as activation } from '@/routes/admin/supplier-offers/activation';
+import { decide as decideAvailability } from '@/routes/admin/supplier-offers/availability';
 import { store as preferred } from '@/routes/admin/supplier-offers/preferred';
 import { store as rates } from '@/routes/admin/supplier-offers/rates';
 import { store as stockAdjustment } from '@/routes/admin/supplier-offers/stock-adjustment';
@@ -45,6 +46,9 @@ type Offer = {
     platform_margin: Money;
     available_quantity: number;
     can_edit: boolean;
+    is_available: boolean;
+    availability_requested_at: string | null;
+    availability_request_note: string | null;
     can_order_stock: boolean;
     rate_history: {
         supplier_rate: Money;
@@ -115,6 +119,10 @@ export default function AdminSupplierOfferShow({
                         </>
                     }
                 />
+
+                {offer.availability_requested_at && offer.can_edit && (
+                    <AvailabilityRequestCard offer={offer} />
+                )}
 
                 <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">
@@ -563,3 +571,110 @@ function OrderStockDialog({
 AdminSupplierOfferShow.layout = {
     breadcrumbs: [{ title: 'nav.supplier_offers', href: index() }],
 };
+
+/**
+ * The vendor asked Banij to make this product available again (owner,
+ * 2026-12-26): approve it, or refuse it with a reason the vendor is told.
+ */
+function AvailabilityRequestCard({ offer }: { offer: Offer }) {
+    const { t, locale } = useTranslation();
+    const [refusing, setRefusing] = useState(false);
+    const form = useForm({ decision: 'refuse', reason: '' });
+
+    const refuse = (event: FormEvent) => {
+        event.preventDefault();
+        form.submit(decideAvailability(offer.id), {
+            preserveScroll: true,
+            onSuccess: () => setRefusing(false),
+        });
+    };
+
+    return (
+        <SectionCard
+            title={t('supplier.admin.offers.availability.title')}
+            description={t('supplier.admin.offers.availability.help', {
+                date: new Date(
+                    offer.availability_requested_at ?? '',
+                ).toLocaleDateString(locale),
+            })}
+            actions={
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRefusing(true)}
+                    >
+                        {t('supplier.admin.offers.availability.refuse')}
+                    </Button>
+                    <Form
+                        {...decideAvailability.form(offer.id)}
+                        transform={(data) => ({ ...data, decision: 'approve' })}
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ processing }) => (
+                            <SubmitButton processing={processing} size="sm">
+                                {t(
+                                    'supplier.admin.offers.availability.approve',
+                                )}
+                            </SubmitButton>
+                        )}
+                    </Form>
+                </div>
+            }
+        >
+            {offer.availability_request_note && (
+                <p className="text-sm whitespace-pre-line">
+                    {offer.availability_request_note}
+                </p>
+            )}
+
+            <Dialog open={refusing} onOpenChange={setRefusing}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {t('supplier.admin.offers.availability.refuse')}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {t(
+                                'supplier.admin.offers.availability.refuse_help',
+                            )}
+                        </DialogDescription>
+                    </DialogHeader>
+                    <form onSubmit={refuse} className="grid gap-4">
+                        <FormField
+                            label={t(
+                                'supplier.admin.offers.availability.reason',
+                            )}
+                            error={form.errors.reason}
+                            required
+                        >
+                            {(field) => (
+                                <Textarea
+                                    {...field}
+                                    rows={3}
+                                    value={form.data.reason}
+                                    onChange={(e) =>
+                                        form.setData('reason', e.target.value)
+                                    }
+                                    required
+                                />
+                            )}
+                        </FormField>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => setRefusing(false)}
+                            >
+                                {t('common.actions.cancel')}
+                            </Button>
+                            <SubmitButton processing={form.processing}>
+                                {t('supplier.admin.offers.availability.refuse')}
+                            </SubmitButton>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+        </SectionCard>
+    );
+}

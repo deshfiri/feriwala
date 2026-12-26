@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { ImageOff, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -8,7 +8,9 @@ import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
+import Notice from '@/components/notice';
 import StatusPill from '@/components/status-pill';
+import UpdateQuantity from '@/pages/supplier/stock/update-quantity';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -28,7 +30,6 @@ import {
     index as offersIndex,
     rate as rateRoute,
 } from '@/routes/supplier/offers';
-import { index as stockIndex } from '@/routes/supplier/stock';
 import type { SupplierOwnOffer } from '@/types';
 
 type Offer = SupplierOwnOffer & {
@@ -111,13 +112,27 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                             {!offer.is_available && (
                                 <StatusPill
                                     tone="warning"
-                                    label={t('supplier.offers.unavailable')}
+                                    label={t(
+                                        offer.availability_requested_at
+                                            ? 'supplier.offers.availability_requested'
+                                            : 'supplier.offers.unavailable',
+                                    )}
                                 />
                             )}
                         </>
                     }
                     actions={<AvailabilitySwitch offer={offer} />}
                 />
+
+                {!offer.is_available && (
+                    <Notice tone="warning">
+                        {t(
+                            offer.availability_requested_at
+                                ? 'supplier.offers.availability_requested_help'
+                                : 'supplier.offers.unavailable_help',
+                        )}
+                    </Notice>
+                )}
 
                 <SectionCard
                     title={t('supplier.offers.rate')}
@@ -162,20 +177,56 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                             </div>
                         ))}
                     </dl>
-
-                    {offer.supply_mode === 'ready_stock' && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="mt-4 w-full sm:w-auto"
-                            asChild
-                        >
-                            <Link href={stockIndex()}>
-                                {t('supplier.offers.manage_stock')}
-                            </Link>
-                        </Button>
-                    )}
                 </SectionCard>
+
+                {/* Stock is changed here only, on the product's own page (owner, 2026-12-26). */}
+                {offer.supply_mode === 'ready_stock' && (
+                    <SectionCard
+                        title={t('supplier.stock.title')}
+                        actionsInline
+                        actions={
+                            offer.is_available ? (
+                                <UpdateQuantity
+                                    offer={{
+                                        id: offer.id,
+                                        product_name: offer.product_name,
+                                        available_quantity:
+                                            offer.available_quantity ?? 0,
+                                        reserved_quantity:
+                                            offer.reserved_quantity ?? 0,
+                                    }}
+                                />
+                            ) : undefined
+                        }
+                    >
+                        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+                            {(
+                                [
+                                    [
+                                        'physical',
+                                        (offer.available_quantity ?? 0) +
+                                            (offer.reserved_quantity ?? 0),
+                                    ],
+                                    ['held', offer.reserved_quantity ?? 0],
+                                    [
+                                        'available',
+                                        offer.available_quantity ?? 0,
+                                    ],
+                                    ['supplied', offer.supplied_quantity ?? 0],
+                                ] as const
+                            ).map(([key, figure]) => (
+                                <div key={key}>
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t(`supplier.stock.figures.${key}`)}
+                                    </dt>
+                                    <dd className="text-base font-semibold tabular-nums">
+                                        {figure.toLocaleString(locale)}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </SectionCard>
+                )}
 
                 <SectionCard title={t('supplier.offers.rate_history')}>
                     <PagedList
@@ -300,6 +351,11 @@ function ChangePrice({ offer }: { offer: Offer }) {
 function AvailabilitySwitch({ offer }: { offer: Offer }) {
     const { t } = useTranslation();
 
+    // Asked already: Banij decides, nothing to press (owner, 2026-12-26).
+    if (!offer.is_available && offer.availability_requested_at) {
+        return null;
+    }
+
     return (
         <Form
             {...availability.form(offer.id)}
@@ -310,23 +366,25 @@ function AvailabilitySwitch({ offer }: { offer: Offer }) {
                 name="available"
                 value={offer.is_available ? '0' : '1'}
             />
-            {offer.is_available ? (
-                <ConfirmButton
-                    type="submit"
-                    variant="outline"
-                    size="sm"
-                    confirm={{
-                        description: t('supplier.offers.unavailable_confirm'),
-                        destructive: false,
-                    }}
-                >
-                    {t('supplier.offers.mark_unavailable')}
-                </ConfirmButton>
-            ) : (
-                <Button type="submit" size="sm">
-                    {t('supplier.offers.mark_available')}
-                </Button>
-            )}
+            <ConfirmButton
+                type="submit"
+                variant="outline"
+                size="sm"
+                confirm={{
+                    description: t(
+                        offer.is_available
+                            ? 'supplier.offers.unavailable_confirm'
+                            : 'supplier.offers.request_available_confirm',
+                    ),
+                    destructive: false,
+                }}
+            >
+                {t(
+                    offer.is_available
+                        ? 'supplier.offers.mark_unavailable'
+                        : 'supplier.offers.request_available',
+                )}
+            </ConfirmButton>
         </Form>
     );
 }

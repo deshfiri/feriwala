@@ -369,6 +369,14 @@ return [
             'description' => 'We will review every product in the batch and let you know the outcome.',
         ],
 
+        'supplier.availability_approved' => [
+            'title' => 'Your product is available again',
+            'description' => 'Banij approved your request. The product takes orders and stock again.',
+        ],
+        'supplier.availability_refused' => [
+            'title' => 'Your product stays unavailable',
+            'description' => 'Banij did not approve your request to make the product available again. Open it to see why.',
+        ],
         'supplier.goods_approved' => [
             'title' => 'Banij approved your goods',
             'description' => 'Banij checked the goods you handed over and approved them. Open the order to see how many.',
