@@ -57,6 +57,7 @@ use App\Domain\Order\Data\WebsiteOrderSubmission;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\WholesaleDestination;
 use App\Domain\Order\Models\Order;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderReturn;
 use App\Domain\Package\Actions\SelectPackage;
 use App\Domain\Package\Enums\PackageFeature;
@@ -1058,6 +1059,21 @@ function supplierTestListing(Supplier $supplier, array $items = [[]], ListingSta
  * denormalised figures) and adds it itself; see
  * {@see supplierTestOfferPriceVersion()}.
  */
+/**
+ * Put the vendor payables of an order line on the rule payables made before
+ * D131 release 3 keep (delivered and paid for, then settled by staff), for
+ * tests of that rule. The rule is locked once written, so the lock is lifted
+ * for this one update only.
+ */
+function supplierTestOldEarningRule(OrderItem|int $line): void
+{
+    $id = $line instanceof OrderItem ? $line->id : $line;
+
+    DB::statement('ALTER TABLE supplier_payables DISABLE TRIGGER supplier_payables_locked_columns');
+    DB::table('supplier_payables')->where('order_item_id', $id)->update(['earning_rule' => 'delivery_and_payment']);
+    DB::statement('ALTER TABLE supplier_payables ENABLE TRIGGER supplier_payables_locked_columns');
+}
+
 function supplierTestOffer(
     ?Supplier $supplier = null,
     ?Product $product = null,
