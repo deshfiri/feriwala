@@ -90,6 +90,9 @@ function dsfAllocate(SupplierOffer $offer): void
         test()->staff,
         'Chosen by staff after comparing sources.',
     );
+
+    // The fee is charged only on payables made before D131 release 3.
+    supplierTestOldEarningRule(test()->line);
 }
 
 function dsfAdvanceToDelivered(Order $order): void

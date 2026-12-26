@@ -500,7 +500,8 @@ class AllocateOrderLineSource
             throw AllocationRefused::because('This line was allocated by someone else a moment ago.');
         }
 
-        if ($isNonReadyStockOffer) {
+        // Every line given to a vendor is a purchase request it accepts or rejects (D131).
+        if ($offer !== null) {
             try {
                 $this->commitments->forAllocation($allocation);
             } catch (FulfilmentCapacityExhausted $exception) {

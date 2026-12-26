@@ -8,6 +8,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\PayableChangeSource;
+use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Support\StatusHistory\StatusChange;
@@ -33,6 +34,7 @@ class AccrueSupplierPayable
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
         protected NotifySupplierOfOrder $notify,
+        protected RecordSupplierFulfilmentCommitment $commitments,
     ) {}
 
     public function handle(OrderItem $item): SupplierPayable
@@ -67,6 +69,8 @@ class AccrueSupplierPayable
                     'currency_code' => $item->supplier_currency_code,
                     'status' => PayableStatus::Pending->value,
                     'triggering_event' => 'order_placed',
+                    // Earned when Banij approves the goods (D131).
+                    'earning_rule' => PayableEarningRule::GoodsApproval->value,
                     'idempotency_key' => $key,
                 ]);
 
@@ -90,6 +94,9 @@ class AccrueSupplierPayable
                     accountId: $item->supplier_id,
                     module: PermissionModule::SupplierPayable->value,
                 ));
+
+                // The vendor accepts or rejects the line, as any it is given (D131).
+                $this->commitments->forCheckoutLine($item);
 
                 // The vendor hears of the line once it is really theirs (D131).
                 $this->notify->handle($payable);
@@ -160,6 +167,7 @@ class AccrueSupplierPayable
                     'currency_code' => $allocation->currency_code,
                     'status' => PayableStatus::Pending->value,
                     'triggering_event' => $event,
+                    'earning_rule' => PayableEarningRule::GoodsApproval->value,
                     'idempotency_key' => $key,
                 ]);
 

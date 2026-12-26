@@ -1,6 +1,10 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, router, useForm } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
+import SupplierStockOrderController from '@/actions/App/Http/Controllers/Admin/SupplierStockOrderController';
 import ConfirmButton from '@/components/confirm/confirm-button';
 import FormField from '@/components/forms/form-field';
+import NativeSelect from '@/components/forms/native-select';
+import Textarea from '@/components/forms/textarea';
 import SubmitButton from '@/components/forms/submit-button';
 import MoneyAmount from '@/components/money-amount';
 import MoneyInput from '@/components/money-input';
@@ -8,6 +12,15 @@ import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
@@ -32,6 +45,7 @@ type Offer = {
     platform_margin: Money;
     available_quantity: number;
     can_edit: boolean;
+    can_order_stock: boolean;
     rate_history: {
         supplier_rate: Money;
         platform_rate: Money;
@@ -41,8 +55,25 @@ type Offer = {
     }[];
 };
 
-export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
+type Warehouse = { id: string; name: string };
+
+export default function AdminSupplierOfferShow({
+    offer,
+    warehouses,
+}: {
+    offer: Offer;
+    warehouses?: Warehouse[];
+}) {
     const { t, locale } = useTranslation();
+    const [ordering, setOrdering] = useState(false);
+
+    const openOrder = () => {
+        setOrdering(true);
+
+        if (warehouses === undefined) {
+            router.reload({ only: ['warehouses'] });
+        }
+    };
 
     return (
         <>
@@ -58,6 +89,17 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                     }}
                     actions={
                         <>
+                            {offer.can_order_stock &&
+                                offer.status === 'active' && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={openOrder}
+                                    >
+                                        {t(
+                                            'supplier.admin.stock_orders.order_stock',
+                                        )}
+                                    </Button>
+                                )}
                             <StatusPill
                                 tone={
                                     offer.status === 'active'
@@ -373,7 +415,148 @@ export default function AdminSupplierOfferShow({ offer }: { offer: Offer }) {
                     )}
                 </div>
             </PageContainer>
+
+            {offer.can_order_stock && (
+                <OrderStockDialog
+                    open={ordering}
+                    onOpenChange={setOrdering}
+                    offerId={offer.id}
+                    available={offer.available_quantity}
+                    warehouses={warehouses ?? []}
+                />
+            )}
         </>
+    );
+}
+
+/** Banij ordering units from this vendor for one of its warehouses (D131). */
+function OrderStockDialog({
+    open,
+    onOpenChange,
+    offerId,
+    available,
+    warehouses,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    offerId: string;
+    available: number;
+    warehouses: Warehouse[];
+}) {
+    const { t, locale } = useTranslation();
+    const form = useForm({
+        offer: offerId,
+        warehouse: '',
+        quantity: '1',
+        pickup_instructions: '',
+    });
+    const warehouse = form.data.warehouse || warehouses[0]?.id || '';
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.transform((data) => ({ ...data, warehouse }));
+        form.submit(SupplierStockOrderController.store(), {
+            onSuccess: () => onOpenChange(false),
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('supplier.admin.stock_orders.order_stock')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('supplier.admin.stock_orders.order_help')}{' '}
+                        {t('supplier.admin.stock_orders.available', {
+                            count: available.toLocaleString(locale),
+                        })}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={submit} className="grid gap-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            label={t('supplier.admin.stock_orders.quantity')}
+                            error={form.errors.quantity}
+                            required
+                        >
+                            {(field) => (
+                                <Input
+                                    {...field}
+                                    type="number"
+                                    min={1}
+                                    value={form.data.quantity}
+                                    onChange={(e) =>
+                                        form.setData('quantity', e.target.value)
+                                    }
+                                    required
+                                />
+                            )}
+                        </FormField>
+                        <FormField
+                            label={t('supplier.admin.stock_orders.warehouse')}
+                            error={form.errors.warehouse}
+                            required
+                        >
+                            {(field) => (
+                                <NativeSelect
+                                    {...field}
+                                    value={warehouse}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'warehouse',
+                                            e.target.value,
+                                        )
+                                    }
+                                >
+                                    {warehouses.map((each) => (
+                                        <option key={each.id} value={each.id}>
+                                            {each.name}
+                                        </option>
+                                    ))}
+                                </NativeSelect>
+                            )}
+                        </FormField>
+                    </div>
+                    <FormField
+                        label={t('supplier.admin.stock_orders.pickup')}
+                        error={form.errors.pickup_instructions}
+                    >
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                rows={3}
+                                value={form.data.pickup_instructions}
+                                onChange={(e) =>
+                                    form.setData(
+                                        'pickup_instructions',
+                                        e.target.value,
+                                    )
+                                }
+                            />
+                        )}
+                    </FormField>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                        <SubmitButton
+                            processing={form.processing}
+                            disabled={warehouse === ''}
+                        >
+                            {t('supplier.admin.stock_orders.place')}
+                        </SubmitButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 

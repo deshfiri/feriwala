@@ -38,6 +38,12 @@ class ApplyDeliverySuccessFee
 
     public function handle(SupplierPayable $payable): ?DeliverySuccessFee
     {
+        // Dropped for vendors paid on Banij's approval (D131): only a payable
+        // on the old rule is charged it.
+        if ($payable->isPaidOnApproval()) {
+            return null;
+        }
+
         $existing = DeliverySuccessFee::query()->where('supplier_payable_id', $payable->id)->first();
 
         if ($existing !== null) {

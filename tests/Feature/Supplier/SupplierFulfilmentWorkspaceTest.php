@@ -120,7 +120,9 @@ test('confirm, start preparing and mark ready are all reachable through the adva
         ->assertSessionHasNoErrors();
 
     expect($this->commitment->refresh()->status->value)->toBe('ready')
-        ->and($this->commitment->status->isTerminal())->toBeTrue();
+        ->and($this->commitment->status->isTerminal())->toBeFalse()
+        // Ready for pickup now leads on to the handover and Banij's check (D131), but holds no capacity.
+        ->and($this->commitment->status->holdsCapacity())->toBeFalse();
 });
 
 test('declining is refused without a reason and recorded with the Supplier as its source', function () {

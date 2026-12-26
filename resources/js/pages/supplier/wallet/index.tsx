@@ -37,7 +37,13 @@ type Entry = {
 
 type Props = {
     wallet: WalletSummary | null;
-    payable_totals: { pending: Money; eligible: Money; settled: Money };
+    payable_totals: {
+        pending: Money;
+        eligible: Money;
+        settled: Money;
+        earned: Money;
+        withdrawn: Money;
+    };
     recent_entries: Entry[];
 };
 
@@ -204,6 +210,32 @@ export default function SupplierWalletIndex({
                                     <dd>
                                         <MoneyAmount
                                             amount={payableTotals.settled}
+                                        />
+                                    </dd>
+                                </div>
+                            </dl>
+                        </SectionCard>
+
+                        <SectionCard title={t('supplier.wallet.all_time')}>
+                            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3 sm:gap-4">
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t('supplier.wallet.earned_total')}
+                                    </dt>
+                                    <dd>
+                                        <MoneyAmount
+                                            amount={payableTotals.earned}
+                                            direction="credit"
+                                        />
+                                    </dd>
+                                </div>
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t('supplier.wallet.withdrawn_total')}
+                                    </dt>
+                                    <dd>
+                                        <MoneyAmount
+                                            amount={payableTotals.withdrawn}
                                         />
                                     </dd>
                                 </div>

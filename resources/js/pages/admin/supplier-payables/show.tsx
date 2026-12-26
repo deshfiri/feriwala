@@ -1,11 +1,25 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, useForm } from '@inertiajs/react';
+import { useState, type FormEvent } from 'react';
 import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/SupplierPayableController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import FormField from '@/components/forms/form-field';
+import SubmitButton from '@/components/forms/submit-button';
+import Textarea from '@/components/forms/textarea';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import SectionCard from '@/components/section-card';
 import StatusPill from '@/components/status-pill';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
@@ -25,6 +39,9 @@ type Payable = {
     status: string;
     status_label: string;
     status_tone: string;
+    paid_on_approval: boolean;
+    approved_quantity: number;
+    left_quantity: number;
     delivered_at: string | null;
     payment_settled_at: string | null;
     eligible_at: string | null;
@@ -32,6 +49,8 @@ type Payable = {
     settlement_reference: string | null;
     created_at: string;
     reversals: {
+        kind: string;
+        kind_label: string;
         quantity: number;
         amount: Money;
         reason: string;
@@ -52,9 +71,11 @@ export default function AdminSupplierPayableShow({
     can,
 }: {
     payable: Payable;
-    can: { settle: boolean };
+    can: { settle: boolean; claim: boolean; cancel: boolean };
 }) {
     const { t, locale } = useTranslation();
+    const [claiming, setClaiming] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
 
     return (
         <>
@@ -70,6 +91,22 @@ export default function AdminSupplierPayableShow({
                     }}
                     actions={
                         <>
+                            {can.cancel && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setCancelling(true)}
+                                >
+                                    {t('supplier.admin.payables.cancel.title')}
+                                </Button>
+                            )}
+                            {can.claim && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setClaiming(true)}
+                                >
+                                    {t('supplier.admin.payables.claim.title')}
+                                </Button>
+                            )}
                             <StatusPill
                                 tone={payable.status_tone as never}
                                 label={payable.status_label}
@@ -190,14 +227,31 @@ export default function AdminSupplierPayableShow({
                             </dd>
                         </div>
                     </dl>
-                    <p className="text-muted-foreground mt-4 text-xs">
-                        {payable.delivered_at
-                            ? t('supplier.payables.delivered')
-                            : t('supplier.payables.awaiting_delivery')}
-                        {' · '}
-                        {payable.payment_settled_at
-                            ? t('supplier.payables.payment_settled')
-                            : t('supplier.payables.awaiting_payment')}
+                    <p className="text-muted-foreground mt-4 text-sm">
+                        {payable.paid_on_approval ? (
+                            <>
+                                {t('supplier.payables.paid_on_approval')}
+                                {' · '}
+                                {payable.eligible_at
+                                    ? t('supplier.payables.approved_units', {
+                                          approved: String(
+                                              payable.approved_quantity,
+                                          ),
+                                          quantity: String(payable.quantity),
+                                      })
+                                    : t('supplier.payables.awaiting_approval')}
+                            </>
+                        ) : (
+                            <>
+                                {payable.delivered_at
+                                    ? t('supplier.payables.delivered')
+                                    : t('supplier.payables.awaiting_delivery')}
+                                {' · '}
+                                {payable.payment_settled_at
+                                    ? t('supplier.payables.payment_settled')
+                                    : t('supplier.payables.awaiting_payment')}
+                            </>
+                        )}
                     </p>
                 </SectionCard>
 
@@ -210,7 +264,18 @@ export default function AdminSupplierPayableShow({
                                     className="space-y-0.5 py-2 first:pt-0 last:pb-0"
                                 >
                                     <div className="flex flex-wrap justify-between gap-2">
-                                        <MoneyAmount amount={reversal.amount} />
+                                        <span className="flex items-center gap-2">
+                                            <MoneyAmount
+                                                amount={reversal.amount}
+                                                direction="debit"
+                                            />
+                                            <span className="text-muted-foreground">
+                                                {reversal.kind_label} ·{' '}
+                                                {reversal.quantity.toLocaleString(
+                                                    locale,
+                                                )}
+                                            </span>
+                                        </span>
                                         <span className="text-muted-foreground text-xs">
                                             {new Date(
                                                 reversal.created_at,
@@ -262,7 +327,197 @@ export default function AdminSupplierPayableShow({
                     </ol>
                 </SectionCard>
             </PageContainer>
+
+            {can.cancel && (
+                <CancelPayableDialog
+                    open={cancelling}
+                    onOpenChange={setCancelling}
+                    payableId={payable.id}
+                />
+            )}
+
+            {can.claim && (
+                <ClaimBackDialog
+                    open={claiming}
+                    onOpenChange={setClaiming}
+                    payableId={payable.id}
+                    left={payable.left_quantity}
+                />
+            )}
         </>
+    );
+}
+
+function ClaimBackDialog({
+    open,
+    onOpenChange,
+    payableId,
+    left,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    payableId: string;
+    left: number;
+}) {
+    const { t } = useTranslation();
+    const form = useForm({
+        quantity: '1',
+        reason: '',
+        request_key: crypto.randomUUID(),
+    });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.submit(SupplierPayableController.claim(payableId), {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                form.setData('request_key', crypto.randomUUID());
+                onOpenChange(false);
+            },
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('supplier.admin.payables.claim.title')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('supplier.admin.payables.claim.help')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={submit} className="grid gap-4">
+                    <FormField
+                        label={t('supplier.admin.payables.claim.quantity')}
+                        error={form.errors.quantity}
+                        required
+                    >
+                        {(field) => (
+                            <Input
+                                {...field}
+                                type="number"
+                                min={1}
+                                max={left}
+                                value={form.data.quantity}
+                                onChange={(e) =>
+                                    form.setData('quantity', e.target.value)
+                                }
+                                required
+                            />
+                        )}
+                    </FormField>
+                    <FormField
+                        label={t('supplier.admin.payables.claim.reason')}
+                        error={form.errors.reason}
+                        required
+                    >
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                rows={3}
+                                value={form.data.reason}
+                                onChange={(e) =>
+                                    form.setData('reason', e.target.value)
+                                }
+                                required
+                            />
+                        )}
+                    </FormField>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                        <SubmitButton processing={form.processing}>
+                            {t('supplier.admin.payables.claim.save')}
+                        </SubmitButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function CancelPayableDialog({
+    open,
+    onOpenChange,
+    payableId,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    payableId: string;
+}) {
+    const { t } = useTranslation();
+    const form = useForm({ reason: '' });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.submit(SupplierPayableController.cancel(payableId), {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                onOpenChange(false);
+            },
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('supplier.admin.payables.cancel.title')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('supplier.admin.payables.cancel.help')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={submit} className="grid gap-4">
+                    <FormField
+                        label={t('supplier.admin.payables.cancel.reason')}
+                        error={form.errors.reason}
+                        required
+                    >
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                rows={3}
+                                value={form.data.reason}
+                                onChange={(e) =>
+                                    form.setData('reason', e.target.value)
+                                }
+                                required
+                            />
+                        )}
+                    </FormField>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                        <SubmitButton
+                            processing={form.processing}
+                            variant="destructive"
+                        >
+                            {t('supplier.admin.payables.cancel.save')}
+                        </SubmitButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
 

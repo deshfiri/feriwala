@@ -18,6 +18,7 @@ type Row = {
     status_label: string;
     status_tone: StatusTone;
     product_name: string;
+    is_stock_order?: boolean;
     sku: string;
     quantity: number;
     supply_mode_label: string;
@@ -50,6 +51,11 @@ export default function SupplierFulfilmentIndex({
                     <div className="text-muted-foreground font-mono text-xs">
                         {row.sku}
                     </div>
+                    {row.is_stock_order && (
+                        <div className="text-muted-foreground text-xs">
+                            {t('supplier.fulfilment.stock_order')}
+                        </div>
+                    )}
                 </div>
             ),
         },

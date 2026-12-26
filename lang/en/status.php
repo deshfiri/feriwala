@@ -710,4 +710,18 @@ return [
         'high' => 'High',
         'urgent' => 'Urgent',
     ],
+
+    'supplier_fulfilment_commitment' => [
+        'awaiting_confirmation' => 'Awaiting acceptance',
+        'confirmed' => 'Accepted',
+        'preparing' => 'Preparing',
+        'ready' => 'Ready for pickup',
+        'handed_over' => 'Handed over',
+        'under_verification' => 'Under verification',
+        'approved' => 'Approved',
+        'rejected' => 'Rejected',
+        'completed' => 'Completed',
+        'failed' => 'Failed',
+        'cancelled' => 'Cancelled',
+    ],
 ];

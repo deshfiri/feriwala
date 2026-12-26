@@ -62,7 +62,9 @@ class EvaluateSupplierPayableEligibility
                 $locked->forceFill(['payment_settled_at' => $paymentSettledAt]);
             }
 
-            if ($locked->delivered_at !== null && $locked->payment_settled_at !== null) {
+            // A payable paid on Banij's approval keeps these facts for the
+            // record, but they never earn it (D131).
+            if (! $locked->isPaidOnApproval() && $locked->isEarned()) {
                 $locked->forceFill(['eligible_at' => CarbonImmutable::now()]);
 
                 $locked->transitionWithHistory(

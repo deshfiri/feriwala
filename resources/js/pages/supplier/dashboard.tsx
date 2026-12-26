@@ -2,6 +2,9 @@ import { Head, Link } from '@inertiajs/react';
 import {
     ArrowRight,
     Boxes,
+    ClipboardCheck,
+    Inbox,
+    PackageOpen,
     ClipboardList,
     Hourglass,
     Package,
@@ -33,6 +36,7 @@ import type { LearningDashboard } from '@/types/learning';
 import type { StatusTone } from '@/lib/status';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes/supplier';
+import { index as fulfilment } from '@/routes/supplier/fulfilment';
 import { create as kyc } from '@/routes/supplier/kyc';
 import { index as listings } from '@/routes/supplier/listings';
 import { index as offers } from '@/routes/supplier/offers';
@@ -74,6 +78,13 @@ type Snapshot = {
         recovery: Money;
         has_outstanding_recovery: boolean;
     } | null;
+    /** Where the vendor's orders stand (D131). */
+    orders: {
+        new: number;
+        in_progress: number;
+        ready: number;
+        awaiting_check: number;
+    };
 };
 
 /** A Vendor's own sales over the chosen period, each against the one before. */
@@ -192,6 +203,35 @@ export default function SupplierDashboard({
 
                 {snapshot && (
                     <>
+                        <DashboardSection title={t('nav.groups.orders')}>
+                            <StatCardGrid>
+                                {(
+                                    [
+                                        ['new', Inbox, 'warning'],
+                                        ['in_progress', PackageOpen, 'info'],
+                                        ['ready', PackageCheck, 'brand'],
+                                        [
+                                            'awaiting_check',
+                                            ClipboardCheck,
+                                            'neutral',
+                                        ],
+                                    ] as const
+                                ).map(([key, icon, tone]) => (
+                                    <FigureLink key={key} href={fulfilment()}>
+                                        <StatCard
+                                            label={t(
+                                                `supplier.dashboard.orders.${key}`,
+                                            )}
+                                            value={snapshot.orders[key]}
+                                            icon={icon}
+                                            tone={tone}
+                                            className={LINKED}
+                                        />
+                                    </FigureLink>
+                                ))}
+                            </StatCardGrid>
+                        </DashboardSection>
+
                         <DashboardSection title={t('nav.groups.products')}>
                             <StatCardGrid>
                                 <FigureLink href={offers()}>
