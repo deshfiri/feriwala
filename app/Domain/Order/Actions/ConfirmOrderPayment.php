@@ -228,6 +228,13 @@ class ConfirmOrderPayment
         // Only now: an invoice is a record of a sale this order has become (P4-11).
         $this->invoices->handle($settled);
 
+        // Part paid from the wallet (D138): its own invoice, for its share of the same lines.
+        $walletPart = $settled->walletPart()->first();
+
+        if ($walletPart !== null && $walletPart->status->isSettled()) {
+            $this->invoices->handle($walletPart);
+        }
+
         $this->carts->afterPayment($locked);
 
         // Records the fact only; a Supplier payable needs delivery too before

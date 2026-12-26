@@ -56,6 +56,7 @@ class SettlePaymentManually
         protected RecordPaymentLog $logs,
         protected DatabaseManager $database,
         protected DistributedLock $lock,
+        protected SettleWalletPart $walletParts,
     ) {}
 
     /**
@@ -110,6 +111,14 @@ class SettlePaymentManually
             throw ManualSettlementRefused::notSettleable($payment->status->label());
         }
 
+        if ($payment->wallet_part_of_payment_id !== null) {
+            throw ManualSettlementRefused::isWalletPart();
+        }
+
+        if (! $this->walletParts->canSpend($payment)) {
+            throw ManualSettlementRefused::walletPartGivenBack();
+        }
+
         $claimed = Payment::query()
             ->where('gateway_reference', $gatewayReference)
             ->whereKeyNot($payment->id)
@@ -137,6 +146,13 @@ class SettlePaymentManually
             ];
 
             $locked->transitionToPaidManually();
+
+            // What the wallet set aside for it is spent with it, or neither is paid (D138).
+            if (! $this->walletParts->canSpend($locked)) {
+                throw ManualSettlementRefused::walletPartGivenBack();
+            }
+
+            $this->walletParts->spend($locked);
 
             $note = sprintf(
                 'Marked paid manually by %s on %s (%s): %s',

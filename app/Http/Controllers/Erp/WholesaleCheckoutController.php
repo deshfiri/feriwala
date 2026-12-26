@@ -90,6 +90,8 @@ class WholesaleCheckoutController extends Controller
         // Every order is paid in full, so the wallet is charged the whole total (D34).
         $choices = $this->paymentChoices->for($account, $quote->total);
         $standing = array_column(array_filter($choices, fn (array $choice) => $choice['sufficient']), 'name');
+        // Short, but with something to spend: the wallet pays that and a gateway the rest (D138).
+        $walletPart = WalletPaymentMethod::partOf($account, $quote->total);
         $book = $this->addressBook($account->id, $quote->billingAddress, $addresses, $useAddress);
 
         // Each line's photo, read in one query for the whole cart.
@@ -100,7 +102,13 @@ class WholesaleCheckoutController extends Controller
             'checkout' => [
                 'fingerprint' => $fingerprint,
                 'payment_methods' => $choices,
-                'confirmation' => $this->confirmation($cart, $fingerprint, $standing),
+                'confirmation' => $this->confirmation($cart, $fingerprint, $standing, $walletPart !== null),
+                // Every figure worked out here; the page only shows them (D138).
+                'wallet_part' => $walletPart === null ? null : [
+                    'balance' => WalletPaymentMethod::spendable($account, $quote->total)?->jsonSerialize(),
+                    'wallet' => $walletPart->jsonSerialize(),
+                    'online' => $quote->total->minus($walletPart)->jsonSerialize(),
+                ],
                 'lines' => array_map(fn (CartLineQuote $line) => $this->line($line), $quote->cart->lines),
                 'subtotal' => $quote->cart->subtotal->jsonSerialize(),
                 // The coupon typed, or one Banij applied on its own (D124).
@@ -343,10 +351,19 @@ class WholesaleCheckoutController extends Controller
         $validated = $request->validate([
             'payment_method' => ['required', 'string', 'max:32'],
             'fingerprint' => ['required', 'string', 'size:64'],
+            'pay_part_from_wallet' => ['sometimes', 'boolean'],
+            'wallet_part' => ['nullable', 'string', 'max:32'],
         ]);
 
         try {
-            $confirm->handle($this->person($request), $account, $validated['payment_method'], $validated['fingerprint']);
+            $confirm->handle(
+                $this->person($request),
+                $account,
+                $validated['payment_method'],
+                $validated['fingerprint'],
+                (bool) ($validated['pay_part_from_wallet'] ?? false),
+                $validated['wallet_part'] ?? null,
+            );
         } catch (CheckoutRefused $refused) {
             throw ValidationException::withMessages([$refused->field => $refused->getMessage()]);
         }
@@ -375,7 +392,7 @@ class WholesaleCheckoutController extends Controller
      * @param  array<int, string>  $methods
      * @return array<string, mixed>|null
      */
-    protected function confirmation(Cart $cart, string $fingerprint, array $methods): ?array
+    protected function confirmation(Cart $cart, string $fingerprint, array $methods, bool $walletCanPayPart = false): ?array
     {
         if ($cart->confirmed_at === null
             || $cart->payment_method === null
@@ -385,7 +402,8 @@ class WholesaleCheckoutController extends Controller
 
         $stands = $cart->confirmed_fingerprint !== null
             && hash_equals($cart->confirmed_fingerprint, $fingerprint)
-            && in_array($cart->payment_method, $methods, true);
+            && in_array($cart->payment_method, $methods, true)
+            && (! $cart->pay_part_from_wallet || $walletCanPayPart);
 
         return [
             'status' => $stands ? 'confirmed' : 'stale',
@@ -393,6 +411,7 @@ class WholesaleCheckoutController extends Controller
                 'name' => $cart->payment_method,
                 'label' => $this->gatewayLabel($cart->payment_method),
             ],
+            'pay_part_from_wallet' => $cart->pay_part_from_wallet,
             'confirmed_at' => $cart->confirmed_at->toIso8601String(),
             'total' => $cart->confirmed_total->jsonSerialize(),
         ];

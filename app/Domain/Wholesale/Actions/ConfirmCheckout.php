@@ -11,6 +11,9 @@ use App\Domain\Wholesale\Models\Cart;
 use App\Domain\Wholesale\Queries\PriceCheckout;
 use App\Integrations\Payment\PaymentGatewayManager;
 use App\Models\User;
+use App\Support\Money\DecimalAmount;
+use App\Support\Money\Exceptions\InvalidDecimalAmount;
+use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\DatabaseManager;
 
@@ -30,6 +33,10 @@ use Illuminate\Database\DatabaseManager;
  *     4-digit postcode);
  *   - the summary priced now is the one they saw.
  *
+ * Part from the wallet, the rest online (D138): the payment method is the gateway
+ * for the rest, the wallet must have something to spend yet not cover the whole
+ * total, and what it can spend must be the amount the person was shown.
+ *
  * Confirming the same summary with the same method again leaves the confirmation
  * as it was. Nothing here takes a payment, places an order or reserves stock.
  */
@@ -46,9 +53,15 @@ class ConfirmCheckout
     /**
      * @throws CheckoutRefused
      */
-    public function handle(User $user, BusinessAccount $account, string $paymentMethod, string $fingerprintSeen): Cart
-    {
-        return $this->database->transaction(function () use ($user, $account, $paymentMethod, $fingerprintSeen) {
+    public function handle(
+        User $user,
+        BusinessAccount $account,
+        string $paymentMethod,
+        string $fingerprintSeen,
+        bool $partFromWallet = false,
+        ?string $walletPartSeen = null,
+    ): Cart {
+        return $this->database->transaction(function () use ($user, $account, $paymentMethod, $fingerprintSeen, $partFromWallet, $walletPartSeen) {
             $cart = $this->lockedCart($user, $account);
 
             if ($cart === null) {
@@ -72,6 +85,10 @@ class ConfirmCheckout
                     : CheckoutRefused::addressesMissing();
             }
 
+            if ($partFromWallet) {
+                self::assertWalletPart($account, $quote->total, $paymentMethod, $walletPartSeen);
+            }
+
             if (WalletPaymentMethod::is($paymentMethod)) {
                 // The wallet buys the goods outright, so it is charged the whole
                 // total even for a Non-Conditional account.
@@ -93,12 +110,14 @@ class ConfirmCheckout
 
             if ($cart->confirmed_at !== null
                 && $cart->confirmed_fingerprint === $fingerprint
-                && $cart->payment_method === $paymentMethod) {
+                && $cart->payment_method === $paymentMethod
+                && $cart->pay_part_from_wallet === $partFromWallet) {
                 return $cart;
             }
 
             $cart->forceFill([
                 'payment_method' => $paymentMethod,
+                'pay_part_from_wallet' => $partFromWallet,
                 'confirmed_at' => CarbonImmutable::now(),
                 'confirmed_fingerprint' => $fingerprint,
                 'currency_code' => $quote->total->currency->value,
@@ -117,11 +136,46 @@ class ConfirmCheckout
         $this->database->transaction(function () use ($user, $account) {
             $this->lockedCart($user, $account)?->forceFill([
                 'payment_method' => null,
+                'pay_part_from_wallet' => false,
                 'confirmed_at' => null,
                 'confirmed_fingerprint' => null,
                 'confirmed_total' => null,
             ])->save();
         });
+    }
+
+    /**
+     * The wallet pays part and a gateway the rest (D138): there must be a part
+     * for the wallet to pay, a gateway for the rest, and the part the person was
+     * shown must be what the wallet can spend now — the balance may have moved
+     * since the page was drawn.
+     *
+     * @throws CheckoutRefused
+     */
+    public static function assertWalletPart(BusinessAccount $account, Money $total, string $paymentMethod, ?string $walletPartSeen): Money
+    {
+        if (WalletPaymentMethod::is($paymentMethod)) {
+            throw CheckoutRefused::paymentMethodUnavailable();
+        }
+
+        if (WalletPaymentMethod::canCover($account, $total)) {
+            throw CheckoutRefused::walletCoversAll();
+        }
+
+        $part = WalletPaymentMethod::partOf($account, $total) ?? throw CheckoutRefused::walletEmpty();
+
+        // Only compared, never used: the part is always the wallet's own figure.
+        try {
+            $seen = DecimalAmount::parseOrNull($walletPartSeen, $total->currency);
+        } catch (InvalidDecimalAmount) {
+            $seen = null;
+        }
+
+        if ($seen === null || ! $seen->equals($part)) {
+            throw CheckoutRefused::walletChanged();
+        }
+
+        return $part;
     }
 
     protected function lockedCart(User $user, BusinessAccount $account): ?Cart

@@ -210,6 +210,15 @@ class RefundOrderReturn
 
         $payment = $locked->order->payment;
 
+        // Paid part from the wallet, the rest online (D138): the refund comes out of
+        // whichever of the two can carry it, the online payment first.
+        $walletPart = $payment?->walletPart;
+
+        if ($payment !== null && $total->greaterThan($payment->amount) && $walletPart !== null
+            && $this->settled($walletPart) && ! $total->greaterThan($walletPart->amount)) {
+            $payment = $walletPart;
+        }
+
         if ($payment !== null && $total->greaterThan($payment->amount)) {
             throw ReturnRefused::refundExceedsPayment();
         }

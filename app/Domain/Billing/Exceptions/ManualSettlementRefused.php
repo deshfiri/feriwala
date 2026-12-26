@@ -36,6 +36,21 @@ class ManualSettlementRefused extends RuntimeException
         return new self('This payment was made to the Partner\'s own gateway, so it cannot be marked paid by hand. It is confirmed only by verifying it with that gateway.');
     }
 
+    /** A wallet part is paid with its online payment, never on its own (D138). */
+    public static function isWalletPart(): self
+    {
+        return new self('This is the part paid from the wallet. It is paid with the online payment it belongs to, never on its own.');
+    }
+
+    /**
+     * The wallet part of this payment was given back when it ended (D138), so
+     * marking it paid now would leave the purchase short by that much.
+     */
+    public static function walletPartGivenBack(): self
+    {
+        return new self('Part of this payment was to come from the wallet, and that money was given back when the payment ended. It cannot be marked paid by hand: refund the online money instead.');
+    }
+
     public static function referenceTaken(): self
     {
         return new self('That gateway transaction already belongs to another payment.');

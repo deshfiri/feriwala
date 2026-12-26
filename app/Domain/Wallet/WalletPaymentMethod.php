@@ -52,6 +52,18 @@ final class WalletPaymentMethod
         return $available->currency === $due->currency ? $available : null;
     }
 
+    /**
+     * What the wallet would pay of an amount it cannot cover alone, the rest
+     * going online (D138): all it can spend now. Null when it covers the whole
+     * amount, or has nothing to spend in that currency.
+     */
+    public static function partOf(BusinessAccount $account, Money $due): ?Money
+    {
+        $available = self::spendable($account, $due);
+
+        return $available !== null && $available->isPositive() && $available->lessThan($due) ? $available : null;
+    }
+
     public static function canCover(BusinessAccount $account, Money $due): bool
     {
         // Nothing owed is covered by any wallet, or none.
