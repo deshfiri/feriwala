@@ -140,6 +140,8 @@ export type AccountSubscriptionRow = {
         kind: 'yes' | 'unlimited' | 'value';
         text: string;
     }[];
+    /** Current term only: the package's price, as it was sold. */
+    price?: Money | null;
     /** Current term only: a paid package is never cancelled or moved down. */
     is_paid_package?: boolean;
     /** Current term only: whether a bigger package is on sale. */

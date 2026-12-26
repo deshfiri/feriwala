@@ -420,6 +420,7 @@ describe('your package', function () {
                     && collect($rows)->pluck('key')->intersect(['wholesale_prices', 'no_stock', 'website_setup'])->isEmpty())
                 ->where('current.card.badge', 'Best value')
                 ->where('current.is_paid_package', true)
+                ->where('current.price.amount', '49500.00')
                 ->where('current.can_upgrade', true)
                 ->where('can.cancel', false),
             );

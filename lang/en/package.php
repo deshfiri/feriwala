@@ -297,6 +297,7 @@ return [
         'valid' => 'Valid',
         'lifetime' => 'Lifetime',
         'what_you_get' => 'What you get',
+        'price' => 'Package price',
         'title' => 'Your package',
         'description' => 'What you are on, what it grants, and when it renews.',
         'nav' => 'Package',

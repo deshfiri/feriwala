@@ -240,7 +240,7 @@ function CurrentTerm({
                         </p>
                     )}
 
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-5">
                     {subscription.started_at && (
                         <Detail label={t('package.subscription.started')}>
                             {date(subscription.started_at)}
@@ -252,6 +252,12 @@ function CurrentTerm({
                             ? `${t('package.subscription.expires')} ${date(subscription.expires_at)}`
                             : t('package.subscription.lifetime')}
                     </Detail>
+
+                    {subscription.price && (
+                        <Detail label={t('package.subscription.price')}>
+                            <MoneyAmount amount={subscription.price} />
+                        </Detail>
+                    )}
 
                     {subscription.paid && (
                         <Detail label={t('package.subscription.paid')}>

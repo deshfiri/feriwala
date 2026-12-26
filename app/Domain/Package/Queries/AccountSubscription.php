@@ -68,6 +68,8 @@ class AccountSubscription
             fn (PackageFeature $feature) => $terms->feature($feature),
         );
         $row['is_paid_package'] = $subscription->isPaidPackage();
+        // The package's price, as it was sold to this account.
+        $row['price'] = $subscription->terms()?->fee->jsonSerialize();
         $row['can_upgrade'] = $subscription->package !== null && Package::query()
             ->available()
             ->where('fee', '>', $subscription->terms()?->fee->toDecimal() ?? '0')
