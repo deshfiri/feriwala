@@ -47,8 +47,8 @@ const toneIconClasses: Record<StatCardTone, string> = {
 /**
  * How a long figure given as text steps down where cards are narrowest — two
  * to a row on a phone, four beside the rail between 1024 and 1280 — so it
- * stays on one line: tabular digits at 18px run out of room at about
- * fourteen characters there. Text is the only kind of
+ * stays on one line: the figure is 18px there (20px elsewhere), and tabular
+ * digits at 18px run out of room at about fourteen characters. Text is the only kind of
  * figure whose length can be read here; a `MoneyAmount` sizes itself.
  */
 function narrowFigureSize(value: ReactNode) {
@@ -78,18 +78,23 @@ function narrowFigureSize(value: ReactNode) {
  *
  * One look everywhere (owner, 2026-12-25, with the Store updates cards as the
  * reference): a 16px or 20px edge, the label in small muted type top left, a
- * 28px soft-tinted icon tile top right and an 18px figure under them. Every
+ * 32px soft-tinted icon tile top right and a 20px figure under them (18px
+ * where cards are narrowest). Every
  * figure card in Banij is this component, on a dashboard and a work page
  * alike, so no screen grows a second size; there is deliberately no size
  * prop. On a phone the card is a two-to-a-row tile and a long figure steps
  * down a size so a seven-figure amount still fits half a 360px screen.
  *
  * One height everywhere too (owner, 2026-12-26, with the Partner websites
- * cards as the reference): the label always has two lines of room, and the
- * figure has one line that also carries its change and its note, so every
- * card in Banij is exactly as tall as a card with a two-line label, whatever
- * it holds. A label longer than two lines, or a note longer than the room
- * beside the figure, ends in an ellipsis and shows whole on hover. A card's
+ * cards as the reference, then 120px): the label always has three lines of
+ * room, and the figure has one line that also carries its change and its note, so every
+ * card in Banij is exactly the same height, whatever it holds: 120px on every
+ * screen (owner, 2026-12-26: 16px edges, three lines of label room, a 6px
+ * gap, a 26px figure line and the border; on a phone, where it must work
+ * like an app tile, 12px edges and four smaller lines of label instead, and
+ * a card that opens something presses in under the finger). A label longer than three lines,
+ * or a note longer than its two small lines beside the figure, ends in an
+ * ellipsis and shows whole on hover. A card's
  * one action takes the icon's place.
  */
 export default function StatCard({
@@ -118,22 +123,26 @@ export default function StatCard({
     return (
         <Card
             className={cn(
-                'h-full min-w-0 gap-0 px-4 py-3 sm:px-5 sm:py-4 lg:max-xl:px-4',
+                'h-full min-w-0 gap-0 px-3.5 py-3 sm:px-5 sm:py-4 lg:max-xl:px-4',
+                // Pressed like an app tile when the card opens something.
+                'transition-transform in-[a]:active:scale-[0.98] in-[button]:active:scale-[0.98]',
                 className,
             )}
         >
-            {/* Always two lines of room, so a one-line label and a two-line
-                one make cards of the same height. */}
-            <dt className="mb-2 flex h-10 items-start justify-between gap-2 sm:gap-3 lg:max-xl:gap-2">
+            {/* Always three lines of room (four smaller ones on a phone), so
+                a short label and a long one make cards of the same height.
+                Words are never hyphenated: rows that would make a card too
+                narrow for its words wrap onto a second row instead. */}
+            <dt className="mb-1 flex h-16 items-start justify-between gap-2 sm:mb-1.5 sm:h-[54px] sm:gap-3 lg:max-xl:gap-2">
                 <span
-                    className="text-muted-foreground line-clamp-2 min-w-0 text-xs leading-5 font-medium sm:text-sm"
+                    className="text-muted-foreground line-clamp-4 min-w-0 text-xs leading-4 font-medium break-words sm:line-clamp-3 sm:text-sm sm:leading-[18px]"
                     title={label}
                 >
                     {label}
                 </span>
 
                 {action ? (
-                    <span className="shrink-0 [&_[data-slot=button]]:h-7 [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs">
+                    <span className="shrink-0 [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs">
                         {action}
                     </span>
                 ) : (
@@ -141,23 +150,24 @@ export default function StatCard({
                         <span
                             aria-hidden="true"
                             className={cn(
-                                'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                                'flex size-7 shrink-0 items-center justify-center rounded-lg sm:size-8',
                                 toneIconClasses[tone],
                             )}
                         >
-                            <Icon className="size-3.5" />
+                            <Icon className="size-3.5 sm:size-4" />
                         </span>
                     )
                 )}
             </dt>
 
             {/* One line, whatever comes with the figure: the change and the
-                note sit beside it. The note gives way first, then the figure;
-                either ends in an ellipsis with the whole of it on hover. */}
-            <dd className="flex h-[18px] min-w-0 items-center gap-2">
+                note sit beside it, the note on up to two small lines. The
+                note gives way first, then the figure; either ends in an
+                ellipsis with the whole of it on hover. */}
+            <dd className="flex h-[26px] min-w-0 items-center gap-2">
                 <div
                     className={cn(
-                        'tabular min-w-0 truncate text-lg leading-none font-semibold tracking-tight',
+                        'tabular min-w-0 truncate text-lg leading-none font-semibold tracking-tight sm:text-xl lg:max-xl:text-lg',
                         narrowFigureSize(value),
                     )}
                 >
@@ -178,7 +188,7 @@ export default function StatCard({
 
                 {hint && (
                     <span
-                        className="text-muted-foreground ml-auto min-w-0 shrink-[999] truncate text-xs"
+                        className="text-muted-foreground ml-auto line-clamp-2 min-w-0 shrink-[999] text-right text-[11px] leading-[13px] sm:text-xs"
                         title={hint}
                     >
                         {hint}

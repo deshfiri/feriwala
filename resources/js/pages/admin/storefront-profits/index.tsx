@@ -200,7 +200,7 @@ export default function StorefrontProfits({
                     }
                 />
 
-                <StatCardGrid className="sm:grid-cols-3 lg:grid-cols-6">
+                <StatCardGrid className="sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-6">
                     {summaryFigures.map(({ key, icon, tone }) => (
                         <StatCard
                             key={key}
