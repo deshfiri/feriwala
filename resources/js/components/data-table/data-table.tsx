@@ -100,6 +100,7 @@ export default function DataTable<T>({
     actions,
     selection,
     bulkActions,
+    inlineFilters = false,
     renderCard,
     renderTile,
     tileGridClassName = 'grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4',
@@ -128,6 +129,12 @@ export default function DataTable<T>({
      * in a bottom sheet behind a "Filter" button on a phone.
      */
     filters?: ReactNode;
+    /**
+     * Keep many filters in the search's own row, beside it, rather than on a row
+     * of their own (the support queue, owner 2026-12-26). They still wrap when
+     * the screen is too narrow for them.
+     */
+    inlineFilters?: boolean;
     /**
      * How many of `filters` are in force. A phone shows it on the Filter
      * button, the only sign there that the list is narrowed while the
@@ -705,6 +712,7 @@ export default function DataTable<T>({
                         {filters && cardMode !== true && (
                             <div
                                 data-slot="data-table-filters"
+                                data-inline={inlineFilters || undefined}
                                 className="contents max-md:hidden"
                             >
                                 {filters}
