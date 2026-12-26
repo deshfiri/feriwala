@@ -1,6 +1,6 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Check, PackageOpen, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import MoneyAmount from '@/components/money-amount';
@@ -11,6 +11,7 @@ import StatusPill from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { cn } from '@/lib/utils';
 import { index as choosePackage } from '@/routes/packages';
 import { cancel as cancelSubscription } from '@/routes/subscription';
 import { index as changePackage } from '@/routes/subscription/change';
@@ -149,7 +150,7 @@ function CurrentTerm({
             month: 'short',
             year: 'numeric',
         });
-    const lines = subscription.card?.lines ?? [];
+    const includes = subscription.includes ?? [];
 
     return (
         <SectionCard
@@ -238,27 +239,50 @@ function CurrentTerm({
                     </Detail>
                 </dl>
 
-                {lines.length > 0 && (
+                {includes.length > 0 && (
                     <div className="border-border space-y-3 border-t pt-5">
                         <h3 className="text-sm font-semibold">
                             {t('package.subscription.what_you_get')}
                         </h3>
 
-                        <ul
-                            className="grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2"
-                            data-test="package-lines"
+                        {/* The comparison's groups and rows, for this
+                            package alone: what it has, never what it has not. */}
+                        <div
+                            className="overflow-hidden rounded-xl border text-sm"
+                            data-test="package-includes"
                         >
-                            {lines.map((line) => (
-                                <li key={line} className="flex gap-2.5">
-                                    <Check
-                                        className="text-brand mt-0.5 -ml-[0.1667rem] size-4 shrink-0"
-                                        strokeWidth={3}
-                                        aria-hidden="true"
-                                    />
-                                    <span>{line}</span>
-                                </li>
+                            {includes.map((row, index) => (
+                                <Fragment key={row.key}>
+                                    {row.group !==
+                                        includes[index - 1]?.group && (
+                                        <p
+                                            className={cn(
+                                                'bg-muted/60 text-foreground px-4 pt-3.5 pb-2 text-xs font-semibold tracking-wide uppercase',
+                                                index > 0 &&
+                                                    'border-border border-t',
+                                            )}
+                                        >
+                                            {row.group_label}
+                                        </p>
+                                    )}
+                                    <div className="border-border flex items-center justify-between gap-4 border-t px-4 py-2.5">
+                                        <span className="flex min-w-0 items-start gap-2.5">
+                                            <Check
+                                                className="text-brand mt-0.5 size-4 shrink-0"
+                                                strokeWidth={3}
+                                                aria-hidden="true"
+                                            />
+                                            <span>{row.label}</span>
+                                        </span>
+                                        {row.kind !== 'yes' && (
+                                            <span className="shrink-0 font-medium tabular-nums">
+                                                {row.text}
+                                            </span>
+                                        )}
+                                    </div>
+                                </Fragment>
                             ))}
-                        </ul>
+                        </div>
                     </div>
                 )}
 

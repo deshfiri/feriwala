@@ -33,57 +33,95 @@ class PackageComparison
             return [];
         }
 
-        $on = fn (Package $package, PackageFeature $feature) => $package->feature($feature) === true;
-        $sells = fn (Package $package) => $on($package, PackageFeature::PartnerSellingEnabled);
+        return $this->build(array_map(
+            fn (Package $package) => fn (PackageFeature $feature) => $package->feature($feature),
+            $packages,
+        ));
+    }
+
+    /**
+     * What one set of settings includes (D136), in the comparison's groups
+     * and words: only the rows it has, each with its figure where it has one.
+     * For Your package, read from the partner's own term.
+     *
+     * @param  callable(PackageFeature): (bool|int|string|null)  $setting
+     * @return array<int, array{key: string, group: string, group_label: string, label: string, kind: string, text: string}>
+     */
+    public function included(callable $setting): array
+    {
+        $rows = [];
+
+        foreach ($this->build([$setting]) as $row) {
+            $cell = $row['cells'][0];
+
+            if ($cell['kind'] !== 'no') {
+                unset($row['cells']);
+                $rows[] = [...$row, ...$cell];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<int, callable(PackageFeature): (bool|int|string|null)>  $settings  one per column
+     * @return array<int, array{key: string, group: string, group_label: string, label: string, cells: array<int, array{kind: string, text: string}>}>
+     */
+    protected function build(array $settings): array
+    {
+
+        $on = fn (callable $setting, PackageFeature $feature) => $setting($feature) === true;
+        $sells = fn (callable $setting) => $on($setting, PackageFeature::PartnerSellingEnabled);
+        $website = fn (callable $setting) => $on($setting, PackageFeature::DedicatedWebsite);
 
         $groups = [
             'buying' => [
-                'wholesale' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::WholesaleEnabled)),
-                'wholesale_prices' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::WholesaleEnabled)),
+                'wholesale' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::WholesaleEnabled)),
+                'wholesale_prices' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::WholesaleEnabled)),
             ],
             'selling' => [
-                'partner_selling' => fn (Package $package) => $this->yesNo($sells($package)),
-                'no_stock' => fn (Package $package) => $this->yesNo($sells($package)),
-                'delivery' => fn (Package $package) => $this->yesNo($sells($package)),
-                'products' => fn (Package $package) => $sells($package)
-                    ? $this->count($package->feature(PackageFeature::ProductPublishLimit))
+                'partner_selling' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'no_stock' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'delivery' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'products' => fn (callable $setting) => $sells($setting)
+                    ? $this->count($setting(PackageFeature::ProductPublishLimit))
                     : $this->yesNo(false),
-                'own_price' => fn (Package $package) => $this->yesNo($sells($package)),
-                'payments' => fn (Package $package) => $this->yesNo($sells($package)),
-                'take_orders' => fn (Package $package) => $this->yesNo($sells($package)),
-                'fraud_protection' => fn (Package $package) => $this->yesNo($sells($package)),
-                'wallet' => fn (Package $package) => $this->yesNo($sells($package)),
+                'own_price' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'payments' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'take_orders' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'fraud_protection' => fn (callable $setting) => $this->yesNo($sells($setting)),
+                'wallet' => fn (callable $setting) => $this->yesNo($sells($setting)),
             ],
             'website' => [
-                'website_setup' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
-                'websites' => fn (Package $package) => $this->hasWebsite($package)
-                    ? $this->count($package->feature(PackageFeature::WebsiteLimit))
+                'website_setup' => fn (callable $setting) => $this->yesNo($website($setting)),
+                'websites' => fn (callable $setting) => $website($setting)
+                    ? $this->count($setting(PackageFeature::WebsiteLimit))
                     : $this->yesNo(false),
-                'domain' => fn (Package $package) => $this->hasWebsite($package) && $on($package, PackageFeature::DomainIncluded)
-                    ? $this->length($package->feature(PackageFeature::DomainValidityMonths))
+                'domain' => fn (callable $setting) => $website($setting) && $on($setting, PackageFeature::DomainIncluded)
+                    ? $this->length($setting(PackageFeature::DomainValidityMonths))
                     : $this->yesNo(false),
-                'hosting' => fn (Package $package) => $this->hasWebsite($package) && $on($package, PackageFeature::HostingIncluded)
-                    ? $this->length($package->feature(PackageFeature::HostingValidityMonths))
+                'hosting' => fn (callable $setting) => $website($setting) && $on($setting, PackageFeature::HostingIncluded)
+                    ? $this->length($setting(PackageFeature::HostingValidityMonths))
                     : $this->yesNo(false),
-                'coupons' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
-                'ad_tracking' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
-                'customer_updates' => fn (Package $package) => $this->yesNo($this->hasWebsite($package)),
+                'coupons' => fn (callable $setting) => $this->yesNo($website($setting)),
+                'ad_tracking' => fn (callable $setting) => $this->yesNo($website($setting)),
+                'customer_updates' => fn (callable $setting) => $this->yesNo($website($setting)),
             ],
             'content' => [
-                'content_library' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::ContentLibrary)),
+                'content_library' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::ContentLibrary)),
                 // The Learning Center is every partner's, whatever their package.
-                'training' => fn (Package $package) => $this->yesNo(true),
+                'training' => fn (callable $setting) => $this->yesNo(true),
             ],
             'support' => [
                 // Staff logins: the owner's own is not counted (StaffAllowance).
-                'logins' => fn (Package $package) => $this->count($package->feature(PackageFeature::StaffLimit)),
-                'premium_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::PremiumSupport)),
-                'one_to_one_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::OneToOneSupport)),
-                'dedicated_consultant' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::DedicatedConsultant)),
+                'logins' => fn (callable $setting) => $this->count($setting(PackageFeature::StaffLimit)),
+                'premium_support' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::PremiumSupport)),
+                'one_to_one_support' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::OneToOneSupport)),
+                'dedicated_consultant' => fn (callable $setting) => $this->yesNo($on($setting, PackageFeature::DedicatedConsultant)),
             ],
             'growth' => [
-                'ad_budget' => fn (Package $package) => (int) $package->feature(PackageFeature::AdBudgetUsd) > 0
-                    ? ['kind' => 'value', 'text' => self::dollars((int) $package->feature(PackageFeature::AdBudgetUsd))]
+                'ad_budget' => fn (callable $setting) => (int) $setting(PackageFeature::AdBudgetUsd) > 0
+                    ? ['kind' => 'value', 'text' => self::dollars((int) $setting(PackageFeature::AdBudgetUsd))]
                     : $this->yesNo(false),
             ],
         ];
@@ -97,7 +135,7 @@ class PackageComparison
                     'group' => $group,
                     'group_label' => (string) __("package.compare.groups.{$group}"),
                     'label' => (string) __("package.compare.rows.{$key}"),
-                    'cells' => array_map($cell, $packages),
+                    'cells' => array_map($cell, $settings),
                 ];
             }
         }
@@ -111,11 +149,6 @@ class PackageComparison
     public static function dollars(int $whole): string
     {
         return '$'.strrev(implode(',', str_split(strrev((string) $whole), 3)));
-    }
-
-    protected function hasWebsite(Package $package): bool
-    {
-        return $package->feature(PackageFeature::DedicatedWebsite) === true;
     }
 
     /**

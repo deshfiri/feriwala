@@ -131,6 +131,15 @@ export type AccountSubscriptionRow = {
         lines: string[];
         is_lifetime: boolean;
     };
+    /** Current term only: what it includes, in the comparison's groups (D136). */
+    includes?: {
+        key: string;
+        group: string;
+        group_label: string;
+        label: string;
+        kind: 'yes' | 'unlimited' | 'value';
+        text: string;
+    }[];
     /** Current term only: a paid package is never cancelled or moved down. */
     is_paid_package?: boolean;
     /** Current term only: whether a bigger package is on sale. */

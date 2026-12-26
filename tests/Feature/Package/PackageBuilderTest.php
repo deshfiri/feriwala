@@ -411,8 +411,11 @@ describe('your package', function () {
             ->get(route('subscription.show'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('current.card.lines', ['Buy from Banij at wholesale prices', 'Your own website, set up by Banij'])
-                ->where('current.card.builds_on', null)
+                ->where('current.card.badge', 'Best value')
+                // What it includes, in the comparison's groups, only what it has.
+                ->where('current.includes.0.key', 'wholesale')
+                ->where('current.includes.0.group_label', 'Wholesale Buying')
+                ->where('current.includes', fn ($rows) => collect($rows)->pluck('kind')->doesntContain('no'))
                 ->where('current.card.badge', 'Best value')
                 ->where('current.is_paid_package', true)
                 ->where('current.can_upgrade', true)
