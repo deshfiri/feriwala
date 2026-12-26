@@ -197,7 +197,7 @@ export default function Referrals({
                     )}
                 </SectionCard>
 
-                <StatCardGrid className="min-[1400px]:grid-cols-5 sm:grid-cols-3 lg:grid-cols-3">
+                <StatCardGrid className="sm:grid-cols-3 lg:grid-cols-3 2xl:grid-cols-5">
                     {stats.map((stat) => (
                         <StatCard
                             key={stat.label}
