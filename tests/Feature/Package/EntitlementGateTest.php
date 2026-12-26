@@ -42,14 +42,19 @@ describe('a facility the package includes', function () {
 });
 
 describe('a facility the package does not include', function () {
-    it('refuses the screen', function () {
+    it('refuses the screen, showing what to upgrade instead of its data', function () {
         // Zero is a real answer — a package that grants no staff at all — and
         // is deliberately distinguishable from unlimited.
         $account = testAccountWithStaffLimit(0);
 
         $this->actingAs($account->owner)
             ->get(route('staff.index'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('package/not-included')
+                ->where('feature', 'staff')
+                ->missing('staff'),
+            );
     });
 
     it('refuses every write behind it, not only the page', function () {

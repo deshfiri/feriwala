@@ -47,6 +47,7 @@ beforeEach(function () {
         PackageFeature::PartnerSellingEnabled->value => '1',
         PackageFeature::DedicatedWebsite->value => '1',
         PackageFeature::StaffLimit->value => '3',
+        PackageFeature::ContentLibrary->value => '1',
     ]);
     $this->owner = $this->account->owner;
 });

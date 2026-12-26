@@ -17,7 +17,6 @@ use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\PartnerOverview;
 use App\Domain\Wallet\Models\Wallet;
-use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -63,7 +62,7 @@ class DashboardController extends Controller
         // Sales and profit are Partner Selling's (D136): a package without it,
         // and no website, has no overview to show and none is worked out.
         $sells = app(Entitlements::class)->allows($account, PackageFeature::PartnerSellingEnabled)
-            || Website::query()->where('business_account_id', $account->id)->where('status', '!=', WebsiteStatus::Closed->value)->exists();
+            || Website::accountHasOpen((int) $account->id);
 
         return Inertia::render('dashboard', [
             'greeting' => $this->greeting($request->user('web')),

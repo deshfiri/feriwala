@@ -520,7 +520,9 @@ describe('the staff screen', function () {
     it('shuts out a package with no staff facility', function () {
         $account = testAccountWithStaffLimit(0);
 
-        $this->actingAs($account->owner)->get(route('staff.index'))->assertForbidden();
+        $this->actingAs($account->owner)
+            ->get(route('staff.index'))
+            ->assertInertia(fn (Assert $page) => $page->component('package/not-included')->missing('staff'));
     });
 
     it('never offers controls on the owner', function () {

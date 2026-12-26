@@ -12,7 +12,6 @@ use App\Domain\Order\Models\Order;
 use App\Domain\Package\Entitlements;
 use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Restriction\FeatureRestrictions;
-use App\Domain\Website\Enums\WebsiteStatus;
 use App\Domain\Website\Models\Website;
 use App\Domain\Wholesale\Models\CartItem;
 use App\Models\User;
@@ -186,10 +185,7 @@ readonly class AccountContext
                 ->exists(),
             allowsWebsites: $entitlements !== null && $account->canTransact()
                 && $entitlements->allows($account, PackageFeature::DedicatedWebsite),
-            hasWebsites: Website::query()
-                ->where('business_account_id', $account->id)
-                ->where('status', '!=', WebsiteStatus::Closed->value)
-                ->exists(),
+            hasWebsites: Website::accountHasOpen((int) $account->id),
             allowsContentLibrary: $entitlements !== null && $account->canTransact()
                 && $entitlements->allows($account, PackageFeature::ContentLibrary),
             viewsReferrals: $account->status->isActivated() && $role->hasPermission(AccountPermission::ViewReferrals),
