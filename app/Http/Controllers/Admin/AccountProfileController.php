@@ -15,6 +15,7 @@ use App\Domain\Account\Exceptions\OnboardingRefused;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Address\Enums\ClientAddressType;
 use App\Domain\Kyc\Actions\CorrectKycIssuingCountry;
+use App\Domain\Kyc\Actions\SaveStaffEnteredDetails;
 use App\Domain\Kyc\Actions\UploadKycDocumentOnBehalf;
 use App\Domain\Kyc\Exceptions\KycUploadRefused;
 use App\Domain\Kyc\Queries\SubmittedKyc;
@@ -70,6 +71,7 @@ class AccountProfileController extends Controller
         PlaceBlock $places,
         SubmittedKyc $submittedKyc,
         UploadKycDocumentOnBehalf $kycOnBehalf,
+        SaveStaffEnteredDetails $enteredDetails,
     ): RedirectResponse {
         Gate::authorize('manageIdentity', $account);
 
@@ -145,17 +147,18 @@ class AccountProfileController extends Controller
         // The owner's home, in the Banij format, while editing their own details (D133).
         $home = $has('personal') ? $places->read($request->input('home_place'), 'home') : null;
 
-        // A missing KYC number typed in here goes into their KYC (D133): only
-        // what was typed, each to the place the round asks it, and only while
-        // the round is still open.
-        $kycValues = $this->kycValues($request, $submittedKyc->targetsForPartner($account));
+        // A missing KYC number typed in here goes into their KYC while the
+        // round that asks it is open (D133); otherwise it is kept as typed in
+        // by staff (D134). One the KYC already holds stays as it is.
+        $typed = SubmittedKyc::typed($submittedKyc->targetsForPartner($account), (array) $request->input('kyc', []), $request->input('kyc.id_document'));
+        $kycValues = $typed['kyc'];
 
         /** @var User $actor */
         $actor = $request->user();
         $staff = new StaffEdit($actor, $validated['reason']);
         $was = ['email' => $owner->email, 'mobile' => $owner->mobile];
 
-        DB::transaction(function () use ($request, $account, $onboarding, $has, $validated, $staff, $was, $savePersonal, $saveBusiness, $updateOwner, $verify, $issuingCountry, $saveAddress, $home, $kycValues, $kycOnBehalf): void {
+        DB::transaction(function () use ($request, $account, $onboarding, $has, $validated, $staff, $was, $savePersonal, $saveBusiness, $updateOwner, $verify, $issuingCountry, $saveAddress, $home, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
             // While being set up, the application's own saves first, so the
             // fields Banij fixes are no longer asked of the partner (D117).
             if ($onboarding && $has('personal')) {
@@ -233,6 +236,8 @@ class AccountProfileController extends Controller
                 }
             }
 
+            $enteredDetails->handle($staff->by, $account, $typed['manual'], $typed['document'], $staff->reason);
+
             // A sign-in contact Banij changed while setting up counts as
             // verified, as in the application edit (D120); one still
             // unverified is verified when Banij says so.
@@ -260,59 +265,6 @@ class AccountProfileController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('account.profile_edit.saved')]);
 
         return back();
-    }
-
-    /**
-     * The KYC numbers typed into the pop-up, each with its place in the round.
-     *
-     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}  $round
-     * @return list<array{field: string, target: string, value: string}>
-     *
-     * @throws ValidationException
-     */
-    protected function kycValues(Request $request, array $round): array
-    {
-        $typed = [];
-
-        foreach (SubmittedKyc::CARD_FIELDS as $field) {
-            $value = trim((string) $request->input('kyc.'.$field, ''));
-
-            if ($value === '') {
-                continue;
-            }
-
-            if (mb_strlen($value) > 255) {
-                throw ValidationException::withMessages(['kyc.'.$field => __('validation.max.string', ['attribute' => $field, 'max' => 255])]);
-            }
-
-            $target = $this->kycTarget($request, $round, $field);
-
-            if (! $round['open'] || $target === null) {
-                throw ValidationException::withMessages(['kyc.'.$field => __('kyc.manage.locked')]);
-            }
-
-            $typed[] = ['field' => $field, 'target' => $target, 'value' => $value];
-        }
-
-        return $typed;
-    }
-
-    /**
-     * Where one field goes: an identity number and its date of birth under
-     * the document chosen (National ID, Passport or Driving Licence), the rest
-     * where the round asks them.
-     *
-     * @param  array{open: bool, targets: array<string, string>, documents: list<array{key: string, name: string, number_label: string, number: string, dob: string|null}>, document: string|null}  $round
-     */
-    protected function kycTarget(Request $request, array $round, string $field): ?string
-    {
-        if (in_array($field, ['id_number', 'date_of_birth'], true)) {
-            $identity = SubmittedKyc::identityTargets($round, $request->input('kyc.id_document'));
-
-            return $identity[$field === 'id_number' ? 'number' : 'dob'] ?? null;
-        }
-
-        return $round['targets'][$field] ?? null;
     }
 
     /**

@@ -24,6 +24,7 @@ import MoneyAmount from '@/components/money-amount';
 import AccountSummary from '@/components/admin/account-summary';
 import SubmittedKycSection, {
     KycFactValue,
+    type KycFacts,
     type SubmittedKyc,
 } from '@/components/kyc/submitted-kyc';
 import KycStandingCard, {
@@ -208,6 +209,9 @@ type Props = {
     profile_edit?: ProfileEdit | null;
     /** Everything sent for verification, read-only (D130). */
     kyc_submitted?: SubmittedKyc | null;
+    /** The cards' facts: the KYC's own, then numbers staff typed in (D134). */
+    kyc_facts?: KycFacts | null;
+    can_reveal_kyc?: boolean;
     /** The partner's websites once set up, each opening its page here (D130). */
     websites?: WebsiteLink[];
     blockers: string[];
@@ -253,6 +257,8 @@ export default function AdminAccountShow({
     check_methods,
     profile_edit: profileEdit = null,
     kyc_submitted: kycSubmitted = null,
+    kyc_facts: kycFacts = null,
+    can_reveal_kyc: canRevealKyc = false,
     websites = [],
     can,
     blockers,
@@ -287,13 +293,13 @@ export default function AdminAccountShow({
     );
     const { t, locale } = useTranslation();
     // What the KYC round gave (D130): numbers masked until revealed, each read recorded.
-    const facts = kycSubmitted?.facts;
+    const facts = kycFacts ?? kycSubmitted?.facts;
     const kycFact = (
         fact: NonNullable<typeof facts>['id_number'] | undefined,
     ) => (
         <KycFactValue
             fact={fact}
-            allowed={kycSubmitted?.batch?.review.can_view_sensitive ?? false}
+            allowed={canRevealKyc}
             url={(requirement, slot) =>
                 kycEvidenceValue.url(kycSubmitted?.round ?? '', {
                     query: { requirement, slot },
@@ -1370,7 +1376,7 @@ export default function AdminAccountShow({
                     accountId={business.id}
                     edit={profileEdit}
                     part={editingPart}
-                    facts={kycSubmitted?.facts}
+                    facts={kycFacts ?? kycSubmitted?.facts}
                     open={editing}
                     onOpenChange={setEditing}
                 />
