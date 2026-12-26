@@ -190,7 +190,7 @@ Route::middleware(['auth', 'verified', 'business.activated'])->group(function ()
      * questions, and hiding the nav entry answers neither to somebody who types
      * the URL (P1-11).
      */
-    Route::middleware('entitled:staff_limit')->group(function () {
+    Route::middleware('entitled:staff_limit,staff')->group(function () {
         Route::get('settings/staff', [StaffController::class, 'index'])->name('staff.index');
         Route::post('settings/staff/invitations', [StaffController::class, 'invite'])
             ->middleware('restricted:team_management')

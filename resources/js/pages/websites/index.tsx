@@ -3,7 +3,6 @@ import {
     Clock,
     Globe,
     LifeBuoy,
-    Lock,
     PackageSearch,
     Palette,
     Settings2,
@@ -14,6 +13,7 @@ import DetailList, { DetailItem } from '@/components/detail-list';
 import Notice from '@/components/notice';
 import PageContainer from '@/components/page-container';
 import SectionCard from '@/components/section-card';
+import PackageNotIncluded from '@/components/packages/package-not-included';
 import EmptyState from '@/components/states/empty-state';
 import WebsiteDaysLeft from '@/components/website-days-left';
 import StatusPill from '@/components/status-pill';
@@ -126,14 +126,7 @@ export default function Websites({
                     />
                 )}
 
-                {locked && (
-                    <EmptyState
-                        icon={Lock}
-                        title={t('website.index.locked_title')}
-                        description={t('website.index.locked_body')}
-                        className="bg-card rounded-xl border shadow-sm"
-                    />
-                )}
+                {locked && <PackageNotIncluded feature="websites" />}
 
                 {!entitlement.allowed && !locked && (
                     <Notice tone="warning" role="status">

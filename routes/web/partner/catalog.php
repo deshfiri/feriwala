@@ -50,9 +50,12 @@ Route::get('catalog/wholesale', [BusinessCatalogController::class, 'wholesale'])
     ->name('catalog.wholesale.index');
 Route::get('catalog/wholesale/{product}', [BusinessCatalogController::class, 'showWholesale'])
     ->name('catalog.wholesale.show');
+// Only with Partner Selling in the package (D136); otherwise the way to a bigger one.
 Route::get('catalog/partner-selling', [BusinessCatalogController::class, 'partnerSelling'])
+    ->middleware('entitled:partner_selling_enabled,partner_selling')
     ->name('catalog.partner-selling.index');
 Route::get('catalog/partner-selling/{product}', [BusinessCatalogController::class, 'showPartnerSelling'])
+    ->middleware('entitled:partner_selling_enabled,partner_selling')
     ->name('catalog.partner-selling.show');
 
 /*
@@ -67,7 +70,8 @@ Route::get('allocated-stock', [AllocatedStockController::class, 'index'])
  * on a page of its own, and saving it, one item or a ZIP. Limits of its own, so many
  * downloads in a row never use up the ones other screens share.
  */
-Route::prefix('content-library')->name('content-library.')->group(function () {
+// Only with the Content Library in the package (D136).
+Route::prefix('content-library')->name('content-library.')->middleware('entitled:content_library,content_library')->group(function () {
     Route::get('/', [PartnerContentLibraryController::class, 'index'])->middleware('restricted:content_library,content-library/index')->name('index');
     Route::post('read-all', [PartnerContentLibraryController::class, 'readAll'])->middleware('restricted:content_library')->name('read-all');
 

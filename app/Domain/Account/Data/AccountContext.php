@@ -86,6 +86,12 @@ readonly class AccountContext
         public bool $hasWebsites = false,
 
         /*
+         * Whether the package includes the Content Library (D136): the menu
+         * shows it only then.
+         */
+        public bool $allowsContentLibrary = false,
+
+        /*
          * Whether this person may see the business's own referral code,
          * direct referrals and earnings (D24).
          */
@@ -184,6 +190,8 @@ readonly class AccountContext
                 ->where('business_account_id', $account->id)
                 ->where('status', '!=', WebsiteStatus::Closed->value)
                 ->exists(),
+            allowsContentLibrary: $entitlements !== null && $account->canTransact()
+                && $entitlements->allows($account, PackageFeature::ContentLibrary),
             viewsReferrals: $account->status->isActivated() && $role->hasPermission(AccountPermission::ViewReferrals),
             managesStores: $role->hasPermission(AccountPermission::ManageStores)
                 && (

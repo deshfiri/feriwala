@@ -32,6 +32,8 @@ type Props = {
     /** Deferred — undefined until the follow-up request lands. */
     spend?: DashboardSpend;
     filters: DashboardFilterState;
+    /** Whether the sales and profit overview applies: Partner Selling or a website (D136). */
+    showsOverview?: boolean;
     websiteOptions: DashboardOption[];
     generatedAt: string;
     /** Deferred: the business overview below the fold. */
@@ -62,6 +64,7 @@ export default function Dashboard({
     greeting,
     standing,
     filters,
+    showsOverview = true,
     websiteOptions,
     kpis,
     charts,
@@ -113,13 +116,16 @@ export default function Dashboard({
                     </Notice>
                 )}
 
-                <PartnerOverview
-                    filters={filters}
-                    websiteOptions={websiteOptions}
-                    kpis={kpis}
-                    charts={charts}
-                    lists={lists}
-                />
+                {/* Sales and profit are Partner Selling's (D136). */}
+                {showsOverview && (
+                    <PartnerOverview
+                        filters={filters}
+                        websiteOptions={websiteOptions}
+                        kpis={kpis}
+                        charts={charts}
+                        lists={lists}
+                    />
+                )}
 
                 <LearningDashboardSection learning={learning} />
             </PageContainer>

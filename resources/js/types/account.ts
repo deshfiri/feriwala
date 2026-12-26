@@ -34,6 +34,8 @@ export interface AccountContext {
     allowsWebsites: boolean;
     /** The account has a website that is not closed (§16.4). */
     hasWebsites: boolean;
+    /** Whether the package includes the Content Library (D136). */
+    allowsContentLibrary?: boolean;
     /** The business's own referrals and earnings (D24). */
     viewsReferrals: boolean;
     /** May run the business's external store connections (D29). */

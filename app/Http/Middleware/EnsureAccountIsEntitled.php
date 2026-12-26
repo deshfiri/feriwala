@@ -11,6 +11,7 @@ use App\Support\Errors\ErrorKind;
 use App\Support\Errors\RestrictedAccess;
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -39,7 +40,7 @@ class EnsureAccountIsEntitled
         protected Entitlements $entitlements,
     ) {}
 
-    public function handle(Request $request, Closure $next, string $feature): Response
+    public function handle(Request $request, Closure $next, string $feature, ?string $screen = null): Response
     {
         $granted = PackageFeature::tryFrom($feature);
 
@@ -65,8 +66,20 @@ class EnsureAccountIsEntitled
         }
 
         if (! $this->isEntitled($account, $granted)) {
+            $expired = $this->entitlements->activePackage($account) === null;
+
+            /*
+             * A page the package does not include (D136): with `$screen` named,
+             * opening it shows the "not included" screen in its place, menu and
+             * all, with the way to a bigger package. None of the page's own data
+             * is read. Anything else is refused as before.
+             */
+            if (! $expired && $screen !== null && $request->isMethod('GET') && ! $request->is('api/*')) {
+                return Inertia::render('package/not-included', ['feature' => $screen])->toResponse($request);
+            }
+
             // Say which it is: a package that has run out (renew) or one that never had this (upgrade).
-            throw $this->entitlements->activePackage($account) === null
+            throw $expired
                 ? RestrictedAccess::because(ErrorKind::PackageExpired)
                 : RestrictedAccess::because(ErrorKind::PackageFeature, __('Your package does not include this.'));
         }
