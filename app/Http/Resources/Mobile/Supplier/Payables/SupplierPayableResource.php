@@ -26,9 +26,12 @@ class SupplierPayableResource extends JsonResource
             /** Public identifier (ULID). */
             'id' => $this->public_id,
             'reference' => $this->reference,
-            'order_reference' => $this->order->reference,
-            'product_name' => $this->orderItem->product_name,
-            'variant_label' => $this->orderItem->variant_label,
+            /** The stock order's reference when Banij ordered stock for its own warehouse (D131). */
+            'order_reference' => $this->order->reference ?? $this->stockOrder?->reference,
+            'product_name' => $this->suppliedItem()['product_name'],
+            'variant_label' => $this->suppliedItem()['variant_label'],
+            /** Added in D131 release 3: true for a stock order, with no customer order. */
+            'is_stock_order' => $this->supplier_fulfilment_commitment_id !== null,
             'quantity' => $this->quantity,
             'supplier_rate' => new MoneyResource($this->supplier_rate),
             'gross_amount' => new MoneyResource($this->gross_amount),

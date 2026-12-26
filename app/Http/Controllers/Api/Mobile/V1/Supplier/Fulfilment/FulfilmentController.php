@@ -50,7 +50,7 @@ class FulfilmentController extends MobileController
         return SupplierFulfilmentResource::collection(
             SupplierFulfilmentCommitment::query()
                 ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
-                ->with(['offer', 'allocation', 'orderItem.order', 'receipt'])
+                ->with(['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'stockOrderPayable'])
                 ->orderByDesc('id')
                 ->paginate(20)
                 ->withQueryString(),
@@ -64,7 +64,7 @@ class FulfilmentController extends MobileController
      */
     public function show(Request $request, string $commitment): SupplierFulfilmentDetailResource
     {
-        $model = $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']);
+        $model = $this->commitmentFor($this->supplierFor($request), $commitment, ['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'statusHistory', 'stockOrderPayable']);
 
         return new SupplierFulfilmentDetailResource($model);
     }
@@ -101,7 +101,7 @@ class FulfilmentController extends MobileController
         }
 
         return new SupplierFulfilmentDetailResource(
-            $this->commitmentFor($this->supplierFor($request), $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']),
+            $this->commitmentFor($this->supplierFor($request), $commitment, ['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'statusHistory', 'stockOrderPayable']),
         );
     }
 

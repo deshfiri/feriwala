@@ -143,6 +143,10 @@ class PaySupplierForApprovedGoods
 
     protected function payableFor(SupplierFulfilmentCommitment $commitment): ?SupplierPayable
     {
+        if ($commitment->isStockOrder()) {
+            return SupplierPayable::query()->where('supplier_fulfilment_commitment_id', $commitment->id)->first();
+        }
+
         if ($commitment->order_item_allocation_id !== null) {
             return SupplierPayable::query()->where('order_item_allocation_id', $commitment->order_item_allocation_id)->first();
         }

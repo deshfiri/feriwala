@@ -51,7 +51,7 @@ class FulfilmentController extends Controller
 
         $commitments = SupplierFulfilmentCommitment::query()
             ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
-            ->with(['offer', 'allocation', 'orderItem.order', 'receipt'])
+            ->with(['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'stockOrderPayable'])
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString()
@@ -63,7 +63,7 @@ class FulfilmentController extends Controller
     public function show(Request $request, string $commitment): Response
     {
         $supplier = $this->supplier($request);
-        $model = $this->commitment($supplier, $commitment, ['offer', 'allocation', 'orderItem.order', 'receipt', 'statusHistory']);
+        $model = $this->commitment($supplier, $commitment, ['offer.product', 'offer.variant.values', 'allocation', 'orderItem.order', 'receipt', 'statusHistory', 'stockOrderPayable']);
 
         return Inertia::render('supplier/fulfilment/show', ['commitment' => $this->row($model, detailed: true)]);
     }
@@ -129,10 +129,8 @@ class FulfilmentController extends Controller
     protected function row(SupplierFulfilmentCommitment $commitment, bool $detailed = false): array
     {
         $offer = $commitment->offer;
-        $item = $commitment->orderItem;
-        // The rate agreed when the line was given to the vendor: a staff
-        // allocation's own, or the price version checkout took (D131).
-        $rate = $commitment->allocation !== null ? $commitment->allocation->unit_cost : $item->supplier_rate;
+        $supplied = $commitment->suppliedItem();
+        $rate = $supplied['rate'];
 
         // The verbs a Supplier sees for themselves -- "Decline", never
         // "Cancel" -- derived from the same transitionsTo() the admin panel
@@ -154,14 +152,16 @@ class FulfilmentController extends Controller
             'status_label' => $commitment->status->label(),
             'status_tone' => $commitment->status->tone(),
             'is_terminal' => $commitment->status->isTerminal(),
-            'product_name' => $item->product_name,
-            'sku' => $item->sku,
-            'variant' => $item->variant_label,
+            'product_name' => $supplied['product_name'],
+            'sku' => $supplied['sku'],
+            'variant' => $supplied['variant'],
             'quantity' => $commitment->quantity,
             // A purchase request from Banij (D131): its number, the agreed
             // rate and total, when it was given, and how to hand it over.
             // Never the customer, a partner, Banij's price or its margin.
-            'order_reference' => $item->order->reference,
+            'order_reference' => $supplied['order_reference'],
+            // Banij ordering stock for its own warehouse: no customer order (D131).
+            'is_stock_order' => $commitment->isStockOrder(),
             'rate' => $rate?->jsonSerialize(),
             'total' => $rate?->multipliedBy($commitment->quantity)->jsonSerialize(),
             'allocated_at' => $commitment->created_at?->toIso8601String(),

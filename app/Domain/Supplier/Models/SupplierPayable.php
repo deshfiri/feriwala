@@ -37,8 +37,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $public_id
  * @property string $reference
  * @property int $supplier_id
- * @property int $order_id
- * @property int $order_item_id
+ * @property int|null $order_id null for a stock order (D131)
+ * @property int|null $order_item_id null for a stock order (D131)
+ * @property int|null $order_item_allocation_id the staff allocation it was raised for
+ * @property int|null $supplier_fulfilment_commitment_id the stock order it pays for (D131)
  * @property int $supplier_offer_id
  * @property int $supplier_offer_price_change_id
  * @property int $quantity
@@ -61,8 +63,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $created_at
  * @property-read Supplier $supplier
  * @property-read SupplierGoodsReceipt|null $goodsReceipt
- * @property-read Order $order
- * @property-read OrderItem $orderItem
+ * @property-read Order|null $order
+ * @property-read OrderItem|null $orderItem
+ * @property-read SupplierFulfilmentCommitment|null $stockOrder
  * @property-read SupplierOffer $offer
  * @property-read SupplierOfferPriceChange $priceVersion
  * @property-read Collection<int, SupplierPayableReversal> $reversals
@@ -133,6 +136,32 @@ class SupplierPayable extends Model
     public function goodsReceipt(): BelongsTo
     {
         return $this->belongsTo(SupplierGoodsReceipt::class, 'supplier_goods_receipt_id');
+    }
+
+    /**
+     * The stock order it pays for, when Banij ordered stock for its own warehouse (D131).
+     *
+     * @return BelongsTo<SupplierFulfilmentCommitment, $this>
+     */
+    public function stockOrder(): BelongsTo
+    {
+        return $this->belongsTo(SupplierFulfilmentCommitment::class, 'supplier_fulfilment_commitment_id');
+    }
+
+    /**
+     * What the vendor supplied: the order line's own snapshot, or the offer's product for a stock order.
+     *
+     * @return array{product_name: string, variant_label: string|null}
+     */
+    public function suppliedItem(): array
+    {
+        if ($this->orderItem !== null) {
+            return ['product_name' => $this->orderItem->product_name, 'variant_label' => $this->orderItem->variant_label];
+        }
+
+        $offer = $this->offer;
+
+        return ['product_name' => $offer->product->name, 'variant_label' => $offer->variant?->label()];
     }
 
     /**

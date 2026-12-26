@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Supplier\Actions\BulkSettleSupplierPayables;
+use App\Domain\Supplier\Actions\CancelSupplierPayableByStaff;
 use App\Domain\Supplier\Actions\ClaimBackFromSupplierPayable;
 use App\Domain\Supplier\Actions\SettleSupplierPayable;
 use App\Domain\Supplier\Enums\PayableStatus;
@@ -42,7 +43,7 @@ class SupplierPayableController extends Controller
         Gate::authorize('viewAny', SupplierPayable::class);
 
         $payables = SupplierPayable::query()
-            ->with(['supplier:id,public_id,business_name', 'order:id,reference'])
+            ->with(['supplier:id,public_id,business_name', 'order:id,reference', 'stockOrder:id,reference'])
             ->when($request->filled('supplier'), fn ($q) => $q->whereHas('supplier', fn ($s) => $s->where('public_id', $request->string('supplier')->toString())))
             // An order reference however it is typed: with or without its dashes, or part of it.
             ->when($request->filled('order'), fn ($q) => $q->whereHas('order', fn ($o) => Search::in($o, $request->string('order')->toString(), [Search::code('orders.reference')])))
@@ -78,13 +79,12 @@ class SupplierPayableController extends Controller
     {
         Gate::authorize('view', $payable);
 
-        $payable->load(['supplier:id,public_id,business_name', 'order:id,reference', 'orderItem:id,product_name,variant_label', 'reversals', 'statusHistory.changedBy']);
+        $payable->load(['supplier:id,public_id,business_name', 'order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values', 'reversals', 'statusHistory.changedBy']);
 
         return Inertia::render('admin/supplier-payables/show', [
             'payable' => [
                 ...$this->row($payable),
-                'product_name' => $payable->orderItem->product_name,
-                'variant_label' => $payable->orderItem->variant_label,
+                ...$payable->suppliedItem(),
                 'approved_quantity' => $payable->approvedQuantity(),
                 'left_quantity' => $payable->quantity - $payable->reversedQuantity(),
                 'reversals' => $payable->reversals->map(fn ($reversal) => [
@@ -107,6 +107,9 @@ class SupplierPayableController extends Controller
             'can' => [
                 'settle' => Gate::allows('settle', $payable),
                 // Units can be claimed back only once the vendor was paid for them (D131).
+                // Never earned yet: cancelled with the vendor order behind it (D131).
+                'cancel' => Gate::allows('settle', $payable)
+                    && in_array($payable->status, [PayableStatus::Pending, PayableStatus::OnHold], true),
                 'claim' => Gate::allows('settle', $payable)
                     && $payable->settled_at !== null
                     && $payable->quantity > $payable->reversedQuantity(),
@@ -155,6 +158,29 @@ class SupplierPayableController extends Controller
         }
 
         return back()->with('success', __('supplier.admin.payables.claim.done'));
+    }
+
+    /**
+     * Cancel a payable that was never earned, with the vendor order behind it (D131).
+     */
+    public function cancel(Request $request, SupplierPayable $payable, CancelSupplierPayableByStaff $cancel): RedirectResponse
+    {
+        Gate::authorize('settle', $payable);
+
+        $validated = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $cancel->handle($payable, $user, $validated['reason']);
+        } catch (AuthorizationException) {
+            abort(403);
+        } catch (InvalidArgumentException $exception) {
+            return back()->withErrors(['reason' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', __('supplier.admin.payables.cancel.done'));
     }
 
     public function bulkSettle(Request $request, BulkSettleSupplierPayables $bulk): RedirectResponse
@@ -209,7 +235,9 @@ class SupplierPayableController extends Controller
             'id' => $payable->public_id,
             'reference' => $payable->reference,
             'supplier' => $payable->supplier->business_name,
-            'order_reference' => $payable->order->reference,
+            // A stock order Banij placed for its own warehouse has no order (D131).
+            'order_reference' => $payable->order->reference ?? $payable->stockOrder?->reference,
+            'is_stock_order' => $payable->supplier_fulfilment_commitment_id !== null,
             'quantity' => $payable->quantity,
             'supplier_rate' => $payable->supplier_rate->jsonSerialize(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),

@@ -162,6 +162,12 @@ it('pays only for the units Banij approves, taking the rest off without moving m
             ->where('payable.paid_on_approval', true)
             ->where('payable.approved_quantity', 2)
             ->where('payable.reversals.0.kind', 'not_approved'));
+
+    // Earned the day Banij approved the goods, for the approved units only.
+    $this->actingAs($this->supplier, 'supplier')
+        ->get(route('supplier.dashboard', ['period' => 'last_7_days']))
+        ->assertInertia(fn ($page) => $page->loadDeferredProps(fn ($loaded) => $loaded
+            ->where('sales.earnings.value.amount', '2000.00')));
 });
 
 it('pays once, whatever is asked twice', function () {

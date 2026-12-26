@@ -26,7 +26,7 @@ class PayableController extends Controller
 
         $payables = SupplierPayable::query()
             ->where('supplier_id', $supplier->id)
-            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label'])
+            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')->toString()))
             ->orderByDesc('id')
             ->paginate(20)
@@ -45,7 +45,7 @@ class PayableController extends Controller
         $model = SupplierPayable::query()
             ->where('supplier_id', $supplier->id)
             ->where('public_id', $payable)
-            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'reversals', 'statusHistory'])
+            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values', 'reversals', 'statusHistory'])
             ->firstOrFail();
 
         return Inertia::render('supplier/payables/show', [
@@ -82,9 +82,11 @@ class PayableController extends Controller
         return [
             'id' => $payable->public_id,
             'reference' => $payable->reference,
-            'order_reference' => $payable->order->reference,
-            'product_name' => $payable->orderItem->product_name,
-            'variant_label' => $payable->orderItem->variant_label,
+            // A stock order Banij placed for its own warehouse has no order (D131).
+            'order_reference' => $payable->order->reference ?? $payable->stockOrder?->reference,
+            'product_name' => $payable->suppliedItem()['product_name'],
+            'variant_label' => $payable->suppliedItem()['variant_label'],
+            'is_stock_order' => $payable->supplier_fulfilment_commitment_id !== null,
             'quantity' => $payable->quantity,
             'supplier_rate' => $payable->supplier_rate->jsonSerialize(),
             'gross_amount' => $payable->gross_amount->jsonSerialize(),

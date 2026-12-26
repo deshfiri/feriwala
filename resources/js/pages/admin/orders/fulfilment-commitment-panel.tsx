@@ -81,13 +81,22 @@ const REASON_REQUIRED: FulfilmentCommitmentAction[] = ['fail', 'cancel'];
  * goods (received, approved, condition). Only approved units earn the vendor
  * anything.
  */
+/** Where the panel posts its steps: an order line's, or a stock order's own (D131). */
+export type FulfilmentCommitmentUrls = {
+    advance: string;
+    check: string;
+    pickup: string;
+};
+
 export default function FulfilmentCommitmentPanel({
     orderId,
     itemId,
+    urls,
     commitment,
 }: {
-    orderId: string;
-    itemId: string;
+    orderId?: string;
+    itemId?: string;
+    urls?: FulfilmentCommitmentUrls;
     commitment: FulfilmentCommitment;
 }) {
     const { t, locale } = useTranslation();
@@ -95,7 +104,16 @@ export default function FulfilmentCommitmentPanel({
         useState<FulfilmentCommitmentAction | null>(null);
     const [checking, setChecking] = useState(false);
     const [editingPickup, setEditingPickup] = useState(false);
-    const route = { order: orderId, item: itemId, commitment: commitment.id };
+    const route = {
+        order: orderId ?? '',
+        item: itemId ?? '',
+        commitment: commitment.id,
+    };
+    const target = urls ?? {
+        advance: OrderController.advanceFulfilmentCommitment.url(route),
+        check: OrderController.checkVendorGoods.url(route),
+        pickup: OrderController.setVendorPickup.url(route),
+    };
 
     const form = useForm({
         action: '' as FulfilmentCommitmentAction | '',
@@ -110,7 +128,7 @@ export default function FulfilmentCommitmentPanel({
         }
 
         form.transform(() => ({ action }));
-        form.post(OrderController.advanceFulfilmentCommitment.url(route), {
+        form.post(target.advance, {
             preserveScroll: true,
         });
     };
@@ -126,7 +144,7 @@ export default function FulfilmentCommitmentPanel({
             action: pendingAction,
             reason: data.reason,
         }));
-        form.post(OrderController.advanceFulfilmentCommitment.url(route), {
+        form.post(target.advance, {
             preserveScroll: true,
             onSuccess: () => {
                 setPendingAction(null);
@@ -331,14 +349,14 @@ export default function FulfilmentCommitmentPanel({
                 open={checking}
                 onOpenChange={setChecking}
                 quantity={commitment.quantity}
-                url={OrderController.checkVendorGoods.url(route)}
+                url={target.check}
             />
 
             <PickupDialog
                 open={editingPickup}
                 onOpenChange={setEditingPickup}
                 current={commitment.pickup_instructions}
-                url={OrderController.setVendorPickup.url(route)}
+                url={target.pickup}
             />
         </div>
     );

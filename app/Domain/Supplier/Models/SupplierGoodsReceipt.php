@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $condition good, damaged, mixed or not_received
  * @property string|null $note
  * @property int $decided_by
+ * @property int|null $stock_movement_id the warehouse movement a stock order's approved units arrived by (D131)
  * @property CarbonImmutable $decided_at
  * @property-read SupplierFulfilmentCommitment $commitment
  * @property-read Supplier $supplier

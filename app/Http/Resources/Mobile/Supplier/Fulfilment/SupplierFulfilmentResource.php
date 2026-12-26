@@ -27,8 +27,8 @@ class SupplierFulfilmentResource extends JsonResource
     public function toArray(Request $request): array
     {
         $offer = $this->offer;
-        $item = $this->orderItem;
-        $rate = $this->allocation !== null ? $this->allocation->unit_cost : $item->supplier_rate;
+        $supplied = $this->suppliedItem();
+        $rate = $supplied['rate'];
 
         // The verbs a Supplier sees for themselves ("decline", never "cancel"),
         // derived from the same transitionsTo() the web reads. `fail` is never
@@ -49,12 +49,15 @@ class SupplierFulfilmentResource extends JsonResource
             'status_label' => $this->status->label(),
             'status_tone' => $this->status->tone(),
             'is_terminal' => $this->status->isTerminal(),
-            'product_name' => $item->product_name,
-            'sku' => $item->sku,
+            'product_name' => $supplied['product_name'],
+            'sku' => $supplied['sku'],
             'quantity' => $this->quantity,
             // Added in D131: the purchase request from Banij as the vendor sees it.
-            'variant' => $item->variant_label,
-            'order_reference' => $item->order->reference,
+            'variant' => $supplied['variant'],
+            /** Null for a stock order Banij placed for its own warehouse. */
+            'order_reference' => $supplied['order_reference'],
+            /** Added in D131 release 3: Banij ordering stock, with no customer order. */
+            'is_stock_order' => $this->isStockOrder(),
             'rate' => $rate === null ? null : new MoneyResource($rate),
             'total' => $rate === null ? null : new MoneyResource($rate->multipliedBy($this->quantity)),
             'allocated_at' => $this->created_at?->toIso8601String(),

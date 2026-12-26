@@ -5,6 +5,12 @@ namespace App\Domain\Supplier\Actions;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Audit\Actions\RecordAuditLog;
 use App\Domain\Audit\Data\AuditEntry;
+use App\Domain\Inventory\Data\MovementContext;
+use App\Domain\Inventory\Enums\StockBucket;
+use App\Domain\Inventory\Enums\StockMovementType;
+use App\Domain\Inventory\Models\StockItem;
+use App\Domain\Inventory\Models\StockMovement;
+use App\Domain\Inventory\StockLedger;
 use App\Domain\Order\Actions\AdvanceOrderFulfilmentStatus;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Enums\OrderFulfillmentStatus;
@@ -36,6 +42,7 @@ class RecordSupplierGoodsReceipt
     public function __construct(
         protected CancelSupplierPayable $cancelPayable,
         protected PaySupplierForApprovedGoods $pay,
+        protected StockLedger $ledger,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -74,6 +81,12 @@ class RecordSupplierGoodsReceipt
 
             $note = trim((string) $note) === '' ? null : trim((string) $note);
 
+            // A stock order's approved units arrive in the warehouse Banij
+            // ordered them for (D131); an order line's go out to its customer.
+            $movement = $locked->isStockOrder() && $approved > 0
+                ? $this->intoWarehouse($locked, $approved, $actor)
+                : null;
+
             $receipt = SupplierGoodsReceipt::create([
                 'supplier_fulfilment_commitment_id' => $locked->id,
                 'supplier_id' => $locked->offer->supplier_id,
@@ -84,6 +97,7 @@ class RecordSupplierGoodsReceipt
                 'note' => $note,
                 'decided_by' => $actor->id,
                 'decided_at' => now(),
+                'stock_movement_id' => $movement?->id,
             ]);
 
             $accepted = $approved > 0;
@@ -128,9 +142,44 @@ class RecordSupplierGoodsReceipt
         });
     }
 
+    protected function intoWarehouse(SupplierFulfilmentCommitment $commitment, int $approved, User $actor): StockMovement
+    {
+        /** @var StockItem $stock */
+        $stock = StockItem::query()->firstOrCreate([
+            'warehouse_id' => $commitment->warehouse_id,
+            'product_id' => $commitment->offer->product_id,
+            'product_variant_id' => $commitment->offer->product_variant_id,
+        ]);
+
+        return $this->ledger->move(
+            $stock,
+            null,
+            StockBucket::Available,
+            $approved,
+            StockMovementType::Adjustment,
+            new MovementContext(
+                reason: 'Bought from the vendor on stock order '.$commitment->reference.'.',
+                actorId: $actor->id,
+                sourceType: 'supplier_stock_order',
+                sourceId: $commitment->id,
+                idempotencyKey: 'supplier-stock-order-received:'.$commitment->public_id,
+            ),
+        );
+    }
+
     /** Nothing approved: the line needs another source, and earns this vendor nothing. */
     protected function giveLineBack(SupplierFulfilmentCommitment $commitment, User $actor, string $reason): void
     {
+        if ($commitment->isStockOrder()) {
+            $payable = SupplierPayable::query()->where('supplier_fulfilment_commitment_id', $commitment->id)->first();
+
+            if ($payable !== null) {
+                $this->cancelPayable->cancelOne($payable, $reason, $actor->id);
+            }
+
+            return;
+        }
+
         $payable = $commitment->allocation !== null
             ? $commitment->allocation->payable
             : SupplierPayable::query()->where('order_item_id', $commitment->order_item_id)->whereNull('order_item_allocation_id')->latest('id')->first();
@@ -148,7 +197,11 @@ class RecordSupplierGoodsReceipt
             ])->save();
         }
 
-        $order = $commitment->orderItem->order;
+        $order = $commitment->orderItem?->order;
+
+        if ($order === null) {
+            return;
+        }
 
         if ($order->canTransitionTo(OrderFulfillmentStatus::SourceAllocationPending, 'fulfillment_status')) {
             $this->advanceFulfilment->handle($order, OrderFulfillmentStatus::SourceAllocationPending, $actor, $reason, OrderStatusChangeSource::Staff);

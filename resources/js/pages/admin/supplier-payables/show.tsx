@@ -71,10 +71,11 @@ export default function AdminSupplierPayableShow({
     can,
 }: {
     payable: Payable;
-    can: { settle: boolean; claim: boolean };
+    can: { settle: boolean; claim: boolean; cancel: boolean };
 }) {
     const { t, locale } = useTranslation();
     const [claiming, setClaiming] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
 
     return (
         <>
@@ -90,6 +91,14 @@ export default function AdminSupplierPayableShow({
                     }}
                     actions={
                         <>
+                            {can.cancel && (
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setCancelling(true)}
+                                >
+                                    {t('supplier.admin.payables.cancel.title')}
+                                </Button>
+                            )}
                             {can.claim && (
                                 <Button
                                     variant="outline"
@@ -319,6 +328,14 @@ export default function AdminSupplierPayableShow({
                 </SectionCard>
             </PageContainer>
 
+            {can.cancel && (
+                <CancelPayableDialog
+                    open={cancelling}
+                    onOpenChange={setCancelling}
+                    payableId={payable.id}
+                />
+            )}
+
             {can.claim && (
                 <ClaimBackDialog
                     open={claiming}
@@ -421,6 +438,81 @@ function ClaimBackDialog({
                         </Button>
                         <SubmitButton processing={form.processing}>
                             {t('supplier.admin.payables.claim.save')}
+                        </SubmitButton>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function CancelPayableDialog({
+    open,
+    onOpenChange,
+    payableId,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    payableId: string;
+}) {
+    const { t } = useTranslation();
+    const form = useForm({ reason: '' });
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        form.submit(SupplierPayableController.cancel(payableId), {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                onOpenChange(false);
+            },
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>
+                        {t('supplier.admin.payables.cancel.title')}
+                    </DialogTitle>
+                    <DialogDescription>
+                        {t('supplier.admin.payables.cancel.help')}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={submit} className="grid gap-4">
+                    <FormField
+                        label={t('supplier.admin.payables.cancel.reason')}
+                        error={form.errors.reason}
+                        required
+                    >
+                        {(field) => (
+                            <Textarea
+                                {...field}
+                                rows={3}
+                                value={form.data.reason}
+                                onChange={(e) =>
+                                    form.setData('reason', e.target.value)
+                                }
+                                required
+                            />
+                        )}
+                    </FormField>
+
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => onOpenChange(false)}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                        <SubmitButton
+                            processing={form.processing}
+                            variant="destructive"
+                        >
+                            {t('supplier.admin.payables.cancel.save')}
                         </SubmitButton>
                     </DialogFooter>
                 </form>

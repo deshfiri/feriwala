@@ -44,7 +44,8 @@ type Commitment = {
     sku: string;
     variant: string | null;
     quantity: number;
-    order_reference: string;
+    order_reference: string | null;
+    is_stock_order: boolean;
     rate: Money | null;
     total: Money | null;
     allocated_at: string | null;
@@ -221,7 +222,10 @@ export default function SupplierFulfilmentShow({
                             <dt className="text-muted-foreground text-xs">
                                 {t('supplier.fulfilment.order')}
                             </dt>
-                            <dd>{commitment.order_reference}</dd>
+                            <dd>
+                                {commitment.order_reference ??
+                                    t('supplier.fulfilment.stock_order')}
+                            </dd>
                         </div>
                         <div>
                             <dt className="text-muted-foreground text-xs">
