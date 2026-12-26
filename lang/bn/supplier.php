@@ -480,7 +480,7 @@ return [
             'title' => 'ক্রয় ইনভয়েস',
             'number' => 'ইনভয়েস নং',
             'paid' => 'পরিশোধিত',
-            'supplied_by' => 'সরবরাহকারী',
+            'supplied_by' => 'ভেন্ডর',
             'issue_date' => 'ইস্যুর তারিখ',
             'vendor_number' => 'ভেন্ডর নং',
             'wallet_reference' => 'ওয়ালেট এন্ট্রি',
