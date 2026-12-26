@@ -40,5 +40,6 @@ class SupplierProfileResource extends JsonResource
              * @var list<array{feature: string, ends_at: string|null}> Features staff have restricted for this vendor, and when each ends (null: until removed). Refused with `403 feature_restricted` (D137).
              */
             'restrictions' => app(FeatureRestrictions::class)->forScreens($this->resource),
+        ];
     }
 }
