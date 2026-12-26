@@ -175,7 +175,7 @@ export default function AdminWebsites({
 
                 {/* How every open website's store is connected; a tile
                     narrows the list to it. */}
-                <StatCardGrid className="sm:grid-cols-4 xl:grid-cols-7">
+                <StatCardGrid className="sm:grid-cols-4 2xl:grid-cols-7">
                     {connections.map((tile) => {
                         const look = CONNECTION_TILES[tile.value];
                         const chosen = filters.connection === tile.value;

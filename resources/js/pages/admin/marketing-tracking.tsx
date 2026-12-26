@@ -218,7 +218,8 @@ export default function MarketingTracking({
                     }
                 />
 
-                <StatCardGrid>
+                {/* One to a row on a phone: each platform's note needs the width. */}
+                <StatCardGrid className="max-sm:grid-cols-1">
                     <StatCard
                         label={t('tracking.monitor.pending_queue')}
                         value={pendingQueue}

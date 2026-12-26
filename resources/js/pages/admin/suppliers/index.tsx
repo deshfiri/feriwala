@@ -294,7 +294,7 @@ export default function AdminSuppliersIndex({
                 />
 
                 {stats && (
-                    <StatCardGrid className="sm:mb-6 sm:grid-cols-4 xl:grid-cols-7">
+                    <StatCardGrid className="sm:mb-6 sm:grid-cols-4 2xl:grid-cols-7">
                         {cards.map((card) => (
                             <button
                                 key={card.key}
