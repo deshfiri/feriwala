@@ -227,7 +227,8 @@ class OrderController extends Controller
             ], AdminOrderTab::cases()),
             // Only the statuses the open tab's orders have now, with how many (owner 2026-12-26).
             'statuses' => $index->statusOptions($filters),
-            'sources' => array_map(fn (OrderSource $source) => $source->value, OrderSource::cases()),
+            // Only the sources some order came from (owner 2026-12-26).
+            'sources' => $index->sourcesInUse($filters['source']),
             'payment_states' => array_map(fn (OrderPaymentState $state) => $state->value, OrderPaymentState::cases()),
             'payment_methods' => AdminOrderIndex::METHODS,
             'printing_options' => AdminOrderIndex::PRINTING,

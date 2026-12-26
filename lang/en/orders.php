@@ -247,7 +247,7 @@ return [
             'placed_at' => 'Placed',
         ],
         'sources' => [
-            'website' => 'Banij website',
+            'website' => 'Website',
             'wholesale' => 'Wholesale',
             'external' => 'Connected store',
         ],
@@ -859,12 +859,12 @@ return [
             'relationship_confirm' => 'Confirm relationship and continue',
         ],
         'sources' => [
-            'erp_wholesale' => 'ERP wholesale',
+            'erp_wholesale' => 'Wholesale',
             'website' => 'Website',
             'manual' => 'Manual',
             'api' => 'API',
             'admin' => 'Admin',
-            'external' => 'External',
+            'external' => 'Connected store',
             'exchange' => 'Exchange',
         ],
         'change_sources' => [

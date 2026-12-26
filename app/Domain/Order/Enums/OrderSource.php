@@ -42,13 +42,13 @@ enum OrderSource: string
     public function label(): string
     {
         return match ($this) {
-            self::ErpWholesale => 'ERP wholesale',
-            self::Website => 'Dedicated website',
+            self::ErpWholesale => 'Wholesale',
+            self::Website => 'Website',
             self::ManualEntry => 'Manual entry',
             self::Api => 'API',
             self::AdminEntry => 'Admin entry',
-            self::ExternalChannel => 'External channel',
-            self::Exchange => 'Exchange replacement',
+            self::ExternalChannel => 'Connected store',
+            self::Exchange => 'Exchange',
         };
     }
 }

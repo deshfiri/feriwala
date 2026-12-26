@@ -246,7 +246,7 @@ return [
             'placed_at' => 'অর্ডারের সময়',
         ],
         'sources' => [
-            'website' => 'বণিজ ওয়েবসাইট',
+            'website' => 'ওয়েবসাইট',
             'wholesale' => 'পাইকারি',
             'external' => 'সংযুক্ত স্টোর',
         ],
@@ -850,12 +850,12 @@ return [
             'relationship_confirm' => 'সম্পর্ক নিশ্চিত করুন এবং চালিয়ে যান',
         ],
         'sources' => [
-            'erp_wholesale' => 'ইআরপি পাইকারি',
+            'erp_wholesale' => 'পাইকারি',
             'website' => 'ওয়েবসাইট',
             'manual' => 'ম্যানুয়াল',
             'api' => 'এপিআই',
             'admin' => 'অ্যাডমিন',
-            'external' => 'বাহ্যিক',
+            'external' => 'সংযুক্ত স্টোর',
             'exchange' => 'এক্সচেঞ্জ',
         ],
         'change_sources' => [

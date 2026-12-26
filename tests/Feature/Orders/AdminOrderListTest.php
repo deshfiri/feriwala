@@ -177,6 +177,35 @@ it('offers only the statuses each section is managed by, with how many, each und
         ->assertInertia(fn (Assert $page) => $page->where('statuses', []));
 });
 
+it('calls each order source by the same plain name on the staff and partner panels', function (string $locale) {
+    app()->setLocale($locale);
+
+    // Owner, 2026-12-26: Website, Connected store, Wholesale, Exchange; one word on both panels.
+    expect(__('orders.admin.sources.website'))->toBe(__('orders.unified.sources.website'))
+        ->and(__('orders.admin.sources.external'))->toBe(__('orders.unified.sources.external'))
+        ->and(__('orders.admin.sources.erp_wholesale'))->toBe(__('orders.unified.sources.wholesale'))
+        // "ERP" is a planning word, and the partner's shop is not Banij's own site.
+        ->and(__('orders.admin.sources.erp_wholesale'))->not->toContain('ERP')->not->toContain('ইআরপি')
+        ->and(__('orders.unified.sources.website'))->not->toContain('Banij')->not->toContain('বণিজ');
+})->with(['en', 'bn']);
+
+it('offers only the sources some order came from, keeping the one chosen', function () {
+    adminOrderListOrder();
+    Order::factory()->fromStorefront()->create(['business_account_id' => $this->account->id]);
+
+    // Owner, 2026-12-26: no Manual, API or Admin while no order has them.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('sources', ['erp_wholesale', 'website']));
+
+    // A source in the address that no order has still shows as chosen.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['source' => OrderSource::ManualEntry->value]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 0)
+            ->where('sources', ['erp_wholesale', 'website', 'manual']));
+});
+
 it('gives every status a home tab', function () {
     $tabs = array_map(fn (AdminOrderTab $tab) => $tab->value, AdminOrderTab::cases());
 
