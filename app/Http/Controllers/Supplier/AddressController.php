@@ -47,10 +47,19 @@ class AddressController extends Controller
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
+        // Searched and filtered by type, as the Partner panel's list is.
+        $search = trim($request->string('search')->toString());
+        $type = $request->string('type')->toString();
+        $filters = [
+            'search' => $search === '' ? null : mb_substr($search, 0, 120),
+            'type' => in_array($type, $this->typeOptions(), true) ? $type : null,
+        ];
+
         return Inertia::render('supplier/addresses/index', [
-            'addresses' => $this->addresses->forOwner(AddressOwnerType::Supplier, $supplier->id)
+            'addresses' => $this->addresses->forOwner(AddressOwnerType::Supplier, $supplier->id, $filters['search'], $filters['type'], withArchived: false)
                 ->map(fn (SharedAddress $address) => $this->row($address))
                 ->values(),
+            'filters' => $filters,
             'types' => $this->typeOptions(),
             'dialling_codes' => app(InternationalMobile::class)->options(),
         ]);

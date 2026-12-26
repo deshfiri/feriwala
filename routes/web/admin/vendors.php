@@ -90,6 +90,7 @@ Route::post('vendor-listing-lots/{lot}/decision', [SupplierListingLotReviewContr
 Route::get('vendor-offers', [SupplierOfferController::class, 'index'])->name('supplier-offers.index');
 Route::get('vendor-offers/{offer}', [SupplierOfferController::class, 'show'])->name('supplier-offers.show');
 Route::post('vendor-offers/{offer}/rates', [SupplierOfferController::class, 'setRates'])->name('supplier-offers.rates.store');
+Route::post('vendor-offers/{offer}/availability', [SupplierOfferController::class, 'decideAvailability'])->name('supplier-offers.availability.decide');
 Route::post('vendor-offers/{offer}/activation', [SupplierOfferController::class, 'activate'])->name('supplier-offers.activation.store');
 Route::post('vendor-offers/{offer}/suspension', [SupplierOfferController::class, 'suspend'])->name('supplier-offers.suspension.store');
 Route::post('vendor-offers/{offer}/preferred', [SupplierOfferController::class, 'makePreferred'])->name('supplier-offers.preferred.store');

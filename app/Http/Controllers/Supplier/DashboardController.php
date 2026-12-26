@@ -12,6 +12,7 @@ use App\Domain\Supplier\Enums\OfferStatus;
 use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
+use App\Domain\Supplier\Models\SupplierLedgerEntry;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierOfferStock;
 use App\Domain\Supplier\Models\SupplierProductListing;
@@ -64,6 +65,17 @@ class DashboardController extends Controller
 
             $page['filters'] = $filters->toArray();
             $page['sales'] = Inertia::defer(fn () => $this->safely(fn () => $sales->kpis($supplier, $filters)), 'sales');
+            // Laid out as the Partner dashboard is (owner, 2026-12-26): the
+            // period's trend and where the orders stand, then the activity.
+            $page['charts'] = Inertia::defer(fn () => $this->safely(fn () => [
+                'trend' => $sales->trend($supplier, $filters),
+                'orders' => $this->orderBreakdown($supplier, $filters),
+            ]), 'charts');
+            $page['lists'] = Inertia::defer(fn () => $this->safely(fn () => [
+                'best_sellers' => $sales->bestSellers($supplier, $filters),
+                'recent_orders' => $this->recentOrders($supplier),
+                'transactions' => $this->recentTransactions($supplier),
+            ]), 'lists');
             // The newest videos for vendors, at the foot as on the Partner dashboard (D112).
             $page['learning'] = Inertia::defer(fn () => $this->safely(fn () => [
                 'videos' => $learning->dashboard(LearningViewer::vendor($supplier)),
@@ -181,6 +193,93 @@ class DashboardController extends Controller
             'ready' => $sum(FulfilmentCommitmentStatus::Ready),
             'awaiting_check' => $sum(FulfilmentCommitmentStatus::HandedOver, FulfilmentCommitmentStatus::UnderVerification),
         ];
+    }
+
+    /**
+     * The period's vendor orders by where they stand, for the breakdown chart.
+     *
+     * @return array{total: int, slices: list<array{key: string, label: string, value: int, formatted: string, tone: int}>}
+     */
+    protected function orderBreakdown(Supplier $supplier, DashboardFilters $filters): array
+    {
+        $counts = SupplierFulfilmentCommitment::query()
+            ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
+            ->when($filters->start !== null, fn ($query) => $query->where('created_at', '>=', $filters->start))
+            ->where('created_at', '<=', $filters->end)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $sum = fn (FulfilmentCommitmentStatus ...$statuses) => (int) collect($statuses)->sum(fn (FulfilmentCommitmentStatus $status) => (int) ($counts[$status->value] ?? 0));
+
+        $slices = [
+            ['new', $sum(FulfilmentCommitmentStatus::AwaitingConfirmation), 1],
+            ['in_progress', $sum(FulfilmentCommitmentStatus::Confirmed, FulfilmentCommitmentStatus::Preparing, FulfilmentCommitmentStatus::Ready), 2],
+            ['awaiting_check', $sum(FulfilmentCommitmentStatus::HandedOver, FulfilmentCommitmentStatus::UnderVerification), 3],
+            ['completed', $sum(FulfilmentCommitmentStatus::Approved, FulfilmentCommitmentStatus::Completed), 4],
+            ['not_supplied', $sum(FulfilmentCommitmentStatus::Rejected, FulfilmentCommitmentStatus::Cancelled, FulfilmentCommitmentStatus::Failed), 5],
+        ];
+
+        return [
+            'total' => array_sum(array_column($slices, 1)),
+            'slices' => array_map(fn (array $slice) => [
+                'key' => $slice[0],
+                'label' => __('supplier.dashboard.charts.stages.'.$slice[0]),
+                'value' => $slice[1],
+                'formatted' => number_format($slice[1]),
+                'tone' => $slice[2],
+            ], $slices),
+        ];
+    }
+
+    /**
+     * The newest vendor orders, with where each stands.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function recentOrders(Supplier $supplier): array
+    {
+        return array_values(SupplierFulfilmentCommitment::query()
+            ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
+            ->with(['offer.product', 'offer.variant.values', 'orderItem.order', 'allocation', 'stockOrderPayable'])
+            ->latest('id')
+            ->limit(5)
+            ->get()
+            ->map(fn (SupplierFulfilmentCommitment $commitment) => [
+                'id' => $commitment->public_id,
+                'reference' => $commitment->reference,
+                'product' => $commitment->suppliedItem()['product_name'],
+                'quantity' => $commitment->quantity,
+                'status_label' => $commitment->status->label(),
+                'status_tone' => $commitment->status->tone(),
+            ])
+            ->all());
+    }
+
+    /**
+     * The newest movements in the vendor's wallet: settlements, withdrawals, claims.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function recentTransactions(Supplier $supplier): array
+    {
+        $wallet = SupplierWallet::query()->where('supplier_id', $supplier->id)->first();
+
+        if ($wallet === null) {
+            return [];
+        }
+
+        return array_values($wallet->ledgerEntries()->limit(5)->get()
+            ->map(fn (SupplierLedgerEntry $entry) => [
+                'id' => $entry->public_id,
+                'reference' => $entry->reference,
+                'type_label' => $entry->type->label(),
+                'description' => $entry->description,
+                'is_credit' => $entry->isCredit(),
+                'amount' => $entry->amount()->jsonSerialize(),
+                'created_at' => $entry->created_at->toIso8601String(),
+            ])
+            ->all());
     }
 
     /**

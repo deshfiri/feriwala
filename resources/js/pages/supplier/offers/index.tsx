@@ -122,16 +122,28 @@ export default function SupplierOffersIndex({
         {
             key: 'status',
             header: t('supplier.offers.status'),
-            cell: (row) => (
-                <StatusPill
-                    tone={row.status === 'active' ? 'success' : 'danger'}
-                    label={
-                        row.status === 'active'
-                            ? t('supplier.offers.state_active')
-                            : t('supplier.offers.state_suspended')
-                    }
-                />
-            ),
+            cell: (row) =>
+                // Unavailable is the vendor's own switch; the clearest thing to
+                // see in the list (owner, 2026-12-26).
+                row.status === 'active' && !row.is_available ? (
+                    <StatusPill
+                        tone="warning"
+                        label={t(
+                            row.availability_requested_at
+                                ? 'supplier.offers.availability_requested'
+                                : 'supplier.offers.unavailable',
+                        )}
+                    />
+                ) : (
+                    <StatusPill
+                        tone={row.status === 'active' ? 'success' : 'danger'}
+                        label={
+                            row.status === 'active'
+                                ? t('supplier.offers.state_active')
+                                : t('supplier.offers.state_suspended')
+                        }
+                    />
+                ),
         },
         {
             key: 'actions',

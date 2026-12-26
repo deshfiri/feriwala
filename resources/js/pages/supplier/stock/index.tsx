@@ -1,26 +1,14 @@
-import { Form, Head } from '@inertiajs/react';
-import { Boxes, Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { Head, Link } from '@inertiajs/react';
+import { Boxes } from 'lucide-react';
 import TablePagination from '@/components/data-table/table-pagination';
-import FormField from '@/components/forms/form-field';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
 import EmptyState from '@/components/states/empty-state';
 import SectionCard from '@/components/section-card';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { useTableQuery } from '@/hooks/use-table-query';
 import { useTranslation } from '@/hooks/use-translation';
-import { store } from '@/routes/supplier/stock/updates';
+import { show } from '@/routes/supplier/offers';
 import type { Paginator } from '@/types';
 
 type Offer = {
@@ -81,8 +69,20 @@ export default function SupplierStock({
                     <SectionCard
                         key={offer.id}
                         title={offer.product_name}
+                        description={
+                            offer.is_available
+                                ? undefined
+                                : t('supplier.offers.unavailable_help')
+                        }
                         actionsInline
-                        actions={<UpdateQuantity offer={offer} />}
+                        actions={
+                            // Stock is changed on the product's own page (owner, 2026-12-26).
+                            <Button variant="outline" size="sm" asChild>
+                                <Link href={show(offer.id)}>
+                                    {t('supplier.stock.open_product')}
+                                </Link>
+                            </Button>
+                        }
                     >
                         <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
                             {(
@@ -140,95 +140,6 @@ export default function SupplierStock({
 
                 <TablePagination paginator={offers} onPageChange={goToPage} />
             </PageContainer>
-        </>
-    );
-}
-
-/** Asks for a new quantity, and a note for the reviewer, in a pop-up. */
-function UpdateQuantity({ offer }: { offer: Offer }) {
-    const { t } = useTranslation();
-    const [open, setOpen] = useState(false);
-
-    return (
-        <>
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-                <Pencil aria-hidden="true" />
-                {t('supplier.stock.update')}
-            </Button>
-
-            <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>{t('supplier.stock.update')}</DialogTitle>
-                        <DialogDescription>
-                            {offer.product_name}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <Form
-                        {...store.form(offer.id)}
-                        resetOnSuccess
-                        options={{ preserveScroll: true }}
-                        onSuccess={() => setOpen(false)}
-                        className="grid gap-4"
-                    >
-                        {({ processing, errors }) => (
-                            <>
-                                <FormField
-                                    label={t('supplier.stock.quantity')}
-                                    description={
-                                        offer.reserved_quantity > 0
-                                            ? t('supplier.stock.held_help', {
-                                                  count: String(
-                                                      offer.reserved_quantity,
-                                                  ),
-                                              })
-                                            : undefined
-                                    }
-                                    error={errors.quantity}
-                                    required
-                                >
-                                    {(field) => (
-                                        <Input
-                                            {...field}
-                                            type="number"
-                                            min={offer.reserved_quantity}
-                                            name="quantity"
-                                            defaultValue={
-                                                offer.available_quantity +
-                                                offer.reserved_quantity
-                                            }
-                                            required
-                                        />
-                                    )}
-                                </FormField>
-                                <FormField
-                                    label={t('supplier.stock.note')}
-                                    error={errors.note}
-                                >
-                                    {(field) => (
-                                        <Input {...field} name="note" />
-                                    )}
-                                </FormField>
-
-                                <DialogFooter className="gap-2 sm:gap-2">
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        onClick={() => setOpen(false)}
-                                    >
-                                        {t('common.actions.cancel')}
-                                    </Button>
-                                    <Button type="submit" disabled={processing}>
-                                        {processing && <Spinner />}
-                                        {t('supplier.stock.submit')}
-                                    </Button>
-                                </DialogFooter>
-                            </>
-                        )}
-                    </Form>
-                </DialogContent>
-            </Dialog>
         </>
     );
 }

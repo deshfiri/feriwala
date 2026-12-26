@@ -46,6 +46,11 @@ class SetOwnSupplierStock
             throw new InvalidArgumentException('Stock cannot be negative.');
         }
 
+        // An unavailable product takes no new stock until Banij makes it available again (owner, 2026-12-26).
+        if (! $offer->is_available) {
+            throw new InvalidArgumentException(__('supplier.offers.unavailable_no_stock'));
+        }
+
         $note = trim((string) $note) === '' ? null : trim((string) $note);
 
         return $this->database->transaction(function () use ($supplier, $offer, $physical, $note) {

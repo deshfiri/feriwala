@@ -17,8 +17,13 @@ import DashboardFilterBar from '@/components/admin-dashboard/dashboard-filter-ba
 import MetricCard from '@/components/admin-dashboard/metric-card';
 import {
     DashboardSection,
+    SimpleList,
     withComparison,
 } from '@/components/admin-dashboard/overview-blocks';
+import AreaTrend from '@/components/charts/area-trend';
+import RadialBreakdown from '@/components/charts/radial-breakdown';
+import Panel from '@/components/dashboard/panel';
+import type { Shape } from '@/components/skeleton/section-skeleton';
 import GreetingCard from '@/components/dashboard/greeting-card';
 import LearningDashboardSection from '@/components/learning/learning-dashboard-section';
 import MoneyAmount from '@/components/money-amount';
@@ -50,6 +55,11 @@ import type {
 } from '@/types/admin-dashboard';
 import vendorSalesShape from '@/skeletons/vendor-sales.json';
 import vendorSalesComparedShape from '@/skeletons/vendor-sales-compared.json';
+import vendorChartsShape from '@/skeletons/vendor-charts.json';
+import vendorListsShape from '@/skeletons/vendor-lists.json';
+import type { ChartAxisTick, ChartSeries, ChartSlice } from '@/types/chart';
+import { show as fulfilmentShow } from '@/routes/supplier/fulfilment';
+import { transactions as walletTransactions } from '@/routes/supplier/wallet';
 
 const TONES: Record<string, StatusTone> = {
     approved: 'success',
@@ -70,7 +80,13 @@ type Snapshot = {
     active_offers: number;
     stock_available: number;
     withdrawals_pending: number;
-    payables: { pending: Money; eligible: Money; settled: Money };
+    payables: {
+        pending: Money;
+        eligible: Money;
+        settled: Money;
+        earned: Money;
+        withdrawn: Money;
+    };
     wallet: {
         total: Money;
         available: Money;
@@ -88,6 +104,39 @@ type Snapshot = {
 };
 
 /** A Vendor's own sales over the chosen period, each against the one before. */
+type Charts = {
+    error?: boolean;
+    trend?: {
+        granularity: string;
+        series: ChartSeries[];
+        orders: ChartSeries[];
+        ticks: ChartAxisTick[];
+    };
+    orders?: { total: number; slices: ChartSlice[] };
+};
+
+type Lists = {
+    error?: boolean;
+    best_sellers?: { name: string; quantity: number; amount: string }[];
+    recent_orders?: {
+        id: string;
+        reference: string;
+        product: string;
+        quantity: number;
+        status_label: string;
+        status_tone: StatusTone;
+    }[];
+    transactions?: {
+        id: string;
+        reference: string;
+        type_label: string;
+        description: string | null;
+        is_credit: boolean;
+        amount: Money;
+        created_at: string;
+    }[];
+};
+
 type Sales = {
     error?: boolean;
     sales?: MetricValue;
@@ -104,6 +153,8 @@ export default function SupplierDashboard({
     snapshot,
     filters,
     sales,
+    charts,
+    lists,
     learning,
 }: {
     greeting: DashboardGreeting;
@@ -115,10 +166,14 @@ export default function SupplierDashboard({
     filters?: DashboardFilterState;
     /** Deferred: undefined until it lands. */
     sales?: Sales;
+    /** Deferred: the period's trend and where the orders stand. */
+    charts?: Charts;
+    /** Deferred: best sellers, recent orders and wallet movements. */
+    lists?: Lists;
     /** Deferred, once the account is open: the newest videos for vendors (D112). */
     learning?: LearningDashboard;
 }) {
-    const { t } = useTranslation();
+    const { t, locale } = useTranslation();
 
     const action = nextStep(status, t);
 
@@ -175,7 +230,7 @@ export default function SupplierDashboard({
 
                 {filters && (
                     <DashboardSection
-                        title={t('supplier.dashboard.sales.title')}
+                        title={t('dashboard.partner.overview')}
                         actions={
                             <DashboardFilterBar
                                 filters={filters}
@@ -198,7 +253,85 @@ export default function SupplierDashboard({
                         >
                             <SalesCards sales={sales} />
                         </LateSection>
+
+                        <LateSection
+                            name="vendor-charts"
+                            shape={vendorChartsShape as Shape}
+                            data="charts"
+                        >
+                            <VendorCharts charts={charts} />
+                        </LateSection>
                     </DashboardSection>
+                )}
+
+                {/* What happened lately, as the Partner dashboard's activity. */}
+                {filters && (
+                    <LateSection
+                        name="vendor-lists"
+                        shape={vendorListsShape as Shape}
+                        data="lists"
+                    >
+                        {lists && !lists.error ? (
+                            <DashboardSection
+                                title={t('dashboard.partner.activity')}
+                            >
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+                                    <Panel
+                                        title={t(
+                                            'dashboard.admin.lists.best_sellers',
+                                        )}
+                                        description={t(
+                                            'supplier.dashboard.lists.best_sellers_basis',
+                                        )}
+                                    >
+                                        <SimpleList
+                                            ranked
+                                            empty={t(
+                                                'dashboard.admin.lists.empty',
+                                            )}
+                                            rows={(
+                                                lists.best_sellers ?? []
+                                            ).map((row, index) => ({
+                                                key: `${row.name}-${index}`,
+                                                primary: row.name,
+                                                value: t(
+                                                    'dashboard.admin.lists.units',
+                                                    { count: row.quantity },
+                                                ),
+                                                extra: row.amount,
+                                            }))}
+                                        />
+                                    </Panel>
+                                    <Panel
+                                        title={t(
+                                            'supplier.dashboard.lists.recent_orders',
+                                        )}
+                                    >
+                                        <SimpleList
+                                            empty={t(
+                                                'dashboard.admin.lists.empty',
+                                            )}
+                                            rows={(
+                                                lists.recent_orders ?? []
+                                            ).map((row) => ({
+                                                key: row.id,
+                                                primary: row.reference,
+                                                mono: true,
+                                                href: fulfilmentShow(row.id)
+                                                    .url,
+                                                secondary: `${row.product} × ${row.quantity.toLocaleString(locale)}`,
+                                                value: row.status_label,
+                                            }))}
+                                        />
+                                    </Panel>
+                                </div>
+                            </DashboardSection>
+                        ) : lists?.error ? (
+                            <Notice tone="danger">
+                                {t('dashboard.admin.widget_error')}
+                            </Notice>
+                        ) : null}
+                    </LateSection>
                 )}
 
                 {snapshot && (
@@ -338,8 +471,9 @@ export default function SupplierDashboard({
                                         figures={(
                                             [
                                                 'pending',
-                                                'eligible',
                                                 'settled',
+                                                'earned',
+                                                'withdrawn',
                                             ] as const
                                         ).map((key) => ({
                                             key,
@@ -357,6 +491,44 @@ export default function SupplierDashboard({
                                     />
                                 </FigureLink>
                             </div>
+
+                            {/* The newest movements in the wallet. */}
+                            {lists && !lists.error && (
+                                <Panel
+                                    title={t(
+                                        'supplier.dashboard.lists.transactions',
+                                    )}
+                                    action={
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            asChild
+                                        >
+                                            <Link href={walletTransactions()}>
+                                                {t(
+                                                    'supplier.wallet.view_all_transactions',
+                                                )}
+                                            </Link>
+                                        </Button>
+                                    }
+                                >
+                                    <SimpleList
+                                        empty={t(
+                                            'supplier.wallet.empty_activity',
+                                        )}
+                                        rows={(lists.transactions ?? []).map(
+                                            (row) => ({
+                                                key: row.id,
+                                                primary: row.type_label,
+                                                secondary: new Date(
+                                                    row.created_at,
+                                                ).toLocaleDateString(locale),
+                                                value: `${row.is_credit ? '+' : '−'}${row.amount.formatted}`,
+                                            }),
+                                        )}
+                                    />
+                                </Panel>
+                            )}
                         </DashboardSection>
                     </>
                 )}
@@ -505,5 +677,61 @@ function SalesCards({ sales }: { sales?: Sales }) {
                 ) : null;
             })}
         </StatCardGrid>
+    );
+}
+
+/**
+ * The period's trend, what came in and what was earned, beside where the
+ * vendor's orders stand: the Partner dashboard's charts, with vendor figures.
+ */
+function VendorCharts({ charts }: { charts?: Charts }) {
+    const { t } = useTranslation();
+
+    if (!charts) {
+        return null;
+    }
+
+    if (charts.error) {
+        return (
+            <Notice tone="danger">{t('dashboard.admin.widget_error')}</Notice>
+        );
+    }
+
+    return (
+        <div className="grid grid-cols-1 gap-4 md:gap-6 lg:grid-cols-3">
+            {charts.trend && (
+                <Panel
+                    className="lg:col-span-2"
+                    title={t('supplier.dashboard.charts.title')}
+                    description={t(
+                        `supplier.dashboard.charts.by_${charts.trend.granularity}`,
+                    )}
+                >
+                    <AreaTrend
+                        series={charts.trend.series}
+                        ticks={charts.trend.ticks}
+                        height={260}
+                        emptyMessage={t('dashboard.admin.sales_trend.empty')}
+                    />
+                </Panel>
+            )}
+            {charts.orders && (
+                <Panel
+                    title={t('supplier.dashboard.charts.stages.title')}
+                    description={t(
+                        'supplier.dashboard.charts.stages.description',
+                        {
+                            count: charts.orders.total,
+                        },
+                    )}
+                >
+                    <RadialBreakdown
+                        slices={charts.orders.slices}
+                        size={150}
+                        emptyMessage={t('dashboard.admin.stages.empty')}
+                    />
+                </Panel>
+            )}
+        </div>
     );
 }

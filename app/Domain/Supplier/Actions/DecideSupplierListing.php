@@ -246,6 +246,11 @@ class DecideSupplierListing
             ->lockForUpdate()
             ->first();
 
+        // An unavailable product takes no new batch until Banij makes it available again (owner, 2026-12-26).
+        if ($existing !== null && ! $existing->is_available) {
+            throw new InvalidArgumentException(__('supplier.admin.offers.availability.unavailable_no_batch'));
+        }
+
         if ($existing !== null) {
             $this->updateExistingOffer($existing, $item, $supplierRate, $platformRate, $currency, $reviewer);
 
