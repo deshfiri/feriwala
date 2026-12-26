@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * What Banij owes one Supplier for one allocated order line (D25, P13-22).
@@ -66,6 +67,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Order|null $order
  * @property-read OrderItem|null $orderItem
  * @property-read SupplierFulfilmentCommitment|null $stockOrder
+ * @property-read SupplierPurchaseInvoice|null $purchaseInvoice
  * @property-read SupplierOffer $offer
  * @property-read SupplierOfferPriceChange $priceVersion
  * @property-read Collection<int, SupplierPayableReversal> $reversals
@@ -146,6 +148,16 @@ class SupplierPayable extends Model
     public function stockOrder(): BelongsTo
     {
         return $this->belongsTo(SupplierFulfilmentCommitment::class, 'supplier_fulfilment_commitment_id');
+    }
+
+    /**
+     * The purchase invoice written when Banij paid it (D131 release 4).
+     *
+     * @return HasOne<SupplierPurchaseInvoice, $this>
+     */
+    public function purchaseInvoice(): HasOne
+    {
+        return $this->hasOne(SupplierPurchaseInvoice::class);
     }
 
     /**

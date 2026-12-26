@@ -1,4 +1,4 @@
-import { Form, Head, useForm } from '@inertiajs/react';
+import { Form, Head, Link, useForm } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import SupplierPayableController from '@/actions/App/Http/Controllers/Admin/SupplierPayableController';
 import ConfirmButton from '@/components/confirm/confirm-button';
@@ -24,6 +24,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
 import type { Money } from '@/lib/money';
 import { index } from '@/routes/admin/supplier-payables';
+import { show as purchaseInvoice } from '@/routes/admin/supplier-purchase-invoices';
 
 type Payable = {
     id: string;
@@ -41,6 +42,7 @@ type Payable = {
     status_tone: string;
     paid_on_approval: boolean;
     approved_quantity: number;
+    purchase_invoice: { id: string; number: string } | null;
     left_quantity: number;
     delivered_at: string | null;
     payment_settled_at: string | null;
@@ -91,6 +93,17 @@ export default function AdminSupplierPayableShow({
                     }}
                     actions={
                         <>
+                            {payable.purchase_invoice && (
+                                <Button variant="outline" asChild>
+                                    <Link
+                                        href={purchaseInvoice(
+                                            payable.purchase_invoice.id,
+                                        )}
+                                    >
+                                        {t('supplier.purchase_invoices.view')}
+                                    </Link>
+                                </Button>
+                            )}
                             {can.cancel && (
                                 <Button
                                     variant="outline"

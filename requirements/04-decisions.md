@@ -3891,6 +3891,13 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **Dashboard earnings:** a payable on the new rule counts on the day Banij approved the goods, net of the units not approved; an older one on its delivery day, as before.
 - **The staff vendor-order panel** reads one shared shape (`StaffCommitmentSummary`) on the order page and on a stock order's page.
 
+**Release 4 (purchase invoices)**
+
+- **A purchase invoice for every vendor payment:** written in the same transaction as the wallet credit, whatever rule the payable is on (`supplier_purchase_invoices`, `IssueSupplierPurchaseInvoice`). It names Banij as the company that wrote it and the vendor as the party that supplied the goods; it lists the product, the units still standing on the payable, the agreed rate and the total, which is exactly what the wallet entry credited, and it names that wallet entry, the order or stock order, the payable and the day Banij approved the goods. It says it was written by Banij on the vendor's behalf.
+- **Numbered** `PINV-<year>-<six digits>` from its own sequence (`supplier_purchase_invoice_numbers`). **Final** in the database: never updated, never deleted. A later Claim back is a reversal on the payable and does not rewrite the invoice.
+- **Where it shows:** the vendor's Finance → Purchase invoices (list, the document, Print, Download PDF) and a View invoice button on a paid payable. Staff see every vendor's under Finance (needs `supplier_payable.view`). The app gets `purchase-invoices`, one invoice, and its `pdf`. The PDF is always in English, like Banij's other documents; the screen follows the reader's language.
+- **Payables paid before this release** get their invoice when the migration runs, oldest first, for the amount their wallet entry credited.
+
 ## D132 — English is always Poppins and Bangla is always Li Ador Noirrit, everywhere; no page is ever left white (2026-12-26) — **reverses D130's system font; extends D6**
 
 **Asked for by the Project Owner on 2026-12-26**: "English Font: Poppins. Bangla Font: Li Ador Noirrit. These fonts must be mandatory across the entire software." D130 had read "Use English Font system Font" as the device's own font; the owner meant Banij's English font across the system.
