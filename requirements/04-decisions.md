@@ -3911,3 +3911,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - A vendor's date of birth typed here must be a past date.
 - Erasing an account or a vendor (§5.3) deletes what staff typed in for it, as it deletes their KYC values.
 - The "Leave blank for a term that does not expire." line under Assign a package → Ends is removed (owner, 2026-12-26).
+
+## D135 — Removing a package the partner already paid for outside Banij keeps the payment; Banij assigns the next package (2026-12-26) — **amends D109**
+
+**Decided by the Project Owner on 2026-12-26**, asked whether removing an "already paid" package should be blocked or allowed while the payment is kept: "allow it but keep the payment".
+
+- **Remove package still works** on a package Banij recorded as paid outside the platform (cash, bank), but that payment is no longer cleared with it. The record of who took it, when and why stays on the account, so the partner is never asked to pay twice. A waiver (given free) is still cleared, as before. A package paid through Banij still cannot be removed.
+- **Banij then chooses the next package:** the money was taken by Banij, so the partner is not asked to choose one. Their onboarding shows "Banij is choosing your package" with nothing to choose and nothing to pay; identity documents and business setup stay open. The account cannot be activated until a package is assigned ("No package is assigned yet.").
+- **The next package is paid by the kept payment:** the Assign dialog offers only "Paid" and says why; "Not paid" is refused, since it would charge the partner again. This needs only the authority to hand out the package, as the payment was already recorded by someone who could.
+- Recorded in the audit log: `package.removed_for_onboarding` notes `paid_outside`, and `package.assigned_for_onboarding` notes `payment_kept`.

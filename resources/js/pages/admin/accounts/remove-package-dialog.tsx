@@ -17,8 +17,10 @@ import { useTranslation } from '@/hooks/use-translation';
 
 /**
  * Taking away the package of a partner still being set up (D109), so another
- * can be assigned or the partner chooses one. The payment decision that went
- * with it goes too: the next package starts from "not paid".
+ * can be assigned or the partner chooses one. A waiver goes with it, so the
+ * next package starts from "not paid"; money the partner paid Banij outside
+ * the platform is kept, and Banij assigns the next package (owner,
+ * 2026-12-26).
  *
  * This window is itself the "Are you sure?": it says what happens, asks why,
  * and its red button acts. No second pop-up on top of it (owner, 2026-12-23).
@@ -26,11 +28,14 @@ import { useTranslation } from '@/hooks/use-translation';
 export default function RemovePackageDialog({
     accountId,
     packageName,
+    paidOutside = false,
     open,
     onOpenChange,
 }: {
     accountId: string;
     packageName: string | null;
+    /** The partner paid Banij outside the platform: that payment is kept. */
+    paidOutside?: boolean;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
@@ -75,7 +80,9 @@ export default function RemovePackageDialog({
                             </div>
 
                             <p className="bg-muted border-border rounded-md border px-3 py-2.5 text-sm">
-                                {t('package.remove.warning')}
+                                {paidOutside
+                                    ? t('package.remove.warning_paid_outside')
+                                    : t('package.remove.warning')}
                             </p>
 
                             <DialogFooter className="gap-2 sm:gap-2">

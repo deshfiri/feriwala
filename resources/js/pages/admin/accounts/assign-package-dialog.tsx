@@ -41,6 +41,7 @@ export default function AssignPackageDialog({
     onOpenChange,
     onboarding = false,
     canWaivePayment = false,
+    paymentKept = false,
 }: {
     accountId: string;
     packages: AssignablePackage[];
@@ -50,13 +51,20 @@ export default function AssignPackageDialog({
     onboarding?: boolean;
     /** May record the package as paid (the activation decision's authority). */
     canWaivePayment?: boolean;
+    /**
+     * The partner paid Banij outside the platform for a package that was
+     * removed: that payment is kept, so this one can only be "Paid".
+     */
+    paymentKept?: boolean;
 }) {
     const { t } = useTranslation();
 
     const today = new Date().toISOString().slice(0, 10);
-    const choices = canWaivePayment
-        ? (['paid', 'due'] as const)
-        : (['due'] as const);
+    const choices = paymentKept
+        ? (['paid'] as const)
+        : canWaivePayment
+          ? (['paid', 'due'] as const)
+          : (['due'] as const);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -121,6 +129,7 @@ export default function AssignPackageDialog({
                                                     type="radio"
                                                     name="payment"
                                                     value={choice}
+                                                    defaultChecked={paymentKept}
                                                     required
                                                     className="accent-brand size-4"
                                                 />
@@ -130,6 +139,14 @@ export default function AssignPackageDialog({
                                             </label>
                                         ))}
                                     </div>
+
+                                    {paymentKept && (
+                                        <p className="bg-muted border-border rounded-md border px-3 py-2.5 text-sm">
+                                            {t(
+                                                'package.assign.onboarding.payment_kept',
+                                            )}
+                                        </p>
+                                    )}
 
                                     <InputError message={errors.payment} />
                                 </fieldset>

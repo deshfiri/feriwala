@@ -184,6 +184,15 @@ class AccountController extends Controller
                 ])->values()->all(),
             'subscription' => $subscription['current'],
             'subscription_history' => $subscription['history'],
+            /*
+             * Money the partner paid Banij outside the platform, for the
+             * package dialogs: removing that package keeps it, and the next
+             * package assigned is paid by it (owner, 2026-12-26).
+             */
+            'package_payment' => [
+                'paid_outside' => $account->status->isOnboarding() && $account->activationPaidOutsidePlatform(),
+                'kept' => app(ActivationRequirements::class)->awaitsPackageFromBanij($account),
+            ],
             'payments' => $this->dossier->payments($account),
             'staff' => $this->dossier->staff($account),
 

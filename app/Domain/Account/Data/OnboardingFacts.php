@@ -36,6 +36,11 @@ final readonly class OnboardingFacts
         public bool $kycNeedsCorrection,
         public bool $businessComplete,
         public bool $applicationSubmitted,
+        /**
+         * Banij removed a package the partner had paid for outside the
+         * platform: the payment is kept and Banij chooses the next package.
+         */
+        public bool $awaitingPackageFromBanij = false,
     ) {}
 
     public function isDone(OnboardingStep $step): bool

@@ -152,6 +152,8 @@ type Props = {
     kyc_rounds: KycRound[];
     subscription: AccountSubscriptionRow | null;
     subscription_history: AccountSubscriptionRow[];
+    /** Money paid to Banij outside the platform, kept if its package is removed. */
+    package_payment?: { paid_outside: boolean; kept: boolean };
     payments: {
         id: string;
         reference: string;
@@ -244,6 +246,7 @@ export default function AdminAccountShow({
     status_history: statusHistory,
     kyc_rounds: kycRounds,
     subscription,
+    package_payment: packagePayment,
     payments,
     staff,
     people,
@@ -1361,11 +1364,13 @@ export default function AdminAccountShow({
                 onOpenChange={setAssigning}
                 onboarding={onboarding !== null}
                 canWaivePayment={can.waive_activation_payment ?? false}
+                paymentKept={packagePayment?.kept ?? false}
             />
 
             <RemovePackageDialog
                 accountId={business.id}
                 packageName={subscription?.package ?? null}
+                paidOutside={packagePayment?.paid_outside ?? false}
                 open={removingPackage}
                 onOpenChange={setRemovingPackage}
             />
