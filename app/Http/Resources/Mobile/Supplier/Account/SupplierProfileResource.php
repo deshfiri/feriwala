@@ -2,8 +2,8 @@
 
 namespace App\Http\Resources\Mobile\Supplier\Account;
 
-use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Restriction\FeatureRestrictions;
+use App\Domain\Supplier\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
