@@ -128,6 +128,11 @@ async function browser() {
 
 /** Unfolds every section of the menu, so every page in it can be clicked. */
 const UNFOLD = `(async () => {
+    // On a phone the menu is a sheet, opened by its button in the top bar.
+    if (!document.querySelector('[data-sidebar=sidebar] a[href]')) {
+        [...document.querySelectorAll('[data-sidebar=trigger]')].find((b) => b.offsetParent !== null)?.click();
+        await new Promise((r) => setTimeout(r, 600));
+    }
     for (let round = 0; round < 4; round++) {
         const shut = [...document.querySelectorAll('[data-sidebar=sidebar] [aria-expanded=false]')];
         if (shut.length === 0) break;

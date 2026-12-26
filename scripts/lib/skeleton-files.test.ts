@@ -184,6 +184,26 @@ describe('compareTraces', () => {
         ).toBe('same');
     });
 
+    it('leaves out the size a picture comes back at, which its classes override', () => {
+        const thumb = (size: string) => ({
+            heads: [`canvas class="size-full object-cover" ${size}`],
+            pieces: [[0]],
+        });
+
+        expect(
+            compareTraces(
+                thumb('width="320" height="180"'),
+                thumb('width="541" height="304"'),
+            ).verdict,
+        ).toBe('same');
+        expect(
+            compareTraces(thumb('width="320" height="180"'), {
+                heads: ['span class="x"'],
+                pieces: [[0]],
+            }).verdict,
+        ).toBe('layout');
+    });
+
     it('tells a match from wider words and from other boxes', () => {
         const renumbered = {
             heads: ['p class="b"', 'div class="a"'],

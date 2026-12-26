@@ -8,6 +8,7 @@ use App\Domain\Billing\Models\CouponProduct;
 use App\Domain\Billing\Queries\CouponProductChoices;
 use App\Domain\Catalog\Models\Product;
 use App\Domain\Catalog\Models\ProductMedia;
+use App\Domain\Wholesale\Actions\ManageWholesaleProfitRules;
 use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -100,4 +101,17 @@ it('shows the products a coupon holds with their BPC and photo', function () {
             ->where('coupon.included_products.0.sku', 'KETTLE-1')
             ->where('coupon.included_products.0.image', fn (?string $image) => str_contains((string) $image, 'catalog/products/'))
             ->where('coupon.excluded_products', []));
+});
+
+it('shows a product\'s own profit rule with its BPC and photo on the wholesale tab', function () {
+    $kettle = couponPickerProduct('Electric Kettle', 'KETTLE-1', photo: true);
+    app(ManageWholesaleProfitRules::class)->saveFor(testPlatformStaff(PlatformRole::SuperAdmin), $kettle, Money::fromDecimal('50.00', Currency::BDT), null, null, true);
+
+    $this->actingAs($this->admin)->get(route('admin.coupons.index', ['module' => 'wholesale']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('protection.overrides.0.target', 'product')
+            ->where('protection.overrides.0.label', 'Electric Kettle')
+            ->where('protection.overrides.0.sku', 'KETTLE-1')
+            ->where('protection.overrides.0.image', fn (?string $image) => str_contains((string) $image, 'catalog/products/')));
 });
