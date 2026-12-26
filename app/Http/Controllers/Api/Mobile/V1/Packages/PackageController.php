@@ -73,7 +73,7 @@ class PackageController extends MobileController
 
         $packages = Package::query()
             ->publiclyListed()
-            ->with('features')
+            ->with(['features', 'buildsOn'])
             ->get()
             ->map(fn (Package $package) => [
                 'package' => $package,

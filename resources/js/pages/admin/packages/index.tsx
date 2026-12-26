@@ -1,8 +1,14 @@
 import { Head, router } from '@inertiajs/react';
-import { Archive, Package as PackageIcon, Pencil, Plus } from 'lucide-react';
-import { useState } from 'react';
+import {
+    Archive,
+    Copy,
+    Package as PackageIcon,
+    Pencil,
+    Plus,
+} from 'lucide-react';
 import PackageController from '@/actions/App/Http/Controllers/Admin/PackageController';
 import ConfirmButton from '@/components/confirm/confirm-button';
+import { useCouponDrawer } from '@/components/coupons/coupon-form-sidebar';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -13,7 +19,7 @@ import { Button } from '@/components/ui/button';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useTranslation } from '@/hooks/use-translation';
 import type { PackageFeatureDefinition, PackageRow } from '@/types';
-import PackageDialog from './package-dialog';
+import PackageForm from './package-form';
 
 type Props = {
     packages: PackageRow[];
@@ -43,8 +49,10 @@ export default function AdminPackages({
     can,
 }: Props) {
     const { t } = useTranslation();
-    const [editing, setEditing] = useState<PackageRow | null>(null);
-    const [creating, setCreating] = useState(false);
+    // One side panel for making and changing a package (D136); a fresh form
+    // each time it opens.
+    const drawer = useCouponDrawer<{ row: PackageRow | null }>();
+    const create = () => drawer.show({ row: null });
 
     const live = packages.filter((row) => !row.is_archived);
     const archived = packages.filter((row) => row.is_archived);
@@ -73,7 +81,7 @@ export default function AdminPackages({
                     description={t('package.description')}
                     actions={
                         can.create ? (
-                            <Button size="sm" onClick={() => setCreating(true)}>
+                            <Button size="sm" onClick={create}>
                                 <Plus className="size-4" />
                                 {t('package.add')}
                             </Button>
@@ -88,10 +96,7 @@ export default function AdminPackages({
                         description={t('package.empty_description')}
                         action={
                             can.create ? (
-                                <Button
-                                    size="sm"
-                                    onClick={() => setCreating(true)}
-                                >
+                                <Button size="sm" onClick={create}>
                                     <Plus className="size-4" />
                                     {t('package.add')}
                                 </Button>
@@ -104,7 +109,8 @@ export default function AdminPackages({
                             <PackageCard
                                 key={row.id}
                                 row={row}
-                                onEdit={() => setEditing(row)}
+                                onEdit={() => drawer.show({ row })}
+                                canCopy={can.create}
                             />
                         ))}
                     </ul>
@@ -130,23 +136,21 @@ export default function AdminPackages({
                 )}
             </PageContainer>
 
-            <PackageDialog
-                open={creating}
-                onOpenChange={setCreating}
-                row={null}
-                features={features}
-                chargeTypes={chargeTypes}
-                frequencies={frequencies}
-            />
-
-            <PackageDialog
-                open={editing !== null}
-                onOpenChange={(open) => !open && setEditing(null)}
-                row={editing}
-                features={features}
-                chargeTypes={chargeTypes}
-                frequencies={frequencies}
-            />
+            {drawer.target !== null && (
+                <PackageForm
+                    key={drawer.key}
+                    open={drawer.open}
+                    onClose={drawer.hide}
+                    row={drawer.target.row}
+                    packages={live.map((one) => ({
+                        slug: one.id,
+                        name: one.name,
+                    }))}
+                    features={features}
+                    chargeTypes={chargeTypes}
+                    frequencies={frequencies}
+                />
+            )}
         </>
     );
 }
@@ -154,9 +158,11 @@ export default function AdminPackages({
 function PackageCard({
     row,
     onEdit,
+    canCopy = false,
 }: {
     row: PackageRow;
     onEdit?: () => void;
+    canCopy?: boolean;
 }) {
     const { t } = useTranslation();
     const confirm = useConfirm();
@@ -181,12 +187,19 @@ function PackageCard({
     return (
         <li className="flex flex-col gap-3 p-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0 space-y-1">
-                <p className="font-medium">
-                    {row.name}
-                    <span className="text-muted-foreground font-normal">
-                        {' · '}
-                        {row.id}
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                    <span>
+                        {row.name}
+                        <span className="text-muted-foreground font-normal">
+                            {' · '}
+                            {row.id}
+                        </span>
                     </span>
+                    {row.badge && (
+                        <span className="bg-brand text-brand-foreground rounded-full px-2 py-0.5 text-xs font-semibold tracking-wide uppercase">
+                            {row.badge}
+                        </span>
+                    )}
                 </p>
 
                 {row.short_description && (
@@ -267,6 +280,24 @@ function PackageCard({
                         >
                             <Pencil className="size-4" />
                             {t('package.actions.edit')}
+                        </Button>
+                    )}
+
+                    {canCopy && !row.is_archived && (
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="max-sm:border-input max-sm:border"
+                            onClick={() =>
+                                router.post(
+                                    PackageController.copy.url(row.id),
+                                    {},
+                                    { preserveScroll: true },
+                                )
+                            }
+                        >
+                            <Copy className="size-4" />
+                            {t('package.actions.copy')}
                         </Button>
                     )}
 

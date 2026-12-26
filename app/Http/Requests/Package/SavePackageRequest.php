@@ -4,6 +4,7 @@ namespace App\Http\Requests\Package;
 
 use App\Domain\Package\Actions\ManagePackages;
 use App\Domain\Package\Enums\PackageFeature;
+use App\Domain\Package\Enums\PackageFeatureType;
 use App\Domain\Package\Models\Package;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
@@ -20,6 +21,9 @@ class SavePackageRequest extends FormRequest
 
     /** How often a charge recurs. */
     public const FREQUENCIES = ['once', 'monthly', 'quarterly', 'yearly'];
+
+    /** The most lines a card may carry (D136). */
+    public const MAX_CARD_LINES = 12;
 
     /**
      * Authorisation is the controller's, through the policy — one lookup, one
@@ -50,7 +54,21 @@ class SavePackageRequest extends FormRequest
             ],
 
             'short_description' => ['nullable', 'string', 'max:255'],
+            'short_description_bn' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
+
+            // What the card says (D136): a badge, its own lines in English
+            // and Bangla, and the package it says it includes.
+            'badge' => ['nullable', 'string', 'max:40'],
+            'badge_bn' => ['nullable', 'string', 'max:40'],
+            'card_lines' => ['sometimes', 'nullable', 'array', 'max:'.self::MAX_CARD_LINES],
+            'card_lines.*.en' => ['required', 'string', 'max:160'],
+            'card_lines.*.bn' => ['nullable', 'string', 'max:160'],
+            'builds_on' => [
+                'nullable', 'string',
+                Rule::exists(Package::class, 'slug')->whereNull('deleted_at'),
+                Rule::notIn([$package instanceof Package ? $package->slug : '']),
+            ],
 
             // Entered in Taka by the administrator; parsed into exact Money in
             // packageAttributes() below, at this HTTP boundary (D26, §36.1).
@@ -91,13 +109,35 @@ class SavePackageRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             $data = $validator->getData();
 
-            foreach (array_keys($data['features'] ?? []) as $key) {
-                if (PackageFeature::tryFrom((string) $key) === null) {
+            foreach ($data['features'] ?? [] as $key => $value) {
+                $feature = PackageFeature::tryFrom((string) $key);
+
+                if ($feature === null) {
                     // A feature nobody can read is one that silently grants
                     // nothing, which is worse than a rejected form.
                     $validator->errors()->add(
                         "features.{$key}",
                         __('“:key” is not a package feature.', ['key' => $key]),
+                    );
+
+                    continue;
+                }
+
+                // A limit is a whole number, none at all (0), or unlimited,
+                // said in so many words (D136): a blank box is not unlimited.
+                if ($feature->type() === PackageFeatureType::Limit
+                    && ! in_array($value, [null, '', ManagePackages::UNLIMITED], true)
+                    && filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+                    $validator->errors()->add(
+                        "features.{$key}",
+                        __('package.form.limit_invalid'),
+                    );
+                }
+
+                if ($value === ManagePackages::UNLIMITED && $feature->type() === PackageFeatureType::Limit && ! $feature->allowsUnlimited()) {
+                    $validator->errors()->add(
+                        "features.{$key}",
+                        __('package.form.limit_needs_figure'),
                     );
                 }
             }
@@ -159,7 +199,25 @@ class SavePackageRequest extends FormRequest
     public function packageAttributes(): array
     {
         $currency = Currency::tryFrom((string) $this->string('currency_code')) ?? Currency::base();
-        $attributes = $this->safe()->except(['features', 'charges', 'fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance']);
+        $attributes = $this->safe()->except(['features', 'charges', 'fee', 'registration_fee', 'renewal_fee', 'minimum_price', 'required_deposit', 'minimum_balance', 'card_lines', 'builds_on']);
+        $validated = $this->validated();
+
+        // Left alone when the form does not send them, so an older form or
+        // client saving a package never wipes what its card says.
+        if (array_key_exists('card_lines', $validated)) {
+            $attributes['card_lines'] = $this->cardLines();
+        }
+
+        if (array_key_exists('builds_on', $validated)) {
+            $attributes['builds_on_package_id'] = filled($validated['builds_on'])
+                ? Package::query()->where('slug', $validated['builds_on'])->value('id')
+                : null;
+        }
+
+        // No grace is zero days: the column holds a number, never nothing.
+        if (array_key_exists('grace_period_days', $attributes) && $attributes['grace_period_days'] === null) {
+            $attributes['grace_period_days'] = 0;
+        }
 
         return [
             ...$attributes,
@@ -170,6 +228,33 @@ class SavePackageRequest extends FormRequest
             'required_deposit' => DecimalAmount::parseOrNull($this->validated('required_deposit'), $currency),
             'minimum_balance' => DecimalAmount::parseOrNull($this->validated('minimum_balance'), $currency),
         ];
+    }
+
+    /**
+     * The card's lines, trimmed, in the order written; null when there are
+     * none, so the card falls back to lines from the package's settings.
+     *
+     * @return array<int, array{en: string, bn: string|null}>|null
+     */
+    protected function cardLines(): ?array
+    {
+        /** @var array<int, array{en?: mixed, bn?: mixed}> $lines */
+        $lines = $this->validated('card_lines') ?? [];
+
+        $clean = [];
+
+        foreach ($lines as $line) {
+            $english = trim((string) ($line['en'] ?? ''));
+
+            if ($english === '') {
+                continue;
+            }
+
+            $bangla = trim((string) ($line['bn'] ?? ''));
+            $clean[] = ['en' => $english, 'bn' => $bangla === '' ? null : $bangla];
+        }
+
+        return $clean === [] ? null : $clean;
     }
 
     /**

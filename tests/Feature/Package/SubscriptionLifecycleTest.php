@@ -21,6 +21,8 @@ use App\Support\Money\Currency;
 use App\Support\Money\Money;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 
 /*
  * The subscription clock, and ending a term early (P1-41, §8.2, §8.4).
@@ -29,12 +31,12 @@ use Illuminate\Support\Str;
  * each idempotent by transition rather than by a marker table.
  */
 
-function lifecyclePackage(?int $staffLimit = null, int $graceDays = 14): Package
+function lifecyclePackage(?int $staffLimit = null, int $graceDays = 14, string $fee = '5000.00'): Package
 {
     $package = Package::create([
         'slug' => 'life-'.Str::lower(Str::random(8)),
         'name' => 'Growth',
-        'fee' => Money::fromDecimal('5000.00', Currency::BDT),
+        'fee' => Money::fromDecimal($fee, Currency::BDT),
         'renewal_fee' => Money::fromDecimal('4000.00', Currency::BDT),
         'renewal_frequency' => 'yearly',
         'validity_days' => 365,
@@ -231,8 +233,10 @@ describe('the daily sweep', function () {
 });
 
 describe('cancelling a term', function () {
+    // Cancelling is for a free package: a paid one is the partner's for good
+    // and only moves up (D136), as the last tests here say.
     it('stops the package now and says so in the record', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         app(CancelSubscription::class)->handle($term, $account->owner, 'Closing the shop for the season.');
@@ -245,7 +249,7 @@ describe('cancelling a term', function () {
     });
 
     it('records who cancelled and why', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         app(CancelSubscription::class)->handle($term, $account->owner, 'Closing the shop for the season.');
@@ -258,7 +262,7 @@ describe('cancelling a term', function () {
     });
 
     it('requires a reason', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         expect(fn () => app(CancelSubscription::class)->handle($term, $account->owner, ' '))
@@ -268,7 +272,7 @@ describe('cancelling a term', function () {
     it('refuses a term that has already closed', function () {
         // Through the status machine: cancelled, expired and superseded are
         // terminal, and cancelling one twice would rewrite history.
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         app(CancelSubscription::class)->handle($term, $account->owner, 'Closing the shop.');
@@ -280,7 +284,7 @@ describe('cancelling a term', function () {
     it('tells the account holder', function () {
         Notification::fake();
 
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         app(CancelSubscription::class)->handle($term, $account->owner, 'Closing the shop.');
@@ -289,7 +293,7 @@ describe('cancelling a term', function () {
     });
 
     it('is reachable from the account\'s own screen and nobody else\'s', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
         [$stranger] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
@@ -305,7 +309,7 @@ describe('cancelling a term', function () {
     });
 
     it('is the owner\'s to cancel, not any member\'s', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
         $member = User::factory()->staffOf($account, AccountRole::Manager)->create();
 
@@ -323,11 +327,30 @@ describe('cancelling a term', function () {
     });
 
     it('lets a blank reason through at the route: it is optional', function () {
-        $package = lifecyclePackage();
+        $package = lifecyclePackage(fee: '0.00');
         [$account] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
 
         $this->actingAs($account->owner)
             ->post(route('subscription.cancel'), ['reason' => ''])
             ->assertSessionDoesntHaveErrors('reason');
+    });
+
+    it('never cancels a paid package, from the action or the screen (D136)', function () {
+        $package = lifecyclePackage();
+        [$account, $term] = lifecycleTerm($package, UserPackageStatus::Active, '+100 days', '+114 days');
+
+        expect(fn () => app(CancelSubscription::class)->handle($term, $account->owner, 'Closing the shop for the season.'))
+            ->toThrow(RuntimeException::class);
+
+        $this->actingAs($account->owner)
+            ->get(route('subscription.show'))
+            ->assertInertia(fn (Assert $page) => $page->where('can.cancel', false));
+
+        $this->actingAs($account->owner)
+            ->from(route('subscription.show'))
+            ->post(route('subscription.cancel'), ['reason' => 'Closing the shop for the season.'])
+            ->assertSessionHasErrors('reason');
+
+        expect($term->refresh()->status)->toBe(UserPackageStatus::Active);
     });
 });
