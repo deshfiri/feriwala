@@ -1,5 +1,6 @@
 import GatewayFxNote, { type GatewayFx } from '@/components/gateway-fx-note';
 import GatewayName from '@/components/gateway-name';
+import MoneyAmount from '@/components/money-amount';
 import { useTranslation } from '@/hooks/use-translation';
 import { cn } from '@/lib/utils';
 import type { Money } from '@/lib/money';
@@ -45,7 +46,8 @@ export default function PaymentMethodOption({
     return (
         <label
             className={cn(
-                'flex items-center gap-3 rounded-lg border p-3 text-sm transition-colors',
+                // One height for every way to pay, room for a name and one line under it (owner 2026-12-26).
+                'flex min-h-18 items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors',
                 usable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
                 selected && usable
                     ? 'border-brand bg-brand-subtle'
@@ -60,33 +62,48 @@ export default function PaymentMethodOption({
                 checked={selected && usable}
                 disabled={!usable}
                 onChange={onSelect}
-                className="accent-brand"
+                className="accent-brand shrink-0"
             />
-            <span className="min-w-0">
+            <span className="min-w-0 flex-1">
                 <GatewayName name={option.name} label={option.label} />
                 <GatewayFxNote fx={option.fx} />
-                {isWallet && option.balance && !asPart && (
-                    <span className="text-muted-foreground block text-xs">
-                        {t('wallet.pay.available', {
-                            amount: option.balance.formatted,
-                        })}
-                    </span>
-                )}
                 {asPart && (
-                    <span className="text-muted-foreground block text-xs">
+                    <span className="text-muted-foreground mt-0.5 block text-xs">
                         {t('wallet.pay.part', { amount: part?.formatted })}
                     </span>
                 )}
-                {!usable && (
-                    <span className="text-danger block text-xs">
-                        {t(
-                            option.balance
-                                ? 'wallet.pay.insufficient'
-                                : 'wallet.pay.no_wallet',
-                        )}
-                    </span>
-                )}
             </span>
+            {/*
+             * The wallet's balance as a figure, label over amount, on the
+             * row's right, like a figure card: never a line of small print
+             * under the name that makes this row taller than the others.
+             * Paying part (D138) shows only its own line: the breakdown under
+             * the rows already gives the balance.
+             */}
+            {isWallet && option.balance && !asPart && (
+                <span
+                    className="flex shrink-0 flex-col items-end gap-0.5 text-right"
+                    data-test="wallet-balance"
+                >
+                    <span
+                        className={cn(
+                            'text-xs',
+                            usable ? 'text-muted-foreground' : 'text-danger',
+                        )}
+                    >
+                        {t(usable ? 'wallet.pay.balance' : 'wallet.pay.short')}
+                    </span>
+                    <MoneyAmount
+                        amount={option.balance}
+                        className="font-semibold"
+                    />
+                </span>
+            )}
+            {!usable && !option.balance && (
+                <span className="text-danger shrink-0 text-right text-xs">
+                    {t('wallet.pay.no_wallet')}
+                </span>
+            )}
         </label>
     );
 }
