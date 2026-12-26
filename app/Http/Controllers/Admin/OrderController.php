@@ -225,7 +225,8 @@ class OrderController extends Controller
                 'value' => $tab->value,
                 'kind' => $tab->stage() === null ? 'all' : ($tab->stage()->isStep() ? 'step' : 'exception'),
             ], AdminOrderTab::cases()),
-            'statuses' => array_map(fn (OrderStatus $status) => $status->value, OrderStatus::cases()),
+            // Only the statuses the open tab's orders have now, with how many (owner 2026-12-26).
+            'statuses' => $index->statusOptions($filters),
             'sources' => array_map(fn (OrderSource $source) => $source->value, OrderSource::cases()),
             'payment_states' => array_map(fn (OrderPaymentState $state) => $state->value, OrderPaymentState::cases()),
             'payment_methods' => AdminOrderIndex::METHODS,

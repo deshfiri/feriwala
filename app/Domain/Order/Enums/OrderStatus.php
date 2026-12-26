@@ -155,6 +155,41 @@ enum OrderStatus: string implements TransitionableState
     }
 
     /**
+     * The tab a status is listed under in the order list's "Any status" box on
+     * "All": where an order with this status and nothing else said would stand.
+     * Only the box's grouping; an order's stage is still worked out from all of
+     * its tracks ({@see OrderStage::of()}).
+     */
+    public function homeStage(): OrderStage
+    {
+        return match ($this) {
+            self::Draft, self::New, self::PendingConfirmation,
+            self::CustomerVerificationPending, self::PaymentPending => OrderStage::Pending,
+
+            self::Confirmed, self::Paid => OrderStage::Confirmed,
+
+            self::Processing, self::StockReserved, self::ReadyForFulfillment,
+            self::Picking, self::Packing => OrderStage::Processing,
+
+            self::ReadyForPickup, self::CourierAssigned => OrderStage::Packed,
+
+            self::Shipped, self::InTransit => OrderStage::Shipped,
+
+            self::Delivered, self::Completed, self::ReturnRequested,
+            self::ReturnApproved, self::Returning => OrderStage::Delivered,
+
+            self::OnHold => OrderStage::OnHold,
+            self::DeliveryFailed => OrderStage::DeliveryFailed,
+            self::Returned => OrderStage::Returned,
+
+            self::Cancelled, self::RefundPending, self::PartiallyRefunded,
+            self::Refunded => OrderStage::Cancelled,
+
+            self::Stored => OrderStage::Stored,
+        };
+    }
+
+    /**
      * The tone a status is shown in. Always beside its label, never instead of it
      * (§33.9).
      */

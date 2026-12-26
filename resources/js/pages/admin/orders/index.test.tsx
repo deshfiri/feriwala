@@ -157,7 +157,10 @@ function props() {
             { value: 'pending', kind: 'step' as const },
             { value: 'on_hold', kind: 'exception' as const },
         ],
-        statuses: ['payment_pending', 'on_hold'],
+        statuses: [
+            { value: 'payment_pending', count: 3, group: 'pending' },
+            { value: 'on_hold', count: 2, group: 'on_hold' },
+        ],
         sources: ['website'],
         payment_states: ['awaiting', 'paid'],
         payment_methods: ['cod', 'online', 'partner_gateway'],
@@ -357,6 +360,78 @@ describe('the admin order list', () => {
             tab: 'on_hold',
             status: undefined,
         });
+    });
+
+    it('offers only the statuses the tab has: grouped by tab on "All", none when there is one', () => {
+        const base = props();
+        const statusBox = () =>
+            document.querySelector(
+                '[data-test="order-status-filter"]',
+            ) as HTMLSelectElement | null;
+        const labels = () =>
+            [...(statusBox()?.options ?? [])].map(
+                (option) => option.textContent,
+            );
+
+        const all = render(
+            <AdminOrders
+                {...base}
+                statuses={[
+                    { value: 'draft', count: 1, group: 'pending' },
+                    { value: 'payment_pending', count: 1200, group: 'pending' },
+                    { value: 'on_hold', count: 2, group: 'on_hold' },
+                ]}
+            />,
+        );
+
+        expect(
+            [...(statusBox()?.querySelectorAll('optgroup') ?? [])].map(
+                (group) => group.label,
+            ),
+        ).toEqual(['orders.admin.tabs.pending', 'orders.admin.tabs.on_hold']);
+        expect(labels()).toEqual([
+            'orders.admin.all_statuses',
+            'orders.statuses.draft (1)',
+            'orders.statuses.payment_pending (1,200)',
+            'orders.statuses.on_hold (2)',
+        ]);
+
+        fireEvent.change(statusBox() as HTMLSelectElement, {
+            target: { value: 'on_hold' },
+        });
+        expect(setFilter).toHaveBeenCalledWith('status', 'on_hold');
+        all.unmount();
+
+        // A tab: only its own statuses, in one plain list.
+        const pending = render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, tab: 'pending' }}
+                statuses={[
+                    { value: 'draft', count: 1, group: 'pending' },
+                    { value: 'payment_pending', count: 3, group: 'pending' },
+                ]}
+            />,
+        );
+
+        expect(statusBox()?.querySelectorAll('optgroup')).toHaveLength(0);
+        expect(labels()).toEqual([
+            'orders.admin.all_statuses',
+            'orders.statuses.draft (1)',
+            'orders.statuses.payment_pending (3)',
+        ]);
+        pending.unmount();
+
+        // One status in the tab: nothing to choose between, so no box.
+        render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, tab: 'on_hold' }}
+                statuses={[{ value: 'on_hold', count: 2, group: 'on_hold' }]}
+            />,
+        );
+
+        expect(statusBox()).toBeNull();
     });
 
     it('opens the one order a code scanned into the search box names, and clears the box', async () => {
