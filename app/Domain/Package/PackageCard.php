@@ -98,13 +98,15 @@ class PackageCard
             }
         }
 
-        // The owner's own login is not a staff seat (StaffAllowance), so a
-        // package allowing two staff gives three logins.
+        // Staff logins, the owner's own not counted (StaffAllowance): the
+        // owner always has one, so a package with no staff says nothing.
         $staff = $feature(PackageFeature::StaffLimit);
 
-        $lines[] = $staff === null
-            ? __('package.card.auto.logins_unlimited')
-            : trans_choice('package.card.auto.logins', (int) $staff + 1, ['count' => (int) $staff + 1]);
+        if ($staff === null) {
+            $lines[] = __('package.card.auto.logins_unlimited');
+        } elseif ((int) $staff > 0) {
+            $lines[] = trans_choice('package.card.auto.logins', (int) $staff, ['count' => (int) $staff]);
+        }
 
         if ($feature(PackageFeature::ContentLibrary) === true) {
             $lines[] = __('package.card.auto.content_library');

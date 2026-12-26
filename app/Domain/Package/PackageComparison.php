@@ -73,10 +73,8 @@ class PackageComparison
                 'training' => fn (Package $package) => $this->yesNo(true),
             ],
             'support' => [
-                // The owner's own login is not a staff seat (StaffAllowance).
-                'logins' => fn (Package $package) => $this->count(
-                    ($staff = $package->feature(PackageFeature::StaffLimit)) === null ? null : (int) $staff + 1,
-                ),
+                // Staff logins: the owner's own is not counted (StaffAllowance).
+                'logins' => fn (Package $package) => $this->count($package->feature(PackageFeature::StaffLimit)),
                 'premium_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::PremiumSupport)),
                 'one_to_one_support' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::OneToOneSupport)),
                 'dedicated_consultant' => fn (Package $package) => $this->yesNo($on($package, PackageFeature::DedicatedConsultant)),

@@ -163,7 +163,6 @@ class PackageLineupCommand extends Command
                     ['en' => 'Buy from Banij at wholesale prices', 'bn' => 'হোলসেল দামে বণিজ থেকে কিনুন'],
                     ['en' => 'Premium support', 'bn' => 'প্রিমিয়াম সাপোর্ট'],
                     ['en' => 'Free training videos', 'bn' => 'ফ্রি ট্রেনিং ভিডিও'],
-                    ['en' => '1 login', 'bn' => '1টি লগইন'],
                 ],
             ],
             'features' => [
@@ -202,7 +201,7 @@ class PackageLineupCommand extends Command
                     ['en' => 'Set your own price and keep the profit', 'bn' => 'নিজের দাম ঠিক করুন, লাভ আপনার'],
                     ['en' => 'Cash on delivery and online payment', 'bn' => 'ক্যাশ অন ডেলিভারি ও অনলাইন পেমেন্ট'],
                     ['en' => 'Free product content: promotional photos and videos', 'bn' => 'ফ্রি পণ্যের কনটেন্ট: প্রোমোশনাল ছবি ও ভিডিও'],
-                    ['en' => '3 logins', 'bn' => '3টি লগইন'],
+                    ['en' => '2 staff logins', 'bn' => '2টি স্টাফ লগইন'],
                     ['en' => 'One-to-one support', 'bn' => 'ওয়ান-টু-ওয়ান সাপোর্ট'],
                 ],
             ],
@@ -216,7 +215,7 @@ class PackageLineupCommand extends Command
                 PackageFeature::HostingIncluded->value => '1',
                 PackageFeature::HostingValidityMonths->value => '12',
                 PackageFeature::ProductPublishLimit->value => ManagePackages::UNLIMITED,
-                // The owner and two staff: three logins.
+                // Two staff logins, besides the owner's own.
                 PackageFeature::StaffLimit->value => '2',
                 PackageFeature::ContentLibrary->value => '1',
                 PackageFeature::PremiumSupport->value => '1',
@@ -246,7 +245,7 @@ class PackageLineupCommand extends Command
                     ['en' => '$200 ad budget to promote your business', 'bn' => 'আপনার ব্যবসার প্রচারে $200 বিজ্ঞাপন বাজেট'],
                     ['en' => '2 websites, both set up by Banij', 'bn' => '2টি ওয়েবসাইট, দুটোই বণিজ সেট আপ করে দেয়'],
                     ['en' => 'Domain and hosting free for 2 years', 'bn' => '2 বছর ডোমেইন ও হোস্টিং ফ্রি'],
-                    ['en' => 'Unlimited logins', 'bn' => 'সীমাহীন লগইন'],
+                    ['en' => 'Unlimited staff logins', 'bn' => 'সীমাহীন স্টাফ লগইন'],
                 ],
             ],
             'features' => [

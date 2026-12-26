@@ -74,14 +74,15 @@ export function automaticCardLines(
         }
     }
 
-    // The owner's own login is not a staff seat, so two staff is three logins.
+    // Staff logins, the owner's own not counted: the owner always has one,
+    // so a package with no staff says nothing.
     const staff = limit(features, 'staff_limit');
 
-    lines.push(
-        staff === null
-            ? t('package.card.auto.logins_unlimited')
-            : t('package.card.auto.logins', { count: staff + 1 }),
-    );
+    if (staff === null) {
+        lines.push(t('package.card.auto.logins_unlimited'));
+    } else if (staff > 0) {
+        lines.push(t('package.card.auto.logins', { count: staff }));
+    }
 
     if (on(features, 'content_library')) {
         lines.push(t('package.card.auto.content_library'));

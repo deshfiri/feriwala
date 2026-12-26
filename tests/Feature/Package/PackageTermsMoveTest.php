@@ -83,7 +83,7 @@ function packageTermsCustomer(Package $package, array $overrides = [], ?callable
     return $subscription;
 }
 
-/** The new Pro: lifetime, unlimited products, three logins. */
+/** The new Pro: lifetime, unlimited products, two staff logins. */
 function packageTermsNewPro(Package $pro): Package
 {
     return app(ManagePackages::class)->update($pro, [

@@ -137,11 +137,6 @@ export default function PackageForm({
     const setLines = (lines: { en: string; bn: string }[]) =>
         setData('card_lines', lines);
 
-    // The lines read staff seats, as the package stores them.
-    const seatFeatures = {
-        ...data.features,
-        staff_limit: staffSeats(data.features.staff_limit),
-    };
     const writtenLines = data.card_lines.filter(
         (line) => line.en.trim() !== '',
     );
@@ -162,7 +157,7 @@ export default function PackageForm({
                           ? line.bn
                           : line.en,
                   )
-                : automaticCardLines(seatFeatures, t),
+                : automaticCardLines(data.features, t),
         is_lifetime: data.lifetime,
         validity_days: data.validity_days ? Number(data.validity_days) : null,
     };
@@ -178,12 +173,6 @@ export default function PackageForm({
                 grace_period_days: lifetime ? '0' : current.grace_period_days,
                 renewal_fee: lifetime ? '' : current.renewal_fee,
                 renewal_frequency: lifetime ? '' : current.renewal_frequency,
-                // The editor counts logins with the owner's; the package
-                // stores staff seats, which leave the owner out.
-                features: {
-                    ...current.features,
-                    staff_limit: staffSeats(current.features.staff_limit),
-                },
                 card_lines: current.card_lines
                     .filter((line) => line.en.trim() !== '')
                     .map((line): PackageCardLine => ({
@@ -384,10 +373,12 @@ export default function PackageForm({
                     errors={fieldErrors}
                     onFill={() =>
                         setLines(
-                            automaticCardLines(seatFeatures, t).map((line) => ({
-                                en: line,
-                                bn: '',
-                            })),
+                            automaticCardLines(data.features, t).map(
+                                (line) => ({
+                                    en: line,
+                                    bn: '',
+                                }),
+                            ),
                         )
                     }
                 />
@@ -686,13 +677,10 @@ function editorValue(
         }
 
         if (value === undefined || value === null) {
-            return feature.key === 'staff_limit' ? '1' : '';
+            return '';
         }
 
-        // Staff seats leave the owner out; the editor counts logins.
-        return feature.key === 'staff_limit'
-            ? String(Number(value) + 1)
-            : String(value);
+        return String(value);
     }
 
     return value === null || value === undefined ? '' : String(value);
@@ -709,15 +697,6 @@ function groupDigits(typed: string): string {
         whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',') +
         (fraction === undefined ? '' : `.${fraction}`)
     );
-}
-
-/** Logins as the editor counts them, the owner's included, back to staff seats. */
-function staffSeats(logins: string): string {
-    if (logins === 'unlimited' || logins.trim() === '') {
-        return logins;
-    }
-
-    return String(Math.max(0, Number(logins) - 1));
 }
 
 function slugOf(name: string): string {
@@ -786,7 +765,7 @@ function FeatureControl({
                     <Input
                         {...props}
                         type="number"
-                        min={feature.key === 'staff_limit' ? 1 : 0}
+                        min={0}
                         inputMode="numeric"
                         value={unlimited ? '' : value}
                         placeholder={unlimited ? noCap : '0'}

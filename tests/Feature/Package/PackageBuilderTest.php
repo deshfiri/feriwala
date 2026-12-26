@@ -264,8 +264,8 @@ describe('the card', function () {
             '2 websites, set up by Banij',
             'Domain and hosting free for 2 years',
             'Sell unlimited products. Banij packs and delivers every order',
-            // Two staff and the owner.
-            '3 logins',
+            // Staff only: the owner's own login is not counted.
+            '2 staff logins',
         ]);
     });
 
@@ -280,8 +280,8 @@ describe('the card', function () {
             PackageFeature::AdBudgetUsd->value => '1500',
         ]);
 
+        // No staff: the owner's own login goes without saying.
         expect(app(PackageCard::class)->automatic($package->fresh('features')))->toBe([
-            '1 login',
             'Free product content: promotional photos and videos',
             'Premium support',
             'One-to-one support',
@@ -380,7 +380,7 @@ describe('choosing a package', function () {
             ->and($rows['coupons'])->toBe(['Not included', 'Not included'])
             ->and($rows['content_library'])->toBe(['Not included', 'Included'])
             ->and($rows['training'])->toBe(['Included', 'Included'])
-            ->and($rows['logins'])->toBe(['1', 'Unlimited'])
+            ->and($rows['logins'])->toBe(['Not included', 'Unlimited'])
             ->and($rows['premium_support'])->toBe(['Included', 'Included'])
             ->and($rows['one_to_one_support'])->toBe(['Not included', 'Included'])
             ->and($rows['dedicated_consultant'])->toBe(['Not included', 'Included'])

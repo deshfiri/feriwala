@@ -26,8 +26,8 @@ const t = translatorOf({
                     '{1} Sell 1 product. Banij packs and delivers every order|[2,*] Sell up to :count products. Banij packs and delivers every order',
                 products_unlimited:
                     'Sell unlimited products. Banij packs and delivers every order',
-                logins: '{1} 1 login|[2,*] :count logins',
-                logins_unlimited: 'Unlimited logins',
+                logins: '{1} 1 staff login|[2,*] :count staff logins',
+                logins_unlimited: 'Unlimited staff logins',
                 content_library:
                     'Free product content: promotional photos and videos',
                 premium_support: 'Premium support',
@@ -57,7 +57,6 @@ describe('automaticCardLines', () => {
                 t,
             ),
         ).toEqual([
-            '1 login',
             'Free product content: promotional photos and videos',
             'Premium support',
             'One-to-one support',
@@ -88,11 +87,11 @@ describe('automaticCardLines', () => {
             '2 websites, set up by Banij',
             'Domain and hosting free for 2 years',
             'Sell unlimited products. Banij packs and delivers every order',
-            '3 logins',
+            '2 staff logins',
         ]);
     });
 
-    it('says one login for a package with no staff, and nothing about a website it lacks', () => {
+    it('says nothing about staff for a package with none, nor about a website it lacks', () => {
         expect(
             automaticCardLines(
                 {
@@ -103,7 +102,7 @@ describe('automaticCardLines', () => {
                 },
                 t,
             ),
-        ).toEqual(['Buy from Banij at wholesale prices', '1 login']);
+        ).toEqual(['Buy from Banij at wholesale prices']);
     });
 
     it('splits domain and hosting when they run for different times', () => {
@@ -124,7 +123,7 @@ describe('automaticCardLines', () => {
             'Your own website, set up by Banij',
             'Domain free for 1 year',
             'Hosting free for 6 months',
-            'Unlimited logins',
+            'Unlimited staff logins',
         ]);
     });
 });
