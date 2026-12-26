@@ -164,6 +164,19 @@ function CurrentTerm({
 
         return all;
     }, []);
+    // Two columns of whole groups, split near the middle (a heading counts as a row).
+    const weight = (group: (typeof groups)[number]) => group.rows.length + 1;
+    const half = groups.reduce((sum, group) => sum + weight(group), 0) / 2;
+    const columns: (typeof groups)[] = [[], []];
+    let filled = 0;
+
+    for (const group of groups) {
+        const left =
+            columns[1].length === 0 &&
+            (columns[0].length === 0 || filled + weight(group) / 2 <= half);
+        columns[left ? 0 : 1].push(group);
+        filled += left ? weight(group) : 0;
+    }
 
     return (
         <SectionCard
@@ -262,39 +275,46 @@ function CurrentTerm({
                             package alone: what it has, never what it has not.
                             The groups side by side, so the list stays short. */}
                         {/* One item to a row, each group under its small
-                            heading, the figure at the right. */}
+                            heading, the figure at the right; the groups in
+                            two columns of about the same length. */}
                         <div
-                            className="space-y-5 text-sm"
+                            className="grid gap-x-10 gap-y-5 text-sm md:grid-cols-2"
                             data-test="package-includes"
                         >
-                            {groups.map((group) => (
-                                <section key={group.key}>
-                                    <h4 className="text-muted-foreground border-border border-b pb-2 text-xs font-semibold tracking-wide uppercase">
-                                        {group.label}
-                                    </h4>
-                                    <ul className="divide-border divide-y">
-                                        {group.rows.map((row) => (
-                                            <li
-                                                key={row.key}
-                                                className="flex items-center justify-between gap-4 py-2.5"
-                                            >
-                                                <span className="flex min-w-0 items-center gap-2.5">
-                                                    <Check
-                                                        className="text-brand size-4 shrink-0"
-                                                        strokeWidth={3}
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>{row.label}</span>
-                                                </span>
-                                                {row.kind !== 'yes' && (
-                                                    <span className="shrink-0 font-semibold tabular-nums">
-                                                        {row.text}
-                                                    </span>
-                                                )}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                </section>
+                            {columns.map((column, index) => (
+                                <div key={index} className="space-y-5">
+                                    {column.map((group) => (
+                                        <section key={group.key}>
+                                            <h4 className="text-muted-foreground border-border border-b pb-2 text-xs font-semibold tracking-wide uppercase">
+                                                {group.label}
+                                            </h4>
+                                            <ul className="divide-border divide-y">
+                                                {group.rows.map((row) => (
+                                                    <li
+                                                        key={row.key}
+                                                        className="flex items-center justify-between gap-4 py-2.5"
+                                                    >
+                                                        <span className="flex min-w-0 items-center gap-2.5">
+                                                            <Check
+                                                                className="text-brand size-4 shrink-0"
+                                                                strokeWidth={3}
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>
+                                                                {row.label}
+                                                            </span>
+                                                        </span>
+                                                        {row.kind !== 'yes' && (
+                                                            <span className="shrink-0 font-semibold tabular-nums">
+                                                                {row.text}
+                                                            </span>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    ))}
+                                </div>
                             ))}
                         </div>
                     </div>
