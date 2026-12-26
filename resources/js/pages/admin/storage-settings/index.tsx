@@ -172,7 +172,6 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                     <FormField
                                         label={t('storage_settings.reason')}
                                         error={enableErrors.reason}
-                                        required
                                         className="mb-3 max-w-md"
                                     >
                                         {(f) => (
@@ -540,7 +539,6 @@ export default function StorageSettingsIndex({ settings, files, can }: Props) {
                                     <FormField
                                         label={t('storage_settings.reason')}
                                         error={errors.reason}
-                                        required
                                         className="max-w-md"
                                     >
                                         {(f) => (

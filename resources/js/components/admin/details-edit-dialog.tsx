@@ -229,7 +229,10 @@ function Sections({
         onDirty(changed.length > 0);
     }, [changed.length, onDirty]);
 
-    const refresh = () => setNow(read());
+    // Read just after the event, never during it. Drawn again between a
+    // list's `input` and its `change`, a select fell back to its old value
+    // and the reason picked was lost (2026-12-27).
+    const refresh = () => window.setTimeout(() => setNow(read()), 0);
 
     return (
         <Form
@@ -250,7 +253,7 @@ function Sections({
             onInput={refresh}
             // A choice made in a list drawn outside the form (a country, an
             // area) reaches here through React; read it once it has landed.
-            onClick={() => window.setTimeout(refresh, 0)}
+            onClick={refresh}
             // The server checks every field and names the one that is wrong.
             noValidate
             className="flex min-h-0 flex-1 flex-col"

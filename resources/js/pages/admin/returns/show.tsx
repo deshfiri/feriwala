@@ -134,7 +134,6 @@ export default function AdminReturn({
             label={t('returns.admin.reason')}
             description={t('returns.admin.reason_help')}
             error={error}
-            required
         >
             {(field) => (
                 <ReasonTextarea

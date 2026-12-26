@@ -10,6 +10,7 @@ use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\SupplierProfile;
 use App\Models\User;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -33,10 +34,13 @@ class UpdateSupplierProfileByStaff
 
     /**
      * @param  array<string, mixed>  $input
+     * @param  list<string>  $kept  Fields the form did not send: kept exactly
+     *                              as they are on record, so neither checked
+     *                              nor changed.
      *
      * @throws ValidationException
      */
-    public function handle(User $actor, Supplier $supplier, array $input): Supplier
+    public function handle(User $actor, Supplier $supplier, array $input, array $kept = []): Supplier
     {
         $input = $this->profile->normalise([...$input, 'email' => $supplier->email]);
 
@@ -45,7 +49,7 @@ class UpdateSupplierProfileByStaff
             $input['identity_document_number'] = $supplier->identity_document_number;
         }
 
-        $rules = $this->profile->rules($supplier);
+        $rules = Arr::except($this->profile->rules($supplier), $kept);
         $validated = validator($input, [...$rules, 'reason' => ['required', 'string', 'max:1000']], $this->profile->messages())->validate();
 
         $changes = collect($this->profile->columns($validated))

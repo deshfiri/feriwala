@@ -248,7 +248,6 @@ export default function AdminSupplierOfferShow({
                                                     'supplier.admin.offers.reason',
                                                 )}
                                                 error={errors.reason}
-                                                required
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea
@@ -395,7 +394,6 @@ export default function AdminSupplierOfferShow({
                                                     'supplier.admin.offers.reason',
                                                 )}
                                                 error={errors.reason}
-                                                required
                                             >
                                                 {(field) => (
                                                     <ReasonTextarea

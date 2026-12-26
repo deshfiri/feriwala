@@ -154,18 +154,24 @@ class ManagedSupplierController extends Controller
 
         // Each card's pop-up sends only its own fields (D130): whatever it
         // leaves out stays exactly as it is on record.
+        // Those are kept, not checked again: a field empty on record (an older
+        // vendor with no business type) must not stop another card's save.
+        $kept = [];
+
         foreach (SupplierProfile::FIELDS as $field) {
             if (! array_key_exists($field, $input)) {
                 $input[$field] = $supplier->getAttribute($field);
+                $kept[] = $field;
             }
         }
 
         foreach ($given as $block => $place) {
             $input[$block] = $places->preview($place);
+            $kept = array_values(array_diff($kept, [$block]));
         }
 
-        DB::transaction(function () use ($request, $supplier, $update, $input, $places, $given, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
-            $update->handle($this->actor($request), $supplier, $input);
+        DB::transaction(function () use ($request, $supplier, $update, $input, $kept, $places, $given, $kycValues, $kycOnBehalf, $typed, $enteredDetails): void {
+            $update->handle($this->actor($request), $supplier, $input, $kept);
             $places->save($supplier->refresh(), $given);
 
             if ($kycValues !== []) {
