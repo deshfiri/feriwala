@@ -327,6 +327,89 @@ describe('a package Banij assigns', function () {
         expect($account->refresh()->status)->toBe(AccountStatus::PackageSelectionPending);
     });
 
+    it('keeps a payment made outside Banij when its package is removed, and Banij chooses the next', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'paid',
+                'reason' => 'Paid in cash at the office.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $this->account->public_id), ['reason' => 'Wrong package chosen.'])
+            ->assertSessionHasNoErrors();
+
+        $account = $this->account->refresh();
+        $requirements = app(ActivationRequirements::class);
+
+        // The money stays: not asked to pay again, and the record of it unchanged.
+        expect($account->activationPaidOutsidePlatform())->toBeTrue()
+            ->and($account->activation_payment_waived_by)->toBe($this->superAdmin->id)
+            ->and($account->activation_payment_waiver_reason)->toBe('Paid outside the platform: Paid in cash at the office.')
+            ->and($requirements->activationPaid($account))->toBeTrue()
+            ->and($requirements->awaitsPackageFromBanij($account))->toBeTrue()
+            ->and($requirements->unmet($account))->toContain('No package is assigned yet.')
+            ->and(AuditLog::query()->where('action', 'package.removed_for_onboarding')->sole()->after)
+            ->toMatchArray(['paid_outside' => true]);
+
+        // The partner waits for Banij's choice: nothing to choose, nothing to pay.
+        $this->actingAs($account->owner)
+            ->get(route('onboarding.status'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('progress.current_step', 'package')
+                ->where('progress.action', null)
+                ->where('progress.package.heading', __('onboarding.assigned.choosing_heading')));
+
+        $this->actingAs($account->owner)->post(route('packages.select', onboardingSyncPackage()->slug));
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->exists())->toBeFalse();
+
+        $this->actingAs($this->superAdmin)
+            ->get(route('admin.accounts.show', $account->public_id))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('package_payment.kept', true)
+                ->where('package_payment.paid_outside', true));
+    });
+
+    it('pays the next package Banij assigns with the payment kept, and never asks for it again', function () {
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => onboardingSyncPackage()->slug,
+                'payment' => 'paid',
+                'reason' => 'Paid in cash at the office.',
+            ]);
+        $this->actingAs($this->superAdmin)
+            ->delete(route('admin.accounts.remove-package', $this->account->public_id), ['reason' => 'Wrong package chosen.']);
+
+        $next = onboardingSyncPackage();
+
+        // Not paid would charge the partner twice.
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => $next->slug,
+                'payment' => 'due',
+                'reason' => 'The right package.',
+            ])
+            ->assertSessionHasErrors('package');
+
+        $this->actingAs($this->superAdmin)
+            ->post(route('admin.accounts.assign-package', $this->account->public_id), [
+                'package' => $next->slug,
+                'payment' => 'paid',
+                'reason' => 'The right package.',
+            ])
+            ->assertSessionHasNoErrors();
+
+        $account = $this->account->refresh();
+
+        expect(UserPackage::query()->where('business_account_id', $account->id)->where('status', UserPackageStatus::PendingPayment)->sole()->package_id)->toBe($next->id)
+            ->and($account->activation_payment_waiver_reason)->toBe('Paid outside the platform: Paid in cash at the office.')
+            ->and(app(ActivationRequirements::class)->awaitsPackageFromBanij($account))->toBeFalse()
+            ->and(app(ActivationRequirements::class)->unmet($account))->not->toContain('No package is assigned yet.')
+            ->and(onboardingSyncStates($account))->toMatchArray(['package' => 'done', 'payment' => 'done']);
+    });
+
     it('leaves an activated partner\'s package alone', function () {
         $active = testAccountWithPackageFeatures([], AccountStatus::Active);
         $term = UserPackage::query()->where('business_account_id', $active->id)->sole();

@@ -157,7 +157,11 @@ class OnboardingProgress
                 ? ['verify_mobile', 'verification.mobile']
                 : ['verify_email', 'verification.notice'],
 
-            OnboardingStep::Package => ['choose_package', 'packages.index'],
+            // Paid outside the platform and its package removed: Banij
+            // chooses the next one, so there is nothing to choose here.
+            OnboardingStep::Package => $facts->awaitingPackageFromBanij
+                ? [null, null]
+                : ['choose_package', 'packages.index'],
 
             // Only a package awaiting payment can be paid for. A package Banij
             // granted without saying how it is paid for waits on Banij.
@@ -258,6 +262,14 @@ class OnboardingProgress
     {
         if ($facts->activated || (! $facts->packageAssignedByBanij && ! $facts->paymentWaived)) {
             return null;
+        }
+
+        if ($facts->awaitingPackageFromBanij) {
+            return [
+                'name' => null,
+                'heading' => $this->line('onboarding.assigned.choosing_heading'),
+                'body' => $this->line('onboarding.assigned.choosing'),
+            ];
         }
 
         $name = $facts->packageName;

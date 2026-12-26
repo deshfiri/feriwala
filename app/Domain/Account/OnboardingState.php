@@ -44,6 +44,7 @@ class OnboardingState
         $kycNeedsCorrection = in_array($status, [AccountStatus::KycRejected, AccountStatus::KycResubmissionRequired], true);
 
         $submitted = $atGate || $account->hasSubmittedApplication();
+        $awaitingPackage = $this->requirements->awaitsPackageFromBanij($account);
 
         return new OnboardingFacts(
             activated: $account->isActivated(),
@@ -51,7 +52,9 @@ class OnboardingState
             verified: $this->requirements->ownerVerified($account),
             // By the records alone: a status still at payment whose package has
             // gone (superseded, expired) is asked to choose again.
-            packageChosen: $pending !== null || $granted !== null || $paid,
+            // A payment kept after Banij removed its package (owner,
+            // 2026-12-26) is not a package: Banij still has to choose one.
+            packageChosen: ($pending !== null || $granted !== null || $paid) && ! $awaitingPackage,
             packageName: $package?->terms()->name ?? $package?->package?->name,
             packageAssignedByBanij: $pending?->assigned_by !== null || $granted !== null,
             hasPendingSubscription: $pending !== null,
@@ -70,6 +73,7 @@ class OnboardingState
             kycNeedsCorrection: $kycNeedsCorrection,
             businessComplete: $submitted || $account->business_setup_completed_at !== null,
             applicationSubmitted: $submitted,
+            awaitingPackageFromBanij: $awaitingPackage,
         );
     }
 

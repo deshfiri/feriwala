@@ -341,6 +341,17 @@ class BusinessAccount extends Model
         return $this->activation_payment_waived_at !== null;
     }
 
+    /**
+     * Whether Banij recorded the activation payment as received outside the
+     * platform (cash, bank). Recorded like a waiver, but it is the partner's
+     * money, and it is kept when the package it was for is removed.
+     */
+    public function activationPaidOutsidePlatform(): bool
+    {
+        return $this->activationPaymentIsWaived()
+            && str_starts_with((string) $this->activation_payment_waiver_reason, 'Paid outside the platform');
+    }
+
     public function activationIsHeld(): bool
     {
         return $this->activation_held_at !== null;

@@ -112,6 +112,15 @@ class AssignOnboardingPackage
                 throw new InvalidArgumentException((string) __('package.assign.onboarding.payment_in_flight'));
             }
 
+            // Paid outside the platform for a package Banij then removed: the
+            // money is kept (owner, 2026-12-26), so this package is paid by it,
+            // and the record of who took it, when and why stays as it was.
+            $paymentKept = $this->requirements->awaitsPackageFromBanij($locked);
+
+            if ($paymentKept && $payment !== self::PAYMENT_PAID) {
+                throw new InvalidArgumentException((string) __('package.assign.onboarding.payment_kept_only_paid'));
+            }
+
             $replaced = $this->replaceEarlierChoices($locked);
 
             $terms = SubscriptionTerms::capture($package->load(['features', 'charges']));
@@ -137,7 +146,9 @@ class AssignOnboardingPackage
                 'assigned_by' => $actor->id,
             ]);
 
-            $this->recordPaymentDecision($locked, $actor, $payment, $reason);
+            if (! $paymentKept) {
+                $this->recordPaymentDecision($locked, $actor, $payment, $reason);
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'package.assigned_for_onboarding',
@@ -149,6 +160,7 @@ class AssignOnboardingPackage
                     'payment' => $payment,
                     'source' => $source->value,
                     'replaced' => $replaced,
+                    'payment_kept' => $paymentKept,
                 ],
                 reason: $reason,
                 accountId: $locked->id,

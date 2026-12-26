@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Account\ActivationRequirements;
 use App\Domain\Account\Models\BusinessAccount;
 use App\Domain\Package\Actions\AssignOnboardingPackage;
 use App\Domain\Package\Actions\AssignPackage;
@@ -107,7 +108,11 @@ class PackageAssignmentController extends Controller
 
         // Paid outside the platform or given free: both stand in for the
         // activation payment, which is the activation decision's authority.
-        if ($payment !== AssignOnboardingPackage::PAYMENT_DUE) {
+        // Not when the partner's payment outside the platform was kept from a
+        // removed package: that was decided and recorded already.
+        $paymentKept = app(ActivationRequirements::class)->awaitsPackageFromBanij($account);
+
+        if ($payment !== AssignOnboardingPackage::PAYMENT_DUE && ! ($paymentKept && $payment === AssignOnboardingPackage::PAYMENT_PAID)) {
             Gate::authorize('waiveActivationPayment', $account);
 
             // Assigning needs no reason (D80), and nor does marking it paid

@@ -26,10 +26,13 @@ use InvalidArgumentException;
  * payment belongs to the package it was made for.
  *
  * Nothing is deleted. A package awaiting payment is superseded, a granted one
- * cancelled, and the payment decision that went with it (a waiver, or paid
- * outside the platform) is cleared, so the next package starts from "the
- * partner pays" unless Banij decides otherwise again. Recorded in the audit
- * log with the reason.
+ * cancelled. A waiver goes with it, so the next package starts from "the
+ * partner pays" unless Banij decides otherwise again. Money the partner paid
+ * Banij outside the platform stays (owner, 2026-12-26: allow removing it,
+ * keep the payment): the partner is not asked to pay twice, and waits for
+ * Banij to assign the next package
+ * ({@see ActivationRequirements::awaitsPackageFromBanij()}). Recorded in the
+ * audit log with the reason.
  */
 class RemoveOnboardingPackage
 {
@@ -87,17 +90,23 @@ class RemoveOnboardingPackage
                 }
             }
 
+            $keepsPayment = $locked->activationPaidOutsidePlatform();
+
             $before = [
                 'packages' => $terms->map(fn (UserPackage $term) => $term->terms()?->name)->filter()->values()->all(),
                 'payment_waived' => $locked->activationPaymentIsWaived(),
+                'paid_outside' => $keepsPayment,
             ];
 
-            $locked->forceFill([
-                'current_user_package_id' => null,
-                'activation_payment_waived_at' => null,
-                'activation_payment_waived_by' => null,
-                'activation_payment_waiver_reason' => null,
-            ])->save();
+            $locked->forceFill(['current_user_package_id' => null])->save();
+
+            if (! $keepsPayment) {
+                $locked->forceFill([
+                    'activation_payment_waived_at' => null,
+                    'activation_payment_waived_by' => null,
+                    'activation_payment_waiver_reason' => null,
+                ])->save();
+            }
 
             $this->audit->handle(new AuditEntry(
                 action: 'package.removed_for_onboarding',
@@ -105,7 +114,7 @@ class RemoveOnboardingPackage
                 auditableType: BusinessAccount::class,
                 auditableId: $locked->id,
                 before: $before,
-                after: ['packages' => [], 'payment_waived' => false],
+                after: ['packages' => [], 'payment_waived' => $keepsPayment, 'paid_outside' => $keepsPayment],
                 reason: $reason,
                 accountId: $locked->id,
                 module: 'package',

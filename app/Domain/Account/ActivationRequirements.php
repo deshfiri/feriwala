@@ -65,6 +65,10 @@ class ActivationRequirements
             $reasons[] = 'The activation payment has not been verified.';
         }
 
+        if ($this->awaitsPackageFromBanij($account)) {
+            $reasons[] = 'No package is assigned yet.';
+        }
+
         if (! $this->ownerVerified($account)) {
             $reasons[] = 'Email and mobile are not both verified.';
         }
@@ -131,7 +135,7 @@ class ActivationRequirements
 
         if ($account->activationPaymentIsWaived()) {
             $by = User::query()->whereKey($account->activation_payment_waived_by)->value('name');
-            $paidOutside = str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform');
+            $paidOutside = $account->activationPaidOutsidePlatform();
 
             return ($paidOutside ? 'Paid to Banij outside the platform' : 'Waived by Banij').($by === null ? '' : ', recorded by '.$by);
         }
@@ -151,7 +155,7 @@ class ActivationRequirements
     {
         return match (true) {
             $this->activationPaymentSettled($account) => 'paid',
-            $account->activationPaymentIsWaived() => str_starts_with((string) $account->activation_payment_waiver_reason, 'Paid outside the platform') ? 'paid_outside' : 'waived',
+            $account->activationPaymentIsWaived() => $account->activationPaidOutsidePlatform() ? 'paid_outside' : 'waived',
             $this->givenFreeByBanij($account) => 'free',
             default => null,
         };
@@ -167,6 +171,25 @@ class ActivationRequirements
             ->where('business_account_id', $account->id)
             ->where('purpose', PaymentPurpose::Activation)
             ->settled()
+            ->exists();
+    }
+
+    /**
+     * The partner paid Banij outside the platform, and Banij then removed the
+     * package that payment was for (owner, 2026-12-26: allow it, keep the
+     * payment). The money stays on the account, so the partner is not asked
+     * to pay again, and as it was Banij that took it, Banij chooses the next
+     * package: the partner waits for it and cannot be activated without one.
+     */
+    public function awaitsPackageFromBanij(BusinessAccount $account): bool
+    {
+        if (! $account->status->isOnboarding() || ! $account->activationPaidOutsidePlatform()) {
+            return false;
+        }
+
+        return ! UserPackage::query()
+            ->where('business_account_id', $account->id)
+            ->whereIn('status', [UserPackageStatus::PendingPayment, ...UserPackageStatus::entitling()])
             ->exists();
     }
 

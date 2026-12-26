@@ -58,6 +58,8 @@ return [
         'paid' => 'Your payment for it has been received.',
         'waived' => 'Banij has waived the payment for it, so there is nothing to pay. Continue with the next step.',
         'awaiting_banij' => 'Our team will confirm how it is paid for. We will let you know.',
+        'choosing_heading' => 'Banij is choosing your package',
+        'choosing' => 'You have already paid, so you will not be asked to pay again. We will let you know when your package is set.',
         'continue' => 'Continue setting up',
     ],
 

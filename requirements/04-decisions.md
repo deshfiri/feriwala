@@ -3899,3 +3899,12 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **KYC numbers go into their KYC** (owner's choice): typed here, each is recorded as their KYC answer through the same on-behalf path as Manage KYC (`kyc.value_recorded_on_behalf`, the value never in the log), into the document they chose or the National ID. Only while the round is open (draft or sent back); once it is sent for review or approved, the field is locked and says so in the box, and a verification update is the way to change it. A field the KYC does not ask for says that instead. What the round holds shows masked in the box; left empty, it stays.
 - **Account type and Package are drawn as the cards above them:** labelled fields (Package, Status, Amount paid, How it was given, Ends on) and the same outlined buttons with an icon (Change, Assign a package, Remove package).
 - **Still open:** a vendor's home address in the Banij format needs a new address type (a migration); until then it is shown as kept.
+
+## D135 — Removing a package the partner already paid for outside Banij keeps the payment; Banij assigns the next package (2026-12-26) — **amends D109**
+
+**Decided by the Project Owner on 2026-12-26**, asked whether removing an "already paid" package should be blocked or allowed while the payment is kept: "allow it but keep the payment".
+
+- **Remove package still works** on a package Banij recorded as paid outside the platform (cash, bank), but that payment is no longer cleared with it. The record of who took it, when and why stays on the account, so the partner is never asked to pay twice. A waiver (given free) is still cleared, as before. A package paid through Banij still cannot be removed.
+- **Banij then chooses the next package:** the money was taken by Banij, so the partner is not asked to choose one. Their onboarding shows "Banij is choosing your package" with nothing to choose and nothing to pay; identity documents and business setup stay open. The account cannot be activated until a package is assigned ("No package is assigned yet.").
+- **The next package is paid by the kept payment:** the Assign dialog offers only "Paid" and says why; "Not paid" is refused, since it would charge the partner again. This needs only the authority to hand out the package, as the payment was already recorded by someone who could.
+- Recorded in the audit log: `package.removed_for_onboarding` notes `paid_outside`, and `package.assigned_for_onboarding` notes `payment_kept`.
