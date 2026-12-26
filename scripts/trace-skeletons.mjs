@@ -411,6 +411,15 @@ async function walk(panel, cookie, [width, height], known = []) {
         }
 
         const [at, links] = JSON.parse(here);
+
+        // A cookie that has run out signs nobody in: every screen would be
+        // the sign-in page, and the run would redo nothing while looking done.
+        if (/^\/(vendor\/)?login$/.test(at) && !/login/.test(path)) {
+            page.close();
+            throw new Error(
+                `${panel}: the cookie is signed out (${path} went to ${at}). Sign in again; nothing written.`,
+            );
+        }
         addresses[at] = routeOf(at) ?? at;
         queue.push(...links);
 

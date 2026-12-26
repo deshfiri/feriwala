@@ -210,11 +210,23 @@ function widthsOf(pieces) {
  * How two traces of one screen differ: `same`, `text` (the same boxes, words
  * of another width, by up to `drift` em) or `layout` (other boxes).
  */
+/**
+ * The boxes of a trace as they are drawn: a picture's own size, which its
+ * classes override, is left out, since one demo thumbnail comes back larger
+ * than another on the next visit.
+ */
+function drawnPlanOf(trace) {
+    return planOf(trace).replace(
+        /\b(canvas|img)( [^(]*?) width="\d+" height="\d+"/g,
+        '$1$2',
+    );
+}
+
 export function compareTraces(shipped, taken) {
     // Compared as it would ship: rounded, and long lists cut short.
     const fresh = { heads: taken.heads, pieces: taken.pieces.map(trimmed) };
 
-    if (planOf(shipped) !== planOf(fresh)) {
+    if (drawnPlanOf(shipped) !== drawnPlanOf(fresh)) {
         return { verdict: 'layout', drift: null };
     }
 
