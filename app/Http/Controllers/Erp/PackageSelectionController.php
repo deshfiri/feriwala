@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Erp;
 
 use App\Concerns\ResolvesBusinessAccount;
 use App\Domain\Billing\Actions\CalculateActivationQuote;
+use App\Domain\Billing\Enums\AllocationType;
 use App\Domain\Package\Actions\SelectPackage;
-use App\Domain\Package\Enums\PackageFeature;
 use App\Domain\Package\Enums\UserPackageStatus;
 use App\Domain\Package\Models\Package;
+use App\Domain\Package\PackageCard;
+use App\Domain\Package\PackageComparison;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -33,18 +35,7 @@ class PackageSelectionController extends Controller
      * the same rows for every package and a missing entitlement reads as
      * "not included" rather than vanishing.
      */
-    protected const COMPARED = [
-        PackageFeature::DedicatedWebsite,
-        PackageFeature::ProductPublishLimit,
-        PackageFeature::OrderLimit,
-        PackageFeature::StaffLimit,
-        PackageFeature::DomainIncluded,
-        PackageFeature::HostingIncluded,
-        PackageFeature::ApiAccess,
-        PackageFeature::SupportLevel,
-    ];
-
-    public function index(Request $request, CalculateActivationQuote $quotes): Response
+    public function index(Request $request, CalculateActivationQuote $quotes, PackageCard $cards, PackageComparison $comparison): Response
     {
         $account = $this->businessAccountFor($request);
 
@@ -52,12 +43,16 @@ class PackageSelectionController extends Controller
             ->where('status', UserPackageStatus::PendingPayment)
             ->first();
 
-        $packages = Package::query()
+        $listed = Package::query()
             ->publiclyListed()
-            ->with('features')
-            ->get()
-            ->map(function (Package $package) use ($quotes, $account) {
+            ->with(['features', 'buildsOn'])
+            ->get();
+
+        $packages = $listed
+            ->map(function (Package $package) use ($quotes, $account, $cards) {
                 $quote = $quotes->handle($package, account: $account);
+                $registration = $quote->amountFor(AllocationType::RegistrationFee);
+                $deposit = $quote->amountFor(AllocationType::WalletDeposit);
 
                 return [
                     'slug' => $package->slug,
@@ -71,21 +66,24 @@ class PackageSelectionController extends Controller
                     // What they will actually pay today.
                     'activation_total' => $quote->total()->jsonSerialize(),
 
+                    // The parts of today's total besides the package itself,
+                    // so the card can say what the figure is made of.
+                    'registration_fee' => $registration->isPositive() ? $registration->jsonSerialize() : null,
+                    'wallet_deposit' => $deposit->isPositive() ? $deposit->jsonSerialize() : null,
+
                     'validity_days' => $package->validity_days,
                     'required_deposit' => $package->required_deposit->jsonSerialize(),
 
-                    'features' => array_map(fn (PackageFeature $feature) => [
-                        'key' => $feature->value,
-                        'label' => $feature->label(),
-                        'value' => $package->feature($feature),
-                        'type' => $feature->type()->value,
-                    ], self::COMPARED),
+                    // What the card says, in the partner's language (D136).
+                    'card' => $cards->present($package),
                 ];
             })
             ->all();
 
         return Inertia::render('onboarding/packages', [
             'packages' => $packages,
+            // Every package side by side, row by row (D136).
+            'comparison' => $comparison->rows($listed->all()),
             'selected_slug' => $selected?->package?->slug,
         ]);
     }

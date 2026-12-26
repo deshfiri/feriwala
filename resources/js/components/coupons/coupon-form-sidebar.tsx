@@ -80,6 +80,7 @@ export default function CouponFormSidebar({
     children,
     title,
     submitLabel,
+    aside,
     'data-test': dataTest = 'coupon-drawer',
 }: {
     open: boolean;
@@ -90,6 +91,11 @@ export default function CouponFormSidebar({
     title?: string;
     /** In place of "Create coupon" or "Save changes". */
     submitLabel?: string;
+    /**
+     * Shown beside the fields, held in view while they scroll, on a wider
+     * panel: a package's card preview (D136). Under the fields on a phone.
+     */
+    aside?: ReactNode;
     'data-test'?: string;
     description?: string;
     dirty: boolean;
@@ -156,7 +162,10 @@ export default function CouponFormSidebar({
                 data-test={dataTest}
                 // With no line under the title, nothing describes the panel.
                 {...(description ? {} : { 'aria-describedby': undefined })}
-                className="w-full gap-0 sm:max-w-2xl"
+                className={cn(
+                    'w-full gap-0 sm:max-w-2xl',
+                    aside !== undefined && 'lg:max-w-5xl',
+                )}
                 // A new coupon starts in its code; a coupon being changed
                 // opens on the panel itself, its code not selected.
                 onOpenAutoFocus={(event) => {
@@ -200,9 +209,20 @@ export default function CouponFormSidebar({
                                 {t('common.coupon_form.errors')}
                             </Notice>
                         )}
-                        <div className="divide-border space-y-6 divide-y [&>*:not(:last-child)]:pb-6">
-                            {children}
-                        </div>
+                        {aside === undefined ? (
+                            <div className="divide-border space-y-6 divide-y [&>*:not(:last-child)]:pb-6">
+                                {children}
+                            </div>
+                        ) : (
+                            <div className="grid items-start gap-6 @min-[52rem]:grid-cols-[minmax(0,1fr)_19rem] @min-[52rem]:gap-8">
+                                <div className="divide-border min-w-0 space-y-6 divide-y [&>*:not(:last-child)]:pb-6">
+                                    {children}
+                                </div>
+                                <aside className="min-w-0 @min-[52rem]:sticky @min-[52rem]:top-0">
+                                    {aside}
+                                </aside>
+                            </div>
+                        )}
                     </div>
 
                     <SheetFooter className="border-border flex-row justify-end gap-2 border-t px-4 py-3 sm:px-6">

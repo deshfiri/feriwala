@@ -1,0 +1,58 @@
+name: packages
+
+# Actions → packages → Run workflow. Waits for approval in the `production`
+# environment, then runs a DRY RUN on the server (D136). READS ONLY: changes
+# nothing.
+#   - lineup: every package, its customers, and what `packages:lineup` would do
+#     to set up Banij Wholesale, Banij Pro (the package named in "pro", in
+#     place) and Banij Enterprise.
+#   - terms: how many of the named package's customers would get its current
+#     terms, and what would change. Counts only; the full list stays on the
+#     server.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: lineup (set up the three packages) or terms (move current customers)
+        type: choice
+        options: ['lineup', 'terms']
+        default: 'lineup'
+      pro:
+        description: Slug of the package current customers are on (leave empty to just list packages)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+
+    steps:
+      - name: Ask the server
+        env:
+          STEP: ${{ inputs.step }}
+          PRO: ${{ inputs.pro }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          case "$PRO" in *[!a-z0-9-]*) echo "The slug may hold only a-z, 0-9 and -."; exit 1;; esac
+          if [ "$STEP" = 'terms' ]; then command="packages:apply-terms $PRO"; else command="packages:lineup --pro=$PRO --remove-others"; fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -p "${DEPLOY_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd $(printf '%q' "${DEPLOY_PATH:-/var/www/banij}") && php artisan $command --no-ansi" || true
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

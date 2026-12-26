@@ -87,11 +87,13 @@ class PackageChangePlanner
              * one to keep.
              */
             expiresAt: $direction === SubscriptionSource::Upgrade
-                ? $current->expires_at
+                // A lifetime package never ends, whatever the term it replaces
+                // had left (D136).
+                ? ($terms->validityDays === null ? null : $current->expires_at)
                 : $this->termEnd($effectiveFrom, $terms->validityDays),
 
             credit: $direction === SubscriptionSource::Upgrade
-                ? $this->unusedValue($current, $at, $currency)
+                ? $this->unusedValue($current, $at, $currency, $held, $terms)
                 : Money::zero($currency),
 
             grossFee: $this->grossFee($direction, $terms, $currency),
@@ -134,16 +136,33 @@ class PackageChangePlanner
      *
      * The share of what was actually paid that covers days not yet used,
      * rounded **down** so the credit is never more than the account is owed. A
-     * term with no expiry has no unused portion to compute — it has not been
-     * used up and never will be — and a term already over has none left.
+     * lifetime term is credited at its package's price (D136); a term already
+     * over has none left.
      *
      * Turned off by setting, because §8.3 makes proration something an
      * administrator configures rather than a rule of the platform.
      */
-    protected function unusedValue(UserPackage $current, CarbonImmutable $at, Currency $currency): Money
-    {
+    protected function unusedValue(
+        UserPackage $current,
+        CarbonImmutable $at,
+        Currency $currency,
+        ?SubscriptionTerms $held = null,
+        ?SubscriptionTerms $target = null,
+    ): Money {
         if (! $this->proratesUpgrades()) {
             return Money::zero($currency);
+        }
+
+        /*
+         * A lifetime package is never used up, so moving up from one costs the
+         * difference between the two packages (D136): the price of the one
+         * held comes off, never more than the new one costs.
+         */
+        if ($current->expires_at === null && $held !== null && $held->validityDays === null) {
+            $heldFee = $held->fee->currency === $currency ? $held->fee : Money::zero($currency);
+            $cap = $target !== null ? $target->fee : $heldFee;
+
+            return $heldFee->greaterThan($cap) ? $cap : $heldFee;
         }
 
         $paid = $current->paid_fee;

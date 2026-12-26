@@ -10,6 +10,7 @@ use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -21,6 +22,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property string|null $short_description
  * @property string|null $description
+ * @property string|null $short_description_bn
+ * @property string|null $badge a word on the card such as "Best value" (D136)
+ * @property string|null $badge_bn
+ * @property array<int, array{en: string, bn: string|null}>|null $card_lines the card's own lines (D136)
+ * @property int|null $builds_on_package_id the package whose card this one says it includes (D136)
  * @property Money $fee
  * @property Money|null $registration_fee
  * @property Money|null $renewal_fee
@@ -60,6 +66,7 @@ class Package extends Model
             'grace_period_days' => 'integer',
             'available_from' => 'immutable_datetime',
             'available_until' => 'immutable_datetime',
+            'card_lines' => 'array',
         ];
     }
 
@@ -69,6 +76,17 @@ class Package extends Model
     public function getRouteKeyName(): string
     {
         return 'slug';
+    }
+
+    /**
+     * The package this one's card says it includes: "Everything in Banij Pro,
+     * plus" (D136). Words on the card only; it grants nothing.
+     *
+     * @return BelongsTo<Package, $this>
+     */
+    public function buildsOn(): BelongsTo
+    {
+        return $this->belongsTo(Package::class, 'builds_on_package_id');
     }
 
     /**

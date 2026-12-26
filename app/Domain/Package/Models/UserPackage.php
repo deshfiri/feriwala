@@ -129,6 +129,17 @@ class UserPackage extends Model
     /**
      * Past its term but still inside the grace period (§8.4).
      */
+    /**
+     * Whether this term is for a paid package (owner, 2026-12-26, D136): one
+     * whose price, as captured, is above nothing, however it was got (bought,
+     * assigned, paid outside). A paid package is never cancelled by the
+     * partner or moved down, only up.
+     */
+    public function isPaidPackage(): bool
+    {
+        return $this->terms()?->fee->isPositive() ?? false;
+    }
+
     public function isInGracePeriod(): bool
     {
         if ($this->expires_at === null || $this->grace_ends_at === null) {

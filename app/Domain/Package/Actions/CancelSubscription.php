@@ -62,6 +62,12 @@ class CancelSubscription
                 throw new RuntimeException('That subscription cannot be cancelled.');
             }
 
+            // A paid package is the partner's for good: never cancelled, only
+            // moved up (owner, 2026-12-26, D136).
+            if ($locked->isPaidPackage()) {
+                throw new RuntimeException((string) __('package.cancel.paid_package'));
+            }
+
             $from = $locked->status;
 
             $locked->transitionTo(UserPackageStatus::Cancelled);
