@@ -1,5 +1,4 @@
 import {
-    Bell,
     Building2,
     ClipboardList,
     GraduationCap,
@@ -118,9 +117,9 @@ export default function SupplierLayout({
     /*
      * Ordered as the Partner panel is (2026-12-25): the dashboard; then the
      * work, in the order it happens (products, the orders for them, the money
-     * they earn, the business behind it all) and the notifications; and at the
-     * foot the Learning Center and Settings. Before approval only the
-     * application, the notifications and Settings are open.
+     * they earn, the business behind it all); and at the foot the Learning
+     * Center and Settings. Notifications live behind the bell in the top bar.
+     * Before approval only the application and Settings are open.
      */
     const groups: NavGroup[] = [
         {
@@ -172,14 +171,17 @@ export default function SupplierLayout({
                                   t('supplier.nav.purchase_invoices'),
                                   purchaseInvoices(),
                               ),
-                              entry(
-                                  t('supplier.nav.withdrawals'),
-                                  withdrawals(),
-                              ),
-                              entry(
-                                  t('supplier.nav.payout_methods'),
-                                  payoutMethods(),
-                              ),
+                              // Withdrawals hold the payout methods too, as the
+                              // Partner panel's do: add one, then withdraw.
+                              {
+                                  ...entry(
+                                      t('supplier.nav.withdrawals'),
+                                      withdrawals(),
+                                  ),
+                                  isActive:
+                                      lit(withdrawals()) ||
+                                      lit(payoutMethods()),
+                              },
                           ]
                         : [],
                 ),
@@ -189,20 +191,6 @@ export default function SupplierLayout({
                         ? [entry(t('supplier.nav.addresses'), addresses())]
                         : []),
                 ]),
-                {
-                    ...entry(
-                        t('supplier.nav.notifications'),
-                        notifications(),
-                        Bell,
-                    ),
-                    badge:
-                        unreadNotifications > 0
-                            ? {
-                                  label: String(unreadNotifications),
-                                  tone: 'brand',
-                              }
-                            : undefined,
-                },
             ],
         },
     ];

@@ -16,8 +16,11 @@ use InvalidArgumentException;
  *
  * Separate from staff suspension ({@see SuspendSupplierOffer}): the vendor
  * says it cannot supply for now, the offer and its price stay as they are, and
- * no new order line is allocated to it until the vendor marks it available
- * again. Allocations already made are not touched.
+ * no new order line is allocated to it, and it takes no new stock, until it is
+ * available again. Switching it off is the vendor's own call, at once;
+ * switching it back on is Banij's: the vendor asks, and staff approve or refuse
+ * the request ({@see DecideOfferAvailabilityRequest}). Allocations already made
+ * are not touched.
  */
 class SetOwnOfferAvailability
 {
@@ -26,35 +29,62 @@ class SetOwnOfferAvailability
         protected DatabaseManager $database,
     ) {}
 
+    /**
+     * @param  bool  $available  false switches it off at once; true asks Banij to switch it back on
+     */
     public function handle(Supplier $supplier, SupplierOffer $offer, bool $available, ?string $note = null): SupplierOffer
     {
         if ($offer->supplier_id !== $supplier->id) {
             throw new InvalidArgumentException('This product is not yours.');
         }
 
+        $note = trim((string) $note) === '' ? null : trim((string) $note);
+
         return $this->database->transaction(function () use ($supplier, $offer, $available, $note) {
             /** @var SupplierOffer $locked */
             $locked = SupplierOffer::query()->lockForUpdate()->findOrFail($offer->id);
 
-            if ($locked->is_available === $available) {
+            // Switching it back on is Banij's call: the vendor asks (owner, 2026-12-26).
+            if ($available) {
+                if ($locked->is_available || $locked->availability_requested_at !== null) {
+                    return $locked;
+                }
+
+                $locked->forceFill(['availability_requested_at' => now(), 'availability_request_note' => $note])->save();
+
+                $this->record($supplier, $locked, 'supplier_offer.availability_requested', $note);
+
+                return $locked->refresh();
+            }
+
+            if (! $locked->is_available) {
                 return $locked;
             }
 
-            $locked->forceFill(['is_available' => $available, 'availability_changed_at' => now()])->save();
+            $locked->forceFill([
+                'is_available' => false,
+                'availability_changed_at' => now(),
+                'availability_requested_at' => null,
+                'availability_request_note' => null,
+            ])->save();
 
-            $this->audit->handle(new AuditEntry(
-                action: $available ? 'supplier_offer.made_available' : 'supplier_offer.made_unavailable',
-                actorType: 'supplier',
-                actorLabel: $supplier->business_name,
-                auditableType: SupplierOffer::class,
-                auditableId: $locked->id,
-                before: ['is_available' => ! $available],
-                after: ['is_available' => $available],
-                note: trim((string) $note) === '' ? null : trim((string) $note),
-                module: PermissionModule::SupplierPricing->value,
-            ));
+            $this->record($supplier, $locked, 'supplier_offer.made_unavailable', $note);
 
             return $locked->refresh();
         });
+    }
+
+    protected function record(Supplier $supplier, SupplierOffer $offer, string $action, ?string $note): void
+    {
+        $this->audit->handle(new AuditEntry(
+            action: $action,
+            actorType: 'supplier',
+            actorLabel: $supplier->business_name,
+            auditableType: SupplierOffer::class,
+            auditableId: $offer->id,
+            after: ['is_available' => $offer->is_available, 'requested' => $offer->availability_requested_at !== null],
+            note: $note,
+            module: PermissionModule::SupplierPricing->value,
+        ));
     }
 }

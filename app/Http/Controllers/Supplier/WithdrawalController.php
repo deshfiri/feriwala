@@ -11,11 +11,13 @@ use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Exceptions\SupplierWalletOperationRefused;
 use App\Domain\Supplier\Exceptions\SupplierWithdrawalRefused;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierWallet;
 use App\Domain\Supplier\Models\SupplierWithdrawal;
 use App\Domain\Supplier\SupplierWithdrawalLimits;
 use App\Http\Controllers\Controller;
 use App\Support\Money\Currency;
 use App\Support\Money\DecimalAmount;
+use App\Support\Money\Money;
 use App\Support\Money\Rules\DecimalAmountRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +52,27 @@ class WithdrawalController extends Controller
             ->withQueryString()
             ->through(fn (SupplierWithdrawal $withdrawal) => $this->row($withdrawal));
 
+        $currency = Currency::BDT;
+        $wallet = SupplierWallet::query()->where('supplier_id', $supplier->id)->where('currency_code', $currency->value)->first();
+        $sum = fn (array $statuses) => Money::fromDecimal((string) (SupplierWithdrawal::query()
+            ->where('supplier_id', $supplier->id)
+            ->where('currency_code', $currency->value)
+            ->whereIn('status', array_map(fn (SupplierWithdrawalStatus $status) => $status->value, $statuses))
+            ->sum('amount') ?: '0'), $currency);
+
         return Inertia::render('supplier/withdrawals/index', [
+            // Payout methods live here too, as on the Partner panel's Withdrawals page.
+            'payout' => app(PayoutMethodController::class)->panelFor($supplier),
+            'figures' => [
+                'withdrawable' => ($wallet?->availableForWithdrawal() ?? Money::zero($currency))->jsonSerialize(),
+                'in_progress' => $sum([
+                    SupplierWithdrawalStatus::Requested,
+                    SupplierWithdrawalStatus::UnderReview,
+                    SupplierWithdrawalStatus::Approved,
+                    SupplierWithdrawalStatus::Processing,
+                ])->jsonSerialize(),
+                'paid' => $sum([SupplierWithdrawalStatus::Paid])->jsonSerialize(),
+            ],
             'withdrawals' => $withdrawals,
             'statuses' => array_map(
                 fn (SupplierWithdrawalStatus $case) => ['value' => $case->value, 'label' => $case->label()],

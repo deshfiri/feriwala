@@ -1,6 +1,8 @@
 <?php
 
+use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Supplier\Actions\DecideOfferAvailabilityRequest;
 use App\Domain\Supplier\Enums\StockUpdateStatus;
 use App\Domain\Supplier\Enums\SupplierStatus;
 use App\Domain\Supplier\Exceptions\SupplierAllocationRefused;
@@ -106,8 +108,14 @@ describe('availability', function () {
         expect($this->offer->refresh()->is_available)->toBeFalse();
         expect($resolve)->toThrow(fn (SupplierAllocationRefused $refused) => expect($refused->reason)->toBe(SupplierAllocationRefused::OFFER_UNAVAILABLE));
 
+        // Switching it back on is Banij's call: the vendor only asks (owner, 2026-12-26).
         $this->actingAs($this->supplier, 'supplier')
             ->post(route('supplier.offers.availability', $this->offer->public_id), ['available' => '1']);
+
+        expect($this->offer->refresh()->is_available)->toBeFalse()
+            ->and($this->offer->availability_requested_at)->not->toBeNull();
+
+        app(DecideOfferAvailabilityRequest::class)->handle($this->offer, testPlatformStaff(PlatformRole::Admin), approve: true);
 
         expect($this->offer->refresh()->is_available)->toBeTrue()
             ->and($resolve())->not->toBeNull();

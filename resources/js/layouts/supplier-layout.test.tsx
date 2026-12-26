@@ -168,7 +168,8 @@ const MENU_PAGES: Record<string, string[]> = {
         'Stock & Availability',
     ],
     Orders: ['Allocated Orders', 'Fulfilment'],
-    Finance: ['Wallet', 'Payables', 'Withdrawals', 'Payout Methods'],
+    // Payout methods live on the Withdrawals page, as the Partner panel's do.
+    Finance: ['Wallet', 'Payables', 'Withdrawals'],
     Business: ['Application & KYC', 'Addresses'],
     Settings: ['Profile', 'Security'],
 };
@@ -201,18 +202,22 @@ afterEach(() => {
  * that open onto a refusal.
  */
 describe('the supplier portal navigation', () => {
-    it('gives an applicant the application, the notifications and Settings, and no door to the work', () => {
+    it('gives an applicant the application and Settings, and no door to the work', () => {
         page.props.supplierAccount = account();
 
         renderLayout();
 
-        for (const name of [
-            'Dashboard',
-            'Application & KYC',
-            'Notifications',
-        ]) {
+        for (const name of ['Dashboard', 'Application & KYC']) {
             expect(screen.getByRole('link', { name })).toBeInTheDocument();
         }
+
+        // Notifications live behind the bell in the top bar, not in the rail (owner, 2026-12-26).
+        const rail = within(
+            document.querySelector('[data-slot="sidebar"]') as HTMLElement,
+        );
+        expect(
+            rail.queryByRole('link', { name: /Notifications/ }),
+        ).not.toBeInTheDocument();
         expect(menu('Settings')).toBeInTheDocument();
 
         for (const name of [...OPERATIONAL_MENUS, 'Business']) {
@@ -262,7 +267,7 @@ describe('the supplier portal navigation', () => {
         ).not.toHaveAttribute('aria-current');
     });
 
-    it('shows whose portal this is, and how many notifications are unread', () => {
+    it('shows whose portal this is', () => {
         page.props.supplierAccount = account({ unread_notifications: 3 });
 
         renderLayout();
@@ -277,11 +282,6 @@ describe('the supplier portal navigation', () => {
 
         expect(rail.getByText('Zulu Traders Ltd')).toBeInTheDocument();
         expect(rail.getByText('SUP-260921-ABCD')).toBeInTheDocument();
-        expect(
-            within(
-                screen.getByRole('link', { name: /Notifications/ }),
-            ).getByText('3'),
-        ).toBeInTheDocument();
     });
 
     it('renders every label in Bangla and none in English', () => {
@@ -297,8 +297,6 @@ describe('the supplier portal navigation', () => {
             'ওয়ালেট',
             'পাওনা',
             'উত্তোলন',
-            'পরিশোধ পদ্ধতি',
-            'বিজ্ঞপ্তি',
         ]) {
             expect(screen.getByRole('link', { name })).toBeInTheDocument();
         }
@@ -408,7 +406,9 @@ describe('the supplier portal navigation', () => {
         renderLayout();
 
         const active = screen.getByRole('link', { name: 'Dashboard' });
-        const inactive = screen.getByRole('link', { name: 'Notifications' });
+        const inactive = screen.getByRole('link', {
+            name: 'Application & KYC',
+        });
 
         expect(active).toHaveAttribute('data-active', 'true');
         expect(active).toHaveAttribute('aria-current', 'page');
