@@ -124,6 +124,7 @@ type Props = {
      * under its home tab: grouped by it on "All".
      */
     statuses: StatusOption[];
+    /** Only the sources some order came from; the chosen one always stays. */
     sources: string[];
     payment_states: string[];
     payment_methods: string[];
@@ -902,6 +903,7 @@ export default function AdminOrders({
                                 </NativeSelect>
                             )}
                             {filters.section !== 'store' &&
+                                (sectionSources.length > 1 || filters.source) &&
                                 select(
                                     'source',
                                     t('orders.admin.filter_source'),

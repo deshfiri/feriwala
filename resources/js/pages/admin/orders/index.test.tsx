@@ -434,6 +434,46 @@ describe('the admin order list', () => {
         expect(statusBox()).toBeNull();
     });
 
+    it('offers the sources orders came from, and no box when there is one', () => {
+        const base = props();
+        const sourceBox = () =>
+            screen.queryByRole('combobox', {
+                name: 'orders.admin.filter_source',
+            }) as HTMLSelectElement | null;
+
+        const two = render(
+            <AdminOrders {...base} sources={['erp_wholesale', 'website']} />,
+        );
+
+        expect(
+            [...(sourceBox()?.options ?? [])].map(
+                (option) => option.textContent,
+            ),
+        ).toEqual([
+            'orders.admin.all_sources',
+            'orders.admin.sources.erp_wholesale',
+            'orders.admin.sources.website',
+        ]);
+        two.unmount();
+
+        // One source: nothing to choose between, so no box.
+        const one = render(<AdminOrders {...base} sources={['website']} />);
+
+        expect(sourceBox()).toBeNull();
+        one.unmount();
+
+        // Unless it is the one chosen: the box shows what is in force.
+        render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, source: 'website' }}
+                sources={['website']}
+            />,
+        );
+
+        expect(sourceBox()?.value).toBe('website');
+    });
+
     it('opens the one order a code scanned into the search box names, and clears the box', async () => {
         tableQuery.search = 'TRACK-SCAN-9';
         tableQuery.setSearch.mockReset();
