@@ -3919,3 +3919,15 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **KYC numbers go into their KYC** (owner's choice): typed here, each is recorded as their KYC answer through the same on-behalf path as Manage KYC (`kyc.value_recorded_on_behalf`, the value never in the log), into the document they chose or the National ID. Only while the round is open (draft or sent back); once it is sent for review or approved, the field is locked and says so in the box, and a verification update is the way to change it. A field the KYC does not ask for says that instead. What the round holds shows masked in the box; left empty, it stays.
 - **Account type and Package are drawn as the cards above them:** labelled fields (Package, Status, Amount paid, How it was given, Ends on) and the same outlined buttons with an icon (Change, Assign a package, Remove package).
 - **Still open:** a vendor's home address in the Banij format needs a new address type (a migration); until then it is shown as kept.
+
+## D134 — Staff may type in identity and business numbers their KYC never asked for, or after activation (2026-12-26) — **extends D133**
+
+**Asked for by the Project Owner on 2026-12-26**: "even if not asked after activation we can manually enter those infos", about the ID document, National ID number, trade licence, TIN and BIN fields that D133 locked with "Not asked in their KYC".
+
+- **Typed in where the KYC cannot take it:** when their KYC never asked for a number, or its round is closed (sent for review, approved, after activation), the number staff type into a card's Edit is kept as typed in by staff (`staff_entered_details`: one value per field, for a partner or a vendor, encrypted at rest). Typed again, it replaces the one kept. Each change is recorded with the reason (`account.details_entered_by_staff`, `supplier.details_entered_by_staff`), the value only ever masked in the record.
+- **The KYC still comes first:** while the round that asks for it is open, the number goes into their KYC as in D133. A number their KYC already holds is never overwritten from here: its box shows the masked value and stays locked ("Already given in their KYC"); a verification update is the way to change it.
+- **Every identity document is offered:** National ID, Passport and Driving Licence, whether or not their KYC asks for it; the number is kept under the document chosen and shown under its name ("Passport number").
+- **Shown on the cards** where the KYC holds nothing: masked, revealed only to staff who may see sensitive KYC values, every reveal recorded (`account.entered_detail_viewed`, `supplier.entered_detail_viewed`).
+- A vendor's date of birth typed here must be a past date.
+- Erasing an account or a vendor (§5.3) deletes what staff typed in for it, as it deletes their KYC values.
+- The "Leave blank for a term that does not expire." line under Assign a package → Ends is removed (owner, 2026-12-26).

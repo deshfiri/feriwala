@@ -108,6 +108,8 @@ const SECTIONS: (Section | null)[] = [null, 'store', 'wholesale'];
 
 type Option = { value: string; label: string };
 
+type StatusOption = { value: string; count: number; group: string };
+
 type Props = {
     orders: Paginator<OrderRow>;
     filters: Filters;
@@ -117,7 +119,11 @@ type Props = {
     section_counts: { all: number; store: number; wholesale: number };
     /** "All", then one tab per stage: the steps in order, then the exceptions. */
     tabs: { value: string; kind: 'all' | 'step' | 'exception' }[];
-    statuses: string[];
+    /**
+     * Only the statuses the open tab's orders have now, with how many, each
+     * under its home tab: grouped by it on "All".
+     */
+    statuses: StatusOption[];
     sources: string[];
     payment_states: string[];
     payment_methods: string[];
@@ -193,7 +199,7 @@ export default function AdminOrders({
     const { t, locale } = useTranslation();
     const page = usePage();
     const { setFilter, setFilters } = useTableQuery({
-        only: ['orders', 'filters', 'counts', 'section_counts'],
+        only: ['orders', 'filters', 'counts', 'section_counts', 'statuses'],
     });
     const [selected, setSelected] = useState<Set<string | number>>(
         () => new Set(),
@@ -677,6 +683,13 @@ export default function AdminOrders({
         </NativeSelect>
     );
 
+    // A status and how many of the open tab's orders have it: "Delivered (12)".
+    const statusOption = (option: StatusOption) => (
+        <option key={option.value} value={option.value}>
+            {`${t(`orders.statuses.${option.value}`)} (${option.count.toLocaleString(locale)})`}
+        </option>
+    );
+
     const advancedPanel = showAdvanced && (
         <div
             id="order-advanced-filters"
@@ -853,26 +866,41 @@ export default function AdminOrders({
                     )}
                     filters={
                         <>
-                            <NativeSelect
-                                size="sm"
-                                aria-label={t('orders.admin.filter_status')}
-                                value={filters.status ?? ''}
-                                onChange={(event) =>
-                                    setFilter(
-                                        'status',
-                                        event.target.value || undefined,
-                                    )
-                                }
-                            >
-                                <option value="">
-                                    {t('orders.admin.all_statuses')}
-                                </option>
-                                {statuses.map((value) => (
-                                    <option key={value} value={value}>
-                                        {t(`orders.statuses.${value}`)}
+                            {/* Nothing to choose between: one status, or none, in this tab. */}
+                            {(statuses.length > 1 || filters.status) && (
+                                <NativeSelect
+                                    size="sm"
+                                    aria-label={t('orders.admin.filter_status')}
+                                    data-test="order-status-filter"
+                                    value={filters.status ?? ''}
+                                    onChange={(event) =>
+                                        setFilter(
+                                            'status',
+                                            event.target.value || undefined,
+                                        )
+                                    }
+                                >
+                                    <option value="">
+                                        {t('orders.admin.all_statuses')}
                                     </option>
-                                ))}
-                            </NativeSelect>
+                                    {filters.tab === 'all'
+                                        ? statusGroups(statuses).map(
+                                              ([group, options]) => (
+                                                  <optgroup
+                                                      key={group}
+                                                      label={t(
+                                                          `orders.admin.tabs.${group}`,
+                                                      )}
+                                                  >
+                                                      {options.map(
+                                                          statusOption,
+                                                      )}
+                                                  </optgroup>
+                                              ),
+                                          )
+                                        : statuses.map(statusOption)}
+                                </NativeSelect>
+                            )}
                             {filters.section !== 'store' &&
                                 select(
                                     'source',
@@ -1045,6 +1073,20 @@ function TextFilter({
             }}
         />
     );
+}
+
+/**
+ * The statuses under their home tabs, in the order the server sent them (the
+ * tabs' own order), for "Any status" on "All".
+ */
+function statusGroups(statuses: StatusOption[]): [string, StatusOption[]][] {
+    const groups = new Map<string, StatusOption[]>();
+
+    for (const option of statuses) {
+        groups.set(option.group, [...(groups.get(option.group) ?? []), option]);
+    }
+
+    return [...groups];
 }
 
 AdminOrders.layout = {

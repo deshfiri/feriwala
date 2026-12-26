@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\KycReverificationCancellationController;
 use App\Http\Controllers\Admin\KycUpdateRequestController;
 use App\Http\Controllers\Admin\KycUploadOnBehalfController;
 use App\Http\Controllers\Admin\ManagedAccountController;
+use App\Http\Controllers\Admin\StaffEnteredDetailController;
 use App\Http\Controllers\Admin\SupplierController;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,9 @@ Route::put('accounts/{account}/details', [ManagedAccountController::class, 'upda
 // The account page's one "Edit details" sidebar (D128): every part in one save.
 Route::put('accounts/{account}/profile', [AccountProfileController::class, 'update'])
     ->name('accounts.details.profile');
+// A number staff typed in by hand, revealed and recorded like a KYC one (D134).
+Route::get('accounts/{account}/entered-details/{field}', [StaffEnteredDetailController::class, 'partner'])
+    ->name('accounts.entered-detail');
 // Banij correcting a partner's application on their behalf (D117): the same
 // records the partner's own forms write, audited with a reason.
 Route::put('accounts/{account}/application/personal', [ApplicationEditController::class, 'personal'])

@@ -11,6 +11,7 @@ use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Kyc\Enums\KycStatus;
 use App\Domain\Kyc\Models\KycDocumentType;
 use App\Domain\Kyc\Models\KycSubmission;
+use App\Domain\Kyc\Models\StaffEnteredDetail;
 use App\Domain\Order\Models\Order;
 use App\Domain\Supplier\Actions\OpenSupplierKycRound;
 use App\Domain\Supplier\Enums\SupplierStatus;
@@ -69,6 +70,7 @@ function erasureTestPartner(): array
     $type = KycDocumentType::factory()->create(['key' => 'nid']);
     $submission = KycSubmission::create(['business_account_id' => $account->id, 'status' => KycStatus::Approved, 'round' => 1]);
     $submission->fields()->create(['kyc_document_type_id' => $type->id, 'value' => '1990123456789']);
+    StaffEnteredDetail::create(['business_account_id' => $account->id, 'field' => 'id_number', 'document' => 'Passport', 'value' => 'A01234567']);
 
     $path = 'kyc/'.Str::random(10).'.jpg';
     Storage::disk('kyc')->put($path, 'passport-photo');
@@ -115,6 +117,7 @@ describe('erasing a partner', function () {
             ->and(DB::table('notifications')->where('notifiable_id', $user->id)->where('notifiable_type', $user->getMorphClass())->count())->toBe(0)
             ->and(DB::table('user_addresses')->where('user_id', $user->id)->where('line_1', '12 Secret Road')->count())->toBe(0)
             ->and(DB::table('kyc_submission_fields')->count())->toBe(0)
+            ->and(DB::table('staff_entered_details')->count())->toBe(0)
             ->and(DB::table('kyc_documents')->where('original_name', 'passport.jpg')->count())->toBe(0);
 
         expect($account->refresh()->tombstone_reference)->toStartWith('ERASED-')
