@@ -9,6 +9,8 @@ use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Supplier\Enums\PayableEarningRule;
+use App\Domain\Supplier\Enums\PayableReversalKind;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
@@ -45,6 +47,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $currency_code
  * @property PayableStatus $status
  * @property string $triggering_event
+ * @property PayableEarningRule $earning_rule
+ * @property int|null $supplier_goods_receipt_id
  * @property string $idempotency_key
  * @property CarbonImmutable|null $delivered_at
  * @property CarbonImmutable|null $payment_settled_at
@@ -56,6 +60,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $settlement_reference
  * @property CarbonImmutable $created_at
  * @property-read Supplier $supplier
+ * @property-read SupplierGoodsReceipt|null $goodsReceipt
  * @property-read Order $order
  * @property-read OrderItem $orderItem
  * @property-read SupplierOffer $offer
@@ -76,6 +81,7 @@ class SupplierPayable extends Model
     {
         return [
             'status' => PayableStatus::class,
+            'earning_rule' => PayableEarningRule::class,
             'quantity' => 'integer',
             'supplier_rate' => MoneyCast::class,
             'gross_amount' => MoneyCast::class,
@@ -117,6 +123,42 @@ class SupplierPayable extends Model
     public function orderItem(): BelongsTo
     {
         return $this->belongsTo(OrderItem::class);
+    }
+
+    /**
+     * The check that earned it, on the goods-approval rule (D131).
+     *
+     * @return BelongsTo<SupplierGoodsReceipt, $this>
+     */
+    public function goodsReceipt(): BelongsTo
+    {
+        return $this->belongsTo(SupplierGoodsReceipt::class, 'supplier_goods_receipt_id');
+    }
+
+    /**
+     * Paid when Banij approves the goods, rather than after delivery and payment (D131).
+     */
+    public function isPaidOnApproval(): bool
+    {
+        return $this->earning_rule === PayableEarningRule::GoodsApproval;
+    }
+
+    /**
+     * Whether what earns it under its own rule has happened.
+     */
+    public function isEarned(): bool
+    {
+        return $this->isPaidOnApproval()
+            ? $this->supplier_goods_receipt_id !== null
+            : $this->delivered_at !== null && $this->payment_settled_at !== null;
+    }
+
+    /**
+     * The units Banij approved, or every unit for a payable on the old rule.
+     */
+    public function approvedQuantity(): int
+    {
+        return $this->quantity - (int) $this->reversals()->where('kind', PayableReversalKind::NotApproved->value)->sum('quantity');
     }
 
     /**

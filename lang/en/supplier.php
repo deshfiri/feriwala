@@ -387,7 +387,7 @@ return [
 
     'payables' => [
         'title' => 'Payables',
-        'description' => 'What Banij owes you for delivered, allocated order lines.',
+        'description' => 'What Banij pays you for the goods you supply. You are paid into your wallet as soon as Banij approves the goods.',
         'empty_title' => 'No payables yet',
         'empty_description' => 'A payable appears once an order line is allocated to you.',
         'product' => 'Product',
@@ -405,6 +405,15 @@ return [
         'settled_at' => 'Settled',
         'settlement_reference' => 'Settlement reference',
         'wallet_reference' => 'Wallet reference',
+        'paid_on_approval' => 'Paid when Banij approves the goods',
+        'awaiting_approval' => 'Waiting for Banij to check the goods',
+        'approved_units' => ':approved of :quantity approved',
+        'approved_quantity' => 'Approved',
+        'reversal_kinds' => [
+            'customer_return' => 'Customer return',
+            'not_approved' => 'Not approved by Banij',
+            'vendor_claim' => 'Claimed back by Banij',
+        ],
     ],
 
     'fulfilment' => [
@@ -474,6 +483,9 @@ return [
         'pending_total' => 'Pending',
         'eligible_total' => 'Eligible',
         'settled_total' => 'Settled',
+        'all_time' => 'All time',
+        'earned_total' => 'Total earned',
+        'withdrawn_total' => 'Total withdrawn',
         'recent_activity' => 'Recent activity',
         'view_all_transactions' => 'View all transactions',
         'empty_activity' => 'No activity yet.',
@@ -756,6 +768,17 @@ return [
             'settle_selected' => 'Settle selected',
             'bulk_confirm' => 'Settle :count selected payables? Each is processed on its own — one refusal will not affect the others.',
             'settled' => 'Payable settled.',
+            'claim' => [
+                'title' => 'Claim back',
+                'help' => 'Take units back off this paid payable, for example goods found faulty. The amount comes out of the vendor\'s wallet; what the wallet does not hold is taken from their next earnings.',
+                'quantity' => 'Units',
+                'reason' => 'Reason',
+                'save' => 'Claim back',
+                'done' => 'Claimed back from the vendor.',
+                'reason_required' => 'Say why the units are claimed back.',
+                'not_paid' => 'Only a paid payable can be claimed back.',
+                'too_many' => 'At most :count units can be claimed back.',
+            ],
             'bulk_settled' => [
                 'done' => '{0} No payables settled|{1} 1 payable settled|[2,*] :count payables settled',
                 'unchanged' => ':count already settled',
@@ -764,7 +787,7 @@ return [
             ],
             'refused' => [
                 'not_eligible' => 'It is :status, not eligible yet.',
-                'not_earned' => 'Its delivery or its payment is not recorded yet.',
+                'not_earned' => 'It is not earned yet: Banij has not approved the goods, or its delivery or payment is not recorded.',
                 'failed' => 'Something went wrong, so it was not settled. Try again.',
             ],
         ],

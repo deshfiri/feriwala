@@ -3878,6 +3878,16 @@ The nine steps and their order, the 22 statuses, activation only by a person (D3
 - **New-order alerts:** a vendor is told when it is given an order line, in the panel, by email, and by SMS while the new "New order for a vendor" text is switched on. Every vendor notification now opens the page it is about (bell, email button, and a `link` field for the app).
 - **The mobile app** gains `offers/{offer}/rate`, `availability` and `stock`, and the fields `is_available`, `reserved_quantity` and `by_vendor`. The older `stock-updates` request still works until the app moves over.
 
+**Release 3 (money, first part)**
+
+- **Paid on Banij's approval.** Every payable made from now on is on the `goods_approval` earning rule (`supplier_payables.earning_rule`, locked once written). When Banij approves the collected goods, the vendor earns the agreed rate × the approved units, and the money goes into its wallet as withdrawable money in the same transaction as the check (`PaySupplierForApprovedGoods`), named by the check (`supplier_goods_receipt_id`). Units Banij did not approve are taken off as a `not_approved` reversal; the payable's figures are never edited. Once paid, the vendor order is Completed. A payable on hold is not paid until a person releases it.
+- **Payables made before this release** keep `delivery_and_payment`: delivered and paid for, then settled by staff, as before. A customer return still reverses only these.
+- **Customer returns never touch a goods-approval payable.** Goods Banij bought from a vendor come back into Banij's warehouse (the returned, damaged or quarantine bucket), not the vendor's stock, and the vendor keeps its pay.
+- **No Delivery Success Fee** on a goods-approval payable.
+- **Claim back:** staff with `supplier_payable.approve` (and their password) take units back off a paid payable, with a reason, e.g. goods found faulty. A `vendor_claim` reversal, the units × the agreed rate, taken out of the vendor's withdrawable money; what the wallet does not hold is recorded as recovery and taken from the vendor's next earnings. The vendor is told.
+- **Wallet totals:** the vendor's wallet, dashboard and app show payable figures net of what was not approved or claimed back, plus Total earned and Total withdrawn (`SupplierEarnings`).
+- **Still to come in release 3:** restock requests without a customer order (stock into Banij's warehouse), and staff adjust or cancel of a vendor payable from its page.
+
 ## D132 — English is always Poppins and Bangla is always Li Ador Noirrit, everywhere; no page is ever left white (2026-12-26) — **reverses D130's system font; extends D6**
 
 **Asked for by the Project Owner on 2026-12-26**: "English Font: Poppins. Bangla Font: Li Ador Noirrit. These fonts must be mandatory across the entire software." D130 had read "Use English Font system Font" as the device's own font; the owner meant Banij's English font across the system.

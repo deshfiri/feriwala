@@ -104,6 +104,9 @@ Route::get('vendor-payables/{payable}', [SupplierPayableController::class, 'show
 Route::post('vendor-payables/{payable}/settle', [SupplierPayableController::class, 'settle'])
     ->middleware(RequirePassword::class)
     ->name('supplier-payables.settle');
+Route::post('vendor-payables/{payable}/claim', [SupplierPayableController::class, 'claim'])
+    ->middleware(RequirePassword::class)
+    ->name('supplier-payables.claim');
 Route::post('vendor-payables/bulk-settle', [SupplierPayableController::class, 'bulkSettle'])
     ->middleware(RequirePassword::class)
     ->name('supplier-payables.bulk-settle');

@@ -41,9 +41,12 @@ class SettleSupplierPayable
         protected DatabaseManager $database,
     ) {}
 
-    public function handle(SupplierPayable $payable, ?int $actorId = null): SupplierPayable
+    /**
+     * @param  PayableChangeSource  $source  `System` when Banij's approval of the goods pays it (D131)
+     */
+    public function handle(SupplierPayable $payable, ?int $actorId = null, PayableChangeSource $source = PayableChangeSource::Staff): SupplierPayable
     {
-        return $this->database->transaction(function () use ($payable, $actorId) {
+        return $this->database->transaction(function () use ($payable, $actorId, $source) {
             /** @var SupplierPayable $locked */
             $locked = SupplierPayable::query()->lockForUpdate()->findOrFail($payable->id);
 
@@ -55,7 +58,7 @@ class SettleSupplierPayable
                 throw SupplierPayableSettlementRefused::notEligible($locked);
             }
 
-            if ($locked->delivered_at === null || $locked->payment_settled_at === null) {
+            if (! $locked->isEarned()) {
                 throw SupplierPayableSettlementRefused::notEarned($locked);
             }
 
@@ -78,8 +81,10 @@ class SettleSupplierPayable
 
             $locked->transitionWithHistory(
                 PayableStatus::Settled,
-                new StatusChange(actorId: $actorId),
-                ['source' => PayableChangeSource::Staff],
+                $source === PayableChangeSource::Staff
+                    ? new StatusChange(actorId: $actorId)
+                    : StatusChange::bySystem(reason: 'Paid when Banij approved the goods.'),
+                ['source' => $source],
             );
 
             $this->audit->handle(new AuditEntry(

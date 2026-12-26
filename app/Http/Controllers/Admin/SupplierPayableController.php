@@ -6,6 +6,7 @@ use App\Domain\Access\Enums\PermissionAction;
 use App\Domain\Access\Enums\PermissionModule;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Supplier\Actions\BulkSettleSupplierPayables;
+use App\Domain\Supplier\Actions\ClaimBackFromSupplierPayable;
 use App\Domain\Supplier\Actions\SettleSupplierPayable;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Exceptions\SupplierPayableSettlementRefused;
@@ -14,11 +15,13 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\Feedback\BulkActionToast;
 use App\Support\Search\Search;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 /**
  * Staff visibility into every Supplier payable, and its settlement (D25,
@@ -82,7 +85,11 @@ class SupplierPayableController extends Controller
                 ...$this->row($payable),
                 'product_name' => $payable->orderItem->product_name,
                 'variant_label' => $payable->orderItem->variant_label,
+                'approved_quantity' => $payable->approvedQuantity(),
+                'left_quantity' => $payable->quantity - $payable->reversedQuantity(),
                 'reversals' => $payable->reversals->map(fn ($reversal) => [
+                    'kind' => $reversal->kind->value,
+                    'kind_label' => __('supplier.payables.reversal_kinds.'.$reversal->kind->value),
                     'quantity' => $reversal->quantity,
                     'amount' => $reversal->amount->jsonSerialize(),
                     'reason' => $reversal->reason,
@@ -99,6 +106,10 @@ class SupplierPayableController extends Controller
             ],
             'can' => [
                 'settle' => Gate::allows('settle', $payable),
+                // Units can be claimed back only once the vendor was paid for them (D131).
+                'claim' => Gate::allows('settle', $payable)
+                    && $payable->settled_at !== null
+                    && $payable->quantity > $payable->reversedQuantity(),
             ],
         ]);
     }
@@ -117,6 +128,33 @@ class SupplierPayableController extends Controller
         }
 
         return back()->with('success', __('supplier.admin.payables.settled'));
+    }
+
+    /**
+     * Take units back off a paid vendor payable, out of the vendor's wallet (D131).
+     */
+    public function claim(Request $request, SupplierPayable $payable, ClaimBackFromSupplierPayable $claim): RedirectResponse
+    {
+        Gate::authorize('settle', $payable);
+
+        $validated = $request->validate([
+            'quantity' => ['required', 'integer', 'min:1'],
+            'reason' => ['required', 'string', 'max:1000'],
+            'request_key' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $claim->handle($payable, $user, (int) $validated['quantity'], $validated['reason'], $validated['request_key'] ?? null);
+        } catch (AuthorizationException) {
+            abort(403);
+        } catch (InvalidArgumentException $exception) {
+            return back()->withErrors(['quantity' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', __('supplier.admin.payables.claim.done'));
     }
 
     public function bulkSettle(Request $request, BulkSettleSupplierPayables $bulk): RedirectResponse
@@ -179,6 +217,7 @@ class SupplierPayableController extends Controller
             'status' => $payable->status->value,
             'status_label' => $payable->status->label(),
             'status_tone' => $payable->status->tone(),
+            'paid_on_approval' => $payable->isPaidOnApproval(),
             'delivered_at' => $payable->delivered_at?->toIso8601String(),
             'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
             'eligible_at' => $payable->eligible_at?->toIso8601String(),

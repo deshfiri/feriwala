@@ -24,8 +24,8 @@ use InvalidArgumentException;
 /**
  * Banij checking what it collected from a vendor (D131, release 2): how many
  * units arrived, how many it approves, and their condition. Approving any
- * makes the order Approved (only the approved units will earn the vendor
- * anything, release 3); approving none makes it Rejected, and the line goes
+ * makes the order Approved and pays the vendor for the approved units at
+ * once ({@see PaySupplierForApprovedGoods}); approving none makes it Rejected, and the line goes
  * back to staff for another source, its pending payable cancelled.
  *
  * Written once ({@see SupplierGoodsReceipt} is final). The vendor cannot do
@@ -35,6 +35,7 @@ class RecordSupplierGoodsReceipt
 {
     public function __construct(
         protected CancelSupplierPayable $cancelPayable,
+        protected PaySupplierForApprovedGoods $pay,
         protected AdvanceOrderFulfilmentStatus $advanceFulfilment,
         protected RecordAuditLog $audit,
         protected DatabaseManager $database,
@@ -95,7 +96,10 @@ class RecordSupplierGoodsReceipt
                 ['source' => SupplierStatusChangeSource::Staff],
             );
 
-            if (! $accepted) {
+            if ($accepted) {
+                // The vendor is paid for the approved units, now (D131, release 3).
+                $this->pay->handle($locked, $receipt);
+            } else {
                 $this->giveLineBack($locked, $actor, $note ?? 'The goods were not approved.');
             }
 

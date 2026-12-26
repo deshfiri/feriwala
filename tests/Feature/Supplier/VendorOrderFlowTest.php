@@ -134,7 +134,8 @@ it('moves from acceptance to Banij\'s approval, the units leaving the vendor at 
 
     $receipt = SupplierGoodsReceipt::query()->sole();
 
-    expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Approved)
+    // Approved, then paid at once, so Completed (release 3).
+    expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Completed)
         ->and($receipt->approved_quantity)->toBe(4)
         ->and(app(DispatchGate::class)->awaitsVendorGoods($this->order))->toBeFalse();
     Notification::assertSentTo($this->supplier, SupplierGoodsChecked::class);
@@ -154,7 +155,7 @@ it('approves part of the goods, and keeps the check once written', function () {
 
     $receipt = SupplierGoodsReceipt::query()->sole();
 
-    expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Approved)
+    expect($this->commitment->refresh()->status)->toBe(FulfilmentCommitmentStatus::Completed)
         ->and([$receipt->received_quantity, $receipt->approved_quantity, $receipt->rejected_quantity])->toBe([3, 2, 1]);
     expect(fn () => $receipt->forceFill(['approved_quantity' => 3])->save())->toThrow(Exception::class);
 });

@@ -37,6 +37,8 @@ class SupplierPayableResource extends JsonResource
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'status_tone' => $this->status->tone(),
+            /** When it is earned: `goods_approval` (Banij approves the goods, paid at once) or `delivery_and_payment` (payables made before 2027-03). */
+            'earning_rule' => $this->earning_rule->value,
             'delivered_at' => $this->delivered_at?->toIso8601String(),
             'payment_settled_at' => $this->payment_settled_at?->toIso8601String(),
             'eligible_at' => $this->eligible_at?->toIso8601String(),

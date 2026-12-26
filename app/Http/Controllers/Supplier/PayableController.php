@@ -51,7 +51,10 @@ class PayableController extends Controller
         return Inertia::render('supplier/payables/show', [
             'payable' => [
                 ...$this->row($model),
+                'approved_quantity' => $model->approvedQuantity(),
                 'reversals' => $model->reversals->map(fn ($reversal) => [
+                    'kind' => $reversal->kind->value,
+                    'kind_label' => __('supplier.payables.reversal_kinds.'.$reversal->kind->value),
                     'quantity' => $reversal->quantity,
                     'amount' => $reversal->amount->jsonSerialize(),
                     'reason' => $reversal->reason,
@@ -89,6 +92,7 @@ class PayableController extends Controller
             'status' => $payable->status->value,
             'status_label' => $payable->status->label(),
             'status_tone' => $payable->status->tone(),
+            'paid_on_approval' => $payable->isPaidOnApproval(),
             'delivered_at' => $payable->delivered_at?->toIso8601String(),
             'payment_settled_at' => $payable->payment_settled_at?->toIso8601String(),
             'eligible_at' => $payable->eligible_at?->toIso8601String(),

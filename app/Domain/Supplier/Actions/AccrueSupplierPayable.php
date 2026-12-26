@@ -8,6 +8,7 @@ use App\Domain\Audit\Data\AuditEntry;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\PayableChangeSource;
+use App\Domain\Supplier\Enums\PayableEarningRule;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierPayable;
 use App\Support\StatusHistory\StatusChange;
@@ -68,6 +69,8 @@ class AccrueSupplierPayable
                     'currency_code' => $item->supplier_currency_code,
                     'status' => PayableStatus::Pending->value,
                     'triggering_event' => 'order_placed',
+                    // Earned when Banij approves the goods (D131).
+                    'earning_rule' => PayableEarningRule::GoodsApproval->value,
                     'idempotency_key' => $key,
                 ]);
 
@@ -164,6 +167,7 @@ class AccrueSupplierPayable
                     'currency_code' => $allocation->currency_code,
                     'status' => PayableStatus::Pending->value,
                     'triggering_event' => $event,
+                    'earning_rule' => PayableEarningRule::GoodsApproval->value,
                     'idempotency_key' => $key,
                 ]);
 
