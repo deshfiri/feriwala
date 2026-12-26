@@ -694,4 +694,18 @@ return [
         'high' => 'বেশি',
         'urgent' => 'জরুরি',
     ],
+
+    'supplier_fulfilment_commitment' => [
+        'awaiting_confirmation' => 'গ্রহণের অপেক্ষায়',
+        'confirmed' => 'গৃহীত',
+        'preparing' => 'প্রস্তুত হচ্ছে',
+        'ready' => 'সংগ্রহের জন্য প্রস্তুত',
+        'handed_over' => 'হস্তান্তরিত',
+        'under_verification' => 'যাচাই চলছে',
+        'approved' => 'অনুমোদিত',
+        'rejected' => 'প্রত্যাখ্যাত',
+        'completed' => 'সম্পন্ন',
+        'failed' => 'ব্যর্থ',
+        'cancelled' => 'বাতিল',
+    ],
 ];

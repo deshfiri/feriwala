@@ -23,8 +23,17 @@ class SupplierOrderAllocated extends SupplierLifecycleNotification
 
     protected function extra(): array
     {
+        // A stock order Banij placed for its own warehouse opens the vendor order itself (D131).
+        if ($this->payable->orderItem === null) {
+            return [
+                'reference' => $this->payable->stockOrder?->reference,
+                'commitment_id' => $this->payable->stockOrder?->public_id,
+                'quantity' => $this->payable->quantity,
+            ];
+        }
+
         return [
-            'reference' => $this->payable->order->reference,
+            'reference' => $this->payable->order?->reference,
             'item_id' => $this->payable->orderItem->public_id,
             'quantity' => $this->payable->quantity,
         ];

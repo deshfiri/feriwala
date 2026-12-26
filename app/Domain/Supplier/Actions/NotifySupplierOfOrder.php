@@ -30,7 +30,7 @@ class NotifySupplierOfOrder
     public function handle(SupplierPayable $payable): void
     {
         DB::afterCommit(function () use ($payable) {
-            $payable->loadMissing(['supplier', 'order', 'orderItem']);
+            $payable->loadMissing(['supplier', 'order', 'orderItem', 'stockOrder']);
             $supplier = $payable->supplier;
 
             $supplier->notify((new SupplierOrderAllocated($payable))->locale($supplier->locale));
@@ -45,7 +45,7 @@ class NotifySupplierOfOrder
                 $this->sms->send(new SmsMessage(
                     to: (string) $supplier->mobile,
                     body: $this->translator->get('sms.templates.supplier_order_allocated', [
-                        'reference' => $payable->order->reference,
+                        'reference' => $payable->order->reference ?? $payable->stockOrder?->reference,
                         'quantity' => (string) $payable->quantity,
                     ], $locale->value),
                     locale: $locale,

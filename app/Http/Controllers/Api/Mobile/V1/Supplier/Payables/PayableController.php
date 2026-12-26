@@ -37,7 +37,7 @@ class PayableController extends MobileController
 
         $payables = SupplierPayable::query()
             ->where('supplier_id', $supplier->id)
-            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label'])
+            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values'])
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->string('status')->toString()))
             ->orderByDesc('id')
             ->paginate(20)
@@ -62,7 +62,7 @@ class PayableController extends MobileController
         $model = SupplierPayable::query()
             ->where('supplier_id', $this->supplierFor($request)->id)
             ->where('public_id', $payable)
-            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'reversals', 'statusHistory'])
+            ->with(['order:id,reference', 'orderItem:id,product_name,variant_label', 'stockOrder:id,reference', 'offer.product', 'offer.variant.values', 'reversals', 'statusHistory'])
             ->firstOrFail();
 
         return new SupplierPayableDetailResource($model);

@@ -126,14 +126,17 @@ test('allocating an on_demand offer creates a commitment and a payable, but no s
     expect(SupplierPayable::query()->sole()->order_item_allocation_id)->toBe($allocation->id);
 });
 
-test('allocating a ready_stock offer creates no fulfilment commitment', function () {
+test('allocating a ready_stock offer holds its units and asks the vendor to accept it too (D131)', function () {
     $offer = fulfilmentCommitmentTestOffer(mode: SupplyMode::ReadyStock);
     $offer->stock()->create(['quantity' => 10]);
 
     $allocation = fulfilmentCommitmentTestAllocate(AllocationSourceType::SupplierOffer, $offer->public_id);
+    $commitment = SupplierFulfilmentCommitment::query()->sole();
 
     expect($allocation->stock_reservation_id)->not->toBeNull()
-        ->and(SupplierFulfilmentCommitment::query()->count())->toBe(0);
+        ->and($commitment->order_item_allocation_id)->toBe($allocation->id)
+        ->and($commitment->order_item_id)->toBe($allocation->order_item_id)
+        ->and($commitment->status->value)->toBe('awaiting_confirmation');
 });
 
 test('a bounded capacity refuses the allocation that would exceed it, and nothing is written', function () {

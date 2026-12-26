@@ -6,17 +6,18 @@ use App\Domain\Learning\LearningViewer;
 use App\Domain\Learning\Queries\LearningLibrary;
 use App\Domain\Reporting\Data\DashboardFilters;
 use App\Domain\Reporting\Queries\VendorSales;
+use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\OfferStatus;
-use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Models\Supplier;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierOfferStock;
-use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierWallet;
 use App\Domain\Supplier\Models\SupplierWithdrawal;
+use App\Domain\Supplier\Queries\SupplierEarnings;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureSupplierIsOperational;
 use App\Support\Money\Currency;
@@ -112,7 +113,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array{active_listings: int, pending_listings: int, active_offers: int, stock_available: int, withdrawals_pending: int, payables: array<string, mixed>, wallet: array<string, mixed>|null}
+     * @return array{active_listings: int, pending_listings: int, active_offers: int, stock_available: int, withdrawals_pending: int, payables: array<string, mixed>, wallet: array<string, mixed>|null, orders: array{new: int, in_progress: int, ready: int, awaiting_check: int}}
      */
     protected function snapshot(Supplier $supplier): array
     {
@@ -153,27 +154,42 @@ class DashboardController extends Controller
             'payables' => $this->payableTotals($supplier, $currency),
 
             'wallet' => $wallet?->toBalances(),
+
+            'orders' => $this->orderCounts($supplier),
         ];
     }
 
     /**
-     * The same eligible/settled figures {@see WalletController}
-     * shows on the dedicated wallet page — never a separate calculation.
+     * Where this vendor's orders stand (D131): new to accept, being worked on,
+     * ready for Banij to collect, and waiting for Banij to check them.
+     *
+     * @return array{new: int, in_progress: int, ready: int, awaiting_check: int}
+     */
+    protected function orderCounts(Supplier $supplier): array
+    {
+        $counts = SupplierFulfilmentCommitment::query()
+            ->whereHas('offer', fn ($query) => $query->where('supplier_id', $supplier->id))
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $sum = fn (FulfilmentCommitmentStatus ...$statuses) => (int) collect($statuses)->sum(fn (FulfilmentCommitmentStatus $status) => (int) ($counts[$status->value] ?? 0));
+
+        return [
+            'new' => $sum(FulfilmentCommitmentStatus::AwaitingConfirmation),
+            'in_progress' => $sum(FulfilmentCommitmentStatus::Confirmed, FulfilmentCommitmentStatus::Preparing),
+            'ready' => $sum(FulfilmentCommitmentStatus::Ready),
+            'awaiting_check' => $sum(FulfilmentCommitmentStatus::HandedOver, FulfilmentCommitmentStatus::UnderVerification),
+        ];
+    }
+
+    /**
+     * The vendor's money figures, from the one place they are worked out (D131).
      *
      * @return array<string, mixed>
      */
     protected function payableTotals(Supplier $supplier, Currency $currency): array
     {
-        $base = fn (PayableStatus $status) => (string) (SupplierPayable::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('currency_code', $currency->value)
-            ->where('status', $status)
-            ->sum('gross_amount') ?: '0');
-
-        return [
-            'pending' => Money::fromDecimal($base(PayableStatus::Pending), $currency)->jsonSerialize(),
-            'eligible' => Money::fromDecimal($base(PayableStatus::Eligible), $currency)->jsonSerialize(),
-            'settled' => Money::fromDecimal($base(PayableStatus::Settled), $currency)->jsonSerialize(),
-        ];
+        return array_map(fn (Money $amount) => $amount->jsonSerialize(), SupplierEarnings::for($supplier, $currency));
     }
 }
