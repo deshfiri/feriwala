@@ -246,7 +246,7 @@ return [
             'customer_updates' => 'Order updates to your customers by SMS and email',
             'content_library' => 'Free product content: promotional photos and videos',
             'training' => 'Free training videos',
-            'logins' => 'Logins',
+            'logins' => 'Logins for you and your team',
             'premium_support' => 'Premium support',
             'one_to_one_support' => 'One-to-one support',
             'dedicated_consultant' => 'Dedicated business consultant',
