@@ -34,15 +34,19 @@ Resources are addressed by a public ULID or slug (`id`), never a database id. An
 
 A business account must be activated before most of the API opens (onboarding, KYC, packages, profile, security and notifications are open earlier). Until then those calls answer `403` with `code: account_not_activated`; the app should send the person to onboarding. `code: no_business_account` means the login has no business (platform staff, invitees).
 
+## Feature restrictions (D137)
+
+Staff may restrict single features of a business or vendor without suspending it. `GET /auth/me` (`restrictions`) and the vendor profile list them as `{feature, ends_at}`; draw a lock on those screens and keep the rest working. A restricted call answers `403` with `{ "code": "feature_restricted", "feature": "wallet_withdrawal", "ends_at": "…" | null, "message": "…" }`. Show "Access Restricted", the message, and a way to open a support ticket. The reason staff gave is never sent. Features: `wholesale_ordering`, `partner_selling`, `website_management`, `storefront_access`, `product_publishing`, `product_management`, `manual_order_creation`, `order_modification`, `my_products`, `wallet_withdrawal`, `content_library`, `coupon_management`, `team_management`; vendors: `product_submission`, `product_modification`, `price_modification`, `stock_management`, `product_supply`, `withdrawal_requests`.
+
 ## Errors
 
-| Status | Meaning                                                      |
-| ------ | ------------------------------------------------------------ |
-| `401`  | Missing, expired or revoked token.                           |
-| `403`  | Not allowed. Check `code` (`account_not_activated`, …).      |
-| `404`  | Does not exist, or is not yours.                             |
-| `422`  | Validation failed. `errors` maps each field to its messages. |
-| `429`  | Too many requests. Wait `Retry-After` seconds.               |
+| Status | Meaning                                                                       |
+| ------ | ----------------------------------------------------------------------------- |
+| `401`  | Missing, expired or revoked token.                                            |
+| `403`  | Not allowed. Check `code` (`account_not_activated`, `feature_restricted`, …). |
+| `404`  | Does not exist, or is not yours.                                              |
+| `422`  | Validation failed. `errors` maps each field to its messages.                  |
+| `429`  | Too many requests. Wait `Retry-After` seconds.                                |
 
 Validation errors look like `{ "message": "…", "errors": { "field": ["…"] } }`.
 

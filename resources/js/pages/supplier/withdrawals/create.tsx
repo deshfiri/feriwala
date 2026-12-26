@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Form, Head, Link } from '@inertiajs/react';
 import WithdrawalController from '@/actions/App/Http/Controllers/Supplier/WithdrawalController';
 import NativeSelect from '@/components/forms/native-select';
@@ -44,7 +47,7 @@ type Props = {
  * creating a second request — the button is also disabled while the request
  * is in flight, as a first line of defence.
  */
-export default function SupplierWithdrawalCreate({
+function SupplierWithdrawalCreatePage({
     available_balance: availableBalance,
     minimum,
     maximum,
@@ -177,4 +180,27 @@ export default function SupplierWithdrawalCreate({
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function SupplierWithdrawalCreate(
+    props: ComponentProps<typeof SupplierWithdrawalCreatePage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('supplier.withdrawals.request')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <SupplierWithdrawalCreatePage {...props} />;
 }

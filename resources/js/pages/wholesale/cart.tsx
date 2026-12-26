@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Form, Head, Link, useForm } from '@inertiajs/react';
 import { AlertTriangle, ImageOff, ShoppingBasket, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -35,7 +38,7 @@ type Props = {
  * stock for this account, and whether each line may be bought at all. The page
  * sends only a quantity; it never totals, discounts or prices anything.
  */
-export default function WholesaleCart({ facility_allowed, cart }: Props) {
+function WholesaleCartPage({ facility_allowed, cart }: Props) {
     const { t } = useTranslation();
     const title = t('wholesale.cart.title');
 
@@ -389,6 +392,29 @@ function CartLineRow({ line }: { line: CartLine }) {
             </div>
         </div>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function WholesaleCart(
+    props: ComponentProps<typeof WholesaleCartPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('wholesale.cart.title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <WholesaleCartPage {...props} />;
 }
 
 WholesaleCart.layout = {

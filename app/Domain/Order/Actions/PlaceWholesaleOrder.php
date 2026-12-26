@@ -25,6 +25,8 @@ use App\Domain\Order\Enums\WholesalePaymentModel;
 use App\Domain\Order\Exceptions\OrderRefused;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderItem;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Actions\AccrueSupplierPayable;
 use App\Domain\Supplier\Actions\AllocateSupplierOrderLine;
 use App\Domain\Supplier\Data\SupplierAllocation;
@@ -137,6 +139,9 @@ class PlaceWholesaleOrder
                 $this->kycRestrictions->refusalReason($account),
             );
         }
+
+        // Staff stopped new wholesale orders for this account (D137).
+        app(FeatureRestrictions::class)->ensureAllowed($account, RestrictedFeature::WholesaleOrdering);
 
         $cart = $this->carts->find($user, $account);
 

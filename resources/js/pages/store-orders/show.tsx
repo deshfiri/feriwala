@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, FileText, Repeat } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
@@ -280,6 +281,7 @@ export default function StoreOrderShow({
                         </>
                     }
                 />
+                <RestrictionNotices features={['order_modification']} />
 
                 <OrderSummaryStrip
                     total={order.totals.total}

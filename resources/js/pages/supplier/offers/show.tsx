@@ -1,3 +1,4 @@
+import { RestrictionNotices } from '@/components/restrictions/restricted-state';
 import { Form, Head, Link } from '@inertiajs/react';
 import { ImageOff, Pencil } from 'lucide-react';
 import { useState } from 'react';
@@ -117,6 +118,9 @@ export default function SupplierOfferShow({ offer }: { offer: Offer }) {
                         </>
                     }
                     actions={<AvailabilitySwitch offer={offer} />}
+                />
+                <RestrictionNotices
+                    features={['price_modification', 'stock_management']}
                 />
 
                 <SectionCard

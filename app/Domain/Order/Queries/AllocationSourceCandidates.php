@@ -12,6 +12,8 @@ use App\Domain\Order\Enums\AllocationSourceType;
 use App\Domain\Order\Enums\AllocationStatus;
 use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
+use App\Domain\Restriction\Enums\RestrictedFeature;
+use App\Domain\Restriction\FeatureRestrictions;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Domain\Supplier\Enums\SupplyMode;
 use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
@@ -204,6 +206,11 @@ class AllocationSourceCandidates
             return null;
         }
 
+        // Staff stopped this vendor supplying new orders (D137).
+        if (app(FeatureRestrictions::class)->restricts($offer->supplier, RestrictedFeature::ProductSupply)) {
+            return null;
+        }
+
         $rate = $offer->supplier_rate;
         $availability = $this->availabilityFor($offer, $quantity);
 
@@ -354,6 +361,7 @@ class AllocationSourceCandidates
 
             $reason = match (true) {
                 ! $offer->supplier->isOperational() => 'This Vendor is not currently operational.',
+                app(FeatureRestrictions::class)->restricts($offer->supplier, RestrictedFeature::ProductSupply) => (string) __('restriction.supply_restricted'),
                 $offer->status->value !== 'active' => 'This offer is suspended.',
                 ! $offer->is_available => 'The Vendor has marked this product unavailable for supply.',
                 $offer->currency_code !== $currency->value => 'This offer is priced in '.$offer->currency_code.'.',

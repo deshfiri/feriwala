@@ -17,8 +17,8 @@ Route::prefix('staff/invitation')->name('staff.invitation.')->group(function () 
 // staff at all (`entitled:staff_limit`, as on the web).
 Route::middleware(['mobile.activated', 'entitled:staff_limit'])->prefix('staff')->name('staff.')->group(function () {
     Route::get('/', [StaffController::class, 'index'])->name('index');
-    Route::post('invitations', [StaffController::class, 'invite'])->name('invitations.store');
-    Route::delete('invitations/{invitation}', [StaffController::class, 'revokeInvitation'])->name('invitations.destroy');
-    Route::patch('{staff}', [StaffController::class, 'updateRole'])->name('update');
-    Route::delete('{staff}', [StaffController::class, 'remove'])->name('destroy');
+    Route::post('invitations', [StaffController::class, 'invite'])->middleware('restricted:team_management')->name('invitations.store');
+    Route::delete('invitations/{invitation}', [StaffController::class, 'revokeInvitation'])->middleware('restricted:team_management')->name('invitations.destroy');
+    Route::patch('{staff}', [StaffController::class, 'updateRole'])->middleware('restricted:team_management')->name('update');
+    Route::delete('{staff}', [StaffController::class, 'remove'])->middleware('restricted:team_management')->name('destroy');
 });

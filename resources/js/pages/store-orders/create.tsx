@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Head, useForm, useHttp } from '@inertiajs/react';
 import {
     ArrowLeft,
@@ -139,7 +142,7 @@ const preferredMethod = (storefront: Storefront | undefined): PaymentMethod =>
  * exactly what it answers (§36.1). One token for the page's whole life makes a
  * double click one order.
  */
-export default function NewStoreOrder({
+function NewStoreOrderPage({
     storefronts,
     payment_windows,
     default_payment_window,
@@ -1521,4 +1524,27 @@ function SummaryRow({
             <dd className="text-end tabular-nums">{value}</dd>
         </div>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function NewStoreOrder(
+    props: ComponentProps<typeof NewStoreOrderPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('store_orders.create.page_title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <NewStoreOrderPage {...props} />;
 }

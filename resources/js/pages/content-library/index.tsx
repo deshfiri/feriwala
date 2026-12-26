@@ -1,3 +1,6 @@
+import { RestrictedPage } from '@/components/restrictions/restricted-state';
+import type { RestrictedPageProp } from '@/lib/restrictions';
+import type { ComponentProps } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { CheckCheck, Library } from 'lucide-react';
 import { useEffect } from 'react';
@@ -39,7 +42,7 @@ const FIGURES = 'w-1/2 @4xl:grid';
  * The Partner's Content Library (D90, D92): every product with content on one
  * line, the most recently released first. Each opens on a page of its own.
  */
-export default function ContentLibraryIndex({
+function ContentLibraryIndexPage({
     products,
     new_count: newCount,
 }: {
@@ -198,6 +201,29 @@ export default function ContentLibraryIndex({
             </PageContainer>
         </>
     );
+}
+
+/**
+ * Restricted by staff (D137), the page holds only the locked state, under its
+ * own heading; none of its data was sent.
+ */
+export default function ContentLibraryIndex(
+    props: ComponentProps<typeof ContentLibraryIndexPage> & {
+        restricted?: RestrictedPageProp;
+    },
+) {
+    const { t } = useTranslation();
+
+    if (props.restricted) {
+        return (
+            <RestrictedPage
+                title={t('content_library.title')}
+                restriction={props.restricted}
+            />
+        );
+    }
+
+    return <ContentLibraryIndexPage {...props} />;
 }
 
 ContentLibraryIndex.layout = {
