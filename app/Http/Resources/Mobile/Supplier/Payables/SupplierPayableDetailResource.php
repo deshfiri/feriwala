@@ -20,7 +20,12 @@ class SupplierPayableDetailResource extends SupplierPayableResource
     {
         return [
             ...parent::toArray($request),
+            /** Units Banij approved; every unit for a payable on the old rule. */
+            'approved_quantity' => $this->approvedQuantity(),
             'reversals' => $this->reversals->map(fn ($reversal) => [
+                /** customer_return, not_approved or vendor_claim. */
+                'kind' => $reversal->kind->value,
+                'kind_label' => __('supplier.payables.reversal_kinds.'.$reversal->kind->value),
                 'quantity' => $reversal->quantity,
                 'amount' => new MoneyResource($reversal->amount),
                 'reason' => $reversal->reason,

@@ -2,6 +2,10 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Domain\Access\Enums\PermissionAction;
+use App\Domain\Access\Enums\PermissionModule;
+use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Inventory\Models\Warehouse;
 use App\Domain\Supplier\Actions\ActivateSupplierOffer;
 use App\Domain\Supplier\Actions\SetPreferredSupplierOffer;
 use App\Domain\Supplier\Actions\SetSupplierOfferRates;
@@ -49,9 +53,12 @@ class SupplierOfferController extends Controller
         $offer->load(['supplier', 'product', 'variant', 'stock', 'priceHistory.changedBy']);
 
         return Inertia::render('admin/supplier-offers/show', [
+            'warehouses' => Inertia::optional(fn () => Warehouse::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(['public_id', 'name'])->map(fn (Warehouse $warehouse) => ['id' => $warehouse->public_id, 'name' => $warehouse->name])->all()),
             'offer' => [
                 ...$this->row($offer),
                 'can_edit' => Gate::allows('edit', $offer),
+                // Banij ordering stock from this vendor for its own warehouse (D131).
+                'can_order_stock' => request()->user()?->can(PermissionCatalogue::name(PermissionModule::SupplierStock, PermissionAction::Edit)) === true,
                 'rate_history' => $offer->priceHistory->map(fn ($change) => [
                     'supplier_rate' => $change->supplier_rate->jsonSerialize(),
                     'platform_rate' => $change->platform_rate->jsonSerialize(),

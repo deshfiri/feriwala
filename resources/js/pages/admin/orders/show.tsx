@@ -202,6 +202,8 @@ export type AdminOrderDetail = {
         allocated_quantity: number;
         remaining_quantity: number;
         can_allocate: boolean;
+        /** A line checkout gave a vendor, with no staff allocation (D131). */
+        vendor_commitment?: FulfilmentCommitment | null;
     }[];
     payment: {
         reference: string;
@@ -679,6 +681,15 @@ export default function AdminOrder({
                                                         `inventory.reservation_statuses.${line.reservation.status}`,
                                                     )}
                                                 </p>
+                                            )}
+                                            {line.vendor_commitment && (
+                                                <FulfilmentCommitmentPanel
+                                                    orderId={order.id}
+                                                    itemId={line.id}
+                                                    commitment={
+                                                        line.vendor_commitment
+                                                    }
+                                                />
                                             )}
                                             {line.allocations.map(
                                                 (allocation) => (

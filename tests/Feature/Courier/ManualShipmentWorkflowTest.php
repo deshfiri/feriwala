@@ -156,6 +156,8 @@ it('marks a Supplier payable delivered through the shipment reaching Delivered, 
     ]);
 
     app(AllocateOrderLineSource::class)->handle($line, AllocationSourceType::SupplierOffer, $offer->public_id, $this->staff, 'Chosen by staff.');
+    // Delivery and payment earn only payables made before D131 release 3.
+    supplierTestOldEarningRule($line);
     $payable = SupplierPayable::query()->sole();
     app(EvaluateSupplierPayableEligibility::class)->markPaymentSettled($payable);
 

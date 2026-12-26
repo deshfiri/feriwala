@@ -5,6 +5,7 @@ namespace App\Domain\Supplier\Models;
 use App\Casts\MoneyCast;
 use App\Concerns\HasPublicId;
 use App\Domain\Order\Models\OrderReturnItem;
+use App\Domain\Supplier\Enums\PayableReversalKind;
 use App\Support\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +21,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property string $public_id
  * @property int $supplier_payable_id
- * @property int $order_return_item_id
+ * @property PayableReversalKind $kind
+ * @property int|null $order_return_item_id
+ * @property int|null $supplier_goods_receipt_id
+ * @property int|null $created_by
  * @property int $quantity
  * @property Money $amount
  * @property string $currency_code
@@ -29,7 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $settlement_reversal_reference
  * @property CarbonImmutable $created_at
  * @property-read SupplierPayable $payable
- * @property-read OrderReturnItem $returnItem
+ * @property-read OrderReturnItem|null $returnItem
  */
 class SupplierPayableReversal extends Model
 {
@@ -45,6 +49,7 @@ class SupplierPayableReversal extends Model
     protected function casts(): array
     {
         return [
+            'kind' => PayableReversalKind::class,
             'quantity' => 'integer',
             'amount' => MoneyCast::class,
             'created_at' => 'immutable_datetime',

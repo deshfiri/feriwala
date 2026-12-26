@@ -121,6 +121,11 @@ Route::post('orders/{order}/lines/{item}/allocation', [OrderController::class, '
     ->name('orders.lines.allocation.store');
 Route::post('orders/{order}/lines/{item}/fulfilment-commitments/{commitment}/advance', [OrderController::class, 'advanceFulfilmentCommitment'])
     ->name('orders.lines.fulfilment-commitments.advance');
+// Banij collecting and checking a vendor's goods, and telling it how (D131).
+Route::post('orders/{order}/lines/{item}/fulfilment-commitments/{commitment}/check', [OrderController::class, 'checkVendorGoods'])
+    ->name('orders.lines.fulfilment-commitments.check');
+Route::post('orders/{order}/lines/{item}/fulfilment-commitments/{commitment}/pickup', [OrderController::class, 'setVendorPickup'])
+    ->name('orders.lines.fulfilment-commitments.pickup');
 
 /*
  * The cash actually collected for a Non-Conditional line's COD

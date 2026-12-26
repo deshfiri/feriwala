@@ -81,7 +81,7 @@ class AdvanceSupplierFulfilmentCommitment
     ): SupplierFulfilmentCommitment {
         $commitment->transitionWithHistory(
             FulfilmentCommitmentStatus::Ready,
-            new StatusChange(actorId: $actor?->id, reason: 'Ready for dispatch.'),
+            new StatusChange(actorId: $actor?->id, reason: 'Ready for pickup.'),
             ['source' => $source],
         );
 

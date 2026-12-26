@@ -72,6 +72,9 @@ function deliveryPayableTestAllocate(SupplierOffer $offer): void
         test()->staff,
         'Chosen by staff after comparing sources.',
     );
+
+    // Delivery and payment earn only payables made before D131 release 3.
+    supplierTestOldEarningRule(test()->line);
 }
 
 function deliveryPayableTestAdvanceToDelivered(Order $order): void

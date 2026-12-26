@@ -125,6 +125,8 @@ class AdminOrderIndex
             // A tab is a stage (D50); "All" shows every order.
             ->when(AdminOrderTab::from($filters['tab'])->stage(), fn (Builder $query, OrderStage $stage) => $query->where('orders.stage', $stage->value))
             ->when($filters['status'] !== null, fn (Builder $query) => $query->where('orders.status', $filters['status']))
+            // On "All" a status means its home tab's, so it finds what that tab's own box says.
+            ->when($filters['status'] !== null && $filters['tab'] === AdminOrderTab::All->value, fn (Builder $query) => $query->where('orders.stage', OrderStatus::from((string) $filters['status'])->homeStage()->value))
             ->select('orders.*')
             ->with([
                 'businessAccount:id,name',
@@ -175,6 +177,87 @@ class AdminOrderIndex
         }
 
         return $counts;
+    }
+
+    /**
+     * The statuses the "Any status" box offers (owner, 2026-12-26): only the
+     * ones each section is managed by, and only those orders have now, each
+     * with how many, under every other filter.
+     *
+     * A status belongs to one section, its home tab ({@see OrderStatus::homeStage()}),
+     * and counts only the orders standing in it: a parcel the courier brought
+     * back still reads In transit, but it is Returned's, and In transit is not
+     * a status Returned is managed by. So a tab offers its own statuses, and
+     * "All" offers every tab's, grouped by tab on the page, with the same
+     * counts each tab's own box shows ({@see paginate()} finds them the same way).
+     *
+     * A status with no orders is left out, unless it is the one chosen, so the
+     * box never offers a choice that shows nothing. They come in the order of
+     * the tabs, then as the lifecycle declares them.
+     *
+     * @param  array{tab: string, search: string|null, status: string|null, source: string|null, website: string|null, partner: string|null, payment: string|null, method: string|null, courier: string|null, tracking: string|null, product: string|null, district: string|null, area: string|null, from: string|null, to: string|null, printing: string|null, section: string|null, sort: string|null, direction: string, stuck: bool}  $filters
+     * @return list<array{value: string, count: int, group: string}>
+     */
+    public function statusOptions(array $filters): array
+    {
+        $rows = $this->filtered($filters)
+            ->when(AdminOrderTab::from($filters['tab'])->stage(), fn (Builder $query, OrderStage $stage) => $query->where('orders.stage', $stage->value))
+            ->toBase()
+            ->selectRaw('orders.stage as stage, orders.status as status, count(*) as aggregate')
+            ->groupBy('orders.stage', 'orders.status')
+            ->get();
+
+        // Orders standing in their status's home section; and every order, for a status chosen outside it.
+        $home = [];
+        $any = [];
+
+        foreach ($rows as $row) {
+            $status = OrderStatus::tryFrom((string) $row->status);
+
+            if ($status === null) {
+                continue;
+            }
+
+            $any[$status->value] = ($any[$status->value] ?? 0) + (int) $row->aggregate;
+
+            if ($status->homeStage()->value === $row->stage) {
+                $home[$status->value] = (int) $row->aggregate;
+            }
+        }
+
+        $tabOrder = array_flip(array_map(fn (AdminOrderTab $tab) => $tab->value, AdminOrderTab::cases()));
+
+        $statuses = array_values(array_filter(
+            OrderStatus::cases(),
+            fn (OrderStatus $status) => isset($home[$status->value]) || $filters['status'] === $status->value,
+        ));
+
+        // By tab, then as the lifecycle declares them within one tab.
+        usort($statuses, fn (OrderStatus $a, OrderStatus $b) => $tabOrder[$a->homeStage()->value] <=> $tabOrder[$b->homeStage()->value]);
+
+        return array_map(fn (OrderStatus $status) => [
+            'value' => $status->value,
+            'count' => $home[$status->value] ?? ($filters['tab'] === AdminOrderTab::All->value ? 0 : ($any[$status->value] ?? 0)),
+            'group' => $status->homeStage()->value,
+        ], $statuses);
+    }
+
+    /**
+     * The sources the Source box offers: only those some order came from, in
+     * the order the enum declares them (owner 2026-12-26). A source no order
+     * has (Manual, API, Admin, today) would only offer an empty list; the one
+     * chosen stays, so the box can always show what is in force.
+     *
+     * @return list<string>
+     */
+    public function sourcesInUse(?string $chosen): array
+    {
+        $used = array_flip(Order::query()->toBase()->distinct()->pluck('source')->map(fn (mixed $source) => (string) $source)->all());
+
+        return array_values(array_map(
+            fn (OrderSource $source) => $source->value,
+            array_filter(OrderSource::cases(), fn (OrderSource $source) => isset($used[$source->value]) || $chosen === $source->value),
+        ));
     }
 
     /**

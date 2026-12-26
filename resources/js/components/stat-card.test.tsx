@@ -26,7 +26,12 @@ describe('the Banij figure card', () => {
 
         const tile = container.querySelector('dt [aria-hidden="true"]');
 
-        expect(tile).toHaveClass('size-7', 'rounded-lg', 'bg-success-subtle');
+        expect(tile).toHaveClass(
+            'size-7',
+            'sm:size-8',
+            'rounded-lg',
+            'bg-success-subtle',
+        );
     });
 
     it('has one look, the compact Store updates card, wherever it is used', () => {
@@ -35,13 +40,13 @@ describe('the Banij figure card', () => {
         const figure = screen.getByText('30');
         const card = figure.closest('[data-slot=card]');
 
-        expect(figure).toHaveClass('text-lg');
+        expect(figure).toHaveClass('text-lg', 'sm:text-xl');
         expect(figure).not.toHaveClass('text-2xl');
         expect(card).toHaveClass('py-3', 'sm:py-4');
         expect(card).not.toHaveClass('sm:py-5');
     });
 
-    it('is one height whatever it holds: two lines of label room, one figure line', () => {
+    it('is 120px whatever it holds: three lines of label room (four on a phone), one figure line', () => {
         render(
             <StatCard
                 label="Profit credited to your wallet"
@@ -54,13 +59,26 @@ describe('the Banij figure card', () => {
         const label = screen.getByText('Profit credited to your wallet');
         const line = screen.getByRole('definition');
 
-        expect(label.closest('dt')).toHaveClass('h-10');
-        expect(label).toHaveClass('line-clamp-2');
-        expect(line).toHaveClass('h-[18px]');
+        expect(label.closest('dt')).toHaveClass('h-16', 'sm:h-[54px]');
+        expect(label).toHaveClass('line-clamp-4', 'sm:line-clamp-3');
+        expect(label).not.toHaveClass('hyphens-auto');
+        expect(line).toHaveClass('h-[26px]');
         expect(line).toHaveTextContent('Up 12%');
-        expect(screen.getByText('Previous period: ৳0.00')).toHaveAttribute(
-            'title',
-            'Previous period: ৳0.00',
+        const hint = screen.getByText('Previous period: ৳0.00');
+
+        expect(hint).toHaveAttribute('title', 'Previous period: ৳0.00');
+        expect(hint).toHaveClass('line-clamp-2');
+    });
+
+    it('presses in under the finger when it opens something', () => {
+        render(
+            <a href="/wallet">
+                <StatCard label="Wallet" value="3" />
+            </a>,
+        );
+
+        expect(screen.getByText('3').closest('[data-slot=card]')).toHaveClass(
+            'in-[a]:active:scale-[0.98]',
         );
     });
 

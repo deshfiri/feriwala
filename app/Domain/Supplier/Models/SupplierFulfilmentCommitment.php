@@ -6,15 +6,19 @@ use App\Concerns\HasPublicId;
 use App\Concerns\HasReference;
 use App\Concerns\HasStateMachine;
 use App\Concerns\RecordsStatusHistory;
+use App\Domain\Inventory\Models\Warehouse;
+use App\Domain\Order\Models\OrderItem;
 use App\Domain\Order\Models\OrderItemAllocation;
 use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
 use App\Models\User;
+use App\Support\Money\Money;
 use App\Support\References\ReferencePrefix;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A Supplier's commitment to fulfil one order line from an on_demand or
@@ -31,7 +35,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property string $public_id
  * @property string $reference
- * @property int $order_item_allocation_id
+ * @property int|null $order_item_allocation_id a staff allocation's; null for a line checkout gave the vendor (D131)
+ * @property int|null $order_item_id null for a stock order Banij placed for its own warehouse (D131)
+ * @property int|null $warehouse_id where a stock order's approved goods go
+ * @property int|null $requested_by who placed a stock order
  * @property int $supplier_offer_id
  * @property int $quantity
  * @property FulfilmentCommitmentStatus $status
@@ -45,7 +52,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $cancelled_by
  * @property string|null $cancelled_reason
  * @property CarbonImmutable|null $cancelled_at
- * @property-read OrderItemAllocation $allocation
+ * @property string|null $pickup_instructions what staff told the vendor about the collection (D131)
+ * @property CarbonImmutable|null $handed_over_at
+ * @property CarbonImmutable|null $collected_at
+ * @property int|null $collected_by
+ * @property CarbonImmutable|null $completed_at
+ * @property-read OrderItemAllocation|null $allocation
+ * @property-read OrderItem|null $orderItem
+ * @property-read Warehouse|null $warehouse
+ * @property-read User|null $requestedBy
+ * @property-read SupplierGoodsReceipt|null $receipt
  * @property-read SupplierOffer $offer
  * @property-read User|null $confirmedBy
  * @property-read User|null $cancelledBy
@@ -75,6 +91,9 @@ class SupplierFulfilmentCommitment extends Model
             'expected_ready_at' => 'immutable_datetime',
             'failed_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'handed_over_at' => 'immutable_datetime',
+            'collected_at' => 'immutable_datetime',
+            'completed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -101,11 +120,110 @@ class SupplierFulfilmentCommitment extends Model
     }
 
     /**
+     * The statuses that still take an offer's fulfilment capacity (D131):
+     * not yet ready to leave the vendor.
+     *
+     * @return list<FulfilmentCommitmentStatus>
+     */
+    public static function capacityStatuses(): array
+    {
+        return array_values(array_filter(
+            FulfilmentCommitmentStatus::cases(),
+            fn (FulfilmentCommitmentStatus $status) => $status->holdsCapacity(),
+        ));
+    }
+
+    /**
      * @return BelongsTo<OrderItemAllocation, $this>
      */
     public function allocation(): BelongsTo
     {
         return $this->belongsTo(OrderItemAllocation::class, 'order_item_allocation_id');
+    }
+
+    /**
+     * @return BelongsTo<OrderItem, $this>
+     */
+    public function orderItem(): BelongsTo
+    {
+        return $this->belongsTo(OrderItem::class, 'order_item_id');
+    }
+
+    /**
+     * @return BelongsTo<Warehouse, $this>
+     */
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function requestedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    /**
+     * A stock order's payable (D131); an order line's payable hangs off its line or allocation.
+     *
+     * @return HasOne<SupplierPayable, $this>
+     */
+    public function stockOrderPayable(): HasOne
+    {
+        return $this->hasOne(SupplierPayable::class, 'supplier_fulfilment_commitment_id');
+    }
+
+    /**
+     * What the vendor supplies, as the vendor sees it: the order line's own
+     * snapshot, or the offer's product for a stock order, and the rate agreed
+     * (a staff allocation's, the price version checkout took, or the stock
+     * order's). Never the customer, Banij's price or its margin.
+     *
+     * @return array{product_name: string, sku: string, variant: string|null, order_reference: string|null, rate: Money|null}
+     */
+    public function suppliedItem(): array
+    {
+        $item = $this->orderItem;
+
+        if ($item !== null) {
+            return [
+                'product_name' => $item->product_name,
+                'sku' => $item->sku,
+                'variant' => $item->variant_label,
+                'order_reference' => $item->order->reference,
+                'rate' => $this->allocation !== null ? $this->allocation->unit_cost : $item->supplier_rate,
+            ];
+        }
+
+        $offer = $this->offer;
+
+        return [
+            'product_name' => $offer->product->name,
+            'sku' => $offer->variant !== null ? $offer->variant->sku : $offer->product->sku,
+            'variant' => $offer->variant?->label(),
+            'order_reference' => null,
+            'rate' => $this->stockOrderPayable?->supplier_rate,
+        ];
+    }
+
+    /**
+     * Banij ordering stock for its own warehouse, with no customer order behind it (D131).
+     */
+    public function isStockOrder(): bool
+    {
+        return $this->order_item_id === null;
+    }
+
+    /**
+     * What Banij received and approved, once it checked the goods (D131).
+     *
+     * @return HasOne<SupplierGoodsReceipt, $this>
+     */
+    public function receipt(): HasOne
+    {
+        return $this->hasOne(SupplierGoodsReceipt::class);
     }
 
     /**

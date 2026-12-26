@@ -48,9 +48,13 @@ do not hand-roll a bordered tile with a label and a number. Put the cards in a
 counts). Money inside one is `<MoneyAmount size="inherit" />`, so it takes the figure size
 instead of the small default. Give each card an icon and a tone.
 
-Every card is also one height (owner, 2026-12-26, the Partner websites cards): the label
-always has room for two lines, and the figure has one line that also carries its change and
-note. Do not add lines under the figure or give a card a height of its own.
+Every card is also one height, 120px on every screen (owner, 2026-12-26): the label always
+has room for three lines (four smaller ones on a phone), and the figure has one line that also
+carries its change and a note of up to two small lines. Do not add lines under the figure or
+give a card a height of its own. Labels are never hyphenated or cut: a row that would make its
+cards too narrow for their words wraps onto a second row until the screen is wide enough
+(`2xl:grid-cols-7`, `2xl:grid-cols-5`; named breakpoints only, since an arbitrary `min-[…]` one loses to `lg:`), and a row whose notes need the width goes one
+to a row on a phone (`max-sm:grid-cols-1`). A card that opens something presses in when tapped.
 
 ## Radius is a token, not a choice
 

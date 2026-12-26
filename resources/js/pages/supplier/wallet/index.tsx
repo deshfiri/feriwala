@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Wallet as WalletIcon } from 'lucide-react';
+import { Banknote, Coins, Wallet as WalletIcon } from 'lucide-react';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
 import PageHeader from '@/components/page-header';
@@ -37,7 +37,13 @@ type Entry = {
 
 type Props = {
     wallet: WalletSummary | null;
-    payable_totals: { pending: Money; eligible: Money; settled: Money };
+    payable_totals: {
+        pending: Money;
+        eligible: Money;
+        settled: Money;
+        earned: Money;
+        withdrawn: Money;
+    };
     recent_entries: Entry[];
 };
 
@@ -78,6 +84,8 @@ export default function SupplierWalletIndex({
                             line, each explained under its figure. */}
                         <StatCardGrid className="lg:grid-cols-3">
                             <StatCard
+                                icon={WalletIcon}
+                                tone="brand"
                                 label={t('supplier.wallet.total')}
                                 value={
                                     <MoneyAmount
@@ -87,6 +95,8 @@ export default function SupplierWalletIndex({
                                 }
                             />
                             <StatCard
+                                icon={Coins}
+                                tone="info"
                                 label={t('supplier.wallet.usable')}
                                 hint={t('supplier.wallet.usable_help')}
                                 value={
@@ -97,6 +107,8 @@ export default function SupplierWalletIndex({
                                 }
                             />
                             <StatCard
+                                icon={Banknote}
+                                tone="success"
                                 label={t('supplier.wallet.available')}
                                 hint={t('supplier.wallet.available_help')}
                                 value={
@@ -204,6 +216,32 @@ export default function SupplierWalletIndex({
                                     <dd>
                                         <MoneyAmount
                                             amount={payableTotals.settled}
+                                        />
+                                    </dd>
+                                </div>
+                            </dl>
+                        </SectionCard>
+
+                        <SectionCard title={t('supplier.wallet.all_time')}>
+                            <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3 sm:gap-4">
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t('supplier.wallet.earned_total')}
+                                    </dt>
+                                    <dd>
+                                        <MoneyAmount
+                                            amount={payableTotals.earned}
+                                            direction="credit"
+                                        />
+                                    </dd>
+                                </div>
+                                <div className="flex items-baseline justify-between gap-3 sm:block">
+                                    <dt className="text-muted-foreground text-xs">
+                                        {t('supplier.wallet.withdrawn_total')}
+                                    </dt>
+                                    <dd>
+                                        <MoneyAmount
+                                            amount={payableTotals.withdrawn}
                                         />
                                     </dd>
                                 </div>

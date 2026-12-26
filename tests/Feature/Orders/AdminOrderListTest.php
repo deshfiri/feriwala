@@ -3,6 +3,7 @@
 use App\Domain\Access\Enums\PlatformRole;
 use App\Domain\Account\Enums\AccountStatus;
 use App\Domain\Order\Enums\AdminOrderTab;
+use App\Domain\Order\Enums\OrderFulfillmentStatus;
 use App\Domain\Order\Enums\OrderSource;
 use App\Domain\Order\Enums\OrderStage;
 use App\Domain\Order\Enums\OrderStatus;
@@ -115,6 +116,102 @@ it('counts each tab and shows only that tab\'s orders', function () {
     $this->actingAs($this->manager)
         ->get(route('admin.orders.index', ['tab' => 'cancelled']))
         ->assertInertia(fn (Assert $page) => $page->has('orders.data', 1)->where('orders.data.0.reference', $cancelled->reference));
+});
+
+it('offers only the statuses each section is managed by, with how many, each under its home tab', function () {
+    adminOrderListOrder();
+    adminOrderListOrder();
+    adminOrderListOrder(['status' => OrderStatus::Draft]);
+    adminOrderListMove(adminOrderListOrder(), OrderStatus::OnHold);
+    adminOrderListMove(adminOrderListOrder(), OrderStatus::Cancelled);
+    // Already being packed, and still reading Payment pending: Processing's, not Pending's.
+    $packing = adminOrderListOrder(['fulfillment_status' => OrderFulfillmentStatus::Processing]);
+    expect($packing->refresh()->stage)->toBe(OrderStage::Processing);
+
+    // "All": every section's statuses some order has, by tab, none that nobody
+    // has, each counting only the orders in its own section.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', [
+            ['value' => 'draft', 'count' => 1, 'group' => 'pending'],
+            ['value' => 'payment_pending', 'count' => 2, 'group' => 'pending'],
+            ['value' => 'on_hold', 'count' => 1, 'group' => 'on_hold'],
+            ['value' => 'cancelled', 'count' => 1, 'group' => 'cancelled'],
+        ]));
+
+    // And choosing one finds what it counted.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['status' => 'payment_pending']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 2)
+            ->where('orders.data', fn ($rows) => ! collect($rows)->pluck('reference')->contains($packing->reference)));
+
+    // A tab offers only its own statuses.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'pending']))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', [
+            ['value' => 'draft', 'count' => 1, 'group' => 'pending'],
+            ['value' => 'payment_pending', 'count' => 2, 'group' => 'pending'],
+        ]));
+
+    // Processing holds the packing order, yet Payment pending is not a status it is managed by.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'processing']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 1)
+            ->where('statuses', []));
+
+    // The status chosen stays offered, even when no order in the tab has it.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['tab' => 'cancelled', 'status' => 'refunded']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 0)
+            ->where('statuses', [
+                ['value' => 'cancelled', 'count' => 1, 'group' => 'cancelled'],
+                ['value' => 'refunded', 'count' => 0, 'group' => 'cancelled'],
+            ]));
+
+    // Narrowed by the other filters, like the tab counts.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['search' => 'nobody-has-this']))
+        ->assertInertia(fn (Assert $page) => $page->where('statuses', []));
+});
+
+it('calls each order source by the same plain name on the staff and partner panels', function (string $locale) {
+    app()->setLocale($locale);
+
+    // Owner, 2026-12-26: Website, Connected store, Wholesale, Exchange; one word on both panels.
+    expect(__('orders.admin.sources.website'))->toBe(__('orders.unified.sources.website'))
+        ->and(__('orders.admin.sources.external'))->toBe(__('orders.unified.sources.external'))
+        ->and(__('orders.admin.sources.erp_wholesale'))->toBe(__('orders.unified.sources.wholesale'))
+        // "ERP" is a planning word, and the partner's shop is not Banij's own site.
+        ->and(__('orders.admin.sources.erp_wholesale'))->not->toContain('ERP')->not->toContain('ইআরপি')
+        ->and(__('orders.unified.sources.website'))->not->toContain('Banij')->not->toContain('বণিজ');
+})->with(['en', 'bn']);
+
+it('offers only the sources some order came from, keeping the one chosen', function () {
+    adminOrderListOrder();
+    Order::factory()->fromStorefront()->create(['business_account_id' => $this->account->id]);
+
+    // Owner, 2026-12-26: no Manual, API or Admin while no order has them.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('sources', ['erp_wholesale', 'website']));
+
+    // A source in the address that no order has still shows as chosen.
+    $this->actingAs($this->manager)
+        ->get(route('admin.orders.index', ['source' => OrderSource::ManualEntry->value]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('orders.data', 0)
+            ->where('sources', ['erp_wholesale', 'website', 'manual']));
+});
+
+it('gives every status a home tab', function () {
+    $tabs = array_map(fn (AdminOrderTab $tab) => $tab->value, AdminOrderTab::cases());
+
+    foreach (OrderStatus::cases() as $status) {
+        expect($tabs)->toContain($status->homeStage()->value);
+    }
 });
 
 it('narrows the tab counts by the other filters', function () {

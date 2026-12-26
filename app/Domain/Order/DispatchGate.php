@@ -15,6 +15,8 @@ use App\Domain\Order\Models\CourierReturn;
 use App\Domain\Order\Models\Order;
 use App\Domain\Order\Models\OrderRedelivery;
 use App\Domain\Order\Models\OrderReturn;
+use App\Domain\Supplier\Enums\FulfilmentCommitmentStatus;
+use App\Domain\Supplier\Models\SupplierFulfilmentCommitment;
 
 /**
  * When a courier may be booked, and when goods may be handed over (D50).
@@ -110,6 +112,11 @@ class DispatchGate
             return false;
         }
 
+        // A vendor's goods for it are not yet with Banij and approved (D131).
+        if ($this->awaitsVendorGoods($order)) {
+            return false;
+        }
+
         if ($this->isOpen($order)) {
             return true;
         }
@@ -129,6 +136,27 @@ class DispatchGate
             OrderFulfillmentStatus::Processing, OrderFulfillmentStatus::Picking, OrderFulfillmentStatus::Packing,
             OrderFulfillmentStatus::PartiallyFulfilled,
         ], true);
+    }
+
+    /**
+     * Whether a vendor still has to supply, hand over or have Banij check goods
+     * for this order (D131): a commitment that is neither approved nor closed.
+     * A rejected or failed one is no longer in the way: its line goes back to
+     * staff for another source.
+     */
+    public function awaitsVendorGoods(Order $order): bool
+    {
+        return SupplierFulfilmentCommitment::query()
+            ->whereHas('orderItem', fn ($query) => $query->where('order_id', $order->id)->whereNull('superseded_by_revision_id'))
+            ->whereIn('status', [
+                FulfilmentCommitmentStatus::AwaitingConfirmation->value,
+                FulfilmentCommitmentStatus::Confirmed->value,
+                FulfilmentCommitmentStatus::Preparing->value,
+                FulfilmentCommitmentStatus::Ready->value,
+                FulfilmentCommitmentStatus::HandedOver->value,
+                FulfilmentCommitmentStatus::UnderVerification->value,
+            ])
+            ->exists();
     }
 
     /**

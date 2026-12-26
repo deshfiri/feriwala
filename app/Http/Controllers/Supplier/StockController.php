@@ -49,6 +49,8 @@ class StockController extends Controller
                 // Held for Banij's orders: reserved, and committed to an order.
                 'reserved_quantity' => ($offer->stock->reserved_quantity ?? 0) + ($offer->stock->processing_quantity ?? 0),
                 'is_available' => $offer->is_available,
+                // Handed over to Banij (D131).
+                'supplied_quantity' => $offer->stock->sold_quantity ?? 0,
                 'pending_update' => $offer->stockUpdates->firstWhere('status', StockUpdateStatus::Pending) !== null,
                 'recent_updates' => $offer->stockUpdates->map(fn (SupplierStockUpdate $update) => [
                     'id' => $update->public_id,

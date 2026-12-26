@@ -428,7 +428,7 @@ class AllocationSourceCandidates
                 ->where('supplier_offer_id', $offer->id)
                 ->whereIn('status', array_map(
                     fn (FulfilmentCommitmentStatus $status) => $status->value,
-                    SupplierFulfilmentCommitment::nonTerminalStatuses(),
+                    SupplierFulfilmentCommitment::capacityStatuses(),
                 ))
                 ->sum('quantity');
 

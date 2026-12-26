@@ -69,7 +69,14 @@ afterEach(function () {
     DB::statement('ALTER TABLE order_item_allocations DISABLE TRIGGER order_item_allocations_never_deleted');
     DB::statement('ALTER TABLE supplier_payables DISABLE TRIGGER supplier_payables_never_deleted');
     DB::statement('ALTER TABLE supplier_payable_status_history DISABLE TRIGGER supplier_payable_status_history_no_delete');
+    DB::statement('ALTER TABLE supplier_fulfilment_commitments DISABLE TRIGGER supplier_fulfilment_commitments_never_deleted');
+    DB::statement('ALTER TABLE supplier_fulfilment_commitment_status_history DISABLE TRIGGER supplier_fulfilment_commitment_status_history_no_delete');
 
+    // Every vendor allocation makes a vendor order too (D131 release 2).
+    DB::table('supplier_fulfilment_commitment_status_history')
+        ->whereIn('supplier_fulfilment_commitment_id', DB::table('supplier_fulfilment_commitments')->where('order_item_id', $this->line->id)->pluck('id'))
+        ->delete();
+    DB::table('supplier_fulfilment_commitments')->where('order_item_id', $this->line->id)->delete();
     DB::table('supplier_payable_status_history')
         ->whereIn('supplier_payable_id', DB::table('supplier_payables')->where('order_item_id', $this->line->id)->pluck('id'))
         ->delete();
@@ -82,6 +89,8 @@ afterEach(function () {
     // (RESTRICT) — all left behind, the same accepted trade-off already
     // made for other immutable fixture data in this project's race tests.
 
+    DB::statement('ALTER TABLE supplier_fulfilment_commitment_status_history ENABLE TRIGGER supplier_fulfilment_commitment_status_history_no_delete');
+    DB::statement('ALTER TABLE supplier_fulfilment_commitments ENABLE TRIGGER supplier_fulfilment_commitments_never_deleted');
     DB::statement('ALTER TABLE supplier_payable_status_history ENABLE TRIGGER supplier_payable_status_history_no_delete');
     DB::statement('ALTER TABLE supplier_payables ENABLE TRIGGER supplier_payables_never_deleted');
     DB::statement('ALTER TABLE order_item_allocations ENABLE TRIGGER order_item_allocations_never_deleted');

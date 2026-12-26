@@ -192,7 +192,7 @@ it('shows a vendor their own sales over the period, never a stranger\'s or a can
     // A second line of the same order is one order still.
     supplierDashboardClaim($supplier, 1, '2026-12-14 10:00', order: $moved->order);
     $delivered = CarbonImmutable::parse('2026-12-15 09:00');
-    supplierDashboardClaim($supplier, 3, '2026-12-15 08:00', ['status' => 'eligible', 'delivered_at' => $delivered, 'payment_settled_at' => $delivered, 'eligible_at' => $delivered]);
+    supplierDashboardClaim($supplier, 3, '2026-12-15 08:00', ['status' => 'eligible', 'earning_rule' => 'delivery_and_payment', 'delivered_at' => $delivered, 'payment_settled_at' => $delivered, 'eligible_at' => $delivered]);
     supplierDashboardClaim($supplier, 9, '2026-12-15 08:00', ['status' => 'cancelled', 'cancelled_at' => $delivered]);
     supplierDashboardClaim(Supplier::factory()->create(), 7, '2026-12-15 08:00');
     // Before the period: the comparison's, not the period's.

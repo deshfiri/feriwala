@@ -157,7 +157,10 @@ function props() {
             { value: 'pending', kind: 'step' as const },
             { value: 'on_hold', kind: 'exception' as const },
         ],
-        statuses: ['payment_pending', 'on_hold'],
+        statuses: [
+            { value: 'payment_pending', count: 3, group: 'pending' },
+            { value: 'on_hold', count: 2, group: 'on_hold' },
+        ],
         sources: ['website'],
         payment_states: ['awaiting', 'paid'],
         payment_methods: ['cod', 'online', 'partner_gateway'],
@@ -357,6 +360,118 @@ describe('the admin order list', () => {
             tab: 'on_hold',
             status: undefined,
         });
+    });
+
+    it('offers only the statuses the tab has: grouped by tab on "All", none when there is one', () => {
+        const base = props();
+        const statusBox = () =>
+            document.querySelector(
+                '[data-test="order-status-filter"]',
+            ) as HTMLSelectElement | null;
+        const labels = () =>
+            [...(statusBox()?.options ?? [])].map(
+                (option) => option.textContent,
+            );
+
+        const all = render(
+            <AdminOrders
+                {...base}
+                statuses={[
+                    { value: 'draft', count: 1, group: 'pending' },
+                    { value: 'payment_pending', count: 1200, group: 'pending' },
+                    { value: 'on_hold', count: 2, group: 'on_hold' },
+                ]}
+            />,
+        );
+
+        expect(
+            [...(statusBox()?.querySelectorAll('optgroup') ?? [])].map(
+                (group) => group.label,
+            ),
+        ).toEqual(['orders.admin.tabs.pending', 'orders.admin.tabs.on_hold']);
+        expect(labels()).toEqual([
+            'orders.admin.all_statuses',
+            'orders.statuses.draft (1)',
+            'orders.statuses.payment_pending (1,200)',
+            'orders.statuses.on_hold (2)',
+        ]);
+
+        fireEvent.change(statusBox() as HTMLSelectElement, {
+            target: { value: 'on_hold' },
+        });
+        expect(setFilter).toHaveBeenCalledWith('status', 'on_hold');
+        all.unmount();
+
+        // A tab: only its own statuses, in one plain list.
+        const pending = render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, tab: 'pending' }}
+                statuses={[
+                    { value: 'draft', count: 1, group: 'pending' },
+                    { value: 'payment_pending', count: 3, group: 'pending' },
+                ]}
+            />,
+        );
+
+        expect(statusBox()?.querySelectorAll('optgroup')).toHaveLength(0);
+        expect(labels()).toEqual([
+            'orders.admin.all_statuses',
+            'orders.statuses.draft (1)',
+            'orders.statuses.payment_pending (3)',
+        ]);
+        pending.unmount();
+
+        // One status in the tab: nothing to choose between, so no box.
+        render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, tab: 'on_hold' }}
+                statuses={[{ value: 'on_hold', count: 2, group: 'on_hold' }]}
+            />,
+        );
+
+        expect(statusBox()).toBeNull();
+    });
+
+    it('offers the sources orders came from, and no box when there is one', () => {
+        const base = props();
+        const sourceBox = () =>
+            screen.queryByRole('combobox', {
+                name: 'orders.admin.filter_source',
+            }) as HTMLSelectElement | null;
+
+        const two = render(
+            <AdminOrders {...base} sources={['erp_wholesale', 'website']} />,
+        );
+
+        expect(
+            [...(sourceBox()?.options ?? [])].map(
+                (option) => option.textContent,
+            ),
+        ).toEqual([
+            'orders.admin.all_sources',
+            'orders.admin.sources.erp_wholesale',
+            'orders.admin.sources.website',
+        ]);
+        two.unmount();
+
+        // One source: nothing to choose between, so no box.
+        const one = render(<AdminOrders {...base} sources={['website']} />);
+
+        expect(sourceBox()).toBeNull();
+        one.unmount();
+
+        // Unless it is the one chosen: the box shows what is in force.
+        render(
+            <AdminOrders
+                {...base}
+                filters={{ ...base.filters, source: 'website' }}
+                sources={['website']}
+            />,
+        );
+
+        expect(sourceBox()?.value).toBe('website');
     });
 
     it('opens the one order a code scanned into the search box names, and clears the box', async () => {

@@ -12,7 +12,9 @@ use App\Http\Controllers\Admin\SupplierListingController;
 use App\Http\Controllers\Admin\SupplierListingLotReviewController;
 use App\Http\Controllers\Admin\SupplierOfferController;
 use App\Http\Controllers\Admin\SupplierPayableController;
+use App\Http\Controllers\Admin\SupplierPurchaseInvoiceController;
 use App\Http\Controllers\Admin\SupplierStockController;
+use App\Http\Controllers\Admin\SupplierStockOrderController;
 use App\Http\Controllers\Admin\SupplierWalletController;
 use App\Http\Controllers\Admin\SupplierWithdrawalController;
 use Illuminate\Auth\Middleware\RequirePassword;
@@ -102,11 +104,30 @@ Route::post('vendor-offers/{offer}/stock-adjustment', [SupplierStockController::
 // Order allocation and Supplier payables (P13-21, P13-22).
 Route::get('vendor-allocations', [SupplierAllocationController::class, 'index'])->name('supplier-allocations.index');
 Route::get('vendor-allocations/{item}', [SupplierAllocationController::class, 'show'])->name('supplier-allocations.show');
+// A purchase invoice for every payment Banij made a vendor for goods (D131 release 4).
+Route::get('vendor-purchase-invoices', [SupplierPurchaseInvoiceController::class, 'index'])->name('supplier-purchase-invoices.index');
+Route::get('vendor-purchase-invoices/{invoice}', [SupplierPurchaseInvoiceController::class, 'show'])->name('supplier-purchase-invoices.show');
+Route::get('vendor-purchase-invoices/{invoice}/pdf', [SupplierPurchaseInvoiceController::class, 'download'])->name('supplier-purchase-invoices.pdf');
+Route::get('vendor-purchase-invoices/{invoice}/print', [SupplierPurchaseInvoiceController::class, 'print'])->name('supplier-purchase-invoices.print');
+
+// Stock Banij orders from a vendor for its own warehouse (D131).
+Route::get('vendor-stock-orders', [SupplierStockOrderController::class, 'index'])->name('supplier-stock-orders.index');
+Route::post('vendor-stock-orders', [SupplierStockOrderController::class, 'store'])->name('supplier-stock-orders.store');
+Route::get('vendor-stock-orders/{order}', [SupplierStockOrderController::class, 'show'])->name('supplier-stock-orders.show');
+Route::post('vendor-stock-orders/{order}/advance', [SupplierStockOrderController::class, 'advance'])->name('supplier-stock-orders.advance');
+Route::post('vendor-stock-orders/{order}/check', [SupplierStockOrderController::class, 'check'])->name('supplier-stock-orders.check');
+Route::post('vendor-stock-orders/{order}/pickup', [SupplierStockOrderController::class, 'pickup'])->name('supplier-stock-orders.pickup');
 Route::get('vendor-payables', [SupplierPayableController::class, 'index'])->name('supplier-payables.index');
 Route::get('vendor-payables/{payable}', [SupplierPayableController::class, 'show'])->name('supplier-payables.show');
 Route::post('vendor-payables/{payable}/settle', [SupplierPayableController::class, 'settle'])
     ->middleware(RequirePassword::class)
     ->name('supplier-payables.settle');
+Route::post('vendor-payables/{payable}/claim', [SupplierPayableController::class, 'claim'])
+    ->middleware(RequirePassword::class)
+    ->name('supplier-payables.claim');
+Route::post('vendor-payables/{payable}/cancel', [SupplierPayableController::class, 'cancel'])
+    ->middleware(RequirePassword::class)
+    ->name('supplier-payables.cancel');
 Route::post('vendor-payables/bulk-settle', [SupplierPayableController::class, 'bulkSettle'])
     ->middleware(RequirePassword::class)
     ->name('supplier-payables.bulk-settle');

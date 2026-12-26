@@ -4,16 +4,13 @@ namespace App\Domain\Supplier\Queries;
 
 use App\Domain\Supplier\Enums\ListingStatus;
 use App\Domain\Supplier\Enums\OfferStatus;
-use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Enums\SupplierWithdrawalStatus;
 use App\Domain\Supplier\Models\Supplier;
 use App\Domain\Supplier\Models\SupplierOffer;
 use App\Domain\Supplier\Models\SupplierOfferStock;
-use App\Domain\Supplier\Models\SupplierPayable;
 use App\Domain\Supplier\Models\SupplierProductListing;
 use App\Domain\Supplier\Models\SupplierWallet;
 use App\Domain\Supplier\Models\SupplierWithdrawal;
-use App\Support\Money\Currency;
 use App\Support\Money\Money;
 
 /**
@@ -32,7 +29,7 @@ class SupplierDashboardSnapshot
      *     active_offers: int,
      *     stock_available: int,
      *     withdrawals_pending: int,
-     *     payables: array{pending: Money, eligible: Money, settled: Money},
+     *     payables: array{pending: Money, eligible: Money, settled: Money, earned: Money, withdrawn: Money},
      *     wallet: array{total: Money, available: Money, available_for_withdrawal: Money, reserved: Money}|null,
      * }
      */
@@ -69,11 +66,8 @@ class SupplierDashboardSnapshot
                 ->whereIn('status', [SupplierWithdrawalStatus::Requested->value, SupplierWithdrawalStatus::UnderReview->value])
                 ->count(),
 
-            'payables' => [
-                'pending' => $this->payableTotal($supplier, PayableStatus::Pending),
-                'eligible' => $this->payableTotal($supplier, PayableStatus::Eligible),
-                'settled' => $this->payableTotal($supplier, PayableStatus::Settled),
-            ],
+            // Net of what Banij did not approve or claimed back (D131).
+            'payables' => SupplierEarnings::for($supplier),
 
             'wallet' => $wallet === null ? null : [
                 'total' => $wallet->total,
@@ -82,16 +76,5 @@ class SupplierDashboardSnapshot
                 'reserved' => $wallet->reserved,
             ],
         ];
-    }
-
-    protected function payableTotal(Supplier $supplier, PayableStatus $status): Money
-    {
-        $sum = (string) (SupplierPayable::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('currency_code', Currency::BDT->value)
-            ->where('status', $status)
-            ->sum('gross_amount') ?: '0');
-
-        return Money::fromDecimal($sum, Currency::BDT);
     }
 }

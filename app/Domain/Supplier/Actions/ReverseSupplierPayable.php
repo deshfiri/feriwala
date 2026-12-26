@@ -9,6 +9,7 @@ use App\Domain\Order\Actions\ReceiveReturnedItems;
 use App\Domain\Order\Models\OrderReturnItem;
 use App\Domain\Supplier\Data\SupplierPostingContext;
 use App\Domain\Supplier\Enums\PayableChangeSource;
+use App\Domain\Supplier\Enums\PayableReversalKind;
 use App\Domain\Supplier\Enums\PayableStatus;
 use App\Domain\Supplier\Models\SupplierLedgerEntry;
 use App\Domain\Supplier\Models\SupplierPayable;
@@ -54,7 +55,9 @@ class ReverseSupplierPayable
         /** @var SupplierPayable|null $payable */
         $payable = SupplierPayable::query()->where('order_item_id', $returnItem->order_item_id)->first();
 
-        if ($payable === null || $quantity <= 0) {
+        // A vendor paid on Banij's approval keeps that pay whatever the
+        // customer sends back: the goods were Banij's by then (D131).
+        if ($payable === null || $quantity <= 0 || $payable->isPaidOnApproval()) {
             return null;
         }
 
@@ -79,6 +82,7 @@ class ReverseSupplierPayable
 
                 $reversal = SupplierPayableReversal::create([
                     'supplier_payable_id' => $locked->id,
+                    'kind' => PayableReversalKind::CustomerReturn->value,
                     'order_return_item_id' => $returnItem->id,
                     'quantity' => $quantity,
                     'amount' => $amount,
