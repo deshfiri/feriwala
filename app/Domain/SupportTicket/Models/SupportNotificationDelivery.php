@@ -5,6 +5,7 @@ namespace App\Domain\SupportTicket\Models;
 use App\Concerns\HasPublicId;
 use App\Domain\Notification\Enums\SmsStatus;
 use App\Domain\Notification\Models\SmsMessageRecord;
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportDeliveryStatus;
 use App\Domain\SupportTicket\Enums\SupportNotificationKind;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
@@ -55,7 +56,7 @@ class SupportNotificationDelivery extends Model
     public const SMS = 'sms';
 
     protected $fillable = [
-        'support_ticket_id', 'user_id', 'agent_id', 'support_ticket_message_id', 'kind', 'channel',
+        'support_ticket_id', 'user_id', 'supplier_id', 'agent_id', 'support_ticket_message_id', 'kind', 'channel',
         'recipient', 'ticket_status', 'status', 'sms_message_id', 'attempts', 'error', 'dedupe_key',
         'occurred_at', 'sent_at', 'failed_at',
     ];
@@ -89,6 +90,22 @@ class SupportNotificationDelivery extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The vendor it went to, for a vendor's ticket (D137).
+     *
+     * @return BelongsTo<Supplier, $this>
+     */
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+
+    /** Whoever it went to: a partner's member or the vendor. */
+    public function recipientModel(): User|Supplier|null
+    {
+        return $this->user ?? $this->supplier;
     }
 
     /**

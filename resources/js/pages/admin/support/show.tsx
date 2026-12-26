@@ -51,7 +51,7 @@ type Ticket = SupportTicketSummary & {
     priority_tone: StatusTone;
     department: { id: string; name: string } | null;
     assignee_id: string | null;
-    partner: { id: string; name: string };
+    partner: { id: string; name: string; kind?: 'partner' | 'vendor' };
     opened_by: { name: string; email: string };
     first_response_at: string | null;
     transitions: SupportOption[];
@@ -115,6 +115,8 @@ export default function AdminSupportShow({
     me_name = '',
 }: Props) {
     const { t, locale } = useTranslation();
+    // A vendor's ticket is answered to the vendor (D137).
+    const vendorTicket = ticket.partner.kind === 'vendor';
     // A reply from the other side appears without reloading: the
     // conversation is asked for again while the ticket is open, and only it.
     usePoll(15_000, {
@@ -242,7 +244,9 @@ export default function AdminSupportShow({
                             placeholder={
                                 internal
                                     ? t('support.note_placeholder')
-                                    : t('support.agent_placeholder')
+                                    : vendorTicket
+                                      ? t('support.agent_placeholder_vendor')
+                                      : t('support.agent_placeholder')
                             }
                             submitLabel={
                                 internal
@@ -269,9 +273,15 @@ export default function AdminSupportShow({
                                             active={!internal}
                                             onSelect={() => setInternal(false)}
                                             icon={<MessageSquare />}
-                                            label={t(
-                                                'support.reply_to_partner',
-                                            )}
+                                            label={
+                                                vendorTicket
+                                                    ? t(
+                                                          'support.reply_to_vendor',
+                                                      )
+                                                    : t(
+                                                          'support.reply_to_partner',
+                                                      )
+                                            }
                                         />
                                         <ComposerTab
                                             active={internal}
@@ -293,12 +303,18 @@ export default function AdminSupportShow({
                                         title={
                                             internal
                                                 ? t('support.internal_help')
-                                                : t('support.public_help')
+                                                : vendorTicket
+                                                  ? t(
+                                                        'support.public_help_vendor',
+                                                    )
+                                                  : t('support.public_help')
                                         }
                                     >
                                         {internal
                                             ? t('support.internal_help')
-                                            : t('support.public_help')}
+                                            : vendorTicket
+                                              ? t('support.public_help_vendor')
+                                              : t('support.public_help')}
                                     </p>
                                 </div>
                             }

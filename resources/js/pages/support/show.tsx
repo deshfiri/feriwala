@@ -17,7 +17,7 @@ import TicketWorkspace from '@/components/support/ticket-workspace';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useTranslation } from '@/hooks/use-translation';
-import SupportTicketController from '@/actions/App/Http/Controllers/Erp/SupportTicketController';
+import { useSupportPaths } from '@/lib/support-paths';
 import { index } from '@/routes/support';
 import type {
     SupportHistoryEntry,
@@ -52,6 +52,7 @@ export default function SupportShow({
     limits,
 }: Props) {
     const { t, locale } = useTranslation();
+    const paths = useSupportPaths();
     // A reply from the other side appears without reloading: the
     // conversation is asked for again while the ticket is open, and only it.
     usePoll(15_000, {
@@ -70,7 +71,7 @@ export default function SupportShow({
                 header={(detailsButton) => (
                     <PageHeader
                         title={ticket.subject}
-                        back={{ href: index(), label: t('support.back') }}
+                        back={{ href: paths.index(), label: t('support.back') }}
                         meta={
                             <>
                                 <span className="text-muted-foreground font-mono text-xs">
@@ -127,13 +128,13 @@ export default function SupportShow({
                         messages={messages}
                         history={history}
                         olderMessages={older_messages}
-                        viewer="partner"
+                        viewer={paths.viewer}
                     />
                 }
                 composer={
                     ticket.can.reply ? (
                         <ReplyForm
-                            form={SupportTicketController.reply.form(ticket.id)}
+                            form={paths.reply(ticket.id)}
                             limits={limits}
                             placeholder={t('support.reply_placeholder')}
                             submitLabel={t('support.send')}
@@ -231,7 +232,7 @@ export default function SupportShow({
                 onClose={() => setClosing(false)}
                 title={t('support.close_title')}
                 description={t('support.close_description')}
-                form={SupportTicketController.close.form(ticket.id)}
+                form={paths.close(ticket.id)}
                 confirmLabel={t('support.close')}
                 destructive
             />
@@ -245,6 +246,7 @@ export default function SupportShow({
  */
 function ClosedTicket({ ticket }: { ticket: Props['ticket'] }) {
     const { t } = useTranslation();
+    const paths = useSupportPaths();
 
     return (
         <div className="grid gap-3" data-test="ticket-closed">
@@ -264,7 +266,7 @@ function ClosedTicket({ ticket }: { ticket: Props['ticket'] }) {
                 </p>
                 {ticket.can.reopen && (
                     <Form
-                        {...SupportTicketController.reopen.form(ticket.id)}
+                        {...paths.reopen(ticket.id)}
                         options={{ preserveScroll: true }}
                     >
                         {({ processing }) => (
@@ -296,11 +298,12 @@ function ClosedTicket({ ticket }: { ticket: Props['ticket'] }) {
 
 function RateResolution({ ticketId }: { ticketId: string }) {
     const { t } = useTranslation();
+    const paths = useSupportPaths();
     const [rating, setRating] = useState(0);
 
     return (
         <Form
-            {...SupportTicketController.rate.form(ticketId)}
+            {...paths.rate(ticketId)}
             options={{ preserveScroll: true }}
             className="bg-background grid gap-3 rounded-xl border p-3"
             data-test="ticket-rate"

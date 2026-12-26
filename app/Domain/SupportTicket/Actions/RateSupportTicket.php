@@ -2,6 +2,7 @@
 
 namespace App\Domain\SupportTicket\Actions;
 
+use App\Domain\Supplier\Models\Supplier;
 use App\Domain\SupportTicket\Enums\SupportTicketStatus;
 use App\Domain\SupportTicket\Exceptions\SupportTicketRefused;
 use App\Domain\SupportTicket\Models\SupportTicket;
@@ -18,9 +19,9 @@ class RateSupportTicket
 {
     public function __construct(protected SupportTicketAccess $access) {}
 
-    public function handle(User $author, SupportTicket $ticket, int $rating, ?string $comment = null): SupportTicketFeedback
+    public function handle(User|Supplier $author, SupportTicket $ticket, int $rating, ?string $comment = null): SupportTicketFeedback
     {
-        if (! $this->access->partnerOwns($author, $ticket)) {
+        if (! $this->access->customerOwns($author, $ticket)) {
             throw SupportTicketRefused::because('not_allowed');
         }
 
@@ -46,7 +47,8 @@ class RateSupportTicket
             return SupportTicketFeedback::query()->create([
                 'support_ticket_id' => $ticket->id,
                 'resolution_cycle' => $ticket->resolution_cycle,
-                'author_id' => $author->id,
+                // A vendor's rating names no user: the ticket says whose it is (D137).
+                'author_id' => $author instanceof User ? $author->id : null,
                 'rating' => $rating,
                 'comment' => filled($comment) ? mb_substr(trim((string) $comment), 0, 1000) : null,
             ]);

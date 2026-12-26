@@ -6,7 +6,6 @@ use App\Domain\Notification\Channels\SmsChannel;
 use App\Domain\SupportTicket\Actions\ComposeSupportTicketUpdate;
 use App\Domain\SupportTicket\Enums\SupportDeliveryStatus;
 use App\Domain\SupportTicket\Models\SupportNotificationDelivery;
-use App\Models\User;
 use App\Notifications\Support\SupportTicketUpdateMail;
 use App\Notifications\Support\SupportTicketUpdateSms;
 use App\Support\Localization\Locale;
@@ -52,12 +51,13 @@ class DeliverSupportTicketNotification implements ShouldQueue
 
         /** @var SupportNotificationDelivery $delivery */
         $delivery = SupportNotificationDelivery::query()
-            ->with(['ticket', 'user', 'agent', 'message'])
+            ->with(['ticket', 'user', 'supplier', 'agent', 'message'])
             ->findOrFail($this->deliveryId);
 
-        $recipient = $delivery->user;
+        // A partner's member, or the vendor for a vendor's ticket (D137).
+        $recipient = $delivery->recipientModel();
 
-        if (! $recipient instanceof User || blank($delivery->recipient)) {
+        if ($recipient === null || blank($delivery->recipient)) {
             $this->finish($delivery, SupportDeliveryStatus::Skipped, __('support.deliveries.no_recipient'));
 
             return;

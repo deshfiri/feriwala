@@ -277,6 +277,7 @@ class RecentNotifications
             // partner's their own. Who may open it is checked again on the page.
             'support.ticket.opened',
             'support.ticket.partner_replied',
+            'support.ticket.vendor_replied',
             'support.ticket.reopened',
             'support.ticket.assigned',
             'support.ticket.closed_by_partner' => is_string($data['ticket'] ?? null) && ($user?->can('support.view') ?? false)

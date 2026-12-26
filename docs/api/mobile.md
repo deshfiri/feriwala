@@ -38,6 +38,10 @@ A business account must be activated before most of the API opens (onboarding, K
 
 Staff may restrict single features of a business or vendor without suspending it. `GET /auth/me` (`restrictions`) and the vendor profile list them as `{feature, ends_at}`; draw a lock on those screens and keep the rest working. A restricted call answers `403` with `{ "code": "feature_restricted", "feature": "wallet_withdrawal", "ends_at": "…" | null, "message": "…" }`. Show "Access Restricted", the message, and a way to open a support ticket. The reason staff gave is never sent. Features: `wholesale_ordering`, `partner_selling`, `website_management`, `storefront_access`, `product_publishing`, `product_management`, `manual_order_creation`, `order_modification`, `my_products`, `wallet_withdrawal`, `content_library`, `coupon_management`, `team_management`; vendors: `product_submission`, `product_modification`, `price_modification`, `stock_management`, `product_supply`, `withdrawal_requests`.
 
+## Vendor support tickets (D137)
+
+Vendors have the same support ticket endpoints as partners, under `/supplier/support/tickets` (list, `create` form, open, show, `replies`, `close`, `reopen`, `rating`, `attachments/{id}`), open to any signed-in vendor, approved or not. A vendor's own messages have `from: vendor`; a ticket may point at a catalogue product only (`related_kind=product`, `related_id` its BPC). Notifications about a ticket carry `ticket` (its id).
+
 ## Errors
 
 | Status | Meaning                                                                       |
