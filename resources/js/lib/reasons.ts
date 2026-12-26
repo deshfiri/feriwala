@@ -839,10 +839,14 @@ export const SECURITY_REASON_CONTEXTS: ReasonContext[] = [
     'wallet_rules',
     'wallet_convert',
     'wallet_reverse',
+    // A payment marked settled by hand: the server asks why (10 letters at least).
+    'payment_manual',
     'partner_due_add',
     'partner_payable_adjust',
     'partner_payable_cancel',
     'account_deletion_request',
+    // A partner closing their own support ticket: the server asks why.
+    'support_close',
     'package_cancel',
     'contact_confirm',
     'set_password',
