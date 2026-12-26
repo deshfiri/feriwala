@@ -44,6 +44,8 @@ class SupplierOfferResource extends JsonResource
             'is_preferred' => $this->is_preferred,
             // Added in D131: the vendor's own available/unavailable switch.
             'is_available' => $this->is_available,
+            /** Set while the supplier has asked Banij to make it available again; staff approve or refuse (added 2026-12-26). */
+            'availability_requested_at' => $this->availability_requested_at?->toIso8601String(),
             'supplier_rate' => new MoneyResource($this->supplier_rate),
             'supply_mode' => $this->supply_mode->value,
             'supply_mode_label' => $this->supply_mode->label(),

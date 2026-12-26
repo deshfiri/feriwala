@@ -50,12 +50,23 @@ class PayoutMethodController extends Controller
         /** @var Supplier $supplier */
         $supplier = $request->user('supplier');
 
-        return Inertia::render('supplier/payout-methods/index', [
+        return Inertia::render('supplier/payout-methods/index', $this->panelFor($supplier));
+    }
+
+    /**
+     * The payout methods panel, as the payout methods page and the
+     * Withdrawals page both show it (the Partner panel's arrangement).
+     *
+     * @return array{methods: mixed, types: array<int, array<string, mixed>>}
+     */
+    public function panelFor(Supplier $supplier): array
+    {
+        return [
             'methods' => $this->methods->forOwner(PayoutOwnerType::Supplier, $supplier->id)
                 ->map(fn (PayoutMethod $method) => $this->row($method))
                 ->values(),
             'types' => $this->typeOptions(),
-        ]);
+        ];
     }
 
     public function store(Request $request): RedirectResponse
