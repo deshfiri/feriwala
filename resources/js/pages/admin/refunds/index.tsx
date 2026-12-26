@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Undo2 } from 'lucide-react';
+import { Hourglass, Send, Undo2 } from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import MoneyAmount from '@/components/money-amount';
 import PageContainer from '@/components/page-container';
@@ -146,6 +146,8 @@ export default function AdminRefunds({
                     {(['requested', 'to_send'] as const).map((key) => (
                         <StatCard
                             key={key}
+                            icon={key === 'requested' ? Hourglass : Send}
+                            tone={key === 'requested' ? 'warning' : 'info'}
                             label={t(`refunds.totals.${key}`)}
                             value={
                                 <MoneyAmount

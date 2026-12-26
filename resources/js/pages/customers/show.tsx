@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import { Ban, CircleCheck, ShoppingBag, Undo2, Wallet } from 'lucide-react';
 import PhoneText from '@/components/phone-text';
 import DetailList, { DetailItem } from '@/components/detail-list';
 import MoneyAmount from '@/components/money-amount';
@@ -41,11 +42,15 @@ export default function CustomerShow({ customer }: Props) {
                     }
                 >
                     <StatCard
+                        icon={ShoppingBag}
+                        tone="brand"
                         label={t('orders.customers.stats.total')}
                         value={count(customer.stats.total)}
                     />
                     {customer.total_spent && (
                         <StatCard
+                            icon={Wallet}
+                            tone="info"
                             label={t('orders.customers.stats.spent')}
                             value={
                                 <MoneyAmount
@@ -57,16 +62,19 @@ export default function CustomerShow({ customer }: Props) {
                         />
                     )}
                     <StatCard
+                        icon={CircleCheck}
                         tone="success"
                         label={t('orders.customers.stats.delivered')}
                         value={count(customer.stats.delivered)}
                     />
                     <StatCard
+                        icon={Ban}
                         tone="neutral"
                         label={t('orders.customers.stats.cancelled')}
                         value={count(customer.stats.cancelled)}
                     />
                     <StatCard
+                        icon={Undo2}
                         tone="warning"
                         label={t('orders.customers.stats.returned')}
                         value={count(customer.stats.returned)}

@@ -53,7 +53,7 @@ has room for three lines (four smaller ones on a phone), and the figure has one 
 carries its change and a note of up to two small lines. Do not add lines under the figure or
 give a card a height of its own. Labels are never hyphenated or cut: a row that would make its
 cards too narrow for their words wraps onto a second row until the screen is wide enough
-(`2xl:grid-cols-7`, `min-[1400px]:grid-cols-5`), and a row whose notes need the width goes one
+(`2xl:grid-cols-7`, `2xl:grid-cols-5`; named breakpoints only, since an arbitrary `min-[…]` one loses to `lg:`), and a row whose notes need the width goes one
 to a row on a phone (`max-sm:grid-cols-1`). A card that opens something presses in when tapped.
 
 ## Radius is a token, not a choice

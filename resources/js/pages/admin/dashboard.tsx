@@ -10,6 +10,7 @@ import {
     HandCoins,
     Layers,
     LifeBuoy,
+    MessageSquare,
     Package,
     PackageSearch,
     PackageX,
@@ -21,6 +22,7 @@ import {
     Store,
     TimerOff,
     TrendingUp,
+    Truck,
     Undo2,
     UserCheck,
     UserX,
@@ -436,13 +438,14 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
                     title={t('dashboard.admin.revenue.title')}
                     description={t('dashboard.admin.revenue.description')}
                 >
-                    <StatCardGrid className="min-[1400px]:grid-cols-5 lg:grid-cols-3">
+                    <StatCardGrid className="lg:grid-cols-3">
                         {kpis.revenue.pieces.map((piece) => (
                             <MetricCard
                                 key={piece.key}
                                 label={piece.label}
                                 metric={piece}
-                                className="bg-surface-subtle shadow-none"
+                                icon={REVENUE_ICONS[piece.key]?.icon}
+                                tone={REVENUE_ICONS[piece.key]?.tone}
                             />
                         ))}
                     </StatCardGrid>
@@ -451,6 +454,16 @@ function Kpis({ kpis }: { kpis?: DashboardKpis }) {
         </div>
     );
 }
+
+/** Each piece of Banij's revenue, with the icon and colour of its card. */
+const REVENUE_ICONS: Record<string, { icon: LucideIcon; tone: StatCardTone }> =
+    {
+        fees: { icon: ReceiptText, tone: 'brand' },
+        supplier_margin: { icon: HandCoins, tone: 'success' },
+        central_stock: { icon: Boxes, tone: 'info' },
+        delivery_success_fees: { icon: Truck, tone: 'warning' },
+        sms_charges: { icon: MessageSquare, tone: 'neutral' },
+    };
 
 function Lists({ lists }: { lists?: DashboardLists }) {
     const { t, locale } = useTranslation();

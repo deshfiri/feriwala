@@ -1,5 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
-import { Container } from 'lucide-react';
+import {
+    Boxes,
+    CircleAlert,
+    Container,
+    Lock,
+    PackageCheck,
+    Warehouse,
+} from 'lucide-react';
 import DataTable from '@/components/data-table/data-table';
 import NativeSelect from '@/components/forms/native-select';
 import PageContainer from '@/components/page-container';
@@ -112,18 +119,25 @@ export default function AdminPartnerStock({
 
                 <StatCardGrid className="lg:grid-cols-5">
                     <StatCard
+                        icon={Boxes}
+                        tone="brand"
                         label={t('inventory.partner_stock.summary.rows')}
                         value={summary.rows}
                     />
                     <StatCard
+                        icon={PackageCheck}
+                        tone="success"
                         label={t('inventory.partner_stock.summary.free_units')}
                         value={summary.free_units}
                     />
                     <StatCard
+                        icon={Lock}
+                        tone="info"
                         label={t('inventory.partner_stock.summary.held_units')}
                         value={summary.held_units}
                     />
                     <StatCard
+                        icon={Warehouse}
                         tone={
                             summary.unknown_warehouse_units > 0
                                 ? 'warning'
@@ -135,6 +149,7 @@ export default function AdminPartnerStock({
                         value={summary.unknown_warehouse_units}
                     />
                     <StatCard
+                        icon={CircleAlert}
                         tone={
                             summary.needing_attention > 0
                                 ? 'warning'
