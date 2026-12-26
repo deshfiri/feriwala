@@ -622,6 +622,21 @@ option {
 }
 
 /*
+ * Text that clips at its edges (an ellipsis or a line clamp) cuts off whatever
+ * rises above or falls below its line box. Bangla vowel signs reach further
+ * than Latin letters, and Bangla turns up in any of it (a video title, a
+ * product name) whatever the page's language, so such text is never set
+ * tighter than 1.5 (owner, 2026-12-27: letters cut off on cards across Banij).
+ */
+:is(.truncate, [class*='line-clamp-']):is(
+    .leading-none,
+    .leading-tight,
+    .leading-snug
+) {
+    line-height: 1.5;
+}
+
+/*
  * Buttons (vendored `ui/button`, skinned here by its slot and height class):
  * one height everywhere, wider than tall, a firmer label, a soft lift on the
  * solid ones and a press on click.

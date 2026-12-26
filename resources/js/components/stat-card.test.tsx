@@ -40,7 +40,8 @@ describe('the Banij figure card', () => {
         const figure = screen.getByText('30');
         const card = figure.closest('[data-slot=card]');
 
-        expect(figure).toHaveClass('text-lg', 'sm:text-xl');
+        expect(figure).toHaveClass('text-lg', 'sm:text-xl', 'leading-[26px]');
+        expect(figure).not.toHaveClass('leading-none');
         expect(figure).not.toHaveClass('text-2xl');
         expect(card).toHaveClass('py-3', 'sm:py-4');
         expect(card).not.toHaveClass('sm:py-5');
@@ -67,7 +68,12 @@ describe('the Banij figure card', () => {
         const hint = screen.getByText('Previous period: ৳0.00');
 
         expect(hint).toHaveAttribute('title', 'Previous period: ৳0.00');
-        expect(hint).toHaveClass('line-clamp-2');
+        expect(hint).toHaveClass(
+            'line-clamp-2',
+            'text-[11px]',
+            'leading-[13px]',
+        );
+        expect(hint).not.toHaveClass('sm:text-xs');
     });
 
     it('presses in under the finger when it opens something', () => {
